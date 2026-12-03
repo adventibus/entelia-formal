@@ -355,7 +355,7 @@ theorem prov_witness [Infinite U] [Infinite E] {K : KM} (hℓ : EllTotal K)
 
 /-- K-B1 holds for every Kernel model. -/
 theorem k_B1 [Infinite U] [Infinite E] (K : KM) : K_B1 K := by
-  intro hℓ k rp a d _ hgen hadm hprov
+  intro _ hℓ k rp a d _ hgen hadm hprov
   cases hk : (inst K k rp).kind with
   | prov rq g b0 =>
     obtain ⟨w, γ, hR, hL, hRec⟩ := prov_witness hℓ hgen hadm hk

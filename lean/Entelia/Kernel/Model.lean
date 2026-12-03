@@ -14,11 +14,11 @@
     operating, moving and binding; every specification accepts moves and binds;
   - genesis: `ω` (occurrence 0) and `ρ` (occurrence 1) linked by the boundary channel 0.
 
-  Proved here: K-A1 (`k_A1`) and, from the general theorem, K-B1 (`k_B1_model`). The concrete
-  run of K-B5 is in `Run.lean`.
+  Proved here: K-A1 (`k_A1`) and, from the general theorems, K-B1–K-B4 (`k_B1_model` …
+  `k_B4_model`). The concrete run of K-B5 is in `Run.lean`.
 -/
 
-import Entelia.Kernel.Realize
+import Entelia.Kernel.RealizeKinds
 
 namespace Entelia.Kernel.Model
 
@@ -305,5 +305,10 @@ theorem k_A1 : K_A1 K := ⟨enc_injective, genesisOK, valid_init⟩
 
 /-- K-B1 for the concrete model, an instance of the general theorem `Kernel.k_B1`. -/
 theorem k_B1_model : K_B1 K := k_B1 K
+
+/-- K-B2–K-B4 for the concrete model, instances of the general theorems. -/
+theorem k_B2_model : K_B2 K := k_B2 K
+theorem k_B3_model : K_B3 K := k_B3 K
+theorem k_B4_model : K_B4 K := k_B4 K
 
 end Entelia.Kernel.Model

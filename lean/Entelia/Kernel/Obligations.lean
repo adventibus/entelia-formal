@@ -6,7 +6,7 @@
   (K-A1) and composition (K-B5) are obligations to supply one concrete model satisfying the
   statement (`Model.lean`, `Run.lean`). Two obligations that follow directly from the
   definitions are proved here: `k_A2` (Foundation simulation) and `commit_appends` (K6.3).
-  K-B1 is proved for every model in `Realize.lean`.
+  K-B1 is proved for every model in `Realize.lean`, K-B2–K-B4 in `RealizeKinds.lean`.
 -/
 
 import Entelia.Kernel.Invariant
@@ -50,9 +50,10 @@ def TStep.chans : TStep U E C → List E
   | .xfer p q _ => [p.chan, q.chan]
   | _ => []
 
-/-- Realizability of every admissible proposal of a class of kinds. -/
+/-- Realizability of every admissible proposal of a class of kinds, from a valid state, for a
+    model whose contracts hold and whose `ℓ` is total. -/
 def RealizableFor [Infinite U] [Infinite E] (K : KM) (P : Kd → Prop) : Prop :=
-  EllTotal K → ∀ k rp a d, Valid K k →
+  ModelContracts K → EllTotal K → ∀ k rp a d, Valid K k →
     GenAdm K k (inst K k rp) a d → AdmKind K k (inst K k rp) a d → P (inst K k rp).kind →
     ∃ k', CommitOf K k rp k'
 

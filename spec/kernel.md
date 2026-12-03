@@ -401,12 +401,13 @@ $\operatorname{Valid}_K(M,J,\eta)$ is the conjunction of:
 | K-D2 | Prefix recovery: a restore yields $\operatorname{Valid}_K$, a legal journal prefix and the exact state committed at that boundary. |
 | K-D3 | Reference safety: along any run from one $k_0$, including restores and name reuse, distinct events never share a reference, and a resolved reference denotes the event that allocated it (a channel name is reallocated only after a record removed it; a live executor's creation reference names the record that spawned it). Independently bootstrapped systems are out of scope. |
 
-Logical atomicity is K7.3 (definitional); post-recovery execution follows from K-D2 and group B. Group B assumes the model's $\ell$ admits every computation and that $U$, $E$ are infinite: the Kernel restricts computation through $\operatorname{Adm}$, not through $\ell$.
+Logical atomicity is K7.3 (definitional); post-recovery execution follows from K-D2 and group B. Group B starts from a valid state and assumes the model's contracts (an injective $\operatorname{enc}$), that its $\ell$ admits every computation, and that $U$, $E$ are infinite: the Kernel restricts computation through $\operatorname{Adm}$, not through $\ell$. Injectivity is what separates Root from the parties of a binding and a terminating executor from Root, since $\mathsf M_5$ connections join distinct owners.
 
 The definitions and these statements are in `lean/Entelia/Kernel/` (`Witness`, `Basic`, `Journal`, `Commit`, `Invariant`, `Obligations`). Proved so far:
 
 - K-A2 and K6.3, for every model: commits are $\mathsf M_5$ paths and append one record.
 - K-B1, for every model (`Realize`): an admissible provision always has a legal witness of the prescribed shape, given fresh names and a total $\ell$.
+- K-B2, K-B3 and K-B4, for every model (`RealizeKinds`): every other admissible kind (publication, unpublication, endorsement, binding; ordinary execution with or without a request, Duplicate and Transfer moves, closing, issuance, revocation; rejection, termination) has a legal witness of the prescribed shape and a record. Validity supplies what the premises leave implicit: the envelope of the reader of a request's `via` endpoint, and the two control links Root uses for a binding.
 - K-A1, for one concrete model (`Model`): payloads $C=\mathbb N\to\mathbb N$ with pointwise addition, envelopes and protocol messages laid out in fixed slots (so $\operatorname{enc}$ is injective), four specifications ($\omega$, $\rho$, a server, a client) whose relations admit every step, an operator/member policy, and the K4.1 genesis.
 - K-B5, in that model (`Run`): one run from $k_0$ — register a server, provide a client, bind them, send data from client to server, hand an endpoint over, close the channel, terminate the server, restore the prefix before termination. The restore brings back the server's data, its control link and Root's registry entry (`restore_recovers`).
 
