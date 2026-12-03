@@ -455,16 +455,18 @@ The Engine splits validation between conditions it puts into its own transaction
 
 The Engine turns it into $T_{\mathrm{commit}}$ (E4.4) itself. If there is no plan, the attempt fails.
 
-**What the Indexer must guarantee** (`Engine/Obligations.lean`), for every valid Store that agrees with its reads:
+**Read provenance.** The contracts are stated against where reads come from, not against agreement. A *history* $S$ is a set of valid Store states that agree on immutable keys (`Hist`); a plan's reads come from $S$ when each is the restriction of a state of $S$ (`ReadFrom`). In a run, the run's states form a history (`hist_run`, from `imm_agree`), and every read the Engine receives is a restriction of one of them (`readFrom_run`, from `Prov.VJ.trace`, which follows from the reductions alone, independently of the contracts). Agreement on immutable keys (`AgreeImm`) follows from provenance but is not evidence of it: the genesis Store agrees with almost every read.
+
+**What the Indexer must guarantee** (`Engine/Obligations.lean`), for every history $S$ its reads came from. Conditions that must hold when a transaction applies are stated at the application state, which is in $S$; facts about what a plan describes hold at a state of $S$ the reads came from:
 - `ValSound`: if the commit transaction of a plan applies, the result is valid and decodes to a Kernel commit of the decoded state. In the trusted mode this is required only for results the mode admits (E4.6);
 - `ValWindow`: the plan commits the stored attempt's job and executor, names only the attempt's endpoints, and selects only window rows (checks 3–4);
 - `ValStamp`: the job's stamp is the executor's stamp at the plan's base: the last version on the base's chain that the executor initiated or whose envelope for it changed (`StampOK`). So a job commits at most once along a chain (check 2);
 - `ValFaithful`: the plan's record carries exactly the validated proposal;
 - `BoundarySafe`: the Engine's own proposals for a connection are commits of $\omega$ on the connection's endpoint only, and $\operatorname{admit}$ never gives one endpoint to two Users;
-- `CtxSound`: a dispatch draft's context is committed data of its version, with the job's stamp, and every object it pins is referenced;
+- `CtxSound`: a dispatch draft's context is committed data of the version it was read from, at a state of $S$: the executor's envelope, owned endpoints with their allocations, window rows present, the job's stamp; the objects it names are among the draft's objects. Whether those objects are still available is a current condition, not a historical one: the creation transaction checks their counts;
 - `RestoreSound`: a restore target's transaction yields a Kernel restore, with $\operatorname{RecoveryAuthorized}$;
 - `CacheFrame`, `GenesisValid`: on a valid Store, the cache invariant survives each auxiliary transaction kind of the Engine (attempt, staging, association, collection transactions; `Aux`), and the genesis Store is valid;
-- `ValComplete`, `CtxComplete`: on a quiet Store, the plan's own reads (`runQ`) give a plan whose commit applies, or a draft, when the Kernel admits the step, for realizability; `Accepts`: likewise for a good result of an active attempt with a current stamp, for recovery.
+- `ValComplete`, `CtxComplete`: on a quiet Store, the plan's own reads (`runQ`) give a plan whose commit applies, when the Kernel admits the step with a bounded proposal covered by the attempt's context and a current stamp; or a draft whose objects are available. Recovery uses the same two contracts: a good result is not by itself an admissible commit, so admissibility, coverage, boundedness, evidence and object availability are hypotheses of E-T12, not a separate acceptance contract.
 
 The trivial configuration, whose plans never answer, keeps every contract (`trivial_contracts`), so they are satisfiable; a useful Indexer must also keep the completeness contracts.
 
@@ -671,7 +673,7 @@ $\omega$ is an ordinary Kernel executor whose computations are bounded and run i
 - **Output.** A commit of $\omega$ selects at most $B$ rows from associated endpoints and appends them to an outbox in $b_\omega$, with sequence numbers per connection.
 - **Delivery.** $\mathsf{Deliver}$ sends one outbox entry and changes nothing. On $\mathsf{Ack}$, a commit removes that entry.
 
-Delivery is at least once and survives Engine crashes, because the outbox is committed data; the User deduplicates by $\mathit{seq}$. The boundary contracts (`BoundaryContracts`) are stated against the boundary's outbox view $\mathit{outbox}(k,p)$ and its record $\mathit{seen}(k,p,\mathit{seq})$ of inputs taken: the outbox plan answers only entries of the connection's endpoint (`OutSound`), and an input commit records its $\mathit{seq}$ and changes no payload once recorded (`InputOnce`). Every $\mathsf{Deliver}$ to a User then carries an entry of one of its own connections (`E_UserOut`). All external I/O through Entelia is a sequence of $\omega$ commits, so it follows the Kernel's rules for data, authority and history. A User receives no Kernel data except what is delivered from its associated endpoint.
+Delivery is at least once and survives Engine crashes, because the outbox is committed data; the User deduplicates by $\mathit{seq}$. The boundary contract (`BoundaryContracts`) is stated against the boundary's outbox view $\mathit{outbox}(k,p)$: each entry the outbox plan answers is an entry of the connection's endpoint in the decoded state of a Store state its reads came from (`OutSound`). Deduplicating input by $\mathit{seq}$ is the boundary specification's ($\omega$) and the User's business; no Engine theorem rests on it, and after a restore an input whose commit was discarded may legitimately be committed again in the new branch. Every $\mathsf{Deliver}$ to a User then carries an entry of one of its own connections (`E_UserOut`). All external I/O through Entelia is a sequence of $\omega$ commits, so it follows the Kernel's rules for data, authority and history. A User receives no Kernel data except what is delivered from its associated endpoint.
 
 ### E6.3 (Reaching managed executors)
 
@@ -724,14 +726,13 @@ For external Worker or Tool behavior, the environment $z$ and its transitions ar
 
 ### E7.5 (Conditional recovery)
 
-Safety holds under every fault. Resuming execution needs explicit hypotheses:
+Safety holds under every fault. Resuming execution needs explicit hypotheses, and recovery is logical: it resumes the executor's committed data, never a computation or an external effect.
 
-1. From some point on, the Engine and one compatible Worker are up, there are no faults, and every packet is eventually delivered.
-2. The Worker answers every attempt it receives with a good result, and good results are accepted by the Indexer when the attempt's stamp is current (`Accepts`).
-3. The Engine takes no timeouts and dispatches the executor to that Worker infinitely often.
-4. Contention is finite: from some point on, the Store answers no Engine transaction with "not applied". With one Engine, conflicts come only from its own concurrent transactions, so a commit queue removes them.
+**Recovery is possible (E-T12).** From a reachable state, possibly after faults (the Engine may be crashed, attempts lost), suppose that executor $a$ is live in the decoded state, a Worker is up and idle, the Indexer is complete (`CtxComplete`, `ValComplete`), and for the draft the Indexer gives on the current Store the Worker would answer with a result whose commit is admissible there: stamp current, covered by the context, bounded, with acceptable evidence. Then some run of the Runtime commits a new record of $a$. The run restarts the Engine if needed, dispatches $a$ to the Worker, and follows the plans to the commit.
 
-Under these hypotheses (`RecoveryHyp`), an executor that stays live eventually has a record in the journal (E-T12). This is a liveness theorem, separate from safety.
+**Eventual progress under fairness** is a stronger, separate obligation, not yet stated in Lean. Every fair run must commit. Its hypotheses must include Engine fairness: queued messages are sent, received entries are handled, and no request whose response is in flight is dropped by $\mathsf{recover}$. They must also isolate $a$: no other commit keeps its stamp stale, and plans read a quiet Store. Without these, an Engine that only dispatches and never sends keeps every other hypothesis and never commits.
+
+Worker computation stays arbitrary: the Engine assumes nothing of it beyond the answer it needs. No recovery theorem asserts exactly-once execution or undoes an external effect (E7.4).
 
 ## 8. Verification
 
@@ -778,6 +779,7 @@ The Lean specification (`lean/Entelia/Engine/`), by dependency:
 | `Main` | `SafeRuntime` under the contracts (`safeRuntime`) and the main implication (`e_Main`) |
 | `Trusted` | Contract-keeping, conforming Workers make every result in flight admitted (`e_Trusted`) |
 | `UserOut` | Every $\mathsf{Deliver}$ to a User carries an outbox entry of its own connection (`e_UserOut`) |
+| `Record` | A version's record carries the proposal its attempt's Worker sent (`e_T3_record`) |
 | `Genesis` | A parameter choice satisfying K-A1 (`e_T1_model`) |
 | `Live` | Bounded realizability (`e_T5`, `e_T5_dispatch`): runs built from Store round trips, read-plan loops, Worker steps and Engine restarts; cache nodes accompany written versions (`NV.trace`); a reachable Store holds finitely many keys (`reach_supp`) |
 
@@ -791,7 +793,7 @@ Stated in `Obligations.lean` for configuration $C$, Workers $W$, Users $U$ and K
 |---|---|---|
 | E-T1 | Model validity: the Engine's Kernel instance satisfies the model contract (injective $\operatorname{enc}$); given two distinct specification identifiers and an authority value, some parameter choice satisfies K-A1. | Proved (`e_T1`; `e_T1_model`: specifications that admit every step, $\omega$ and $\rho$ on the boundary channel) |
 | E-T2 | State ownership: every step leaves the Store unchanged or applies a transaction the Engine requested. | Proved (`e_T2`) |
-| E-T3 | Protocol soundness and context integrity: a version from attempt $x$ answers a $\mathsf{Result}(x)$ sent by $x$'s Worker; every $\mathsf{Execute}$ in flight carries its attempt's stored context; plans select only window rows (`ValWindow`); contexts are committed data (`CtxSound`). | Proved (`e_T3`): `e_T3_origin` (a trace invariant: pending validations and commits, inbox Results and queued commit transactions all name an origin backed by a sent Result; an applied commit finds the attempt of that Worker) and `e_T3_execute` |
+| E-T3 | Protocol soundness and context integrity: a version from attempt $x$ answers a $\mathsf{Result}(x)$ sent by $x$'s Worker, and under the contracts its record carries that Result's proposal (`E_T3_record`, by `ValFaithful`); every $\mathsf{Execute}$ in flight carries its attempt's stored context; plans select only window rows (`ValWindow`); contexts are committed data (`CtxSound`). | Proved (`e_T3`, `e_T3_record`): `e_T3_origin` (a trace invariant: pending validations and commits, inbox Results and queued commit transactions all name an origin backed by a sent Result; an applied commit finds the attempt of that Worker) and `e_T3_execute` |
 | E-T4 | Kernel refinement: every step keeps $S_{\mathrm{valid}}$ and projects to no Kernel step or to one; with K-A1 and K-C3, every reachable Store decodes to a valid Kernel state. | Proved, under `Contracts` and `Admitted` (`e_T4`, `e_T4_valid`): every request is backed by reads of the run (`VJ.trace`), which agree with the Store where the transaction applies (`agreeImm_of_run`), so the contracts apply |
 | E-T5 | Bounded realizability, in two parts: a live executor whose Worker is up gets an active attempt (`E_T5_dispatch`, under `CtxComplete`); a Kernel commit with a bounded proposal, from an active attempt whose context covers it and whose stamp is current, is realized by a run in which the attempt's Worker answers with it (`E_T5`, under `ValComplete`). | Proved (`e_T5_dispatch`, also under `CtxSound`, which makes the job $a$'s and the counts to pin at least 1; `e_T5`): the Engine restarts so that its new identifiers are unused, then the run follows the plans on the unchanged Store |
 | E-T6 | Atomic commit: every reachable Store is valid; no Store state represents a partial commit. | Proved, under `Contracts` and `Admitted` (`e_T6`) |
@@ -799,26 +801,19 @@ Stated in `Obligations.lean` for configuration $C$, Workers $W$, Users $U$ and K
 | E-T8 | Fault isolation: every fault leaves the Store unchanged. | Proved (`e_T8`) |
 | E-T9 | Machine replacement: a crashed Engine restarts at a new incarnation with every datum in the Store. | Proved (`e_T9`) |
 | E-T10 | Recovery safety: at most one version per attempt; along the head's chain, no job commits twice (E3.3). | First part proved (`e_T10_attempt`, for every configuration, with no contract); second part proved, under `Contracts` and `Admitted` (`e_T10`): every chain the Store defines has distinct jobs, kept by `FaithfulPlan` and `StampPlan` (`JJ.trace`) |
-| E-T11 | Input preservation: a commit leaves the payload of every endpoint its witness does not mention. | Proved (`e_T11`) |
-| E-T12 | Conditional recovery: under the hypotheses of E7.5 (`RecoveryHyp`), an executor that stays live eventually has a new record in the journal. | Stated, under `Contracts`, `CtxComplete`, `Accepts`. **False as stated**: an Engine that from step $N$ on only chooses $\mathsf{dispatch}(\mathit{cre},k)$ and never sends what it queues keeps every hypothesis (no packet in flight, no fault, no timeout, fair dispatch, no failed transaction) and never changes the Store. The hypotheses need Engine fairness (queued messages are sent, received entries handled, no $\mathsf{recover}$ of a request whose response is in flight) and isolation of $\mathit{cre}$ (no other commit makes its stamp stale, and plans read a quiet Store); the corrected statement is open |
+| E-T11 | Input preservation: a commit leaves the payload of every endpoint its witness does not mention; on an endpoint it reads once, `read p u v`, it finds `u + v` and leaves exactly `u`, so rows that arrived during execution and were not selected stay. | Proved (`e_T11`: `commit_payload`, `commit_read`) |
+| E-T12 | Conditional recovery, as a possibility (E7.5): from a reachable state, possibly with a crashed Engine, where an executor is live, a Worker is up and idle and would answer with an admissible result for the Indexer's draft, some run commits a new record of the executor. Eventual progress under fairness is a separate, stronger obligation, not yet stated. | Proved (`e_T12`, under `Contracts`, `CtxComplete`, `ValComplete`): restart, dispatch (`dispatch_run`), then E-T5 |
 | User isolation | Every validation for a connection carries an association of the sending User (E6.1); every $\mathsf{Deliver}$ to a User carries an outbox entry of its own connection (`E_UserOut`, under `BoundaryContracts`). | Proved: `e_UserIso` (a local invariant of the Engine via `machine_invariant`) and `e_UserOut` |
 | Trusted mode | Contract-keeping, conforming Workers make every result in flight admitted (`E_Trusted`); in the checked modes it holds trivially. | Proved (`admitted_checked`, `e_Trusted`) |
 | Main | `E_Main`: under `Contracts` and `Admitted`, $\operatorname{WorkerContracts}(W)\Rightarrow\operatorname{SafeRuntime}$: only the Engine changes the Store, every reachable Store is valid, every step projects to at most one Kernel step, and no job commits twice. | Proved (`e_Main`, from `e_T2`, `e_T3`, `e_T4`, `e_T6`, `e_T10`) |
 
 Also proved: the genesis Store decodes to $k_0$ (`decode_genesis`); a Store invariant preserved by Engine transactions holds forever (`store_invariant`); a contract-keeping Worker exists (`simpleWorker_contract`); the Indexer contracts are satisfiable (`trivial_contracts`, `trivial_outSound`).
 
-**What remains.** Every protocol step, fault and contract of this document has a Lean definition, and every obligation except E-T12 is proved for every instance. E-T12 is false as stated (above) and needs a corrected statement. The witness runs of E8.3 need a concrete Indexer that keeps the completeness contracts.
+**What remains.** Every protocol step, fault and contract of this document has a Lean definition, and every obligation is proved for every instance. Open:
+- the concrete, non-degenerate Indexer that keeps the contracts and the completeness contracts, and the E8.3 runs built with it;
+- eventual progress under fairness (E7.5).
 
-**Review findings (open).** An independent review found three contracts too strong. Each is quantified over every valid Store that agrees with the plan's reads, and no transaction condition ties that Store to the reads, so the genesis Store qualifies:
-- `CtxSound` forces every draft to be read at genesis (context version `genesisId`, no objects). Under `Contracts`, only executors with an envelope at genesis are ever dispatched, each at most once per chain. The safety theorems (E-T4, E-T6, E-T10, `E_Main`) are proved, but they cover only such degenerate Indexers.
-- `OutSound` likewise admits only outbox entries of the genesis state, so `E_UserOut` covers no Indexer that outputs after genesis.
-- `Accepts` together with `Contracts` forces `good` to be empty for every context that names no objects, which is every reachable context under `CtxSound`.
-
-Both the `CtxSound` and the `Accepts` results are checked in Lean (`OutSound` is in the same file as `CtxSound`). A repair has two options:
-- tie the Store to the reads through the transaction condition (for example, `txCreate` re-reads `ver` of the context version and drops the mutable count conjunct, which its own condition already checks);
-- quantify the contracts over Store states of the run from which the reads were taken.
-
-Either way the affected proofs must be redone. Also found: `E_T3` does not link the committed record to the Result's proposal; `InputOnce` is used by no theorem. A duplicated staging transaction for a User's input may re-stage an object after it was collected; it is collected again once the connection closes (space, not safety).
+An independent review found that the earlier contracts were stated over every valid Store that agrees with a plan's reads. Genesis qualified, so `CtxSound` and `OutSound` allowed only genesis data, and `Accepts` contradicted the other contracts. The contracts now rest on read provenance, and `Accepts` is gone. A duplicated staging transaction for a User's input may re-stage an object after it was collected; it is collected again once the connection closes (space, not safety).
 
 ### E8.3 (Witnesses)
 
