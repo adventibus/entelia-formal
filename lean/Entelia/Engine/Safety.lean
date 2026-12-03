@@ -545,4 +545,101 @@ theorem e_T10_attempt (C : Conf Sid Auth WId UId) (W : WId → RMachine Sid Auth
         rw [update_map_frame _ _ _ _ (by simp)]
       rw [this] at hr; simp [verOf] at hr
 
+/-! ## E-T4, frame part: transactions off the decoded keys leave `Decode_K` unchanged -/
+
+/-- The keys decoding reads: the head, versions, tree nodes, objects. -/
+def Key.dec : Key → Bool
+  | .head | .ver _ | .node _ | .obj _ => true
+  | _ => false
+
+/-- Two Stores agree on the keys decoding reads. -/
+def AgreeDec (s s' : St) : Prop := ∀ k, k.dec = true → s' k = s k
+
+section Congr
+
+theorem content_congr {s s' : St} (h : AgreeDec s s') : content s' = content s := by
+  funext o; simp only [content, h (.obj o) rfl]
+
+theorem rowsBag_congr {s s' : St} (h : AgreeDec s s') : rowsBag s' = rowsBag s := by
+  funext rs
+  induction rs with
+  | nil => rfl
+  | cons r rs ih => obtain ⟨a, k⟩ := r; simp only [rowsBag, ih, content_congr h]
+
+theorem treeBag_congr {s s' : St} (h : AgreeDec s s') : treeBag s' = treeBag s := by
+  funext f z
+  induction f generalizing z with
+  | zero => rfl
+  | succ f ih =>
+    simp only [treeBag, h (.node z) rfl, rowsBag_congr h]
+    split <;> try rfl
+    congr 1; funext c acc; rw [ih]
+
+theorem resolve_congr {s s' : St} (h : AgreeDec s s') : resolve s' = resolve s := by
+  funext v; cases v <;> simp only [resolve, rowsBag_congr h, treeBag_congr h]
+
+theorem chain_congr {s s' : St} (h : AgreeDec s s') : chain s' = chain s := by
+  funext f v
+  induction f generalizing v with
+  | zero => rfl
+  | succ f ih => simp only [chain, h (.ver v) rfl, ih]
+
+theorem headChain_congr {s s' : St} (h : AgreeDec s s') : headChain s' = headChain s := by
+  unfold headChain
+  rw [h .head rfl]
+  cases headOf (s .head) with
+  | none => rfl
+  | some p => obtain ⟨v, η⟩ := p; simp only [h (.ver v) rfl, chain_congr h]
+
+theorem decode_congr {s s' : St} (h : AgreeDec s s') (K : KernelModel Id Id (Bag Sid Auth) Sid Auth Nat) : decode K s' = decode K s := by
+  unfold decode
+  rw [headChain_congr h, resolve_congr h]
+
+end Congr
+
+/-- A transaction that writes no decoded key leaves `Decode_K` unchanged. -/
+theorem decode_apply_frame (K : KernelModel Id Id (Bag Sid Auth) Sid Auth Nat) (T : TX) (s : St)
+    (hW : ∀ kv ∈ T.W, kv.1.dec = false) : decode K (T.apply s) = decode K s := by
+  apply decode_congr _ K
+  intro k hk
+  apply Txn.apply_frame
+  intro v hv
+  have := hW _ hv
+  simp only at this
+  rw [hk] at this; cases this
+
+/-- E-T4, frame part: attempt creation, failure and release, opening and closing connections,
+    and reads leave the decoded Kernel state unchanged, on every Store. -/
+theorem decode_frame_built (K : KernelModel Id Id (Bag Sid Auth) Sid Auth Nat) {T : TX}
+    (hT : Built T) (hk : (∃ x A rcs, T = txCreate x A rcs) ∨ (∃ x k, T = txFail x k) ∨
+      (∃ κ A, T = txAssoc κ A) ∨ (∃ κ l, T = txClose κ l) ∨ (∃ x st rcs, T = txColAtt x st rcs) ∨
+      (∃ ks, T = readTx ks)) (s : St) : decode K (T.apply s) = decode K s := by
+  apply decode_apply_frame
+  rcases hk with ⟨x, A, rcs, rfl⟩ | ⟨x, k, rfl⟩ | ⟨κ, A, rfl⟩ | ⟨κ, l, rfl⟩ | ⟨x, st, rcs, rfl⟩ |
+      ⟨ks, rfl⟩
+  · intro kv hkv
+    simp only [txCreate, List.mem_append, List.mem_cons, List.mem_map, List.not_mem_nil] at hkv
+    rcases hkv with (rfl | rfl | h) | ⟨_, -, rfl⟩
+    · rfl
+    · rfl
+    · cases h
+    · rfl
+  · intro kv hkv; simp only [txFail, List.mem_cons, List.not_mem_nil] at hkv
+    rcases hkv with rfl | h
+    · rfl
+    · cases h
+  · intro kv hkv; simp only [txAssoc, List.mem_cons, List.not_mem_nil] at hkv
+    rcases hkv with rfl | h
+    · rfl
+    · cases h
+  · intro kv hkv; simp only [txClose, List.mem_cons, List.not_mem_nil] at hkv
+    rcases hkv with rfl | h
+    · rfl
+    · cases h
+  · intro kv hkv; simp only [txColAtt, List.mem_cons, List.mem_map] at hkv
+    rcases hkv with rfl | ⟨_, -, rfl⟩
+    · rfl
+    · rfl
+  · intro kv hkv; simp [readTx] at hkv
+
 end Entelia.Engine
