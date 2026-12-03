@@ -1,0 +1,72 @@
+# Entelia — Overview
+
+**Formal specification draft · Verification roadmap**
+
+## 1. Architecture
+
+Entelia is an extensible execution system in which state machines are dynamically provided, connected, authorized and executed through a common algebraic foundation.
+
+| Layer | Definition | Verification boundary |
+|---|---|---|
+| Foundation | Six machine levels $\mathsf M_0,\ldots,\mathsf M_5$ | Structural safety and one-step refinement |
+| Kernel | Logical execution and lifecycle contracts on $\mathsf M_5$ | End-to-end semantic safety |
+| Engine | Runtime, control plane and Worker protocol realizing the Kernel | Commit consistency, dispatch, recovery and runtime refinement |
+| Core | Engine, standard Providers and implementation interfaces | Conformance of Auth/Session, Agent, Tool and extensions |
+
+Foundation is taken as already mechanically verified, as reported by the project. Its Lean declarations are dependencies, not new proof obligations. The precise checked repository revision and signatures must be pinned before implementation. This draft uses the supplied mathematical Foundation (M0–M5, paired channels, source-state freshness); it does not replace the checked specification.
+
+## 2. Foundation interface
+
+Write a capability-channel state as
+
+$$M=(L,o,h;\Gamma),\quad A=\operatorname{dom}(\Gamma),\quad P_L=L\times\{+,-\}.$$
+
+Here $o:P_L\to A$ assigns endpoints, $h:P_L\to C$ stores directional payloads, and $\Gamma:A\to C$ stores private data. $C$ is a commutative monoid. For $p=e^\sigma$, write $\bar p=e^{-\sigma}$ and $O_a=o^{-1}(a)$.
+
+$$\operatorname{View}_M(a)=(\Gamma(a),O_a,(h(\bar p))_{p\in O_a}).$$
+
+An owner writes to $p$ and reads from $\bar p$. The signs are symmetric. Each channel is bidirectional, not two separate channels. A bare name is not ownership. Channel resources are not FIFO queues. The Foundation permits local computation, write/read, spawn, duplication, endpoint transfer, empty co-located channel reduction and endpoint-free executor reduction. Reduction is not implicit. Names are fresh in the source state; lifetime freshness is not a Foundation requirement.
+
+## 3. Semantic relations
+
+The proven Foundation chain remains
+
+$$\mathsf M_5\preceq\mathsf M_4\preceq\cdots\preceq\mathsf M_0.$$
+
+Let $\mathcal K$ be the Kernel machine, with projection $\pi_K$ to $\mathsf M_5$. Let $\mathcal E$ be the Engine machine, with projection $\pi_E$ to $\mathcal K$. For ordinary forward execution, the new proof targets are
+
+$$k\to_K k'\Rightarrow \pi_K(k)\to_5^*\pi_K(k'),$$
+$$s\to_E s'\Rightarrow \pi_E(s)\to_K^*\pi_E(s').$$
+
+These are simulations, not necessarily injective one-step refinements. Runtime-only steps may stutter. Kernel operations may contain several Foundation steps. Each witness must use the same compatible Foundation instance. Recovery has a separate restoration relation, since restoration need not be a forward execution. No arbitrary transition of $\mathsf M_5$ is automatically a legal Kernel transition.
+
+## 4. End-to-end execution
+
+1. A trusted operator initializes the Root and its boundary channel.
+2. Registration makes a Worker implementation available to the Engine and causes Root to provide a logical Provider executor.
+3. An authorized request asks Root to bind a requester to an existing named executor, e.g. Auth, an Agent Provider, or a Session. Root realizes the connection using duplication and transfer.
+4. A bound Provider receives a request, obtains authorization and constructs the complete initial data of the child. The new executor is connected to its requester and Root. A denied request returns data without creating a child.
+5. Engine dispatches ready executors to compatible Workers. Workers compute proposals from local contexts; Engine validates and commits legal Kernel transitions. Incoming data are consumed only on successful commit.
+6. Executors communicate directly over channels, and may request further bindings/provisioning. Root is not a message router for ordinary traffic.
+7. Completion or failure is reported through channels; resources are closed by legal transfers, draining and reductions. Recovery restores a consistent logical state, not necessarily the outside world.
+
+## 5. Extensibility
+
+A Provider is an executor whose specification permits providing other executors; Root is a distinguished Provider. A Worker implements execution for one or more specifications, including Provider specifications. Worker registration and logical Provider registration are related but different operations. There is no separate primitive Provider, Agent, Session or Tool resource.
+
+Core supplies default specifications, the Engine, a Worker/Provider SDK and external-facing APIs. Extensions supply specifications and implementations against the same contracts, not new Kernel rules. The public Session API is distinct from the Engine's OpenAPI Worker protocol. External execution is represented by boundary adapters with the same logical channel contract; physical side effects are not assumed reversible.
+
+## 6. Verification order
+
+| Stage | Deliverable | Gate |
+|---|---|---|
+| Foundation (completed, per project) | Checked M0–M5 | Pin/import actual Lean artifacts |
+| Kernel | [`kernel.md`](kernel.md) | Valid initialization, preservation, simulations, authority/provision soundness, safe restoration |
+| Engine | [`engine.md`](engine.md) | Dispatch/commit and recovery simulations, stale/duplicate rejection, local context correctness |
+| Core | [`core.md`](core.md) | Standard Provider conformance and end-to-end witnesses |
+
+Use the existing Lean 4 toolchain and dependency policy; no `sorry`, `admit` or user axioms. Abstract specifications, trust and external implementation conformance are explicit parameters/hypotheses, not unproved global axioms. Report theorem signatures, assumptions, clean build and `#print axioms` dependencies. A checked conditional theorem is not evidence that a deployed Worker, authenticator or external system satisfies its hypotheses.
+
+## 7. Scope
+
+These four documents are a proposed verification specification, not verified Lean code or a claim of runtime implementation. Safety means every reachable logical state is valid, including failure and termination paths. Liveness, scheduling fairness, availability, cryptographic security, physical persistence and external rollback require additional hypotheses. No such guarantees follow merely from the Foundation refinement chain.
