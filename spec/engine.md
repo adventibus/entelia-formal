@@ -759,7 +759,8 @@ The Lean specification (`lean/Entelia/Engine/`), by dependency:
 | `Runtime` | Indexer interface, Engine state, transactions, $\operatorname{handle}$, $\operatorname{act}$, the Engine machine, the Runtime system |
 | `Worker` | Worker contract, trusted-mode conformance, answering Workers, a contract-keeping Worker |
 | `Obligations` | Stamps, Indexer contracts, completeness and acceptance, bounded proposals, traces and runs, E-T1 … E-T12, User isolation, trusted mode, `SafeRuntime` and the main implication `E_Main` |
-| `Witness` | A concrete run: an Engine request reaches the Store and is answered |
+| `Witness` | A concrete run: an Engine request reaches the Store and is answered; the contracts are satisfiable |
+| `Proofs` | Obligations that are invariants of the Engine program: User isolation |
 
 Every definition builds with no `sorry` and no axiom beyond `propext` and `Quot.sound`.
 
@@ -781,13 +782,13 @@ Stated in `Obligations.lean` for configuration $C$, Workers $W$, Users $U$ and K
 | E-T10 | Recovery safety: at most one version per attempt; along the head's chain, no job commits twice (E3.3). | Stated, under `Contracts` and `Admitted` |
 | E-T11 | Input preservation: a commit leaves the payload of every endpoint its witness does not mention. | Stated, under `Contracts` and `Admitted` |
 | E-T12 | Conditional recovery: under the hypotheses of E7.5 (`RecoveryHyp`), an executor that stays live eventually has a new record in the journal. | Stated, under `Contracts`, `CtxComplete`, `Accepts` |
-| User isolation | Every validation for a connection carries an association of the sending User (E6.1); every $\mathsf{Deliver}$ to a User carries an outbox entry of its own connection (`E_UserOut`, under `BoundaryContracts`). | Stated |
+| User isolation | Every validation for a connection carries an association of the sending User (E6.1); every $\mathsf{Deliver}$ to a User carries an outbox entry of its own connection (`E_UserOut`, under `BoundaryContracts`). | Validation part proved (`e_UserIso`, a local invariant of the Engine via `machine_invariant`); `E_UserOut` stated |
 | Trusted mode | Contract-keeping, conforming Workers make every result in flight admitted (`E_Trusted`); in the checked modes it holds trivially. | Checked modes proved (`admitted_checked`); trusted stated |
 | Main | `E_Main`: under `Contracts` and `Admitted`, $\operatorname{WorkerContracts}(W)\Rightarrow\operatorname{SafeRuntime}$: only the Engine changes the Store, every reachable Store is valid, every step projects to at most one Kernel step, and no job commits twice. | Stated |
 
 Also proved: the genesis Store decodes to $k_0$ (`decode_genesis`); a Store invariant preserved by Engine transactions holds forever (`store_invariant`); a contract-keeping Worker exists (`simpleWorker_contract`); the Indexer contracts are satisfiable (`trivial_contracts`, `trivial_outSound`).
 
-**What remains is proof, not definition.** Every protocol step, fault and contract of this document has a Lean definition. The stated obligations (E-T3 … E-T7, E-T10 … E-T12, User isolation, `E_Main`) are proved by induction over `Step` with the contracts as hypotheses; realizability and recovery, and the witness runs of E8.3, additionally need a concrete Indexer that keeps the completeness contracts. A duplicated staging transaction for a User's input may re-stage an object after it was collected; it is collected again once the connection closes (space, not safety).
+**What remains is proof, not definition.** Every protocol step, fault and contract of this document has a Lean definition. The stated obligations (E-T3 … E-T7, E-T10 … E-T12, `E_UserOut`, `E_Main`) are proved by induction over `Step` with the contracts as hypotheses; realizability and recovery, and the witness runs of E8.3, additionally need a concrete Indexer that keeps the completeness contracts. A duplicated staging transaction for a User's input may re-stage an object after it was collected; it is collected again once the connection closes (space, not safety).
 
 ### E8.3 (Witnesses)
 

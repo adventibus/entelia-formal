@@ -283,6 +283,8 @@ end Entelia.Foundation.Checks
 #print axioms Entelia.Engine.e_T8
 #print axioms Entelia.Engine.e_T9
 #print axioms Entelia.Engine.admitted_checked
+#print axioms Entelia.Engine.machine_invariant
+#print axioms Entelia.Engine.e_UserIso
 #print axioms Entelia.Engine.Witness.engine_reaches_store
 #print axioms Entelia.Engine.Witness.init_decodes
 #print axioms Entelia.Engine.Witness.trivial_contracts

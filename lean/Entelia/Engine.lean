@@ -20,3 +20,4 @@ import Entelia.Engine.Runtime
 import Entelia.Engine.Worker
 import Entelia.Engine.Obligations
 import Entelia.Engine.Witness
+import Entelia.Engine.Proofs

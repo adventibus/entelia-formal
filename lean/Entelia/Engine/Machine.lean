@@ -257,4 +257,44 @@ theorem store_invariant {D : System I Msg Tag Key Val} (Q : (Key → Option Val)
     · rw [h]; exact ih
     · rw [h]; exact hQ i T _ ha ih
 
+/-- A local invariant of machine `i`: if every incarnation starts in `Inv` and its local, send
+    and receive steps keep `Inv`, then `Inv` holds of machine `i`'s state in every reachable
+    system state. Other machines, the Store, the network and faults cannot break it. -/
+theorem machine_invariant {D : System I Msg Tag Key Val} (i : I) (Inv : (D.P i).X → Prop)
+    (h0 : ∀ ι, Inv ((D.P i).init ι))
+    (hτ : ∀ x x', Inv x → (D.P i).tau x x' → Inv x')
+    (hs : ∀ x a c x', Inv x → (D.P i).snd x a c x' → Inv x')
+    (hr : ∀ x a c x', Inv x → (D.P i).rcv x a c x' → Inv x') :
+    ∀ d, D.Reach d → ∀ x, d.p i = some x → Inv x := by
+  intro d hd
+  induction hd with
+  | init h => subst h; intro x hx; simp [SysState.init] at hx; subst hx; exact h0 0
+  | step _ hst ih =>
+    intro y hy
+    cases hst with
+    | @«local» j x x' hx ht =>
+      by_cases hj : i = j
+      · subst hj; dsimp only at hy; rw [upd_same] at hy; cases hy; exact hτ _ _ (ih _ hx) ht
+      · dsimp only at hy; rw [upd_ne _ _ hj] at hy; exact ih _ hy
+    | @send j x x' a c hx ht =>
+      by_cases hj : i = j
+      · subst hj; dsimp only at hy; rw [upd_same] at hy; cases hy; exact hs _ _ _ _ (ih _ hx) ht
+      · dsimp only at hy; rw [upd_ne _ _ hj] at hy; exact ih _ hy
+    | @recv j x x' a c n₁ n₂ _ hx ht =>
+      by_cases hj : i = j
+      · subst hj; dsimp only at hy; rw [upd_same] at hy; cases hy; exact hr _ _ _ _ (ih _ hx) ht
+      · dsimp only at hy; rw [upd_ne _ _ hj] at hy; exact ih _ hy
+    | store => exact ih _ hy
+    | denied => exact ih _ hy
+    | loss => exact ih _ hy
+    | dup => exact ih _ hy
+    | @crash j x hx =>
+      by_cases hj : i = j
+      · subst hj; dsimp only at hy; rw [upd_same] at hy; cases hy
+      · dsimp only at hy; rw [upd_ne _ _ hj] at hy; exact ih _ hy
+    | @restart j hx =>
+      by_cases hj : i = j
+      · subst hj; dsimp only at hy; rw [upd_same] at hy; cases hy; exact h0 _
+      · dsimp only at hy; rw [upd_ne _ _ hj] at hy; exact ih _ hy
+
 end Entelia.Engine
