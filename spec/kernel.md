@@ -384,7 +384,7 @@ $\operatorname{Valid}_K(M,J,\eta)$ is the conjunction of:
 | ID | Theorem |
 |---|---|
 | **A. Model construction** | |
-| K-A1 | Model existence: a compatible $\mathsf M_5$ instance (free tagged monoid $C$, finite specification family, concrete policy), genesis of the K4.1 shape (exactly $\omega$ and $\rho$, only the boundary channel with empty payloads, $\rho$ provider and root but not issuer, $\omega$ trusted issuer, empty registry) and $\operatorname{Valid}_K(k_0)$. |
+| K-A1 | Model existence: a compatible $\mathsf M_5$ instance (a concrete payload monoid with an injective envelope encoding, finite specification family, concrete policy), genesis of the K4.1 shape (exactly $\omega$ and $\rho$, only the boundary channel with empty payloads, $\rho$ provider and root but not issuer, $\omega$ trusted issuer, empty registry) and $\operatorname{Valid}_K(k_0)$. |
 | K-A2 | Foundation simulation: $k\to_K^{\mathrm{commit}}k'\Rightarrow\pi_K(k)\to_5^*\pi_K(k')$. |
 | **B. Functional realizability** | |
 | K-B1 | Provision: from any valid state meeting the K3.2 premises, a provision commit exists, in all six cases of K3.3. |
@@ -403,7 +403,12 @@ $\operatorname{Valid}_K(M,J,\eta)$ is the conjunction of:
 
 Logical atomicity is K7.3 (definitional); post-recovery execution follows from K-D2 and group B. Group B assumes the model's $\ell$ admits every computation and that $U$, $E$ are infinite: the Kernel restricts computation through $\operatorname{Adm}$, not through $\ell$.
 
-The definitions and these statements are in `lean/Entelia/Kernel/` (`Witness`, `Basic`, `Journal`, `Commit`, `Invariant`, `Obligations`). K-A2 and K6.3 are already proved there, as checks that the definitions fit the Foundation.
+The definitions and these statements are in `lean/Entelia/Kernel/` (`Witness`, `Basic`, `Journal`, `Commit`, `Invariant`, `Obligations`). Proved so far:
+
+- K-A2 and K6.3, for every model: commits are $\mathsf M_5$ paths and append one record.
+- K-B1, for every model (`Realize`): an admissible provision always has a legal witness of the prescribed shape, given fresh names and a total $\ell$.
+- K-A1, for one concrete model (`Model`): payloads $C=\mathbb N\to\mathbb N$ with pointwise addition, envelopes and protocol messages laid out in fixed slots (so $\operatorname{enc}$ is injective), four specifications ($\omega$, $\rho$, a server, a client) whose relations admit every step, an operator/member policy, and the K4.1 genesis.
+- K-B5, in that model (`Run`): one run from $k_0$ — register a server, provide a client, bind them, send data from client to server, hand an endpoint over, close the channel, terminate the server, restore the prefix before termination. The restore brings back the server's data, its control link and Root's registry entry (`restore_recovers`).
 
 ### K8.3 (Discipline)
 

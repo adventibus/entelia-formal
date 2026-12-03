@@ -255,3 +255,7 @@ end Entelia.Foundation.Checks
 #print axioms Entelia.Kernel.commit_appends
 #print axioms Entelia.Kernel.k_A2
 #print axioms Entelia.Kernel.k_B1
+#print axioms Entelia.Kernel.Model.k_A1
+#print axioms Entelia.Kernel.Model.k_B1_model
+#print axioms Entelia.Kernel.Model.k_B5
+#print axioms Entelia.Kernel.Model.restore_recovers

@@ -2,11 +2,11 @@
   Entelia Kernel — proof obligations (statements)
   Source: `spec/kernel.md` K8.2.
 
-  The 13 obligations are stated here as propositions over a Kernel model `K`; proving them
-  is the next stage. Model existence (K-A1) and composition (K-B5) are obligations to supply
-  one concrete model satisfying the statement. Two obligations that follow directly from the
-  definitions are already proved here as a check that the definitions fit together:
-  `k_A2` (Foundation simulation) and `commit_appends` (K6.3).
+  The 13 obligations are stated here as propositions over a Kernel model `K`. Model existence
+  (K-A1) and composition (K-B5) are obligations to supply one concrete model satisfying the
+  statement (`Model.lean`, `Run.lean`). Two obligations that follow directly from the
+  definitions are proved here: `k_A2` (Foundation simulation) and `commit_appends` (K6.3).
+  K-B1 is proved for every model in `Realize.lean`.
 -/
 
 import Entelia.Kernel.Invariant
