@@ -286,6 +286,8 @@ end Entelia.Foundation.Checks
 #print axioms Entelia.Engine.machine_invariant
 #print axioms Entelia.Engine.e_UserIso
 #print axioms Entelia.Engine.e_T7
+#print axioms Entelia.Engine.built_change
+#print axioms Entelia.Engine.e_T10_attempt
 #print axioms Entelia.Engine.Witness.engine_reaches_store
 #print axioms Entelia.Engine.Witness.init_decodes
 #print axioms Entelia.Engine.Witness.trivial_contracts

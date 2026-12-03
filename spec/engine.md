@@ -762,6 +762,7 @@ The Lean specification (`lean/Entelia/Engine/`), by dependency:
 | `Witness` | A concrete run: an Engine request reaches the Store and is answered; the contracts are satisfiable |
 | `Proofs` | Obligations that are invariants of the Engine program: User isolation |
 | `Bounds` | Bounded commit (E-T7): bounds per transaction kind and the system invariant |
+| `Safety` | Only the Engine's built transactions change the Store (`built_change`, `built_invariant`); at most one version per attempt (`e_T10_attempt`) |
 
 Every definition builds with no `sorry` and no axiom beyond `propext` and `Quot.sound`.
 
@@ -780,7 +781,7 @@ Stated in `Obligations.lean` for configuration $C$, Workers $W$, Users $U$ and K
 | E-T7 | Bounded commit: every transaction the Engine requests reads and writes at most $8+2L$ keys (under `ConfBounded`). | Proved (`e_T7`): a system invariant over the Store, the Engine's state and the network, kept by every step and fault |
 | E-T8 | Fault isolation: every fault leaves the Store unchanged. | Proved (`e_T8`) |
 | E-T9 | Machine replacement: a crashed Engine restarts at a new incarnation with every datum in the Store. | Proved (`e_T9`) |
-| E-T10 | Recovery safety: at most one version per attempt; along the head's chain, no job commits twice (E3.3). | Stated, under `Contracts` and `Admitted` |
+| E-T10 | Recovery safety: at most one version per attempt; along the head's chain, no job commits twice (E3.3). | First part proved (`e_T10_attempt`, for every configuration, with no contract); second part stated, under `Contracts` and `Admitted` |
 | E-T11 | Input preservation: a commit leaves the payload of every endpoint its witness does not mention. | Stated, under `Contracts` and `Admitted` |
 | E-T12 | Conditional recovery: under the hypotheses of E7.5 (`RecoveryHyp`), an executor that stays live eventually has a new record in the journal. | Stated, under `Contracts`, `CtxComplete`, `Accepts` |
 | User isolation | Every validation for a connection carries an association of the sending User (E6.1); every $\mathsf{Deliver}$ to a User carries an outbox entry of its own connection (`E_UserOut`, under `BoundaryContracts`). | Validation part proved (`e_UserIso`, a local invariant of the Engine via `machine_invariant`); `E_UserOut` stated |

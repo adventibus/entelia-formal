@@ -198,7 +198,7 @@ def assocIs (ρ : Store Sid Auth WId UId) (κ : Id) (l : UId) : Bool :=
 def txCreate (x : Id) (A : AttRec Sid Auth WId) (rcs : List (Id × Nat)) :
     Txn Key (Val Sid Auth WId UId) :=
   ⟨[.att x, .ast x] ++ rcs.map (fun oc => .rc oc.1),
-   fun ρ => (attOf (ρ (.att x))).isNone && (statusOf (ρ (.ast x))).isNone &&
+   fun ρ => (ρ (.att x)).isNone && (ρ (.ast x)).isNone &&
      rcsAsRead ρ rcs && rcs.all (fun oc => decide (1 ≤ oc.2)),
    [(.att x, some (.att A)), (.ast x, some (.status .active))] ++
    rcs.map fun (o, c) => (.rc o, some (.count (c + 1)))⟩
