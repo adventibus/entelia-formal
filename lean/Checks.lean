@@ -337,3 +337,5 @@ end Entelia.Foundation.Checks
 #print axioms Entelia.Engine.trace_valid
 #print axioms Entelia.Engine.hist_run
 #print axioms Entelia.Engine.e_T12
+#print axioms Entelia.Engine.e_T3_record
+#print axioms Entelia.Engine.commit_read

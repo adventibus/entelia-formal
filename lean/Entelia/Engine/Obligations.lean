@@ -21,8 +21,9 @@
   - `RestoreSound`: a restore target whose transaction applies yields a Kernel restore;
   - `CacheFrame`: the cache invariant survives each auxiliary transaction kind of the Engine;
     `GenesisValid`: the genesis Store is valid;
-  - `OutSound`, `InputOnce` (`BoundaryContracts`): the outbox plan answers only the
-    connection's outbox entries, and an input is applied once per sequence number;
+  - `OutSound` (`BoundaryContracts`): the outbox plan answers only the connection's outbox
+    entries. Input deduplication by sequence number is the boundary specification's (`ω`)
+    business and the User's; no Engine theorem rests on it;
   - `ConfBounded`: read plans take a bounded number of bounded reads; plans and drafts are
     bounded;
   - `ValComplete`, `CtxComplete`: what realizability and recovery need.
@@ -301,19 +302,10 @@ def OutSound (K : KM) (C : Cf) (cacheOK : St → Prop)
     (C.outQ A).next rs = none →
     ∀ e ∈ (C.outQ A).answer rs, ∃ s₀, S s₀ ∧ ∃ k, decode K s₀ = some k ∧ e ∈ outbox k A.p
 
-/-- Input is applied once per sequence number (E6.2), for the boundary's record `seen k p seq`
-    of inputs taken on endpoint `p`: a commit of the input proposal records it, and once it is
-    recorded such a commit changes no payload. -/
-def InputOnce (K : KM) (C : Cf) (seen : KSt → Ref Id → Nat → Prop) : Prop :=
-  ∀ (s : St) (A : AssocRec UId) seq o (k k' : KSt) rp, Represents s (C.omegaIn A seq o) rp →
-    CommitOf K k rp k' →
-    seen k' A.p seq ∧ (seen k A.p seq → ∀ (q : Ref Id) v, Payload k.M q v ↔ Payload k'.M q v)
-
 /-- The boundary contracts (E6.2). -/
 structure BoundaryContracts (K : KM) (C : Cf) (cacheOK : St → Prop)
-    (outbox : KSt → Ref Id → List (Nat × Blob)) (seen : KSt → Ref Id → Nat → Prop) : Prop where
+    (outbox : KSt → Ref Id → List (Nat × Blob)) : Prop where
   out : OutSound K C cacheOK outbox
-  once : InputOnce K C seen
 
 /-- The Indexer contracts needed for safety, in a mode admitting `adm`. -/
 structure Contracts (K : KM) (C : Cf) (cacheOK : St → Prop)
@@ -419,6 +411,16 @@ def E_T3 (C : Cf) (W : WId → RM) (U : UId → RM) : Prop :=
   (∀ d : SS, System.Reach R d → ∀ k x c, ⟨.mach .engine, .mach (.worker k), .msg (.execute x c)⟩ ∈ d.n →
     ∃ A, attOf (d.s (.att x)) = some A ∧ A.worker = k ∧ A.ctx = c)
 
+/-- E-T3 (content): under the contracts, the record of a version from attempt `x` carries the
+    proposal of a `Result(x)` that `x`'s Worker sent earlier in the run (by `ValFaithful`). -/
+def E_T3_record (KP : KParams Sid Auth) (C : Cf) (W : WId → RM) (U : UId → RM) (cacheOK : St → Prop)
+    (adm : Ctx Sid Auth → PRes Sid Auth → Ev → Prop) : Prop :=
+  Contracts K C cacheOK adm → Admitted C W U adm →
+  ∀ (tr : List SS) d, Trace R tr → tr.head? = some d →
+    ∀ v r x, verOf (d.s (.ver v)) = some r → r.origin = some x →
+      ∃ A rec, attOf (d.s (.att x)) = some A ∧ r.record = some rec ∧
+        ∃ d₁ ∈ tr, ∃ ev, ⟨.mach (.worker A.worker), .mach .engine, .msg (.result x rec.r ev)⟩ ∈ d₁.n
+
 /-- E-T4: Kernel refinement. Under the contracts, every step keeps the Store valid and projects
     to no Kernel step or to one. -/
 def E_T4 (KP : KParams Sid Auth) (C : Cf) (W : WId → RM) (U : UId → RM) (cacheOK : St → Prop)
@@ -498,13 +500,17 @@ def E_T10 (KP : KParams Sid Auth) (C : Cf) (W : WId → RM) (U : UId → RM) (ca
   ∀ d : SS, System.Reach R d → NoDuplicates d.s
 
 /-- E-T11: input preservation, under the contracts. A commit leaves the payload of every
-    endpoint whose channel its witness does not mention. -/
+    endpoint whose channel its witness does not mention; and on an endpoint it reads once,
+    `read p u v`, it takes exactly the selected `v` and leaves the rest `u`, the payload at
+    commit time minus the selection, including what arrived while the computation ran. -/
 def E_T11 (KP : KParams Sid Auth) (C : Cf) (W : WId → RM) (U : UId → RM) (cacheOK : St → Prop)
     (adm : Ctx Sid Auth → PRes Sid Auth → Ev → Prop) : Prop :=
   Contracts K C cacheOK adm → Admitted C W U adm →
   ∀ (d d' : SS) (k k' : KSt), System.Reach R d → Step R d d' → decode K d.s = some k →
-    decode K d'.s = some k' → Commit K k k' → ∀ rec ∈ k'.J.drop k.J.length, ∀ (p : Ref Id) v,
-      p.chan ∉ rec.w.flatMap TStep.chans → (Payload k.M p v ↔ Payload k'.M p v)
+    decode K d'.s = some k' → Commit K k k' → ∀ rec ∈ k'.J.drop k.J.length,
+      (∀ (p : Ref Id) v, p.chan ∉ rec.w.flatMap TStep.chans → (Payload k.M p v ↔ Payload k'.M p v)) ∧
+      ∀ w₁ w₂ (p : Ref Id) u v, rec.w = w₁ ++ TStep.read p u v :: w₂ →
+        p.chan ∉ (w₁ ++ w₂).flatMap TStep.chans → Payload k.M p (u + v) ∧ Payload k'.M p u
 
 /-- E-T12: conditional recovery, as a possibility. From a reachable state, possibly after
     faults (the Engine may be crashed; attempts may be lost), where executor `a` is live and a
@@ -539,8 +545,8 @@ def E_UserIso (C : Cf) (W : WId → RM) (U : UId → RM) : Prop :=
     an outbox entry of the endpoint of `κ`, an association of `l`, in a Store state of the run. -/
 def E_UserOut (KP : KParams Sid Auth) (C : Cf) (W : WId → RM) (U : UId → RM) (cacheOK : St → Prop)
     (adm : Ctx Sid Auth → PRes Sid Auth → Ev → Prop)
-    (outbox : KSt → Ref Id → List (Nat × Blob)) (seen : KSt → Ref Id → Nat → Prop) : Prop :=
-  Contracts K C cacheOK adm → BoundaryContracts K C cacheOK outbox seen → Admitted C W U adm →
+    (outbox : KSt → Ref Id → List (Nat × Blob)) : Prop :=
+  Contracts K C cacheOK adm → BoundaryContracts K C cacheOK outbox → Admitted C W U adm →
   ∀ (tr : List SS) d, Trace R tr → tr.head? = some d →
     ∀ l κ seq b, ⟨.mach .engine, .mach (.user l), .msg (.deliver κ seq b)⟩ ∈ d.n →
       ∃ d₁ ∈ tr, ∃ A, assocOf (d₁.s (.assoc κ)) = some A ∧ A.user = l ∧

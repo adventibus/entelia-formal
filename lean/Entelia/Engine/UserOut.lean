@@ -47,9 +47,8 @@ theorem assocOf_some {w : Option (Val Sid Auth WId UId)} {A : AssocRec UId} (h :
   · cases h
 
 /-- `E_UserOut`: User output isolation. -/
-theorem e_UserOut (outbox : KState Id Id (Bag Sid Auth) Sid Auth Nat → Ref Id → List (Nat × Blob))
-    (seen : KState Id Id (Bag Sid Auth) Sid Auth Nat → Ref Id → Nat → Prop) :
-    E_UserOut KP C W U cacheOK adm outbox seen := by
+theorem e_UserOut (outbox : KState Id Id (Bag Sid Auth) Sid Auth Nat → Ref Id → List (Nat × Blob)) :
+    E_UserOut KP C W U cacheOK adm outbox := by
   intro hC hB hA tr d htr hh l κ seq b hp
   obtain ⟨A, ρ, rs, hl, ⟨d₁, hd₁, hρ⟩, hassoc, hrs, hnext, hmem⟩ :=
     (VJ.trace C W U tr d htr hh).2.2.2 _ hp rfl l κ seq b rfl rfl
