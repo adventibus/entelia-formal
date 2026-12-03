@@ -64,9 +64,12 @@ Core supplies default specifications, the Engine, a Worker/Provider SDK and exte
 |---|---|---|
 | Foundation (mechanized) | [`foundations.md`](foundations.md), `lean/Entelia/Foundation/` | Done: refinement chain and structural guarantees |
 | Kernel | [`kernel.md`](kernel.md) | K8.2: A. model construction, B. functional realizability, C. semantic soundness, D. history and recovery |
-| Engine | [`engine.md`](engine.md) | Engine, Workers, users and network as separate machines with bounded steps; protocols; refinement to the Kernel; crash, restore and boundary safety |
-| Core | [`core.md`](core.md) | Agent execution model (execution, handler, event, job), standard Providers and SDK; conformance and end-to-end witnesses |
-| Implementation | Engine, Worker API, external API, persistence | Conformance of the real programs to the verified specifications |
+| Distributed machine model | [`engine.md`](engine.md) §1 | Machines, Store contract, network and faults, with no Entelia notion |
+| Engine | [`engine.md`](engine.md) §2–§9 | Durable representation, attempts, protocols, bounded atomic commit; refinement to the Kernel; fault isolation, machine replacement, recovery safety |
+| Reference Engine | Implementation | A real distributed Engine conforming to the formal model |
+| Core | [`core.md`](core.md) | Agent execution model (execution, handler, event, job), SDK, external-effect contracts |
+| Standard Providers | [`core.md`](core.md) | Auth, Session, Agent, Tool specifications and Workers |
+| System conformance | Implementation | End-to-end conformance and fault testing of the real system |
 
 Use the existing Lean 4 toolchain and dependency policy; no `sorry`, `admit` or user axioms. Abstract specifications, trust and external implementation conformance are explicit parameters/hypotheses, not unproved global axioms. Report theorem signatures, assumptions, clean build and `#print axioms` dependencies. A checked conditional theorem is not evidence that a deployed Worker, authenticator or external system satisfies its hypotheses.
 

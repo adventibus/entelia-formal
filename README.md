@@ -9,7 +9,7 @@ Mechanized formal specification and structural safety verification of Entelia in
 | [`spec/foundations.md`](spec/foundations.md) | **Machine Foundation ($\mathsf M_0$–$\mathsf M_5$):** State, Executor, Concurrent, Private, Channel, and Capability Channel Machines | Mechanized & proved in `lean/` |
 | [`spec/overview.md`](spec/overview.md) | Architecture and verification roadmap | Draft |
 | [`spec/kernel.md`](spec/kernel.md) | **Kernel** on $\mathsf M_5$: Provider, atomic commit, history and recovery | Specification draft; Lean definitions and the 13 obligation statements in `lean/Entelia/Kernel/`; K-A1, K-A2, K-B1–K-B5, K-C3 and safety proved; K-C1, K-C2 and group D pending |
-| [`spec/engine.md`](spec/engine.md) | **Engine** runtime: Engine, Workers, users and network as distributed machines with bounded steps; Engine–Worker and user protocols; refinement to the Kernel | Specification draft |
+| [`spec/engine.md`](spec/engine.md) | **Engine**: distributed machine system (machines, Store, network, faults); stateless Engine nodes and Workers on a durable Store; bounded atomic commit; protocols; refinement to the Kernel | Specification draft |
 | [`spec/core.md`](spec/core.md) | Core: standard Providers (Auth/Session, Agent, Tool) | Draft |
 
 ## Lean 4 Verification (`lean/`)
