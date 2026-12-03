@@ -266,7 +266,7 @@ theorem resend_resp {s : Store Sid Auth WId UId} {x : Id} {A : AttRec Sid Auth W
 /-- E-T5 (commit): bounded realizability. -/
 theorem e_T5 (KP : KParams Sid Auth) (B Q : Nat) (cacheOK : Store Sid Auth WId UId → Prop)
     (evOK : PRes Sid Auth → Ev → Prop) : E_T5 KP C W U B Q cacheOK evOK := by
-  intro hV d k x A b η r rp k' ev hR hSV hdec _ hhead hatt hast hstamp hcov hcre hev hB hrep hco
+  intro hV d k x A b η r rp k' ev hR hSV hdec hhead hatt hast hstamp hcov hcre hev hB hrep hco
     ⟨obs, y, hans, hy, hidle⟩ hE
   obtain ⟨hfv, hfn⟩ := fresh_next C W U hR hE 2
   obtain ⟨P, hP, happ, k'', hdec'', hco''⟩ := hV d.s x A b η r ev k rp k' _ hSV hdec hhead hatt hast
@@ -420,13 +420,38 @@ theorem create_resp {s : Store Sid Auth WId UId} (ι sq : Nat) (xid : Id) (A : A
   intro o ho
   simp [restrict, readTx, ho]
 
-/-- E-T5 (dispatch). -/
-theorem e_T5_dispatch (KP : KParams Sid Auth) (cacheOK : Store Sid Auth WId UId → Prop) (Q : Nat) :
-    E_T5_dispatch KP C W U cacheOK Q := by
-  intro hCC hCS d k a u wk hR hSV hdec hlive _ hE
+/-- A single valid Store is a history. -/
+theorem hist_one {K : KernelModel Id Id (Bag Sid Auth) Sid Auth Nat} {cacheOK : Store Sid Auth WId UId → Prop}
+    {s : Store Sid Auth WId UId} (hv : SValid K cacheOK s) : Hist K cacheOK (· = s) := by
+  refine ⟨fun s' h => h ▸ hv, ?_⟩
+  rintro s₁ s₂ k w w' rfl rfl _ hw hw'
+  rw [hw] at hw'; exact Option.some.inj hw'
+
+/-- The reads of a plan on a quiet Store come from it. -/
+theorem readFrom_runQ {α : Type} (q : Query Sid Auth WId UId α) (s : Store Sid Auth WId UId) (n : Nat) :
+    ReadFrom (· = s) (runQ q s n []) := by
+  intro ρ hρ
+  rcases runQ_reads q s n [] ρ hρ with h | ⟨ks, rfl⟩
+  · cases h
+  · refine ⟨s, rfl, fun k hk => ?_⟩
+    unfold restrict at hk ⊢; split
+    · rfl
+    · next h => simp [h] at hk
+
+/-- Dispatch on an unchanged Store: after enough Engine restarts, the Engine runs the context
+    plan, reads the counts and creates the attempt; no other machine moves. -/
+theorem dispatch_run (KP : KParams Sid Auth) (cacheOK : Store Sid Auth WId UId → Prop) (Q : Nat)
+    (hCC : CtxComplete KP.model C cacheOK Q) (d : SysState (runtime C W U)) k a u (wk : WId)
+    (hR : System.Reach (runtime C W U) d) (hSV : SValid KP.model cacheOK d.s)
+    (hdec : decode KP.model d.s = some k) (hlive : Live KP.model k.M a u) (hE : d.p .engine ≠ none) :
+    ∃ d' D x, (System.machine (runtime C W U)).Steps d d' ∧
+      Answered (C.ctxQ a) (runQ (C.ctxQ a) d.s Q []) (some D) ∧
+      (txCreate x ⟨D.job, wk, D.ctx, D.objs⟩ (D.objs.map fun o => (o, cnt (d.s (.rc o))))).applies d.s = true ∧
+      d'.s = (txCreate x ⟨D.job, wk, D.ctx, D.objs⟩ (D.objs.map fun o => (o, cnt (d.s (.rc o))))).apply d.s ∧
+      (∀ i, i ≠ .engine → d'.p i = d.p i) ∧ d'.p .engine ≠ none := by
   obtain ⟨L, hL⟩ := reach_supp C W U d hR
   let N := (L.map Key.attInc).sum
-  obtain ⟨d₁, h₁, hx₁, -, hs₁, -⟩ := resets C W U N d hE
+  obtain ⟨d₁, h₁, hx₁, -, hs₁, hp₁⟩ := resets C W U N d hE
   let ι := d.inc .engine + N + 1
   have hfresh : ∀ sq, d.s (.att (ι, sq)) = none ∧ d.s (.ast (ι, sq)) = none := by
     intro sq
@@ -442,26 +467,24 @@ theorem e_T5_dispatch (KP : KParams Sid Auth) (cacheOK : Store Sid Auth WId UId 
         have := le_sum_attInc L _ (hL _ (by rw [h]; exact fun h => by cases h))
         simp [Key.attInc, ι, N] at this; omega
   -- dispatch: run the context plan
-  obtain ⟨d₂, h₂, hx₂, hs₂, -⟩ := m_local C W U (i := .engine)
+  obtain ⟨d₂, h₂, hx₂, hs₂, hf₂⟩ := m_local C W U (i := .engine)
     (x' := loop (idle ι 1) (C.ctxQ a) [] (.ctx a wk) (finCtx wk)) hx₁ (Or.inr ⟨.dispatch a wk, rfl⟩)
-  obtain ⟨d₃, sq, h₃, hx₃, hs₃, -⟩ := loop_run C W U ι (C.ctxQ a) (.ctx a wk) (finCtx wk)
+  obtain ⟨d₃, sq, h₃, hx₃, hs₃, hf₃⟩ := loop_run C W U ι (C.ctxQ a) (.ctx a wk) (finCtx wk)
     (fun _ _ _ _ => rfl) Q [] d₂ 1 hx₂
   have hs₂' : d₂.s = d.s := by rw [hs₂, hs₁]
   rw [hs₂'] at hx₃
-  obtain ⟨D, hD⟩ := hCC d.s k a u hSV hdec hlive
-  obtain ⟨hja, -, -, -, -, -, -, -, -, -, -, -, -, -, hrc⟩ :=
-    hCS d.s a _ D hSV (agreeImm_runQ (C.ctxQ a) d.s Q) hD
+  obtain ⟨D, hD, hrc⟩ := hCC d.s k a u hSV hdec hlive
   let A : AttRec Sid Auth WId := ⟨D.job, wk, D.ctx, D.objs⟩
   have hx₃' : d₃.p .engine = some ((idle ι (sq + 1)).req (.pin (ι, sq) A) (readTx (A.objs.map .rc))) := by
     have hq₁ : (C.ctxQ a).next (runQ (C.ctxQ a) d.s Q []) = none := hD.1
     have hq₂ : (C.ctxQ a).answer (runQ (C.ctxQ a) d.s Q []) = some D := hD.2
     rw [hx₃]; simp only [loop, hq₁, hq₂]; rfl
   -- pin: read the reference counts
-  obtain ⟨d₄, h₄, hx₄, hs₄, -⟩ := round C W U hx₃'
+  obtain ⟨d₄, h₄, hx₄, hs₄, hf₄⟩ := round C W U hx₃'
   rw [readTx_apply, hs₃, hs₂'] at hs₄
   rw [hs₃, hs₂', create_resp] at hx₄
   -- create the attempt
-  obtain ⟨d₅, h₅, -, hs₅, -⟩ := round C W U hx₄
+  obtain ⟨d₅, h₅, hx₅, hs₅, hf₅⟩ := round C W U hx₄
   rw [hs₄] at hs₅
   have happ : (txCreate (ι, sq) A (A.objs.map fun o => (o, cnt (d.s (.rc o))))).applies d.s = true := by
     simp only [txCreate, Txn.applies, Bool.and_eq_true, decide_eq_true_eq]
@@ -471,10 +494,112 @@ theorem e_T5_dispatch (KP : KParams Sid Auth) (cacheOK : Store Sid Auth WId UId 
     · simp [A, Function.comp_def]
     · simp only [rcsAsRead, restrict]; simp; intro a b h; simp [h]
     · simp only [List.all_eq_true, List.mem_map, decide_eq_true_eq]
-      rintro _ ⟨o, ho, rfl⟩; exact hrc.2 o ho
-  refine ⟨d₅, h₁.trans (.step h₂ (h₃.trans (h₄.trans h₅))), (ι, sq), A, ?_, ?_, hja, rfl⟩
-  · rw [hs₅]; unfold Txn.apply; rw [if_pos happ]; simp [txCreate, update, attOf]
-  · rw [hs₅]; unfold Txn.apply; rw [if_pos happ]; simp [txCreate, update, statusOf]
+      rintro _ ⟨o, ho, rfl⟩; exact hrc o ho
+  refine ⟨d₅, D, (ι, sq), h₁.trans (.step h₂ (h₃.trans (h₄.trans h₅))), hD, happ, hs₅,
+    fun i hi => ?_, by rw [hx₅]; exact fun h => by cases h⟩
+  rw [hf₅.2 i hi, hf₄.2 i hi, hf₃.2 i hi, hf₂.2 i hi, hp₁ i hi]
+
+theorem create_att {s : Store Sid Auth WId UId} {x : Id} {A : AttRec Sid Auth WId} {rcs : List (Id × Nat)}
+    (happ : (txCreate x A rcs).applies s = true) :
+    attOf ((txCreate x A rcs).apply s (.att x)) = some A ∧
+      statusOf ((txCreate x A rcs).apply s (.ast x)) = some .active := by
+  unfold Txn.apply; rw [if_pos happ]
+  exact ⟨by simp [txCreate, update, attOf], by simp [txCreate, update, statusOf]⟩
+
+/-- E-T5 (dispatch). -/
+theorem e_T5_dispatch (KP : KParams Sid Auth) (cacheOK : Store Sid Auth WId UId → Prop) (Q : Nat) :
+    E_T5_dispatch KP C W U cacheOK Q := by
+  intro hCC hCS d k a u wk hR hSV hdec hlive _ hE
+  obtain ⟨d', D, x, hst, hD, happ, hs, -, -⟩ := dispatch_run C W U KP cacheOK Q hCC d k a u wk hR hSV hdec hlive hE
+  have hja := (hCS (· = d.s) a _ D (hist_one hSV) (readFrom_runQ (C.ctxQ a) d.s Q) hD).1
+  obtain ⟨h1, h2⟩ := create_att happ
+  exact ⟨d', hst, x, _, by rw [hs]; exact h1, by rw [hs]; exact h2, hja, rfl⟩
+
+/-! ## Recovery (E-T12) -/
+
+/-- Two Stores agree on versions, tree nodes and objects. -/
+def KeepVNO (s s' : Store Sid Auth WId UId) : Prop :=
+  (∀ v, s' (.ver v) = s (.ver v)) ∧ (∀ z, s' (.node z) = s (.node z)) ∧ (∀ o, s' (.obj o) = s (.obj o))
+
+theorem chain_vcongr {s s' : Store Sid Auth WId UId} (hv : ∀ v, s' (.ver v) = s (.ver v)) :
+    ∀ f v, chain s' f v = chain s f v
+  | 0, _ => rfl
+  | f + 1, v => by simp only [chain, hv v, chain_vcongr hv f]
+
+theorem resolve_kcongr {s s' : Store Sid Auth WId UId} (h : KeepVNO s s') : resolve s' = resolve s := by
+  funext v
+  exact resolve_eq h.2.1 v (fun o _ => by simp [content, h.2.2 o])
+
+theorem decodeAt_congr (K : KernelModel Id Id (Bag Sid Auth) Sid Auth Nat) {s s' : Store Sid Auth WId UId}
+    (h : KeepVNO s s') (v : Id) (η : Nat) : decodeAt K s' v η = decodeAt K s v η := by
+  simp only [decodeAt, h.1 v, chain_vcongr h.1, resolve_kcongr h]
+
+theorem stampOK_congr (K : KernelModel Id Id (Bag Sid Auth) Sid Auth Nat) {s s' : Store Sid Auth WId UId}
+    (h : KeepVNO s s') (v : Id) (cre : CreRef) (ν : Id) : StampOK K s' v cre ν ↔ StampOK K s v cre ν := by
+  simp only [StampOK, ChangesAt, EnvSameAt, h.1 v, chain_vcongr h.1, decodeAt_congr K h]
+
+/-- Creation writes only the attempt and reference counts. -/
+theorem create_keep {s : Store Sid Auth WId UId} (x : Id) (A : AttRec Sid Auth WId) (rcs : List (Id × Nat)) :
+    KeepVNO s ((txCreate x A rcs).apply s) ∧ (txCreate x A rcs).apply s .head = s .head := by
+  have h : ∀ k, (∀ x', k ≠ .att x') → (∀ x', k ≠ .ast x') → (∀ o, k ≠ .rc o) →
+      (txCreate x A rcs).apply s k = s k := by
+    intro k h1 h2 h3
+    unfold Txn.apply; split
+    · apply update_not_mem
+      intro v hv
+      simp only [txCreate, List.cons_append, List.nil_append, List.mem_cons, Prod.mk.injEq,
+        List.mem_map] at hv
+      rcases hv with ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨⟨o, c⟩, -, he⟩
+      · exact h1 x rfl
+      · exact h2 x rfl
+      · exact h3 o he.1.symm
+    · rfl
+  exact ⟨⟨fun v => h _ (by simp) (by simp) (by simp), fun z => h _ (by simp) (by simp) (by simp),
+    fun o => h _ (by simp) (by simp) (by simp)⟩, h _ (by simp) (by simp) (by simp)⟩
+
+/-- E-T12: conditional recovery, as a possibility. -/
+theorem e_T12 (KP : KParams Sid Auth) (B Q : Nat) (cacheOK : Store Sid Auth WId UId → Prop)
+    (adm : Ctx Sid Auth → PRes Sid Auth → Ev → Prop) (evOK : PRes Sid Auth → Ev → Prop) :
+    E_T12 KP C W U B Q cacheOK adm evOK := by
+  intro hC hCC hVC d k a u wk b η hR hSV hdec hhead hlive ⟨obs, y, hy, hidle, hgood⟩
+  -- the Engine is up, restarting it if it crashed
+  obtain ⟨d0, h0, hs0, hy0, hE0⟩ : ∃ d0, (System.machine (runtime C W U)).Steps d d0 ∧ d0.s = d.s ∧
+      d0.p (.worker wk) = some y ∧ d0.p .engine ≠ none := by
+    cases he : d.p .engine with
+    | some xe => exact ⟨d, .refl _, rfl, hy, by rw [he]; exact fun h => by cases h⟩
+    | none =>
+      have hr : Step (runtime C W U) d _ := .restart (i := .engine) he
+      refine ⟨_, .single hr, rfl, ?_, by simp [upd_same]⟩
+      show upd d.p .engine (some (((runtime C W U).P .engine).init (d.inc .engine + 1))) (.worker wk) = some y
+      rw [upd_ne _ _ (show Mid.worker wk ≠ .engine by simp)]; exact hy
+  have hR0 := hR.steps h0
+  rw [← hs0] at hSV hdec hhead
+  -- dispatch
+  obtain ⟨d₁, D, x, h₁, hD, happ, hs₁, hp₁, hE₁⟩ :=
+    dispatch_run C W U KP cacheOK Q hCC d0 k a u wk hR0 hSV hdec hlive hE0
+  rw [hs0] at hD
+  obtain ⟨r, ev, rp, k', hans, hst, hcov, hcre, hev, hB, hrep, hco⟩ := hgood D hD
+  rw [← hs0] at hD hst hrep
+  obtain ⟨hja, -, hobj⟩ :=
+    hC.ctx (· = d0.s) a _ D (hist_one hSV) (readFrom_runQ (C.ctxQ a) d0.s Q) hD
+  let A : AttRec Sid Auth WId := ⟨D.job, wk, D.ctx, D.objs⟩
+  obtain ⟨hv₁, hdec₁⟩ := valid_create KP.model cacheOK hC.frame hSV x A _ (hobj d0.s rfl) happ
+  obtain ⟨hkeep, hhd⟩ := create_keep (s := d0.s) x A (D.objs.map fun o => (o, cnt (d0.s (.rc o))))
+  obtain ⟨hatt, hast⟩ := create_att happ
+  rw [← hs₁] at hv₁ hdec₁ hkeep hhd hatt hast
+  -- the attempt's Worker answers and the commit applies (E-T5)
+  obtain ⟨d₂, h₂, k'', hdec'', hco''⟩ := e_T5 C W U KP B Q cacheOK evOK hVC d₁ k x A b η r rp k' ev
+    (hR0.steps h₁) hv₁ (by rw [hdec₁, hdec]) (by rw [hhd]; exact hhead) hatt hast
+    (by show StampOK _ _ _ D.job.1 D.job.2; rw [hja, stampOK_congr KP.model hkeep]; exact hst)
+    hcov (by rw [hcre]; exact hja.symm) hev hB
+    (by show r.mapH (resolve d₁.s) = rp; rw [resolve_kcongr hkeep]; exact hrep) hco
+    ⟨obs, y, hans, by rw [hp₁ _ (by simp)]; exact hy0, hidle⟩ hE₁
+  refine ⟨d₂, h0.trans (h₁.trans h₂), k'', hdec'', ?_⟩
+  cases hco'' with
+  | @mk _ _ w γ =>
+    refine ⟨⟨k.gen, inst KP.model k rp, w, γ⟩, by simp, ?_⟩
+    show (inst KP.model k rp).cre = a
+    rw [← hcre]; rfl
 
 end System
 

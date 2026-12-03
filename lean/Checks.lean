@@ -334,3 +334,6 @@ end Entelia.Foundation.Checks
 #print axioms Entelia.Engine.e_T5
 #print axioms Entelia.Engine.e_T5_dispatch
 #print axioms Entelia.Engine.Genesis.e_T1_model
+#print axioms Entelia.Engine.trace_valid
+#print axioms Entelia.Engine.hist_run
+#print axioms Entelia.Engine.e_T12

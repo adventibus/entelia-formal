@@ -119,25 +119,24 @@ theorem genesis_valid (KP : KParams S A) :
     trivial cache invariant. -/
 theorem trivial_contracts (KP : KParams S A) :
     Contracts KP.model trivialConf (fun _ => True) (fun _ _ _ => True) where
-  val := by intro _ _ _ _ _ _ _ _ _ _ h; exact absurd h.2 (by simp [trivialConf])
-  faithful := by intro _ _ _ _ _ _ _ _ _ h; exact absurd h.2 (by simp [trivialConf])
-  window := by intro _ _ _ _ _ _ _ _ _ _ h; exact absurd h.2 (by simp [trivialConf])
-  stamp := by intro _ _ _ _ _ _ _ _ _ _ h; exact absurd h.2 (by simp [trivialConf])
+  val := by intro _ _ _ _ _ _ _ _ _ _ _ _ h; exact absurd h.2 (by simp [trivialConf])
+  faithful := by intro _ _ _ _ _ _ _ _ _ _ _ h; exact absurd h.2 (by simp [trivialConf])
+  window := by intro _ _ _ _ _ _ _ _ _ _ _ _ h; exact absurd h.2 (by simp [trivialConf])
+  stamp := by intro _ _ _ _ _ _ _ _ _ _ _ _ h; exact absurd h.2 (by simp [trivialConf])
   boundary := by
     refine ⟨fun _ _ _ => ⟨rfl, by simp [trivialConf, emptyRes]⟩,
             fun _ _ => ⟨rfl, by simp [trivialConf, emptyRes]⟩, ?_⟩
     intro _ _ _ _ _ _ _ _ _ _ h
     simp [trivialConf] at h
   ctx := by intro _ _ _ _ _ _ h; exact absurd h.2 (by simp [trivialConf])
-  restore := by intro _ _ _ _ _ _ _ _ _ _ h; exact absurd h.2 (by simp [trivialConf])
+  restore := by intro _ _ _ _ _ _ _ _ _ _ _ _ h; exact absurd h.2 (by simp [trivialConf])
   frame := by intro _ _ _ _ _; trivial
   genesis := genesis_valid KP
 
 /-- The trivial configuration's outbox plan keeps `OutSound` for any outbox view. -/
 theorem trivial_outSound (KP : KParams S A) (outbox : KState Id Id (Bag S A) S A Nat → Ref Id → List (Nat × Blob)) :
     OutSound (WId := Nat) KP.model trivialConf (fun _ => True) outbox := by
-  intro s _ _ hs _ _
-  obtain ⟨k, hk⟩ := hs.1
-  exact ⟨k, hk, by simp [trivialConf]⟩
+  intro _ _ _ _ _ _ e he
+  simp [trivialConf] at he
 
 end Entelia.Engine.Witness

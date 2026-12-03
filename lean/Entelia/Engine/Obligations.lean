@@ -25,7 +25,7 @@
     connection's outbox entries, and an input is applied once per sequence number;
   - `ConfBounded`: read plans take a bounded number of bounded reads; plans and drafts are
     bounded;
-  - `ValComplete`, `CtxComplete`, `Accepts`: what realizability and recovery need.
+  - `ValComplete`, `CtxComplete`: what realizability and recovery need.
   Reads are taken at different times; a read agrees with a later Store on the immutable keys
   (versions, nodes, objects, attempt records) still present (`AgreeImm`). Everything else a
   plan depends on is in its transaction's condition.
@@ -141,9 +141,37 @@ def BoundedP (B : Nat) (r : PRes Sid Auth) : Prop :=
 def Represents (s : St) (r : PRes Sid Auth) (rp : Result Id Sid Auth Nat (Bag Sid Auth)) : Prop :=
   r.mapH (resolve s) = rp
 
-/-! ## Indexer contracts -/
+/-! ## Indexer contracts
+
+The contracts are stated against read provenance: a plan's reads are restrictions of Store
+states of a history `S`, valid states that agree on immutable keys (in a run: its states,
+`Prov.VJ.trace`, `Agree.imm_agree`). Agreement alone is not provenance: a read agreeing with a
+Store on immutable keys need not come from it. Historical facts (what a context or an outbox
+describes) hold at a state the reads came from; conditions that must hold when a transaction
+applies are stated at the application state, which is also in the history. -/
 
 section Contracts
+
+/-- A history: valid Store states that agree on immutable keys. -/
+def Hist (K : KM) (cacheOK : St → Prop) (S : St → Prop) : Prop :=
+  (∀ s, S s → SValid K cacheOK s) ∧
+  ∀ s s' k w w', S s → S s' → k.imm = true → s k = some w → s' k = some w' → w = w'
+
+/-- Read provenance: every read is the restriction of a state of history `S`. -/
+def ReadFrom (S : St → Prop) (rs : List St) : Prop :=
+  ∀ ρ ∈ rs, ∃ s, S s ∧ ∀ k, ρ k ≠ none → ρ k = s k
+
+theorem Hist.agreeImm {K : KM} {cacheOK : St → Prop} {S : St → Prop} (hS : Hist K cacheOK S)
+    {s : St} (hs : S s) {rs : List St} (hr : ReadFrom S rs) : AgreeImm s rs := by
+  intro ρ hρ k hk h1 h2
+  obtain ⟨s₁, hs₁, hag⟩ := hr ρ hρ
+  rw [hag k h1]
+  cases hw : s k with
+  | none => exact absurd hw h2
+  | some w =>
+    cases hw' : s₁ k with
+    | none => rw [hag k h1, hw'] at h1; exact absurd rfl h1
+    | some w' => rw [hS.2 s s₁ k w w' hs hs₁ hk hw hw']
 
 /-- Results the mode admits for an origin in Store `s`: User results always (they are always
     checked); Worker results when the stored attempt's context admits them. -/
@@ -155,7 +183,8 @@ def AdmitIn (adm : Ctx Sid Auth → PRes Sid Auth → Ev → Prop) (s : St) :
 /-- Commit plans are sound (E4.3, E4.4). -/
 def ValSound (K : KM) (C : Cf) (cacheOK : St → Prop)
     (adm : Ctx Sid Auth → PRes Sid Auth → Ev → Prop) : Prop :=
-  ∀ (s : St) o r ev v' rs P, SValid K cacheOK s → AgreeImm s rs → AdmitIn adm s o r ev →
+  ∀ (S : St → Prop) (s : St) o r ev v' rs P, Hist K cacheOK S → S s → ReadFrom S rs →
+    AdmitIn adm s o r ev →
     Answered (C.valQ o r ev v') rs (some P) → (txCommit o v' P).applies s = true →
     SValid K cacheOK ((txCommit o v' P).apply s) ∧
     ∃ (k k' : KSt), ∃ rp, decode K s = some k ∧ decode K ((txCommit o v' P).apply s) = some k' ∧
@@ -164,7 +193,7 @@ def ValSound (K : KM) (C : Cf) (cacheOK : St → Prop)
 /-- A plan for an attempt commits the stored attempt's job, with its executor, and selects only
     window rows on endpoints of the attempt's context (E4.3 checks 3–4). -/
 def ValWindow (K : KM) (C : Cf) (cacheOK : St → Prop) : Prop :=
-  ∀ (s : St) x k r ev v' rs P, SValid K cacheOK s → AgreeImm s rs →
+  ∀ (S : St → Prop) (s : St) x k r ev v' rs P, Hist K cacheOK S → S s → ReadFrom S rs →
     Answered (C.valQ (.worker x k) r ev v') rs (some P) →
     (txCommit (.worker x k) v' P).applies s = true →
     ∃ A, attOf (s (.att x)) = some A ∧ P.job = some A.job ∧ P.record.r.cre = A.job.1 ∧
@@ -172,7 +201,7 @@ def ValWindow (K : KM) (C : Cf) (cacheOK : St → Prop) : Prop :=
 
 /-- The job's stamp is current at the plan's base (E4.3 check 2). -/
 def ValStamp (K : KM) (C : Cf) (cacheOK : St → Prop) : Prop :=
-  ∀ (s : St) x k r ev v' rs P, SValid K cacheOK s → AgreeImm s rs →
+  ∀ (S : St → Prop) (s : St) x k r ev v' rs P, Hist K cacheOK S → S s → ReadFrom S rs →
     Answered (C.valQ (.worker x k) r ev v') rs (some P) →
     (txCommit (.worker x k) v' P).applies s = true →
     ∃ A, attOf (s (.att x)) = some A ∧ StampOK K s P.base A.job.1 A.job.2
@@ -180,7 +209,7 @@ def ValStamp (K : KM) (C : Cf) (cacheOK : St → Prop) : Prop :=
 /-- The plan commits exactly the proposal validated: the Worker's result, or the Engine's own
     proposal for `ω` (E4.3, E6.2). -/
 def ValFaithful (K : KM) (C : Cf) (cacheOK : St → Prop) : Prop :=
-  ∀ (s : St) o r ev v' rs P, SValid K cacheOK s → AgreeImm s rs →
+  ∀ (S : St → Prop) (s : St) o r ev v' rs P, Hist K cacheOK S → S s → ReadFrom S rs →
     Answered (C.valQ o r ev v') rs (some P) → (txCommit o v' P).applies s = true →
     P.record.r = r
 
@@ -194,25 +223,26 @@ def BoundarySafe (C : Cf) : Prop :=
   ∀ l l' cred cred' p p' χ χ' op op', C.admit l cred = some (p, χ, op) →
     C.admit l' cred' = some (p', χ', op') → p = p' → l = l'
 
-/-- A draft's context is committed data of its version (E4.1, E-T3): the executor's envelope,
-    owned endpoints with their allocations, window rows present on their endpoints, and the
-    job's stamp. -/
+/-- A draft's context is committed data of the version it was read from (E4.1, E-T3): at a
+    state `s₀` the reads came from, the executor's envelope, owned endpoints with their
+    allocations, window rows present on their endpoints, and the job's stamp. The objects it
+    names are among the draft's objects in every state of the history. Whether the objects are
+    still available is not a historical fact: the creation transaction checks their counts. -/
 def CtxSound (K : KM) (C : Cf) (cacheOK : St → Prop) : Prop :=
-  ∀ (s : St) a rs D, SValid K cacheOK s → AgreeImm s rs → Answered (C.ctxQ a) rs (some D) →
-    D.job.1 = a ∧ StampOK K s D.ctx.ver a D.job.2 ∧
-    ∃ k : KSt, decodeAt K s D.ctx.ver 0 = some k ∧ ∃ u d, EnvAt K k.M u d ∧ d.cre = a ∧
-      D.ctx.s = d.s ∧ D.ctx.α = d.α ∧ D.ctx.cre = d.cre ∧ resolve s D.ctx.b = d.b ∧
+  ∀ (S : St → Prop) a rs D, Hist K cacheOK S → ReadFrom S rs → Answered (C.ctxQ a) rs (some D) →
+    D.job.1 = a ∧ (∃ s₀, S s₀ ∧ StampOK K s₀ D.ctx.ver a D.job.2 ∧
+    ∃ k : KSt, decodeAt K s₀ D.ctx.ver 0 = some k ∧ ∃ u d, EnvAt K k.M u d ∧ d.cre = a ∧
+      D.ctx.s = d.s ∧ D.ctx.α = d.α ∧ D.ctx.cre = d.cre ∧ resolve s₀ D.ctx.b = d.b ∧
       (∀ pc ∈ D.ctx.eps, Owns k.M u pc.1 ∧ ChanAlloc k.J pc.2 pc.1.chan) ∧
       (∀ pc ∈ D.ctx.eps, Present k.M pc.1
-        (rowsBag s ((D.ctx.win.filter fun row => decide (row.p = pc.1)).map fun row =>
-          (row.atom, row.mult)))) ∧
-      (∀ o ∈ ctxObjs s D.ctx, o ∈ D.objs) ∧
-      ∀ o ∈ D.objs, 1 ≤ cnt (s (.rc o))
+        (rowsBag s₀ ((D.ctx.win.filter fun row => decide (row.p = pc.1)).map fun row =>
+          (row.atom, row.mult))))) ∧
+    ∀ s, S s → ∀ o ∈ ctxObjs s D.ctx, o ∈ D.objs
 
 /-- Restore targets are sound (E7.3): the transaction yields a Kernel restore, which requires
     `RecoveryAuthorized`. -/
 def RestoreSound (K : KM) (C : Cf) (cacheOK : St → Prop) : Prop :=
-  ∀ (s : St) i rs v η t κ (l : UId), SValid K cacheOK s → AgreeImm s rs →
+  ∀ (S : St → Prop) (s : St) i rs v η t κ (l : UId), Hist K cacheOK S → S s → ReadFrom S rs →
     Answered (C.restoreQ i) rs (some (v, η, t)) → (txRestore v η t i κ l).applies s = true →
     SValid K cacheOK ((txRestore v η t i κ l).apply s) ∧
     ∃ k k' : KSt, decode K s = some k ∧ decode K ((txRestore v η t i κ l).apply s) = some k' ∧
@@ -263,11 +293,13 @@ def ConfBounded (C : Cf) (Q L : Nat) : Prop :=
   (∀ A rs, ((C.outQ A).answer rs).length ≤ L)
 
 /-- The outbox plan answers only entries of the connection's endpoint's outbox in the decoded
-    state (E6.2), for the boundary's outbox view `outbox k p`. -/
+    state of a Store state the reads came from (E6.2), for the boundary's outbox view
+    `outbox k p`. -/
 def OutSound (K : KM) (C : Cf) (cacheOK : St → Prop)
     (outbox : KSt → Ref Id → List (Nat × Blob)) : Prop :=
-  ∀ (s : St) (A : AssocRec UId) rs, SValid K cacheOK s → AgreeImm s rs → (C.outQ A).next rs = none →
-    ∃ k, decode K s = some k ∧ ∀ e ∈ (C.outQ A).answer rs, e ∈ outbox k A.p
+  ∀ (S : St → Prop) (A : AssocRec UId) rs, Hist K cacheOK S → ReadFrom S rs →
+    (C.outQ A).next rs = none →
+    ∀ e ∈ (C.outQ A).answer rs, ∃ s₀, S s₀ ∧ ∃ k, decode K s₀ = some k ∧ e ∈ outbox k A.p
 
 /-- Input is applied once per sequence number (E6.2), for the boundary's record `seen k p seq`
     of inputs taken on endpoint `p`: a commit of the input proposal records it, and once it is
@@ -318,21 +350,11 @@ def ValComplete (K : KM) (C : Cf) (cacheOK : St → Prop) (B Q : Nat)
       ∃ k'' : KSt, decode K ((txCommit (.worker x A.worker) v' P).apply s) = some k'' ∧
         CommitOf K k rp k''
 
-/-- Completeness of dispatch: a live executor gets a draft from honest reads. -/
+/-- Completeness of dispatch: a live executor gets a draft from honest reads, whose objects are
+    available (referenced) in the Store read. -/
 def CtxComplete (K : KM) (C : Cf) (cacheOK : St → Prop) (Q : Nat) : Prop :=
   ∀ (s : St) k a u, SValid K cacheOK s → decode K s = some k → Live K k.M a u →
-    ∃ D, Answered (C.ctxQ a) (runQ (C.ctxQ a) s Q []) (some D)
-
-/-- Acceptance (recovery): on a quiet Store, a `good` result of an active attempt whose stamp
-    is current at the head gets a plan whose commit applies, for any fresh version `v'`. -/
-def Accepts (K : KM) (C : Cf) (cacheOK : St → Prop) (Q : Nat)
-    (good : Ctx Sid Auth → PRes Sid Auth → Ev → Prop) : Prop :=
-  ∀ (s : St) x A b η r ev v', SValid K cacheOK s → headOf (s .head) = some (b, η) →
-    attOf (s (.att x)) = some A → statusOf (s (.ast x)) = some .active →
-    StampOK K s b A.job.1 A.job.2 → good A.ctx r ev →
-    verOf (s (.ver v')) = none → (∀ i, s (.node (v', i)) = none) →
-    ∃ P, Answered (C.valQ (.worker x A.worker) r ev v') (runQ (C.valQ (.worker x A.worker) r ev v') s Q [])
-      (some P) ∧ (txCommit (.worker x A.worker) v' P).applies s = true
+    ∃ D, Answered (C.ctxQ a) (runQ (C.ctxQ a) s Q []) (some D) ∧ ∀ o ∈ D.objs, 1 ≤ cnt (s (.rc o))
 
 /-! ## Traces -/
 
@@ -429,7 +451,7 @@ def E_T5 (KP : KParams Sid Auth) (C : Cf) (W : WId → RM) (U : UId → RM) (B Q
     (cacheOK : St → Prop) (evOK : PRes Sid Auth → Ev → Prop) : Prop :=
   ValComplete K C cacheOK B Q evOK →
   ∀ (d : SS) (k : KSt) x A b η r rp k' ev, System.Reach R d → SValid K cacheOK d.s →
-    decode K d.s = some k → Valid K k → headOf (d.s .head) = some (b, η) →
+    decode K d.s = some k → headOf (d.s .head) = some (b, η) →
     attOf (d.s (.att x)) = some A → statusOf (d.s (.ast x)) = some .active →
     StampOK K d.s b A.job.1 A.job.2 → Covers A r → rp.cre = A.job.1 → evOK r ev →
     BoundedP B r → Represents d.s r rp → CommitOf K k rp k' →
@@ -484,41 +506,26 @@ def E_T11 (KP : KParams Sid Auth) (C : Cf) (W : WId → RM) (U : UId → RM) (ca
     decode K d'.s = some k' → Commit K k k' → ∀ rec ∈ k'.J.drop k.J.length, ∀ (p : Ref Id) v,
       p.chan ∉ rec.w.flatMap TStep.chans → (Payload k.M p v ↔ Payload k'.M p v)
 
-/-- The hypotheses of conditional recovery (E7.5) for a run `f`, from step `N` on, for
-    executor `cre` served by Worker `wk`, whose results are `good`. -/
-structure RecoveryHyp (C : Cf) (W : WId → RM) (U : UId → RM) (f : Nat → SysState (runtime C W U))
-    (N : Nat) (cre : CreRef) (wk : WId) (good : Ctx Sid Auth → PRes Sid Auth → Ev → Prop) : Prop where
-  /-- The Engine and the Worker stay up. -/
-  up : ∀ n, N ≤ n → (f n).p .engine ≠ none ∧ (f n).p (.worker wk) ≠ none
-  /-- No faults. -/
-  noFault : ∀ n, N ≤ n → ¬ IsFault (runtime C W U) (f n) (f (n + 1))
-  /-- Every packet in the network is eventually removed. -/
-  delivery : ∀ n p, N ≤ n → p ∈ (f n).n → ∃ m, n ≤ m ∧ p ∉ (f m).n
-  /-- The Worker answers every `Execute` it is sent with a good result. -/
-  answers : ∀ n x c, N ≤ n → ⟨.mach .engine, .mach (.worker wk), .msg (.execute x c)⟩ ∈ (f n).n →
-    ∃ m r ev, n ≤ m ∧ good c r ev ∧ ⟨.mach (.worker wk), .mach .engine, .msg (.result x r ev)⟩ ∈ (f m).n
-  /-- The Engine takes no timeout. -/
-  noTimeout : ∀ n x xe, N ≤ n → (f n).p .engine = some xe →
-    (f (n + 1)).p .engine ≠ some (act C xe (.timeout x)) ∨ act C xe (.timeout x) = xe
-  /-- The Engine dispatches `cre` to `wk` infinitely often. -/
-  fair : ∀ n, N ≤ n → ∃ m, n ≤ m ∧ ∃ xe, (f m).p .engine = some xe ∧
-    (f (m + 1)).p .engine = some (act C xe (.dispatch cre wk))
-  /-- Contention is finite: from some step on, the Store answers no transaction with
-      `applied = false`. -/
-  contention : ∃ M, N ≤ M ∧ ∀ m, M ≤ m → ∀ t ρ,
-    ⟨.store, .mach .engine, .resp t (.ok ρ false)⟩ ∉ (f m).n
-
-/-- E-T12: conditional recovery. Under the contracts and acceptance of good results, an
-    executor live from step `N` on, under E7.5, eventually has a record in the journal. -/
-def E_T12 (KP : KParams Sid Auth) (C : Cf) (W : WId → RM) (U : UId → RM) (cacheOK : St → Prop)
-    (adm good : Ctx Sid Auth → PRes Sid Auth → Ev → Prop) : Prop :=
-  ∀ Q, Contracts K C cacheOK adm → Admitted C W U adm → CtxComplete K C cacheOK Q →
-  Accepts K C cacheOK Q good →
-  ∀ f N cre wk, Run (runtime C W U) f → RecoveryHyp C W U f N cre wk good →
-    (∀ n, N ≤ n → ∀ k : KSt, decode K (f n).s = some k → ∃ u, Live K k.M cre u) →
-    ∀ kN : KSt, decode K (f N).s = some kN →
-    ∃ n, N ≤ n ∧ ∃ k : KSt, decode K (f n).s = some k ∧
-      ∃ rec ∈ k.J.drop kN.J.length, rec.r.cre = cre
+/-- E-T12: conditional recovery, as a possibility. From a reachable state, possibly after
+    faults (the Engine may be crashed; attempts may be lost), where executor `a` is live and a
+    Worker `wk` is up and idle: if the Indexer is complete and, for every draft it answers on
+    the current Store, the Worker would answer with a result whose commit is admissible there
+    (stamp current, covered by the context, bounded, with acceptable evidence), then some run
+    commits a new record of `a`. Universal eventual progress under fairness is a stronger,
+    separate obligation (E7.5). -/
+def E_T12 (KP : KParams Sid Auth) (C : Cf) (W : WId → RM) (U : UId → RM) (B Q : Nat)
+    (cacheOK : St → Prop) (adm : Ctx Sid Auth → PRes Sid Auth → Ev → Prop)
+    (evOK : PRes Sid Auth → Ev → Prop) : Prop :=
+  Contracts K C cacheOK adm → CtxComplete K C cacheOK Q → ValComplete K C cacheOK B Q evOK →
+  ∀ (d : SS) (k : KSt) a u wk b η, System.Reach R d → SValid K cacheOK d.s →
+    decode K d.s = some k → headOf (d.s .head) = some (b, η) → Live K k.M a u →
+    (∃ obs y, d.p (.worker wk) = some y ∧ obs y = .idle ∧
+      ∀ D, Answered (C.ctxQ a) (runQ (C.ctxQ a) d.s Q []) (some D) →
+        ∃ r ev rp k', AnswersFrom (W wk) obs r ev ∧ StampOK K d.s b a D.job.2 ∧
+          Covers ⟨D.job, wk, D.ctx, D.objs⟩ r ∧ rp.cre = a ∧ evOK r ev ∧ BoundedP B r ∧
+          Represents d.s r rp ∧ CommitOf K k rp k') →
+    ∃ d' : SS, (System.machine R).Steps d d' ∧ ∃ k' : KSt, decode K d'.s = some k' ∧
+      ∃ rec ∈ k'.J.drop k.J.length, rec.r.cre = a
 
 /-- User isolation (E6.1): every pending validation for a User connection carries an
     association of that User. -/
@@ -536,8 +543,8 @@ def E_UserOut (KP : KParams Sid Auth) (C : Cf) (W : WId → RM) (U : UId → RM)
   Contracts K C cacheOK adm → BoundaryContracts K C cacheOK outbox seen → Admitted C W U adm →
   ∀ (tr : List SS) d, Trace R tr → tr.head? = some d →
     ∀ l κ seq b, ⟨.mach .engine, .mach (.user l), .msg (.deliver κ seq b)⟩ ∈ d.n →
-      ∃ d₀ ∈ tr, ∃ A k, assocOf (d₀.s (.assoc κ)) = some A ∧ A.user = l ∧
-        decode K d₀.s = some k ∧ (seq, b) ∈ outbox k A.p
+      ∃ d₁ ∈ tr, ∃ A, assocOf (d₁.s (.assoc κ)) = some A ∧ A.user = l ∧
+        ∃ d₀ ∈ tr, ∃ k, decode K d₀.s = some k ∧ (seq, b) ∈ outbox k A.p
 
 /-- E4.6, trusted mode: Workers that keep their contracts and conform make every result in
     flight admitted by the conformance relation. -/

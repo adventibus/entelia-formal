@@ -415,9 +415,12 @@ theorem JJ.step (hC : Contracts KP.model C cacheOK adm) (hA : Admitted C W U adm
             rw [this.2] at hjob; cases hjob
           | worker x k =>
             obtain ⟨rs, hans, hrs, -⟩ := hp
-            have hag0 : AgreeImm d₀.s rs := agreeImm_of_run C W U _ d₀ htr rfl rs hrs
-            obtain ⟨A, hA, hj, hcre, -⟩ := hC.window d₀.s x k r ev v' rs P hv hag0 hans happT
-            obtain ⟨A₂, hA₂, hst⟩ := hC.stamp d₀.s x k r ev v' rs P hv hag0 hans happT
+            have hS := hist_run KP C W U cacheOK _ d₀ htr rfl
+              (trace_valid KP C W U cacheOK adm hC hA _ htr)
+            have hd₀s : runS C W U (d₀ :: rest) d₀.s := ⟨d₀, List.mem_cons_self .., rfl⟩
+            have hrf := readFrom_run C W U _ rs hrs
+            obtain ⟨A, hA, hj, hcre, -⟩ := hC.window _ d₀.s x k r ev v' rs P hS hd₀s hrf hans happT
+            obtain ⟨A₂, hA₂, hst⟩ := hC.stamp _ d₀.s x k r ev v' rs P hS hd₀s hrf hans happT
             rw [hA] at hA₂; cases hA₂
             rw [hj] at hjob
             have hjc : A.job = (c, ν) := Option.some.inj hjob

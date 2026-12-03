@@ -4,9 +4,9 @@
 
   The Engine sends `Deliver(κ, seq, b)` to User `l` only as an entry of the outbox plan's answer,
   for an association of `l` on `κ` read in the run, on reads of the run (`DelOK`, `VJ.trace`).
-  Every state of the run is valid (`e_T6`) and agrees with every read of the run on immutable
-  keys (`agreeImm_in_run`), so `OutSound` at the state where the association was read places the
-  entry in the outbox of the connection's endpoint there (`e_UserOut`).
+  The states of the run form a history from which the outbox plan's reads came, so `OutSound`
+  places each entry in the outbox of the connection's endpoint at a state the reads came from
+  (`e_UserOut`).
 -/
 
 import Entelia.Engine.Main
@@ -57,10 +57,10 @@ theorem e_UserOut (outbox : KState Id Id (Bag Sid Auth) Sid Auth Nat → Ref Id 
     have h0 := assocOf_some hassoc
     rw [← hρ (.assoc κ) (by rw [h0]; exact fun h => by cases h), h0]
     rfl
-  have hv := e_T6 KP C W U cacheOK adm hC hA d₁ (trace_reach C W U tr htr d₁ hd₁)
-  have hag := agreeImm_in_run C W U tr d htr hh d₁ hd₁ rs hrs
-  obtain ⟨k, hk, hout⟩ := hB.out d₁.s A rs hv hag hnext
-  exact ⟨d₁, hd₁, A, k, hA₁, hl, hk, hout _ hmem⟩
+  have hS := hist_run KP C W U cacheOK tr d htr hh (trace_valid KP C W U cacheOK adm hC hA tr htr)
+  obtain ⟨s₀, ⟨d₀, hd₀, rfl⟩, k, hk, hout⟩ :=
+    hB.out _ A rs hS (readFrom_run C W U tr rs hrs) hnext _ hmem
+  exact ⟨d₁, hd₁, A, hA₁, hl, d₀, hd₀, k, hk, hout⟩
 
 end System
 
