@@ -27,3 +27,5 @@ import Entelia.Engine.Protocol
 import Entelia.Engine.Origin
 import Entelia.Engine.Fresh
 import Entelia.Engine.Agree
+import Entelia.Engine.Frame
+import Entelia.Engine.Valid
