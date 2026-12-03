@@ -198,7 +198,7 @@ def assocIs (ρ : Store Sid Auth WId UId) (κ : Id) (l : UId) : Bool :=
 def txCreate (x : Id) (A : AttRec Sid Auth WId) (rcs : List (Id × Nat)) :
     Txn Key (Val Sid Auth WId UId) :=
   ⟨[.att x, .ast x] ++ rcs.map (fun oc => .rc oc.1),
-   fun ρ => (ρ (.att x)).isNone && (ρ (.ast x)).isNone &&
+   fun ρ => (ρ (.att x)).isNone && (ρ (.ast x)).isNone && decide (rcs.map Prod.fst = A.objs) &&
      rcsAsRead ρ rcs && rcs.all (fun oc => decide (1 ≤ oc.2)),
    [(.att x, some (.att A)), (.ast x, some (.status .active))] ++
    rcs.map fun (o, c) => (.rc o, some (.count (c + 1)))⟩
@@ -302,13 +302,17 @@ def txColObj (o : Id) (m : Option Mark) : Txn Key (Val Sid Auth WId UId) :=
      (match m with | some mk => markStale ρ mk | none => true),
    [(.obj o, none), (.stage o, none), (.rc o, none)]⟩
 
-/-- E5.3: collect version `v`, which is not an ancestor of head `(hv, η)`: deeper than the
-    head, or not at its depth in `pos`. -/
+/-- E5.3: collect version `v`, read as `r`, which is not an ancestor of head `(hv, η)`: deeper
+    than the head, or not at its depth in `pos`. The condition checks all of it against the
+    stored version (its depth and objects), and that the counts unpinned are those of its
+    objects. -/
 def txColVer (v hv : Id) (η : Nat) (r : VerRec Sid Auth) (p : Option Id)
     (rcs : List (Id × Nat)) : Txn Key (Val Sid Auth WId UId) :=
-  ⟨[.head, .ver v, .pos r.depth] ++ rcs.map (fun oc => .rc oc.1),
-   fun ρ => decide (headOf (ρ .head) = some (hv, η)) && (verOf (ρ (.ver v))).isSome &&
-     decide (ptrOf (ρ (.pos r.depth)) = p) && rcsAsRead ρ rcs,
+  ⟨[.head, .ver v, .pos r.depth, .ver hv] ++ rcs.map (fun oc => .rc oc.1),
+   fun ρ => decide (headOf (ρ .head) = some (hv, η)) && decide ((verOf (ρ (.ver v))).map (fun r' => (r'.depth, r'.objs)) = some (r.depth, r.objs)) &&
+     decide (ptrOf (ρ (.pos r.depth)) = p) &&
+     (((verOf (ρ (.ver hv))).map (·.depth)).any (· < r.depth) || decide (p ≠ some v)) &&
+     decide (rcs.map Prod.fst = r.objs) && rcsAsRead ρ rcs,
    (.ver v, none) :: rcs.map fun (o, c) => (.rc o, some (.count (c - 1)))⟩
 
 /-- E5.3: release a finished attempt, unpinning its objects. The attempt record stays, so its
@@ -316,7 +320,7 @@ def txColVer (v hv : Id) (η : Nat) (r : VerRec Sid Auth) (p : Option Id)
 def txColAtt (x : Id) (st : Status) (rcs : List (Id × Nat)) : Txn Key (Val Sid Auth WId UId) :=
   ⟨[.att x, .ast x] ++ rcs.map (fun oc => .rc oc.1),
    fun ρ => decide (statusOf (ρ (.ast x)) = some st) && decide (st = .committed ∨ st = .failed) &&
-     rcsAsRead ρ rcs,
+     decide ((attOf (ρ (.att x))).map (·.objs) = some (rcs.map Prod.fst)) && rcsAsRead ρ rcs,
    (.ast x, some (.status .released)) :: rcs.map fun (o, c) => (.rc o, some (.count (c - 1)))⟩
 
 /-! ## The Engine program -/

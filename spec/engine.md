@@ -630,8 +630,10 @@ independent of the computation's duration, the size of the state or journal, and
 3. **Pin.** Creating an attempt increments the reference counts of the objects its context names; each must be at least 1 as read, so only referenced objects are pinned. A commit that names an unstaged object requires the same.
 4. **Collect**, by scheduling choice, each with a read and then a conditional transaction:
    - an **object** with reference count 0 is deleted if its mark is stale (its attempt is no longer active, or its connection is closed), or if it is unstaged;
-   - a **version** is deleted if it is not an ancestor of the head: deeper than the head, or not at $\mathsf{pos}$ of its depth. The condition re-reads the head and $\mathsf{pos}$. The reference counts of its objects are decremented. Versions on the head's chain are never collected, since the journal is part of the Kernel state;
-   - a **finished attempt** ($\mathsf{committed}$ or $\mathsf{failed}$) is released, unpinning its objects. Its record stays.
+   - a **version** is deleted if it is not an ancestor of the head: deeper than the head, or not at $\mathsf{pos}$ of its depth. The condition re-reads the head, the head's version, $\mathsf{pos}$ and the version itself, and checks all of it: the version's depth and objects are those read, and the head's depth or $\mathsf{pos}$ shows it off the chain. The reference counts of exactly its objects are decremented. Versions on the head's chain are never collected, since the journal is part of the Kernel state;
+   - a **finished attempt** ($\mathsf{committed}$ or $\mathsf{failed}$) is released, unpinning exactly its objects (the condition checks the counts named are those of the stored record). Its record stays.
+
+   Each collection condition checks everything the transaction relies on, so its effect on the representation invariants follows from the condition alone. Likewise, attempt creation checks that the counts it raises are exactly the attempt's objects.
 
 **Obligations.**
 - **Durability before visibility.** A version names only objects present when it is created: $\varphi$ checks them, and nothing deletes a referenced object.

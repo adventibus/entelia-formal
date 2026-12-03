@@ -41,7 +41,7 @@ theorem att_mono {T : TX} (hT : Built T) {s : St} {x : Id} {A : AttRec Sid Auth 
     by_cases hx : x = x'
     · subst hx
       simp only [txCreate, Txn.applies, Bool.and_eq_true, Option.isNone_iff_eq_none] at happ
-      have h0 : s (.att x) = none := by have := happ.1.1.1; simpa [restrict] using this
+      have h0 : s (.att x) = none := by have := happ.1.1.1.1; simpa [restrict] using this
       rw [h0] at hA; simp [attOf] at hA
     · apply frame; intro v hv
       simp only [txCreate, List.mem_append, List.mem_cons, List.mem_map, Prod.mk.injEq,

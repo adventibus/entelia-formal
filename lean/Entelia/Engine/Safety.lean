@@ -424,7 +424,7 @@ theorem VInv.built {T : TX} (hT : Built T) {s : St} (h : VInv s) : VInv (T.apply
   | create x A rcs =>
     simp only [txCreate, Txn.applies, Bool.and_eq_true, Option.isNone_iff_eq_none] at happ
     have hx : s (.ast x) = none := by
-      have := happ.1.1.2; simpa [restrict] using this
+      have := happ.1.1.1.2; simpa [restrict] using this
     refine h.create x hx (fun w => ?_) (fun y => ?_)
     · simp only [txCreate, List.cons_append, update, reduceCtorEq, ite_false]
       exact update_map_frame _ _ _ _ (by simp)

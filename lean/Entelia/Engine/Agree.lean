@@ -39,7 +39,7 @@ theorem mono_write_absent {T : Txn Key (Val Sid Auth WId UId)} (hT : Built T)
       List.not_mem_nil] at hv
     rcases hv with (⟨rfl, -⟩ | ⟨rfl, -⟩ | h1) | ⟨_, -, h1, -⟩
     · simp only [txCreate, Txn.applies, Bool.and_eq_true, Option.isNone_iff_eq_none] at happ
-      have := happ.1.1.1; simpa [restrict] using this
+      have := happ.1.1.1.1; simpa [restrict] using this
     · simp [Key.mono] at hk
     · exact absurd h1 id
     · subst h1; simp [Key.mono] at hk
