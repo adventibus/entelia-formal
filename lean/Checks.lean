@@ -293,6 +293,8 @@ end Entelia.Foundation.Checks
 #print axioms Entelia.Engine.e_T3_execute
 #print axioms Entelia.Engine.e_T3_origin
 #print axioms Entelia.Engine.e_T3
+#print axioms Entelia.Engine.FJ.trace
+#print axioms Entelia.Engine.fid_agree
 #print axioms Entelia.Engine.Witness.engine_reaches_store
 #print axioms Entelia.Engine.Witness.init_decodes
 #print axioms Entelia.Engine.Witness.trivial_contracts
