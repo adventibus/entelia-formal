@@ -31,3 +31,6 @@ import Entelia.Engine.Frame
 import Entelia.Engine.Valid
 import Entelia.Engine.Prov
 import Entelia.Engine.Refine
+import Entelia.Engine.Input
+import Entelia.Engine.NoDup
+import Entelia.Engine.Main

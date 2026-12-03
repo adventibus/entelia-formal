@@ -321,3 +321,9 @@ end Entelia.Foundation.Checks
 #print axioms Entelia.Engine.e_T4
 #print axioms Entelia.Engine.e_T6
 #print axioms Entelia.Engine.e_T4_valid
+#print axioms Entelia.Engine.e_T11
+#print axioms Entelia.Engine.chain_agree
+#print axioms Entelia.Engine.JJ.trace
+#print axioms Entelia.Engine.e_T10
+#print axioms Entelia.Engine.safeRuntime
+#print axioms Entelia.Engine.e_Main
