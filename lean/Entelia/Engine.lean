@@ -34,3 +34,5 @@ import Entelia.Engine.Refine
 import Entelia.Engine.Input
 import Entelia.Engine.NoDup
 import Entelia.Engine.Main
+import Entelia.Engine.Trusted
+import Entelia.Engine.UserOut

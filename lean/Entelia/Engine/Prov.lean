@@ -59,6 +59,12 @@ def PlanFrom (o : Origin WId UId) (r : PRes Sid Auth) (ev : Ev) (v' : Id) (P : P
 def DraftFor (A : AttRec Sid Auth WId) : Prop :=
   ∃ a rs D, Answered (C.ctxQ a) rs (some D) ∧ Reads rd rs ∧ A.ctx = D.ctx ∧ A.objs = D.objs
 
+/-- A delivery of `(seq, b)` to User `l` on connection `κ`: an entry of the outbox plan's answer,
+    on reads of the run, for an association of `l` read in the run. -/
+def DelOK (l : UId) (κ : Id) (seq : Nat) (b : Blob) : Prop :=
+  ∃ A : AssocRec UId, ∃ ρ rs, A.user = l ∧ rd ρ ∧ assocOf (ρ (.assoc κ)) = some A ∧ Reads rd rs ∧
+    (C.outQ A).next rs = none ∧ (seq, b) ∈ (C.outQ A).answer rs
+
 /-- Where a transaction comes from. -/
 def TP (T : Txn Key (Val Sid Auth WId UId)) : Prop :=
   (∃ o v' P r ev, T = txCommit o v' P ∧ PlanFrom C rd sent o r ev v' P) ∨
@@ -75,7 +81,7 @@ def PP : Purpose Sid Auth WId UId → Prop
   | .commit o r ev v' P => PlanFrom C rd sent o r ev v' P
   | .probe o r ev v' P => PlanFrom C rd sent o r ev v' P
   | .restoreQ _ _ _ rs => Reads rd rs
-  | .out _ _ rs => Reads rd rs
+  | .out κ A rs => (∃ ρ, rd ρ ∧ assocOf (ρ (.assoc κ)) = some A) ∧ Reads rd rs
   | _ => True
 
 /-- The Engine's state: pending purposes, `Result`s and Store responses in its inbox, and
@@ -85,7 +91,9 @@ def EP (x : EState Sid Auth WId UId) : Prop :=
   (∀ k xi r ev, (Addr.mach (Mid.worker k), Content.msg (Msg.result xi r ev)) ∈ x.inbox →
     sent k xi r ev) ∧
   (∀ t ρ b, (Addr.store, Content.resp t (Resp.ok ρ b)) ∈ x.inbox → rd ρ) ∧
-  (∀ a t T, (a, Content.req t T) ∈ x.out → TP C rd sent T)
+  (∀ a t T, (a, Content.req t T) ∈ x.out → TP C rd sent T) ∧
+  (∀ l κ seq b, (Addr.mach (Mid.user l), Content.msg (Msg.deliver κ seq b)) ∈ x.out →
+    DelOK C rd l κ seq b)
 
 end Defs
 
@@ -104,7 +112,7 @@ theorem Reads.snoc {rs : List (Store Sid Auth WId UId)} {ρ : Store Sid Auth WId
 theorem EP.req {x : EState Sid Auth WId UId} (h : EP C rd sent x)
     {π : Purpose Sid Auth WId UId} (hπ : PP C rd sent π) {T : Txn Key (Val Sid Auth WId UId)} (hT : TP C rd sent T) :
     EP C rd sent (x.req π T) := by
-  refine ⟨?_, h.2.1, h.2.2.1, ?_⟩
+  refine ⟨?_, h.2.1, h.2.2.1, ?_, ?_⟩
   · intro e he
     simp only [EState.req, List.mem_cons] at he
     rcases he with rfl | he
@@ -114,30 +122,44 @@ theorem EP.req {x : EState Sid Auth WId UId} (h : EP C rd sent x)
     simp only [EState.req, List.mem_cons, Prod.mk.injEq] at hm
     rcases hm with ⟨-, h2⟩ | hm
     · cases h2; exact hT
-    · exact h.2.2.2 a t T' hm
+    · exact h.2.2.2.1 a t T' hm
+  · intro l κ seq b hm
+    simp only [EState.req, List.mem_cons, Prod.mk.injEq] at hm
+    rcases hm with ⟨h1, -⟩ | hm
+    · cases h1
+    · exact h.2.2.2.2 l κ seq b hm
 
 theorem EP.reqP {x : EState Sid Auth WId UId} (h : EP C rd sent x)
     {π : Purpose Sid Auth WId UId} (hπ : PP C rd sent π) {T : Txn Key (Val Sid Auth WId UId)} (hT : Plain T) :
     EP C rd sent (x.req π T) := h.req hπ (.inr (.inr (.inr hT)))
 
 theorem EP.say {x : EState Sid Auth WId UId} (h : EP C rd sent x)
-    (j : Mid WId UId) (m : Msg Sid Auth) : EP C rd sent (x.say j m) := by
-  refine ⟨h.1, h.2.1, h.2.2.1, ?_⟩
-  intro a t T hm
-  simp only [EState.say, List.mem_cons, Prod.mk.injEq] at hm
-  rcases hm with ⟨-, h2⟩ | hm
-  · cases h2
-  · exact h.2.2.2 a t T hm
+    (j : Mid WId UId) (m : Msg Sid Auth)
+    (hm : ∀ l κ seq b, j = .user l → m = .deliver κ seq b → DelOK C rd l κ seq b) :
+    EP C rd sent (x.say j m) := by
+  refine ⟨h.1, h.2.1, h.2.2.1, fun a t T hm' => ?_, fun l κ seq b hm' => ?_⟩
+  · simp only [EState.say, List.mem_cons, Prod.mk.injEq] at hm'
+    rcases hm' with ⟨-, h2⟩ | hm'
+    · cases h2
+    · exact h.2.2.2.1 a t T hm'
+  · simp only [EState.say, List.mem_cons, Prod.mk.injEq] at hm'
+    rcases hm' with ⟨h1, h2⟩ | hm'
+    · exact hm l κ seq b (Addr.mach.inj h1).symm (Content.msg.inj h2).symm
+    · exact h.2.2.2.2 l κ seq b hm'
 
 theorem EP.seq {x : EState Sid Auth WId UId} (h : EP C rd sent x) (n : Nat) :
     EP C rd sent { x with seq := n } := h
 
 theorem EP.foldl_say {x : EState Sid Auth WId UId} (h : EP C rd sent x)
-    (A : AssocRec UId) (κ : Id) (es : List (Nat × Blob)) :
+    (A : AssocRec UId) (κ : Id) (es : List (Nat × Blob))
+    (hes : ∀ e ∈ es, DelOK C rd A.user κ e.1 e.2) :
     EP C rd sent (es.foldl (fun x e => x.say (.user A.user) (.deliver κ e.1 e.2)) x) := by
   induction es generalizing x with
   | nil => exact h
-  | cons e es ih => exact ih (h.say _ _)
+  | cons e es ih =>
+    exact ih (h.say _ _ (fun l κ' seq b hj hm => by
+      cases hj; cases hm; exact hes e (List.mem_cons_self ..)))
+      (fun e' he' => hes e' (List.mem_cons_of_mem _ he'))
 
 theorem EP.loop {A : Type} {x : EState Sid Auth WId UId} (h : EP C rd sent x)
     (q : Query Sid Auth WId UId A) (rs : List (Store Sid Auth WId UId))
@@ -179,9 +201,9 @@ theorem EP.afterCommit {x : EState Sid Auth WId UId} (h : EP C rd sent x) (appli
   unfold Entelia.Engine.afterCommit
   split
   · split
-    · exact h.say _ _
+    · exact h.say _ _ (fun _ _ _ _ _ hm => by cases hm)
     · split
-      · exact h.say _ _
+      · exact h.say _ _ (fun _ _ _ _ _ hm => by cases hm)
       · exact h
   · split
     · exact h.startVal ho
@@ -213,8 +235,8 @@ set_option hygiene false in
 /-- Close a goal `EP C rd sent (…)`, given `h : EP C rd sent x`. -/
 macro "ep_close" : tactic => `(tactic| first
   | exact h
-  | exact h.say _ _
-  | exact (h.say _ _).say _ _
+  | exact h.say _ _ (fun _ _ _ _ _ hm => by cases hm)
+  | exact (h.say _ _ (fun _ _ _ _ _ hm => by cases hm)).say _ _ (fun _ _ _ _ _ hm => by cases hm)
   | exact h.startVal (by exact trivial)
   | exact h.reqP (by exact trivial) (.read _)
   | exact h.reqP (by exact trivial) (.fail _ _)
@@ -225,8 +247,7 @@ macro "ep_close" : tactic => `(tactic| first
   | exact (h.seq _).reqP (by exact trivial) (.stageU _ _ _ _)
   | exact (h.seq _).reqP (by exact trivial) (.stage _ _ _ _)
   | exact (h.seq _).reqP (by exact trivial) (.assoc _ _)
-  | exact h.loop _ _ (by exact Reads.nil) (fun x a hx ha => hx.finRestore _ _ _ Reads.nil ha)
-  | exact h.loop _ _ (by exact Reads.nil) (fun x a hx _ => hx.foldl_say _ _ _))
+  | exact h.loop _ _ (by exact Reads.nil) (fun x a hx ha => hx.finRestore _ _ _ Reads.nil ha))
 
 section EngineLemmas2
 variable {C : Conf Sid Auth WId UId} {rd : Store Sid Auth WId UId → Prop} {sent : WId → Id → PRes Sid Auth → Ev → Prop}
@@ -248,8 +269,17 @@ theorem EP.respond {x : EState Sid Auth WId UId} (h : EP C rd sent x)
     have hrs : Reads rd (rs ++ [ρ]) := Reads.snoc hπ hρ
     exact h.loop _ _ (by exact hrs) (fun x a hx ha => hx.finRestore i κ l hrs ha)
   | out κ A rs =>
-    have hrs : Reads rd (rs ++ [ρ]) := Reads.snoc hπ hρ
-    exact h.loop _ _ (by exact hrs) (fun x es hx _ => hx.foldl_say _ _ _)
+    obtain ⟨⟨ρ₀, hρ₀, hA⟩, hrs0⟩ := hπ
+    have hrs : Reads rd (rs ++ [ρ]) := Reads.snoc hrs0 hρ
+    exact h.loop _ _ (by exact ⟨⟨ρ₀, hρ₀, hA⟩, hrs⟩) (fun x es hx ha => hx.foldl_say _ _ _
+      (fun e he => ⟨A, ρ₀, rs ++ [ρ], rfl, hρ₀, hA, hrs, ha.1, by rw [ha.2]; exact he⟩))
+  | outA κ =>
+    simp only [Entelia.Engine.respond]
+    split
+    · rename_i A hA
+      exact h.loop _ _ (by exact ⟨⟨ρ, hρ, hA⟩, Reads.nil⟩) (fun x es hx ha => hx.foldl_say _ _ _
+        (fun e he => ⟨A, ρ, [], rfl, hρ, hA, Reads.nil, ha.1, by rw [ha.2]; exact he⟩))
+    · exact h
   | _ =>
     simp only [Entelia.Engine.respond, EState.fresh]
     repeat' split
@@ -283,7 +313,7 @@ theorem EP.handle {x : EState Sid Auth WId UId} (h : EP C rd sent x)
     · exact h
   · rename_i k m
     split
-    · exact h.say _ _
+    · exact h.say _ _ (fun _ _ _ _ _ hm => by cases hm)
     · rename_i xi r ev
       exact h.startVal (o := .worker xi k) (hres k xi r ev rfl)
     all_goals try simp only [EState.fresh]
@@ -312,7 +342,8 @@ theorem EP.act {x : EState Sid Auth WId UId} (h : EP C rd sent x) (ch : Choice W
 theorem EP.init (ι : Nat) :
     EP C rd sent (EState.init (Sid := Sid) (Auth := Auth) (WId := WId) (UId := UId) ι) :=
   ⟨fun _ h => absurd h (by simp [EState.init]), fun _ _ _ _ h => absurd h (by simp [EState.init]),
-   fun _ _ _ h => absurd h (by simp [EState.init]), fun _ _ _ h => absurd h (by simp [EState.init])⟩
+   fun _ _ _ h => absurd h (by simp [EState.init]), fun _ _ _ h => absurd h (by simp [EState.init]),
+   fun _ _ _ _ h => absurd h (by simp [EState.init])⟩
 
 /-! ### Growing the run -/
 
@@ -345,6 +376,11 @@ theorem TP.mono (hr : ∀ ρ, rd ρ → rd' ρ) (hs : ∀ k x r ev, sent k x r e
   · exact .inr (.inr (.inl ⟨x, A, rcs, hT, hA.mono hr⟩))
   · exact .inr (.inr (.inr h))
 
+theorem DelOK.mono (hr : ∀ ρ, rd ρ → rd' ρ) {l : UId} {κ : Id} {seq : Nat} {b : Blob}
+    (h : DelOK C rd l κ seq b) : DelOK C rd' l κ seq b := by
+  obtain ⟨A, ρ, rs, h1, h2, h3, h4, h5, h6⟩ := h
+  exact ⟨A, ρ, rs, h1, hr _ h2, h3, h4.mono hr, h5, h6⟩
+
 theorem PP.mono (hr : ∀ ρ, rd ρ → rd' ρ) (hs : ∀ k x r ev, sent k x r ev → sent' k x r ev)
     {π : Purpose Sid Auth WId UId} (h : PP C rd sent π) : PP C rd' sent' π := by
   cases π with
@@ -354,13 +390,16 @@ theorem PP.mono (hr : ∀ ρ, rd ρ → rd' ρ) (hs : ∀ k x r ev, sent k x r e
   | commit => exact PlanFrom.mono hr hs h
   | probe => exact PlanFrom.mono hr hs h
   | restoreQ => exact Reads.mono hr h
-  | out => exact Reads.mono hr h
+  | out =>
+    obtain ⟨⟨ρ, hρ, hA⟩, hrs⟩ := h
+    exact ⟨⟨ρ, hr _ hρ, hA⟩, Reads.mono hr hrs⟩
   | _ => trivial
 
 theorem EP.mono (hr : ∀ ρ, rd ρ → rd' ρ) (hs : ∀ k x r ev, sent k x r ev → sent' k x r ev)
     {x : EState Sid Auth WId UId} (h : EP C rd sent x) : EP C rd' sent' x :=
   ⟨fun e he => PP.mono hr hs (h.1 e he), fun k xi r ev hm => hs _ _ _ _ (h.2.1 k xi r ev hm),
-   fun t ρ b hm => hr _ (h.2.2.1 t ρ b hm), fun a t T hm => TP.mono hr hs (h.2.2.2 a t T hm)⟩
+   fun t ρ b hm => hr _ (h.2.2.1 t ρ b hm), fun a t T hm => TP.mono hr hs (h.2.2.2.1 a t T hm),
+   fun l κ seq b hm => DelOK.mono hr (h.2.2.2.2 l κ seq b hm)⟩
 
 end EngineLemmas2
 
@@ -383,12 +422,14 @@ def VJ (tr : List (SysState (runtime C W U))) (d : SysState (runtime C W U)) : P
   (∀ x : EState Sid Auth WId UId, d.p .engine = some x → EP C (RunRead C W U tr) (Sent C W U tr) x) ∧
   (∀ p ∈ d.n, p.src = .mach .engine → ∀ t T, p.body = .req t T →
     TP C (RunRead C W U tr) (Sent C W U tr) T) ∧
-  (∀ p ∈ d.n, p.src = .store → ∀ t ρ b, p.body = .resp t (.ok ρ b) → RunRead C W U tr ρ)
+  (∀ p ∈ d.n, p.src = .store → ∀ t ρ b, p.body = .resp t (.ok ρ b) → RunRead C W U tr ρ) ∧
+  (∀ p ∈ d.n, p.src = .mach .engine → ∀ l κ seq b, p.dst = .mach (.user l) →
+    p.body = .msg (.deliver κ seq b) → DelOK C (RunRead C W U tr) l κ seq b)
 
 theorem VJ.step {tr : List (SysState (runtime C W U))} {d d' : SysState (runtime C W U)}
     (hdt : d ∈ tr) (h : VJ C W U tr d) (hst : Step (runtime C W U) d d') :
     VJ C W U (d' :: tr) d' := by
-  obtain ⟨he, hn, hr⟩ := h
+  obtain ⟨he, hn, hr, hdl⟩ := h
   have mr : ∀ ρ, RunRead C W U tr ρ → RunRead C W U (d' :: tr) ρ := by
     intro ρ ⟨d₁, hd₁, h1⟩; exact ⟨d₁, List.mem_cons_of_mem _ hd₁, h1⟩
   have ms : ∀ k x r ev, Sent C W U tr k x r ev → Sent C W U (d' :: tr) k x r ev := by
@@ -401,11 +442,14 @@ theorem VJ.step {tr : List (SysState (runtime C W U))} {d d' : SysState (runtime
     fun p hp h1 t T hb => (hn p hp h1 t T hb).mono mr ms
   have hr' : ∀ p ∈ d.n, p.src = .store → ∀ t ρ b, p.body = .resp t (.ok ρ b) →
       RunRead C W U (d' :: tr) ρ := fun p hp h1 t ρ b hb => mr _ (hr p hp h1 t ρ b hb)
+  have hdl' : ∀ p ∈ d.n, p.src = .mach .engine → ∀ l κ seq b, p.dst = .mach (.user l) →
+      p.body = .msg (.deliver κ seq b) → DelOK C (RunRead C W U (d' :: tr)) l κ seq b :=
+    fun p hp h1 l κ seq b h2 h3 => DelOK.mono mr (hdl p hp h1 l κ seq b h2 h3)
   have hrd0 : RunRead C W U (d' :: tr) (fun _ => none) := ⟨d, hdt', fun _ h => absurd rfl h⟩
-  clear he hn hr
+  clear he hn hr hdl
   cases hst with
   | @«local» i x x' hx ht =>
-    refine ⟨?_, hn', hr'⟩
+    refine ⟨?_, hn', hr', hdl'⟩
     intro y hy
     by_cases hi : Mid.engine = i
     · subst hi
@@ -427,24 +471,32 @@ theorem VJ.step {tr : List (SysState (runtime C W U))} {d d' : SysState (runtime
     · subst hi
       obtain ⟨o₁, o₂, hout, rfl⟩ := ht
       have h0 := he' x hx
-      refine ⟨?_, ?_, ?_⟩
+      refine ⟨?_, ?_, ?_, ?_⟩
       · intro y hy
         dsimp only at hy; rw [upd_same] at hy; cases hy
         exact ⟨h0.1, h0.2.1, h0.2.2.1,
-          fun a' t T hm' => h0.2.2.2 a' t T (by rw [hout]; exact mem_of_mem_drop hm')⟩
+          fun a' t T hm' => h0.2.2.2.1 a' t T (by rw [hout]; exact mem_of_mem_drop hm'),
+          fun l κ seq b hm' => h0.2.2.2.2 l κ seq b (by rw [hout]; exact mem_of_mem_drop hm')⟩
       · intro p hp
         simp only [List.mem_cons] at hp
         rcases hp with rfl | hp
         · intro _ t T hb
           simp only at hb; subst hb
-          exact h0.2.2.2 a t T (by rw [hout]; simp)
+          exact h0.2.2.2.1 a t T (by rw [hout]; simp)
         · exact hn' p hp
       · intro p hp
         simp only [List.mem_cons] at hp
         rcases hp with rfl | hp
         · exact fun h' => (by cases h')
         · exact hr' p hp
-    · refine ⟨?_, ?_, ?_⟩
+      · intro p hp
+        simp only [List.mem_cons] at hp
+        rcases hp with rfl | hp
+        · intro _ l κ seq b hdst hb
+          simp only at hdst hb; subst hdst; subst hb
+          exact h0.2.2.2.2 l κ seq b (by rw [hout]; simp)
+        · exact hdl' p hp
+    · refine ⟨?_, ?_, ?_, ?_⟩
       · intro y hy; dsimp only at hy; rw [upd_ne _ _ hi] at hy; exact he' y hy
       · intro p hp
         simp only [List.mem_cons] at hp
@@ -456,9 +508,15 @@ theorem VJ.step {tr : List (SysState (runtime C W U))} {d d' : SysState (runtime
         rcases hp with rfl | hp
         · exact fun h' => (by cases h')
         · exact hr' p hp
+      · intro p hp
+        simp only [List.mem_cons] at hp
+        rcases hp with rfl | hp
+        · exact fun h' => absurd (Addr.mach.inj h') (Ne.symm hi)
+        · exact hdl' p hp
   | @recv j y y' a c n₁ n₂ hnet hy ht =>
     refine ⟨?_, fun p hp => hn' p (by rw [hnet]; exact mem_of_mem_drop hp),
-      fun p hp => hr' p (by rw [hnet]; exact mem_of_mem_drop hp)⟩
+      fun p hp => hr' p (by rw [hnet]; exact mem_of_mem_drop hp),
+      fun p hp => hdl' p (by rw [hnet]; exact mem_of_mem_drop hp)⟩
     intro z hz
     by_cases hj : Mid.engine = j
     · subst hj
@@ -482,7 +540,7 @@ theorem VJ.step {tr : List (SysState (runtime C W U))} {d d' : SysState (runtime
           exact hr' ⟨.store, .mach .engine, .resp t (.ok ρ b)⟩ (by rw [hnet]; simp) rfl t ρ b rfl
     · dsimp only at hz; rw [upd_ne _ _ hj] at hz; exact he' z hz
   | @store i t T n₁ n₂ hnet ha =>
-    refine ⟨he', ?_, ?_⟩
+    refine ⟨he', ?_, ?_, ?_⟩
     · intro p hp
       simp only [List.mem_cons] at hp
       rcases hp with rfl | hp
@@ -500,8 +558,13 @@ theorem VJ.step {tr : List (SysState (runtime C W U))} {d d' : SysState (runtime
         · rfl
         · rename_i hkR; simp only [hkR, ite_false] at hk; exact absurd rfl hk
       · exact hr' p (by rw [hnet]; exact mem_of_mem_drop hp)
+    · intro p hp
+      simp only [List.mem_cons] at hp
+      rcases hp with rfl | hp
+      · exact fun h' => (by cases h')
+      · exact hdl' p (by rw [hnet]; exact mem_of_mem_drop hp)
   | @denied i t T n₁ n₂ hnet _ =>
-    refine ⟨he', ?_, ?_⟩
+    refine ⟨he', ?_, ?_, ?_⟩
     · intro p hp
       simp only [List.mem_cons] at hp
       rcases hp with rfl | hp
@@ -512,11 +575,17 @@ theorem VJ.step {tr : List (SysState (runtime C W U))} {d d' : SysState (runtime
       rcases hp with rfl | hp
       · intro _ t' ρ b hb; cases hb
       · exact hr' p (by rw [hnet]; exact mem_of_mem_drop hp)
+    · intro p hp
+      simp only [List.mem_cons] at hp
+      rcases hp with rfl | hp
+      · exact fun h' => (by cases h')
+      · exact hdl' p (by rw [hnet]; exact mem_of_mem_drop hp)
   | @loss m n₁ n₂ hnet =>
     exact ⟨he', fun p hp => hn' p (by rw [hnet]; exact mem_of_mem_drop hp),
-      fun p hp => hr' p (by rw [hnet]; exact mem_of_mem_drop hp)⟩
+      fun p hp => hr' p (by rw [hnet]; exact mem_of_mem_drop hp),
+      fun p hp => hdl' p (by rw [hnet]; exact mem_of_mem_drop hp)⟩
   | @dup m n₁ n₂ hnet =>
-    refine ⟨he', ?_, ?_⟩
+    refine ⟨he', ?_, ?_, ?_⟩
     · intro p hp
       simp only [List.mem_cons] at hp
       rcases hp with rfl | hp
@@ -527,14 +596,19 @@ theorem VJ.step {tr : List (SysState (runtime C W U))} {d d' : SysState (runtime
       rcases hp with rfl | hp
       · exact hr' _ (by rw [hnet]; simp)
       · exact hr' p hp
+    · intro p hp
+      simp only [List.mem_cons] at hp
+      rcases hp with rfl | hp
+      · exact hdl' _ (by rw [hnet]; simp)
+      · exact hdl' p hp
   | @crash i x hx =>
-    refine ⟨?_, hn', hr'⟩
+    refine ⟨?_, hn', hr', hdl'⟩
     intro y hy
     by_cases hi : Mid.engine = i
     · subst hi; dsimp only at hy; rw [upd_same] at hy; cases hy
     · dsimp only at hy; rw [upd_ne _ _ hi] at hy; exact he' y hy
   | @restart i hx =>
-    refine ⟨?_, hn', hr'⟩
+    refine ⟨?_, hn', hr', hdl'⟩
     intro y hy
     by_cases hi : Mid.engine = i
     · subst hi; dsimp only at hy; rw [upd_same] at hy; cases hy; exact EP.init _
@@ -554,7 +628,7 @@ theorem VJ.trace : ∀ (tr : List (SysState (runtime C W U))) d, Trace (runtime 
     | nil =>
       have h0 : d = SysState.init (runtime C W U) := htr
       subst h0
-      refine ⟨?_, fun _ h => (by cases h), fun _ h => (by cases h)⟩
+      refine ⟨?_, fun _ h => (by cases h), fun _ h => (by cases h), fun _ h => (by cases h)⟩
       intro x hx; simp only [SysState.init] at hx; cases hx; exact EP.init _
     | cons d₀ rest' =>
       obtain ⟨hst, htr'⟩ := htr

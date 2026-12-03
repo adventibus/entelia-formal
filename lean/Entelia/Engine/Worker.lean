@@ -8,7 +8,8 @@
     `idle`, `running x c` (attempt `x` with context `c`), `completed x c r ev`.
   Internal steps keep the observation or complete the running attempt; `Execute` starts an
   attempt only from `idle` and is otherwise ignored; `Result` is sent only from `completed`
-  and `Fail` only from `running`, both returning to `idle`. One attempt runs at a time.
+  and `Fail` only from `running`, both to the Engine only and returning to `idle`. One attempt
+  runs at a time.
 
   The contract is not needed for safety in the checked modes (E4.6). `Conforming` is the extra
   contract of the trusted mode: every completed result satisfies the specification relation,
@@ -45,10 +46,10 @@ structure WorkerContract (M : RMachine Sid Auth WId UId) (obs : M.X → WObs Sid
     (∃ x c, a = .mach .engine ∧ m = .msg (.execute x c) ∧ obs y = .idle ∧ obs y' = .running x c) ∨
     (∃ x c, a = .mach .engine ∧ m = .msg (.cancel x) ∧ obs y = .running x c ∧ obs y' = .idle) ∨
     obs y' = obs y
-  snd_result : ∀ y x r ev y', M.snd y (.mach .engine) (.msg (.result x r ev)) y' →
-    ∃ c, obs y = .completed x c r ev ∧ obs y' = .idle
-  snd_fail : ∀ y x y', M.snd y (.mach .engine) (.msg (.fail x)) y' →
-    (∃ c, obs y = .running x c) ∧ obs y' = .idle
+  snd_result : ∀ y a x r ev y', M.snd y a (.msg (.result x r ev)) y' →
+    a = .mach .engine ∧ ∃ c, obs y = .completed x c r ev ∧ obs y' = .idle
+  snd_fail : ∀ y a x y', M.snd y a (.msg (.fail x)) y' →
+    a = .mach .engine ∧ (∃ c, obs y = .running x c) ∧ obs y' = .idle
   snd_other : ∀ y a m y', M.snd y a m y' →
     (∀ x r ev, m ≠ .msg (.result x r ev)) → (∀ x, m ≠ .msg (.fail x)) → obs y' = obs y
 
@@ -106,12 +107,12 @@ theorem simpleWorker_contract [DecidableEq Sid] [DecidableEq Auth] :
         · exact .inr (.inr h)
       | _ => exact .inr (.inr h)
     | _ => exact .inr (.inr h)
-  snd_result y x r ev y' h := by
-    obtain ⟨_, c, hy, hy'⟩ := h
-    exact ⟨c, hy, hy'⟩
-  snd_fail y x y' h := by
-    obtain ⟨_, hy, hy'⟩ := h
-    exact ⟨hy, hy'⟩
+  snd_result y a x r ev y' h := by
+    obtain ⟨ha, c, hy, hy'⟩ := h
+    exact ⟨ha, c, hy, hy'⟩
+  snd_fail y a x y' h := by
+    obtain ⟨ha, hy, hy'⟩ := h
+    exact ⟨ha, hy, hy'⟩
   snd_other y a m y' h hr hf := by
     cases m with
     | msg mm =>

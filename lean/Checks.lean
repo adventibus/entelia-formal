@@ -327,3 +327,5 @@ end Entelia.Foundation.Checks
 #print axioms Entelia.Engine.e_T10
 #print axioms Entelia.Engine.safeRuntime
 #print axioms Entelia.Engine.e_Main
+#print axioms Entelia.Engine.e_Trusted
+#print axioms Entelia.Engine.e_UserOut
