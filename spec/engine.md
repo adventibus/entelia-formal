@@ -807,7 +807,18 @@ Stated in `Obligations.lean` for configuration $C$, Workers $W$, Users $U$ and K
 
 Also proved: the genesis Store decodes to $k_0$ (`decode_genesis`); a Store invariant preserved by Engine transactions holds forever (`store_invariant`); a contract-keeping Worker exists (`simpleWorker_contract`); the Indexer contracts are satisfiable (`trivial_contracts`, `trivial_outSound`).
 
-**What remains.** Every protocol step, fault and contract of this document has a Lean definition, and every obligation except E-T12 is proved for every instance. E-T12 is false as stated (above) and needs a corrected statement. The witness runs of E8.3 need a concrete Indexer that keeps the completeness contracts. A duplicated staging transaction for a User's input may re-stage an object after it was collected; it is collected again once the connection closes (space, not safety).
+**What remains.** Every protocol step, fault and contract of this document has a Lean definition, and every obligation except E-T12 is proved for every instance. E-T12 is false as stated (above) and needs a corrected statement. The witness runs of E8.3 need a concrete Indexer that keeps the completeness contracts.
+
+**Review findings (open).** An independent review found three contracts too strong. Each is quantified over every valid Store that agrees with the plan's reads, and no transaction condition ties that Store to the reads, so the genesis Store qualifies:
+- `CtxSound` forces every draft to be read at genesis (context version `genesisId`, no objects). Under `Contracts`, only executors with an envelope at genesis are ever dispatched, each at most once per chain. The safety theorems (E-T4, E-T6, E-T10, `E_Main`) are proved, but they cover only such degenerate Indexers.
+- `OutSound` likewise admits only outbox entries of the genesis state, so `E_UserOut` covers no Indexer that outputs after genesis.
+- `Accepts` together with `Contracts` forces `good` to be empty for every context that names no objects, which is every reachable context under `CtxSound`.
+
+Both the `CtxSound` and the `Accepts` results are checked in Lean (`OutSound` is in the same file as `CtxSound`). A repair has two options:
+- tie the Store to the reads through the transaction condition (for example, `txCreate` re-reads `ver` of the context version and drops the mutable count conjunct, which its own condition already checks);
+- quantify the contracts over Store states of the run from which the reads were taken.
+
+Either way the affected proofs must be redone. Also found: `E_T3` does not link the committed record to the Result's proposal; `InputOnce` is used by no theorem. A duplicated staging transaction for a User's input may re-stage an object after it was collected; it is collected again once the connection closes (space, not safety).
 
 ### E8.3 (Witnesses)
 
