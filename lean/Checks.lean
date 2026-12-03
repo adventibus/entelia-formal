@@ -258,10 +258,14 @@ end Entelia.Foundation.Checks
 #print axioms Entelia.Kernel.k_B2
 #print axioms Entelia.Kernel.k_B3
 #print axioms Entelia.Kernel.k_B4
+#print axioms Entelia.Kernel.k_C3
+#print axioms Entelia.Kernel.safety
 #print axioms Entelia.Kernel.Model.k_A1
 #print axioms Entelia.Kernel.Model.k_B1_model
 #print axioms Entelia.Kernel.Model.k_B2_model
 #print axioms Entelia.Kernel.Model.k_B3_model
 #print axioms Entelia.Kernel.Model.k_B4_model
+#print axioms Entelia.Kernel.Model.k_C3_model
+#print axioms Entelia.Kernel.Model.safety_model
 #print axioms Entelia.Kernel.Model.k_B5
 #print axioms Entelia.Kernel.Model.restore_recovers

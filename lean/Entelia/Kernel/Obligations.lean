@@ -139,8 +139,11 @@ def K_C2 (K : KM) : Prop :=
     ∀ i rec, k.J[i]? = some rec →
       ∃ a d, AdmKind K ⟨replay K (k.J.take i), k.J.take i, rec.gen⟩ rec.r a d
 
-/-- K-C3: preservation by commit and restore, and the frame of a commit. -/
+/-- K-C3: preservation by commit and restore, and the frame of a commit, for a model whose
+    contracts hold and whose genesis is valid (a restore returns to an earlier state, whose
+    validity the current state does not record). -/
 def K_C3 (K : KM) : Prop :=
+  ModelContracts K → Valid K K.init →
   (∀ k k', Valid K k → KStep K k k' → Valid K k') ∧
   (∀ k rp k', Valid K k → CommitOf K k rp k' →
     ∃ rec a, k'.J = k.J ++ [rec] ∧ Live K k.M rec.r.cre a ∧

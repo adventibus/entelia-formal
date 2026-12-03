@@ -15,10 +15,10 @@
   - genesis: `ω` (occurrence 0) and `ρ` (occurrence 1) linked by the boundary channel 0.
 
   Proved here: K-A1 (`k_A1`) and, from the general theorems, K-B1–K-B4 (`k_B1_model` …
-  `k_B4_model`). The concrete run of K-B5 is in `Run.lean`.
+  `k_B4_model`), K-C3 (`k_C3_model`) and safety (`safety_model`). The concrete run of K-B5 is in `Run.lean`.
 -/
 
-import Entelia.Kernel.RealizeKinds
+import Entelia.Kernel.Preserve
 
 namespace Entelia.Kernel.Model
 
@@ -248,7 +248,7 @@ theorem genesisOK : GenesisOK K := by
 
 theorem valid_init : Valid K K.init := by
   have hdom := mem_dom_M0
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · -- Valid4: every owner is live
     rintro ⟨⟨e, σ⟩, he⟩
     have he0 : e = 0 := (mem_L0 e).mp he
@@ -299,6 +299,11 @@ theorem valid_init : Valid K K.init := by
     · rintro g c₁ c₂ ⟨i, rec, rq, b0, h, -⟩; simp [KernelModel.init] at h
   · -- OutcomesOK
     intro rq i j reci recj h; simp [KernelModel.init] at h
+  · -- ChannelsOK: no record yet
+    refine ⟨?_, ?_, ?_⟩
+    · rintro r e ⟨i, rec, h, -⟩; simp [KernelModel.init] at h
+    · rintro r r' e ⟨i, rec, h, -⟩; simp [KernelModel.init] at h
+    · rintro r ⟨i, rec, h, -⟩; simp [KernelModel.init] at h
 
 /-- K-A1 for the concrete model. -/
 theorem k_A1 : K_A1 K := ⟨enc_injective, genesisOK, valid_init⟩
@@ -310,5 +315,9 @@ theorem k_B1_model : K_B1 K := k_B1 K
 theorem k_B2_model : K_B2 K := k_B2 K
 theorem k_B3_model : K_B3 K := k_B3 K
 theorem k_B4_model : K_B4 K := k_B4 K
+
+/-- K-C3 and safety for the concrete model. -/
+theorem k_C3_model : K_C3 K := k_C3 K
+theorem safety_model : Safety K := safety k_A1
 
 end Entelia.Kernel.Model

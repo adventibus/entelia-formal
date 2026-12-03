@@ -378,6 +378,7 @@ $\operatorname{Valid}_K(M,J,\eta)$ is the conjunction of:
 7. Every $R(n)=(\mathrm{cre},\mathrm{reg})$ names a live managed executor and $\operatorname{Registered}(J,\mathrm{reg},n,\mathrm{cre})$: $\mathrm{reg}$ is a publication of $n$ for $\mathrm{cre}$, or a RegisterNew provision of $n$ whose child is $\mathrm{cre}$; no entry names a terminated executor.
 8. Every live $\alpha_a$ equals the value of the grant attributed to $\mathrm{cre}_a$ at creation (or of its genesis grant); every issuance was committed by an issuer trusted at that commit; each issuance is attributed at most once.
 9. Every request reference has a $\operatorname{RequestInfo}$ record; at most one terminal outcome per request reference, committed by its target.
+10. Channel allocations: a channel allocated by a record and not removed by a later record is live; a live channel was allocated by one event only; no record allocated the boundary channel. Hence control links are distinct and the boundary link is not a control link, so a fresh name cannot revive a removed control link, and a termination or move leaves the other control links and the boundary link alone.
 
 ### K8.2 (Proof obligations)
 
@@ -403,13 +404,17 @@ $\operatorname{Valid}_K(M,J,\eta)$ is the conjunction of:
 
 Logical atomicity is K7.3 (definitional); post-recovery execution follows from K-D2 and group B. Group B starts from a valid state and assumes the model's contracts (an injective $\operatorname{enc}$), that its $\ell$ admits every computation, and that $U$, $E$ are infinite: the Kernel restricts computation through $\operatorname{Adm}$, not through $\ell$. Injectivity is what separates Root from the parties of a binding and a terminating executor from Root, since $\mathsf M_5$ connections join distinct owners.
 
+K-C3 assumes the model's contracts, which decode the envelopes after a commit, and $\operatorname{Valid}_K(k_0)$, which the restore half needs: a restored prefix is valid because every journal prefix is, by induction along its legal history from genesis. K-A1 supplies both, so $\operatorname{Reach}(k)\Rightarrow\operatorname{Valid}_K(k)$ holds in every model that satisfies K-A1.
+
 The definitions and these statements are in `lean/Entelia/Kernel/` (`Witness`, `Basic`, `Journal`, `Commit`, `Invariant`, `Obligations`). Proved so far:
 
 - K-A2 and K6.3, for every model: commits are $\mathsf M_5$ paths and append one record.
 - K-B1, for every model (`Realize`): an admissible provision always has a legal witness of the prescribed shape, given fresh names and a total $\ell$.
 - K-B2, K-B3 and K-B4, for every model (`RealizeKinds`): every other admissible kind (publication, unpublication, endorsement, binding; ordinary execution with or without a request, Duplicate and Transfer moves, closing, issuance, revocation; rejection, termination) has a legal witness of the prescribed shape and a record. Validity supplies what the premises leave implicit: the envelope of the reader of a request's `via` endpoint, and the two control links Root uses for a binding.
+- K-C3, for every model (`Frame`, `Effect`, `Preserve`), with decidable equality on registry names. Kind by kind, a commit changes only the initiator's envelope, plus the child for a provision, or Root's envelope with the initiator removed for a termination. It moves or removes only unprotected or fresh channels, or the terminating initiator's own control link, and it allocates fresh names. Every clause of $\operatorname{Valid}_K$ follows from these facts. Safety (`safety`): $\operatorname{Reach}\Rightarrow\operatorname{Valid}_K$ in every model that satisfies K-A1.
 - K-A1, for one concrete model (`Model`): payloads $C=\mathbb N\to\mathbb N$ with pointwise addition, envelopes and protocol messages laid out in fixed slots (so $\operatorname{enc}$ is injective), four specifications ($\omega$, $\rho$, a server, a client) whose relations admit every step, an operator/member policy, and the K4.1 genesis.
 - K-B5, in that model (`Run`): one run from $k_0$ — register a server, provide a client, bind them, send data from client to server, hand an endpoint over, close the channel, terminate the server, restore the prefix before termination. The restore brings back the server's data, its control link and Root's registry entry (`restore_recovers`).
+- K-C3 and safety in that model (`Model.k_C3_model`, `Model.safety_model`), as instances of the general theorems.
 
 ### K8.3 (Discipline)
 

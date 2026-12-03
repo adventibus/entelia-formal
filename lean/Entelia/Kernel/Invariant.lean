@@ -65,9 +65,17 @@ def OutcomesOK (k : KSt) : Prop :=
   ∀ rq (i j : Nat) reci recj, k.J[i]? = some reci → k.J[j]? = some recj →
     reci.r.kind.resolves rq → recj.r.kind.resolves rq → i = j
 
+/-- (10) Channel allocations: a channel allocated by a record and not removed since is live,
+    a live channel was allocated by one event only, and no record allocated the boundary
+    channel. Control links are therefore distinct, and the boundary is not a control link. -/
+def ChannelsOK (K : KM) (k : KSt) : Prop :=
+  (∀ r e, ChanAlloc k.J r e → e ∈ k.M.1.L) ∧
+  (∀ r r' e, ChanAlloc k.J r e → ChanAlloc k.J r' e → r = r') ∧
+  ∀ r, ¬ ChanAlloc k.J r K.boundary
+
 /-- K8.1: `Valid_K(M, J, η)`. -/
 def Valid (K : KM) (k : KSt) : Prop :=
   Valid4 k.M ∧ EnvelopesOK K k ∧ CreationOK K k ∧ HistoryOK K k ∧ RootOK K k ∧
-  ControlLinksOK K k ∧ RegistryOK K k ∧ AuthorityOK K k ∧ OutcomesOK k
+  ControlLinksOK K k ∧ RegistryOK K k ∧ AuthorityOK K k ∧ OutcomesOK k ∧ ChannelsOK K k
 
 end Entelia.Kernel
