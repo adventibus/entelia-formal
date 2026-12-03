@@ -76,7 +76,8 @@ def RestoresIn (K : KM) (tr : List KSt) : Prop :=
 /-! ## A. Model construction -/
 
 /-- K4.1 genesis: exactly the boundary peer and Root, linked only by the boundary channel with
-    empty payloads; Root is provider and root, `ω` an issuer and trusted; the registry is empty. -/
+    empty payloads; Root is provider and root but not issuer, `ω` an issuer and trusted; the
+    registry is empty. -/
 def GenesisOK (K : KM) : Prop :=
   ∃ ω ρ dω dρ σ, ω ≠ ρ ∧
     EnvAt K K.M0 ω dω ∧ dω.cre = .omega ∧ EnvAt K K.M0 ρ dρ ∧ dρ.cre = .rho ∧
@@ -85,7 +86,7 @@ def GenesisOK (K : KM) : Prop :=
     Owns K.M0 ω ⟨K.boundary, σ⟩ ∧ Owns K.M0 ρ ⟨K.boundary, σ.flip⟩ ∧
     Payload K.M0 ⟨K.boundary, .pos⟩ 0 ∧ Payload K.M0 ⟨K.boundary, .neg⟩ 0 ∧
     (K.spec dω.s).roles .issuer ∧ ¬ (K.spec dω.s).roles .root ∧
-    (K.spec dρ.s).roles .provider ∧ (K.spec dρ.s).roles .root ∧
+    (K.spec dρ.s).roles .provider ∧ (K.spec dρ.s).roles .root ∧ ¬ (K.spec dρ.s).roles .issuer ∧
     (∀ n, K.registry dρ.b n = none) ∧ CreRef.omega ∈ K.trusted0
 
 /-- K-A1: the model's contracts hold, genesis has the K4.1 shape, and the initial state is valid. -/

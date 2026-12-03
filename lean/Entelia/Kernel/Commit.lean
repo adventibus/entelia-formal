@@ -109,9 +109,10 @@ def Absorbs (K : KM) (c : CreRef) (dρ : Env) (e : E) (v₁ v₂ bρ : C) : Prop
   (K.spec dρ.s).B bρ ∧
   ∀ n, K.registry bρ n = dropCre (K.registry dρ.b n) c
 
-/-- The reader of `q` accepts an endpoint move (K5.2). -/
-def AcceptsMove (K : KM) (k : KSt) (q : Ref E) : Prop :=
-  ∃ b db, ReaderOf k.M q b ∧ EnvAt K k.M b db ∧ K.accepts db.s .move
+/-- The reader of `q` is another executor (`M5` 5.5–5.6 connect distinct executors) and
+    accepts an endpoint move from `a` (K5.2). -/
+def AcceptsMove (K : KM) (k : KSt) (a : U) (q : Ref E) : Prop :=
+  ∃ b db, a ≠ b ∧ ReaderOf k.M q b ∧ EnvAt K k.M b db ∧ K.accepts db.s .move
 
 /-! ## Kind-specific admissibility (§3–§5, K5.0) -/
 
@@ -124,8 +125,8 @@ def AdmKind (K : KM) (k : KSt) (r : Res) (a : U) (d : Env) : Prop :=
   | .move cmd =>
       Authorized K k.J r.cre .move ∧
       match cmd with
-      | .dup q _ => ¬ Protected K k q.chan ∧ Owns k.M a q ∧ AcceptsMove K k q
-      | .xfer p q => ¬ Protected K k p.chan ∧ Owns k.M a p ∧ Owns k.M a q ∧ AcceptsMove K k q
+      | .dup q _ => ¬ Protected K k q.chan ∧ Owns k.M a q ∧ AcceptsMove K k a q
+      | .xfer p q => ¬ Protected K k p.chan ∧ Owns k.M a p ∧ Owns k.M a q ∧ AcceptsMove K k a q
   | .close e =>
       Authorized K k.J r.cre .operate ∧ ¬ Protected K k e ∧
       Owns k.M a ⟨e, .pos⟩ ∧ Owns k.M a ⟨e, .neg⟩ ∧

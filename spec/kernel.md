@@ -259,7 +259,7 @@ $Op=\mathsf{exec}$: $(b_a,V)\leadsto_{s_a}(b',W,\mathsf{ord})$, $\operatorname{A
 
 ### K5.2 (Moving endpoints)
 
-$Op=\mathsf{move}$: an owner performs **one** Duplicate or **one** Transfer of an ordinary endpoint along an existing connection $q$ it owns ($\mathsf M_5$ 5.5–5.6) under $\operatorname{Authorized}(k,a,\mathsf{move}(\ldots))$. The commit's reads and writes come first, while $a$ still owns the endpoints they use; the move is the last step. A duplication allocates a $\mathsf{chan}$ reference so that later protocol data can name the new channel. Pending data move with endpoint access, so the recipient — the reader of $q$ — must accept: $\operatorname{Accepts}(s_b,\mathsf{move})$. Several moves take several commits. Control links and the boundary link cannot be moved. Releasing an endpoint to the peer through the same channel ($p=q$) is the first step of closing.
+$Op=\mathsf{move}$: an owner performs **one** Duplicate or **one** Transfer of an ordinary endpoint along an existing connection $q$ it owns ($\mathsf M_5$ 5.5–5.6) under $\operatorname{Authorized}(k,a,\mathsf{move}(\ldots))$. The commit's reads and writes come first, while $a$ still owns the endpoints they use; the move is the last step. A duplication allocates a $\mathsf{chan}$ reference so that later protocol data can name the new channel. Pending data move with endpoint access, so the recipient — the reader of $q$, an executor other than $a$ ($\mathsf M_5$ connects distinct executors) — must accept: $\operatorname{Accepts}(s_b,\mathsf{move})$. Several moves take several commits. Control links and the boundary link cannot be moved. Releasing an endpoint to the peer through the same channel ($p=q$) is the first step of closing.
 
 ### K5.3 (Closing a channel)
 
@@ -384,7 +384,7 @@ $\operatorname{Valid}_K(M,J,\eta)$ is the conjunction of:
 | ID | Theorem |
 |---|---|
 | **A. Model construction** | |
-| K-A1 | Model existence: a compatible $\mathsf M_5$ instance (free tagged monoid $C$, finite specification family, concrete policy), genesis of the K4.1 shape (exactly $\omega$ and $\rho$, only the boundary channel with empty payloads, $\rho$ provider and root, $\omega$ trusted issuer, empty registry) and $\operatorname{Valid}_K(k_0)$. |
+| K-A1 | Model existence: a compatible $\mathsf M_5$ instance (free tagged monoid $C$, finite specification family, concrete policy), genesis of the K4.1 shape (exactly $\omega$ and $\rho$, only the boundary channel with empty payloads, $\rho$ provider and root but not issuer, $\omega$ trusted issuer, empty registry) and $\operatorname{Valid}_K(k_0)$. |
 | K-A2 | Foundation simulation: $k\to_K^{\mathrm{commit}}k'\Rightarrow\pi_K(k)\to_5^*\pi_K(k')$. |
 | **B. Functional realizability** | |
 | K-B1 | Provision: from any valid state meeting the K3.2 premises, a provision commit exists, in all six cases of K3.3. |
