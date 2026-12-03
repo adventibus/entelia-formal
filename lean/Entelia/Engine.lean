@@ -1,0 +1,22 @@
+/-
+  Entelia Engine — root module
+  Source: `spec/engine.md`.
+
+  - `Machine`: the general distributed machine (§1)
+  - `Data`: the Engine's Kernel instance; logical and physical values (E2.2)
+  - `Store`: Store layout and protocol messages (E2.3, E4.1, E4.2, E6.1)
+  - `Representation`: resolution, decoding, representation invariants (E2.4)
+  - `Runtime`: the Engine program and the Runtime system (E2.1, §4–§7)
+  - `Worker`: Worker contract (§3)
+  - `Obligations`: Indexer contracts and E-T1 … E-T12 (§8)
+  - `Witness`: a concrete run of the Runtime (E8.3)
+-/
+
+import Entelia.Engine.Machine
+import Entelia.Engine.Data
+import Entelia.Engine.Store
+import Entelia.Engine.Representation
+import Entelia.Engine.Runtime
+import Entelia.Engine.Worker
+import Entelia.Engine.Obligations
+import Entelia.Engine.Witness

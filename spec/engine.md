@@ -69,9 +69,9 @@ Safety holds under every interleaving, every fault of §1, and every Worker and 
 
 A machine is
 
-$$P=(X,\ \delta,\ x^0),\qquad \delta=\delta^{\tau}\cup\delta^{\mathsf{snd}}\cup\delta^{\mathsf{rcv}},$$
+$$P=(X,\ x^0,\ \delta^{\tau},\ \delta^{\mathsf{snd}},\ \delta^{\mathsf{rcv}}),$$
 
-with a local state space $X$, an initial state $x^0\in X$, and a program $\delta$ made of three relations:
+with a local state space $X$, an initial state $x^0\in X$, and a program made of three relations. They have different types, so they are separate components, not one union:
 
 $$\delta^{\tau}\subseteq X\times X,\qquad \delta^{\mathsf{snd}}\subseteq X\times(I\times\mathit{Msg})\times X,\qquad \delta^{\mathsf{rcv}}\subseteq X\times(I\times\mathit{Msg})\times X.$$
 
@@ -99,7 +99,7 @@ a receipt and, possibly much later, a send. Any number of steps of any machine a
 
 ### E1.4 (Faults)
 
-Machine states are extended with $\bot$ (crashed), and $\mathit{inc}_i\in\mathbb N$ counts the restarts of machine $i$. The fault reductions are:
+Machine states are extended with $\bot$ (crashed), and $\mathit{inc}_i\in\mathbb N$ counts the restarts of machine $i$; the initial state is a function $x^0:\mathbb N\to X$ of the incarnation. The fault reductions are:
 
 | Fault | Reduction |
 |---|---|
@@ -223,68 +223,85 @@ The Runtime restricts what can change the Kernel, not who may talk to whom:
 
 ### E2.2 (Data model)
 
-The Engine fixes a Kernel instance that has a finite, bounded representation:
+Logical data and physical representation are separate.
 
-- **Names.** Occurrences, channels, messages, versions, attempts and objects are named by $w$-bit identifiers drawn from Store counters. They are fresh until a counter is exhausted; exhaustion stops allocation, which is a progress limit, not a safety violation.
-- **Payload monoid.** $C_E=\mathcal M_{\mathrm{fin}}(\mathit{Atom})$, finite multisets of atoms. An atom is an envelope atom $\mathsf{env}(s,\alpha,\mathrm{cre},o)$, a message atom $\mathsf{msg}(o)$ or a protocol-message atom; $o$ is an object identifier. $C_E$ is commutative and cancellative. A part is a sub-multiset ($v\preceq h$), and the residual is the multiset difference.
-- **Encoding.** $\operatorname{enc}(s,\alpha,\mathrm{cre},b)=[\mathsf{env}(s,\alpha,\mathrm{cre},o_b)]$, where $o_b$ is an object holding $b$. Identifiers are assigned by the Store and objects are immutable, so $\operatorname{Decode}_K$ (E2.4) resolves $o_b$ to its content, and injectivity of $\operatorname{enc}$ holds on resolved values without any hash assumption.
-- **Root's data.** Root's specification state is held structurally: its registry is a fixed-depth trie keyed by name (E2.3), and the rest is an object.
+**Logical data: the Engine's Kernel instance.** The payload monoid is
+$$C_E=\mathit{Atom}\to\mathbb N,$$
+multisets of atoms added pointwise. An atom is one of:
+- an envelope header $\mathsf{hdr}(s,\alpha,\mathrm{cre})$;
+- a lifted atom of private data $\mathsf{priv}(a)$, or of a field $\mathsf{field}(i,a)$;
+- an opaque blob $\mathsf{blob}(b)$;
+- a reference, a creation reference, a specification identifier or a name as data;
+- a placeholder $\mathsf{ph}(\tau)$;
+- a registry slot $\mathsf{reg}(n,j)$, whose multiplicity is the slot's value;
+- a protocol constant.
 
-This instance replaces, for the Engine, the K-A1 model $C=\mathbb N\to\mathbb N$, whose parts and residuals are not boundedly representable. K-A1 for $C_E$ is part of the Engine obligations (E-T1).
+The encoding is a fixed function, $\operatorname{enc}(s,\alpha,\mathrm{cre},b)=[\mathsf{hdr}(s,\alpha,\mathrm{cre})]+\mathsf{priv}(b)$, and it is injective. Substitution replaces top-level placeholders. The registry of name $n$ is read from five slots. No object identifier occurs in logical data. Occurrences and channels are named by identifiers $(\iota,n)$, registry names by $\mathbb N$.
+
+**Physical values: what the Store holds.** A physical atom is an atom whose blobs are object identifiers. A physical value is a list of rows (atom, multiplicity), held inline or in a tree of immutable Store nodes. A physical record is a Kernel record over physical values.
+
+**Resolution.** $\operatorname{resolve}_s$ maps a physical value to a logical one, replacing each object identifier by the object's content in $s$. It is a function of the Store. Two identifiers with equal content resolve to the same logical value, so the Kernel never sees identifiers. Decoding (E2.4) applies $\operatorname{resolve}_s$ to every record.
+
+**Fresh identifiers.** Every identifier the Engine allocates is $(\iota,n)$: its incarnation and a sequence number, which starts at 1 in every incarnation. Incarnations never repeat (E1.4), so identifiers are unique without a Store counter. $(0,0)$ is the genesis version. A restart's incarnation number models a fresh process identity; an implementation obtains it, for example, by a conditional increment of a Store epoch before its first request.
+
+This instance replaces, for the Engine, the K-A1 model $C=\mathbb N\to\mathbb N$, whose parts and residuals are not boundedly representable. Its model contract (injective $\operatorname{enc}$) is proved for every parameter choice. K-A1, a valid genesis for some parameter choice, is an Engine obligation (E-T1).
 
 ### E2.3 (Store layout)
 
 | Keys | Values | Role |
 |---|---|---|
-| $\mathsf{ver}(v)$ | $(\mathit{parent},\mathit{depth},\mathit{root},\mathit{rec})$ | Version $v$ with a unique identifier, its parent, its journal length, the root of its state trie and its record (descriptors, bounded size) |
-| $\mathsf{node}(z)$ | At most $2^\beta$ child pointers or leaf entries | Immutable trie nodes of fixed depth $w/\beta$: every lookup and every path copy touches at most $w/\beta$ nodes |
 | $\mathsf{head}$ | $(v,\eta)$ | Current version and generation |
 | $\mathsf{pos}(n)$ | Version identifier | The ancestor of the head at depth $n$, for $n\le\mathit{depth}(\mathit{head})$ |
-| $\mathsf{att}(x)$ | $f(x)$ (E4.1) | Attempts |
-| $\mathsf{assoc}(\kappa)$ | $(p,\chi_p)$ | Connection associations (E6.1) |
-| $\mathsf{obj}(o)$, $\mathsf{stage}(x,o)$, $\mathsf{rc}(o)$ | Object content (possibly large), staging marks, reference counts | Objects (§5) |
-| $\mathsf{ctr}(\cdot)$ | Counters | Fresh identifiers |
+| $\mathsf{ver}(v)$ | $(\mathit{parent},\mathit{depth},\mathit{record},\mathit{idx},\mathit{objs},\mathit{origin},\mathit{job})$ | Immutable version: parent, journal length, physical record, root of the Indexer's cache, objects the record names, the attempt and job it came from |
+| $\mathsf{node}(v,i)$ | Inner node, leaf of rows, or cache node | Immutable tree nodes of fixed depth, for large physical values and for the Indexer's cache. A node is named by the version $v$ whose commit wrote it and an index $i$, so a commit writes only fresh nodes |
+| $\mathsf{att}(x)$ | $f(x)$ (E4.1) | Attempts, with their full context; immutable and never deleted |
+| $\mathsf{ast}(x)$ | $\mathsf{active}\mid\mathsf{committed}\mid\mathsf{failed}\mid\mathsf{released}$ | Attempt status |
+| $\mathsf{assoc}(\kappa)$ | $(l,p,\chi_p,\mathit{operator})$, or $\mathsf{closed}$ | Connection associations, with the User that opened them (E6.1); closing leaves a tombstone, so a connection never reopens |
+| $\mathsf{obj}(o)$ | Blob, possibly large | Immutable objects |
+| $\mathsf{stage}(o)$ | Attempt $x$ or connection $\kappa$ | Staging mark: $o$ is not yet published |
+| $\mathsf{rc}(o)$ | Count | Reference count: versions naming $o$ plus unreleased attempts pinning it |
 
-The state trie of a version maps fixed-width logical keys to bounded values:
+The Indexer's cache of a version (E4.3) maps fixed-width logical keys to bounded values:
 - channel entries $e\mapsto(\text{owners},\text{allocating ref})$;
 - message rows $(e,\pm,\mathit{mid})\mapsto\mathsf{msg}(o)$, one row per occurrence, which together represent the payloads;
 - occurrence entries $a\mapsto(\Gamma\text{ atom},\ \nu_a,\ \#O_a)$;
 - the index entries of E2.5.
 
-Tries are persistent: a commit copies only the paths to changed entries, and unchanged nodes are shared between versions.
+The cache is persistent: a commit copies only the paths to changed entries, and unchanged nodes are shared between versions. It is a checked copy of the Kernel state, not its definition: decoding replays the records (E2.4).
 
 **The $\mathsf{pos}$ invariant.** For every $n\le\mathit{depth}(\mathit{head})$, $\mathsf{pos}(n)$ is the head's ancestor at depth $n$. A commit at depth $n+1$ writes $\mathsf{pos}(n+1)$. A restore to depth $i$ leaves $\mathsf{pos}(1..i)$ untouched; entries above $i$ are meaningless until overwritten, and reads guard them by $n\le\mathit{depth}(\mathit{head})$. So the ancestor at any depth is one read, with no history traversal.
 
 ### E2.4 (Representation)
 
-$S_{\mathrm{valid}}$ is the set of Store states satisfying the representation invariants:
+**Decoding.** The chain of $v$ follows parent pointers to the genesis version, checking that each version is one deeper than its parent and that only genesis has no record. With $\mathsf{head}=(v,\eta)$:
 
-1. Version chains are well formed (parents strictly shallower, depth one more than the parent's).
+$$\operatorname{Decode}_K(s)=\bigl(\operatorname{replay}(J),\ J,\ \eta\bigr),\qquad J=\text{the records on the chain of }v,\text{ each resolved by }\operatorname{resolve}_s.$$
+
+It is undefined if the head or its chain is malformed. The projection of a system state is $\pi_E(d)=\operatorname{Decode}_K(s)$. The genesis Store decodes to $k_0$.
+
+**Invariants.** $S_{\mathrm{valid}}$ is the set of Store states satisfying:
+
+1. The head decodes.
 2. The $\mathsf{pos}$ invariant holds.
-3. Each version's trie decodes to a raw state $M(v)$, and $M(v)=\operatorname{ApplyPath}(M(\mathit{parent}(v)),w_{\mathit{rec}(v)})$ with $M(\mathit{genesis})=M_0$.
-4. The index entries equal their definitions on $J(v)$ and $M(v)$ (E2.5).
-5. Every object named by a retained version exists, and $\mathsf{rc}$ counts its references (E5.3).
+3. Objects:
+   - every object a version or an unreleased attempt names exists;
+   - versions list the objects their records name (requests included), and attempts the objects their contexts name;
+   - every attempt record has a status;
+   - staged objects exist and have reference count 0;
+   - $\mathsf{rc}(o)$ equals the number of present keys referring to $o$ (versions naming it, unreleased attempts pinning it).
+4. The Indexer's cache agrees with the decoded states it describes, a predicate supplied with the Indexer (E4.3).
 
-For $s\in S_{\mathrm{valid}}$ with $\mathsf{head}=(v,\eta)$:
-
-$$\operatorname{Decode}_K(s)=\bigl(\widehat M(v),\ J(v),\ \eta\bigr),$$
-
-where:
-- $J(v)$ is the list of records along the chain from genesis to $v$;
-- $\widehat M(v)$ is $M(v)$ with every object identifier resolved to its content;
-- a registry entry of Root naming a creation reference that is not live in $M(v)$ reads as absent (E5.2).
-
-The projection of a system state is $\pi_E(d)=\operatorname{Decode}_K(s)$. Each Store transaction the Engine may submit is one of four kinds, each with a known effect on $\operatorname{Decode}_K$ (E4.7):
+Each Store transaction the Engine may submit is one of four kinds, each with a known effect on $\operatorname{Decode}_K$ (E4.7):
 - a **commit** creates a version whose parent is the head and moves the head to it: a Kernel commit;
 - a **restore** moves the head to $\mathsf{pos}(i)$ and increments $\eta$: a Kernel restore;
-- an **attempt**, **association** or **collection** transaction changes only control keys, objects no retained version names, or old versions: $\operatorname{Decode}_K$ unchanged;
+- an **attempt**, **association** or **collection** transaction changes only attempts, associations, reference counts, unreferenced objects or versions off the head's chain: $\operatorname{Decode}_K$ unchanged;
 - a **staging** transaction adds an object no version names: $\operatorname{Decode}_K$ unchanged.
 
 Reads change nothing.
 
 ### E2.5 (Indexes)
 
-Every Kernel premise the Engine checks is answered by a bounded number of trie lookups, and each record updates the indexes by a bounded amount.
+These are entries of the Indexer's cache. Every Kernel premise the Engine checks is answered by a bounded number of lookups, and each record updates the cache by a bounded amount.
 
 | Index | Answers (Kernel) | Updated by |
 |---|---|---|
@@ -294,7 +311,7 @@ Every Kernel premise the Engine checks is answered by a bounded number of trie l
 | $\mathrm{rq}\mapsto(\operatorname{RequestInfo},\text{outcome?})$ | $\operatorname{RequestInfo}$, $\operatorname{HasOutcome}$ (K2.4) | Request and resolving records |
 | $g\mapsto(\text{subject},\alpha,\text{issuer},\text{attributed?},\text{revoked?})$ | $\operatorname{Issued}$, $\operatorname{IssuerOf}$, $\operatorname{Attributed}$, $\operatorname{Revoked}$, $\operatorname{GrantOK}$ (K2.5) | Issuance, provision, revocation |
 | $\mathrm{cre}\mapsto\text{endorsed?}$ | $\operatorname{Trusted}$ (with $A_0$) | Endorsement |
-| $n\mapsto R(n)$ | Root's registry (K4.3), read through liveness (E5.2) | Publication, unpublication, registration |
+| $n\mapsto R(n)$ | Root's registry (K4.3) | Publication, unpublication, registration, termination |
 
 **Data stamp.** $\nu_a$ is the identifier of the version created by the last record where $a$ was the initiator or $\Gamma(a)$ changed. Version identifiers are unique across branches, so equal stamps mean the same data on the same lineage, even across a restore.
 
@@ -353,7 +370,14 @@ There are two identities:
 - a **logical job** $j=(\mathrm{cre}_a,\nu_a)$: the computation from the committed data of $a$ at stamp $\nu_a$;
 - a **physical attempt** $x$: one dispatch of a job.
 
-A retry keeps $j$ and gets a new $x$. A commit of $a$ changes $\nu_a$ and so begins a new job. Since $\nu_a$ is a version identifier, $j$ is unique across restores.
+A retry keeps $j$ and gets a new $x$. A commit of $a$ changes $\nu_a$ and so begins a new job.
+
+Uniqueness has three parts:
+- **Per attempt.** An attempt commits at most once: a commit needs it active and makes it committed.
+- **Per job, in the current history.** Along the head's chain, no job commits twice: a commit of $j$ moves $a$'s stamp to a new version, and version identifiers never repeat.
+- **Not across a restore.** A restore to a prefix before the commit of $j$ makes $j$ current again, and $j$ may commit again. That is the restore semantics, not a duplicate. The discarded commit is not in the history.
+
+A job of class $\mathsf{never}$ that has external effects must account for this in its Core protocol (E7.4).
 
 The network may duplicate $\mathsf{Execute}(x,c)$, and a Worker that became $\mathsf{Idle}$ may receive a copy and run $x$ again. Each specification version declares a **retry class**:
 
@@ -369,22 +393,24 @@ The network may duplicate $\mathsf{Execute}(x,c)$, and a Worker that became $\ma
 
 ### E4.1 (Attempts)
 
-$$f(x)=(j,\ k,\ \mathit{eps},\ \mathit{win},\ \mathit{st}),\qquad \mathit{st}\in\{\mathsf{active},\mathsf{committed},\mathsf{failed}\}.$$
+$$f(x)=(j,\ k,\ c,\ \mathit{objs}),\qquad \mathsf{ast}(x)\in\{\mathsf{active},\mathsf{committed},\mathsf{failed},\mathsf{released}\}.$$
+
+$f(x)$ is immutable; the status is a separate key. An attempt goes from $\mathsf{active}$ to $\mathsf{committed}$ or $\mathsf{failed}$, then to $\mathsf{released}$ when it is collected. Its record is never deleted, so an attempt identifier is never created twice.
 
 - $j=(\mathrm{cre}_a,\nu_a)$ is the job.
 - $k$ is the Worker $W_k$ it was sent to.
-- $\mathit{eps}$ is the endpoint list: at most $B$ pairs $(p,\chi_p)$ with $p\in O_a$ and $\chi_p$ the allocating reference of $p$'s channel.
-- $\mathit{win}$ is the window: for some $p\in\mathit{eps}$, a set of message rows $\mathit{win}(p)$ of $h(\bar p)$, at most $B$ rows in total.
+- $c$ is the context, stored in full:
+  - the version $v$ it was built from;
+  - $a$'s envelope $(s,\alpha,\mathrm{cre}_a)$ with its physical private data;
+  - the endpoint list: at most $B$ pairs $(p,\chi_p)$, with $p\in O_a$ and $\chi_p$ the allocating reference of $p$'s channel;
+  - the window: rows (identifier, endpoint, atom, multiplicity) of the endpoints' payloads, at most $B$ in all.
+- $\mathit{objs}$ are the objects the context names. The attempt pins them: their reference counts include it until it is released.
 
-The context is
-
-$$c=\bigl(\operatorname{enc}^{-1}\Gamma(a),\ \mathit{eps},\ (p,\mathit{win}(p))_{p}\bigr),$$
-
-with data as object identifiers. It is built from the committed version at the head when the attempt starts. The Worker fetches object contents through the Engine's API ($\mathsf{Fetch}$), which serves only objects named in the context of an active attempt of that Worker.
+Since $c$ is stored and its objects are pinned, a restarted Engine retransmits exactly the same $\mathsf{Execute}(x,c)$ (the $\mathsf{resend}$ choice), and every object it names can still be fetched. The Worker fetches object contents through the Engine ($\mathsf{Fetch}$), which serves only objects of an active attempt of that Worker.
 
 A context need not cover all of $a$'s view: the selected-input contract makes a partial view sound, since a result may not depend on unseen or absent values. Choosing the endpoints and rows is scheduling policy.
 
-Several attempts per executor, or per job, are safe for the logical state: at most one result per job can commit (E4.3, check 2). Limiting attempts is scheduling policy, or a retry-class obligation (E3.3).
+Several attempts per executor, or per job, are safe for the logical state: at most one result per job commits in the current history (E3.3). Limiting attempts is scheduling policy, or a retry-class obligation.
 
 ### E4.2 (Engine–Worker API)
 
@@ -403,48 +429,66 @@ Several attempts per executor, or per job, are safe for the logical state: at mo
 
 Any message may be lost, duplicated, delayed or reordered.
 
-### E4.3 (Validation)
+### E4.3 (Validation and the Indexer)
 
-When the Engine receives $\mathsf{Result}(x,\hat r,\mathit{ev})$ from $W_k$, it first stages any inline values that are too large for a commit (E5.3). It then reads, in one bounded read:
-- $f(x)$ and the head $(v,\eta)$;
-- the occurrence $a=\operatorname{Live}(\mathrm{cre}_a)$ in $v$, with $\nu_a$;
-- the channel entries and message rows of the endpoints in $\hat r$;
-- the index entries the premises of the kind need;
-- the staging marks of the objects named in $\hat r$.
+The Engine splits validation between conditions it puts into its own transactions and checks it delegates to its **Indexer**: the component that keeps the cache of E2.5 and answers premises from it.
 
-It then checks:
+**Read plans.** An Indexer read plan is a function from the reads so far to the next keys to read, or to an answer. Each read is one read-only transaction of at most $L$ keys, and a plan takes at most $Q$ reads (`ConfBounded`). Reads happen at different times. Every read agrees with any later Store on the immutable keys (versions, nodes, objects, attempt records) that are still present, so a plan built from them stays meaningful. Everything else the answer depends on goes into the transaction's condition.
 
-1. **Current attempt.** $f(x).\mathit{st}=\mathsf{active}$ and the sender is $W_{f(x).k}$.
-2. **Same data.** $a$ is live with its specification version, and its stamp $\nu_a$ equals the job's. So the result was computed from the current data of $a$, and at most one result per job can commit.
-3. **Same endpoints.** Every endpoint in $\hat r$ (selected inputs, outputs, and the endpoints named by the kind: move, close, request $\mathit{via}$) is in $\mathit{eps}$, is still owned by $a$, and its channel still has allocating reference $\chi_p$. Names may be reused, so allocations are compared, not names (K2.3).
-4. **Inputs from the window, still present.** For each $p\in\operatorname{dom}V$:
-   $$V(p)\preceq\mathit{win}(p)\qquad\text{and}\qquad h(\bar p)=u_p+V(p).$$
-   The first says the result consumes only values the Worker was given; the second, that they are still present. In $C_E$ both are row membership checks, and $u_p$ is the remaining rows. Rows that arrived after the start are in $u_p$ and stay. The remainder chosen for the witness is exactly $u_p$.
-5. **Objects.** Every object identifier in $\hat r$ is staged for $x$ (E5.3).
-6. **Kernel premises.** $\operatorname{GenAdm}$ and $\operatorname{AdmKind}$ hold on $\operatorname{Decode}_K$ of version $v$, using the indexes and the witnesses $\mathit{ev}$; the specification premise holds by E4.6. The endpoints the Kernel chooses itself are taken from the indexes: Root's control-link endpoints, the transfer connections of a provision, and the Success route.
+**The checks.** On $\mathsf{Result}(x,\hat r,\mathit{ev})$ from $W_k$, the Engine allocates the identifier $v'$ of the version it may create, then runs the validation plan for $v'$, which reads the attempt, the head and the cache entries it needs. It answers a commit plan only if:
+
+1. **Current attempt.** $f(x)$ is active.
+2. **Same data.** $a$ is live with its specification version, and its stamp $\nu_a$ equals the job's.
+3. **Same endpoints.** Every endpoint in $\hat r$, including the endpoints named by the kind, is in the attempt's list, still owned by $a$, with allocating reference $\chi_p$.
+4. **Inputs from the window, still present.** For each $p\in\operatorname{dom}V$: $V(p)\preceq\mathit{win}(p)$ and $h(\bar p)=u_p+V(p)$. Rows that arrived after the start are in $u_p$ and stay.
+5. **Objects.** Every object identifier in $\hat r$ is staged for $x$, or already published.
+6. **Kernel premises.** $\operatorname{GenAdm}$ and $\operatorname{AdmKind}$ hold on the decoded head, using the cache and the witnesses $\mathit{ev}$. The specification premise holds by E4.6.
 7. **Bounded.** $\operatorname{Bounded}_B(\hat r)$ (E5.1).
 
-If every check passes, the Engine builds:
-- the instantiation $\theta$ (fresh names from counters, references of K2.2 for depth $|J(v)|+1$ and generation $\eta$);
-- the witness $w$ of $\operatorname{Realize}_{Op}$ with the remainders of check 4;
-- the record $\gamma$ of $\operatorname{RecOK}$;
-- the commit transaction of E4.4.
+**The commit plan** carries:
+- the head $(v,\eta)$ it was checked against, and the depth;
+- the physical record $(\eta,r,w,\gamma)$: instantiation, witness of $\operatorname{Realize}_{Op}$ with the remainders of check 4, and $\operatorname{RecOK}$ record;
+- the job it commits (none for a commit of $\omega$);
+- the objects the record names, with their reference counts as read;
+- the staged objects it publishes;
+- the cache root and the new cache nodes $(v',i)$.
 
-If a check fails, the attempt fails (E4.5).
+The Engine turns it into $T_{\mathrm{commit}}$ (E4.4) itself. If there is no plan, the attempt fails.
+
+**What the Indexer must guarantee** (`Engine/Obligations.lean`), for every valid Store that agrees with its reads:
+- `ValSound`: if the commit transaction of a plan applies, the result is valid and decodes to a Kernel commit of the decoded state. In the trusted mode this is required only for results the mode admits (E4.6);
+- `ValWindow`: the plan commits the stored attempt's job and executor, names only the attempt's endpoints, and selects only window rows (checks 3–4);
+- `ValStamp`: the job's stamp is the executor's stamp at the plan's base: the last version on the base's chain that the executor initiated or whose envelope for it changed (`StampOK`). So a job commits at most once along a chain (check 2);
+- `ValFaithful`: the plan's record carries exactly the validated proposal;
+- `BoundarySafe`: the Engine's own proposals for a connection are commits of $\omega$ on the connection's endpoint only, and $\operatorname{admit}$ never gives one endpoint to two Users;
+- `CtxSound`: a dispatch draft's context is committed data of its version, with the job's stamp, and every object it pins is referenced;
+- `RestoreSound`: a restore target's transaction yields a Kernel restore, with $\operatorname{RecoveryAuthorized}$;
+- `CacheFrame`, `GenesisValid`: on a valid Store, the cache invariant survives each auxiliary transaction kind of the Engine (attempt, staging, association, collection transactions; `Aux`), and the genesis Store is valid;
+- `ValComplete`, `CtxComplete`: on a quiet Store, the plan's own reads (`runQ`) give a plan whose commit applies, or a draft, when the Kernel admits the step, for realizability; `Accepts`: likewise for a good result of an active attempt with a current stamp, for recovery.
+
+The trivial configuration, whose plans never answer, keeps every contract (`trivial_contracts`), so they are satisfiable; a useful Indexer must also keep the completeness contracts.
+
+These obligations say what the Indexer's answers mean in Kernel terms. The Engine program never refers to $\operatorname{Decode}_K$ or to Kernel legality. Proving them for a concrete Indexer is the Reference Engine's task.
 
 ### E4.4 (The commit transaction)
 
 $$T_{\mathrm{commit}}=(R,\varphi,W):$$
 
-- $R=\{\mathsf{head},\ \mathsf{att}(x)\}\cup\{\mathsf{stage}(x,o)\mid o\in\hat r\}$;
-- $\varphi$: $\mathsf{head}=(v,\eta)$ as read, $f(x).\mathit{st}=\mathsf{active}$, and every staged object is present;
+- $R$: $\mathsf{head}$, $\mathsf{ver}(v')$, $\mathsf{att}(x)$ and $\mathsf{ast}(x)$ (or $\mathsf{assoc}(\kappa)$ for a commit of $\omega$), the staging marks of the published objects, the reference counts of the named objects, and the new cache nodes;
+- $\varphi$:
+  - $\mathsf{head}=(v,\eta)$ as read;
+  - $v'$ and the nodes $(v',i)$ are absent;
+  - $\mathsf{ast}(x)=\mathsf{active}$, and $f(x)$ has the plan's job and the sender as its Worker; for a commit of $\omega$, $\mathsf{assoc}(\kappa)$ is present and of the sending User;
+  - every published object is still staged for $x$ (or $\kappa$);
+  - every reference count is as read, and at least 1 unless the object is published by this commit (a referenced object cannot be collected);
 - $W$:
-  - the new version $\mathsf{ver}(v')$ with parent $v$, depth $|J(v)|+1$ and record $(\eta,r,w,\gamma)$;
-  - the copied trie paths for the changed entries;
+  - the new version $\mathsf{ver}(v')$ with parent $v$, depth $|J(v)|+1$, the physical record, the named objects, origin $x$ and job $j$;
   - $\mathsf{pos}(|J(v)|+1):=v'$ and $\mathsf{head}:=(v',\eta)$;
-  - $f(x).\mathit{st}:=\mathsf{committed}$;
-  - publication of the staged objects (E5.3);
-  - the counters.
+  - $\mathsf{ast}(x):=\mathsf{committed}$;
+  - the staging marks removed and the reference counts incremented;
+  - the plan's cache nodes, at $(v',i)$.
+
+$v'$ is a fresh identifier $(\iota,n)$, allocated before validation. A commit of $\omega$ (E6.2) has no attempt; its published objects are staged for its connection. If $\varphi$ fails, validation restarts with a new $v'$.
 
 Every commit and restore writes $\mathsf{head}$. So $\mathsf{head}=(v,\eta)$ at application implies that the whole represented state is the one validated: the transaction is applied to exactly the state its checks read. If $\varphi$ fails because another commit came first, the Engine re-reads and rebuilds the commit; the Worker's computation is not repeated.
 
@@ -452,35 +496,64 @@ The single head key serializes commits. That is inherent in the Kernel's totally
 
 ### E4.5 (The Engine program $P_E$)
 
-The Engine's local state holds:
-- its incarnation $\iota$;
-- volatile caches and open connections;
-- pending requests $t\mapsto\mathit{purpose}$, with tags $t=(\iota,\mathit{seq})$.
+The Engine's program is defined exactly, as a machine of E1.1 (`engineMachine`). Its local state holds:
+- its incarnation $\iota$ and a sequence number $n$, for fresh identifiers $(\iota,n)$ and request tags;
+- pending requests: tag $\mapsto$ purpose, with the data needed to continue;
+- an inbox and an outbox.
 
-A response whose tag belongs to another incarnation is discarded. Each row below is one reduction of $\delta_E$; a Store interaction is a Send of $\mathsf{Req}$ and a later Receive of $\mathsf{Resp}$. The operations Read, Dispatch, Receive, Validate, Commit, Fail and Restore are sequences of these reductions, and other machines' steps and faults may interleave between any two of them.
+Nothing in it is authoritative. Its three relations are:
 
-| Reduction | Kind | Effect and sends |
-|---|---|---|
-| Register | Receive $\mathsf{Register}$ | Record the directory entry (an attempt transaction); send $\mathsf{Registered}$ |
-| Dispatch$(a,k)$ | Local choice | Read the head, $a$ and a window; on response, request $\mathsf{att}(x):=f(x)$; on success, send $\mathsf{Execute}(x,c)$ to $W_k$ |
-| OnFetch | Receive $\mathsf{Fetch}(x,o)$ from $W_k$ | If $x$ is an active attempt of $W_k$ naming $o$: read $\mathsf{obj}(o)$; send $\mathsf{Object}$ |
-| OnPut | Receive $\mathsf{Put}(x,\ell,b)$ from $W_k$ | If $x$ is an active attempt of $W_k$: staging transaction (E5.3); send $\mathsf{Staged}$ |
-| OnResult | Receive $\mathsf{Result}(x,\hat r,\mathit{ev})$ | Validation read (E4.3) |
-| OnRead | Receive $\mathsf{Resp}(t,\cdot)$ for a validation read | Checks pass: send $\mathsf{Req}(t',T_{\mathrm{commit}})$. Checks fail: send $\mathsf{Req}(t',\text{if active then failed})$ |
-| OnCommit | Receive $\mathsf{Resp}(t',\mathit{true})$ | Send $\mathsf{Outcome}(x,\mathsf{committed})$ |
-| OnConflict | Receive $\mathsf{Resp}(t',\mathit{false})$ | Re-read and rebuild (back to OnRead), or report the attempt's status |
-| Fail$(x)$ | Receive $\mathsf{Fail}(x,\cdot)$ or $\mathsf{Busy}(x)$, or local choice (timeout, lost heartbeats, cancellation) | Request "if active then failed"; send $\mathsf{Cancel}$ |
-| Late$(x)$ | Message for an attempt that is not active | Read $f(x)$; send $\mathsf{Outcome}$ from its status |
-| Resume | Local, after restart | Read up to $B$ active attempts from an index page; retransmit $\mathsf{Execute}$ or fail them |
-| Restore$(i)$ | Receive an operator request (§6) | Restore transaction (E7.3) |
-| Boundary | Receive a User message (§6) | E6.2 |
-| Collect | Local | One collection transaction (E5.3) |
+| Relation | Definition |
+|---|---|
+| $\delta_E^{\mathsf{rcv}}$ | Append the packet to the inbox |
+| $\delta_E^{\mathsf{snd}}$ | Remove any one outbox entry and send it |
+| $\delta_E^{\tau}$ | Either handle any one inbox entry, $x'=\operatorname{handle}(x,e)$, or make a scheduling choice, $x'=\operatorname{act}(x,\mathit{ch})$ |
 
-Every reduction does bounded control work: a bounded number of local operations and messages, and at most one request of bounded atomic cost. The exceptions are OnFetch and OnPut, whose cost grows with the object, outside any commit. A lost response is handled by reading $f(x)$ or the head again.
+$\operatorname{handle}$ and $\operatorname{act}$ are functions. The Engine's only nondeterminism is which entry it handles, which choice it makes, and which outbox entry it sends. A Store interaction is a request put in the outbox, sent, applied, and later a response handled. Other machines' steps and faults interleave between any two of these.
 
-**Timeouts.** A timeout is a local nondeterministic choice; clocks are not in the safety model. Losing heartbeats is not evidence that a Worker stopped: Fail is the logical decision to accept no result for $x$.
+**Scheduling choices.**
 
-**Requests of an earlier incarnation.** Requests sent before an Engine crash may be applied after the restart. They are conditional on the head and the attempt status they read, so each is applied only if the state is still the one it validated.
+| Choice | Effect |
+|---|---|
+| $\mathsf{dispatch}(a,k)$ | Start the dispatch read plan for $a$ |
+| $\mathsf{resend}(x)$ | Read $f(x)$ and $\mathsf{ast}(x)$; if active, send $\mathsf{Execute}(x,c)$ again |
+| $\mathsf{timeout}(x)$ | Read $f(x)$ and $\mathsf{ast}(x)$; if active, fail it |
+| $\mathsf{deliver}(\kappa)$ | Read $\mathsf{assoc}(\kappa)$, then the outbox plan; send $\mathsf{Deliver}$ for each entry |
+| $\mathsf{collect}$ an object, a version or an attempt | E5.3 |
+
+**Handling messages and responses.** Each purpose continues as follows.
+
+| Purpose | On its response |
+|---|---|
+| Dispatch plan | Next read, or with a draft: allocate $x$, read the reference counts of its objects |
+| Pin | Request the attempt creation: $f(x)$ and $\mathsf{ast}(x)$ absent, reference counts as read and at least 1; write $f(x)$, $\mathsf{ast}(x):=\mathsf{active}$, increment the counts |
+| Create | If applied: send $\mathsf{Execute}(x,c)$ |
+| Fetch | If $f(x)$ is active, of this Worker, and names $o$: send $\mathsf{Object}$ |
+| Stage | If applied: send $\mathsf{Staged}$ |
+| Validation plan | Next read; or with a plan, request $T_{\mathrm{commit}}$; or fail the attempt |
+| Commit | If applied, or $\mathsf{ver}(v')$ is present (an earlier copy applied): send $\mathsf{Outcome}(\mathsf{committed})$, or $\mathsf{Accepted}$ to a User. If not, and the origin may still commit (as read): validate again from the start; the Worker's computation is not repeated. Otherwise start a fail read, which reports the outcome |
+| Fail read | If active, and of the sender: request "if active and of that Worker then $\mathsf{ast}(x):=\mathsf{failed}$". Otherwise send $\mathsf{Outcome}$ from the status to the sender: $\mathsf{unknown}$ if released or of another Worker |
+| Fail | If applied: send $\mathsf{Cancel}$ and $\mathsf{Outcome}(\mathsf{failed})$ |
+| User message | E6.1–E6.2 |
+| Restore plan | Next read, or request $T_{\mathrm{restore}}$ (E7.3) |
+| Collection | E5.3 |
+
+The messages handled directly are:
+- $\mathsf{Register}$, answered;
+- $\mathsf{Result}$, which starts validation;
+- $\mathsf{Fail}$ or $\mathsf{Busy}$, which start a fail read;
+- $\mathsf{Fetch}$, $\mathsf{Put}$ (staging) and the User messages.
+
+A response whose tag belongs to another incarnation, or has no pending purpose, is discarded.
+
+**Bounded control work.** Every handler and choice does a bounded number of local operations, puts at most one Store request and a bounded number of messages in the outbox. Every request reads and writes at most $8+2L$ keys (E-T7). The exceptions are fetching and staging an object, whose cost grows with the object, outside any commit.
+
+**Timeouts.** A timeout is a scheduling choice; clocks are not in the safety model. A restarted Engine needs no scan of active attempts:
+- a live Worker's later messages name its attempt;
+- any attempt can be timed out;
+- a job can be dispatched again under its retry class.
+
+**Requests of an earlier incarnation.** Requests sent before an Engine crash may be applied after the restart. Each is conditional on what it read, so it applies only if that is still the state.
 
 ### E4.6 (Checking the specification premise)
 
@@ -490,7 +563,7 @@ The Kernel assumes no decidability of $\leadsto_s$. Registration declares a mode
 - **Checkable evidence:** a certificate in $\mathit{ev}$, verified in bounded steps.
 - **Trusted:** results are accepted as conforming.
 
-Refinement (E4.7) is a theorem for the first two modes, for every Worker program. For the third, it holds under the Worker contract that every accepted result satisfies $\leadsto_s$. Structural, authority, lifecycle and selected-input premises are always checked by the Engine, in every mode.
+Refinement (E4.7) is a theorem for the first two modes, for every Worker program. For the third, it holds under the Worker contract that every accepted result satisfies $\leadsto_s$. In Lean the mode is a relation $\mathit{adm}$ on context, proposal and evidence: `ValSound` is required for admitted results, `Admitted` says every result in flight is admitted for its stored attempt, trivially for $\mathit{adm}=\top$ (`admitted_checked`), and `E_Trusted` derives it from contract-keeping, conforming Workers. Structural, authority, lifecycle and selected-input premises are always checked by the Engine, in every mode.
 
 ### E4.7 (Refinement)
 
@@ -510,44 +583,60 @@ Computation happens outside any transaction, with no Store lock held:
 
 $$T_{\mathrm{execution}}=T_{\mathrm{compute}}+T_{\mathrm{commit}}.$$
 
-A proposal is **bounded**, $\operatorname{Bounded}_B(\hat r)$, when $|V|+|W|\le B$ and every datum in it is an object identifier or a value of size at most $V_{\max}$. The Kernel allows a commit with any number of inputs and outputs, and the Engine realizes those whose proposal is bounded:
+A count of endpoints is not enough, since one endpoint may carry many messages. Boundedness is counted in rows, the units the Store changes. A physical proposal $\hat r$ is **bounded**, $\operatorname{Bounded}_B(\hat r)$ (`BoundedP`), when:
+- it has at most $B$ selected inputs and outputs;
+- every value in it is inline, with no tree;
+- its values have at most $B$ rows in all.
 
-$$\operatorname{Adm}_K(k,r)\ \land\ \operatorname{Bounded}_B(r)\implies\operatorname{Realizable}_E(k,r).$$
+Each row names at most a bounded number of objects, and object contents are never copied into a commit.
 
-A specification that needs more inputs or outputs uses several executions. Safety (E4.7) is unaffected: an unbounded proposal is simply not committed.
+Two kinds change rows that the proposal does not list:
+- **Close** selects exactly the current contents of both directions (K5.3). So a bounded close is one whose channel holds at most $B$ rows. A fuller channel is drained by ordinary executions first.
+- **Termination** absorbs the control link's remaining payload, and removes every registry entry naming the terminated executor (K5.4). The Engine realizes a termination only when both are at most $B$ rows. Root drains the control link and unpublishes the executor's names in earlier commits.
+
+The Kernel allows commits of any size, and the Engine realizes the bounded ones:
+
+$$\operatorname{Adm}_K(k,r)\ \land\ \operatorname{Bounded}_B(\hat r)\ \land\ \operatorname{resolve}(\hat r)=r\implies\operatorname{Realizable}_E(k,r)\qquad(\text{E-T5}).$$
+
+A specification that needs more uses several executions. Safety (E4.7) is unaffected: an unbounded proposal is simply not committed.
 
 ### E5.2 (Bounds per commit)
 
-For a bounded proposal, every Kernel operation's witness has at most $2B+c_{\mathrm{op}}$ steps, each changing a bounded number of logical entries. Each entry change copies at most $w/\beta$ trie nodes of size at most $2^\beta$. Index updates per record are bounded. So:
+For a bounded proposal:
+- every Kernel operation's witness has at most $2B+c_{\mathrm{op}}$ steps, each changing a bounded number of rows;
+- each changed cache entry copies at most a fixed number of nodes;
+- the plan's cache writes, named objects and staged objects number at most $L$; its record has a proposal bounded by $L$ rows and at most $L$ witness steps; each cache node has at most $L$ entries; a draft's context at most $L$ endpoints and rows (`ConfBounded`).
 
-$$|R\cup\operatorname{dom}W|\le L,\qquad \operatorname{Cost}_{\mathrm{atomic}}(T_{\mathrm{commit}})\le L'=L\cdot V_{\max},$$
+So every transaction the Engine requests reads and writes at most
 
-with $L$ and $L'$ independent of the computation's duration, the size of the state or journal, and the size of any object. Fixed-size commit means bounded work in the atomic section, not a constant duration.
+$$8+2L\ \text{keys}\qquad(\text{E-T7}),$$
 
-One Kernel premise has an unbounded footprint as written: termination removes every registry entry naming the terminated executor (K5.4, `Absorbs`). The representation makes it bounded. Creation references are never reused (K2.2), so $\operatorname{Decode}_K$ reads a registry entry as absent once its executor is not live (E2.4). Termination's removal of all entries is then realized by the liveness change alone, and the stored entries are collected later, a bounded number per step. Root's own participant step changes only a bounded part of its data.
+independent of the computation's duration, the size of the state or journal, and the size of any object. With values of bounded size ($V_{\max}$, records of a bounded proposal included), the atomic cost is bounded by $(8+2L)\cdot V_{\max}$. Fixed-size commit means bounded work in the atomic section, not a constant duration.
 
 ### E5.3 (Objects by reference)
 
 | Datum | Representation |
 |---|---|
-| Private data $b$ | An object; Root's registry as a trie (E2.2) |
+| Private data $b$ | Rows naming objects; large data, such as Root's registry, as a tree of nodes (E2.2) |
 | Message, output value | An object, referenced by a message row |
 | Journal record | Descriptors of $r$, $w$, $\gamma$; bounded size |
 | Large result | Sent to the Engine by $\mathsf{Put}$, staged, then published by the commit |
 
 **Life cycle of an object.**
-1. **Stage.** The Engine submits a staging transaction for an active attempt $x$. It writes $\mathsf{obj}(o)$ and $\mathsf{stage}(x,o)$, with $o$ from a counter, conditional on $f(x).\mathit{st}=\mathsf{active}$. Its cost grows with the object, but it is not a commit.
-2. **Publish.** The commit transaction requires $\mathsf{stage}(x,o)$ present ($\varphi$). It removes the staging mark and sets $\mathsf{rc}(o)$ to the number of references in the new version.
-3. **Collect.** One bounded transaction per step:
-   - deletes a staged object only if its attempt is not $\mathsf{active}$ (condition on $\mathsf{att}(x)$);
-   - deletes a published object only if $\mathsf{rc}(o)=0$;
-   - removes an old version by decrementing the reference counts of its entries through a work queue, a bounded number per step.
+1. **Stage.** On $\mathsf{Put}(x,\ell,b)$ from $W_k$, the Engine allocates $o$ and requests: if $\mathsf{ast}(x)=\mathsf{active}$ and $f(x)$ is of $W_k$, and $o$ has no object, mark or count, write $\mathsf{obj}(o):=b$ and $\mathsf{stage}(o):=x$. For a User's input, the mark names the connection $\kappa$, and the condition is that $\kappa$ is the sending User's. Its cost grows with the object, but it is not a commit.
+2. **Publish.** A commit requires $\mathsf{stage}(o)$ to name its origin ($\varphi$). It removes the mark and increments $\mathsf{rc}(o)$, as every version that names an object does.
+3. **Pin.** Creating an attempt increments the reference counts of the objects its context names; each must be at least 1 as read, so only referenced objects are pinned. A commit that names an unstaged object requires the same.
+4. **Collect**, by scheduling choice, each with a read and then a conditional transaction:
+   - an **object** with reference count 0 is deleted if its mark is stale (its attempt is no longer active, or its connection is closed), or if it is unstaged;
+   - a **version** is deleted if it is not an ancestor of the head: deeper than the head, or not at $\mathsf{pos}$ of its depth. The condition re-reads the head and $\mathsf{pos}$. The reference counts of its objects are decremented. Versions on the head's chain are never collected, since the journal is part of the Kernel state;
+   - a **finished attempt** ($\mathsf{committed}$ or $\mathsf{failed}$) is released, unpinning its objects. Its record stays.
 
 **Obligations.**
 - **Durability before visibility.** A version names only objects present when it is created: $\varphi$ checks them, and nothing deletes a referenced object.
 - **Invisibility of uncommitted data.** An object named by no version reachable from the head affects neither $\pi_E$ nor any context, since contexts are built only from committed versions.
-- **No collection race.** Commit and collection conditions are evaluated serializably, so an object is either collected before the commit, which then fails $\varphi$ and nothing is published, or published, after which collection's condition fails.
-- **Validity.** Objects named by versions within the restorable horizon are retained.
+- **No collection race.** Pinning and collection both read $\mathsf{rc}(o)$, and are evaluated serializably. A pin requires a count of at least 1 and collection a count of 0, so an object is either collected before the pin, which then fails $\varphi$, or pinned, after which collection's condition fails. Publishing a staged object reads its mark, which collection removes, so the same holds.
+- **Validity.** Objects named by the head's chain are retained, so every prefix stays restorable.
+- **Leaks.** Tree nodes and released attempt records are not collected, and an attempt whose Worker died stays until it is timed out. These cost space, not safety.
 
 ## 6. Users and the boundary
 
@@ -560,13 +649,21 @@ One Kernel premise has an unbounded footprint as written: termination removes ev
 | $\mathsf{Deliver}(\kappa,\mathit{seq},m)$ / $\mathsf{Ack}(\kappa,\mathit{seq})$ | E→U / U→E | Output, delivered at least once |
 | $\mathsf{Close}(\kappa)$ | either | Ends the connection |
 
-A User is any program that can use this API; safety holds against every User program. A physical connection is not a logical channel. $\mathsf{assoc}(\kappa)=(p,\chi_p)$ names an endpoint $p$ of $\omega$ with its allocating reference. It is set by the Engine under a policy parameter that Core instantiates with authentication and Sessions; operator connections may carry operator decisions. Associations are in the Store, so a connection survives an Engine restart: the User reconnects with the same association.
+A User is any program that can use this API; safety holds against every User program. A physical connection is not a logical channel.
+
+**Association.** On $\mathsf{Open}(\mathit{cred})$ from User $l$, the policy parameter $\operatorname{admit}(l,\mathit{cred})$ gives an endpoint $p$ of $\omega$, its allocating reference, and whether the connection may carry operator decisions. Core instantiates it with authentication and Sessions. The Engine records
+$$\mathsf{assoc}(\kappa)=(l,p,\chi_p,\mathit{operator})$$
+for a fresh $\kappa$. Closing writes a tombstone; the key is never deleted, so a delayed copy of the opening transaction cannot reopen it.
+
+**Access.** $\mathsf{Send}$, $\mathsf{Ack}$, $\mathsf{Close}$ and restore requests on $\kappa$ are accepted only from the User recorded in $\mathsf{assoc}(\kappa)$. The sender is authenticated by transport (E1.6). Another User that names $\kappa$ is ignored. Every validation started for a connection carries an association of the sending User (`E_UserIso`).
+
+Associations are in the Store, so a connection survives an Engine restart: the same User continues with the same association.
 
 ### E6.2 (The boundary executor)
 
 $\omega$ is an ordinary Kernel executor whose computations are bounded and run inside Engine reductions; each result is validated by E4.3 and committed by E4.4.
 
-- **Input.** On $\mathsf{Send}(\kappa,\mathit{seq},m)$ with $\mathsf{assoc}(\kappa)$ current and $\mathit{seq}$ new for $\kappa$ (recorded in $b_\omega$), the Engine commits an ordinary commit of $\omega$ writing $m$, staged if large, to $p$. An operator decision is an $\mathsf{issue}$, $\mathsf{revoke}$ or request commit of $\omega$ under $A_0$ (K2.5, K4.1).
+- **Input.** On $\mathsf{Send}(\kappa,\mathit{seq},m)$ from the associated User, the Engine stages $m$ as an object for $\kappa$. It then validates the proposal $\operatorname{omegaIn}(\mathsf{assoc}(\kappa),\mathit{seq},o)$ and commits it: an ordinary commit of $\omega$ that writes the message to $p$ if $\mathit{seq}$ is new for $\kappa$ (recorded in $b_\omega$). An operator decision is an $\mathsf{issue}$, $\mathsf{revoke}$ or request commit of $\omega$ under $A_0$ (K2.5, K4.1).
 - **Output.** A commit of $\omega$ selects at most $B$ rows from associated endpoints and appends them to an outbox in $b_\omega$, with sequence numbers per connection.
 - **Delivery.** $\mathsf{Deliver}$ sends one outbox entry and changes nothing. On $\mathsf{Ack}$, a commit removes that entry.
 
@@ -586,7 +683,7 @@ $\omega$ then holds a direct channel to $b$. Core defines the connector specific
 
 ### E7.1 (Machine faults)
 
-- **Engine crash.** Volatile state is lost; every attempt, association and committed datum is in the Store. The Engine restarts at a new incarnation, possibly on other hardware, and runs Resume. Live Workers' results are validated as usual, and other attempts fail as usual. Requests the crashed incarnation already sent may still be applied, and their conditions make that safe (E1.7, E4.5).
+- **Engine crash.** Volatile state is lost; every attempt, association and committed datum is in the Store. The Engine restarts at a new incarnation, possibly on other hardware, with an empty local state. Live Workers' later results are validated as usual. Other attempts are failed by timeouts, and their jobs are dispatched again. Requests the crashed incarnation already sent may still be applied, and their conditions make that safe (E1.7, E4.5).
 - **Worker crash.** The computation is lost. The attempt stays $\mathsf{active}$ until the Engine fails it. The job is then dispatched again, on any compatible Worker, under its retry class (E3.3). Re-execution starts from the last committed data, and intermediate computation state is neither recovered nor needed.
 - **Uncertain transaction.** If a response is lost, the Engine reads $f(x)$ or the head to learn the outcome. A repeated commit cannot apply twice, because of $\varphi$.
 - **Partition.** A Worker cut off from the Engine cannot affect the Store. Its messages, if delivered later, are judged by the attempt's state.
@@ -606,9 +703,9 @@ There is no special rule for running computations, and no unconditional generati
 
 On an operator request to restore the prefix of length $i$:
 
-$$T_{\mathrm{restore}}=(\{\mathsf{head},\mathsf{pos}(i)\},\ \varphi,\ \{\mathsf{head}:=(\mathsf{pos}(i),\eta+1)\}),$$
+$$T_{\mathrm{restore}}=(\{\mathsf{head},\mathsf{pos}(i),\mathsf{ver}(t),\mathsf{assoc}(\kappa)\},\ \varphi,\ \{\mathsf{head}:=(t,\eta+1)\}),$$
 
-where $\varphi$ requires the head as read, $i\le\mathit{depth}(\mathit{head})$ and $\operatorname{RecoveryAuthorized}(J,i)$ (a bounded policy parameter, E9.2). The version at $\mathsf{pos}(i)$ is the head's ancestor at depth $i$ by the $\mathsf{pos}$ invariant, so it is a prefix of the current journal, found without traversal. This projects to the Kernel restore (K7.2).
+where $t=\mathsf{pos}(i)$ as read. $\varphi$ requires the head as read, $\mathsf{pos}(i)=t$, $\mathsf{ver}(t)$ present, and $\mathsf{assoc}(\kappa)$ an operator connection of the requesting User. The Indexer's restore plan has checked $i\le\mathit{depth}(\mathit{head})$ and $\operatorname{RecoveryAuthorized}(J,i)$ (a bounded policy parameter, E9.2), as `RestoreSound` requires. The version at $\mathsf{pos}(i)$ is the head's ancestor at depth $i$ by the $\mathsf{pos}$ invariant, so it is a prefix of the current journal, found without traversal. This projects to the Kernel restore (K7.2).
 
 Nothing else is iterated:
 - associations whose endpoint was allocated in the discarded branch fail their allocation check;
@@ -625,13 +722,12 @@ For external Worker or Tool behavior, the environment $z$ and its transitions ar
 
 Safety holds under every fault. Resuming execution needs explicit hypotheses:
 
-1. From some point on, the Engine and one compatible Worker are up, and messages between them and the Store are eventually delivered.
-2. Workers eventually answer the attempts they receive.
-3. The Engine's scheduling is fair: a ready executor is eventually dispatched.
-4. Contention is finite: a commit rebuilt after a conflict eventually applies. With one Engine, conflicts come only from its own concurrent commits, so a commit queue removes them.
-5. Faults eventually stop, or recur rarely enough for 1–4 to hold. Under faults that never end, nothing can be guaranteed.
+1. From some point on, the Engine and one compatible Worker are up, there are no faults, and every packet is eventually delivered.
+2. The Worker answers every attempt it receives with a good result, and good results are accepted by the Indexer when the attempt's stamp is current (`Accepts`).
+3. The Engine takes no timeouts and dispatches the executor to that Worker infinitely often.
+4. Contention is finite: from some point on, the Store answers no Engine transaction with "not applied". With one Engine, conflicts come only from its own concurrent transactions, so a commit queue removes them.
 
-Under these hypotheses, every executor that is ready at some point eventually has an attempt that commits, or fails a premise for a reason in the committed state. This is a liveness theorem, separate from safety.
+Under these hypotheses (`RecoveryHyp`), an executor that stays live eventually has a record in the journal (E-T12). This is a liveness theorem, separate from safety.
 
 ## 8. Verification
 
@@ -650,38 +746,50 @@ Under these hypotheses, every executor that is ready at some point eventually ha
 | 9 | The composed Runtime (E2.1) |
 | 10 | Kernel refinement, atomicity, bounded commit, recovery (E4.7, §5, §7) |
 
-A tentative Lean layout, by dependency:
+The Lean specification (`lean/Entelia/Engine/`), by dependency:
 
-```
-Engine/
-├── Machine.lean         -- machine, network, faults
-├── Store.lean           -- transactions, Allowed, ACID reduction
-├── Distributed.lean     -- system state, →_D
-├── Worker.lean          -- Worker interface and contract
-├── User.lean            -- User interface
-├── Representation.lean  -- Store layout, S_valid, Decode_K
-├── Runtime.lean         -- Engine program, the Runtime instance
-├── Refinement.lean      -- E-T4
-├── Atomicity.lean       -- E-T6, E-T7
-└── Recovery.lean        -- E-T8 to E-T12
-```
+| Module | Contents |
+|---|---|
+| `Machine` | Machine, packets, Store transactions, system, reduction `Step`; basic facts (E1.7) |
+| `Data` | The Engine's Kernel instance: atoms, $C_E$, $\operatorname{enc}$ (injective), registry, protocol messages; physical values |
+| `Store` | Keys, values, attempts, associations, versions, messages, machine identifiers |
+| `Representation` | $\operatorname{resolve}$, chains, $\operatorname{Decode}_K$, $S_{\mathrm{valid}}$, the genesis Store (decodes to $k_0$) |
+| `Runtime` | Indexer interface, Engine state, transactions, $\operatorname{handle}$, $\operatorname{act}$, the Engine machine, the Runtime system |
+| `Worker` | Worker contract, trusted-mode conformance, answering Workers, a contract-keeping Worker |
+| `Obligations` | Stamps, Indexer contracts, completeness and acceptance, bounded proposals, traces and runs, E-T1 … E-T12, User isolation, trusted mode, `SafeRuntime` and the main implication `E_Main` |
+| `Witness` | A concrete run: an Engine request reaches the Store and is answered |
+
+Every definition builds with no `sorry` and no axiom beyond `propext` and `Quot.sound`.
 
 ### E8.2 (Obligations)
 
-| ID | Theorem |
-|---|---|
-| E-T1 | Model validity: $\mathcal D$ of §1 is a transition system on $D$ from $d^0$; the Runtime is an instance; K-A1 holds for the Kernel instance with $C_E$ (E2.2). |
-| E-T2 | State ownership: only Store reductions change $s$, and only transactions of the Engine. |
-| E-T3 | Protocol soundness and context integrity: a committed result came from $\mathsf{Result}(x)$ sent by $W_{f(x).k}$ for an active attempt; it consumes only window values ($V\preceq\mathit{win}$) still present; it names only endpoints of the attempt's list with unchanged allocations; contexts and fetched objects contain only $\Gamma(a)$, endpoint references and window rows of committed versions. |
-| E-T4 | Kernel refinement: E4.7, including invariance of $S_{\mathrm{valid}}$, for every Worker and User program (trusted mode: under the Worker contract). With K-C3, every reachable state projects to a valid Kernel state. |
-| E-T5 | Concurrent realizability: for every Kernel commit $k\to_K k'$ from a valid state with a bounded proposal, there is a run of $\mathcal E$ (a cooperative Worker, delivered messages) from any $d$ with $\pi_E(d)=k$ that realizes it. Witnesses: two overlapping attempts committing in either order while writing to each other. |
-| E-T6 | Atomic commit: no reachable Store state represents a partially applied Kernel commit; a commit applies to exactly the state its validation read (E4.4). |
-| E-T7 | Bounded commit: every commit transaction satisfies E5.2; staged objects are invisible, published objects durable, and collection never deletes a referenced object. |
-| E-T8 | Fault isolation: every fault leaves $s$ unchanged; failed, cancelled, duplicate, late and earlier-incarnation results never change $\pi_E$ except by a valid commit. |
-| E-T9 | Machine replacement: after any set of Engine and Worker crashes, a restarted Engine can resume every live executor on any compatible Worker; the data it needs are in the Store. |
-| E-T10 | Recovery safety: at most one result per job commits; a result commits only if its stamps and selected rows match the committed state at application, across crashes, partitions and restores; a restore projects to a Kernel restore. |
-| E-T11 | Input preservation: a commit removes exactly the selected rows; every other row, including rows that arrived after the attempt started, remains. |
-| E-T12 | Conditional recovery: E7.5 under its hypotheses. |
+Stated in `Obligations.lean` for configuration $C$, Workers $W$, Users $U$ and Kernel parameters. "Proved" means proved for every instance.
+
+| ID | Theorem | Status |
+|---|---|---|
+| E-T1 | Model validity: the Engine's Kernel instance satisfies the model contract (injective $\operatorname{enc}$); some parameter choice satisfies K-A1. | Contract proved (`e_T1`); K-A1 stated (`E_T1_model`) |
+| E-T2 | State ownership: every step leaves the Store unchanged or applies a transaction the Engine requested. | Proved (`e_T2`) |
+| E-T3 | Protocol soundness and context integrity: a version from attempt $x$ answers a $\mathsf{Result}(x)$ sent by $x$'s Worker; every $\mathsf{Execute}$ in flight carries its attempt's stored context; plans select only window rows (`ValWindow`); contexts are committed data (`CtxSound`). | Stated |
+| E-T4 | Kernel refinement: every step keeps $S_{\mathrm{valid}}$ and projects to no Kernel step or to one; with K-A1 and K-C3, every reachable Store decodes to a valid Kernel state. | Stated, under `Contracts` and `Admitted` |
+| E-T5 | Bounded realizability, in two parts: a live executor whose Worker is up gets an active attempt (`E_T5_dispatch`, under `CtxComplete`); a Kernel commit with a bounded proposal, from an active attempt whose context covers it and whose stamp is current, is realized by a run in which the attempt's Worker answers with it (`E_T5`, under `ValComplete`). | Stated |
+| E-T6 | Atomic commit: every reachable Store is valid; no Store state represents a partial commit. | Stated, under `Contracts` and `Admitted` |
+| E-T7 | Bounded commit: every transaction the Engine requests reads and writes at most $8+2L$ keys (under `ConfBounded`). | Stated |
+| E-T8 | Fault isolation: every fault leaves the Store unchanged. | Proved (`e_T8`) |
+| E-T9 | Machine replacement: a crashed Engine restarts at a new incarnation with every datum in the Store. | Proved (`e_T9`) |
+| E-T10 | Recovery safety: at most one version per attempt; along the head's chain, no job commits twice (E3.3). | Stated, under `Contracts` and `Admitted` |
+| E-T11 | Input preservation: a commit leaves the payload of every endpoint its witness does not mention. | Stated, under `Contracts` and `Admitted` |
+| E-T12 | Conditional recovery: under the hypotheses of E7.5 (`RecoveryHyp`), an executor that stays live eventually has a new record in the journal. | Stated, under `Contracts`, `CtxComplete`, `Accepts` |
+| User isolation | Every validation for a connection carries an association of the sending User (E6.1). | Stated |
+| Trusted mode | Contract-keeping, conforming Workers make every result in flight admitted (`E_Trusted`); in the checked modes it holds trivially. | Checked modes proved (`admitted_checked`); trusted stated |
+| Main | `E_Main`: under `Contracts` and `Admitted`, $\operatorname{WorkerContracts}(W)\Rightarrow\operatorname{SafeRuntime}$: only the Engine changes the Store, every reachable Store is valid, every step projects to at most one Kernel step, and no job commits twice. | Stated |
+
+Also proved: the genesis Store decodes to $k_0$ (`decode_genesis`); a Store invariant preserved by Engine transactions holds forever (`store_invariant`); a contract-keeping Worker exists (`simpleWorker_contract`); the Indexer contracts are satisfiable (`trivial_contracts`).
+
+**Not yet modelled or contracted.**
+- Recovering an uncertain transaction: a lost response leaves its pending entry, and the Worker or User learns the outcome only by sending again (a later $\mathsf{Fail}$ or $\mathsf{Result}$ starts a fail read).
+- An Engine-initiated $\mathsf{Close}$.
+- Contracts on the outbox plan (entries come from the connection's endpoint) and on deduplication of $\omega$ input per $(\kappa,\mathit{seq})$, which E6.2 places in $b_\omega$.
+- A duplicated staging transaction for a User's input may re-stage an object after it was collected; it is collected again once the connection closes (space, not safety).
 
 ### E8.3 (Witnesses)
 
@@ -698,6 +806,8 @@ Construct finite runs for:
 - User input, output and acknowledgement through $\omega$, with a duplicate Send;
 - the connector path of E6.3.
 
+Built so far (`Witness.lean`): from the initial state, the Engine makes a choice, sends its request, and the Store applies and answers it; the trivial configuration keeps every Indexer contract. The other runs need a concrete Indexer.
+
 ## 9. Kernel interface
 
 ### E9.1 (What the Engine uses)
@@ -711,7 +821,7 @@ The Engine uses the Kernel as defined, with no new transition or premise:
 | Input arriving during a computation | Read remainder taken from the current payload (K1.3, K1.6) | Sufficient; the remainder is the residual rows |
 | Same channel lifetime | $\operatorname{ChanAlloc}$, $\operatorname{Chan}$ (K2.3) | Sufficient |
 | Bounded premise checks | Journal predicates indexable record by record; $\operatorname{Authorized}$ existential | Sufficient, with grant witnesses (E2.5) |
-| Bounded commits | Commits of any size | The Engine realizes bounded proposals (E5.1); termination's registry cleanup by liveness (E5.2) |
+| Bounded commits | Commits of any size | The Engine realizes bounded proposals, counted in rows; closes and terminations with at most $B$ absorbed rows and registry entries (E5.1) |
 | Large data | Data are values of $C$ | Sufficient: objects represent values through $\operatorname{Decode}_K$ (E2.4) |
 | Commit-time names and references | $\operatorname{Inst}$ (K1.5) | Sufficient; Store counters give freshness |
 | Restore without replay | Snapshots allowed if they equal replay (K6.2) | Sufficient (E2.3, E7.3) |
@@ -723,7 +833,7 @@ The Engine uses the Kernel as defined, with no new transition or premise:
 
 The model parameters the Engine evaluates must be computable in bounded steps on bounded descriptors:
 - $\operatorname{Permits}$, $\operatorname{Accepts}$, $\operatorname{RevokeOK}$ and $\operatorname{RecoveryAuthorized}$;
-- the registry reading, through its trie;
+- the registry reading, through its slots (E2.2);
 - the substitution and the protocol messages;
 - $\ell$, which must admit every computation the Engine commits, as it does when total (as in K-A1), or have a bounded check.
 
