@@ -64,8 +64,8 @@ Core supplies default specifications, the Engine, a Worker/Provider SDK and exte
 |---|---|---|
 | Foundation (mechanized) | [`foundations.md`](foundations.md), `lean/Entelia/Foundation/` | Done: refinement chain and structural guarantees |
 | Kernel | [`kernel.md`](kernel.md) | K8.2: A. model construction, B. functional realizability, C. semantic soundness, D. history and recovery |
-| Distributed machine model | [`engine.md`](engine.md) §1 | Machines, Store contract, network and faults, with no Entelia notion |
-| Engine | [`engine.md`](engine.md) §2–§9 | Durable representation, attempts, protocols, bounded atomic commit; refinement to the Kernel; fault isolation, machine replacement, recovery safety |
+| Distributed machine | [`engine.md`](engine.md) §1 | General-purpose machines as transition relations, network, APIs as message reductions, faults, ACID Store; no Entelia notion, no DSL |
+| Entelia Runtime | [`engine.md`](engine.md) §2–§9 | One Engine, Workers and Users on that model; Engine-only Store writes; durable representation, attempts, protocols, bounded atomic commit; refinement to the Kernel; fault isolation, machine replacement, recovery safety |
 | Reference Engine | Implementation | A real distributed Engine conforming to the formal model |
 | Core | [`core.md`](core.md) | Agent execution model (execution, handler, event, job), SDK, external-effect contracts |
 | Standard Providers | [`core.md`](core.md) | Auth, Session, Agent, Tool specifications and Workers |
