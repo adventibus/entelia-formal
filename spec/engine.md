@@ -12,7 +12,7 @@ Engine denotes the entire runtime realization of Kernel: control plane, Worker d
 
 $$S=(k,W,F,V),\qquad \pi_E(S)=k.$$
 
-$k$ is committed Kernel state. $W$ is the finite set of registered Worker implementations and their supported specifications, $F$ the finite map of in-flight or completed execution attempts, and $V$ runtime version information (including a recovery epoch). These are runtime bookkeeping, not new Foundation resources. A worker's own physical state is modeled separately or included in $W$ when verifying a closed runtime.
+$k=(M,J,\eta)$ is committed Kernel state, including the Kernel recovery generation $\eta$. $W$ is the finite set of registered Worker implementations and their supported specifications, $F$ the finite map of in-flight or completed execution attempts, and $V$ runtime version information (committed revision; attempts are stamped with the current $\eta$). These are runtime bookkeeping, not new Foundation resources. A worker's own physical state is modeled separately or included in $W$ when verifying a closed runtime.
 
 ### E1.2 (Worker)
 
@@ -32,11 +32,7 @@ $$c=\bigl(\Gamma(a),O_a,(h(\bar p))_{p\in O_a}\bigr).$$
 
 Context includes its Kernel envelope (or the permitted projection of it) and only authorized incoming values. A trusted Engine may additionally supply an opaque attempt token and version stamps; they convey no extra logical access. Root/Provider context uses the same interface. No outgoing-only payloads, arbitrary global data, or unrelated private data are exposed. Co-located endpoints have both permissions as specified in M4.
 
-A result is a finite local execution proposal with an updated application state, consumed input decompositions, produced output data and requested structural transformations; these denote existing Kernel/M5 rules. Reserved metadata changes are calculated or validated by Engine, not blindly accepted from a Worker. For example, a successful ordinary data proposal may specify
-
-$$r=(b', (u_p)_p,(v_p)_p,\tau),$$
-
-where $u_p$ is consumed from $h(\bar p)$, $v_p$ appended to $h(p)$, and $\tau$ denotes a finite sequence of allowed structural requests. No result can assign a new global owner directly. Fresh occurrence and channel coordinates are allocated by Engine in the current source state; proposed names are placeholders or verified live handles. Binding/Provision and other multi-party protocols are orchestrated as Kernel transactions, not as unrestricted writes by one Worker.
+A result is a Kernel proposal $\hat r=(\mathrm{cre}_a,V,b',W,\kappa)$ (K1.2, K1.5): selected input values $V$ per owned endpoint, the new specification state $b'$, outputs $W$ per owned endpoint, and the result kind $\kappa$ (ordinary or a control kind). It may contain placeholders for names and references fixed at commit. No result can assign a new global owner directly or change $s,\alpha,\mathrm{cre}$. The Engine chooses the instantiation $\theta$ at commit: fresh occurrence and channel names in the current source state and the commit's event references (K2.2). Protocol messages (Success, Bound, Reject) are added by the commit rule, not computed by the Worker (K1.6). Binding/Provision and other multi-party protocols are orchestrated as Kernel transactions, not as unrestricted writes by one Worker.
 
 ## 2. Registration and dispatch
 
@@ -54,7 +50,7 @@ Evaluate readiness after creation, input arrival, ownership changes, internal co
 
 ### E2.3 (Dispatch)
 
-Choose an eligible occurrence and a compatible Worker; snapshot its local context and record a fresh attempt token $t$, current recovery epoch, occurrence incarnation and context versions in $F$. Dispatch itself does not consume channel data or modify $k$. The minimal verified implementation uses one active attempt per occurrence. Multiple independent executors may be in flight concurrently. A multi-party transaction must obtain a compatible snapshot and reserve/validate all participating state footprints; no partial transaction is exposed.
+Choose an eligible occurrence and a compatible Worker; snapshot its local context and record a fresh attempt token $t$, current generation $\eta$, the executor's creation reference and context versions in $F$. Dispatch itself does not consume channel data or modify $k$. The minimal verified implementation uses one active attempt per occurrence. Multiple independent executors may be in flight concurrently. A multi-party transaction must obtain a compatible snapshot and reserve/validate all participating state footprints; no partial transaction is exposed.
 
 ## 3. Channel execution and commit
 
@@ -74,21 +70,21 @@ through M5 Write. All unmentioned coordinates are framed. The generic monoid doe
 
 For a proposed attempt result, Engine checks:
 
-1. The attempt exists and is not already consumed, cancelled or from an earlier recovery epoch.
-2. The executor is still the same live incarnation and the specification version matches.
-3. The relevant readable/private snapshot and capability ownership are still valid; any structural operation's current prerequisites hold.
+1. The attempt exists and is not already consumed, cancelled or stamped with an earlier generation $\eta$.
+2. The executor with the same creation reference is still live and the specification version matches.
+3. Every selected input is still present, $h(\bar p)=u_p+V(p)$ (K1.3); every endpoint in $V,W$ still denotes the same channel lifetime as in the dispatched context (names may be reused, so compare allocation, not names); the private data the result depends on are unchanged; any structural operation's current prerequisites hold.
 4. The result conforms to the local specification (or justified Worker contract), current authority, and the Kernel rule for the proposed operation.
-5. The complete proposed transaction has a legal Kernel realization and its commit footprint is consistent with current state.
+5. Under an instantiation $\theta$, the instantiated witness is a legal M5 path and the commit rule K1.6 holds.
 
-For a minimal implementation, use a global committed revision and compare it with the dispatch revision; reject stale results and retry with a new context. This conservative policy serializes commits, not Worker computation. More precise read/write footprint validation is an optimization requiring its own simulation proof, especially for endpoint transfer, grant revocation and multi-party operations. A mere comparison of current occurrence or channel names is insufficient under source-state name reuse.
+For a minimal implementation, use a global committed revision and compare it with the dispatch revision; reject stale results and retry with a new context. This conservative policy serializes commits, not Worker computation, and is sound because it is stricter than selected-input admissibility. More precise read/write footprint validation is an optimization requiring its own simulation proof, especially for endpoint transfer, grant revocation and multi-party operations. A mere comparison of current occurrence or channel names is insufficient under source-state name reuse.
 
 ### E3.3 (Commit)
 
-If validation succeeds with witness $k\to_K k'$, atomically install $k'$, advance the committed revision, finalize $t$ and notify affected executors. A duplicate completion must return the existing outcome or be rejected, not commit again. A rejected/stale result, dispatch, cancellation or Worker crash before commit leaves $k$ unchanged. The state/log update and attempt finalization form one logical commit; physical persistence has the additional requirements in §5. Engine must not publish the child of a partial provision or consume input before commit.
+If validation succeeds with witness $k\to_K k'$, atomically install $k'$ (state and journal record together), advance the committed revision, finalize $t$ and notify affected executors. A duplicate completion must return the existing outcome or be rejected, not commit again. A rejected/stale result, dispatch, cancellation or Worker crash before commit leaves $k$ unchanged. The state/log update and attempt finalization form one logical commit; physical persistence has the additional requirements in §5. Engine must not publish the child of a partial provision or consume input before commit.
 
 ### E3.4 (Commit rule)
 
-Let $Current(S,t)$ assert that the active attempt token, epoch, incarnation and revision match the current runtime. Let $ProposalOK(k,t,r,k')$ be the verified implementation of the Kernel proposal contract of E3.2 (including an actual Kernel step witness). Then
+Let $Current(S,t)$ assert that the active attempt token, generation $\eta$, creation reference and revision match the current runtime. Let $ProposalOK(k,t,\hat r,\theta,k')$ be the verified implementation of the checks of E3.2, yielding a Kernel commit $k\to_K k'$ (K1.6). Then
 
 $$\frac{Current(S,t)\quad ProposalOK(k,t,r,k')}{(k,W,F,V)\to_E(k',W,F[t\mapsto done],advance(V))}.$$
 
@@ -118,11 +114,11 @@ The protocol may be implemented by HTTP request/response, polling or asynchronou
 
 ### E5.1 (Durability)
 
-Persist committed Kernel state, its committed history and enough attempt/revision metadata to distinguish a committed result from an incomplete attempt. An abstract durable store must implement atomic commit or recovery equivalent to it. A write-ahead log or atomic snapshot is one implementation. No claim of physical storage correctness follows without a storage contract. A crash before durable commit restores the preceding committed state; a crash after durable commit restores the committed successor, including the finalized attempt.
+Persist committed Kernel state, its journal, the generation $\eta$ (never reused after a crash) and enough attempt/revision metadata to distinguish a committed result from an incomplete attempt. An abstract durable store must implement atomic commit or recovery equivalent to it. A write-ahead log or atomic snapshot is one implementation. No claim of physical storage correctness follows without a storage contract. A crash before durable commit restores the preceding committed state; a crash after durable commit restores the committed successor, including the finalized attempt.
 
 ### E5.2 (Restore)
 
-Restore a trusted Kernel checkpoint under K7.3. Advance the recovery epoch and invalidate all in-flight attempts from the previous epoch, even if labels or revision numbers are reused. Restore channel payloads, ownership, registry, authority and histories together. Reconstruct scheduling information from restored state; rebind Worker availability without treating it as Kernel state. Old responses must not be applied to a restored incarnation. A persistent operational audit may retain aborted branches independently of the restored logical history. Restore is a separate runtime transition that projects to Kernel Restore, not a forward-only simulation step.
+Restore a journal prefix under K7.2; this advances the Kernel generation $\eta$. Invalidate all in-flight attempts stamped with an older generation, even if labels or revision numbers are reused. Restore channel payloads, ownership, registry, authority and histories together. Reconstruct scheduling information from restored state; rebind Worker availability without treating it as Kernel state. Old responses must not be applied to the restored state. A persistent operational audit may retain aborted branches independently of the restored logical history. Snapshots or compressed records may replace replay of full witnesses if they provably reconstruct the same states (K6.2). Restore is a separate runtime transition that projects to Kernel Restore, not a forward-only simulation step.
 
 ### E5.3 (External effects)
 
@@ -138,7 +134,7 @@ For external Worker or Tool behavior, model the outside environment $z$ and its 
 | E-T4 | Successful commit is a valid Kernel transition; concurrent attempts serialize by commit order. |
 | E-T5 | Input consumption and output append are accounted for by actual M5 rule witnesses; no outgoing-only read. |
 | E-T6 | Worker registration cannot bypass logical Provider registration, authority or Spawn. |
-| E-T7 | At most one committed transition per attempt; epoch/incarnation checks exclude stale completions after deletion/reuse or recovery. |
+| E-T7 | At most one committed transition per attempt; generation and creation-reference checks exclude stale completions after deletion/reuse or recovery. |
 | E-T8 | Given the durable store contract, crash recovery restores a committed valid state; explicit rollback simulates Kernel Restore. |
 | E-T9 | All reachable Engine states project to valid Kernel states under the Worker/policy and persistence contracts. |
 

@@ -13,7 +13,9 @@ Entelia is an extensible execution system in which state machines are dynamicall
 | Engine | Runtime, control plane and Worker protocol realizing the Kernel | Commit consistency, dispatch, recovery and runtime refinement |
 | Core | Engine, standard Providers and implementation interfaces | Conformance of Auth/Session, Agent, Tool and extensions |
 
-Foundation is taken as already mechanically verified, as reported by the project. Its Lean declarations are dependencies, not new proof obligations. The precise checked repository revision and signatures must be pinned before implementation. This draft uses the supplied mathematical Foundation (M0–M5, paired channels, source-state freshness); it does not replace the checked specification.
+The Foundation is mechanized in `lean/Entelia/Foundation/` (Lean 4, no `sorry`, axioms limited to `propext` and `Quot.sound`). Its declarations, in particular `RawStep5`, are dependencies of the Kernel, not new proof obligations.
+
+The Kernel rests on three pillars: **Provider** (every post-bootstrap executor is created by an authorized provision), **Atomic commit** (a computed result changes nothing; a commit installs the new state with its history record) and **History** (committed records hold concrete witnesses, so states are replayed and restored by prefix). Workers compute data, the Engine commits state, and the Kernel defines what a commit means.
 
 ## 2. Foundation interface
 
@@ -33,7 +35,7 @@ The proven Foundation chain remains
 
 $$\mathsf M_5\preceq\mathsf M_4\preceq\cdots\preceq\mathsf M_0.$$
 
-Let $\mathcal K$ be the Kernel machine, with projection $\pi_K$ to $\mathsf M_5$. Let $\mathcal E$ be the Engine machine, with projection $\pi_E$ to $\mathcal K$. For ordinary forward execution, the new proof targets are
+Let $\mathcal K$ be the Kernel machine with state $k=(M,J,\eta)$ (Foundation state, journal, recovery generation) and projection $\pi_K(k)=M$. Let $\mathcal E$ be the Engine machine, with projection $\pi_E$ to $\mathcal K$. For forward commits, the new proof targets are
 
 $$k\to_K k'\Rightarrow \pi_K(k)\to_5^*\pi_K(k'),$$
 $$s\to_E s'\Rightarrow \pi_E(s)\to_K^*\pi_E(s').$$
@@ -46,9 +48,9 @@ These are simulations, not necessarily injective one-step refinements. Runtime-o
 2. Registration makes a Worker implementation available to the Engine and causes Root to provide a logical Provider executor.
 3. An authorized request asks Root to bind a requester to an existing named executor, e.g. Auth, an Agent Provider, or a Session. Root realizes the connection using duplication and transfer.
 4. A bound Provider receives a request, obtains authorization and constructs the complete initial data of the child. The new executor is connected to its requester and Root. A denied request returns data without creating a child.
-5. Engine dispatches ready executors to compatible Workers. Workers compute proposals from local contexts; Engine validates and commits legal Kernel transitions. Incoming data are consumed only on successful commit.
+5. Engine dispatches ready executors to compatible Workers. Workers compute proposals on selected inputs from local contexts; Engine instantiates commit-time names and references, validates, and commits legal Kernel transitions. Incoming data are consumed only on successful commit.
 6. Executors communicate directly over channels, and may request further bindings/provisioning. Root is not a message router for ordinary traffic.
-7. Completion or failure is reported through channels; resources are closed by legal transfers, draining and reductions. Recovery restores a consistent logical state, not necessarily the outside world.
+7. Completion or failure is reported through channels; resources are closed by legal transfers, draining and reductions. Recovery restores a journal prefix by replay and advances the generation; it restores logical state, not the outside world.
 
 ## 5. Extensibility
 
@@ -60,8 +62,8 @@ Core supplies default specifications, the Engine, a Worker/Provider SDK and exte
 
 | Stage | Deliverable | Gate |
 |---|---|---|
-| Foundation (completed, per project) | Checked M0–M5 | Pin/import actual Lean artifacts |
-| Kernel | [`kernel.md`](kernel.md) | Valid initialization, preservation, simulations, authority/provision soundness, safe restoration |
+| Foundation (mechanized) | [`foundations.md`](foundations.md), `lean/Entelia/Foundation/` | Done: refinement chain and structural guarantees |
+| Kernel | [`kernel.md`](kernel.md) | K8.2: A. model construction, B. functional realizability, C. semantic soundness, D. history and recovery |
 | Engine | [`engine.md`](engine.md) | Dispatch/commit and recovery simulations, stale/duplicate rejection, local context correctness |
 | Core | [`core.md`](core.md) | Standard Provider conformance and end-to-end witnesses |
 
@@ -69,4 +71,4 @@ Use the existing Lean 4 toolchain and dependency policy; no `sorry`, `admit` or 
 
 ## 7. Scope
 
-These four documents are a proposed verification specification, not verified Lean code or a claim of runtime implementation. Safety means every reachable logical state is valid, including failure and termination paths. Liveness, scheduling fairness, availability, cryptographic security, physical persistence and external rollback require additional hypotheses. No such guarantees follow merely from the Foundation refinement chain.
+Apart from the Foundation, these documents are a proposed verification specification, not verified Lean code or a claim of runtime implementation. Safety means every reachable logical state is valid, including failure and termination paths. Liveness, scheduling fairness, availability, cryptographic security, physical persistence and external rollback require additional hypotheses. No such guarantees follow merely from the Foundation refinement chain.

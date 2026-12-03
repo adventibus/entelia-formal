@@ -342,4 +342,4 @@ For these compatible instances every arrow is a one-step refinement, not merely 
 - The linked-allocation rule in M4 and the shared-state update in upper lifecycle rules are deliberate choices to obtain single-step refinement of Spawn. Without these choices a multi-step refinement would be needed.
 - Capability authority governs only structural ownership and local channel manipulation. Root, provider, binding, specification types, application authorization, trace and recovery belong to later layers.
 
-The proofs above are mathematical rule arguments, not mechanically checked proofs.
+The proofs above are mathematical rule arguments; they are mechanized in `lean/Entelia/Foundation/`.

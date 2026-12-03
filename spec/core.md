@@ -20,9 +20,9 @@ The SDK may automate encoding, context decoding, request correlation, readiness,
 
 For a Provider specialization $s$, define
 
-$$\operatorname{Conforms}(s)\iff\text{the local specification and provisioning contracts of K1–K6 hold}.$$
+$$\operatorname{Conforms}(s)\iff\operatorname{ConformsProvider}(s)\land\text{the local specification contracts of K1, K3 and K5 hold}.$$
 
-In Lean, unpack this predicate into rule-specific obligations (initial-state validity, policy/issuer evidence, local proposal realization, required links, failure and cleanup). Do not define it as the final Core safety theorem. From these obligations, prove that introducing the specialization preserves Kernel validity and that its execution refines Kernel under the Worker contract.
+Kernel safety does not assume this predicate (K3.1): it is the obligation that an implementation produces results the Kernel accepts under the stated conditions. In Lean, unpack it into rule-specific obligations (initial-state validity, policy/issuer evidence, local proposal realization, required links, failure and cleanup). Do not define it as the final Core safety theorem. From these obligations, prove that introducing the specialization preserves Kernel validity and that its execution refines Kernel under the Worker contract.
 
 ## 2. Auth Provider and Session
 
@@ -32,14 +32,14 @@ Auth is a Provider executor implementing a generalized authentication/authorizat
 
 $$s_A=(B_A,I_A,\mathcal T_A).$$
 
-$B_A$ contains authentication state, user/principal bindings and the authorization policy/evidence required by the chosen implementation. Concrete credentials, token formats and policy languages are specialization parameters. The minimal closed-world witness uses a finite set of principals and explicit grants, with an operator-installed Auth issuer. Auth cannot make itself trusted merely by issuing a message. Root's operator registration authorizes its issuer role under K2.
+$B_A$ contains authentication state, user/principal bindings and the authorization policy/evidence required by the chosen implementation. Concrete credentials, token formats and policy languages are specialization parameters. The minimal closed-world witness uses a finite set of principals and explicit grants, with an operator-installed Auth issuer. Auth cannot make itself trusted merely by issuing a message. Its issuer role is endorsed by an operator-authorized Root commit (K2.5, K4.4).
 
 Auth handles two kinds of requests, represented as ordinary data:
 
 $$\operatorname{Authenticate}(v)\leadsto \operatorname{Approve}(\alpha)\;\text{or}\;\operatorname{Reject},$$
 $$\operatorname{Authorize}(\alpha,q)\leadsto \operatorname{Grant}(\alpha')\;\text{or}\;\operatorname{Reject}.$$
 
-Approval requires the chosen authentication relation. Issuance/delegation must satisfy K2, bind the grant to its subject and scope, and record the decision as trusted evidence. No unapproved authority escalation. Failed authentication does not create a Session. This defines a general state-machine interface, not an assumption that a particular real-world authentication mechanism is secure.
+Approval requires the chosen authentication relation. Issuance/delegation must satisfy K2.5, bind the grant to its subject and scope, and record the decision as trusted evidence. No unapproved authority escalation. Failed authentication does not create a Session. This defines a general state-machine interface, not an assumption that a particular real-world authentication mechanism is secure.
 
 ### C2.2 (Session provision)
 
@@ -47,7 +47,7 @@ A boundary client obtains an authorized binding to the Auth Provider through Roo
 
 $$d_{session}=(s_{session},\alpha_{user},H_0,b_0).$$
 
-The grant scope and subject come from the verified Auth decision. Provision uses Kernel K5; the Session has a Root control link and a link to its requester/boundary peer. The external Session API maps authenticated user traffic to that logical connection. It must not expose arbitrary executor/private state access. The external adapter is a physical interface realizing the logical boundary peer; it does not rewrite Kernel state on behalf of users. Registration/login routing may be exposed by an initial API, but Root does not implement credential verification or application request handling.
+The grant scope and subject come from the verified Auth decision. Provision uses Kernel K3; the Session has a Root control link and a service link to its requester/boundary peer. The external Session API maps authenticated user traffic to that logical connection. It must not expose arbitrary executor/private state access. The external adapter is a physical interface realizing the logical boundary peer; it does not rewrite Kernel state on behalf of users. Registration/login routing may be exposed by an initial API, but Root does not implement credential verification or application request handling.
 
 ### C2.3 (Session computation)
 
