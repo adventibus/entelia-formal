@@ -246,3 +246,11 @@ theorem concrete_derived_connection_witness :
 #print axioms concrete_derived_connection_witness
 
 end Entelia.Foundation.Checks
+
+/-! ## Kernel definition checks (`spec/kernel.md`) -/
+
+#print axioms Entelia.Kernel.legalStep_rawStep5
+#print axioms Entelia.Kernel.legalPath_steps
+#print axioms Entelia.Kernel.legalPath_valid
+#print axioms Entelia.Kernel.commit_appends
+#print axioms Entelia.Kernel.k_A2

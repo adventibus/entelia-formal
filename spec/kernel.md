@@ -33,7 +33,7 @@ $$d=(s,\alpha,\mathrm{cre},b),\qquad b\in B_s,$$
 
 where $s$ is a specification, $\alpha$ the authority data attributed to the executor, $\mathrm{cre}$ its creation reference (§2) and $b$ its specification state. Executable information is data; the coordinate $a$ is not an identity, $\mathrm{cre}$ is. No history is stored in $d$ (§6.5).
 
-Choose $C$ so that envelopes are decodable: a minimal witness is the free commutative monoid on tagged values, with an injective $\operatorname{enc}:\mathcal D\hookrightarrow C$ whose image is recognizable by an envelope tag. This is a Kernel instantiation, not a Foundation axiom. At committed states every managed live executor holds exactly one envelope and possibly further non-envelope data (received input, scratch values). The envelope tag never occurs in channel payloads, in outputs $W$ or inside a specification state $b'$, so a Read never brings a second envelope. Envelopes are produced only by the commit itself: the executor's updated envelope, and a child envelope staged in the parent for Spawn (K3.3), which is erased inside the same commit. An encoded endpoint name, reference or grant in data confers no ownership and no authority.
+Choose $C$ so that envelopes are decodable: a minimal witness is the free commutative monoid on tagged values, with an injective $\operatorname{enc}:\mathcal D\hookrightarrow C$ whose image is recognizable by an envelope tag. This is a Kernel instantiation, not a Foundation axiom. At committed states every live executor holds exactly its encoded envelope, $\Gamma(a)=\operatorname{enc}(d_a)$: input read during a commit is absorbed into $b'$, and outputs leave by Write, inside the same commit. Other values occur only inside a commit witness: read input, outputs before their Writes, and a child envelope staged in the parent for Spawn (K3.3). Hence no second envelope survives a commit, and decoding needs only injectivity of $\operatorname{enc}$. An encoded endpoint name, reference or grant in data confers no ownership and no authority.
 
 ### K1.2 (Specification and roles)
 
@@ -86,7 +86,7 @@ $$\frac{\operatorname{Inst}(k,\hat r,r)\qquad\operatorname{Adm}_{Op}(k,r)\qquad\
 - $\operatorname{Adm}_{Op}(k,r)$ collects the source-side premises: $a=\operatorname{Live}(k,\mathrm{cre}_a)$ exists with a decodable envelope, every endpoint in $V,W$ is owned by $a$, selected inputs are present (K1.3), $(b_a,V)\leadsto_{s_a}(b',W,\kappa)$, authority (K2.5), lifecycle and operation-specific premises.
 - **Participants.** If the witness changes the private data of an executor $x\ne a$ (Root in termination, K5.4), $\operatorname{Adm}_{Op}$ also requires a participant relation of $s_x$ admitting that change. A footprint says which coordinates may change; the participant relation says the change is correct.
 - $\operatorname{Realize}_{Op}(k,r,w)$ relates the current state and the instantiated result to a concrete witness of the prescribed shape, in the order: reads, computation, structural steps, cleanup computation, writes. It is a relation on the current state, not a function of the proposal: Read remainders are taken from the current payloads (K1.3), so input that arrived after the Worker computed is left in place, and a decomposition is chosen when $C$ admits several.
-- **Outputs.** The values written are $W_{\mathrm{total}}=W+W_{\mathrm{proto}}$: the specification's outputs and the protocol messages the Kernel prescribes for $Op$ (Success, Bound, Reject, with instantiated references). The computation (or cleanup) step produces $\operatorname{enc}(d'_a)+\operatorname{Out}(W_{\mathrm{total}})$ in the private resource, and the writes move $\operatorname{Out}(W_{\mathrm{total}})$ to the channels, leaving one envelope. Specifications never construct protocol messages or new references themselves.
+- **Outputs.** The values written are $W_{\mathrm{total}}=W+W_{\mathrm{proto}}$: the specification's outputs and the protocol messages the Kernel prescribes for $Op$ (Success, Bound, Reject, with instantiated references). The computation (or cleanup) step produces $\operatorname{enc}(d'_a)+\operatorname{Out}(W_{\mathrm{total}})$ in the private resource, and the writes move $\operatorname{Out}(W_{\mathrm{total}})$ to the channels with fixed remainders $\operatorname{enc}(d'_a)+\operatorname{Out}(\text{rest})$, leaving exactly $\operatorname{enc}(d'_a)$. Remainders are fixed because $C$ need not be cancellative. Read remainders are chosen by the witness among the legal decompositions; in a cancellative model (K-A1) they are unique. Specifications never construct protocol messages or new references themselves.
 - $\operatorname{LegalPath}$ and $\operatorname{ApplyPath}$ are defined in K6.1.
 - The Kernel judges a result on the current state. Whether the endpoints in $V,W$ are the channels the Worker actually observed (names may be reused) is linked by the Engine (E3.2), not by this rule.
 
@@ -215,7 +215,7 @@ Every *managed* live executor $c\notin\{\omega,\rho\}$ has exactly one control l
 
 ### K4.3 (Registry)
 
-Root's private data contain a finite map $R:N\rightharpoonup(\mathrm{cre}\times\mathrm{reg})$ from names to the published executor's creation reference and the registration reference. It may cache endpoint names as ordinary data. One executor may be published under several names. Names may be reused after unpublication; binding is registration-specific (K4.5), so a request never silently retargets to a later registration of the same name. A requester learns the current registration reference of a name from Root by an ordinary query.
+Root's private data contain a finite map $R:N\rightharpoonup(\mathrm{cre}\times\mathrm{reg})$ from names to the published executor's creation reference and the registration reference. It may cache endpoint names as ordinary data. Only publication, unpublication, registration (RegisterNew) and termination change $R$; every other Root commit leaves it unchanged. One executor may be published under several names. Names may be reused after unpublication; binding is registration-specific (K4.5), so a request never silently retargets to a later registration of the same name. A requester learns the current registration reference of a name from Root by an ordinary query.
 
 ### K4.4 (Publication and registration)
 
@@ -368,7 +368,7 @@ Not part of the minimal Kernel: commutation of independent commits (equivalence 
 $\operatorname{Valid}_K(M,J,\eta)$ is the conjunction of:
 
 1. $M$ is a valid $\mathsf M_5$ state.
-2. Every managed live executor holds exactly one decodable envelope $d_a$ with $b_a\in B_{s_a}$.
+2. Every live executor holds exactly its envelope, $\Gamma(a)=\operatorname{enc}(d_a)$, with $b_a\in B_{s_a}$.
 3. $a\mapsto\mathrm{cre}_a$ is injective on live executors; each $\mathrm{cre}_a$ is a genesis reference or a creation event in $J$.
 4. $\operatorname{LegalHistory}(J)$, $\operatorname{Replay}(M_0,J)=M$, and $\eta_j\le\eta$ for every record.
 5. $\omega,\rho$ live; boundary link intact; only $\rho$ has role $\mathsf{root}$.
@@ -376,7 +376,6 @@ $\operatorname{Valid}_K(M,J,\eta)$ is the conjunction of:
 7. Every $R(n)=(\mathrm{cre},\mathrm{reg})$ names a live managed executor and a registration event in $J$ with no later unpublication; no entry names a terminated executor.
 8. Every live $\alpha_a$ equals the value of the grant attributed to $\mathrm{cre}_a$ at creation (or of its genesis grant); every issuance was committed by an issuer trusted at that commit; each issuance is attributed at most once.
 9. Every request reference has a $\operatorname{RequestInfo}$ record; at most one terminal outcome per request reference, committed by its target.
-10. Channel payloads contain no envelope tag (K1.1).
 
 ### K8.2 (Proof obligations)
 
@@ -400,7 +399,9 @@ $\operatorname{Valid}_K(M,J,\eta)$ is the conjunction of:
 | K-D2 | Prefix recovery: a restore yields $\operatorname{Valid}_K$, a legal journal prefix and the exact state committed at that boundary. |
 | K-D3 | Reference safety: along any run from one $k_0$, including restores and name reuse, distinct events never share a reference, and a resolved reference denotes the event that allocated it. Independently bootstrapped systems are out of scope. |
 
-Logical atomicity is K7.3 (definitional); post-recovery execution follows from K-D2 and group B.
+Logical atomicity is K7.3 (definitional); post-recovery execution follows from K-D2 and group B. Group B assumes the model's $\ell$ admits every computation and that $U$, $E$ are infinite: the Kernel restricts computation through $\operatorname{Adm}$, not through $\ell$.
+
+The definitions and these statements are in `lean/Entelia/Kernel/` (`Witness`, `Basic`, `Journal`, `Commit`, `Invariant`, `Obligations`). K-A2 and K6.3 are already proved there, as checks that the definitions fit the Foundation.
 
 ### K8.3 (Discipline)
 
