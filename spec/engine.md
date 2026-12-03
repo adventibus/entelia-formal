@@ -763,6 +763,7 @@ The Lean specification (`lean/Entelia/Engine/`), by dependency:
 | `Proofs` | Obligations that are invariants of the Engine program: User isolation |
 | `Bounds` | Bounded commit (E-T7): bounds per transaction kind and the system invariant |
 | `Protocol` | Attempt records are immutable (`att_mono`); every $\mathsf{Execute}$ carries its stored attempt's context (`e_T3_execute`) |
+| `Origin` | Every version from attempt $x$ answers a $\mathsf{Result}(x)$ that $x$'s Worker sent earlier in the run (`e_T3_origin`); E-T3 whole (`e_T3`) |
 | `Safety` | Only the Engine's built transactions change the Store (`built_change`, `built_invariant`); at most one version per attempt (`e_T10_attempt`) |
 
 Every definition builds with no `sorry` and no axiom beyond `propext` and `Quot.sound`.
@@ -775,7 +776,7 @@ Stated in `Obligations.lean` for configuration $C$, Workers $W$, Users $U$ and K
 |---|---|---|
 | E-T1 | Model validity: the Engine's Kernel instance satisfies the model contract (injective $\operatorname{enc}$); some parameter choice satisfies K-A1. | Contract proved (`e_T1`); K-A1 stated (`E_T1_model`) |
 | E-T2 | State ownership: every step leaves the Store unchanged or applies a transaction the Engine requested. | Proved (`e_T2`) |
-| E-T3 | Protocol soundness and context integrity: a version from attempt $x$ answers a $\mathsf{Result}(x)$ sent by $x$'s Worker; every $\mathsf{Execute}$ in flight carries its attempt's stored context; plans select only window rows (`ValWindow`); contexts are committed data (`CtxSound`). | Second part proved (`e_T3_execute`: every $\mathsf{Execute}(x,c)$ to $W_k$ names a stored attempt of $W_k$ with context $c$); first part stated |
+| E-T3 | Protocol soundness and context integrity: a version from attempt $x$ answers a $\mathsf{Result}(x)$ sent by $x$'s Worker; every $\mathsf{Execute}$ in flight carries its attempt's stored context; plans select only window rows (`ValWindow`); contexts are committed data (`CtxSound`). | Proved (`e_T3`): `e_T3_origin` (a trace invariant: pending validations and commits, inbox Results and queued commit transactions all name an origin backed by a sent Result; an applied commit finds the attempt of that Worker) and `e_T3_execute` |
 | E-T4 | Kernel refinement: every step keeps $S_{\mathrm{valid}}$ and projects to no Kernel step or to one; with K-A1 and K-C3, every reachable Store decodes to a valid Kernel state. | Stated, under `Contracts` and `Admitted`. Proved so far: only built transactions change the Store (`built_change`); decoding reads only the head, versions, nodes and objects (`decode_congr`); attempt, connection and release transactions and reads leave $\operatorname{Decode}_K$ unchanged (`decode_frame_built`) |
 | E-T5 | Bounded realizability, in two parts: a live executor whose Worker is up gets an active attempt (`E_T5_dispatch`, under `CtxComplete`); a Kernel commit with a bounded proposal, from an active attempt whose context covers it and whose stamp is current, is realized by a run in which the attempt's Worker answers with it (`E_T5`, under `ValComplete`). | Stated |
 | E-T6 | Atomic commit: every reachable Store is valid; no Store state represents a partial commit. | Stated, under `Contracts` and `Admitted` |
@@ -791,7 +792,7 @@ Stated in `Obligations.lean` for configuration $C$, Workers $W$, Users $U$ and K
 
 Also proved: the genesis Store decodes to $k_0$ (`decode_genesis`); a Store invariant preserved by Engine transactions holds forever (`store_invariant`); a contract-keeping Worker exists (`simpleWorker_contract`); the Indexer contracts are satisfiable (`trivial_contracts`, `trivial_outSound`).
 
-**What remains is proof, not definition.** Every protocol step, fault and contract of this document has a Lean definition. The stated obligations (E-T3 … E-T6, E-T10 … E-T12, `E_UserOut`, `E_Main`) are proved by induction over `Step` with the contracts as hypotheses; realizability and recovery, and the witness runs of E8.3, additionally need a concrete Indexer that keeps the completeness contracts. A duplicated staging transaction for a User's input may re-stage an object after it was collected; it is collected again once the connection closes (space, not safety).
+**What remains is proof, not definition.** Every protocol step, fault and contract of this document has a Lean definition. The stated obligations (E-T4 … E-T6, E-T10 … E-T12, `E_UserOut`, `E_Main`) are proved by induction over `Step` with the contracts as hypotheses; realizability and recovery, and the witness runs of E8.3, additionally need a concrete Indexer that keeps the completeness contracts. A duplicated staging transaction for a User's input may re-stage an object after it was collected; it is collected again once the connection closes (space, not safety).
 
 ### E8.3 (Witnesses)
 
