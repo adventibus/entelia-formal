@@ -295,6 +295,8 @@ end Entelia.Foundation.Checks
 #print axioms Entelia.Engine.e_T3
 #print axioms Entelia.Engine.FJ.trace
 #print axioms Entelia.Engine.fid_agree
+#print axioms Entelia.Engine.imm_agree
+#print axioms Entelia.Engine.agreeImm_of_run
 #print axioms Entelia.Engine.Witness.engine_reaches_store
 #print axioms Entelia.Engine.Witness.init_decodes
 #print axioms Entelia.Engine.Witness.trivial_contracts

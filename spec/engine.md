@@ -765,6 +765,7 @@ The Lean specification (`lean/Entelia/Engine/`), by dependency:
 | `Protocol` | Attempt records are immutable (`att_mono`); every $\mathsf{Execute}$ carries its stored attempt's context (`e_T3_execute`) |
 | `Origin` | Every version from attempt $x$ answers a $\mathsf{Result}(x)$ that $x$'s Worker sent earlier in the run (`e_T3_origin`); E-T3 whole (`e_T3`) |
 | `Fresh` | Versions and objects, the deletable keys, are never written again with another value: their identifiers are fresh `(ι, seq)` of the Engine's incarnation (`FJ.trace`, `fid_agree`), the base of read agreement (`AgreeImm`) for E-T4 |
+| `Agree` | Attempt records and tree nodes never change once present (`raw_mono`); all Store states of a run agree on immutable keys (`imm_agree`), so every read taken in a run satisfies `AgreeImm` against the run's last Store (`agreeImm_of_run`) |
 | `Safety` | Only the Engine's built transactions change the Store (`built_change`, `built_invariant`); at most one version per attempt (`e_T10_attempt`) |
 
 Every definition builds with no `sorry` and no axiom beyond `propext` and `Quot.sound`.
