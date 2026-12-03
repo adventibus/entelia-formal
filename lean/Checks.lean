@@ -329,3 +329,7 @@ end Entelia.Foundation.Checks
 #print axioms Entelia.Engine.e_Main
 #print axioms Entelia.Engine.e_Trusted
 #print axioms Entelia.Engine.e_UserOut
+#print axioms Entelia.Engine.NV.trace
+#print axioms Entelia.Engine.reach_supp
+#print axioms Entelia.Engine.e_T5
+#print axioms Entelia.Engine.e_T5_dispatch

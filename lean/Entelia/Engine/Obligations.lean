@@ -414,7 +414,7 @@ def E_T4_valid (KP : KParams Sid Auth) (C : Cf) (W : WId → RM) (U : UId → RM
 /-- E-T5 (dispatch): a live executor whose Worker is up gets an active attempt. -/
 def E_T5_dispatch (KP : KParams Sid Auth) (C : Cf) (W : WId → RM) (U : UId → RM)
     (cacheOK : St → Prop) (Q : Nat) : Prop :=
-  CtxComplete K C cacheOK Q →
+  CtxComplete K C cacheOK Q → CtxSound K C cacheOK →
   ∀ (d : SS) (k : KSt) a u wk, System.Reach R d → SValid K cacheOK d.s → decode K d.s = some k →
     Live K k.M a u → d.p (.worker wk) ≠ none → d.p .engine ≠ none →
     ∃ d' : SS, (System.machine R).Steps d d' ∧ ∃ x A, attOf (d'.s (.att x)) = some A ∧
