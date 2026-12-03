@@ -10,3 +10,4 @@ import Entelia.Kernel.Journal
 import Entelia.Kernel.Commit
 import Entelia.Kernel.Invariant
 import Entelia.Kernel.Obligations
+import Entelia.Kernel.Realize

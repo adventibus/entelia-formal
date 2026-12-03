@@ -254,3 +254,4 @@ end Entelia.Foundation.Checks
 #print axioms Entelia.Kernel.legalPath_valid
 #print axioms Entelia.Kernel.commit_appends
 #print axioms Entelia.Kernel.k_A2
+#print axioms Entelia.Kernel.k_B1
