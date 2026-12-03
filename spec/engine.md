@@ -529,7 +529,7 @@ $\operatorname{handle}$ and $\operatorname{act}$ are functions. The Engine's onl
 |---|---|
 | Dispatch plan | Next read, or with a draft: allocate $x$, read the reference counts of its objects |
 | Pin | Request the attempt creation: $f(x)$ and $\mathsf{ast}(x)$ absent, reference counts as read and at least 1; write $f(x)$, $\mathsf{ast}(x):=\mathsf{active}$, increment the counts |
-| Create | If applied: send $\mathsf{Execute}(x,c)$ |
+| Create | If applied: read $f(x)$ back and send $\mathsf{Execute}(x,c)$ from the stored record |
 | Fetch | If $f(x)$ is active, of this Worker, and names $o$: send $\mathsf{Object}$ |
 | Stage | If applied: send $\mathsf{Staged}$ |
 | Validation plan | Next read; or with a plan, request $T_{\mathrm{commit}}$; or fail the attempt |
@@ -762,6 +762,7 @@ The Lean specification (`lean/Entelia/Engine/`), by dependency:
 | `Witness` | A concrete run: an Engine request reaches the Store and is answered; the contracts are satisfiable |
 | `Proofs` | Obligations that are invariants of the Engine program: User isolation |
 | `Bounds` | Bounded commit (E-T7): bounds per transaction kind and the system invariant |
+| `Protocol` | Attempt records are immutable (`att_mono`); every $\mathsf{Execute}$ carries its stored attempt's context (`e_T3_execute`) |
 | `Safety` | Only the Engine's built transactions change the Store (`built_change`, `built_invariant`); at most one version per attempt (`e_T10_attempt`) |
 
 Every definition builds with no `sorry` and no axiom beyond `propext` and `Quot.sound`.
@@ -774,7 +775,7 @@ Stated in `Obligations.lean` for configuration $C$, Workers $W$, Users $U$ and K
 |---|---|---|
 | E-T1 | Model validity: the Engine's Kernel instance satisfies the model contract (injective $\operatorname{enc}$); some parameter choice satisfies K-A1. | Contract proved (`e_T1`); K-A1 stated (`E_T1_model`) |
 | E-T2 | State ownership: every step leaves the Store unchanged or applies a transaction the Engine requested. | Proved (`e_T2`) |
-| E-T3 | Protocol soundness and context integrity: a version from attempt $x$ answers a $\mathsf{Result}(x)$ sent by $x$'s Worker; every $\mathsf{Execute}$ in flight carries its attempt's stored context; plans select only window rows (`ValWindow`); contexts are committed data (`CtxSound`). | Stated |
+| E-T3 | Protocol soundness and context integrity: a version from attempt $x$ answers a $\mathsf{Result}(x)$ sent by $x$'s Worker; every $\mathsf{Execute}$ in flight carries its attempt's stored context; plans select only window rows (`ValWindow`); contexts are committed data (`CtxSound`). | Second part proved (`e_T3_execute`: every $\mathsf{Execute}(x,c)$ to $W_k$ names a stored attempt of $W_k$ with context $c$); first part stated |
 | E-T4 | Kernel refinement: every step keeps $S_{\mathrm{valid}}$ and projects to no Kernel step or to one; with K-A1 and K-C3, every reachable Store decodes to a valid Kernel state. | Stated, under `Contracts` and `Admitted`. Proved so far: only built transactions change the Store (`built_change`); decoding reads only the head, versions, nodes and objects (`decode_congr`); attempt, connection and release transactions and reads leave $\operatorname{Decode}_K$ unchanged (`decode_frame_built`) |
 | E-T5 | Bounded realizability, in two parts: a live executor whose Worker is up gets an active attempt (`E_T5_dispatch`, under `CtxComplete`); a Kernel commit with a bounded proposal, from an active attempt whose context covers it and whose stamp is current, is realized by a run in which the attempt's Worker answers with it (`E_T5`, under `ValComplete`). | Stated |
 | E-T6 | Atomic commit: every reachable Store is valid; no Store state represents a partial commit. | Stated, under `Contracts` and `Admitted` |

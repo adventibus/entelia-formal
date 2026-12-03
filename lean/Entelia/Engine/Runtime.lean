@@ -397,7 +397,9 @@ def respond (x : EState Sid Auth WId UId) (π : Purpose Sid Auth WId UId) (ρ : 
   | .pin xid A =>
     let rcs := A.objs.map fun o => (o, cnt (ρ (.rc o)))
     x.req (.create xid A) (txCreate xid A rcs)
-  | .create xid A => if applied then x.say (.worker A.worker) (.execute xid A.ctx) else x
+  | .create xid A =>
+    -- Created: read the attempt back and send `Execute` from the stored record.
+    if applied then x.req (.resend xid) (readTx [.att xid, .ast xid]) else x
   | .resend xid =>
     match attOf (ρ (.att xid)), statusOf (ρ (.ast xid)) with
     | some A, some .active => x.say (.worker A.worker) (.execute xid A.ctx)
