@@ -89,7 +89,7 @@ inductive Subject (Sid : Type) where
   | request (rq : EventRef) (s' : Sid)
   | holder (cre : CreRef)
 
-/-- Endpoint moves of `move` (K5.2). -/
+/-- The endpoint move of a `move` commit: one Duplicate or one Transfer (K5.2). -/
 inductive MoveCmd (E : Type) where
   | dup (q : Ref E) (σ : Sign)
   | xfer (p q : Ref E)
@@ -98,7 +98,7 @@ inductive MoveCmd (E : Type) where
     comes from `RequestInfo`. `absorb` is Root's participant kind in termination (K5.4). -/
 inductive Kind (E Sid Auth Name C : Type) where
   | ord (req : Option (ReqDecl E Sid Name C))
-  | move (cmds : List (MoveCmd E))
+  | move (cmd : MoveCmd E)
   | close (e : E)
   | issue (subj : Subject Sid) (α : Auth)
   | revoke (g : EventRef)
@@ -174,6 +174,8 @@ structure KernelModel (U E C Sid Auth Name : Type) [CommMonoid C] where
   msgSuccess : EventRef → CreRef → Option EventRef → C
   msgReject : EventRef → C → C
   msgBound : EventRef → EventRef → Option CreRef → C
+  /-- Request message written to `via` by an ordinary commit that declares request `rq` (K2.4). -/
+  msgRequest : EventRef → ReqOp Sid Name C → C
   /-- Specification family. -/
   spec : Sid → Spec E Sid Auth Name C
   /-- Root's registry, read from Root's specification state (K4.3). -/

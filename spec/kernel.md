@@ -119,7 +119,7 @@ The reference of an event allocated by record $j_i$ is $(\eta_{j_i},i,\tau)$. A 
 
 ### K2.4 (Requests and outcomes)
 
-A request is allocated by an ordinary commit of $a$ that instantiates `$request` (at most one request per commit) and either writes $q=(\mathrm{rq},op,v)$ to an owned endpoint $p$ — then $\mathrm{target}$ is the creation reference of the reader $o(\bar p)$ at that commit — or keeps it in $a$'s own data — then $\mathrm{target}=\mathrm{cre}_a$ (a self-request). The record stores $\operatorname{RequestInfo}(J,\mathrm{rq})=(\mathrm{cre}_a,\mathrm{target},op,v)$. A request reference is a reference to that committed event, not a capability: copying $q$ or altering its data changes nothing, since every premise reads $(op,v)$ and the parties from the record. Only $\operatorname{Live}(k,\mathrm{target})$ may handle the request; the minimal Kernel has no forwarding (a handler that delegates makes its own request). Whether the handler still holds the data, as selected input or kept in its state from an earlier commit, is its own business and not a premise. $\operatorname{Outcome}(J,\mathrm{rq})$ is the terminal outcome (success or rejection) recorded for $\mathrm{rq}$, if any. Exclusivity: at most one terminal outcome per request in a journal; a rejected request cannot later succeed under the same reference; a pending request has no outcome, and nonresponse is not rejection. Exclusivity is scoped to the journal; references from discarded branches are distinguished by generation (§7).
+A request is allocated by an ordinary commit of $a$ that instantiates `$request` (at most one request per commit) and either writes $q=(\mathrm{rq},op,v)$ to an owned endpoint $p$ — the Kernel adds $\operatorname{Request}(\mathrm{rq},op,v)$ to $W_{\mathrm{proto}}$ at $p$, so the record and the written message always agree — then $\mathrm{target}$ is the creation reference of the reader $o(\bar p)$ at that commit — or keeps it in $a$'s own data — then $\mathrm{target}=\mathrm{cre}_a$ (a self-request). The record stores $\operatorname{RequestInfo}(J,\mathrm{rq})=(\mathrm{cre}_a,\mathrm{target},op,v)$. A request reference is a reference to that committed event, not a capability: copying $q$ or altering its data changes nothing, since every premise reads $(op,v)$ and the parties from the record. Only $\operatorname{Live}(k,\mathrm{target})$ may handle the request; the minimal Kernel has no forwarding (a handler that delegates makes its own request). Whether the handler still holds the data, as selected input or kept in its state from an earlier commit, is its own business and not a premise. $\operatorname{Outcome}(J,\mathrm{rq})$ is the terminal outcome (success or rejection) recorded for $\mathrm{rq}$, if any. Exclusivity: at most one terminal outcome per request in a journal; a rejected request cannot later succeed under the same reference; a pending request has no outcome, and nonresponse is not rejection. Exclusivity is scoped to the journal; references from discarded branches are distinguished by generation (§7).
 
 ### K2.5 (Authority)
 
@@ -191,7 +191,7 @@ Control and service links are always distinct channels. When Root owns two links
 
 ### K3.4 (Rejection)
 
-$Op=\mathsf{rej}$: the request's target, with no outcome yet for $\mathrm{rq}$, commits $\mathsf{rej}(\mathrm{rq},\mathit{reason})$. The record marks $\mathrm{rq}$ rejected; the protocol output $\operatorname{Reject}(\mathrm{rq},\mathit{reason})$ goes to the requester. No executor or channel is created. Failure after a successful creation is the child's own specification data.
+$Op=\mathsf{rej}$: the request's target, with no outcome yet for $\mathrm{rq}$, commits $\mathsf{rej}(\mathrm{rq},\mathit{reason})$. The record marks $\mathrm{rq}$ rejected; the protocol output $\operatorname{Reject}(\mathrm{rq},\mathit{reason})$ goes to the requester. Unless the requester is the target itself, it must be live and reachable from an endpoint of the target (admissibility, not a witness assumption). No executor or channel is created. Failure after a successful creation is the child's own specification data.
 
 ### K3.5 (Multi-commit protocols)
 
@@ -241,7 +241,7 @@ This table is the single definition of which role may initiate which kind.
 | $Op$ | Initiator and role | Authority (K2.5) | Prescribed witness | Allowed footprint |
 |---|---|---|---|---|
 | $\mathsf{exec}$ | any live executor | $\mathsf{operate}$ if the policy requires | Read, $\ell$, Write | $\Gamma(a)$, selected and written payloads |
-| $\mathsf{move}$ | owner of the endpoints | $\mathsf{move}(\ldots)$ | $\ell$, Duplicate/Transfer, Write | $\Gamma(a)$, new channel, moved ownership, payloads |
+| $\mathsf{move}$ | owner of the endpoints | $\mathsf{move}(\ldots)$ | Read, $\ell$, Write, then one Duplicate or Transfer | $\Gamma(a)$, new channel, moved ownership, payloads |
 | $\mathsf{close}$ | holder of both endpoints | $\mathsf{operate}$ if the policy requires | Read both sides, $\ell$, 4.14 | $\Gamma(a)$, removed channel |
 | $\mathsf{issue}$ | role $\mathsf{issuer}$, trusted | issuer policy | Read, $\ell$, Write | $\Gamma(i)$, payloads |
 | $\mathsf{revoke}$ | issuer of that issuance, or $\operatorname{RevokeOK}$ | — | Read, $\ell$, Write | $\Gamma(a)$, payloads |
@@ -259,22 +259,22 @@ $Op=\mathsf{exec}$: $(b_a,V)\leadsto_{s_a}(b',W,\mathsf{ord})$, $\operatorname{A
 
 ### K5.2 (Moving endpoints)
 
-$Op=\mathsf{move}$: an owner duplicates or transfers ordinary endpoints along existing connections ($\mathsf M_5$ 5.5–5.6) under $\operatorname{Authorized}(k,a,\mathsf{move}(\ldots))$. A duplication allocates a $\mathsf{chan}$ reference (at most one per commit) so that later protocol data can name the new channel. Pending data move with endpoint access; the policy must authorize the recipient's access to them. Control links and the boundary link cannot be moved. Releasing an endpoint to the peer through the same channel ($p=q$) is the first step of closing.
+$Op=\mathsf{move}$: an owner performs **one** Duplicate or **one** Transfer of an ordinary endpoint along an existing connection $q$ it owns ($\mathsf M_5$ 5.5–5.6) under $\operatorname{Authorized}(k,a,\mathsf{move}(\ldots))$. The commit's reads and writes come first, while $a$ still owns the endpoints they use; the move is the last step. A duplication allocates a $\mathsf{chan}$ reference so that later protocol data can name the new channel. Pending data move with endpoint access, so the recipient — the reader of $q$ — must accept: $\operatorname{Accepts}(s_b,\mathsf{move})$. Several moves take several commits. Control links and the boundary link cannot be moved. Releasing an endpoint to the peer through the same channel ($p=q$) is the first step of closing.
 
 ### K5.3 (Closing a channel)
 
-$Op=\mathsf{close}$: when $a$ owns both endpoints of an ordinary channel $e$, read both directions into $a$, let $\ell$ deliver or discard the drained data as the specification states, and reduce $e$ ($\mathsf M_5$ 4.14). No implicit deletion of nonempty data.
+$Op=\mathsf{close}$: when $a$ owns both endpoints of an ordinary channel $e$, read both directions into $a$, let $\ell$ deliver or discard the drained data as the specification states, and reduce $e$ ($\mathsf M_5$ 4.14). Readiness is part of admissibility: $V$ selects exactly the current contents of both directions, and $W$ writes nothing to $e$. No implicit deletion of nonempty data.
 
 ### K5.4 (Termination)
 
-$Op=\mathsf{term}$ by $c\notin\{\rho,\omega\}$ whose only owned endpoint is its control link endpoint $q_c$, one atomic commit:
+$Op=\mathsf{term}$ by $c\notin\{\rho,\omega\}$ whose only owned endpoint is its control link endpoint $q_c$, with no selected inputs and no outputs ($V=W=\varnothing$), one atomic commit:
 
 1. $\operatorname{Transfer}(q_c\ \text{via}\ q_c\ \text{to}\ \rho)$.
-2. Root reads the remaining data $D$ of both directions.
-3. Root computes $b_\rho\to b'_\rho$, where $b'_\rho$ removes **every** registry entry naming $\mathrm{cre}_c$ and handles $D$. This is the participant premise of K1.6: $(b_\rho,D)\leadsto_{s_\rho}(b'_\rho,\varnothing,\mathsf{absorb}(\mathrm{cre}_c))$, with $b'_\rho$ free of $\mathrm{cre}_c$ in $R$.
+2. Root reads the remaining data $D$ of both directions: exactly the current payloads of the control link.
+3. Root computes $b_\rho\to b'_\rho$, where $b'_\rho$ handles $D$ and its registry is exactly $R'(n)=\bot$ if $R(n)$ names $\mathrm{cre}_c$, else $R'(n)=R(n)$. This is the participant premise of K1.6: $(b_\rho,D)\leadsto_{s_\rho}(b'_\rho,\varnothing,\mathsf{absorb}(\mathrm{cre}_c))$. Since $D$ is fixed by the current state, the existence of $b'_\rho$ is checked in admissibility.
 4. Reduce the control channel (4.14), then $c$ (4.15).
 
-$c$'s own premise is $(b_c,V)\leadsto_{s_c}(b'_c,W,\mathsf{term})$; any final outputs $W$ go out over the control link before step 1.
+$c$'s own premise is $(b_c,\varnothing)\leadsto_{s_c}(b'_c,\varnothing,\mathsf{term})$; final messages go out in earlier commits.
 
 Completion and failure before this are specification data; draining of ordinary links precedes termination in earlier commits. No live committed executor lacks its control link, and no registry entry outlives its executor. No forced remote elimination and no guaranteed termination of an uncooperative executor.
 
@@ -320,6 +320,8 @@ Replay re-applies recorded witnesses; it never re-runs a specification, re-choos
 ### K6.5 (Executor history)
 
 $$H(J,\mathrm{cre}):=\operatorname{Project}(J,\mathrm{cre})=\bigl(i\mid \mathrm{cre}\in\operatorname{participants}(\gamma_{j_i})\bigr),\qquad H_a(k):=H(J,\mathrm{cre}_a).$$
+
+Participants are exact and fixed by the kind: $\mathsf{prov}$: provider, requester, child; $\mathsf{bind}$: $\rho$, requester, bound executor; $\mathsf{term}$: $c$, $\rho$; issuance to a holder: issuer, holder; every other kind: the initiator alone.
 
 It is defined, not stored, and is indexed by creation reference, so it remains available after the executor terminates. It is not part of any local view: system history for recovery differs from application history, which a specification keeps in $b$ if it computes on it.
 
@@ -373,7 +375,7 @@ $\operatorname{Valid}_K(M,J,\eta)$ is the conjunction of:
 4. $\operatorname{LegalHistory}(J)$, $\operatorname{Replay}(M_0,J)=M$, and $\eta_j\le\eta$ for every record.
 5. $\omega,\rho$ live; boundary link intact; only $\rho$ has role $\mathsf{root}$.
 6. Control links as in K4.2.
-7. Every $R(n)=(\mathrm{cre},\mathrm{reg})$ names a live managed executor and a registration event in $J$ with no later unpublication; no entry names a terminated executor.
+7. Every $R(n)=(\mathrm{cre},\mathrm{reg})$ names a live managed executor and $\operatorname{Registered}(J,\mathrm{reg},n,\mathrm{cre})$: $\mathrm{reg}$ is a publication of $n$ for $\mathrm{cre}$, or a RegisterNew provision of $n$ whose child is $\mathrm{cre}$; no entry names a terminated executor.
 8. Every live $\alpha_a$ equals the value of the grant attributed to $\mathrm{cre}_a$ at creation (or of its genesis grant); every issuance was committed by an issuer trusted at that commit; each issuance is attributed at most once.
 9. Every request reference has a $\operatorname{RequestInfo}$ record; at most one terminal outcome per request reference, committed by its target.
 
@@ -382,7 +384,7 @@ $\operatorname{Valid}_K(M,J,\eta)$ is the conjunction of:
 | ID | Theorem |
 |---|---|
 | **A. Model construction** | |
-| K-A1 | Model existence: a compatible $\mathsf M_5$ instance (free tagged monoid $C$, finite specification family, concrete policy) and $\operatorname{Valid}_K(k_0)$. |
+| K-A1 | Model existence: a compatible $\mathsf M_5$ instance (free tagged monoid $C$, finite specification family, concrete policy), genesis of the K4.1 shape (exactly $\omega$ and $\rho$, only the boundary channel with empty payloads, $\rho$ provider and root, $\omega$ trusted issuer, empty registry) and $\operatorname{Valid}_K(k_0)$. |
 | K-A2 | Foundation simulation: $k\to_K^{\mathrm{commit}}k'\Rightarrow\pi_K(k)\to_5^*\pi_K(k')$. |
 | **B. Functional realizability** | |
 | K-B1 | Provision: from any valid state meeting the K3.2 premises, a provision commit exists, in all six cases of K3.3. |
@@ -397,7 +399,7 @@ $\operatorname{Valid}_K(M,J,\eta)$ is the conjunction of:
 | **D. History and recovery** | |
 | K-D1 | History legality and replay: $\operatorname{Reach}(M,J,\eta)\Rightarrow\operatorname{LegalHistory}(J)\land\operatorname{Replay}(M_0,J)=M$. |
 | K-D2 | Prefix recovery: a restore yields $\operatorname{Valid}_K$, a legal journal prefix and the exact state committed at that boundary. |
-| K-D3 | Reference safety: along any run from one $k_0$, including restores and name reuse, distinct events never share a reference, and a resolved reference denotes the event that allocated it. Independently bootstrapped systems are out of scope. |
+| K-D3 | Reference safety: along any run from one $k_0$, including restores and name reuse, distinct events never share a reference, and a resolved reference denotes the event that allocated it (a channel name is reallocated only after a record removed it; a live executor's creation reference names the record that spawned it). Independently bootstrapped systems are out of scope. |
 
 Logical atomicity is K7.3 (definitional); post-recovery execution follows from K-D2 and group B. Group B assumes the model's $\ell$ admits every computation and that $U$, $E$ are infinite: the Kernel restricts computation through $\operatorname{Adm}$, not through $\ell$.
 

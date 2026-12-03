@@ -46,12 +46,12 @@ def ControlLinksOK (K : KM) (k : KSt) : Prop :=
     ∃ e σ ρ, CtlChan k d.cre e ∧ Live K k.M .rho ρ ∧
       Owns k.M a ⟨e, σ⟩ ∧ Owns k.M ρ ⟨e, σ.flip⟩
 
-/-- (7) Every registry entry names a live managed executor and a registration event. -/
+/-- (7) Every registry entry names a live managed executor and the registration that bound it. -/
 def RegistryOK (K : KM) (k : KSt) : Prop :=
   ∀ ρ dρ, EnvAt K k.M ρ dρ → dρ.cre = .rho →
     ∀ n cre reg, K.registry dρ.b n = some (cre, reg) →
       cre ≠ .omega ∧ cre ≠ .rho ∧ (∃ x, Live K k.M cre x) ∧
-      reg.tag = .registration ∧ ∃ rec, k.J[reg.idx - 1]? = some rec ∧ rec.gen = reg.gen
+      Registered k.J reg n cre
 
 /-- (8) Authority is grounded: envelope `α` is the creation grant; issuances are attributed once. -/
 def AuthorityOK (K : KM) (k : KSt) : Prop :=

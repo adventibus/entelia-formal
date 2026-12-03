@@ -61,6 +61,14 @@ def Kind.resolves : Kind E Sid Auth Name C → EventRef → Prop
 def HasOutcome (J : List Rec) (rq : EventRef) : Prop :=
   ∃ rec ∈ J, rec.r.kind.resolves rq
 
+/-- `Registered(J, reg, n, cre)`: registration event `reg` bound `n` to `cre` — a publication of
+    `n` for `cre`, or a RegisterNew provision of `n` whose child is `cre` (K4.3). -/
+def Registered (J : List Rec) (reg : EventRef) (n : Name) (cre : CreRef) : Prop :=
+  ∃ i rec, J[i]? = some rec ∧ reg = ⟨rec.gen, i + 1, .registration⟩ ∧
+    ((∃ rq info, rec.r.kind = .publish rq ∧ RequestInfo J rq info ∧ info.op = .publish n cre) ∨
+     (∃ rq g b0 info s' v0 svc, rec.r.kind = .prov rq g b0 ∧ RequestInfo J rq info ∧
+        info.op = .provide s' v0 svc (some n) ∧ cre = .event ⟨rec.gen, i + 1, .creation⟩))
+
 /-! ## Authority (K2.5) -/
 
 /-- Issuance `g` with subject and grant value, and its issuer. -/

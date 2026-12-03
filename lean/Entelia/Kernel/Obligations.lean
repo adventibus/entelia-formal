@@ -75,8 +75,21 @@ def RestoresIn (K : KM) (tr : List KSt) : Prop :=
 
 /-! ## A. Model construction -/
 
-/-- K-A1: the model's contracts hold and the initial state is valid. -/
-def K_A1 (K : KM) : Prop := ModelContracts K ∧ Valid K K.init
+/-- K4.1 genesis: exactly the boundary peer and Root, linked only by the boundary channel with
+    empty payloads; Root is provider and root, `ω` an issuer and trusted; the registry is empty. -/
+def GenesisOK (K : KM) : Prop :=
+  ∃ ω ρ dω dρ σ, ω ≠ ρ ∧
+    EnvAt K K.M0 ω dω ∧ dω.cre = .omega ∧ EnvAt K K.M0 ρ dρ ∧ dρ.cre = .rho ∧
+    (∀ x, x ∈ K.M0.2.dom ↔ x = ω ∨ x = ρ) ∧
+    (∀ e, e ∈ K.M0.1.L ↔ e = K.boundary) ∧
+    Owns K.M0 ω ⟨K.boundary, σ⟩ ∧ Owns K.M0 ρ ⟨K.boundary, σ.flip⟩ ∧
+    Payload K.M0 ⟨K.boundary, .pos⟩ 0 ∧ Payload K.M0 ⟨K.boundary, .neg⟩ 0 ∧
+    (K.spec dω.s).roles .issuer ∧ ¬ (K.spec dω.s).roles .root ∧
+    (K.spec dρ.s).roles .provider ∧ (K.spec dρ.s).roles .root ∧
+    (∀ n, K.registry dρ.b n = none) ∧ CreRef.omega ∈ K.trusted0
+
+/-- K-A1: the model's contracts hold, genesis has the K4.1 shape, and the initial state is valid. -/
+def K_A1 (K : KM) : Prop := ModelContracts K ∧ GenesisOK K ∧ Valid K K.init
 
 /-- K-A2: every forward commit is a finite `M5` path. -/
 def K_A2 (K : KM) : Prop :=
@@ -104,10 +117,14 @@ def K_B5 (K : KM) : Prop :=
 
 /-! ## C. Semantic soundness -/
 
-/-- K-C1: only provisions spawn; every live executor is genesis or provisioned (K3.6). -/
+/-- K-C1: only provisions spawn, each met the provision contract at its commit, and every live
+    executor is genesis or provisioned (K3.6). -/
 def K_C1 (K : KM) : Prop :=
   ∀ k, Reach K k →
     (∀ rec ∈ k.J, (∃ t ∈ rec.w, TStep.isSpawn t) → Kind.isProv rec.r.kind) ∧
+    (∀ i rec, k.J[i]? = some rec → Kind.isProv rec.r.kind →
+      ∃ a d, GenAdm K ⟨replay K (k.J.take i), k.J.take i, rec.gen⟩ rec.r a d ∧
+        AdmKind K ⟨replay K (k.J.take i), k.J.take i, rec.gen⟩ rec.r a d) ∧
     (∀ a d, EnvAt K k.M a d →
       d.cre = .omega ∨ d.cre = .rho ∨
       ∃ i rec rq g b0, k.J[i]? = some rec ∧ rec.r.kind = .prov rq g b0 ∧
@@ -147,11 +164,20 @@ def K_D2 (K : KM) : Prop :=
   ∀ k k', Valid K k → Restore K k k' →
     Valid K k' ∧ k'.J <+: k.J ∧ k'.M = replay K k'.J ∧ k'.gen = k.gen + 1
 
-/-- K-D3: along one run from `k₀`, no two commits allocate the same `(generation, index)`. -/
+/-- K-D3: references resolve correctly. Along one run no two commits allocate the same
+    `(generation, index)`; a channel name is allocated again only after a record removed it; and
+    a live executor's creation reference names the record that spawned it. -/
 def K_D3 (K : KM) : Prop :=
-  ∀ tr, tr.head? = some K.init → Chain K tr →
+  (∀ tr, tr.head? = some K.init → Chain K tr →
     ∀ i j reci recj idxi idxj, i < j → Appends K tr i reci idxi → Appends K tr j recj idxj →
-      (reci.gen, idxi) ≠ (recj.gen, idxj)
+      (reci.gen, idxi) ≠ (recj.gen, idxj)) ∧
+  (∀ k, Reach K k →
+    (∀ (i j : Nat) reci recj τ τ' e, i < j → k.J[i]? = some reci → k.J[j]? = some recj →
+      (τ, e) ∈ reci.γ.chans → (τ', e) ∈ recj.γ.chans →
+      ∃ (l : Nat) (recl : Rec), i < l ∧ l ≤ j ∧ k.J[l]? = some recl ∧ TStep.redc e ∈ recl.w) ∧
+    (∀ a d r, EnvAt K k.M a d → d.cre = .event r →
+      ∃ (i : Nat) (rec : Rec) (c : U) (v : C) (e : E) (σ : Sign), k.J[i]? = some rec ∧ r = ⟨rec.gen, i + 1, .creation⟩ ∧
+        TStep.spawn c a v e σ ∈ rec.w))
 
 /-! ## Checks on the definitions -/
 

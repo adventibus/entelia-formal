@@ -51,6 +51,15 @@ def writesFrom (base : C) : IO E C → List Step
   | [] => []
   | (p, v) :: rest => TStep.write p (base + outSum rest) v :: writesFrom base rest
 
+/-- The payload written to endpoint `p` (the incoming resource of `p̄`) is exactly `v`. -/
+def Payload (M : RawState4 U E C) (p : Ref E) (v : C) : Prop :=
+  ∃ hp : p.chan ∈ M.1.L, M.1.h ⟨p, hp⟩ = v
+
+/-- Registry entry after termination of `c`: entries naming `c` are removed, others kept. -/
+def dropCre : Option (CreRef × EventRef) → CreRef → Option (CreRef × EventRef)
+  | some (c', reg), c => if c' = c then none else some (c', reg)
+  | none, _ => none
+
 /-! ## Placeholder instantiation (K1.5) -/
 
 def ReqOp.mapC (f : C → C) : ReqOp Sid Name C → ReqOp Sid Name C
@@ -82,6 +91,7 @@ def Kind.writesRegistry : Kind E Sid Auth Name C → Prop
     the specification relation holds, and Root's registry changes only by its own kinds. -/
 def GenAdm (K : KM) (k : KSt) (r : Res) (a : U) (d : Env) : Prop :=
   EnvAt K k.M a d ∧ d.cre = r.cre ∧
+  (r.V.map Prod.fst).Nodup ∧
   (∀ x ∈ r.V, Owns k.M a x.1 ∧ Present k.M x.1 x.2) ∧
   (∀ x ∈ r.W, Owns k.M a x.1) ∧
   (K.spec d.s).step d.b r.V r.b' r.W r.kind ∧
@@ -92,6 +102,17 @@ def GenAdm (K : KM) (k : KSt) (r : Res) (a : U) (d : Env) : Prop :=
 def RegUpdate (K : KM) (b b' : C) (n : Name) (x : Option (CreRef × EventRef)) : Prop :=
   K.registry b' n = x ∧ ∀ n', n' ≠ n → K.registry b' n' = K.registry b n'
 
+/-- K5.4: Root at `ρc` (envelope `dρ`) absorbs the payloads `v₁, v₂` of the control link `e`
+    of `c` into `bρ`, and its registry loses exactly the entries naming `c`. -/
+def Absorbs (K : KM) (c : CreRef) (dρ : Env) (e : E) (v₁ v₂ bρ : C) : Prop :=
+  (K.spec dρ.s).step dρ.b [(⟨e, .neg⟩, v₁), (⟨e, .pos⟩, v₂)] bρ [] (.absorb c) ∧
+  (K.spec dρ.s).B bρ ∧
+  ∀ n, K.registry bρ n = dropCre (K.registry dρ.b n) c
+
+/-- The reader of `q` accepts an endpoint move (K5.2). -/
+def AcceptsMove (K : KM) (k : KSt) (q : Ref E) : Prop :=
+  ∃ b db, ReaderOf k.M q b ∧ EnvAt K k.M b db ∧ K.accepts db.s .move
+
 /-! ## Kind-specific admissibility (§3–§5, K5.0) -/
 
 /-- `Adm_Op` beyond `GenAdm`. -/
@@ -100,15 +121,18 @@ def AdmKind (K : KM) (k : KSt) (r : Res) (a : U) (d : Env) : Prop :=
   | .ord req =>
       Authorized K k.J r.cre .operate ∧
       ∀ decl, req = some decl → ∀ p, decl.via = some p → Owns k.M a p
-  | .move cmds =>
+  | .move cmd =>
       Authorized K k.J r.cre .move ∧
-      (∀ c ∈ cmds, match c with
-        | .dup q _ => ¬ Protected K k q.chan
-        | .xfer p q => ¬ Protected K k p.chan ∧ Owns k.M a p ∧ Owns k.M a q) ∧
-      (cmds.filter (fun c => match c with | .dup _ _ => true | _ => false)).length ≤ 1
+      match cmd with
+      | .dup q _ => ¬ Protected K k q.chan ∧ Owns k.M a q ∧ AcceptsMove K k q
+      | .xfer p q => ¬ Protected K k p.chan ∧ Owns k.M a p ∧ Owns k.M a q ∧ AcceptsMove K k q
   | .close e =>
       Authorized K k.J r.cre .operate ∧ ¬ Protected K k e ∧
-      Owns k.M a ⟨e, .pos⟩ ∧ Owns k.M a ⟨e, .neg⟩
+      Owns k.M a ⟨e, .pos⟩ ∧ Owns k.M a ⟨e, .neg⟩ ∧
+      -- Ready: the selection drains both directions exactly; nothing is written to `e`
+      (∃ v₁ v₂, r.V = [(⟨e, .neg⟩, v₁), (⟨e, .pos⟩, v₂)] ∧
+        Payload k.M ⟨e, .pos⟩ v₁ ∧ Payload k.M ⟨e, .neg⟩ v₂) ∧
+      ∀ x ∈ r.W, x.1.chan ≠ e
   | .issue subj _ =>
       (K.spec d.s).roles .issuer ∧ Trusted K k.J r.cre ∧
       match subj with
@@ -132,10 +156,14 @@ def AdmKind (K : KM) (k : KSt) (r : Res) (a : U) (d : Env) : Prop :=
           K.registry d.b n = none ∧
           RegUpdate K d.b r.b' n (some (.event (k.nextRef .creation), k.nextRef .registration))) ∧
         (nm = none → r.cre = .rho → ∀ n, K.registry r.b' n = K.registry d.b n) ∧
+        -- the control link can reach Root
+        (∃ ρc, Live K k.M .rho ρc ∧ (a = ρc ∨ ∃ v, Owns k.M a v ∧ ReaderOf k.M v ρc)) ∧
         ∃ areq, Live K k.M info.requester areq ∧
           (areq ≠ a → ∃ u, Owns k.M a u ∧ ReaderOf k.M u areq)
   | .rej rq _ =>
-      ¬ HasOutcome k.J rq ∧ ∃ info, RequestInfo k.J rq info ∧ info.target = r.cre
+      ¬ HasOutcome k.J rq ∧ ∃ info, RequestInfo k.J rq info ∧ info.target = r.cre ∧
+        (info.requester ≠ r.cre →
+          ∃ areq u, Live K k.M info.requester areq ∧ Owns k.M a u ∧ ReaderOf k.M u areq)
   | .publish rq =>
       r.cre = .rho ∧ (K.spec d.s).roles .root ∧ ¬ HasOutcome k.J rq ∧
       ∃ info n cre, RequestInfo k.J rq info ∧ info.target = .rho ∧ info.op = .publish n cre ∧
@@ -160,7 +188,12 @@ def AdmKind (K : KM) (k : KSt) (r : Res) (a : U) (d : Env) : Prop :=
         Authorized K k.J info.requester (.bind n reg) ∧ K.accepts db.s (.bind n reg)
   | .term =>
       r.cre ≠ .rho ∧ r.cre ≠ .omega ∧ Authorized K k.J r.cre .operate ∧
-      ∃ e σ, CtlChan k r.cre e ∧ ∀ p, p ∈ k.M.1.ownedRefs a ↔ p = ⟨e, σ⟩
+      -- no inputs or outputs of its own: the drained data are the current payloads
+      r.V = [] ∧ r.W = [] ∧
+      ∃ e σ ρc dρ v₁ v₂ bρ, CtlChan k r.cre e ∧ (∀ p, p ∈ k.M.1.ownedRefs a ↔ p = ⟨e, σ⟩) ∧
+        EnvAt K k.M ρc dρ ∧ dρ.cre = .rho ∧ Owns k.M ρc ⟨e, σ.flip⟩ ∧
+        Payload k.M ⟨e, .pos⟩ v₁ ∧ Payload k.M ⟨e, .neg⟩ v₂ ∧
+        Absorbs K r.cre dρ e v₁ v₂ bρ
   | .absorb _ => False
 
 /-! ## Realization (K1.6, K3.3, K4.5, K5.1–K5.4) -/
@@ -175,19 +208,26 @@ def Plain (K : KM) (r : Res) (a : U) (d : Env) (W' : IO E C) (w : List Step) : P
 def Realize (K : KM) (k : KSt) (r : Res) (a : U) (d : Env) (w : List Step) : Prop :=
   let d' : Env := { d with b := r.b' }
   match r.kind with
-  | .ord _ | .issue _ _ | .revoke _ | .publish _ | .unpublish _ | .endorse _ =>
+  | .ord req =>
+      -- K2.4: a request sent through `via` is written there as a protocol output
+      ∃ W', Plain K r a d W' w ∧
+        match req with
+        | some ⟨some p, op⟩ => W' = r.W ++ [(p, K.msgRequest (k.nextRef .request) op)]
+        | _ => W' = r.W
+  | .issue _ _ | .revoke _ | .publish _ | .unpublish _ | .endorse _ =>
       Plain K r a d r.W w
   | .rej rq reason =>
       ∃ info W', RequestInfo k.J rq info ∧ Plain K r a d W' w ∧
         ((info.requester = r.cre ∧ W' = r.W) ∨
          (∃ areq u, info.requester ≠ r.cre ∧ Live K k.M info.requester areq ∧
             Owns k.M a u ∧ ReaderOf k.M u areq ∧ W' = r.W ++ [(u, K.msgReject rq reason)]))
-  | .move cmds =>
-      ∃ reads moves, ReadsFor r.V reads ∧
-        ListRel (fun c t => match c with
-          | .dup q σ => ∃ b f, t = TStep.dup a b q f σ
-          | .xfer p q => ∃ b, t = TStep.xfer p q b) cmds moves ∧
-        w = reads ++ [.comp a (K.enc d' + outSum r.W)] ++ moves ++ writesFrom (K.enc d') r.W
+  | .move cmd =>
+      -- writes before the move, so the source's ownership justifies them
+      ∃ reads t, ReadsFor r.V reads ∧
+        (match cmd with
+          | .dup q σ => ∃ b f, ReaderOf k.M q b ∧ t = TStep.dup a b q f σ
+          | .xfer p q => ∃ b, ReaderOf k.M q b ∧ t = TStep.xfer p q b) ∧
+        w = reads ++ [.comp a (K.enc d' + outSum r.W)] ++ writesFrom (K.enc d') r.W ++ [t]
   | .close e =>
       ∃ v₁ v₂, r.V = [(⟨e, .neg⟩, v₁), (⟨e, .pos⟩, v₂)] ∧
         w = [.read ⟨e, .pos⟩ 0 v₁, .read ⟨e, .neg⟩ 0 v₂,
@@ -226,16 +266,12 @@ def Realize (K : KM) (k : KSt) (r : Res) (a : U) (d : Env) (w : List Step) : Pro
         w = reads ++ [.comp a (K.enc d' + outSum W'),
                       .dup a bb ⟨eb, σb⟩ f σ, .xfer ⟨f, σ⟩ ⟨ea, σa⟩ areq] ++ writesFrom (K.enc d') W'
   | .term =>
-      ∃ reads ρc dρ bρ e σ v₁ v₂,
-        ReadsFor r.V reads ∧
+      -- K5.4: hand the last endpoint to Root, Root drains and absorbs, both reductions
+      ∃ ρc dρ bρ e σ v₁ v₂,
         EnvAt K k.M ρc dρ ∧ dρ.cre = .rho ∧ CtlChan k r.cre e ∧ Owns k.M a ⟨e, σ⟩ ∧
-        -- K5.4 participant premise: Root absorbs the drained data and drops every name of `c`
-        (K.spec dρ.s).step dρ.b [(⟨e, .neg⟩, v₁), (⟨e, .pos⟩, v₂)] bρ [] (.absorb r.cre) ∧
-        (K.spec dρ.s).B bρ ∧
-        (∀ n x, K.registry bρ n ≠ some (r.cre, x)) ∧
-        (∀ n, (∀ x, K.registry dρ.b n ≠ some (r.cre, x)) → K.registry bρ n = K.registry dρ.b n) ∧
-        w = reads ++ [.comp a (K.enc d' + outSum r.W)] ++ writesFrom (K.enc d') r.W ++
-            [.xfer ⟨e, σ⟩ ⟨e, σ⟩ ρc, .read ⟨e, .pos⟩ 0 v₁, .read ⟨e, .neg⟩ 0 v₂,
+        Payload k.M ⟨e, .pos⟩ v₁ ∧ Payload k.M ⟨e, .neg⟩ v₂ ∧
+        Absorbs K r.cre dρ e v₁ v₂ bρ ∧
+        w = [.xfer ⟨e, σ⟩ ⟨e, σ⟩ ρc, .read ⟨e, .pos⟩ 0 v₁, .read ⟨e, .neg⟩ 0 v₂,
              .comp ρc (K.enc { dρ with b := bρ }), .redc e, .rede a]
   | .absorb _ => False
 
@@ -252,22 +288,21 @@ def allocChans (κ : Kind E Sid Auth Name C) (w : List Step) : List (Tag × E) :
 /-- `γ` is the semantic data of this commit. -/
 def RecOK (K : KM) (k : KSt) (r : Res) (d : Env) (w : List Step) (γ : Gamma E Sid Name C) : Prop :=
   γ.chans = allocChans r.kind w ∧
-  r.cre ∈ γ.participants ∧
   (match r.kind with
     | .ord (some decl) =>
         ∃ target, γ.req = some ⟨r.cre, target, decl.op⟩ ∧
           ((decl.via = none ∧ target = r.cre) ∨
            (∃ p b, decl.via = some p ∧ ReaderOf k.M p b ∧ Live K k.M target b))
     | _ => γ.req = none) ∧
+  -- exact participants, determined by the kind (K6.5)
   (match r.kind with
-    | .prov rq _ _ => (.event (k.nextRef .creation)) ∈ γ.participants ∧
-        ∀ info, RequestInfo k.J rq info → info.requester ∈ γ.participants
-    | .bind rq => ∀ info n reg creb, RequestInfo k.J rq info → info.op = .bind n reg →
-        K.registry d.b n = some (creb, reg) →
-        info.requester ∈ γ.participants ∧ creb ∈ γ.participants
-    | .term => CreRef.rho ∈ γ.participants
-    | .issue (.holder cre) _ => cre ∈ γ.participants
-    | _ => True)
+    | .prov rq _ _ => ∃ info, RequestInfo k.J rq info ∧
+        γ.participants = [r.cre, info.requester, .event (k.nextRef .creation)]
+    | .bind rq => ∃ info n reg creb, RequestInfo k.J rq info ∧ info.op = .bind n reg ∧
+        K.registry d.b n = some (creb, reg) ∧ γ.participants = [r.cre, info.requester, creb]
+    | .term => γ.participants = [r.cre, .rho]
+    | .issue (.holder cre) _ => γ.participants = [r.cre, cre]
+    | _ => γ.participants = [r.cre])
 
 /-! ## Commit (K1.6) -/
 
