@@ -519,6 +519,8 @@ $\operatorname{handle}$ and $\operatorname{act}$ are functions. The Engine's onl
 | $\mathsf{resend}(x)$ | Read $f(x)$ and $\mathsf{ast}(x)$; if active, send $\mathsf{Execute}(x,c)$ again |
 | $\mathsf{timeout}(x)$ | Read $f(x)$ and $\mathsf{ast}(x)$; if active, fail it |
 | $\mathsf{deliver}(\kappa)$ | Read $\mathsf{assoc}(\kappa)$, then the outbox plan; send $\mathsf{Deliver}$ for each entry |
+| $\mathsf{close}(\kappa)$ | Read $\mathsf{assoc}(\kappa)$; close it (tombstone) and send $\mathsf{Close}(\kappa)$ to its User |
+| $\mathsf{recover}(t)$ | For a request whose response may be lost: drop its pending entry. For a commit, probe: read $\mathsf{ver}(v')$ and the origin's keys, and continue as for a commit that did not apply now |
 | $\mathsf{collect}$ an object, a version or an attempt | E5.3 |
 
 **Handling messages and responses.** Each purpose continues as follows.
@@ -667,7 +669,7 @@ $\omega$ is an ordinary Kernel executor whose computations are bounded and run i
 - **Output.** A commit of $\omega$ selects at most $B$ rows from associated endpoints and appends them to an outbox in $b_\omega$, with sequence numbers per connection.
 - **Delivery.** $\mathsf{Deliver}$ sends one outbox entry and changes nothing. On $\mathsf{Ack}$, a commit removes that entry.
 
-Delivery is at least once and survives Engine crashes, because the outbox is committed data; the User deduplicates by $\mathit{seq}$. All external I/O through Entelia is a sequence of $\omega$ commits, so it follows the Kernel's rules for data, authority and history. A User receives no Kernel data except what is delivered from its associated endpoint.
+Delivery is at least once and survives Engine crashes, because the outbox is committed data; the User deduplicates by $\mathit{seq}$. The boundary contracts (`BoundaryContracts`) are stated against the boundary's outbox view $\mathit{outbox}(k,p)$ and its record $\mathit{seen}(k,p,\mathit{seq})$ of inputs taken: the outbox plan answers only entries of the connection's endpoint (`OutSound`), and an input commit records its $\mathit{seq}$ and changes no payload once recorded (`InputOnce`). Every $\mathsf{Deliver}$ to a User then carries an entry of one of its own connections (`E_UserOut`). All external I/O through Entelia is a sequence of $\omega$ commits, so it follows the Kernel's rules for data, authority and history. A User receives no Kernel data except what is delivered from its associated endpoint.
 
 ### E6.3 (Reaching managed executors)
 
@@ -685,7 +687,7 @@ $\omega$ then holds a direct channel to $b$. Core defines the connector specific
 
 - **Engine crash.** Volatile state is lost; every attempt, association and committed datum is in the Store. The Engine restarts at a new incarnation, possibly on other hardware, with an empty local state. Live Workers' later results are validated as usual. Other attempts are failed by timeouts, and their jobs are dispatched again. Requests the crashed incarnation already sent may still be applied, and their conditions make that safe (E1.7, E4.5).
 - **Worker crash.** The computation is lost. The attempt stays $\mathsf{active}$ until the Engine fails it. The job is then dispatched again, on any compatible Worker, under its retry class (E3.3). Re-execution starts from the last committed data, and intermediate computation state is neither recovered nor needed.
-- **Uncertain transaction.** If a response is lost, the Engine reads $f(x)$ or the head to learn the outcome. A repeated commit cannot apply twice, because of $\varphi$.
+- **Uncertain transaction.** If a response is lost, the $\mathsf{recover}$ choice probes the commit: $\mathsf{ver}(v')$ present means it applied; otherwise the Engine revalidates while the origin may still commit, or reports the outcome. A repeated commit cannot apply twice, because of $\varphi$. Other requests are re-derived: an attempt created without $\mathsf{Execute}$ is resent, a lost fail is retried by a timeout, a lost staging by a new $\mathsf{Put}$.
 - **Partition.** A Worker cut off from the Engine cannot affect the Store. Its messages, if delivered later, are judged by the attempt's state.
 
 Every fault leaves $s$ unchanged (E1.7).
@@ -779,17 +781,13 @@ Stated in `Obligations.lean` for configuration $C$, Workers $W$, Users $U$ and K
 | E-T10 | Recovery safety: at most one version per attempt; along the head's chain, no job commits twice (E3.3). | Stated, under `Contracts` and `Admitted` |
 | E-T11 | Input preservation: a commit leaves the payload of every endpoint its witness does not mention. | Stated, under `Contracts` and `Admitted` |
 | E-T12 | Conditional recovery: under the hypotheses of E7.5 (`RecoveryHyp`), an executor that stays live eventually has a new record in the journal. | Stated, under `Contracts`, `CtxComplete`, `Accepts` |
-| User isolation | Every validation for a connection carries an association of the sending User (E6.1). | Stated |
+| User isolation | Every validation for a connection carries an association of the sending User (E6.1); every $\mathsf{Deliver}$ to a User carries an outbox entry of its own connection (`E_UserOut`, under `BoundaryContracts`). | Stated |
 | Trusted mode | Contract-keeping, conforming Workers make every result in flight admitted (`E_Trusted`); in the checked modes it holds trivially. | Checked modes proved (`admitted_checked`); trusted stated |
 | Main | `E_Main`: under `Contracts` and `Admitted`, $\operatorname{WorkerContracts}(W)\Rightarrow\operatorname{SafeRuntime}$: only the Engine changes the Store, every reachable Store is valid, every step projects to at most one Kernel step, and no job commits twice. | Stated |
 
-Also proved: the genesis Store decodes to $k_0$ (`decode_genesis`); a Store invariant preserved by Engine transactions holds forever (`store_invariant`); a contract-keeping Worker exists (`simpleWorker_contract`); the Indexer contracts are satisfiable (`trivial_contracts`).
+Also proved: the genesis Store decodes to $k_0$ (`decode_genesis`); a Store invariant preserved by Engine transactions holds forever (`store_invariant`); a contract-keeping Worker exists (`simpleWorker_contract`); the Indexer contracts are satisfiable (`trivial_contracts`, `trivial_outSound`).
 
-**Not yet modelled or contracted.**
-- Recovering an uncertain transaction: a lost response leaves its pending entry, and the Worker or User learns the outcome only by sending again (a later $\mathsf{Fail}$ or $\mathsf{Result}$ starts a fail read).
-- An Engine-initiated $\mathsf{Close}$.
-- Contracts on the outbox plan (entries come from the connection's endpoint) and on deduplication of $\omega$ input per $(\kappa,\mathit{seq})$, which E6.2 places in $b_\omega$.
-- A duplicated staging transaction for a User's input may re-stage an object after it was collected; it is collected again once the connection closes (space, not safety).
+**What remains is proof, not definition.** Every protocol step, fault and contract of this document has a Lean definition. The stated obligations (E-T3 … E-T7, E-T10 … E-T12, User isolation, `E_Main`) are proved by induction over `Step` with the contracts as hypotheses; realizability and recovery, and the witness runs of E8.3, additionally need a concrete Indexer that keeps the completeness contracts. A duplicated staging transaction for a User's input may re-stage an object after it was collected; it is collected again once the connection closes (space, not safety).
 
 ### E8.3 (Witnesses)
 

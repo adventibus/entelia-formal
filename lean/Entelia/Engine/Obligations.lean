@@ -21,6 +21,8 @@
   - `RestoreSound`: a restore target whose transaction applies yields a Kernel restore;
   - `CacheFrame`: the cache invariant survives each auxiliary transaction kind of the Engine;
     `GenesisValid`: the genesis Store is valid;
+  - `OutSound`, `InputOnce` (`BoundaryContracts`): the outbox plan answers only the
+    connection's outbox entries, and an input is applied once per sequence number;
   - `ConfBounded`: read plans take a bounded number of bounded reads; plans and drafts are
     bounded;
   - `ValComplete`, `CtxComplete`, `Accepts`: what realizability and recovery need.
@@ -134,6 +136,10 @@ def BoundedP (B : Nat) (r : PRes Sid Auth) : Prop :=
   ∃ n, ((r.V ++ r.W).map fun pv => pv.2.inlineRows).foldr
         (fun a acc => match a, acc with | some x, some y => some (x + y) | _, _ => none)
         (r.b'.inlineRows) = some n ∧ n ≤ B
+
+/-- The physical proposal `r̂` represents the logical proposal `rp` in Store `s`. -/
+def Represents (s : St) (r : PRes Sid Auth) (rp : Result Id Sid Auth Nat (Bag Sid Auth)) : Prop :=
+  r.mapH (resolve s) = rp
 
 /-! ## Indexer contracts -/
 
@@ -256,6 +262,27 @@ def ConfBounded (C : Cf) (Q L : Nat) : Prop :=
     D.objs.length ≤ L ∧ D.ctx.eps.length ≤ L ∧ D.ctx.win.length ≤ L) ∧
   (∀ A rs, ((C.outQ A).answer rs).length ≤ L)
 
+/-- The outbox plan answers only entries of the connection's endpoint's outbox in the decoded
+    state (E6.2), for the boundary's outbox view `outbox k p`. -/
+def OutSound (K : KM) (C : Cf) (cacheOK : St → Prop)
+    (outbox : KSt → Ref Id → List (Nat × Blob)) : Prop :=
+  ∀ (s : St) (A : AssocRec UId) rs, SValid K cacheOK s → AgreeImm s rs → (C.outQ A).next rs = none →
+    ∃ k, decode K s = some k ∧ ∀ e ∈ (C.outQ A).answer rs, e ∈ outbox k A.p
+
+/-- Input is applied once per sequence number (E6.2), for the boundary's record `seen k p seq`
+    of inputs taken on endpoint `p`: a commit of the input proposal records it, and once it is
+    recorded such a commit changes no payload. -/
+def InputOnce (K : KM) (C : Cf) (seen : KSt → Ref Id → Nat → Prop) : Prop :=
+  ∀ (s : St) (A : AssocRec UId) seq o (k k' : KSt) rp, Represents s (C.omegaIn A seq o) rp →
+    CommitOf K k rp k' →
+    seen k' A.p seq ∧ (seen k A.p seq → ∀ (q : Ref Id) v, Payload k.M q v ↔ Payload k'.M q v)
+
+/-- The boundary contracts (E6.2). -/
+structure BoundaryContracts (K : KM) (C : Cf) (cacheOK : St → Prop)
+    (outbox : KSt → Ref Id → List (Nat × Blob)) (seen : KSt → Ref Id → Nat → Prop) : Prop where
+  out : OutSound K C cacheOK outbox
+  once : InputOnce K C seen
+
 /-- The Indexer contracts needed for safety, in a mode admitting `adm`. -/
 structure Contracts (K : KM) (C : Cf) (cacheOK : St → Prop)
     (adm : Ctx Sid Auth → PRes Sid Auth → Ev → Prop) : Prop where
@@ -270,10 +297,6 @@ structure Contracts (K : KM) (C : Cf) (cacheOK : St → Prop)
   genesis : GenesisValid K C cacheOK
 
 end Contracts
-
-/-- The physical proposal `r̂` represents the logical proposal `rp` in Store `s`. -/
-def Represents (s : St) (r : PRes Sid Auth) (rp : Result Id Sid Auth Nat (Bag Sid Auth)) : Prop :=
-  r.mapH (resolve s) = rp
 
 /-! ## Completeness contracts -/
 
@@ -505,6 +528,17 @@ def E_UserIso (C : Cf) (W : WId → RM) (U : UId → RM) : Prop :=
     ∀ e ∈ x.pend, ∀ l κ A seq inp r ev v' rs,
       e.2 = .val (.user l κ A seq inp) r ev v' rs ∨ (∃ P, e.2 = .commit (.user l κ A seq inp) r ev v' P) →
       A.user = l
+
+/-- User output isolation (E6.1, E6.2): every `Deliver` to User `l` on connection `κ` carries
+    an outbox entry of the endpoint of `κ`, an association of `l`, in a Store state of the run. -/
+def E_UserOut (KP : KParams Sid Auth) (C : Cf) (W : WId → RM) (U : UId → RM) (cacheOK : St → Prop)
+    (adm : Ctx Sid Auth → PRes Sid Auth → Ev → Prop)
+    (outbox : KSt → Ref Id → List (Nat × Blob)) (seen : KSt → Ref Id → Nat → Prop) : Prop :=
+  Contracts K C cacheOK adm → BoundaryContracts K C cacheOK outbox seen → Admitted C W U adm →
+  ∀ (tr : List SS) d, Trace R tr → tr.head? = some d →
+    ∀ l κ seq b, ⟨.mach .engine, .mach (.user l), .msg (.deliver κ seq b)⟩ ∈ d.n →
+      ∃ d₀ ∈ tr, ∃ A k, assocOf (d₀.s (.assoc κ)) = some A ∧ A.user = l ∧
+        decode K d₀.s = some k ∧ (seq, b) ∈ outbox k A.p
 
 /-- E4.6, trusted mode: Workers that keep their contracts and conform make every result in
     flight admitted by the conformance relation. -/

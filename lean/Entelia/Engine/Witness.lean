@@ -133,4 +133,11 @@ theorem trivial_contracts (KP : KParams S A) :
   frame := by intro _ _ _ _ _; trivial
   genesis := genesis_valid KP
 
+/-- The trivial configuration's outbox plan keeps `OutSound` for any outbox view. -/
+theorem trivial_outSound (KP : KParams S A) (outbox : KState Id Id (Bag S A) S A Nat → Ref Id → List (Nat × Blob)) :
+    OutSound (WId := Nat) KP.model trivialConf (fun _ => True) outbox := by
+  intro s _ _ hs _ _
+  obtain ⟨k, hk⟩ := hs.1
+  exact ⟨k, hk, by simp [trivialConf]⟩
+
 end Entelia.Engine.Witness

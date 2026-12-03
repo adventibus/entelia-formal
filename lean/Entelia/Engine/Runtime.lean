@@ -103,6 +103,7 @@ inductive Purpose where
   | val (o : Origin WId UId) (r : PRes Sid Auth) (ev : Ev) (v' : Id)
       (reads : List (Store Sid Auth WId UId))
   | commit (o : Origin WId UId) (r : PRes Sid Auth) (ev : Ev) (v' : Id) (P : Plan Sid Auth)
+  | probe (o : Origin WId UId) (r : PRes Sid Auth) (ev : Ev) (v' : Id) (P : Plan Sid Auth)
   | failRd (x : Id) (k : Option WId)
   | failTx (x : Id) (k : WId)
   | uopen (κ : Id) (l : UId)
@@ -113,6 +114,8 @@ inductive Purpose where
   | outA (κ : Id)
   | out (κ : Id) (A : AssocRec UId) (reads : List (Store Sid Auth WId UId))
   | close
+  | eclose (κ : Id)
+  | ecloseTx (κ : Id) (l : UId)
   | colObj1 (o : Id)
   | colObj2 (o : Id) (m : Mark)
   | colVer1 (v : Id)
@@ -129,10 +132,13 @@ structure EState where
   inbox : List (Addr (Mid WId UId) × RContent Sid Auth WId UId)
   out : List (Addr (Mid WId UId) × RContent Sid Auth WId UId)
 
-/-- The Engine's scheduling choices (E4.5): dispatch, resend, timeout, delivery, collection. -/
+/-- The Engine's scheduling choices (E4.5): dispatch, resend, timeout, delivery, closing a
+    connection, recovering a request whose response may be lost, collection. -/
 inductive Choice where
   | dispatch (a : CreRef) (k : WId)
   | resend (x : Id)
+  | close (κ : Id)
+  | recover (t : Nat)
   | timeout (x : Id)
   | deliver (κ : Id)
   | colObj (o : Id)
@@ -367,6 +373,22 @@ def outcomeOf : Status → Outcome
   | .failed => .failed
   | .released => .unknown
 
+/-- After a commit request: `applied` and the values read at application (or by a probe).
+    Applied now, or by an earlier copy (`ver v'` present): committed. Otherwise revalidate only
+    while the origin may still commit; else start a fail read, which reports the outcome. -/
+def afterCommit (x : EState Sid Auth WId UId) (applied : Bool) (ρ : Store Sid Auth WId UId)
+    (o : Origin WId UId) (r : PRes Sid Auth) (ev : Ev) (v' : Id) (P : Plan Sid Auth) :
+    EState Sid Auth WId UId :=
+  if applied ∨ (verOf (ρ (.ver v'))).isSome then
+    match o with
+    | .worker xid k => x.say (.worker k) (.outcome xid .committed)
+    | .user l κ _ seq input => if input then x.say (.user l) (.accepted κ seq) else x
+  else if originOK ρ o P.job then startVal C x o r ev
+  else
+    match o with
+    | .worker xid k => x.req (.failRd xid (some k)) (readTx [.att xid, .ast xid])
+    | .user .. => x
+
 /-- Handle a Store response for purpose `π`. -/
 def onResp (x : EState Sid Auth WId UId) (π : Purpose Sid Auth WId UId) (res : Resp Key (Val Sid Auth WId UId)) :
     EState Sid Auth WId UId :=
@@ -389,18 +411,8 @@ def onResp (x : EState Sid Auth WId UId) (π : Purpose Sid Auth WId UId) (res : 
     | _, _, _ => x
   | .stage xid l o k => if applied then x.say (.worker k) (.staged xid l o) else x
   | .val o r ev v' rs => loop x (C.valQ o r ev v') (rs ++ [ρ]) (.val o r ev v') (finVal o r ev v')
-  | .commit o r ev v' P =>
-    -- Applied now, or by an earlier copy of the same request (`ver v'` present): committed.
-    -- Otherwise revalidate only while the origin may still commit; else report.
-    if applied ∨ (verOf (ρ (.ver v'))).isSome then
-      match o with
-      | .worker xid k => x.say (.worker k) (.outcome xid .committed)
-      | .user l κ _ seq input => if input then x.say (.user l) (.accepted κ seq) else x
-    else if originOK ρ o P.job then startVal C x o r ev
-    else
-      match o with
-      | .worker xid k => x.req (.failRd xid (some k)) (readTx [.att xid, .ast xid])
-      | .user .. => x
+  | .commit o r ev v' P => afterCommit C x applied ρ o r ev v' P
+  | .probe o r ev v' P => afterCommit C x false ρ o r ev v' P
   | .failRd xid k? =>
     match attOf (ρ (.att xid)), statusOf (ρ (.ast xid)) with
     | some A, some st =>
@@ -450,6 +462,11 @@ def onResp (x : EState Sid Auth WId UId) (π : Purpose Sid Auth WId UId) (res : 
     | none => x
   | .out κ A rs => loop x (C.outQ A) (rs ++ [ρ]) (.out κ A) (finOut κ A)
   | .close => x
+  | .eclose κ =>
+    match assocOf (ρ (.assoc κ)) with
+    | some A => x.req (.ecloseTx κ A.user) (txClose κ A.user)
+    | none => x
+  | .ecloseTx κ l => if applied then x.say (.user l) (.uclose κ) else x
   | .colObj1 o =>
     if cnt (ρ (.rc o)) = 0 ∧ (blobOf (ρ (.obj o))).isSome then
       match markOf (ρ (.stage o)) with
@@ -515,6 +532,18 @@ def handle (x : EState Sid Auth WId UId) :
 def act (x : EState Sid Auth WId UId) : Choice WId → EState Sid Auth WId UId
   | .dispatch a k => loop x (C.ctxQ a) [] (.ctx a k) (finCtx k)
   | .resend xid => x.req (.resend xid) (readTx [.att xid, .ast xid])
+  | .close κ => x.req (.eclose κ) (readTx [.assoc κ])
+  | .recover t =>
+    -- A request whose response may be lost: drop its pending entry (a late response is then
+    -- discarded). A commit is probed: its version and origin are read, and the outcome is
+    -- handled as for a commit that did not apply now.
+    match x.pend.find? (fun e => decide (e.1 = t)) with
+    | some (_, π) =>
+      let x1 := { x with pend := x.pend.filter fun e => decide (e.1 ≠ t) }
+      match π with
+      | .commit o r ev v' P => x1.req (.probe o r ev v' P) (readTx (.ver v' :: originKeys o))
+      | _ => x1
+    | none => x
   | .timeout xid => x.req (.failRd xid none) (readTx [.att xid, .ast xid])
   | .deliver κ => x.req (.outA κ) (readTx [.assoc κ])
   | .colObj o => x.req (.colObj1 o) (readTx [.rc o, .stage o, .obj o])
