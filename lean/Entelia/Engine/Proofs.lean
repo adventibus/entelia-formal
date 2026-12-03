@@ -113,8 +113,8 @@ macro "inv_close" : tactic => `(tactic| first
   | exact h.loop _ _ (fun _ => by exact trivial) (fun x es hx => hx.foldl_say _ _ _))
 
 /-- Every Store response keeps the invariant, for a well-formed purpose. -/
-theorem UserInv.onResp (C : Conf Sid Auth WId UId) {x : EState Sid Auth WId UId} (h : UserInv x)
-    {π : Purpose Sid Auth WId UId} (hπ : π.ok) (res) : UserInv (onResp C x π res) := by
+theorem UserInv.respond (C : Conf Sid Auth WId UId) {x : EState Sid Auth WId UId} (h : UserInv x)
+    {π : Purpose Sid Auth WId UId} (hπ : π.ok) (ρ applied) : UserInv (respond C x π ρ applied) := by
   cases π with
   | ctx a k rs =>
     refine h.loop _ _ (fun _ => by exact trivial) ?_
@@ -137,9 +137,13 @@ theorem UserInv.onResp (C : Conf Sid Auth WId UId) {x : EState Sid Auth WId UId}
     · exact hx
   | out κ A rs => exact h.loop _ _ (fun _ => by exact trivial) (fun x es hx => hx.foldl_say _ _ _)
   | _ =>
-    simp only [Entelia.Engine.onResp, EState.fresh]
+    simp only [Entelia.Engine.respond, EState.fresh]
     repeat' split
     all_goals inv_close
+
+theorem UserInv.onResp (C : Conf Sid Auth WId UId) {x : EState Sid Auth WId UId} (h : UserInv x)
+    {π : Purpose Sid Auth WId UId} (hπ : π.ok) (res) : UserInv (onResp C x π res) := by
+  unfold Entelia.Engine.onResp; split <;> exact h.respond C hπ _ _
 
 theorem UserInv.takePend {x x1 : EState Sid Auth WId UId} (h : UserInv x) {t π}
     (ht : takePend x t = some (π, x1)) : π.ok ∧ UserInv x1 := by

@@ -21,3 +21,4 @@ import Entelia.Engine.Worker
 import Entelia.Engine.Obligations
 import Entelia.Engine.Witness
 import Entelia.Engine.Proofs
+import Entelia.Engine.Bounds

@@ -389,11 +389,9 @@ def afterCommit (x : EState Sid Auth WId UId) (applied : Bool) (ρ : Store Sid A
     | .worker xid k => x.req (.failRd xid (some k)) (readTx [.att xid, .ast xid])
     | .user .. => x
 
-/-- Handle a Store response for purpose `π`. -/
-def onResp (x : EState Sid Auth WId UId) (π : Purpose Sid Auth WId UId) (res : Resp Key (Val Sid Auth WId UId)) :
-    EState Sid Auth WId UId :=
-  let ρ : Store Sid Auth WId UId := match res with | .ok r _ => r | .denied => fun _ => none
-  let applied : Bool := match res with | .ok _ b => b | .denied => false
+/-- Continue purpose `π` with the values read `ρ` and whether the writes were `applied`. -/
+def respond (x : EState Sid Auth WId UId) (π : Purpose Sid Auth WId UId) (ρ : Store Sid Auth WId UId)
+    (applied : Bool) : EState Sid Auth WId UId :=
   match π with
   | .ctx a k rs => loop x (C.ctxQ a) (rs ++ [ρ]) (.ctx a k) (finCtx k)
   | .pin xid A =>
@@ -492,6 +490,13 @@ def onResp (x : EState Sid Auth WId UId) (π : Purpose Sid Auth WId UId) (res : 
     | _, _ => x
   | .colAtt2 xid A st => x.req .colTx (txColAtt xid st (A.objs.map fun o => (o, cnt (ρ (.rc o)))))
   | .colTx => x
+
+/-- Handle a Store response for purpose `π`; a denial reads nothing and applies nothing. -/
+def onResp (x : EState Sid Auth WId UId) (π : Purpose Sid Auth WId UId)
+    (res : Resp Key (Val Sid Auth WId UId)) : EState Sid Auth WId UId :=
+  match res with
+  | .ok ρ applied => respond C x π ρ applied
+  | .denied => respond C x π (fun _ => none) false
 
 /-- Find and remove the pending purpose of tag `t`. -/
 def takePend (x : EState Sid Auth WId UId) (t : RTag) :

@@ -761,6 +761,7 @@ The Lean specification (`lean/Entelia/Engine/`), by dependency:
 | `Obligations` | Stamps, Indexer contracts, completeness and acceptance, bounded proposals, traces and runs, E-T1 … E-T12, User isolation, trusted mode, `SafeRuntime` and the main implication `E_Main` |
 | `Witness` | A concrete run: an Engine request reaches the Store and is answered; the contracts are satisfiable |
 | `Proofs` | Obligations that are invariants of the Engine program: User isolation |
+| `Bounds` | Bounded commit (E-T7): bounds per transaction kind and the system invariant |
 
 Every definition builds with no `sorry` and no axiom beyond `propext` and `Quot.sound`.
 
@@ -776,7 +777,7 @@ Stated in `Obligations.lean` for configuration $C$, Workers $W$, Users $U$ and K
 | E-T4 | Kernel refinement: every step keeps $S_{\mathrm{valid}}$ and projects to no Kernel step or to one; with K-A1 and K-C3, every reachable Store decodes to a valid Kernel state. | Stated, under `Contracts` and `Admitted` |
 | E-T5 | Bounded realizability, in two parts: a live executor whose Worker is up gets an active attempt (`E_T5_dispatch`, under `CtxComplete`); a Kernel commit with a bounded proposal, from an active attempt whose context covers it and whose stamp is current, is realized by a run in which the attempt's Worker answers with it (`E_T5`, under `ValComplete`). | Stated |
 | E-T6 | Atomic commit: every reachable Store is valid; no Store state represents a partial commit. | Stated, under `Contracts` and `Admitted` |
-| E-T7 | Bounded commit: every transaction the Engine requests reads and writes at most $8+2L$ keys (under `ConfBounded`). | Stated |
+| E-T7 | Bounded commit: every transaction the Engine requests reads and writes at most $8+2L$ keys (under `ConfBounded`). | Proved (`e_T7`): a system invariant over the Store, the Engine's state and the network, kept by every step and fault |
 | E-T8 | Fault isolation: every fault leaves the Store unchanged. | Proved (`e_T8`) |
 | E-T9 | Machine replacement: a crashed Engine restarts at a new incarnation with every datum in the Store. | Proved (`e_T9`) |
 | E-T10 | Recovery safety: at most one version per attempt; along the head's chain, no job commits twice (E3.3). | Stated, under `Contracts` and `Admitted` |
@@ -788,7 +789,7 @@ Stated in `Obligations.lean` for configuration $C$, Workers $W$, Users $U$ and K
 
 Also proved: the genesis Store decodes to $k_0$ (`decode_genesis`); a Store invariant preserved by Engine transactions holds forever (`store_invariant`); a contract-keeping Worker exists (`simpleWorker_contract`); the Indexer contracts are satisfiable (`trivial_contracts`, `trivial_outSound`).
 
-**What remains is proof, not definition.** Every protocol step, fault and contract of this document has a Lean definition. The stated obligations (E-T3 … E-T7, E-T10 … E-T12, `E_UserOut`, `E_Main`) are proved by induction over `Step` with the contracts as hypotheses; realizability and recovery, and the witness runs of E8.3, additionally need a concrete Indexer that keeps the completeness contracts. A duplicated staging transaction for a User's input may re-stage an object after it was collected; it is collected again once the connection closes (space, not safety).
+**What remains is proof, not definition.** Every protocol step, fault and contract of this document has a Lean definition. The stated obligations (E-T3 … E-T6, E-T10 … E-T12, `E_UserOut`, `E_Main`) are proved by induction over `Step` with the contracts as hypotheses; realizability and recovery, and the witness runs of E8.3, additionally need a concrete Indexer that keeps the completeness contracts. A duplicated staging transaction for a User's input may re-stage an object after it was collected; it is collected again once the connection closes (space, not safety).
 
 ### E8.3 (Witnesses)
 
