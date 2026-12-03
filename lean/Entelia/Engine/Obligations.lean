@@ -203,9 +203,9 @@ def CtxSound (K : KM) (C : Cf) (cacheOK : St → Prop) : Prop :=
     ∃ k : KSt, decodeAt K s D.ctx.ver 0 = some k ∧ ∃ u d, EnvAt K k.M u d ∧ d.cre = a ∧
       D.ctx.s = d.s ∧ D.ctx.α = d.α ∧ D.ctx.cre = d.cre ∧ resolve s D.ctx.b = d.b ∧
       (∀ pc ∈ D.ctx.eps, Owns k.M u pc.1 ∧ ChanAlloc k.J pc.2 pc.1.chan) ∧
-      ∀ pc ∈ D.ctx.eps, Present k.M pc.1
+      (∀ pc ∈ D.ctx.eps, Present k.M pc.1
         (rowsBag s ((D.ctx.win.filter fun row => decide (row.p = pc.1)).map fun row =>
-          (row.atom, row.mult))) ∧
+          (row.atom, row.mult)))) ∧
       (∀ o ∈ ctxObjs s D.ctx, o ∈ D.objs) ∧
       ∀ o ∈ D.objs, 1 ≤ cnt (s (.rc o))
 
@@ -362,17 +362,14 @@ local notation "R" => runtime C W U
 set_option hygiene false in
 local notation "SS" => SysState (runtime C W U)
 
-/-- Every Worker result is admitted for the attempt it names (E4.6): in flight, in the Engine's
-    inbox, and while it is validated or committed. In the checked modes `adm = ⊤` and this
-    holds trivially. -/
+/-- Every Worker result is admitted for the attempt it names (E4.6): a `Result` sent earlier in
+    a run is admitted in every later Store of the run. A commit request can outlive the Engine
+    incarnation that built it, so admission is stated along the run. In the checked modes
+    `adm = ⊤` and this holds trivially. -/
 def Admitted (C : Cf) (W : WId → RM) (U : UId → RM)
     (adm : Ctx Sid Auth → PRes Sid Auth → Ev → Prop) : Prop :=
-  ∀ d : SS, System.Reach R d → ∀ k x r ev,
-    (⟨.mach (.worker k), .mach .engine, .msg (.result x r ev)⟩ ∈ d.n ∨
-     ∃ xe : EState Sid Auth WId UId, d.p .engine = some xe ∧
-       ((.mach (.worker k), .msg (.result x r ev)) ∈ xe.inbox ∨
-        ∃ e ∈ xe.pend, (∃ v' rs, e.2 = .val (.worker x k) r ev v' rs) ∨
-          ∃ v' P, e.2 = .commit (.worker x k) r ev v' P)) →
+  ∀ (tr : List SS) d, Trace R tr → tr.head? = some d → ∀ k x r ev,
+    (∃ d₁ ∈ tr, ⟨.mach (.worker k), .mach .engine, .msg (.result x r ev)⟩ ∈ d₁.n) →
     AdmitIn adm d.s (.worker x k) r ev
 
 /-- E-T1: the Engine's Kernel instance satisfies the model contracts, for every parameter
@@ -588,7 +585,7 @@ theorem e_T8 (C : Cf) (W : WId → RM) (U : UId → RM) : E_T8 C W U :=
 /-- In the checked modes (`adm = ⊤`) every result is admitted. -/
 theorem admitted_checked (C : Cf) (W : WId → RM) (U : UId → RM) :
     Admitted C W U (fun _ _ _ => True) := by
-  intro d _ k x r ev _ A _
+  intro _ _ _ _ _ _ _ _ _ _ _
   trivial
 
 /-- E-T9: a crashed Engine restarts at a new incarnation, with the Store intact. -/

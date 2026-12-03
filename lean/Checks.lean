@@ -315,3 +315,9 @@ end Entelia.Foundation.Checks
 #print axioms Entelia.Engine.Witness.init_decodes
 #print axioms Entelia.Engine.Witness.trivial_contracts
 #print axioms Entelia.Engine.Witness.trivial_outSound
+#print axioms Entelia.Engine.VJ.trace
+#print axioms Entelia.Engine.reach_trace
+#print axioms Entelia.Engine.tp_step
+#print axioms Entelia.Engine.e_T4
+#print axioms Entelia.Engine.e_T6
+#print axioms Entelia.Engine.e_T4_valid
