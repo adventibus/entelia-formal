@@ -112,6 +112,30 @@ theorem filter_len_congr (p q : Key → Bool) (ks : List Key) (h : ∀ k ∈ ks,
     (ks.filter p).length = (ks.filter q).length := by
   congr 1; exact List.filter_congr h
 
+theorem filter_len_zero (p : Key → Bool) : ∀ (ks : List Key), (ks.filter p).length = 0 →
+    ∀ k ∈ ks, p k = false
+  | [], _, k, hk => by cases hk
+  | k' :: ks, h, k, hk => by
+    cases hp : p k' with
+    | true => rw [List.filter_cons_of_pos hp] at h; exact absurd h (Nat.succ_ne_zero _)
+    | false =>
+      rw [List.filter_cons_of_neg (by rw [hp]; exact Bool.false_ne_true)] at h
+      cases hk with
+      | head => exact hp
+      | tail _ hk => exact filter_len_zero p ks h k hk
+
+theorem filter_len_pos (p : Key → Bool) : ∀ (ks : List Key) (k : Key), k ∈ ks → p k = true →
+    1 ≤ (ks.filter p).length
+  | [], _, hk, _ => by cases hk
+  | k' :: ks, k, hk, hp => by
+    cases hp' : p k' with
+    | true => rw [List.filter_cons_of_pos hp']; exact Nat.succ_le_succ (Nat.zero_le _)
+    | false =>
+      rw [List.filter_cons_of_neg (by rw [hp']; exact Bool.false_ne_true)]
+      cases hk with
+      | head => rw [hp] at hp'; cases hp'
+      | tail _ hk => exact filter_len_pos p ks k hk hp
+
 /-! ## Objects named by values read only tree nodes -/
 
 theorem treeObjs_congr {s s' : Store Sid Auth WId UId} (hn : ∀ z, s' (.node z) = s (.node z)) :
@@ -254,11 +278,8 @@ theorem zero_unref {s : Store Sid Auth WId UId} (hO : ObjsOK s) {o : Id} (h0 : c
     (∀ v r, verOf (s (.ver v)) = some r → o ∉ r.objs) ∧
     ∀ x a, attOf (s (.att x)) = some a → statusOf (s (.ast x)) ≠ some .released → o ∉ a.objs := by
   obtain ⟨ks, ⟨-, hcov⟩, hc⟩ := hO.2.2.2
-  have hz : ∀ k ∈ ks, refersTo s o k = false := by
-    intro k hk
-    have : (ks.filter (refersTo s o)).length = 0 := by rw [← hc]; exact h0
-    rw [List.length_eq_zero_iff, List.filter_eq_nil_iff] at this
-    simpa using this k hk
+  have hz : ∀ k ∈ ks, refersTo s o k = false :=
+    filter_len_zero _ ks (by rw [← hc]; exact h0)
   refine ⟨fun v r hr ho => ?_, fun x a ha hst ho => ?_⟩
   · have hk : (Key.ver v) ∈ ks := hcov _ (by intro h; rw [h] at hr; cases hr)
     have := hz _ hk
@@ -271,10 +292,10 @@ theorem zero_unref {s : Store Sid Auth WId UId} (hO : ObjsOK s) {o : Id} (h0 : c
     | none => exact (hO.2.1 x a ha).1 |> fun h => by rw [hs] at h; cases h
     | some st =>
       rw [hs] at this hst
-      simp only [Bool.and_eq_false_iff, decide_eq_false_iff_not, ne_eq, Decidable.not_not] at this
-      rcases this with h | h
-      · exact hst (by rw [h])
-      · simp [ho] at h
+      have hne : st ≠ .released := fun he => hst (by rw [he])
+      have hc1 : a.objs.contains o = true := by simpa using ho
+      simp only [hc1, Bool.and_true, decide_eq_false_iff_not] at this
+      exact this hne
 
 /-! ## Decoding and `pos` are kept -/
 
@@ -515,5 +536,496 @@ theorem valid_colObj (K : KernelModel Id Id (Bag Sid Auth) Sid Auth Nat) (cacheO
     · by_cases hne : o' = o
       · subst hne; rw [hrc0]; simp [txColObj, update, cnt]
       · rw [hfr _ (by simp) (by simp) (by simpa using hne)]
+
+/-! ## Counts when one reference changes -/
+
+/-- The counts stay exact when the references change at one key `k₀` and each count changes by
+    exactly that. -/
+theorem counts_one {s s' : Store Sid Auth WId UId} (k₀ : Key) (E : List Key)
+    (hcnt : ∃ ks, Support s ks ∧ ∀ o, cnt (s (.rc o)) = (ks.filter (refersTo s o)).length)
+    (hnew : ∀ k, s' k ≠ none → s k ≠ none ∨ k ∈ E)
+    (href : ∀ o k, k ≠ k₀ → refersTo s' o k = refersTo s o k)
+    (hrc : ∀ o, cnt (s' (.rc o)) + (if refersTo s o k₀ then 1 else 0) =
+      cnt (s (.rc o)) + (if refersTo s' o k₀ then 1 else 0)) :
+    ∃ ks, Support s' ks ∧ ∀ o, cnt (s' (.rc o)) = (ks.filter (refersTo s' o)).length := by
+  obtain ⟨ks, ⟨hnd, hcov⟩, hc⟩ := hcnt
+  refine ⟨addNew ks (k₀ :: E), ⟨addNew_nodup ks _ hnd, fun k hk => ?_⟩, fun o => ?_⟩
+  · rw [mem_addNew]
+    rcases hnew k hk with h | h
+    · exact .inl (hcov k h)
+    · exact .inr (List.mem_cons_of_mem _ h)
+  · have hk₀ : k₀ ∈ addNew ks (k₀ :: E) := (mem_addNew _ _ _).mpr (.inr (List.mem_cons_self ..))
+    have h1 := filter_change_one (refersTo s o) (refersTo s' o) k₀ _ (addNew_nodup ks _ hnd) hk₀
+      (fun k _ hne => (href o k hne).symm)
+    have h2 : ((addNew ks (k₀ :: E)).filter (refersTo s o)).length = (ks.filter (refersTo s o)).length := by
+      apply addNew_filter
+      intro e _ hn
+      apply refersTo_absent
+      cases he : s e with
+      | none => rfl
+      | some w => exact absurd (hcov e (by rw [he]; simp)) hn
+    have h3 := hrc o
+    rw [h2, ← hc] at h1
+    omega
+
+/-- A referenced object has a positive count. -/
+theorem cnt_pos {s : Store Sid Auth WId UId} (hO : ObjsOK s) {o : Id} {k : Key}
+    (h : refersTo s o k = true) : 1 ≤ cnt (s (.rc o)) := by
+  obtain ⟨ks, ⟨-, hcov⟩, hc⟩ := hO.2.2.2
+  have hk : k ∈ ks := hcov k (by
+    intro hn; rw [refersTo_absent hn] at h; cases h)
+  rw [hc]
+  exact filter_len_pos _ ks k hk h
+
+/-- An object with a positive count exists. -/
+theorem cnt_pos_blob {s : Store Sid Auth WId UId} (hO : ObjsOK s) {o : Id}
+    (h : 1 ≤ cnt (s (.rc o))) : (blobOf (s (.obj o))).isSome := by
+  obtain ⟨ks, -, hc⟩ := hO.2.2.2
+  rw [hc] at h
+  obtain ⟨k, hk⟩ := List.exists_mem_of_length_pos h
+  have hr := (List.mem_filter.mp hk).2
+  cases k with
+  | ver v =>
+    simp only [refersTo] at hr
+    split at hr
+    · rename_i r hv; exact (hO.1 v r hv).2 o (by simpa using hr)
+    · cases hr
+  | att x =>
+    simp only [refersTo] at hr
+    split at hr
+    · rename_i a st ha hs
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at hr
+      exact (hO.2.1 x a ha).2.2 (by rw [hs]; simpa using hr.1) o (by simpa using hr.2)
+    · cases hr
+  | _ => simp [refersTo] at hr
+
+/-- Count writes `(rc o, f c)` for the counts `rcs` as read. -/
+theorem update_rcs (s : Store Sid Auth WId UId) (f : Nat → Nat) (rcs : List (Id × Nat))
+    (hr : rcsAsRead s rcs = true) (o : Id) :
+    update s (rcs.map fun (o, c) => (Key.rc o, some (Val.count (f c)))) (.rc o) =
+      if o ∈ rcs.map Prod.fst then some (.count (f (cnt (s (.rc o))))) else s (.rc o) := by
+  induction rcs with
+  | nil => simp [update]
+  | cons e rcs ih =>
+    obtain ⟨o', c⟩ := e
+    simp only [rcsAsRead, List.all_cons, Bool.and_eq_true, decide_eq_true_eq] at hr
+    simp only [List.map_cons, update, Key.rc.injEq, List.mem_cons]
+    by_cases h : o = o'
+    · subst h; simp [hr.1]
+    · rw [if_neg h, ih hr.2]; have hh : (o = o' ∨ o ∈ List.map Prod.fst rcs) ↔ o ∈ List.map Prod.fst rcs := ⟨fun h1 => h1.resolve_left h, Or.inr⟩
+      simp only [hh]
+
+/-- Along a chain, the version at index `i` has depth `i`, and the chain's last version is one
+    shallower than the chain is long. -/
+theorem chain_depth {s : Store Sid Auth WId UId} :
+    ∀ f v l, chain s f v = some l → (∀ i (h : i < l.length), (l[i]'h).2.depth = i) ∧
+      ∃ r, verOf (s (.ver v)) = some r ∧ r.depth + 1 = l.length
+  | 0, _, _, h => by cases h
+  | f + 1, v, l, h => by
+    simp only [chain] at h
+    split at h
+    · cases h
+    · rename_i r hr
+      split at h
+      · split at h
+        · rename_i hc; cases h
+          refine ⟨fun i hi => ?_, r, hr, by simp [hc.1]⟩
+          simp at hi; subst hi; simpa using hc.1
+        · cases h
+      · split at h
+        · cases h
+        · rename_i l' hl'
+          split at h
+          · rename_i hc; cases h
+            obtain ⟨ih, -⟩ := chain_depth f _ l' hl'
+            refine ⟨fun i hi => ?_, r, hr, by simp [hc.1]⟩
+            by_cases hi' : i < l'.length
+            · rw [List.getElem_append_left hi']; exact ih i hi'
+            · simp at hi
+              have : i = l'.length := by omega
+              subst this
+              simp [hc.1]
+          · cases h
+
+/-- The head chain: indices are depths, and the head's version is its last. -/
+theorem headChain_depth {s : Store Sid Auth WId UId} {η' : Nat} {l : List (Id × VerRec Sid Auth)}
+    (h : headChain s = some (η', l)) {hv : Id} {η : Nat} (hh : headOf (s .head) = some (hv, η)) :
+    (∀ i (hi : i < l.length), (l[i]'hi).2.depth = i) ∧
+      ∃ rh, verOf (s (.ver hv)) = some rh ∧ rh.depth + 1 = l.length := by
+  unfold headChain at h
+  rw [hh] at h
+  simp only at h
+  split at h
+  · cases h
+  · rename_i rh hrh
+    cases hc : chain s (rh.depth + 1) hv with
+    | none => rw [hc] at h; cases h
+    | some l' =>
+      rw [hc] at h; simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨-, rfl⟩ := h
+      exact chain_depth _ _ _ hc
+
+/-! ## Version collection -/
+
+theorem valid_colVer (K : KernelModel Id Id (Bag Sid Auth) Sid Auth Nat) (cacheOK : Store Sid Auth WId UId → Prop)
+    (hCF : CacheFrame K cacheOK) {s : Store Sid Auth WId UId} (h : SValid K cacheOK s) (v hv : Id) (η : Nat)
+    (r : VerRec Sid Auth) (p : Option Id) (rcs : List (Id × Nat))
+    (happ : (txColVer (WId := WId) (UId := UId) v hv η r p rcs).applies s = true) :
+    SValid K cacheOK ((txColVer v hv η r p rcs).apply s) ∧
+      decode K ((txColVer v hv η r p rcs).apply s) = decode K s := by
+  have hc := hCF s _ (.colVer v hv η r p rcs) h happ
+  rw [apply_of_applies happ] at hc ⊢
+  simp only [txColVer, Txn.applies, Bool.and_eq_true, decide_eq_true_eq, Bool.or_eq_true] at happ
+  have hR : ∀ k ∈ ([.head, .ver v, .pos r.depth, .ver hv] ++ rcs.map (fun oc => Key.rc oc.1)),
+      restrict s ([.head, .ver v, .pos r.depth, .ver hv] ++ rcs.map (fun oc => Key.rc oc.1)) k = s k :=
+    fun k hk => by simp only [restrict]; exact if_pos hk
+  have hhead : headOf (s .head) = some (hv, η) := by
+    have := happ.1.1.1.1.1; rwa [hR _ (by simp)] at this
+  have hvr : (verOf (s (.ver v))).map (fun r' => (r'.depth, r'.objs)) = some (r.depth, r.objs) := by
+    have := happ.1.1.1.1.2; rwa [hR _ (by simp)] at this
+  have hpos : ptrOf (s (.pos r.depth)) = p := by
+    have := happ.1.1.1.2; rwa [hR _ (by simp)] at this
+  have hoff : ((verOf (s (.ver hv))).map (·.depth)).any (· < r.depth) = true ∨ p ≠ some v := by
+    have := happ.1.1.2; rwa [hR _ (by simp)] at this
+  have hobjs : rcs.map Prod.fst = r.objs := happ.1.2
+  have hrd : rcsAsRead s rcs = true := by
+    have := happ.2
+    simp only [rcsAsRead, List.all_eq_true] at this ⊢
+    intro oc hoc; have := this oc hoc
+    rwa [hR _ (List.mem_append_right _ (List.mem_map.mpr ⟨oc, hoc, rfl⟩))] at this
+  obtain ⟨rv, hrv, hdv, hov⟩ : ∃ rv, verOf (s (.ver v)) = some rv ∧ rv.depth = r.depth ∧ rv.objs = r.objs := by
+    cases h' : verOf (s (.ver v)) with
+    | none => rw [h'] at hvr; cases hvr
+    | some rv =>
+      rw [h'] at hvr; simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at hvr
+      exact ⟨rv, rfl, hvr.1, hvr.2⟩
+  obtain ⟨hd, hP, hO, -⟩ := h
+  -- Values after the transaction.
+  have hW : (txColVer (WId := WId) (UId := UId) v hv η r p rcs).W =
+      (Key.ver v, none) :: rcs.map fun (o, c) => (Key.rc o, some (Val.count (c - 1))) := rfl
+  have hfr : ∀ k, k ≠ .ver v → (∀ o, k ≠ .rc o) → update s (txColVer v hv η r p rcs).W k = s k := by
+    intro k h1 h2
+    rw [hW]; simp only [update]; rw [if_neg h1]
+    exact update_map_frame _ _ _ _ (fun a _ he => h2 a.1 he.symm)
+  have hrc : ∀ o, update s (txColVer (WId := WId) (UId := UId) v hv η r p rcs).W (.rc o) =
+      if o ∈ r.objs then some (.count (cnt (s (.rc o)) - 1)) else s (.rc o) := by
+    intro o; rw [hW]; simp only [update, reduceCtorEq, ite_false]; rw [update_rcs s (· - 1) rcs hrd o, hobjs]
+  have hgone : update s (txColVer (WId := WId) (UId := UId) v hv η r p rcs).W (.ver v) = none := by
+    rw [hW]; simp [update]
+  have hver : ∀ w, w ≠ v → update s (txColVer v hv η r p rcs).W (.ver w) = s (.ver w) :=
+    fun w hw => hfr _ (by simpa using hw) (by simp)
+  have hn : ∀ z, update s (txColVer v hv η r p rcs).W (.node z) = s (.node z) :=
+    fun z => hfr _ (by simp) (by simp)
+  have hatt : ∀ x, update s (txColVer v hv η r p rcs).W (.att x) = s (.att x) :=
+    fun x => hfr _ (by simp) (by simp)
+  have hast : ∀ x, update s (txColVer v hv η r p rcs).W (.ast x) = s (.ast x) :=
+    fun x => hfr _ (by simp) (by simp)
+  have hobj : ∀ o, update s (txColVer v hv η r p rcs).W (.obj o) = s (.obj o) :=
+    fun o => hfr _ (by simp) (by simp)
+  -- `v` is off the head chain.
+  have hoffc : ∀ η' l, headChain s = some (η', l) → ∀ e ∈ l, e.1 ≠ v := by
+    intro η' l hl e he hev
+    obtain ⟨hdep, rh, hrh, hlen⟩ := headChain_depth hl hhead
+    obtain ⟨i, hi, hie⟩ := List.mem_iff_getElem.mp he
+    have hmem := headChain_mem hl e he
+    rw [hev, hrv] at hmem
+    cases hmem
+    have hdi : e.2.depth = i := by rw [← hie]; exact hdep i hi
+    rcases hoff with hlt | hne
+    · rw [hrh] at hlt
+      simp only [Option.map_some, Option.any_some, decide_eq_true_eq] at hlt
+      omega
+    · apply hne
+      rw [← hpos, ← hdv, hdi, hP η' l hl i hi, hie, hev]
+  obtain ⟨hdec, hP'⟩ := decpos_keep K hd hP (hfr _ (by simp) (by simp))
+    (fun n => hfr _ (by simp) (by simp)) hn (fun η' l hl => ⟨fun e he => hver _ (hoffc η' l hl e he),
+      fun rec _ o _ => by simp only [content, hobj]⟩)
+  refine ⟨⟨by rw [hdec]; exact hd, hP', ?_, hc⟩, hdec⟩
+  refine hO.transfer (fun w r' hr => ?_) hn
+    (fun x a ha => by rw [hatt] at ha; rw [hast]; exact ⟨ha, (hO.2.1 x a ha).1, id⟩)
+    (fun o hb => .inl (by rwa [hobj])) (fun o m hm => ?_) ?_
+  · by_cases hw : w = v
+    · subst hw; rw [hgone] at hr; cases hr
+    · rwa [hver w hw] at hr
+  · rw [hfr _ (by simp) (by simp)] at hm
+    obtain ⟨hb, h0⟩ := hO.2.2.1 o m hm
+    refine ⟨by rwa [hobj], ?_⟩
+    rw [hrc]; split
+    · show cnt (some (Val.count (cnt (s (.rc o)) - 1))) = 0
+      rw [h0]; rfl
+    · exact h0
+  · refine counts_one (.ver v) (.ver v :: rcs.map (fun oc => Key.rc oc.1)) hO.2.2.2 (fun k hk => ?_)
+      (fun o k hk => ?_) (fun o => ?_)
+    · by_cases h1 : k = .ver v
+      · exact .inr (by simp [h1])
+      · cases k
+        case rc o =>
+          rw [hrc] at hk
+          split at hk
+          · rename_i ho
+            rw [← hobjs] at ho
+            obtain ⟨oc, hoc, rfl⟩ := List.mem_map.mp ho
+            exact .inr (List.mem_cons_of_mem _ (List.mem_map.mpr ⟨oc, hoc, rfl⟩))
+          · exact .inl hk
+        all_goals exact .inl (by rwa [hfr _ h1 (fun o he => by cases he)] at hk)
+    · cases k with
+      | ver w => simp only [refersTo]; rw [hver w (by intro he; exact hk (by rw [he]))]
+      | att x => simp only [refersTo, hatt, hast]
+      | _ => rfl
+    · have h1 : refersTo s o (.ver v) = r.objs.contains o := by simp [refersTo, hrv, hov]
+      have h2 : refersTo (update s (txColVer v hv η r p rcs).W) o (.ver v) = false := by
+        simp [refersTo, hgone, verOf]
+      rw [h1, h2, hrc]
+      by_cases ho : o ∈ r.objs
+      · have hpos1 := cnt_pos hO (k := .ver v) (by rw [h1]; simpa using ho)
+        rw [if_pos ho]
+        have hc1 : r.objs.contains o = true := by simpa using ho
+        rw [hc1]
+        show cnt (s (.rc o)) - 1 + 1 = cnt (s (.rc o)) + 0
+        omega
+      · rw [if_neg ho]
+        have hc1 : r.objs.contains o = false := by simpa using ho
+        rw [hc1]
+
+/-! ## Attempt release and creation -/
+
+theorem valid_colAtt (K : KernelModel Id Id (Bag Sid Auth) Sid Auth Nat) (cacheOK : Store Sid Auth WId UId → Prop)
+    (hCF : CacheFrame K cacheOK) {s : Store Sid Auth WId UId} (h : SValid K cacheOK s) (x : Id) (st : Status)
+    (rcs : List (Id × Nat))
+    (happ : (txColAtt (Sid := Sid) (Auth := Auth) (WId := WId) (UId := UId) x st rcs).applies s = true) :
+    SValid K cacheOK ((txColAtt x st rcs).apply s) ∧ decode K ((txColAtt x st rcs).apply s) = decode K s := by
+  have hc := hCF s _ (.colAtt x st rcs) h happ
+  rw [apply_of_applies happ] at hc ⊢
+  simp only [txColAtt, Txn.applies, Bool.and_eq_true, decide_eq_true_eq] at happ
+  have hR : ∀ k ∈ ([.att x, .ast x] ++ rcs.map (fun oc => Key.rc oc.1)),
+      restrict s ([.att x, .ast x] ++ rcs.map (fun oc => Key.rc oc.1)) k = s k :=
+    fun k hk => by simp only [restrict]; exact if_pos hk
+  have hst : statusOf (s (.ast x)) = some st := by
+    have := happ.1.1.1; rwa [hR _ (by simp)] at this
+  have hfin : st = .committed ∨ st = .failed := happ.1.1.2
+  have hao : (attOf (s (.att x))).map (·.objs) = some (rcs.map Prod.fst) := by
+    have := happ.1.2; rwa [hR _ (by simp)] at this
+  have hrd : rcsAsRead s rcs = true := by
+    have := happ.2
+    simp only [rcsAsRead, List.all_eq_true] at this ⊢
+    intro oc hoc; have := this oc hoc
+    rwa [hR _ (List.mem_append_right _ (List.mem_map.mpr ⟨oc, hoc, rfl⟩))] at this
+  obtain ⟨a, ha, hobjs⟩ : ∃ a, attOf (s (.att x)) = some a ∧ rcs.map Prod.fst = a.objs := by
+    cases h' : attOf (s (.att x)) with
+    | none => rw [h'] at hao; cases hao
+    | some a => rw [h'] at hao; simp only [Option.map_some, Option.some.injEq] at hao; exact ⟨a, rfl, hao.symm⟩
+  obtain ⟨hd, hP, hO, -⟩ := h
+  have hW : (txColAtt (Sid := Sid) (Auth := Auth) (WId := WId) (UId := UId) x st rcs).W =
+      (Key.ast x, some (Val.status .released)) :: rcs.map fun (o, c) => (Key.rc o, some (Val.count (c - 1))) := rfl
+  have hfr : ∀ k, k ≠ .ast x → (∀ o, k ≠ .rc o) → update s (txColAtt x st rcs).W k = s k := by
+    intro k h1 h2
+    rw [hW]; simp only [update]; rw [if_neg h1]
+    exact update_map_frame _ _ _ _ (fun a _ he => h2 a.1 he.symm)
+  have hrc : ∀ o, update s (txColAtt (Sid := Sid) (Auth := Auth) (WId := WId) (UId := UId) x st rcs).W (.rc o) =
+      if o ∈ a.objs then some (.count (cnt (s (.rc o)) - 1)) else s (.rc o) := by
+    intro o; rw [hW]; simp only [update, reduceCtorEq, ite_false]; rw [update_rcs s (· - 1) rcs hrd o, hobjs]
+  have hrel : update s (txColAtt (Sid := Sid) (Auth := Auth) (WId := WId) (UId := UId) x st rcs).W (.ast x) =
+      some (.status .released) := by rw [hW]; simp [update]
+  have hver : ∀ w, update s (txColAtt x st rcs).W (.ver w) = s (.ver w) := fun w => hfr _ (by simp) (by simp)
+  have hn : ∀ z, update s (txColAtt x st rcs).W (.node z) = s (.node z) := fun z => hfr _ (by simp) (by simp)
+  have hatt : ∀ y, update s (txColAtt x st rcs).W (.att y) = s (.att y) := fun y => hfr _ (by simp) (by simp)
+  have hast : ∀ y, y ≠ x → update s (txColAtt x st rcs).W (.ast y) = s (.ast y) :=
+    fun y hy => hfr _ (by simpa using hy) (by simp)
+  have hobj : ∀ o, update s (txColAtt x st rcs).W (.obj o) = s (.obj o) := fun o => hfr _ (by simp) (by simp)
+  obtain ⟨hdec, hP'⟩ := decpos_keep K hd hP (hfr _ (by simp) (by simp))
+    (fun n => hfr _ (by simp) (by simp)) hn (fun η' l hl => ⟨fun e _ => hver e.1,
+      fun rec _ o _ => by simp only [content, hobj]⟩)
+  refine ⟨⟨by rw [hdec]; exact hd, hP', ?_, hc⟩, hdec⟩
+  refine hO.transfer (fun w r' hr => by rwa [hver] at hr) hn (fun y a' ha' => ?_)
+    (fun o hb => .inl (by rwa [hobj])) (fun o m hm => ?_) ?_
+  · rw [hatt] at ha'
+    by_cases hy : y = x
+    · subst hy; rw [hrel]; exact ⟨ha', rfl, fun h => absurd rfl h⟩
+    · rw [hast y hy]; exact ⟨ha', (hO.2.1 y a' ha').1, id⟩
+  · rw [hfr _ (by simp) (by simp)] at hm
+    obtain ⟨hb, h0⟩ := hO.2.2.1 o m hm
+    refine ⟨by rwa [hobj], ?_⟩
+    rw [hrc]; split
+    · show cnt (some (Val.count (cnt (s (.rc o)) - 1))) = 0
+      rw [h0]; rfl
+    · exact h0
+  · refine counts_one (.att x) (.ast x :: rcs.map (fun oc => Key.rc oc.1)) hO.2.2.2 (fun k hk => ?_)
+      (fun o k hk => ?_) (fun o => ?_)
+    · by_cases h1 : k = .ast x
+      · exact .inr (by simp [h1])
+      · cases k
+        case rc o =>
+          rw [hrc] at hk
+          split at hk
+          · rename_i ho
+            rw [← hobjs] at ho
+            obtain ⟨oc, hoc, rfl⟩ := List.mem_map.mp ho
+            exact .inr (List.mem_cons_of_mem _ (List.mem_map.mpr ⟨oc, hoc, rfl⟩))
+          · exact .inl hk
+        all_goals exact .inl (by rwa [hfr _ h1 (fun o he => by cases he)] at hk)
+    · cases k with
+      | ver w => simp only [refersTo, hver]
+      | att y =>
+        have hy : y ≠ x := fun he => hk (by rw [he])
+        simp only [refersTo, hatt, hast y hy]
+      | _ => rfl
+    · have h1 : refersTo s o (.att x) = a.objs.contains o := by
+        simp only [refersTo, ha, hst]
+        rcases hfin with rfl | rfl <;> simp
+      have h2 : refersTo (update s (txColAtt (Sid := Sid) (Auth := Auth) (WId := WId) (UId := UId) x st rcs).W)
+          o (.att x) = false := by
+        simp only [refersTo, hatt, ha, hrel, statusOf]; simp
+      rw [h1, h2, hrc]
+      by_cases ho : o ∈ a.objs
+      · have hpos1 := cnt_pos hO (k := .att x) (by rw [h1]; simpa using ho)
+        rw [if_pos ho]
+        have hc1 : a.objs.contains o = true := by simpa using ho
+        rw [hc1]
+        show cnt (s (.rc o)) - 1 + 1 = cnt (s (.rc o)) + 0
+        omega
+      · rw [if_neg ho]
+        have hc1 : a.objs.contains o = false := by simpa using ho
+        rw [hc1]
+
+/-- The object invariant with one new attempt, whose context objects are its objects and whose
+    objects exist. -/
+theorem ObjsOK.transfer_new {s s' : Store Sid Auth WId UId} (h : ObjsOK s)
+    (hver : ∀ v r, verOf (s' (.ver v)) = some r → verOf (s (.ver v)) = some r)
+    (hn : ∀ z, s' (.node z) = s (.node z))
+    (hatt : ∀ x a, attOf (s' (.att x)) = some a → (attOf (s (.att x)) = some a ∧
+      (statusOf (s' (.ast x))).isSome ∧
+      (statusOf (s' (.ast x)) ≠ some .released → statusOf (s (.ast x)) ≠ some .released)) ∨
+      ((statusOf (s' (.ast x))).isSome ∧ (∀ o ∈ ctxObjs s a.ctx, o ∈ a.objs) ∧
+        ∀ o ∈ a.objs, (blobOf (s' (.obj o))).isSome))
+    (hblob : ∀ o, (blobOf (s (.obj o))).isSome → (blobOf (s' (.obj o))).isSome)
+    (hmark : ∀ o m, markOf (s' (.stage o)) = some m →
+      (blobOf (s' (.obj o))).isSome ∧ cnt (s' (.rc o)) = 0)
+    (hcnt : ∃ ks, Support s' ks ∧ ∀ o, cnt (s' (.rc o)) = (ks.filter (refersTo s' o)).length) :
+    ObjsOK s' := by
+  obtain ⟨hV, hA, -, -⟩ := h
+  refine ⟨fun v r hr => ?_, fun x a ha => ?_, hmark, hcnt⟩
+  · have hr0 := hver v r hr
+    obtain ⟨h1, h2⟩ := hV v r hr0
+    exact ⟨fun rec hrec o ho => h1 rec hrec o (by rw [← recObjs_congr hn]; exact ho),
+      fun o ho => hblob o (h2 o ho)⟩
+  · rcases hatt x a ha with ⟨ha0, hst, hrel⟩ | ⟨hst, hctx, hb⟩
+    · obtain ⟨-, h1, h2⟩ := hA x a ha0
+      exact ⟨hst, fun o ho => h1 o (by rw [← ctxObjs_congr hn]; exact ho),
+        fun hnr o ho => hblob o (h2 (hrel hnr) o ho)⟩
+    · exact ⟨hst, fun o ho => hctx o (by rw [← ctxObjs_congr hn]; exact ho), fun _ => hb⟩
+
+theorem valid_create (K : KernelModel Id Id (Bag Sid Auth) Sid Auth Nat) (cacheOK : Store Sid Auth WId UId → Prop)
+    (hCF : CacheFrame K cacheOK) {s : Store Sid Auth WId UId} (h : SValid K cacheOK s) (x : Id)
+    (A : AttRec Sid Auth WId) (rcs : List (Id × Nat)) (hctx : ∀ o ∈ ctxObjs s A.ctx, o ∈ A.objs)
+    (happ : (txCreate (UId := UId) x A rcs).applies s = true) :
+    SValid K cacheOK ((txCreate x A rcs).apply s) ∧ decode K ((txCreate x A rcs).apply s) = decode K s := by
+  have hc := hCF s _ (.create x A rcs) h happ
+  rw [apply_of_applies happ] at hc ⊢
+  simp only [txCreate, Txn.applies, Bool.and_eq_true, decide_eq_true_eq, Option.isNone_iff_eq_none,
+    List.all_eq_true] at happ
+  have hR : ∀ k ∈ ([.att x, .ast x] ++ rcs.map (fun oc => Key.rc oc.1)),
+      restrict s ([.att x, .ast x] ++ rcs.map (fun oc => Key.rc oc.1)) k = s k :=
+    fun k hk => by simp only [restrict]; exact if_pos hk
+  have hatt0 : s (.att x) = none := by have := happ.1.1.1.1; rwa [hR _ (by simp)] at this
+  have hast0 : s (.ast x) = none := by have := happ.1.1.1.2; rwa [hR _ (by simp)] at this
+  have hobjs : rcs.map Prod.fst = A.objs := happ.1.1.2
+  have hrd : rcsAsRead s rcs = true := by
+    have := happ.1.2
+    simp only [rcsAsRead, List.all_eq_true] at this ⊢
+    intro oc hoc; have := this oc hoc
+    rwa [hR _ (List.mem_append_right _ (List.mem_map.mpr ⟨oc, hoc, rfl⟩))] at this
+  have hge : ∀ oc ∈ rcs, 1 ≤ oc.2 := fun oc hoc => by simpa using happ.2 oc hoc
+  obtain ⟨hd, hP, hO, -⟩ := h
+  have hW : (txCreate (UId := UId) x A rcs).W = [(Key.att x, some (Val.att A)),
+      (Key.ast x, some (Val.status .active))] ++
+      rcs.map fun (o, c) => (Key.rc o, some (Val.count (c + 1))) := rfl
+  have hfr : ∀ k, k ≠ .att x → k ≠ .ast x → (∀ o, k ≠ .rc o) → update s (txCreate (UId := UId) x A rcs).W k = s k := by
+    intro k h1 h2 h3
+    rw [hW]; simp only [List.cons_append, List.nil_append, update]; rw [if_neg h1, if_neg h2]
+    exact update_map_frame _ _ _ _ (fun a _ he => h3 a.1 he.symm)
+  have hrc : ∀ o, update s (txCreate (UId := UId) x A rcs).W (.rc o) =
+      if o ∈ A.objs then some (.count (cnt (s (.rc o)) + 1)) else s (.rc o) := by
+    intro o; rw [hW]; simp only [List.cons_append, List.nil_append, update, reduceCtorEq, ite_false]
+    rw [update_rcs s (· + 1) rcs hrd o, hobjs]
+  have hA1 : update s (txCreate (UId := UId) x A rcs).W (.att x) = some (.att A) := by rw [hW]; simp [update]
+  have hS1 : update s (txCreate (UId := UId) x A rcs).W (.ast x) = some (.status .active) := by rw [hW]; simp [update]
+  have hver : ∀ w, update s (txCreate (UId := UId) x A rcs).W (.ver w) = s (.ver w) :=
+    fun w => hfr _ (by simp) (by simp) (by simp)
+  have hn : ∀ z, update s (txCreate (UId := UId) x A rcs).W (.node z) = s (.node z) :=
+    fun z => hfr _ (by simp) (by simp) (by simp)
+  have hatt : ∀ y, y ≠ x → update s (txCreate (UId := UId) x A rcs).W (.att y) = s (.att y) :=
+    fun y hy => hfr _ (by simpa using hy) (by simp) (by simp)
+  have hast : ∀ y, y ≠ x → update s (txCreate (UId := UId) x A rcs).W (.ast y) = s (.ast y) :=
+    fun y hy => hfr _ (by simp) (by simpa using hy) (by simp)
+  have hobj : ∀ o, update s (txCreate (UId := UId) x A rcs).W (.obj o) = s (.obj o) :=
+    fun o => hfr _ (by simp) (by simp) (by simp)
+  -- Every object of the new attempt is referenced, so it exists.
+  have hAb : ∀ o ∈ A.objs, (blobOf (s (.obj o))).isSome := by
+    intro o ho
+    rw [← hobjs] at ho
+    obtain ⟨oc, hoc, rfl⟩ := List.mem_map.mp ho
+    apply cnt_pos_blob hO
+    have := hge oc hoc
+    have hr := hrd
+    simp only [rcsAsRead, List.all_eq_true, decide_eq_true_eq] at hr
+    rw [hr oc hoc]; exact this
+  obtain ⟨hdec, hP'⟩ := decpos_keep K hd hP (hfr _ (by simp) (by simp) (by simp))
+    (fun n => hfr _ (by simp) (by simp) (by simp)) hn (fun η' l hl => ⟨fun e _ => hver e.1,
+      fun rec _ o _ => by simp only [content, hobj]⟩)
+  refine ⟨⟨by rw [hdec]; exact hd, hP', ?_, hc⟩, hdec⟩
+  refine hO.transfer_new (fun w r' hr => by rwa [hver] at hr) hn (fun y a' ha' => ?_)
+    (fun o hb => by rwa [hobj]) (fun o m hm => ?_) ?_
+  · by_cases hy : y = x
+    · subst hy
+      rw [hA1] at ha'; simp only [attOf, Option.some.injEq] at ha'; subst ha'
+      exact .inr ⟨by rw [hS1]; rfl, hctx, fun o ho => by rw [hobj]; exact hAb o ho⟩
+    · rw [hatt y hy] at ha'; rw [hast y hy]; exact .inl ⟨ha', (hO.2.1 y a' ha').1, id⟩
+  · rw [hfr _ (by simp) (by simp) (by simp)] at hm
+    obtain ⟨hb, h0⟩ := hO.2.2.1 o m hm
+    refine ⟨by rwa [hobj], ?_⟩
+    rw [hrc]; split
+    · rename_i ho
+      exfalso
+      rw [← hobjs] at ho
+      obtain ⟨oc, hoc, rfl⟩ := List.mem_map.mp ho
+      have := hge oc hoc
+      have hr := hrd
+      simp only [rcsAsRead, List.all_eq_true, decide_eq_true_eq] at hr
+      rw [← hr oc hoc, h0] at this; cases this
+    · exact h0
+  · refine counts_one (.att x) (.att x :: .ast x :: rcs.map (fun oc => Key.rc oc.1)) hO.2.2.2 (fun k hk => ?_)
+      (fun o k hk => ?_) (fun o => ?_)
+    · by_cases h1 : k = .att x
+      · exact .inr (by simp [h1])
+      · by_cases h2 : k = .ast x
+        · exact .inr (by simp [h2])
+        · cases k
+          case rc o =>
+            rw [hrc] at hk
+            split at hk
+            · rename_i ho
+              rw [← hobjs] at ho
+              obtain ⟨oc, hoc, rfl⟩ := List.mem_map.mp ho
+              exact .inr (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_map.mpr ⟨oc, hoc, rfl⟩)))
+            · exact .inl hk
+          all_goals exact .inl (by rwa [hfr _ h1 h2 (fun o he => by cases he)] at hk)
+    · cases k with
+      | ver w => simp only [refersTo, hver]
+      | att y =>
+        have hy : y ≠ x := fun he => hk (by rw [he])
+        simp only [refersTo, hatt y hy, hast y hy]
+      | _ => rfl
+    · have h1 : refersTo s o (.att x) = false := refersTo_absent hatt0
+      have h2 : refersTo (update s (txCreate (UId := UId) x A rcs).W) o (.att x) = A.objs.contains o := by
+        simp only [refersTo, hA1, hS1, attOf, statusOf]; simp
+      rw [h1, h2, hrc]
+      by_cases ho : o ∈ A.objs
+      · rw [if_pos ho]
+        have hc1 : A.objs.contains o = true := by simpa using ho
+        rw [hc1]
+        rfl
+      · rw [if_neg ho]
+        have hc1 : A.objs.contains o = false := by simpa using ho
+        rw [hc1]
 
 end Entelia.Engine
