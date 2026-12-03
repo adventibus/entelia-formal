@@ -333,3 +333,4 @@ end Entelia.Foundation.Checks
 #print axioms Entelia.Engine.reach_supp
 #print axioms Entelia.Engine.e_T5
 #print axioms Entelia.Engine.e_T5_dispatch
+#print axioms Entelia.Engine.Genesis.e_T1_model

@@ -376,9 +376,11 @@ def Admitted (C : Cf) (W : WId → RM) (U : UId → RM)
     choice. -/
 def E_T1 (KP : KParams Sid Auth) : Prop := ModelContracts K
 
-/-- E-T1 (model): some parameter choice gives a valid genesis (K-A1 for `C_E`). -/
+/-- E-T1 (model): some parameter choice gives a valid genesis (K-A1 for `C_E`). Genesis needs
+    two specifications, the boundary peer's and Root's, with different roles, so two distinct
+    specification identifiers, and an authority value for their grants. -/
 def E_T1_model (Sid Auth : Type) [DecidableEq Sid] [DecidableEq Auth] : Prop :=
-  ∃ KP : KParams Sid Auth, K_A1 KP.model
+  (∃ s₀ s₁ : Sid, s₀ ≠ s₁) → Nonempty Auth → ∃ KP : KParams Sid Auth, K_A1 KP.model
 
 /-- E-T2: only the Engine changes the Store. -/
 def E_T2 (C : Cf) (W : WId → RM) (U : UId → RM) : Prop :=
