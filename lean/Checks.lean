@@ -398,3 +398,16 @@ end Entelia.Foundation.Checks
 #print axioms Entelia.Engine.Semantics.alloc_kept
 #print axioms Entelia.Engine.Semantics.covers_kept
 #print axioms Entelia.Engine.Semantics.arrival_commit
+#print axioms Entelia.Engine.Semantics.upd_comm
+#print axioms Entelia.Engine.Semantics.StepNot.step
+#print axioms Entelia.Engine.Semantics.StepNot.p_eq
+#print axioms Entelia.Engine.Semantics.local_frame
+#print axioms Entelia.Engine.Semantics.local_diamond
+#print axioms Entelia.Engine.Semantics.a_T5_frame
+#print axioms Entelia.Engine.Semantics.a_T5_commute
+#print axioms Entelia.Engine.Semantics.small_handle
+#print axioms Entelia.Engine.Semantics.small_act
+#print axioms Entelia.Engine.Semantics.a_T6_step
+#print axioms Entelia.Engine.Semantics.keep_respond
+#print axioms Entelia.Engine.Semantics.a_T6_round
+#print axioms Entelia.Engine.Semantics.a_T6_round_act
