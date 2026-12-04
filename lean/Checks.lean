@@ -460,3 +460,9 @@ end Entelia.Foundation.Checks
 #print axioms Entelia.Engine.Semantics.a_T8
 #print axioms Entelia.Engine.Semantics.TP.restore_inv
 #print axioms Entelia.Engine.Semantics.a_T9
+#print axioms Entelia.Engine.Semantics.chkOf_sound
+#print axioms Entelia.Engine.Semantics.chkOf_complete
+#print axioms Entelia.Engine.Semantics.ctxOf_spec
+#print axioms Entelia.Engine.Semantics.ctxOf_complete
+#print axioms Entelia.Engine.Semantics.epsOK_nil
+#print axioms Entelia.Engine.Semantics.winOK_nil
