@@ -358,3 +358,8 @@ end Entelia.Foundation.Checks
 #print axioms Entelia.Engine.Index.tputs_plan
 #print axioms Entelia.Engine.Index.tputs_known
 #print axioms Entelia.Engine.Index.Codec.decode_encode
+#print axioms Entelia.Engine.Semantics.tok_commit
+#print axioms Entelia.Engine.Semantics.tok_restore
+#print axioms Entelia.Engine.Semantics.tok_step
+#print axioms Entelia.Engine.Semantics.trivial_contracts
+#print axioms Entelia.Engine.Semantics.trivial_outSound

@@ -45,3 +45,6 @@ import Entelia.Engine.Index.Cache
 import Entelia.Engine.Index.Lookup
 import Entelia.Engine.Index.Write
 import Entelia.Engine.Index.Codec
+import Entelia.Engine.Semantics.Store
+import Entelia.Engine.Semantics.Runtime
+import Entelia.Engine.Semantics.Contracts
