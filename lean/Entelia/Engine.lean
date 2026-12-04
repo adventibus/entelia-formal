@@ -52,3 +52,4 @@ import Entelia.Engine.Semantics.Prov
 import Entelia.Engine.Semantics.Safety
 import Entelia.Engine.Semantics.Refine
 import Entelia.Engine.Semantics.Atomic
+import Entelia.Engine.Semantics.Arrival

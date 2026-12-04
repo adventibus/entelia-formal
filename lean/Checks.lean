@@ -389,3 +389,12 @@ end Entelia.Foundation.Checks
 #print axioms Entelia.Engine.Semantics.a_T3_attempt
 #print axioms Entelia.Engine.Semantics.commit_step
 #print axioms Entelia.Engine.Semantics.a_T3_job
+#print axioms Entelia.Engine.Semantics.arrival_present
+#print axioms Entelia.Engine.Semantics.stampAt_app
+#print axioms Entelia.Engine.Semantics.changes_app
+#print axioms Entelia.Engine.Semantics.commit_record
+#print axioms Entelia.Engine.Semantics.stamp_kept
+#print axioms Entelia.Engine.Semantics.stamp_kept_valid
+#print axioms Entelia.Engine.Semantics.alloc_kept
+#print axioms Entelia.Engine.Semantics.covers_kept
+#print axioms Entelia.Engine.Semantics.arrival_commit

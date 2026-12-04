@@ -1054,4 +1054,23 @@ The bottom layer of the concrete Indexer is not extended during S1–S8.
 | S3 | Done. `Semantics/Refine`: the Store always holds a Kernel state and its token (`HeadOK`). Along a run the token never decreases, and two states with the same token hold the same Kernel state (`RJ.trace`). So a commit applies to exactly the state `chk` checked, and `ChkSound` makes it one Kernel commit; a restore is one Kernel restore (`RestoreSound`). A-T2: every step projects to no Kernel step or to one (`a_T2`); with K-A1 every state holds a valid Kernel state (`a_T2_valid`, by K-C3). Admission is trivial in the checked modes (`admitted_checked`). `Semantics/Atomic`: A-T3. A commit writes state, token and status in one transaction (`commit_apply`, `commit_sets`). Per attempt: a commit needs the attempt active, and a non-active status is final (`commit_active`, `ast_final`, `ast_trace`, `a_T3_attempt`). Every applied commit is one Kernel commit of the current state with the sent proposal, for the stored job with a current stamp, within the context (`commit_step`). Per job: while a job's record stays in the history, its stamp is gone and the job cannot commit again (`job_once`, `a_T3_job`). The safety part of A-T9 (a restore is one Kernel restore) is in `RJ.step`; linking the restored prefix to the operator's request is left to S6. |
 | S4–S8 | Not started |
 
-**Arrival (added to S4/S5).** A value arriving at a running executor is not a new reduction. It is what an ordinary Kernel commit of another executor does to $a$'s incoming payload: $h(\bar p)\gets h(\bar p)+v$, with $f(x)$ unchanged. The theorem to prove, linking A-T5 and A-T7, is that such an arrival leaves the running attempt's job, stamp, context, endpoints and allocations unchanged, and keeps its window rows present. Envelope private data is not payload, so the stamp is kept. A result computed on the stored context therefore still passes `chk` when the other commit conditions hold, it need not include the new value, and the commit leaves the unselected input, the arrival included, in the payload (`e_T11`). This is the event observation model the SDK can rely on.
+**Arrival.** A value arriving at a running executor is not a new reduction. It is what an ordinary Kernel commit of another executor $b$ does to an endpoint $p$ of the running executor $a$:
+
+$$\mathsf{Arrival}(M,M',p,v):\quad h'(\bar p)=h(\bar p)+v,\qquad f'(x)=f(x).$$
+
+The attempt record is unchanged by every transaction (`att_trace`). `Semantics/Arrival` proves that the arrival does not disturb the running attempt:
+
+| Property | Theorem | Condition on the arriving commit |
+|---|---|---|
+| Window rows present before are present after: selected inputs stay available | `arrival_present` | None |
+| The attempt's stamp stays current | `stamp_kept`, `stamp_kept_valid` | The commit is not $a$'s, and leaves $a$'s envelope unchanged. Payload is not private data, so a mere delivery satisfies this |
+| The context's endpoints keep their allocations, so the context still covers the result | `alloc_kept`, `covers_kept` | The commit closes none of the context's channels |
+| A result computed on the stored context, without the new value, still passes `chk` | `arrival_commit` | The two conditions above, and the Kernel admits the result at the new state (bounded, admitted, acceptable evidence), by `ChkComplete` |
+
+So the Worker continues with the context it has, it need not include the new value, and its result commits when the other commit conditions hold. The commit then removes exactly its selection and leaves the rest of the payload, the arrival included (A-T7: `commit_read`, `e_T11`, Kernel-level lemmas in `Engine/Input.lean`). This is the event observation model the SDK can rely on.
+
+What `arrival_commit` does not claim:
+- that the Kernel admits the old result at the new state; that stays a hypothesis, and depends on the result's other premises;
+- anything about a commit of $a$ itself, a change of $a$'s envelope, or a close of a context channel. Each of these legitimately invalidates the attempt: by its stamp, by its stamp, or by coverage.
+
+The run-level statement, that Worker steps are invisible to the Engine and the Store (A-T5), is part of S4.
