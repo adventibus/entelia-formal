@@ -213,7 +213,18 @@ Here $\eta$ is the record's generation, $i$ its index, and $n$ the position of t
 
 ## R6. Engine
 
-The Engine realizes Kernel executions when computations run concurrently, take arbitrary time, perform external effects and fail. It uses the Kernel unchanged. It adds execution rights, activations with a local view, proposals and their realization, and durability. Workers compute; only the Engine applies.
+**Why a layer above the Kernel.** The Kernel is the ideal model with no time between observation and execution. Each execution is computed from, and applied to, the actor's current readable resources at one logical instant. This does not mean every executor knows the whole system; it means an actor's view and the state it executes on coincide.
+
+The Engine is the model in which they differ. A Worker computes from what it observed when its activation began, while other executors commit. The Engine's task is to preserve the meaning of the execution the Worker built from its observation when that execution is applied to the actual, later state. Its central result is therefore a simulation between the Worker's local execution and the concurrent Kernel execution (E-Sim, R6.3). Commit legality alone is not enough.
+
+The Engine uses the Kernel unchanged. It adds:
+
+- execution rights;
+- activations with a local view;
+- proposals and their realization;
+- durability.
+
+Workers compute; only the Engine applies.
 
 | Held by the Engine and Store | Done by a Worker |
 |---|---|
@@ -254,19 +265,30 @@ After each of the activation's own commits, $\Lambda$ is updated by that commit'
 - the endpoints it created or gave away are added or removed;
 - payloads on channels it owns at both ends follow its own sends and receives.
 
-Data that other executors add meanwhile stay outside $\Lambda$ until a later activation.
+Changes by other executors stay outside $\Lambda$ until a later activation. That covers both data that arrive and endpoints that others give $a$ by Duplicate or Transfer. In the actual state,
+
+$$O_a(k)=O^\Lambda\sqcup O^{\mathrm{hidden}}_a,$$
+
+where hidden endpoints are present in the Kernel but not observed by this activation.
+
+The activation's own Spawns and Duplicates add their new endpoints to $\Lambda$ at once, under symbolic names inside the proposal. After commit, the instantiation $\theta$ (R6.3) maps those names to the actual allocations and references, and $\Lambda$ uses those from then on.
 
 **Local-view relation.** $\operatorname{Rel}(\Lambda,k)$ holds when:
 
 1. $\Gamma_k(a)=\operatorname{enc}(s,\mathrm{cre},b)$;
 2. $O^\Lambda\subseteq O_a(k)$;
-3. for every $p\in O^\Lambda$, $h_k(\bar p)=h^\Lambda(\bar p)+w_p$ for some $w_p$, the unobserved arrivals.
+3. for every $p\in O^\Lambda$, $h_k(\bar p)=h^\Lambda(\bar p)+w_p$ for some $w_p$, the unobserved arrivals;
+4. if both ends of a channel are in $O^\Lambda$, both of its payloads equal their local values ($w_p=0$ on that channel).
 
 At Acquire, $\operatorname{Rel}$ holds with every $w_p=0$.
 
+**Why clause 4 holds.** Clause 4 needs no new mechanism. When $a$ owns both ends, no other executor can write to, read from, move or close that channel, so only $a$'s own operations change it. This holds whether $a$ owned both ends at Acquire or built the channel in its own executions.
+
+Clause 1 holds at commit boundaries: the Worker's computation since its last commit is not yet in either state.
+
 **E-V (the relation is maintained).** $\operatorname{Rel}$ is preserved:
 
-- by every commit of another actor, by K-E1;
+- by every commit of another actor (*external commit preservation*), by K-E1: $\Lambda$ itself is unchanged, and the actual state only adds unobserved data and hidden endpoints;
 - by every commit of the activation, realized as in R6.3.
 
 So for each incoming resource the actual payload is the local payload plus what arrived unobserved.
@@ -316,12 +338,32 @@ Arguments are endpoints of the view or symbolic names bound by earlier operation
 
 In a commutative monoid such a decomposition always exists. Where $C$ is not cancellative there may be other decompositions, and the realization must choose this one. The record keeps $w$, and replay never re-chooses.
 
-**E-R (realizability).** Assume $\ell$ admits every computation, and that labels and channel names are unbounded, so fresh ones can be chosen absent from the current state. If $\operatorname{Rel}(\Lambda,k)$ holds and every premise of $\hat\varepsilon$ holds on the running local view, then a realization exists at $k$, except when an actual-state premise that the view cannot see fails:
+**Each operation under external extension.** The actual state differs from the local view only by unobserved data, hidden endpoints, and changed peers on channels whose other end $a$ does not own.
 
-- a $\mathsf{dup}$ or $\mathsf{xfer}$ along a $q$ whose other end has meanwhile come to $a$ itself (the channel is now co-located);
-- a $\mathsf{terminate}$ after another executor gave $a$ an endpoint.
+| Operation | Stable under external extension? | Reason |
+|---|---|---|
+| Compute (own data) | yes | private data change only by $a$ (K-E1) |
+| $\mathsf{receive}(p,v)$ of observed data | yes | the actual payload is $r+v+w_p$; residual $r+w_p$ |
+| $\mathsf{send}(p,v)$ on an owned endpoint | yes | $p$ is still owned; the recipient is the current owner of $\bar p$ |
+| $\mathsf{close}(e)$, both ends in $O^\Lambda$ | yes | clause 4: payloads are exactly the local ones |
+| $\mathsf{spawn}(t,d)$ | yes, given fresh names | allocation needs only absence from the current state |
+| $\mathsf{xfer}(p,q)$, moving $p$ | the moved endpoint: yes | unobserved data on $\bar p$ move with $p$ to its new owner and are not lost; $\Lambda$ drops $p$ |
+| $\mathsf{dup}(q)$, $\mathsf{xfer}(\cdot,q)$ | depends on the peer | needs $q$'s other end owned by another executor; it may meanwhile have come to $a$ (co-located) |
+| $\mathsf{terminate}$ | can break | needs $O_a=\varnothing$; hidden endpoints make it false |
 
-Computes are inserted where a Send or Spawn needs a value staged and a staged copy must be removed.
+These per-operation facts are proved first, from $\mathsf M_5$ legality and K-E1. They decide what the Engine can and cannot guarantee. The Kernel gets no reservation, lock, mode or "terminating" state to make the last two rows stable. That would restrict the Kernel to solve an Engine problem.
+
+**E-R (realizability).** Assume $\ell$ admits every computation, and that labels and channel names are unbounded, so fresh ones can be chosen absent from the current state. If $\operatorname{Rel}(\Lambda,k)$ holds and every premise of $\hat\varepsilon$ holds on the running local view, then a realization exists at $k$, unless a step of the last two rows fails on the actual state. Computes are inserted where a Send or Spawn needs a value staged and where a staged copy must be removed.
+
+**E-Sim (activation simulation).** Fix an activation with local views $\Lambda_0\xrightarrow{\hat\varepsilon_1}\Lambda_1\xrightarrow{\hat\varepsilon_2}\cdots$, and any interleaving of other actors' commits with its own commits in the Kernel ($M_0\xrightarrow{B}M_1\xrightarrow{\varepsilon_1}M_2\xrightarrow{C}M_3\xrightarrow{\varepsilon_2}\cdots$). Then, as long as each realization exists:
+
+- $\operatorname{Rel}(\Lambda_j,M)$ holds at every point;
+- each $\varepsilon_j$ realizes $\hat\varepsilon_j$: it has the same new data $b'$, the same consumed values and the same outputs;
+- the only difference is that unobserved data are kept in the Kernel: locally $(b,x)\to(b',r,z)$, and actually $(b,x+y)\to(b',r+y,z)$.
+
+What E-Sim does *not* say: that re-running the program on the newer input $x+y$ gives the same result. It says that the execution built from $x$ is applied soundly to the extended state.
+
+In programming terms, a Worker considers only its own input and its own operations. It never restarts, patches its state, or rebuilds a result because other executors acted meanwhile.
 
 **Recipient.** A realized $\mathsf{xfer}$ or $\mathsf{send}$ goes to whoever owns the other end at commit, which may differ from the owner when the view was taken (R3.1). E-R guarantees legality and preserved arrivals, not the same recipient.
 
@@ -342,7 +384,7 @@ A successful commit updates $\Lambda$ (R6.2) and may release the right in the sa
 | E-1 Soundness | Every Engine change of the Kernel state is a Kernel commit or restore. Rights and their changes alter no Kernel state. | Definition |
 | E-2 Exclusive rights | At most one valid right per executor. After Release, Revoke or Restore, commits under the old right are rejected. | Condition 1; fresh identities |
 | E-3 At most once | Each proposal applies at most once. The commits of an activation form a chain. | Condition 2 |
-| E-4 Input stability | Arrivals during an activation are preserved, and are never consumed by a proposal that did not see them. A proposal valid on its local view is rejected only in the cases of E-R. | E-V, E-R, K-E1 |
+| E-4 Input stability | Arrivals and endpoints gained during an activation are preserved and never consumed by a proposal that did not see them. A proposal valid on its local view is rejected only in the cases of E-R, and is otherwise applied with the same meaning (E-Sim). | E-V, E-R, E-Sim, K-E1 |
 | E-5 Restore | No commit uses a right or local view from before a restore, because Restore ends every right. | Restore rule of R6.1 |
 | E-6 Durability and restart | Applied commits and rights survive crashes. Engine memory may be lost at any time; restart reads the Store. | Store contract |
 | E-7 Effects | An external effect changes the Kernel state only through a later commit. The Engine infers nothing about an effect from a failed or lost activation. | Only commits change $k$ |
@@ -410,7 +452,8 @@ None of these calls changes anything until `ctx.commit()`. `bind` and `provide` 
 | Composition | One live actor for every step; legality is checked step by step; one lifecycle (R3.2, R3.3) |
 | Fresh references | Typed $\mathsf{at}(\eta,i,n)$ for executors and channels, and $\mathsf{gen}$ for genesis (R4.3) |
 | Proposal and witness | Engine: the Worker proposes an abstract execution; commit realizes it on the current state, keeping unobserved arrivals as read residuals; the record keeps the concrete witness (R6.3, E-R) |
-| Observation | Engine only: once per activation, at Acquire; the local view changes only by the activation's own commits (R6.2, E-V) |
+| Observation | Engine only: once per activation, at Acquire; the local view changes only by the activation's own commits; data and endpoints from others stay hidden until a later activation (R6.2, E-V) |
+| Topology changes | Own Spawn, Duplicate, Transfer and Close update the view; Close of a channel owned at both ends is stable; Duplicate and Transfer depend on the peer; Terminate can fail on hidden endpoints. No Kernel restriction is added for these (R6.3) |
 | Execution rights | One right per executor, identified by a fresh $x$; acquire, release, revoke; Store metadata outside the Kernel (R6.1) |
 | Stale and duplicate proposals | Rejected by the right identity and the commit number within the right (R6.4, E-2, E-3) |
 | Restore | Ends every right, so no pre-restore right or view can commit (E-5) |
@@ -425,6 +468,7 @@ Lean stages:
 | S2 | Actor, execution, commit and record on `Witness`; remove kinds |
 | S3 | K-T1–T5, K-C, K-E1 per step, lifted to executions |
 | S4 | Replay and restore with new references |
-| S5 | Engine: rights, activation and local view, abstract executions, projection, realization, commit rule; E-V, E-R, E-1–E-7 |
+| S5a | Per-operation behaviour under external extension (the table of R6.3), from $\mathsf M_5$ legality and K-E1, before any Engine definition |
+| S5b | Engine: rights, activation and local view, abstract executions, projection, realization, commit rule; E-V, E-R, E-Sim, E-1–E-7 |
 | S6 | Model and run: a genesis with $\omega$ and a Root type, a provision and a binding as single executions, a Pending/Done tool step, termination, a revoked right rejected, restore ending rights |
 | S7 | Specs, README, axiom audit |
