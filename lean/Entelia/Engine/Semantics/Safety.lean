@@ -198,7 +198,7 @@ theorem TP.commit_worker {tr : List (SysState (runtime C W U))} {x : Id} {k : WI
       Sent C W U tr k x r ev := by
   generalize hT : txCommit (UId := UId) (.worker x k) τ k' = T at h
   cases h with
-  | commit hρ hk hτ hok hc ho =>
+  | commit hρ hk hτ hok _hal hc ho =>
     rename_i o τ₀ k₀ ρ kr r ev
     cases o with
     | worker x₀ k₁ =>

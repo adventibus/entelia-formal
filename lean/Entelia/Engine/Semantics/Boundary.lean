@@ -1,6 +1,6 @@
 /-
   Entelia Engine — abstract semantics: input preservation and the boundary
-  Source: `spec/engine.md` E6.1, E6.2, E10.5 (A-T7, A-Users), E10.8 (S5).
+  Source: `spec/engine.md` E6.1, E6.2, E10.5 (A-T7, A-Users), E10.8 (S5, S7).
 
   - **A-T7, input preservation** (`a_T7`): every step of a run leaves the Kernel state, restores
     it, or commits; and a commit removes exactly its selection: an endpoint its witness does not
@@ -11,14 +11,20 @@
     admitted by the policy for its User (`admit`), and a connection key, once written, holds
     that association or its tombstone forever.
   - **A-Users, User isolation** (`a_Users_iso`): a commit for a connection that applies was
-    built by `chk` on a proposal of `ω` for that connection's stored association, and the
-    connection is the sending User's. With `BoundarySafe`, the proposal names only the
-    association's endpoint, and no other User is ever admitted to that endpoint. Restores and
-    closes apply only on a connection of the requesting User, restores only on an operator
-    connection (`restore_auth`, `close_auth`).
+    built by `chk`, on the current Kernel state, on a proposal of `ω` for that connection's
+    stored association; the connection is the sending User's, the association was admitted for
+    that User, and its allocation is current in that state (`allocOK`, sound by `AllocSound`).
+    With `BoundarySafe` the proposal is for the association (`ForAssoc`): every endpoint and
+    channel it names, its kind's included, is the association's, and unless the association
+    carries operator decisions it is a plain ordinary commit. No other User is ever admitted to
+    that endpoint. Restores and closes apply only on a connection of the requesting User,
+    restores only on an operator connection (`restore_auth`, `close_auth`).
   - **A-Users, output isolation** (`a_Users_out`): every `Deliver(κ, seq, b)` in flight to User
     `l` is, with `OutSound`, an entry of the outbox view of the endpoint of an association of `l`
-    on `κ`, at a Kernel state of the run, admitted for `l`.
+    on `κ`, at a Kernel state of the run in which the association's allocation is current,
+    admitted for `l`.
+  - **No attempt for `ω`** (`no_omega_att`): no draft exists for `ω`, so every attempt in every
+    state of a run is for another executor; no Worker is ever dispatched as `ω`.
 -/
 
 import Entelia.Engine.Semantics.Atomic
@@ -186,6 +192,50 @@ theorem assoc_adm_mem {tr : List (SysState (runtime C W U))} {d : SysState (runt
     · exact assoc_adm_trace C W U _ _ htr
     · exact ih htr.2 (by simpa using hd₁)
 
+/-! ## No attempt for `ω`
+
+The boundary is not a Worker job: no draft exists for `ω`, so the Engine creates no attempt for it
+and dispatches no Worker as `ω`. -/
+
+/-- Every attempt stored names a job of an executor other than `ω`. -/
+def NoOmegaAtt (s : St) : Prop :=
+  ∀ x (A : LAtt Sid Auth WId), s (.att x) = some (.att A) → A.job.1 ≠ .omega
+
+theorem noOmegaAtt_keep {K : KernelModel Id Id (Bag Sid Auth) Sid Auth Nat} {adm}
+    (hC : Contracts K C adm) {tr : List (SysState (runtime C W U))} {T : TX} (hT : TP C W U tr T)
+    {s : St} (h : NoOmegaAtt s) : NoOmegaAtt (T.apply s) := by
+  intro x A hv
+  rcases apply_cases T s (.att x) with he | ⟨-, v, hm, he⟩
+  · rw [he] at hv; exact h x A hv
+  · rw [he] at hv; subst hv
+    cases hT with
+    | @create _ _ _ _ a D _ _ hD =>
+      simp only [txCreate, List.mem_cons, Prod.mk.injEq, Option.some.injEq,
+        Val.att.injEq, reduceCtorEq, and_false, or_false, List.not_mem_nil] at hm
+      obtain ⟨-, rfl⟩ := hm
+      have hj : D.job.1 = a := (hC.ctx _ _ _ hD).1
+      intro ho
+      rw [hj] at ho; subst ho
+      rw [hC.boundary.2.2.2] at hD; cases hD
+    | commit =>
+      simp only [txCommit, originW, tokVal, List.cons_append, List.nil_append, List.mem_cons,
+        Prod.mk.injEq, reduceCtorEq, false_and, false_or] at hm
+      split at hm <;> simp at hm
+    | _ => simp [readTx, txAssoc, txFail, txClose, txRestore, tokVal] at hm
+
+/-- No attempt for `ω`: in every state of a run, every stored attempt is for an executor other
+    than `ω`. -/
+theorem no_omega_att {K : KernelModel Id Id (Bag Sid Auth) Sid Auth Nat} {adm}
+    (hC : Contracts K C adm) : ∀ (tr : List (SysState (runtime C W U))) (d : SysState (runtime C W U)),
+    Trace (runtime C W U) (d :: tr) → NoOmegaAtt d.s
+  | [], d, h => by
+    simp only [Trace] at h; subst h
+    intro x A hv; simp [SysState.init, runtime, genesis] at hv
+  | d₁ :: tr, d, h => by
+    rcases tp_change C W U h.2 h.1 with he | ⟨T, hT, he⟩
+    · rw [he]; exact no_omega_att hC tr d₁ h.2
+    · rw [he]; exact noOmegaAtt_keep C W U hC hT (no_omega_att hC tr d₁ h.2)
+
 /-! ## A-T7: input preservation -/
 
 /-- A-T7: every step of a run leaves the Kernel state, restores it, or commits; a commit leaves
@@ -211,17 +261,19 @@ theorem a_T7 {K : KernelModel Id Id (Bag Sid Auth) Sid Auth Nat} {adm} (hC : Con
 /-! ## A-Users: User isolation -/
 
 /-- The provenance of a commit request for a connection: a proposal of `ω` for an association
-    read in the run, checked by `chk` on a Kernel state read in the run. -/
+    read in the run, checked by `chk` on a Kernel state and token read in the run, at which the
+    association's allocation was current. -/
 theorem TP.commit_user {tr : List (SysState (runtime C W U))} {l : UId} {κ : Id} {A : LAssoc UId}
     {seq : Nat} {input : Bool} {τ : Nat × Nat} {k' : KSt Sid Auth}
     (h : TP C W U tr (txCommit (.user l κ A seq input) τ k')) :
     ∃ (A₀ : LAssoc UId) (seq₀ : Nat) (r : LRes Sid Auth) (ev : Ev) (ρ ρ' : St) (kr : KSt Sid Auth),
-      RunRead C W U tr ρ ∧ kstOf (ρ .kst) = some kr ∧ C.chk kr none r ev = some k' ∧
+      RunRead C W U tr ρ ∧ kstOf (ρ .kst) = some kr ∧ tokOf (ρ .head) = some τ ∧
+      C.chk kr none r ev = some k' ∧ C.allocOK kr A₀.p A₀.χ = true ∧
       RunRead C W U tr ρ' ∧ assocOf (ρ' (.assoc κ)) = some A₀ ∧
       ((∃ b, r = C.omegaIn A₀ seq₀ b) ∨ r = C.omegaAck A₀ seq₀) := by
   generalize hT : txCommit (Sid := Sid) (Auth := Auth) (WId := WId) (.user l κ A seq input) τ k' = T at h
   cases h with
-  | commit hρ hk hτ hok hc ho =>
+  | commit hρ hk hτ hok _hal hc ho =>
     rename_i o τ₀ k₀ ρ kr r ev
     cases o with
     | worker x₀ k₁ =>
@@ -234,8 +286,18 @@ theorem TP.commit_user {tr : List (SysState (runtime C W U))} {l : UId} {κ : Id
         true_and] at hR hW
       obtain ⟨rfl, -⟩ := hR
       obtain ⟨rfl, -⟩ := hW
-      obtain ⟨⟨ρ', hρ', ha'⟩, -, hr⟩ := ho
-      refine ⟨A₀, seq₀, r, ev, ρ, ρ', kr, hρ, hk, by simpa [originAtt] using hc, hρ', ha', ?_⟩
+      -- the condition tells the token apart
+      let ρ₀ : AStore Sid Auth WId UId := fun key =>
+        if key = .head then some (tokVal τ₀) else if key = .assoc κ then some (.assoc A₀)
+        else none
+      have hc₀ := congrArg (fun T => T.cond (restrict ρ₀ T.R)) hT
+      obtain ⟨⟨ρ', hρ', ha'⟩, hl₀, hr⟩ := ho
+      simp [txCommit, headIs, originOK, originKeys, assocIs, ρ₀, restrict, tokOf, assocOf, tokVal,
+        hl₀] at hc₀
+      obtain ⟨h1, -⟩ := hc₀
+      subst h1
+      refine ⟨A₀, seq₀, r, ev, ρ, ρ', kr, hρ, hk, hτ, by simpa [originAtt] using hc,
+        by simpa [allocCur] using _hal, hρ', ha', ?_⟩
       cases input₀
       · exact .inr (by simpa using hr)
       · exact .inl (by simpa using hr)
@@ -259,32 +321,35 @@ theorem TP.commit_user {tr : List (SysState (runtime C W U))} {l : UId} {κ : Id
       assocOf, tokVal] at hc
 
 /-- A-Users, User isolation: a commit request for connection `κ` of User `l` that applies is a
-    `chk` of a proposal of `ω` for the association stored on `κ`, which is `l`'s and was
-    admitted for `l`. With `BoundarySafe`, the proposal names only that association's endpoint,
-    and no other User is ever admitted to it. -/
+    `chk`, on the current Kernel state, of a proposal of `ω` for the association stored on `κ`,
+    which is `l`'s and was admitted for `l`, and whose allocation is current in that state. With
+    `BoundarySafe` the proposal is for that association (`ForAssoc`): every endpoint and channel
+    it names, its kind's included, is the association's, and unless the association carries
+    operator decisions it is a plain ordinary commit. No other User is ever admitted to the
+    association's endpoint. -/
 theorem a_Users_iso {K : KernelModel Id Id (Bag Sid Auth) Sid Auth Nat} {adm} (hC : Contracts K C adm)
     {tr : List (SysState (runtime C W U))} {d : SysState (runtime C W U)}
-    (htr : Trace (runtime C W U) (d :: tr)) {t : RTag} {l : UId} {κ : Id} {A : LAssoc UId}
+    (htr : Trace (runtime C W U) (d :: tr)) (hAd : Admitted C W U adm (d :: tr))
+    {t : RTag} {l : UId} {κ : Id} {A : LAssoc UId}
     {seq : Nat} {input : Bool} {τ : Nat × Nat} {k' : KSt Sid Auth}
     (hp : (⟨.mach .engine, .store, .req t (txCommit (.user l κ A seq input) τ k')⟩ : Packet _ _ _ _ _) ∈ d.n)
     (ha : (txCommit (.user l κ A seq input) τ k').applies d.s = true) :
     ∃ (A₀ : LAssoc UId) (r : LRes Sid Auth) (ev : Ev) (kr : KSt Sid Auth) (cred : Blob),
       d.s (.assoc κ) = some (.assoc A₀) ∧ A₀.user = l ∧
       C.admit l cred = some (A₀.p, A₀.χ, A₀.operator) ∧
-      (∃ d₁ ∈ d :: tr, d₁.s .kst = some (.kst kr)) ∧ C.chk kr none r ev = some k' ∧
-      r.cre = .omega ∧ (∀ pv ∈ r.V ++ r.W, pv.1 = A₀.p) ∧
+      cur d.s = some kr ∧ C.chk kr none r ev = some k' ∧ ChanAlloc kr.J A₀.χ A₀.p.chan ∧
+      ForAssoc A₀ r ∧
       ∀ l' cred' χ' op', C.admit l' cred' = some (A₀.p, χ', op') → l' = l := by
   have hv := (VJ.trace C W U tr d htr).2.1 _ hp rfl
-  obtain ⟨A₀, seq₀, r, ev, ρ, ρ', kr, ⟨d₁, hd₁, hag⟩, hk, hc, ⟨d₂, hd₂, hag'⟩, ha', hr⟩ :=
+  obtain ⟨A₀, seq₀, r, ev, ρ, ρ', kr, hρ, hk, hτ, hc, hal, ⟨d₂, hd₂, hag'⟩, ha', hr⟩ :=
     TP.commit_user C W U hv
   -- the association read is stored now
   have h₂ : d₂.s (.assoc κ) = some (.assoc A₀) := by
     have h0 := assocOf_some ha'
     rw [← hag' _ (by rw [h0]; exact fun h => by cases h), h0]
-  have hcond : assocIs (restrict d.s [Key.kst, .head, .assoc κ]) κ l = true := by
-    simp only [Txn.applies, txCommit, originKeys, originOK, List.cons_append, List.nil_append,
-      Bool.and_eq_true] at ha
-    exact ha.2
+  simp only [Txn.applies, txCommit, originKeys, originOK, List.cons_append, List.nil_append,
+    Bool.and_eq_true] at ha
+  obtain ⟨hhead, hcond⟩ := ha
   simp only [assocIs, decide_eq_true_eq, restrict_mem (by simp : Key.assoc κ ∈ [Key.kst, .head, .assoc κ])] at hcond
   obtain ⟨A₁, hA₁, hl⟩ : ∃ A₁, assocOf (d.s (.assoc κ)) = some A₁ ∧ A₁.user = l := by
     cases h : assocOf (d.s (.assoc κ)) with
@@ -295,16 +360,16 @@ theorem a_Users_iso {K : KernelModel Id Id (Bag Sid Auth) Sid Auth Nat} {adm} (h
   subst he
   obtain ⟨cred, hcred⟩ := assoc_adm_trace C W U tr d htr κ _ hs
   rw [hl] at hcred
-  have hkr : d₁.s .kst = some (.kst kr) := by
-    have h0 := kstOf_some hk
-    rw [← hag _ (by rw [h0]; exact fun h => by cases h), h0]
+  -- the state read is the current one: the head is as read
+  have hh : d.s .head = some (tokVal τ) := headIs_eq (by simp) hhead
+  have hkk := read_is_cur C W U (RJ.trace hC tr d htr hAd) hρ hk hτ hh
   have hB := hC.boundary
-  have hrB : r.cre = .omega ∧ ∀ pv ∈ r.V ++ r.W, pv.1 = A₁.p := by
+  have hrB : ForAssoc A₁ r := by
     rcases hr with ⟨b, rfl⟩ | rfl
     · exact hB.1 A₁ seq₀ b
     · exact hB.2.1 A₁ seq₀
-  exact ⟨A₁, r, ev, kr, cred, hs, hl, hcred, ⟨d₁, hd₁, hkr⟩, hc, hrB.1, hrB.2,
-    fun l' cred' χ' op' h' => hB.2.2 l' l cred' cred _ _ χ' _ op' _ h' hcred rfl⟩
+  exact ⟨A₁, r, ev, kr, cred, hs, hl, hcred, by simp [cur, hkk, kstOf], hc, hC.alloc kr _ _ hal,
+    hrB, fun l' cred' χ' op' h' => hB.2.2.1 l' l cred' cred _ _ χ' _ op' _ h' hcred rfl⟩
 
 /-- A restore that applies is on a connection of the requesting User, and an operator one. -/
 theorem restore_auth {s : St} {τ : Nat × Nat} {k' : KSt Sid Auth} {κ : Id} {l : UId}
@@ -341,9 +406,10 @@ theorem a_Users_out {K : KernelModel Id Id (Bag Sid Auth) Sid Auth Nat} {adm} (h
     (hp : (⟨.mach .engine, .mach (.user l), .msg (.deliver κ seq b)⟩ : Packet _ _ _ _ _) ∈ d.n) :
     ∃ d₁ ∈ d :: tr, ∃ (A : LAssoc UId) (kk : KSt Sid Auth) (cred : Blob),
       d₁.s (.assoc κ) = some (.assoc A) ∧ A.user = l ∧ d₁.s .kst = some (.kst kk) ∧
-      (seq, b) ∈ view kk A.p ∧ C.admit l cred = some (A.p, A.χ, A.operator) ∧
+      ChanAlloc kk.J A.χ A.p.chan ∧ (seq, b) ∈ view kk A.p ∧
+      C.admit l cred = some (A.p, A.χ, A.operator) ∧
       ∀ l' cred' χ' op', C.admit l' cred' = some (A.p, χ', op') → l' = l := by
-  obtain ⟨ρ, ⟨d₁, hd₁, hag⟩, A, kk, hA, hl, hk, hm⟩ := (VJ.trace C W U tr d htr).2.1 _ hp rfl
+  obtain ⟨ρ, ⟨d₁, hd₁, hag⟩, A, kk, hA, hl, hk, hal, hm⟩ := (VJ.trace C W U tr d htr).2.1 _ hp rfl
   have hA₁ : d₁.s (.assoc κ) = some (.assoc A) := by
     have h0 := assocOf_some hA
     rw [← hag _ (by rw [h0]; exact fun h => by cases h), h0]
@@ -352,8 +418,8 @@ theorem a_Users_out {K : KernelModel Id Id (Bag Sid Auth) Sid Auth Nat} {adm} (h
     rw [← hag _ (by rw [h0]; exact fun h => by cases h), h0]
   obtain ⟨cred, hcred⟩ := assoc_adm_mem C W U htr hd₁ κ A hA₁
   rw [hl] at hcred
-  exact ⟨d₁, hd₁, A, kk, cred, hA₁, hl, hk₁, hO kk A.p _ hm, hcred,
-    fun l' cred' χ' op' h' => hC.boundary.2.2 l' l cred' cred _ _ χ' _ op' _ h' hcred rfl⟩
+  exact ⟨d₁, hd₁, A, kk, cred, hA₁, hl, hk₁, hC.alloc kk _ _ hal, hO kk A.p _ hm, hcred,
+    fun l' cred' χ' op' h' => hC.boundary.2.2.1 l' l cred' cred _ _ χ' _ op' _ h' hcred rfl⟩
 
 end System
 

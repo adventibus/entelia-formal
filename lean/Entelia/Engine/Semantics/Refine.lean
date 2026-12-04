@@ -196,7 +196,7 @@ theorem RJ.step {K : KM} {adm} (hC : Contracts K C adm) {tr} {d d' : SysState (r
       cases hap : T.applies d.s
       · rw [notapplied hap]; exact ⟨k, hcur, .inl rfl⟩
       · cases hTP with
-        | commit hρ hkr hτ hok hc ho =>
+        | commit hρ hkr hτ hok _hal hc ho =>
           rename_i o τ k' ρ kr r ev
           have hh : d.s .head = some (tokVal τ) := by
             have : headIs (restrict d.s (txCommit o τ k').R) τ = true := by

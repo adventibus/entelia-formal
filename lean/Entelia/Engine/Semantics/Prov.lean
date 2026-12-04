@@ -107,8 +107,8 @@ inductive TP (tr : List SS) : TX → Prop where
   | commit {o : Origin WId UId} {τ : Nat × Nat} {k' : KSt Sid Auth} {ρ : St} {k : KSt Sid Auth}
       {r : LRes Sid Auth} {ev : Ev} :
       RunRead C W U tr ρ → kstOf (ρ .kst) = some k → tokOf (ρ .head) = some τ →
-      originOK ρ o = true → C.chk k (originAtt ρ o) r ev = some k' → OSent C W U tr o r ev →
-      TP tr (txCommit o τ k')
+      originOK ρ o = true → allocCur C k o = true → C.chk k (originAtt ρ o) r ev = some k' →
+      OSent C W U tr o r ev → TP tr (txCommit o τ k')
   | fail (x k) : TP tr (txFail x k)
   | assoc {κ : Id} {A : LAssoc UId} {cred : Blob} :
       C.admit A.user cred = some (A.p, A.χ, A.operator) → TP tr (txAssoc κ A)
@@ -130,7 +130,7 @@ def ExecOK (tr : List SS) (k : WId) (x : Id) (c : LCtx Sid Auth) : Prop :=
 def DelOK (tr : List SS) (l : UId) (κ : Id) (seq : Nat) (b : Blob) : Prop :=
   ∃ ρ, RunRead C W U tr ρ ∧ ∃ (A : LAssoc UId) (kk : KSt Sid Auth),
     assocOf (ρ (.assoc κ)) = some A ∧ A.user = l ∧ kstOf (ρ .kst) = some kk ∧
-    (seq, b) ∈ C.outbox kk A.p
+    C.allocOK kk A.p A.χ = true ∧ (seq, b) ∈ C.outbox kk A.p
 
 /-- What the Engine may hold in its inbox. -/
 def InOK (tr : List SS) : Entry → Prop
@@ -194,7 +194,7 @@ theorem TP.mono {T : TX} (h : TP C W U tr T) : TP C W U (d' :: tr) T := by
   cases h with
   | read ks => exact .read ks
   | create h1 h2 h3 => exact .create h1.mono h2 h3
-  | commit h1 h2 h3 h4 h5 h6 => exact .commit h1.mono h2 h3 h4 h5 h6.mono
+  | commit h1 h2 h3 h4 h5 h6 h7 => exact .commit h1.mono h2 h3 h4 h5 h6 h7.mono
   | fail x k => exact .fail x k
   | assoc h => exact .assoc h
   | close κ l => exact .close κ l
@@ -366,9 +366,10 @@ theorem EP.respond (h : EP C W U tr x) {π : Purpose Sid Auth WId UId} (hπ : Pd
     · rename_i kk τ hk hτ
       split
       · rename_i hok
+        simp only [Bool.and_eq_true] at hok
         split
         · rename_i k' hc
-          exact h.req (π := .commit o r ev) hπ (.commit hρ hk hτ hok hc hπ)
+          exact h.req (π := .commit o r ev) hπ (.commit hρ hk hτ hok.1 hok.2 hc hπ)
         · exact h.failOrigin o
       · exact h.failOrigin o
     · exact h
@@ -430,8 +431,11 @@ theorem EP.respond (h : EP C W U tr x) {π : Purpose Sid Auth WId UId} (hπ : Pd
     simp only [Semantics.respond]
     split
     · rename_i A kk hA hk
-      exact h.foldl_deliver _ _ _ (fun e he =>
-        ⟨ρ, hρ, A, kk, hA, rfl, hk, List.mem_of_mem_take he⟩)
+      split
+      · rename_i hal
+        exact h.foldl_deliver _ _ _ (fun e he =>
+          ⟨ρ, hρ, A, kk, hA, rfl, hk, hal, List.mem_of_mem_take he⟩)
+      · exact h
     · exact h
   | close => exact h
   | eclose κ =>

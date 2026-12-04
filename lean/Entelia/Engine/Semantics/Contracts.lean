@@ -142,15 +142,31 @@ def RestoreComplete (K : KM) (C : Cf) : Prop :=
   ∀ (k : KSt Sid Auth) i, i ≤ k.J.length → K.recoveryAuthorized k.J i →
     ∃ k', C.restore k i = some k'
 
-/-- The boundary policy (E6.1, E6.2): proposals for a connection are commits of `ω` on its
-    endpoint only, and distinct Users never get the same endpoint. -/
+/-- A proposal of `ω` for association `A` (E6.1, E6.2): of `ω`; every endpoint it names, its
+    kind's included, is the association's endpoint, and every channel its kind closes is that
+    endpoint's; and unless the association may carry operator decisions, it is a plain
+    ordinary commit (no request, no authority operation). -/
+def ForAssoc (A : LAssoc UId) (r : LRes Sid Auth) : Prop :=
+  r.cre = .omega ∧ (∀ p ∈ resRefs r, p = A.p) ∧ (∀ e ∈ kindChans r.kind, e = A.p.chan) ∧
+  (A.operator = false → r.kind = .ord none)
+
+/-- The boundary policy (E6.1, E6.2): proposals for a connection are for its association,
+    distinct Users never get the same endpoint, and `ω` is never dispatched to a Worker (its
+    computations run inside the Engine). -/
 def BoundarySafe (C : Cf) : Prop :=
-  (∀ (A : LAssoc UId) seq b, (C.omegaIn A seq b).cre = .omega ∧
-    ∀ pv ∈ (C.omegaIn A seq b).V ++ (C.omegaIn A seq b).W, pv.1 = A.p) ∧
-  (∀ (A : LAssoc UId) seq, (C.omegaAck A seq).cre = .omega ∧
-    ∀ pv ∈ (C.omegaAck A seq).V ++ (C.omegaAck A seq).W, pv.1 = A.p) ∧
-  ∀ l l' cred cred' p p' χ χ' op op', C.admit l cred = some (p, χ, op) →
-    C.admit l' cred' = some (p', χ', op') → p = p' → l = l'
+  (∀ (A : LAssoc UId) seq b, ForAssoc A (C.omegaIn A seq b)) ∧
+  (∀ (A : LAssoc UId) seq, ForAssoc A (C.omegaAck A seq)) ∧
+  (∀ l l' cred cred' p p' χ χ' op op', C.admit l cred = some (p, χ, op) →
+    C.admit l' cred' = some (p', χ', op') → p = p' → l = l') ∧
+  ∀ k, C.ctx k .omega = none
+
+/-- The allocation check is sound: it accepts only a current allocation. -/
+def AllocSound (C : Cf) : Prop :=
+  ∀ k p χ, C.allocOK k p χ = true → ChanAlloc k.J χ p.chan
+
+/-- The allocation check is complete: it accepts every current allocation. -/
+def AllocComplete (C : Cf) : Prop :=
+  ∀ (k : KSt Sid Auth) p χ, ChanAlloc k.J χ p.chan → C.allocOK k p χ = true
 
 /-- Delivered entries are entries of the endpoint's outbox, for the boundary's outbox view. -/
 def OutSound (C : Cf) (view : KSt Sid Auth → Ref Id → List (Nat × Blob)) : Prop :=
@@ -172,6 +188,7 @@ structure Contracts (K : KM) (C : Cf) (adm : LCtx Sid Auth → LRes Sid Auth →
   ctx : CtxSpec K C
   restore : RestoreSound K C
   boundary : BoundarySafe C
+  alloc : AllocSound C
   genesis : GenesisOK K C
 
 /-- The completeness contracts needed for recovery (E10.5, A-T8, A-T9). -/
@@ -180,6 +197,7 @@ structure Complete (K : KM) (C : Cf) (adm : LCtx Sid Auth → LRes Sid Auth → 
   chk : ChkComplete K C adm evOK B
   ctx : CtxComplete K C
   restore : RestoreComplete K C
+  alloc : AllocComplete C
 
 /-! ## Cost (an assumption of this level) -/
 
@@ -205,7 +223,7 @@ def CostBounded (c : Cost Sid Auth WId) (B : Nat) (f : Nat → Nat) : Prop :=
 /-! ## The trivial configuration keeps every soundness contract -/
 
 /-- A proposal of `ω` with no inputs or outputs. -/
-def emptyRes : LRes Sid Auth := ⟨.omega, [], 0, [], .term⟩
+def emptyRes : LRes Sid Auth := ⟨.omega, [], 0, [], .ord none⟩
 
 /-- Checks that never answer, at the Kernel's initial state. -/
 def trivialConf (K : KM) : Cf where
@@ -216,6 +234,7 @@ def trivialConf (K : KM) : Cf where
   omegaIn _ _ _ := emptyRes
   omegaAck _ _ := emptyRes
   admit _ _ := none
+  allocOK _ _ _ := false
   outB := 0
   k₀ := K.init
 
@@ -224,9 +243,12 @@ theorem trivial_contracts (K : KM) (adm : LCtx Sid Auth → LRes Sid Auth → Ev
   chk := by intro _ _ _ _ _ h; cases h
   ctx := by intro _ _ _ h; cases h
   restore := by intro _ _ _ h; cases h
-  boundary := ⟨fun _ _ _ => ⟨rfl, by simp [trivialConf, emptyRes]⟩,
-    fun _ _ => ⟨rfl, by simp [trivialConf, emptyRes]⟩,
-    by intro _ _ _ _ _ _ _ _ _ _ h; cases h⟩
+  boundary := ⟨fun _ _ _ => ⟨rfl, by simp [trivialConf, emptyRes, resRefs, kindRefs],
+      by simp [trivialConf, emptyRes, kindChans], fun _ => rfl⟩,
+    fun _ _ => ⟨rfl, by simp [trivialConf, emptyRes, resRefs, kindRefs],
+      by simp [trivialConf, emptyRes, kindChans], fun _ => rfl⟩,
+    ⟨(by intro _ _ _ _ _ _ _ _ _ _ h; cases h), fun _ => rfl⟩⟩
+  alloc := by intro _ _ _ h; cases h
   genesis := rfl
 
 theorem trivial_outSound (K : KM) (view : KSt Sid Auth → Ref Id → List (Nat × Blob)) :

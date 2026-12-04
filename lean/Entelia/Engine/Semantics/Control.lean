@@ -112,7 +112,9 @@ theorem small_respond {x y : EState Sid Auth WId UId} (h : y.out = x.out) (π : 
   cases π with
   | out κ =>
     simp only [Semantics.respond]; split
-    · exact small_fold h _ _ _ (by simp; omega)
+    · split
+      · exact small_fold h _ _ _ (by simp; omega)
+      · exact small_refl h
     · exact small_refl h
   | _ =>
     simp only [Semantics.respond, Semantics.onVal, Semantics.EState.fresh]

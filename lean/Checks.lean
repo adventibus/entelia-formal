@@ -419,6 +419,8 @@ end Entelia.Foundation.Checks
 #print axioms Entelia.Engine.Semantics.assocAdm_keep
 #print axioms Entelia.Engine.Semantics.assoc_adm_trace
 #print axioms Entelia.Engine.Semantics.assoc_adm_mem
+#print axioms Entelia.Engine.Semantics.noOmegaAtt_keep
+#print axioms Entelia.Engine.Semantics.no_omega_att
 #print axioms Entelia.Engine.Semantics.a_T7
 #print axioms Entelia.Engine.Semantics.TP.commit_user
 #print axioms Entelia.Engine.Semantics.a_Users_iso

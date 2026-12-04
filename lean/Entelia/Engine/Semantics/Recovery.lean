@@ -207,9 +207,9 @@ theorem req_pend (y : EState Sid Auth WId UId) (π) (T : TX) (o) :
 /-- A validation round with the reads `ρ` requests the commit when the check accepts. -/
 theorem onVal_commit (z : EState Sid Auth WId UId) {ρ : St} {o : Origin WId UId} {r ev k τ k'}
     (hk : kstOf (ρ .kst) = some k) (hτ : tokOf (ρ .head) = some τ) (hok : originOK ρ o = true)
-    (hc : C.chk k (originAtt ρ o) r ev = some k') :
+    (hal : allocCur C k o = true) (hc : C.chk k (originAtt ρ o) r ev = some k') :
     onVal C z ρ o r ev = z.req (.commit o r ev) (txCommit o τ k') := by
-  simp [Semantics.onVal, hk, hτ, hok, hc]
+  simp [Semantics.onVal, hk, hτ, hok, hal, hc]
 
 /-- A-T9: a validation round requests no commit when the check rejects: it fails the origin. -/
 theorem onVal_reject (z : EState Sid Auth WId UId) {ρ : St} {o : Origin WId UId} {r ev k τ}
@@ -272,6 +272,7 @@ theorem val_round {d : SysState (runtime C W U)} {x : EState Sid Auth WId UId}
       simp only [attIs, restrict_mem (by simp : Key.att xid ∈ [Key.kst, .head, .att xid, .ast xid]),
         restrict_mem (by simp : Key.ast xid ∈ [Key.kst, .head, .att xid, .ast xid]), hA, hst]
       simp [attOf, statusOf, hw]
+    · rfl
     · show C.chk k (attOf (restrict d.s [Key.kst, .head, .att xid, .ast xid] (.att xid))) r ev = some k'
       rw [restrict_mem (by simp), hA]; exact hc
   rw [show ({ x.req (.val o r ev) R with out := x.out } : EState Sid Auth WId UId) = z from rfl,
@@ -468,7 +469,7 @@ theorem TP.restore_inv {tr : List (SysState (runtime C W U))} {τ : Nat × Nat} 
     obtain ⟨h1, rfl⟩ := hc
     subst h1
     exact ⟨ρ, kr, i, hρ, hk, hτ, hres, hu⟩
-  | commit hρ hk hτ hok hc ho =>
+  | commit hρ hk hτ hok _hal hc ho =>
     rename_i o τ₀ k₀ ρ kr r ev
     cases o with
     | worker x₀ k₁ =>

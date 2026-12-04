@@ -8,7 +8,9 @@
     the stored attempt (`none` for the Engine's own commits of `ω`);
   - `restore k i`: the state after restoring the prefix of length `i`;
   - `outbox k p`: the outbox entries of a boundary endpoint;
-  - `omegaIn`, `omegaAck`, `admit`: the boundary's proposals and the association policy.
+  - `omegaIn`, `omegaAck`, `admit`: the boundary's proposals and the association policy;
+  - `allocOK k p χ`: endpoint `p`'s channel still has allocation `χ` in `k` (E6.1: a connection
+    is valid only while the allocation its association recorded is current).
   Their contracts are in `Semantics/Contracts.lean`. The Store does not check Kernel legality.
 
   The Engine program keeps the form of E4.5: incarnation, fresh identifiers, pending requests,
@@ -57,6 +59,7 @@ structure Conf where
   omegaIn : LAssoc UId → Nat → Blob → LRes Sid Auth
   omegaAck : LAssoc UId → Nat → LRes Sid Auth
   admit : UId → Blob → Option (Ref Id × EventRef × Bool)
+  allocOK : KSt Sid Auth → Ref Id → EventRef → Bool
   outB : Nat
   k₀ : KSt Sid Auth
 
@@ -218,12 +221,19 @@ def originAtt (ρ : St) : Origin WId UId → Option (LAtt Sid Auth WId)
   | .worker x _ => attOf (ρ (.att x))
   | .user .. => none
 
+/-- A connection's association still has its allocation in `k`; nothing for an attempt (its
+    context's allocations are checked by `chk`, through coverage). -/
+def allocCur (k : KSt Sid Auth) : Origin WId UId → Bool
+  | .worker .. => true
+  | .user _ _ A _ _ => C.allocOK k A.p A.χ
+
 /-- Validation (one round): with the state, token and origin read, check and request the
-    commit; if the check rejects, fail the origin. -/
+    commit; if the origin may no longer commit, or a connection's allocation is gone, or the
+    check rejects, fail the origin. -/
 def onVal (x : ES) (ρ : St) (o : Origin WId UId) (r : LRes Sid Auth) (ev : Ev) : ES :=
   match kstOf (ρ .kst), tokOf (ρ .head) with
   | some k, some τ =>
-    if originOK ρ o then
+    if originOK ρ o && allocCur C k o then
       match C.chk k (originAtt ρ o) r ev with
       | some k' => x.req (.commit o r ev) (txCommit o τ k')
       | none => failOrigin x o
@@ -306,7 +316,9 @@ def respond (x : ES) (π : Purpose Sid Auth WId UId) (ρ : St) (applied : Bool) 
   | .out κ =>
     match assocOf (ρ (.assoc κ)), kstOf (ρ .kst) with
     | some A, some kk =>
-      ((C.outbox kk A.p).take C.outB).foldl (fun x e => x.say (.user A.user) (.deliver κ e.1 e.2)) x
+      if C.allocOK kk A.p A.χ then
+        ((C.outbox kk A.p).take C.outB).foldl (fun x e => x.say (.user A.user) (.deliver κ e.1 e.2)) x
+      else x
     | _, _ => x
   | .close => x
   | .eclose κ =>
