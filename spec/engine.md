@@ -917,7 +917,9 @@ The general machine of §1 (`Machine`) is used as is. Its transactions $(R,\varp
 | $\mathsf{att}(x)$, $\mathsf{ast}(x)$ | The attempt $f(x)=(j,k_W,c)$: job, Worker, logical context. Its status is $\mathsf{active}$, $\mathsf{committed}$ or $\mathsf{failed}$ |
 | $\mathsf{assoc}(\kappa)$ | User connections, as in E6.1 |
 
-**The snapshot token** never repeats along a run. A commit raises $|J|$ at the same $\eta$, and a restore raises $\eta$. So $\mathsf{head}=\tau$ at application means that $\mathsf{kst}$ is the state that was read. This plays the role of the concrete head $(v,\eta)$.
+**The snapshot token** never repeats along a run. A commit raises $|J|$ at the same $\eta$, and a restore raises $\eta$. So $\mathsf{head}=\tau$ at application means that $\mathsf{kst}$ is the state that was read. This plays the role of the concrete head $(v,\eta)$ (`tok_step`: every Kernel step raises the token lexicographically, generation first).
+
+**Stamps** are logical too. The stamp of journal position $i$ is $(i,\ \text{the generation of the record at }i)$, and position $0$ is genesis. Records carry the generation they were committed in, so a record committed at the same position in a discarded branch has a different stamp. This replaces the concrete version identifiers.
 
 **All data are logical.** The following concrete notions have no counterpart at this level:
 - object identifiers, staging, reference counts and collection;
@@ -932,11 +934,13 @@ Each transaction is one atomic Store step, built by the Engine:
 
 | Transaction | Condition $\varphi$ | Writes $W$ |
 |---|---|---|
-| $\mathsf{create}(x,f)$ | $\mathsf{att}(x)$ absent; $\mathsf{head}=\tau$ as read | $\mathsf{att}(x):=f$, $\mathsf{ast}(x):=\mathsf{active}$ |
+| $\mathsf{create}(x,f)$ | $\mathsf{att}(x)$ and $\mathsf{ast}(x)$ absent | $\mathsf{att}(x):=f$, $\mathsf{ast}(x):=\mathsf{active}$ |
 | $\mathsf{commit}(o,k')$ | $\mathsf{head}=\tau$ as read; origin $o$ still able to commit: $\mathsf{ast}(x)=\mathsf{active}$ and $f(x)$ of the sending Worker, or $\mathsf{assoc}(\kappa)$ open and of the sending User | $\mathsf{kst}:=k'$, $\mathsf{head}:=\tau(k')$, $\mathsf{ast}(x):=\mathsf{committed}$ |
 | $\mathsf{fail}(x)$ | $\mathsf{ast}(x)=\mathsf{active}$ and $f(x)$ of the Worker | $\mathsf{ast}(x):=\mathsf{failed}$ |
 | $\mathsf{restore}(k')$ | $\mathsf{head}=\tau$ as read; an operator association of the requester | $\mathsf{kst}:=k'$, $\mathsf{head}:=\tau(k')$ |
 | $\mathsf{open}$, $\mathsf{close}$, read | As in E6.1; reads write nothing | — |
+
+Creation does not check the head. A context is a historical fact, committed data of the state it was read from (`CtxSpec`), and whether a result built on it may still commit is decided at commit time.
 
 Only the Engine may submit transactions. Attempt and association keys are written only when absent and are never deleted, so a delayed copy of a creation cannot apply twice.
 
@@ -1034,3 +1038,10 @@ Each stage ends with:
 The witness `chk` in S7 may compute on the whole logical state. It must keep the soundness and completeness contracts, but not `Cost`: `Cost` belongs to the implementation refinement. Bind, termination, close and move may stay outside the witness instance, with no completeness claimed for them.
 
 The bottom layer of the concrete Indexer is not extended during S1–S8.
+
+**Progress.**
+
+| Stage | Status |
+|---|---|
+| S1 | Done. `Semantics/Store`: keys, values, messages, the genesis Store, and the token (`tok_commit`, `tok_restore`, `tok_step`). `Semantics/Runtime`: `Conf` (`ctx`, `chk`, `restore`, `outbox`, the boundary), the transactions, the Engine program (Start, validation rounds, Failure, boundary commits, restore, delivery, recovery), the abstract Runtime, and the projection `proj`. `Semantics/Contracts`: stamps (`StampAt`), coverage, `CtxData`, `ChkSound`, `ChkComplete`, `CtxSpec`, `CtxComplete`, `RestoreSound`, `RestoreComplete`, `BoundarySafe`, `OutSound`, `GenesisOK`, admission, `Cost` and `CostBounded`. The trivial configuration keeps every soundness contract (`trivial_contracts`). |
+| S2–S8 | Not started |
