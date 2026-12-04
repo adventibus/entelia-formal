@@ -25,6 +25,11 @@ The Worker contract is needed only for the trusted checking mode (E4.6). The str
 
 The Engine adds no Kernel semantics, and the Kernel is used as defined (§9).
 
+**Two levels.** §10 states the Engine over an abstract ACID Store whose state is the logical Kernel state. It keeps the same machines, faults, Workers and protocol, and that level is the current verification target. Several parts of §2–§7 are the concrete level, a later implementation refinement (E10.7):
+- the Store layout and representation (E2.3–E2.5);
+- the Indexer and the commit transaction (E4.3–E4.4);
+- objects and bounded commits (§5).
+
 | Layer | Owns |
 |---|---|
 | Kernel | Legal data transitions, Provider, authority, atomic commit, history, restore |
@@ -816,7 +821,8 @@ Stated in `Obligations.lean` for configuration $C$, Workers $W$, Users $U$ and K
 Also proved: the genesis Store decodes to $k_0$ (`decode_genesis`); a Store invariant preserved by Engine transactions holds forever (`store_invariant`); a contract-keeping Worker exists (`simpleWorker_contract`); the Indexer contracts are satisfiable (`trivial_contracts`, `trivial_outSound`).
 
 **What remains.** Every protocol step, fault and contract of this document has a Lean definition, and every obligation is proved for every instance. Open:
-- the concrete, non-degenerate Indexer that keeps the contracts and the completeness contracts, and the E8.3 runs built with it. Its bottom layer is built and proved (`Index/`, below); the restricted Kernel instance and its plans are not;
+- the abstract Engine semantics of §10, with its obligations A-T1 … A-T9 and its witness runs, which is the current plan (E10.8);
+- the concrete, non-degenerate Indexer, now part of the implementation refinement (E10.7). Its bottom layer is built and proved (`Index/`, below). It is not extended for now;
 - eventual progress under fairness (E7.5).
 
 An independent review found that the earlier contracts were stated over every valid Store that agrees with a plan's reads. Genesis qualified, so `CtxSound` and `OutSound` allowed only genesis data, and `Accepts` contradicted the other contracts. The contracts now rest on read provenance, and `Accepts` is gone. A duplicated staging transaction for a User's input may re-stage an object after it was collected; it is collected again once the connection closes (space, not safety).
@@ -876,3 +882,148 @@ For $C_E$, the encoding, parts and residuals are bounded by construction (E2.2).
 These are assumptions of the runtime model, not Kernel changes. Two Store-level costs are deliberately outside the atomic section:
 - staging, fetching and reading large objects, which grows with their size;
 - the Store's own internal implementation of a bounded transaction.
+
+## 10. Abstract Engine semantics
+
+### E10.1 (Why a second level)
+
+The Engine exists to separate long Worker computations from short state changes, in time. A Worker may compute for as long as it likes, use external services, keep internal state and cause external effects. The Engine starts a computation and later commits its result. Its work does not depend on how long the computation ran, and it never holds a Store transaction open while the computation runs.
+
+§2–§7 prove this together with a concrete representation: physical values, objects, reference counts, tree nodes, the persistent cache trie, and collection. That proves three things at once:
+- semantic correctness;
+- fault safety;
+- bounded implementation cost.
+
+The first two are semantic properties of the Engine. The third depends on data structures and algorithms. Combining them turned the verification of the Engine into the verification of a small database.
+
+This section states the Engine at the level of the Foundation and the Kernel. It uses the same machines, network, faults and Engine protocol, over an abstract ACID Store whose state is logical. Verification has three levels:
+
+| Level | Owns | Relation to the level above |
+|---|---|---|
+| Kernel | Legal logical transitions | — |
+| Abstract Engine (this section) | Machines, Workers, the Engine–Worker API, the ACID Store, Start, Commit, Failure, recovery | Semantic refinement (E10.5); the current verification target |
+| Concrete Engine (§2–§7 representation, `Index/`) | Store layout, physical values, objects, reference counts, collection, the Indexer, the trie, codecs | Implementation refinement (E10.7); a separate, later verification |
+
+The Kernel is unchanged. The Store does not decide Kernel legality: the Engine checks it, as in §4. What the abstract level leaves out is how a bounded Store lookup or update is implemented.
+
+### E10.2 (Abstract Store)
+
+The general machine of §1 (`Machine`) is used as is. Its transactions $(R,\varphi,W)$ are generic in keys and values. The abstract Store has four kinds of keys:
+
+| Key | Value |
+|---|---|
+| $\mathsf{kst}$ | The committed Kernel state $k=(\operatorname{replay}(J),J,\eta)$, one logical value |
+| $\mathsf{head}$ | The snapshot token $\tau(k)=(|J|,\eta)$ |
+| $\mathsf{att}(x)$, $\mathsf{ast}(x)$ | The attempt $f(x)=(j,k_W,c)$: job, Worker, logical context. Its status is $\mathsf{active}$, $\mathsf{committed}$ or $\mathsf{failed}$ |
+| $\mathsf{assoc}(\kappa)$ | User connections, as in E6.1 |
+
+**The snapshot token** never repeats along a run. A commit raises $|J|$ at the same $\eta$, and a restore raises $\eta$. So $\mathsf{head}=\tau$ at application means that $\mathsf{kst}$ is the state that was read. This plays the role of the concrete head $(v,\eta)$.
+
+**All data are logical.** The following concrete notions have no counterpart at this level:
+- object identifiers, staging, reference counts and collection;
+- versions, $\mathsf{pos}$ and tree nodes;
+- $\operatorname{Decode}_K$, $\operatorname{resolve}$ and $S_{\mathrm{valid}}$.
+
+The projection is simply $\pi(d)=s(\mathsf{kst})$.
+
+### E10.3 (Transactions)
+
+Each transaction is one atomic Store step, built by the Engine:
+
+| Transaction | Condition $\varphi$ | Writes $W$ |
+|---|---|---|
+| $\mathsf{create}(x,f)$ | $\mathsf{att}(x)$ absent; $\mathsf{head}=\tau$ as read | $\mathsf{att}(x):=f$, $\mathsf{ast}(x):=\mathsf{active}$ |
+| $\mathsf{commit}(o,k')$ | $\mathsf{head}=\tau$ as read; origin $o$ still able to commit: $\mathsf{ast}(x)=\mathsf{active}$ and $f(x)$ of the sending Worker, or $\mathsf{assoc}(\kappa)$ open and of the sending User | $\mathsf{kst}:=k'$, $\mathsf{head}:=\tau(k')$, $\mathsf{ast}(x):=\mathsf{committed}$ |
+| $\mathsf{fail}(x)$ | $\mathsf{ast}(x)=\mathsf{active}$ and $f(x)$ of the Worker | $\mathsf{ast}(x):=\mathsf{failed}$ |
+| $\mathsf{restore}(k')$ | $\mathsf{head}=\tau$ as read; an operator association of the requester | $\mathsf{kst}:=k'$, $\mathsf{head}:=\tau(k')$ |
+| $\mathsf{open}$, $\mathsf{close}$, read | As in E6.1; reads write nothing | — |
+
+Only the Engine may submit transactions. Attempt and association keys are written only when absent and are never deleted, so a delayed copy of a creation cannot apply twice.
+
+### E10.4 (Engine program)
+
+The Engine's state and choices are those of E4.5: incarnation, fresh identifiers, pending requests, inbox and outbox. Handlers and choices are functions, and each issues at most one Store request. The Worker interface is reduced to its core:
+
+$$E\xrightarrow{\ \mathsf{Execute}(x,c)\ }W,\qquad W\xrightarrow{\ \mathsf{Result}(x,\hat r,\mathit{ev})\ \mid\ \mathsf{Fail}(x)\ }E.$$
+
+$\mathsf{Busy}$, $\mathsf{Heartbeat}$, $\mathsf{Cancel}$ and $\mathsf{Outcome}$ are advisory. $\mathsf{Fetch}$, $\mathsf{Put}$ and $\mathsf{Staged}$ are implementation messages, because results carry logical values.
+
+The Engine has three operations:
+- **Start$(a,k_W)$.** Read $\mathsf{kst}$ and $\mathsf{head}$. Compute the context $c=\operatorname{ctx}(k,a)$ and the job $j=(\mathrm{cre}_a,\nu_a)$. Submit $\mathsf{create}(x,(j,k_W,c))$ with a fresh $x$. If it applies, send $\mathsf{Execute}(x,c)$ from the stored record.
+- **Commit.** On $\mathsf{Result}(x,\hat r,\mathit{ev})$ from $W_k$, read $\mathsf{kst}$, $\mathsf{head}$, $\mathsf{att}(x)$ and $\mathsf{ast}(x)$. Run the Engine's own check $\operatorname{chk}(k,f(x),\hat r,\mathit{ev})$, which covers checks 1–7 of E4.3 on the logical state. If it gives $k'$, submit $\mathsf{commit}(x,k')$.
+- **Failure.** The commit's condition fails or $\operatorname{chk}$ rejects. Nothing is written. If the origin can still commit, the Engine reads and checks again at the new state; the Worker's computation is not repeated. Otherwise it fails the attempt.
+
+Commits of $\omega$ (input, acknowledgement, operator decisions; E6.2) and restores (E7.3) follow the same read–check–submit pattern.
+
+### E10.5 (Engine contracts and obligations)
+
+**Contracts.** The Engine's checks are functions on Kernel states. Their contracts are stated directly in Kernel terms, with no reads, histories or agreement:
+- `ChkSound`: $\operatorname{chk}(k,f,\hat r,\mathit{ev})=k'$ implies that $k\to_K k'$ is one Kernel commit, admitted by the checking mode (E4.6). It also implies three Engine checks: the job's stamp is $a$'s stamp in $k$, the commit covers only the context's endpoints and window, and the record carries $\hat r$. These are the former `ValStamp`, `ValWindow` and `ValFaithful`;
+- `ChkComplete`: if the Kernel admits the commit at $k$ with a bounded proposal that the context covers, and the stamp is current, then $\operatorname{chk}$ gives it;
+- `CtxSpec`: $\operatorname{ctx}(k,a)$ is committed data of $a$ in $k$: its envelope, owned endpoints with their allocations, window rows present in their payloads, and its stamp;
+- `RestoreSound`, `BoundarySafe`, `OutSound`: as in E4.3 and E6.2, on the logical state;
+- `Cost`: $\operatorname{ctx}$, $\operatorname{chk}$ and every Store read and write they need take work bounded by a function of $|c|$, $|\hat r|$ and $|\mathit{ev}|$. The bound does not depend on the length of the journal or on any Worker. This is an assumption at this level, discharged by the implementation refinement (E10.7).
+
+**Obligations, with their minimal assumptions.** Each row lists every assumption it uses.
+
+| ID | Property | Assumptions |
+|---|---|---|
+| A-T1 | Ownership: only the Engine's built transactions change the Store; faults leave it unchanged; a restarted Engine has every datum in the Store. | The machine model and the access policy |
+| A-T2 | Kernel refinement: every step projects to no Kernel step or to one. With K-A1, every reachable state projects to a valid Kernel state. | Store atomicity; `ChkSound`, `CtxSpec`, `RestoreSound`, `BoundarySafe`; admission (E4.6); a valid genesis |
+| A-T3 | Atomic result: a commit writes the Kernel state, the token and the attempt's status in one transaction. An attempt commits at most once. Along the history no job commits twice; across a restore it may (E3.3). | Store atomicity for the first two. For jobs, the stamp part of `ChkSound` |
+| A-T4 | Integrity: every $\mathsf{Execute}$ carries its attempt's stored context. A record committed from $x$ carries a proposal that $x$'s Worker sent in a $\mathsf{Result}(x)$. | Attempt keys written once; `ChkSound` (faithful) |
+| A-T5 | Independent and overlapping computation. A Worker's local step changes only that Worker's state. It commutes with every step of another machine, the Store and the network. Any number of attempts may be active together. An interleaved commit makes another commit's condition fail, and that commit is then checked again without re-execution. | The machine model only; no Worker contract |
+| A-T6 | Bounded Engine control work. Every Engine step issues at most one transaction and a bounded number of messages. Start and Commit each take a fixed number of Store round trips. The Engine's steps for an attempt number at most $c_1+c_2\cdot(\text{Results received for it})+c_3\cdot(\text{restarts and resends})$, with no term in the Worker's steps. No transaction spans a message exchange. The step count is proved; the work per step is the `Cost` assumption. | The program's form; `Cost` for the work per step |
+| A-T7 | Preservation of new inputs: a commit removes exactly its selection, and rows that arrived during the computation stay. | None beyond the Kernel (E-T11, already proved) |
+| A-T8 | Recovery, as a possibility. From a reachable state after any faults, suppose $a$ is live, a Worker is up and would answer with an admissible result. Then some run commits a new record of $a$. A lost response is followed by a resend, a duplicate Result is refused by the commit's condition, and a crashed Worker's attempt is failed and dispatched again. Eventual progress under fairness stays a separate obligation (E7.5). | The Store does not crash; fresh identifiers per incarnation; `ChkComplete`, `CtxSpec` |
+| A-T9 | Restore is data restore. A restore is one Kernel restore. Afterwards, an active attempt commits exactly when `chk` accepts at the restored state. | `RestoreSound`, `ChkSound`, `ChkComplete` |
+| A-Users | User isolation and output isolation (E6.1, E6.2). | Association keys written once; `BoundarySafe`, `OutSound` |
+
+Neither problem found in the bottom layer (E8.2) arises at this level. The fixed key width is a property of one implementation. The gap between physical and logical presence comes from object identity. Both become obligations of the implementation refinement.
+
+### E10.6 (What is kept)
+
+| Kept as is | Restated over the abstract Store | The concrete level, kept and not extended for now |
+|---|---|---|
+| `Machine`; `Worker`; `Genesis`; `Input` (E-T11); `Data`, logical part ($\mathsf{Bag}$, $\operatorname{enc}$, registry, protocol messages) | `Store`, `Runtime`, `Obligations`, `Safety`, `Protocol`, `Origin`, `Record`, `Trusted`, `Prov`, `NoDup`, `Refine`, `Main`, `Live`, `Proofs`, `UserOut`, `Witness`. The proof ideas carry over. The proofs get shorter, because there is no decoding, read agreement or object accounting | `Representation`, `Frame`, `Agree`, `Fresh`, `Valid`, `Bounds` (E-T7), `Data`, physical part; `Index/*` |
+
+The abstract level lives in `lean/Entelia/Engine/Semantics/`. The current modules stay in place and keep compiling. Every theorem proved so far remains proved, as a theorem about the concrete level.
+
+### E10.7 (Implementation refinement, later)
+
+The concrete Runtime of §2–§7 refines the abstract one through
+
+$$\alpha(s)=\bigl(\operatorname{Decode}_K(s),\ \tau,\ f,\ \mathsf{ast},\ \mathsf{assoc}\bigr).$$
+
+Its obligations are those already stated or proved at the concrete level:
+- the Indexer contracts of E4.3;
+- E-T6, the validity of every reachable Store;
+- `Fresh` and `Agree`;
+- the cache invariant and the bottom layer of `Index/`;
+- E-T7 with E1.8, which discharges `Cost`.
+
+The two problems found in the bottom layer belong here: the fixed key width, and physical versus logical presence after a restore. This refinement is not part of the current plan.
+
+### E10.8 (Plan)
+
+Each stage ends with:
+- `lake build` passing;
+- `#print axioms` showing only `propext` and `Quot.sound`;
+- `lake env leanchecker Entelia` exiting 0;
+- no `sorry`, `admit` or user axiom;
+- one commit on this branch.
+
+| Stage | Content | Modules (`Semantics/`) | Ported from |
+|---|---|---|---|
+| S1 | The abstract Store layout and transactions; the Engine program with Start, Commit, Failure, restore and boundary commits; the Runtime system; the contracts of E10.5 | `Store`, `Runtime`, `Contracts` | `Store`, `Runtime`, `Obligations` |
+| S2 | Ownership and faults (A-T1); built transactions only; attempt keys written once; every $\mathsf{Execute}$ carries the stored context; provenance of every commit, from a sent Result (A-T4) | `Safety`, `Protocol`, `Prov` | `Safety`, `Protocol`, `Origin`, `Record`, `Prov` |
+| S3 | Kernel refinement (A-T2); atomic results and no job twice (A-T3); restore (A-T9, safety part) | `Refine`, `NoDup` | `Refine`, `NoDup`, `Main` |
+| S4 | Worker independence and overlap (A-T5); bounded control work (A-T6) | `Independence`, `Control` | New |
+| S5 | Input preservation (A-T7, by `Input`); User isolation and output isolation; the trusted mode | `Boundary`, `Trusted` | `Proofs`, `UserOut`, `Trusted` |
+| S6 | Recovery as a possibility (A-T8); restore followed by ordinary validation (A-T9, completeness part) | `Live` | `Live` |
+| S7 | Witnesses: a concrete `chk` and `ctx` for an extension of the Genesis instance, keeping `ChkSound`, `ChkComplete` and `CtxSpec`, with no restriction on states. E8.3 runs at the abstract level: repeated and overlapping execution, input arriving during a computation, delivery from a non-empty outbox, Engine and Worker crashes, a lost response, a duplicate result, and a restore followed by a commit | `Witness` | `Witness`, `Genesis` |
+| S8 | `E_Main` at the abstract level; spec E8 and README updated; final audit | `Main` | `Main` |
+
+The witness `chk` in S7 may compute on the whole logical state. It must keep the soundness and completeness contracts, but not `Cost`: `Cost` belongs to the implementation refinement. Bind, termination, close and move may stay outside the witness instance, with no completeness claimed for them.
+
+The bottom layer of the concrete Indexer is not extended during S1–S8.
