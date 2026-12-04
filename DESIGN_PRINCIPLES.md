@@ -12,6 +12,20 @@ Every new definition, restriction, assumption, invariant and theorem must be jus
 
 When something can be expressed with existing definitions and relations, prefer composition and derivation to a new primitive.
 
+**Each layer exists to solve one problem.** It adds only the semantics that problem needs:
+
+| Layer | Problem it solves | Core concepts | What it proves |
+|---|---|---|---|
+| Foundation | How is computation structured? | Resource, operation | Algebraic properties of the resource model |
+| Kernel | How is computation executed atomically, traced and restored? | Atomic commit, history | Atomicity, lifecycle facts, commit safety, replay, restore |
+| Engine | How is it executed safely when computation is concurrent and distributed? | Execution right, activation, local view, durability | Concurrent execution safety, local-to-Kernel refinement, durability |
+| Core | How does the model become a useful system? | Executor type, program, protocol | Correctness of concrete programs and protocols |
+
+To decide where a concept goes, ask whether the layer's own problem needs it:
+
+- Does the Kernel's atomic execution or restore need authorization? No, so authorization is not in the Kernel.
+- Does the Engine's concurrent execution safety need a provider? No, so a provider is not in the Engine.
+
 ## 2. Layer Boundaries
 
 ### Foundation — Resource and Computation Structure
@@ -33,15 +47,16 @@ Foundation stays independent of executor types, application protocols, execution
 
 ### Kernel — Executor Lifecycle and Atomic Execution
 
-Kernel gives execution semantics to the existing Foundation model. Its responsibilities are limited to:
+Kernel makes Foundation computation atomic, traceable and restorable. Its responsibilities are limited to:
 
-- Executors with immutable types and mutable private data.
-- Well-formed executor creation and lifecycle identity.
-- Legal compositions of Foundation operations.
+- Legal compositions of Foundation operations by one executor.
 - Atomic execution and commit.
 - Execution history, replay and restore.
+- Executor identity, derived from history: the step that created the executor.
 
-Kernel introduces no new primitive resource operation.
+Kernel introduces no new primitive resource operation, and it does not interpret executor data. It has the same resource state space as M5, with no executor types, no specifications, no encodings and no type preservation. If a system needs types, Core defines them as a structure of data.
+
+"Robust" in the Kernel means logical: executions are atomic, history explains every state, and any committed prefix can be restored. Survival of physical failures is the Engine's durability.
 
 An execution is a finite legal sequence of Foundation operations by one executor:
 
@@ -53,7 +68,7 @@ A commit atomically applies and records one execution.
 
 Do not introduce dedicated operation kinds for compositions that existing operations already express. Binding, provisioning, requesting, responding, registration, authentication and authorization are not primitive Kernel operations.
 
-Kernel must not define particular executor behaviours. An executor type identifies its implementation. It does not require the Kernel to contain that implementation's state machine, initial-state predicate or behavioural specification.
+Kernel must not define executor behaviours, types, state machines, initial-state predicates or behavioural specifications.
 
 ### Engine — Execution Rights and Concurrent Computation
 
@@ -72,6 +87,10 @@ Rules for execution rights:
 - **Several commits.** A Worker may commit several times while it holds an execution right. Each commit remains a separate atomic Kernel execution.
 - **End of a right.** Releasing or revoking an execution right must prevent further commits under that right.
 
+The Engine's central result is a simulation: a Worker computes from the local view it observed when its activation began, while other executors commit. The execution it builds must be applied to the actual, later Kernel state with the same meaning. Changes by others (data and endpoints) stay outside the local view until a later activation.
+
+Creating an executor (a Spawn) and running it (an activation) are independent events. The Engine has no executor types and no providers. Which program runs an executor is an implementation choice.
+
 Engine must not redefine Kernel operations or introduce alternative Kernel execution semantics.
 
 Engine must not interpret the meaning of external effects. External effects are not Kernel transitions, and Kernel restore does not restore the external world.
@@ -82,7 +101,7 @@ Pending states, reconciliation, retry, compensation and idempotency may be usefu
 
 Core defines concrete executor types and their behaviours, using Kernel and Engine.
 
-Root, Provider, Auth, Session, Agent, Tool and other executor types belong here. Their protocols, policies, state machines and correctness properties are expressed with the existing execution model.
+Executor types, and types such as Root, Auth, Session, Agent and Tool, belong here. A provider is not a primitive of any layer: Spawn is the creation operation, and a creation service is an ordinary executor that Core defines only when a system needs one. Their protocols, policies, state machines and correctness properties are expressed with the existing execution model.
 
 If only a particular executor type or protocol needs a property, define and prove it at this layer.
 
@@ -155,7 +174,7 @@ Prefer compositions of existing operations to named compound primitives.
 For example:
 
 - Binding is a composition of Duplicate and Transfer.
-- Provisioning is a composition involving Compute and Spawn, and possibly Transfer and Send.
+- Creating and connecting an executor is a composition involving Compute and Spawn, and possibly Transfer and Send.
 
 Their atomicity comes from the commit boundary, not from a dedicated operation kind.
 
@@ -232,7 +251,7 @@ External effects may have occurred even when a Worker fails. The Engine must not
 
 After proving the abstract properties, construct a concrete model showing that the contracts are jointly satisfiable and non-vacuous. The model should exercise:
 
-- Executor creation and type preservation.
+- Executor creation and identity derived from history.
 - Data consumption and production.
 - Several structural operations in one commit.
 - Channel duplication and endpoint transfer.
@@ -281,7 +300,7 @@ Current order of work:
 | 5 | Rewrite the Engine specification | Execution rights, context, commit, recovery |
 | 6 | Complete the Engine in Lean | Contracts, safety, recovery, concrete witness |
 | 7 | Verify the whole | Refinement, build, axiom audit |
-| 8 | Design Core | Root, Provider, Auth, SDK and others |
+| 8 | Design Core | Executor types, Root, Auth, SDK and others |
 
 ## 12. Completion Criteria
 
@@ -303,10 +322,12 @@ Completion does not require anticipating every future application or implementat
 
 Each layer answers one question:
 
-- **Foundation:** what can be transformed.
-- **Kernel:** what constitutes a legal atomic executor execution.
-- **Engine:** who may perform that execution, and how committed state survives concurrent computation and failure.
-- **Core:** what those executions mean in a concrete system.
+- **Foundation:** how computation is structured.
+- **Kernel:** how computation is executed atomically, traced and restored.
+- **Engine:** how it is executed safely when computation is concurrent and distributed, and how committed state survives failure.
+- **Core:** how the model becomes a useful system.
+
+Each layer adds only the minimum semantics its purpose needs.
 
 Never move a concept downward merely because doing so makes the current problem easier.
 
