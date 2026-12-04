@@ -49,7 +49,7 @@ theorem TP.built {C : Conf Sid Auth WId UId} {W U} {tr} {T : TX} (h : TP C W U t
   | create => exact .create _ _
   | commit => exact .commit _ _ _
   | fail x k => exact .fail x k
-  | assoc κ A => exact .assoc κ A
+  | assoc => exact .assoc _ _
   | close κ l => exact .close κ l
   | restore => exact .restore _ _ _ _
 

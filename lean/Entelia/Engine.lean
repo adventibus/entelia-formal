@@ -55,3 +55,5 @@ import Entelia.Engine.Semantics.Atomic
 import Entelia.Engine.Semantics.Arrival
 import Entelia.Engine.Semantics.Independence
 import Entelia.Engine.Semantics.Control
+import Entelia.Engine.Semantics.Boundary
+import Entelia.Engine.Semantics.Trusted

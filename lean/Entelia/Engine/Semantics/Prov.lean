@@ -15,7 +15,10 @@
     state read in the run; a restore with a `restore` computed on a state read in the run; or
     a plain transaction (read, fail, open, close);
   - every `Execute(x, c)` it has emitted to Worker `k` carries an attempt record of `k` with
-    context `c` that some Store state of the run held (`ExecOK`).
+    context `c` that some Store state of the run held (`ExecOK`);
+  - every `Deliver(κ, seq, b)` it has emitted to User `l` is an outbox entry of the endpoint of
+    an association of `l` on `κ`, at a Kernel state, both read in the run (`DelOK`); and every
+    association it opens was admitted by the policy for its User (`TP.assoc`).
   It holds of every run, whatever the Workers, the Users and the faults do (`VJ.trace`). The
   invariant follows from the reductions alone, with no contract.
 -/
@@ -98,7 +101,8 @@ inductive TP (tr : List SS) : TX → Prop where
       originOK ρ o = true → C.chk k (originAtt ρ o) r ev = some k' → OSent C W U tr o r ev →
       TP tr (txCommit o τ k')
   | fail (x k) : TP tr (txFail x k)
-  | assoc (κ A) : TP tr (txAssoc κ A)
+  | assoc {κ : Id} {A : LAssoc UId} {cred : Blob} :
+      C.admit A.user cred = some (A.p, A.χ, A.operator) → TP tr (txAssoc κ A)
   | close (κ l) : TP tr (txClose κ l)
   | restore {τ : Nat × Nat} {k' : KSt Sid Auth} {κ : Id} {l : UId} {ρ : St} {k : KSt Sid Auth}
       {i : Nat} :
@@ -110,6 +114,14 @@ inductive TP (tr : List SS) : TX → Prop where
 def ExecOK (tr : List SS) (k : WId) (x : Id) (c : LCtx Sid Auth) : Prop :=
   ∃ d₁ ∈ tr, ∃ A : LAtt Sid Auth WId, d₁.s (.att x) = some (.att A) ∧ A.worker = k ∧ A.ctx = c
 
+/-- A `Deliver(κ, seq, b)` to User `l` is an entry of the outbox of the endpoint of an
+    association of `l` on `κ`, in a Kernel state, both read in the run (at most `outB` of them
+    per read). -/
+def DelOK (tr : List SS) (l : UId) (κ : Id) (seq : Nat) (b : Blob) : Prop :=
+  ∃ ρ, RunRead C W U tr ρ ∧ ∃ (A : LAssoc UId) (kk : KSt Sid Auth),
+    assocOf (ρ (.assoc κ)) = some A ∧ A.user = l ∧ kstOf (ρ .kst) = some kk ∧
+    (seq, b) ∈ C.outbox kk A.p
+
 /-- What the Engine may hold in its inbox. -/
 def InOK (tr : List SS) : Entry → Prop
   | (.store, .resp _ (.ok ρ _)) => RunRead C W U tr ρ
@@ -120,6 +132,7 @@ def InOK (tr : List SS) : Entry → Prop
 def OutOK (tr : List SS) : Entry → Prop
   | (_, .req _ T) => TP C W U tr T
   | (.mach (.worker k), .msg (.execute x c)) => ExecOK C W U tr k x c
+  | (.mach (.user l), .msg (.deliver κ seq b)) => DelOK C W U tr l κ seq b
   | _ => True
 
 /-- What a pending purpose may carry. -/
@@ -164,9 +177,12 @@ theorem TP.mono {T : TX} (h : TP C W U tr T) : TP C W U (d' :: tr) T := by
   | create h1 h2 h3 => exact .create h1.mono h2 h3
   | commit h1 h2 h3 h4 h5 h6 => exact .commit h1.mono h2 h3 h4 h5 h6.mono
   | fail x k => exact .fail x k
-  | assoc κ A => exact .assoc κ A
+  | assoc h => exact .assoc h
   | close κ l => exact .close κ l
   | restore h1 h2 h3 h4 => exact .restore h1.mono h2 h3 h4
+
+theorem DelOK.mono {l κ seq b} (h : DelOK C W U tr l κ seq b) : DelOK C W U (d' :: tr) l κ seq b := by
+  obtain ⟨ρ, hρ, h⟩ := h; exact ⟨ρ, hρ.mono, h⟩
 
 theorem ExecOK.mono {k x c} (h : ExecOK C W U tr k x c) : ExecOK C W U (d' :: tr) k x c := by
   obtain ⟨d₁, hd, h⟩ := h; exact ⟨d₁, List.mem_cons_of_mem _ hd, h⟩
@@ -197,6 +213,7 @@ theorem OutOK.mono {e : Entry} (h : OutOK C W U tr e) : OutOK C W U (d' :: tr) e
     | mach i =>
       cases i with
       | worker k => cases m <;> first | trivial | exact ExecOK.mono h
+      | user l => cases m <;> first | trivial | exact DelOK.mono h
       | _ => cases m <;> trivial
 
 theorem PdOK.mono {π : Purpose Sid Auth WId UId} (h : PdOK C W U tr π) : PdOK C W U (d' :: tr) π := by
@@ -235,9 +252,11 @@ theorem EP.say (h : EP C W U tr x) {j : Mid WId UId} {m : Msg Sid Auth}
   · exact hm
   · exact h.2.1 e he
 
-/-- Messages other than `Execute` to a Worker need no provenance. -/
-theorem outOK_user {l : UId} {m : Msg Sid Auth} : OutOK C W U tr (.mach (.user l), .msg m) := by
-  cases m <;> trivial
+/-- Messages to a User other than `Deliver`, and to a Worker other than `Execute`, need no
+    provenance. -/
+theorem outOK_user {l : UId} {m : Msg Sid Auth} (hm : ∀ κ seq b, m ≠ .deliver κ seq b) :
+    OutOK C W U tr (.mach (.user l), .msg m) := by
+  cases m <;> first | trivial | exact absurd rfl (hm _ _ _)
 
 theorem outOK_outcome {k : WId} {xid : Id} {o : Outcome} :
     OutOK C W U tr (.mach (.worker k), .msg (.outcome xid o)) := trivial
@@ -252,11 +271,13 @@ theorem EP.drop (h : EP C W U tr x) (t : Nat) : EP C W U tr (x.drop t) := by
   · cases hp
   · exact h.2.2 n π hp
 
-theorem EP.foldl_deliver (h : EP C W U tr x) (l : UId) (κ : Id) (es : List (Nat × Blob)) :
+theorem EP.foldl_deliver (h : EP C W U tr x) (l : UId) (κ : Id) (es : List (Nat × Blob))
+    (hes : ∀ e ∈ es, DelOK C W U tr l κ e.1 e.2) :
     EP C W U tr (es.foldl (fun x e => x.say (.user l) (.deliver κ e.1 e.2)) x) := by
   induction es generalizing x with
   | nil => exact h
-  | cons e es ih => exact ih (h.say outOK_user)
+  | cons e es ih =>
+    exact ih (h.say (hes e (List.mem_cons_self ..))) (fun e' he' => hes e' (List.mem_cons_of_mem _ he'))
 
 theorem EP.startVal (h : EP C W U tr x) {o : Origin WId UId} {r ev}
     (ho : OSent C W U tr o r ev) : EP C W U tr (startVal x o r ev) :=
@@ -273,7 +294,7 @@ theorem EP.okOrigin (h : EP C W U tr x) (o : Origin WId UId) : EP C W U tr (okOr
   | user l κ A seq input =>
     simp only [Semantics.okOrigin]
     split
-    · exact h.say outOK_user
+    · exact h.say (outOK_user (fun _ _ _ h => by cases h))
     · exact h
 
 /-- A read restricted from a state of the run that holds an attempt record: that state held
@@ -345,7 +366,7 @@ theorem EP.respond (h : EP C W U tr x) {π : Purpose Sid Auth WId UId} (hπ : Pd
     · exact h
   | uopen κ l =>
     simp only [Semantics.respond]; split
-    · exact h.say outOK_user
+    · exact h.say (outOK_user (fun _ _ _ h => by cases h))
     · exact h
   | umsg l m =>
     simp only [Semantics.respond]
@@ -379,7 +400,9 @@ theorem EP.respond (h : EP C W U tr x) {π : Purpose Sid Auth WId UId} (hπ : Pd
   | out κ =>
     simp only [Semantics.respond]
     split
-    · exact h.foldl_deliver _ _ _
+    · rename_i A kk hA hk
+      exact h.foldl_deliver _ _ _ (fun e he =>
+        ⟨ρ, hρ, A, kk, hA, rfl, hk, List.mem_of_mem_take he⟩)
     · exact h
   | close => exact h
   | eclose κ =>
@@ -388,7 +411,7 @@ theorem EP.respond (h : EP C W U tr x) {π : Purpose Sid Auth WId UId} (hπ : Pd
     · exact h
   | ecloseTx κ l =>
     simp only [Semantics.respond]; split
-    · exact h.say outOK_user
+    · exact h.say (outOK_user (fun _ _ _ h => by cases h))
     · exact h
 
 theorem EP.handle (h : EP C W U tr x) (hne : tr ≠ []) {e : Entry} (he : InOK C W U tr e) :
@@ -432,7 +455,8 @@ theorem EP.handle (h : EP C W U tr x) (hne : tr ≠ []) {e : Entry} (he : InOK C
           | exact h
           | exact h.req (by trivial) (.read _)
           | (split
-             · exact (h.seq _).req (by trivial) (.assoc _ _)
+             · rename_i p χ op hadm
+               exact (h.seq _).req (by trivial) (.assoc (A := ⟨l, p, χ, op⟩) hadm)
              · exact h)
     | _ => cases i <;> exact h
 
