@@ -780,6 +780,12 @@ The Lean specification (`lean/Entelia/Engine/`), by dependency:
 | `Trusted` | Contract-keeping, conforming Workers make every result in flight admitted (`e_Trusted`) |
 | `UserOut` | Every $\mathsf{Deliver}$ to a User carries an outbox entry of its own connection (`e_UserOut`) |
 | `Record` | A version's record carries the proposal its attempt's Worker sent (`e_T3_record`) |
+| `Index/Know` | Indexer bottom layer: what reads say (`know`), provenance of known values (`know_from`), round-based read plans (`rounds`, `rounds_bounded`), their honest runs (`runQ_rounds`, `honest_has`) |
+| `Index/Trie` | The cache as a persistent radix trie of fanout $F$ and depth $D$ in tree nodes: lookup (`tget`), path-copying update (`tput`, `tputs`), the updated code and every other code after an update (`tget_put_same`, `tget_put_other`, `tputs_rep`), lookups through agreeing getters (`tget_agree`, `tget_mono`) |
+| `Index/Cache` | The cache invariant for a reference index $BI$ of physical journals (`CacheOK`); it survives every auxiliary transaction (`cacheFrame`), a move of the head to an ancestor (`cacheOK_prefix`) and a commit whose trie is right (`cacheOK_extend`); the genesis Store with an initial cache is valid (`genesis_valid_gen`, `initCache`, `genesis_cacheOK`) |
+| `Index/Lookup` | Lookups at the head: one plan's lookups describe one state of the history (`lk_snapshot`), the application state when its head is the head read (`lk_at`); honest runs find them in $D+3$ rounds (`lk_honest`) |
+| `Index/Write` | A commit's cache writes: the Store's nodes after the commit (`nget_txCommit`); a batch computed on the reads is the Store's batch, and represents the updated map (`tputs_plan`); with the Store's nodes on the updated paths the plan's batch is the Store's (`tputs_known`) |
+| `Index/Codec` | Index entries in cache leaves, with a round-trip law (`Codec.decode_encode`) |
 | `Genesis` | A parameter choice satisfying K-A1 (`e_T1_model`) |
 | `Live` | Bounded realizability (`e_T5`, `e_T5_dispatch`): runs built from Store round trips, read-plan loops, Worker steps and Engine restarts; cache nodes accompany written versions (`NV.trace`); a reachable Store holds finitely many keys (`reach_supp`) |
 
@@ -810,10 +816,14 @@ Stated in `Obligations.lean` for configuration $C$, Workers $W$, Users $U$ and K
 Also proved: the genesis Store decodes to $k_0$ (`decode_genesis`); a Store invariant preserved by Engine transactions holds forever (`store_invariant`); a contract-keeping Worker exists (`simpleWorker_contract`); the Indexer contracts are satisfiable (`trivial_contracts`, `trivial_outSound`).
 
 **What remains.** Every protocol step, fault and contract of this document has a Lean definition, and every obligation is proved for every instance. Open:
-- the concrete, non-degenerate Indexer that keeps the contracts and the completeness contracts, and the E8.3 runs built with it;
+- the concrete, non-degenerate Indexer that keeps the contracts and the completeness contracts, and the E8.3 runs built with it. Its bottom layer is built and proved (`Index/`, below); the restricted Kernel instance and its plans are not;
 - eventual progress under fairness (E7.5).
 
 An independent review found that the earlier contracts were stated over every valid Store that agrees with a plan's reads. Genesis qualified, so `CtxSound` and `OutSound` allowed only genesis data, and `Accepts` contradicted the other contracts. The contracts now rest on read provenance, and `Accepts` is gone. A duplicated staging transaction for a User's input may re-stage an object after it was collected; it is collected again once the connection closes (space, not safety).
+
+**The Indexer's bottom layer** (`Index/`). The runtime Indexer never replays the journal. The reference index $BI(J)$ of a physical journal is a mathematical function. The cache invariant `CacheOK` states that the trie of each version on the head's chain represents $BI$ of that version's journal. A plan reads the head, the head version and $D+1$ trie nodes per lookup, in $D+3$ rounds of at most $2+n(D+1)$ keys for $n$ lookups. A commit writes $D+1$ fresh nodes per changed entry and shares every other node. Processing is bounded the same way: each lookup and each update walks one path of $D+1$ nodes of at most $F$ children, independent of the journal's length. Two facts follow from the Store's keys and constrain the restricted instance:
+- *A fixed key width.* Cache nodes are immutable and named by the version that wrote them, and the Store has no general mutable key. So a lookup can reach only the nodes reachable from the head version's root, and a fixed number of rounds of $L$ keys reaches at most a fixed number of nodes. Bounded lookups therefore need a fixed-width key space: the trie holds codes $c<F^D$, which matches the spec's "fixed-width logical keys" (E2.5). An index keyed by something that grows with the journal, such as a request's position $(\eta,i)$, makes that width a bound on journal length. Keys must be chosen so that only live entries need codes.
+- *Physical and logical presence.* The Kernel compares payloads as multisets of logical atoms, while the Store holds object references. After a restore, the rows an attempt's window names can be absent from the head while rows with equal content under other object identifiers are present. The Kernel then admits the selection, but no bounded check can see it without comparing object contents. A completeness statement for validation must take this into account, for example by requiring the attempt's context version to be on the head's chain.
 
 ### E8.3 (Witnesses)
 

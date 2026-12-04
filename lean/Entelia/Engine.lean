@@ -39,3 +39,9 @@ import Entelia.Engine.UserOut
 import Entelia.Engine.Live
 import Entelia.Engine.Genesis
 import Entelia.Engine.Record
+import Entelia.Engine.Index.Know
+import Entelia.Engine.Index.Trie
+import Entelia.Engine.Index.Cache
+import Entelia.Engine.Index.Lookup
+import Entelia.Engine.Index.Write
+import Entelia.Engine.Index.Codec
