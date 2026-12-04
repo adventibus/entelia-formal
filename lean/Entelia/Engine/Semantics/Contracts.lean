@@ -132,9 +132,10 @@ def CtxSpec (K : KM) (C : Cf) : Prop :=
 def CtxComplete (K : KM) (C : Cf) : Prop :=
   ∀ (k : KSt Sid Auth) a u, Live K k.M a u → ∃ D, C.ctx k a = some D
 
-/-- Restores are Kernel restores to the requested prefix. -/
+/-- Restores are Kernel restores to the requested prefix, which exists: `i` is at most the
+    journal's length (`List.take` would otherwise silently keep the whole journal). -/
 def RestoreSound (K : KM) (C : Cf) : Prop :=
-  ∀ k i k', C.restore k i = some k' → Restore K k k' ∧ k'.J = k.J.take i
+  ∀ k i k', C.restore k i = some k' → Restore K k k' ∧ i ≤ k.J.length ∧ k'.J = k.J.take i
 
 /-- Every authorized restore is found. -/
 def RestoreComplete (K : KM) (C : Cf) : Prop :=

@@ -372,10 +372,11 @@ theorem start_exec {d : SysState (runtime C W U)} {x : EState Sid Auth WId UId}
 
 /-! ## A-T8: recovery, as a possibility -/
 
-/-- Worker machine `M` in state `y` takes any `Execute(x, c)`, computes, and answers
-    `Result(x, r, ev)`. -/
-def Answers (M : RMachine Sid Auth WId UId) (y : M.X) (r : LRes Sid Auth) (ev : Ev) : Prop :=
-  ∀ xid c, ∃ y₁ y₂ y₃, M.rcv y (.mach .engine) (.msg (.execute xid c)) y₁ ∧ TauStar M y₁ y₂ ∧
+/-- Worker machine `M` in state `y` can take `Execute(x, c)`, compute, and answer
+    `Result(x, r, ev)`: one answering path for this attempt and this context. -/
+def AnswersAt (M : RMachine Sid Auth WId UId) (y : M.X) (xid : Id) (c : LCtx Sid Auth)
+    (r : LRes Sid Auth) (ev : Ev) : Prop :=
+  ∃ y₁ y₂ y₃, M.rcv y (.mach .engine) (.msg (.execute xid c)) y₁ ∧ TauStar M y₁ y₂ ∧
     M.snd y₂ (.mach .engine) (.msg (.result xid r ev)) y₃
 
 /-- Every state of a run holds a Kernel state and its token. -/
@@ -385,9 +386,10 @@ theorem headOK_trace {tr : List (SysState (runtime C W U))} {d : SysState (runti
 
 /-- A-T8, recovery as a possibility. Take any state of any run, after any faults, in which the
     Engine is up with a fresh next identifier, executor `a` is live in the Kernel state `k` the
-    Store holds, and Worker `w` is up and would answer any `Execute` with a result `r` that is
-    admissible: a Kernel commit of `k`, admitted for the draft's context, with acceptable and
-    bounded evidence, of `a`, covered by the draft. Then some run commits a new record of `a`:
+    Store holds, and Worker `w` is up and, for the draft `ctx` gives and the attempt
+    identifier the Engine will use, has one answering path to a result `r` (which may depend on
+    the context) that is admissible: a Kernel commit of `k`, admitted for the draft's context,
+    with acceptable and bounded evidence, of `a`, covered by the draft. Then some run commits a new record of `a`:
     Start creates an attempt and sends `Execute`, the Worker answers, and one validation round
     commits. Assumptions: the soundness contracts, `ChkComplete` and `CtxComplete`. -/
 theorem a_T8 {K : KernelModel Id Id (Bag Sid Auth) Sid Auth Nat} {adm evOK} {B : Nat}
@@ -397,13 +399,13 @@ theorem a_T8 {K : KernelModel Id Id (Bag Sid Auth) Sid Auth Nat} {adm evOK} {B :
     {k : KSt Sid Auth} (hk : cur d.s = some k) {a : CreRef} {u : Id} (hlive : Live K k.M a u)
     {x : EState Sid Auth WId UId} (hx : d.p .engine = some x)
     (hfa : d.s (.att (x.ι, x.seq + 1)) = none) (hfs : d.s (.ast (x.ι, x.seq + 1)) = none)
-    {w : WId} {y : (W w).X} (hy : d.p (.worker w) = some y) {r : LRes Sid Auth} {ev : Ev}
-    (hans : Answers (W w) y r ev)
-    (hr : ∀ D, C.ctx k a = some D →
+    {w : WId} {y : (W w).X} (hy : d.p (.worker w) = some y)
+    (hans : ∀ D, C.ctx k a = some D → ∃ (r : LRes Sid Auth) (ev : Ev),
+      AnswersAt (W w) y (x.ι, x.seq + 1) D.ctx r ev ∧
       (∃ k₁, CommitOf K k r k₁) ∧ adm D.ctx r ev ∧ evOK k r ev ∧ BoundedL B r ∧ r.cre = a ∧
         Covers K k ⟨D.job, w, D.ctx⟩ r) :
-    ∃ d', Steps (runtime C W U) d d' ∧ ∃ k', cur d'.s = some k' ∧ CommitOf K k r k' ∧
-      ∃ rec : LRec Sid Auth, k'.J = k.J ++ [rec] ∧ rec.r.cre = a := by
+    ∃ d', Steps (runtime C W U) d d' ∧ ∃ (r : LRes Sid Auth) (k' : KSt Sid Auth), cur d'.s = some k' ∧
+      CommitOf K k r k' ∧ ∃ rec : LRec Sid Auth, k'.J = k.J ++ [rec] ∧ rec.r.cre = a := by
   -- the Store holds `k` and its token
   obtain ⟨k₀, hk₀, hh₀⟩ := headOK_trace htr
   have hkk : k₀ = k := by
@@ -413,14 +415,13 @@ theorem a_T8 {K : KernelModel Id Id (Bag Sid Auth) Sid Auth Nat} {adm evOK} {B :
   -- the draft, and the check accepts the Worker's answer
   obtain ⟨D, hD⟩ := hP.ctx k₀ a u hlive
   obtain ⟨hja, hstamp, -⟩ := hC.ctx k₀ a D hD
-  obtain ⟨⟨k₁, hcm⟩, hadm, hev, hB, hcre, hcov⟩ := hr D hD
+  obtain ⟨r, ev, ⟨y₁, y₂, y₃, hrcv, hstar, hsnd⟩, ⟨k₁, hcm⟩, hadm, hev, hB, hcre, hcov⟩ := hans D hD
   obtain ⟨k'', hc⟩ := hP.chk k₀ ⟨D.job, w, D.ctx⟩ r ev k₁ hcm hadm hev hB
     (by rw [hcre]; exact hja.symm) (by rw [hja]; exact hstamp) hcov
   -- Start
   obtain ⟨d₁, s₁, ⟨x', hx₁⟩, hp₁, ha₁, hst₁, hk₁, hh₁, hf₁⟩ := start_exec hx hk₀ hD w hfa hfs
   have hy₁ : d₁.p (.worker w) = some y := by rw [hf₁ _ (by intro h; cases h)]; exact hy
   -- the Worker receives `Execute`, computes and answers
-  obtain ⟨y₁, y₂, y₃, hrcv, hstar, hsnd⟩ := hans (x.ι, x.seq + 1) D.ctx
   obtain ⟨n₁, n₂, hn⟩ := List.append_of_mem hp₁
   obtain ⟨d₂, s₂, hy₂, hs₂, -, hf₂⟩ := wk_recv hy₁ hn hrcv
   obtain ⟨d₃, s₃, hy₃, hs₃, -, hf₃⟩ := wk_star hstar hy₂
@@ -436,7 +437,7 @@ theorem a_T8 {K : KernelModel Id Id (Bag Sid Auth) Sid Auth Nat} {adm evOK} {B :
     (by rw [hs, hh₁]; exact hh₀) hc
   have hcm' := (hC.chk k₀ (some ⟨D.job, w, D.ctx⟩) r ev k'' hc (fun A hA => by cases hA; exact hadm)).1
   obtain ⟨rec, hrec, hrc⟩ := commit_record hcm'
-  exact ⟨d₅, s₁.trans (.step s₂ (s₃.trans (.step s₄ s₅))), k'', by simp [cur, hk₅, kstOf], hcm',
+  exact ⟨d₅, s₁.trans (.step s₂ (s₃.trans (.step s₄ s₅))), r, k'', by simp [cur, hk₅, kstOf], hcm',
     rec, hrec, by rw [hrc, hcre]⟩
 
 /-! ## A-T9: restore follows the request -/
@@ -500,7 +501,8 @@ theorem a_T9 {K : KernelModel Id Id (Bag Sid Auth) Sid Auth Nat} {adm} (hC : Con
     {t : RTag} {τ : Nat × Nat} {k' : KSt Sid Auth} {κ : Id} {l : UId}
     (hp : (⟨.mach .engine, .store, .req t (txRestore τ k' κ l)⟩ : Packet _ _ _ _ _) ∈ d.n)
     (ha : (txRestore (WId := WId) τ k' κ l).applies d.s = true) :
-    ∃ (kk : KSt Sid Auth) (i : Nat), cur d.s = some kk ∧ Restore K kk k' ∧ k'.J = kk.J.take i ∧
+    ∃ (kk : KSt Sid Auth) (i : Nat), cur d.s = some kk ∧ Restore K kk k' ∧ i ≤ kk.J.length ∧
+      k'.J = kk.J.take i ∧
       USent C W U (d :: tr) l (.restore κ i) ∧
       ∃ A : LAssoc UId, d.s (.assoc κ) = some (.assoc A) ∧ A.user = l ∧ A.operator = true := by
   have hv := (VJ.trace C W U tr d htr).2.1 _ hp rfl
@@ -510,8 +512,8 @@ theorem a_T9 {K : KernelModel Id Id (Bag Sid Auth) Sid Auth Nat} {adm} (hC : Con
       simp only [Txn.applies, txRestore, Bool.and_eq_true] at ha; exact ha.1.1
     exact headIs_eq (by simp [txRestore]) this
   have hkk := read_is_cur C W U (RJ.trace hC tr d htr hA) hρ hk hτ hh
-  obtain ⟨hR, hJ⟩ := hC.restore kr i k' hres
-  exact ⟨kr, i, by simp [cur, hkk, kstOf], hR, hJ, hu, restore_auth ha⟩
+  obtain ⟨hR, hi, hJ⟩ := hC.restore kr i k' hres
+  exact ⟨kr, i, by simp [cur, hkk, kstOf], hR, hi, hJ, hu, restore_auth ha⟩
 
 end System
 

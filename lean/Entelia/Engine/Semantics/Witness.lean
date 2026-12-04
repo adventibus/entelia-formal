@@ -16,6 +16,11 @@
   contracts, for every Kernel state (`chkOf_sound`, `chkOf_complete`, `ctxOf_spec`,
   `ctxOf_complete`). What stays open is the Kernel checker itself, the lookup and the stamp
   function: a decision procedure for Kernel commits, which is a project of its own (E10.8).
+
+  These are conditional theorems, not a witness: no computable Kernel checker is built here.
+  `chkOf` checks neither evidence nor size. `ChkComplete`'s `evOK` and `BoundedL` only narrow
+  which results must be accepted, so `chkOf_complete` does not use them; evidence checking and
+  the cost bound are not established by this file (`Cost` stays an assumption).
 -/
 
 import Entelia.Engine.Semantics.Contracts
