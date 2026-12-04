@@ -6,13 +6,15 @@
   terms directly, with no reads, histories or agreement:
   - `ChkSound`: a check that gives `k'` is one Kernel commit of the proposal from `k`, in a mode
     admitting it; for an attempt it also commits the attempt's job, with a stamp current in `k`,
-    within the attempt's context (former `ValSound`, `ValFaithful`, `ValStamp`, `ValWindow`);
+    within the attempt's context: every endpoint named, the kind's included, is a context
+    endpoint whose channel keeps its recorded allocation in `k` (former `ValSound`,
+    `ValFaithful`, `ValStamp`, `ValWindow`);
   - `ChkComplete`: an admissible Kernel commit with a bounded proposal, covered by the context,
     with a current stamp and acceptable evidence, is found by the check;
   - `CtxSpec`: a draft is committed data of the executor in `k`; `CtxComplete`: a live executor
     has a draft;
-  - `RestoreSound`, `RestoreComplete`: restores are Kernel restores, and every authorized
-    restore is found;
+  - `RestoreSound`, `RestoreComplete`: a restore is the Kernel restore to the requested prefix,
+    and every authorized restore is found;
   - `BoundarySafe`, `OutSound`: the boundary's proposals act as `ω` on the connection's endpoint,
     endpoints are not shared by Users, and delivered entries are outbox entries;
   - `GenesisOK`: the Store starts at the Kernel's initial state;
@@ -68,10 +70,28 @@ def StampAt (K : KM) (k : KSt Sid Auth) (cre : CreRef) (ν : Stamp) : Prop :=
 /-- `u ≤ v` pointwise on bags. -/
 def BagLe (u v : Bag Sid Auth) : Prop := ∀ a, u a ≤ v a
 
-/-- The context of attempt `A` covers proposal `r`: every endpoint is one of the context's, and
-    every selected input is within the window of its endpoint. -/
-def Covers (A : LAtt Sid Auth WId) (r : LRes Sid Auth) : Prop :=
-  (∀ pv ∈ r.V ++ r.W, ∃ χ, (pv.1, χ) ∈ A.ctx.eps) ∧
+/-- Endpoints the kind names: a request's channel, a move's endpoints. -/
+def kindRefs : Kind Id Sid Auth Nat (Bag Sid Auth) → List (Ref Id)
+  | .ord (some d) => d.via.toList
+  | .move (.dup q _) => [q]
+  | .move (.xfer p q) => [p, q]
+  | _ => []
+
+/-- Channels the kind names: the channel a close ends. -/
+def kindChans : Kind Id Sid Auth Nat (Bag Sid Auth) → List Id
+  | .close e => [e]
+  | _ => []
+
+/-- Every endpoint proposal `r` names: its inputs, its outputs and those of its kind. -/
+def resRefs (r : LRes Sid Auth) : List (Ref Id) := (r.V ++ r.W).map Prod.fst ++ kindRefs r.kind
+
+/-- The context of attempt `A` covers proposal `r` in state `k` (E4.3 checks 3–4): every endpoint
+    `r` names, those of its kind included, is one of the context's, and its channel still has
+    the allocation the context recorded in `k`; every channel the kind closes is the channel of
+    such an endpoint; every selected input is within the window of its endpoint. -/
+def Covers (K : KM) (k : KSt Sid Auth) (A : LAtt Sid Auth WId) (r : LRes Sid Auth) : Prop :=
+  (∀ p ∈ resRefs r, ∃ χ, (p, χ) ∈ A.ctx.eps ∧ ChanAlloc k.J χ p.chan) ∧
+  (∀ e ∈ kindChans r.kind, ∃ p χ, (p, χ) ∈ A.ctx.eps ∧ p.chan = e ∧ ChanAlloc k.J χ e) ∧
   ∀ pv ∈ r.V, ∃ w, (pv.1, w) ∈ A.ctx.win ∧ BagLe pv.2 w
 
 /-- Draft `D` is committed data of executor `a` in `k`: the job is `a`'s with its current stamp,
@@ -94,14 +114,14 @@ def BoundedL (B : Nat) (r : LRes Sid Auth) : Prop := r.V.length + r.W.length ≤
 def ChkSound (K : KM) (C : Cf) (adm : LCtx Sid Auth → LRes Sid Auth → Ev → Prop) : Prop :=
   ∀ k oA r ev k', C.chk k oA r ev = some k' → (∀ A, oA = some A → adm A.ctx r ev) →
     CommitOf K k r k' ∧
-    ∀ A, oA = some A → r.cre = A.job.1 ∧ StampAt K k A.job.1 A.job.2 ∧ Covers A r
+    ∀ A, oA = some A → r.cre = A.job.1 ∧ StampAt K k A.job.1 A.job.2 ∧ Covers K k A r
 
 /-- Checks are complete: an admissible Kernel commit of a bounded proposal for an attempt,
     covered by its context, with a current stamp and acceptable evidence, is found. -/
 def ChkComplete (K : KM) (C : Cf) (adm : LCtx Sid Auth → LRes Sid Auth → Ev → Prop)
     (evOK : KSt Sid Auth → LRes Sid Auth → Ev → Prop) (B : Nat) : Prop :=
   ∀ k (A : LAtt Sid Auth WId) r ev k', CommitOf K k r k' → adm A.ctx r ev → evOK k r ev →
-    BoundedL B r → r.cre = A.job.1 → StampAt K k A.job.1 A.job.2 → Covers A r →
+    BoundedL B r → r.cre = A.job.1 → StampAt K k A.job.1 A.job.2 → Covers K k A r →
     ∃ k'', C.chk k (some A) r ev = some k''
 
 /-- Drafts are committed data of their executor. -/
@@ -112,9 +132,9 @@ def CtxSpec (K : KM) (C : Cf) : Prop :=
 def CtxComplete (K : KM) (C : Cf) : Prop :=
   ∀ (k : KSt Sid Auth) a u, Live K k.M a u → ∃ D, C.ctx k a = some D
 
-/-- Restores are Kernel restores. -/
+/-- Restores are Kernel restores to the requested prefix. -/
 def RestoreSound (K : KM) (C : Cf) : Prop :=
-  ∀ k i k', C.restore k i = some k' → Restore K k k'
+  ∀ k i k', C.restore k i = some k' → Restore K k k' ∧ k'.J = k.J.take i
 
 /-- Every authorized restore is found. -/
 def RestoreComplete (K : KM) (C : Cf) : Prop :=
@@ -195,6 +215,7 @@ def trivialConf (K : KM) : Cf where
   omegaIn _ _ _ := emptyRes
   omegaAck _ _ := emptyRes
   admit _ _ := none
+  outB := 0
   k₀ := K.init
 
 theorem trivial_contracts (K : KM) (adm : LCtx Sid Auth → LRes Sid Auth → Ev → Prop) :

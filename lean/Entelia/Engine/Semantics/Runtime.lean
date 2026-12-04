@@ -24,6 +24,13 @@
     attempt. If `chk` rejects, fail the attempt.
   Commits of `ω` (User input and acknowledgement) and restores follow the same read, check,
   submit pattern.
+
+  Every step does a bounded amount of control work, apart from the checks themselves (whose
+  cost is the `Cost` contract): pending requests are a finite map from tags to purposes, read
+  and updated by one map operation each; which inbox entry is handled and which outbox entry is
+  sent are nondeterministic choices, not searches; a delivery sends at most `outB` entries of
+  the outbox, and later entries are delivered by later choices, after acknowledged entries
+  leave the outbox.
 -/
 
 import Entelia.Engine.Semantics.Store
@@ -50,6 +57,7 @@ structure Conf where
   omegaIn : LAssoc UId → Nat → Blob → LRes Sid Auth
   omegaAck : LAssoc UId → Nat → LRes Sid Auth
   admit : UId → Blob → Option (Ref Id × EventRef × Bool)
+  outB : Nat
   k₀ : KSt Sid Auth
 
 /-- Where a result comes from: an attempt of a Worker, or a User connection (input or
@@ -76,11 +84,12 @@ inductive Purpose where
   | eclose (κ : Id)
   | ecloseTx (κ : Id) (l : UId)
 
-/-- The Engine's local state. Nothing in it is authoritative. -/
+/-- The Engine's local state. Nothing in it is authoritative. Pending requests are a finite
+    map from sequence numbers to purposes (finitely many are ever defined: one per request). -/
 structure EState where
   ι : Nat
   seq : Nat
-  pend : List (Nat × Purpose Sid Auth WId UId)
+  pend : Nat → Option (Purpose Sid Auth WId UId)
   inbox : List (Addr (Mid WId UId) × RContent Sid Auth WId UId)
   out : List (Addr (Mid WId UId) × RContent Sid Auth WId UId)
 
@@ -100,13 +109,13 @@ local notation "TX" => Txn Key (Val Sid Auth WId UId)
 local notation "St" => AStore Sid Auth WId UId
 local notation "ES" => EState Sid Auth WId UId
 
-def EState.init (ι : Nat) : EState Sid Auth WId UId := ⟨ι, 1, [], [], []⟩
+def EState.init (ι : Nat) : EState Sid Auth WId UId := ⟨ι, 1, fun _ => none, [], []⟩
 
 namespace EState
 
 /-- Issue a Store request with a fresh tag. -/
 def req (x : ES) (π : Purpose Sid Auth WId UId) (T : TX) : ES :=
-  { x with pend := (x.seq, π) :: x.pend, out := (.store, .req (x.ι, x.seq) T) :: x.out,
+  { x with pend := fun n => if n = x.seq then some π else x.pend n, out := (.store, .req (x.ι, x.seq) T) :: x.out,
            seq := x.seq + 1 }
 
 /-- Send a message to a machine. -/
@@ -115,6 +124,9 @@ def say (x : ES) (j : Mid WId UId) (m : Msg Sid Auth) : ES :=
 
 /-- A fresh identifier `(ι, seq)`. -/
 def fresh (x : ES) : Id × ES := ((x.ι, x.seq), { x with seq := x.seq + 1 })
+
+/-- Remove the pending entry of sequence number `n`. -/
+def drop (x : ES) (n : Nat) : ES := { x with pend := fun m => if m = n then none else x.pend m }
 
 end EState
 
@@ -294,7 +306,7 @@ def respond (x : ES) (π : Purpose Sid Auth WId UId) (ρ : St) (applied : Bool) 
   | .out κ =>
     match assocOf (ρ (.assoc κ)), kstOf (ρ .kst) with
     | some A, some kk =>
-      (C.outbox kk A.p).foldl (fun x e => x.say (.user A.user) (.deliver κ e.1 e.2)) x
+      ((C.outbox kk A.p).take C.outB).foldl (fun x e => x.say (.user A.user) (.deliver κ e.1 e.2)) x
     | _, _ => x
   | .close => x
   | .eclose κ =>
@@ -312,8 +324,8 @@ def onResp (x : ES) (π : Purpose Sid Auth WId UId) (res : Resp Key (Val Sid Aut
 /-- Find and remove the pending purpose of tag `t`. -/
 def takePend (x : ES) (t : RTag) : Option (Purpose Sid Auth WId UId × ES) :=
   if t.1 = x.ι then
-    match x.pend.find? (fun e => decide (e.1 = t.2)) with
-    | some e => some (e.2, { x with pend := x.pend.filter fun e' => decide (e'.1 ≠ t.2) })
+    match x.pend t.2 with
+    | some π => some (π, x.drop t.2)
     | none => none
   else none
 
@@ -348,9 +360,9 @@ def act (x : ES) : Choice WId → ES
   | .recover t =>
     -- A request whose response may be lost: drop its pending entry. A commit is probed by a
     -- new validation round, whose own outcome decides.
-    match x.pend.find? (fun e => decide (e.1 = t)) with
-    | some (_, π) =>
-      let x1 := { x with pend := x.pend.filter fun e => decide (e.1 ≠ t) }
+    match x.pend t with
+    | some π =>
+      let x1 := x.drop t
       match π with
       | .commit o r ev => startVal x1 o r ev
       | _ => x1

@@ -959,13 +959,19 @@ The Engine has three operations:
 
 Commits of $\omega$ (input, acknowledgement, operator decisions; E6.2) and restores (E7.3) follow the same read–check–submit pattern.
 
+**Control work per step.** Apart from the checks, whose cost is the `Cost` contract, every step does bounded control work:
+- pending requests are a finite map from tags to purposes, read and updated by one map operation;
+- which inbox entry is handled and which outbox entry is sent are nondeterministic choices, not searches;
+- a delivery sends at most $B_{\mathrm{out}}$ outbox entries (`outB`). Later entries go out with later deliveries, once acknowledged entries have left the outbox.
+
 ### E10.5 (Engine contracts and obligations)
 
 **Contracts.** The Engine's checks are functions on Kernel states. Their contracts are stated directly in Kernel terms, with no reads, histories or agreement:
-- `ChkSound`: $\operatorname{chk}(k,f,\hat r,\mathit{ev})=k'$ implies that $k\to_K k'$ is one Kernel commit, admitted by the checking mode (E4.6). It also implies three Engine checks: the job's stamp is $a$'s stamp in $k$, the commit covers only the context's endpoints and window, and the record carries $\hat r$. These are the former `ValStamp`, `ValWindow` and `ValFaithful`;
+- `ChkSound`: $\operatorname{chk}(k,f,\hat r,\mathit{ev})=k'$ implies that $k\to_K k'$ is one Kernel commit, admitted by the checking mode (E4.6). It also implies three Engine checks: the job's stamp is $a$'s stamp in $k$, the record carries $\hat r$, and the commit stays within the context (`Covers`). Staying within the context means: every endpoint the proposal names, including those its kind names (a request's channel, a move's endpoints, a closed channel), is a context endpoint whose channel still has, in $k$, the allocating reference the context recorded; and every selected input is within the window. These are the former `ValStamp`, `ValWindow` and `ValFaithful`;
 - `ChkComplete`: if the Kernel admits the commit at $k$ with a bounded proposal that the context covers, and the stamp is current, then $\operatorname{chk}$ gives it;
 - `CtxSpec`: $\operatorname{ctx}(k,a)$ is committed data of $a$ in $k$: its envelope, owned endpoints with their allocations, window rows present in their payloads, and its stamp;
-- `RestoreSound`, `BoundarySafe`, `OutSound`: as in E4.3 and E6.2, on the logical state;
+- `RestoreSound`: $\operatorname{restore}(k,i)=k'$ is the Kernel restore to the requested prefix: $k\to_K k'$ by K7.2 and $J(k')=\operatorname{take}(i,J(k))$;
+- `BoundarySafe`, `OutSound`: as in E6.2, on the logical state;
 - `Cost`: $\operatorname{ctx}$, $\operatorname{chk}$ and every Store read and write they need take work bounded by a function of $|c|$, $|\hat r|$ and $|\mathit{ev}|$. The bound does not depend on the length of the journal or on any Worker. This is an assumption at this level, discharged by the implementation refinement (E10.7).
 
 Two properties are kept apart:
@@ -1043,5 +1049,5 @@ The bottom layer of the concrete Indexer is not extended during S1–S8.
 
 | Stage | Status |
 |---|---|
-| S1 | Done. `Semantics/Store`: keys, values, messages, the genesis Store, and the token (`tok_commit`, `tok_restore`, `tok_step`). `Semantics/Runtime`: `Conf` (`ctx`, `chk`, `restore`, `outbox`, the boundary), the transactions, the Engine program (Start, validation rounds, Failure, boundary commits, restore, delivery, recovery), the abstract Runtime, and the projection `proj`. `Semantics/Contracts`: stamps (`StampAt`), coverage, `CtxData`, `ChkSound`, `ChkComplete`, `CtxSpec`, `CtxComplete`, `RestoreSound`, `RestoreComplete`, `BoundarySafe`, `OutSound`, `GenesisOK`, admission, `Cost` and `CostBounded`. The trivial configuration keeps every soundness contract (`trivial_contracts`). |
+| S1 | Done. `Semantics/Store`: keys, values, messages, the genesis Store, and the token (`tok_commit`, `tok_restore`, `tok_step`). `Semantics/Runtime`: `Conf` (`ctx`, `chk`, `restore`, `outbox`, the boundary), the transactions, the Engine program (Start, validation rounds, Failure, boundary commits, restore, delivery, recovery), the abstract Runtime, and the projection `proj`. `Semantics/Contracts`: stamps (`StampAt`), coverage, `CtxData`, `ChkSound`, `ChkComplete`, `CtxSpec`, `CtxComplete`, `RestoreSound`, `RestoreComplete`, `BoundarySafe`, `OutSound`, `GenesisOK`, admission, `Cost` and `CostBounded`. The trivial configuration keeps every soundness contract (`trivial_contracts`). Revised after review: `Covers` checks the current allocation of every endpoint named, the kind's included; `RestoreSound` fixes the prefix; pending requests are a map; delivery is bounded by `outB`. |
 | S2–S8 | Not started |
