@@ -397,8 +397,8 @@ theorem a_T8 {K : KernelModel Id Id (Bag Sid Auth) Sid Auth Nat} {adm evOK} {B :
     (hC : Contracts K C adm) (hP : Complete K C adm evOK B)
     {tr : List (SysState (runtime C W U))} {d : SysState (runtime C W U)}
     (htr : Trace (runtime C W U) (d :: tr))
-    {k : KSt Sid Auth} (hk : cur d.s = some k) {a : CreRef} {u : Id} (hlive : Live K k.M a u)
-    {x : EState Sid Auth WId UId} (hx : d.p .engine = some x)
+    {k : KSt Sid Auth} (hk : cur d.s = some k) {a : CreRef} {u : Id} (hω : a ≠ .omega)
+    (hlive : Live K k.M a u) {x : EState Sid Auth WId UId} (hx : d.p .engine = some x)
     (hfa : d.s (.att (x.ι, x.seq + 1)) = none) (hfs : d.s (.ast (x.ι, x.seq + 1)) = none)
     {w : WId} {y : (W w).X} (hy : d.p (.worker w) = some y)
     (hans : ∀ D, C.ctx k a = some D → ∃ (r : LRes Sid Auth) (ev : Ev),
@@ -414,7 +414,7 @@ theorem a_T8 {K : KernelModel Id Id (Bag Sid Auth) Sid Auth Nat} {adm evOK} {B :
     rw [hk] at this; exact (Option.some.inj this).symm
   subst hkk
   -- the draft, and the check accepts the Worker's answer
-  obtain ⟨D, hD⟩ := hP.ctx k₀ a u hlive
+  obtain ⟨D, hD⟩ := hP.ctx k₀ a u hω hlive
   obtain ⟨hja, hstamp, -⟩ := hC.ctx k₀ a D hD
   obtain ⟨r, ev, ⟨y₁, y₂, y₃, hrcv, hstar, hsnd⟩, ⟨k₁, hcm⟩, hadm, hev, hB, hcre, hcov⟩ := hans D hD
   obtain ⟨k'', hc⟩ := hP.chk k₀ ⟨D.job, w, D.ctx⟩ r ev k₁ hcm hadm hev hB

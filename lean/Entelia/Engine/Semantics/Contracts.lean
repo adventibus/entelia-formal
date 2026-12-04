@@ -128,9 +128,10 @@ def ChkComplete (K : KM) (C : Cf) (adm : LCtx Sid Auth → LRes Sid Auth → Ev 
 def CtxSpec (K : KM) (C : Cf) : Prop :=
   ∀ k a D, C.ctx k a = some D → CtxData K k a D
 
-/-- A live executor has a draft. -/
+/-- A live executor other than the boundary has a draft. `ω` is never dispatched to a Worker:
+    `BoundarySafe` requires `ctx k ω = none`, so completeness excludes it. -/
 def CtxComplete (K : KM) (C : Cf) : Prop :=
-  ∀ (k : KSt Sid Auth) a u, Live K k.M a u → ∃ D, C.ctx k a = some D
+  ∀ (k : KSt Sid Auth) a u, a ≠ .omega → Live K k.M a u → ∃ D, C.ctx k a = some D
 
 /-- Restores are Kernel restores to the requested prefix, which exists: `i` is at most the
     journal's length (`List.take` would otherwise silently keep the whole journal). -/

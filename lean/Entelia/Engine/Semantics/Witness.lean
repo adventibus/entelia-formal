@@ -117,6 +117,7 @@ def ctxOf (look : KSt Sid Auth → CreRef → Option (Id × Envelope Sid Auth (B
     (eps : KSt Sid Auth → Id → List (Ref Id × EventRef))
     (win : KSt Sid Auth → Id → List (Ref Id × Bag Sid Auth)) (k : KSt Sid Auth) (a : CreRef) :
     Option (Draft Sid Auth) :=
+  if a = .omega then none else
   (look k a).map fun ue => ⟨(a, stamp k a), ⟨tok k, ue.2, eps k ue.1, win k ue.1⟩⟩
 
 variable {K}
@@ -130,18 +131,25 @@ theorem ctxOf_spec (hL : LookSound K look) (hS : ∀ k a, StampAt K k a (stamp k
     (hC : C.ctx = ctxOf look stamp eps win) : CtxSpec K C := by
   intro k a D h
   rw [hC] at h
-  simp only [ctxOf, Option.map_eq_some_iff] at h
+  by_cases ho : a = .omega
+  · simp [ctxOf, ho] at h
+  simp only [ctxOf, ho, if_false, Option.map_eq_some_iff] at h
   obtain ⟨⟨u, e⟩, hl, rfl⟩ := h
   obtain ⟨he, hcre⟩ := hL k a u e hl
   exact ⟨rfl, hS k a, rfl, u, he, hcre, fun pc hpc => hE k u pc hpc, fun pw hpw => hW k u pw hpw⟩
 
+/-- `ctxOf` gives `ω` no draft, as `BoundarySafe` requires: `CtxComplete` and `BoundarySafe` hold
+    together. -/
+theorem ctxOf_omega (k : KSt Sid Auth) : ctxOf look stamp eps win k .omega = none := by
+  simp [ctxOf]
+
 /-- `ctxOf` keeps `CtxComplete` for every Kernel state. -/
 theorem ctxOf_complete (hL : LookComplete K look) (C : Conf Sid Auth WId UId)
     (hC : C.ctx = ctxOf look stamp eps win) : CtxComplete K C := by
-  intro k a u hlive
+  intro k a u ho hlive
   obtain ⟨v, hv⟩ := hL k a u hlive
   rw [hC]
-  simp only [ctxOf, hv, Option.map_some]
+  simp only [ctxOf, ho, if_false, hv, Option.map_some]
   exact ⟨_, rfl⟩
 
 /-- No endpoints and no window are committed data, trivially. -/
@@ -153,3 +161,4 @@ theorem winOK_nil : WinOK (Sid := Sid) (Auth := Auth) (fun _ _ => []) (fun _ _ =
 end Ctx
 
 end Entelia.Engine.Semantics
+
