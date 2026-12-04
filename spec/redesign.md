@@ -1,6 +1,6 @@
 # Entelia — Kernel and Engine redesign (proposal)
 
-**Proposal, revised 2026-12-05.** Not yet adopted: `kernel.md` and `engine.md` stay authoritative until they are rewritten from this document. R8 settles the remaining boundary conditions. Foundation ($\mathsf M_0$–$\mathsf M_5$) is unchanged.
+**Proposal, revised 2026-12-05.** The Kernel part (R1–R5, R7) is complete without any Engine notion; the Engine part (R6) builds on it. Not yet adopted: `kernel.md` and `engine.md` stay authoritative until they are rewritten from this document. R8 settles the remaining boundary conditions. Foundation ($\mathsf M_0$–$\mathsf M_5$) is unchanged.
 
 ## R0. Diagnosis
 
@@ -61,7 +61,7 @@ Fix a set of executor types $S$, a set of creation references $\mathit{Cre}$ (R4
 
 $$\operatorname{enc}:S\times\mathit{Cre}\times C\hookrightarrow C,\qquad a[s,b]:=a[\operatorname{enc}(s,\mathrm{cre},b)].$$
 
-The creation reference is fixed for the executor's life, like $s$. It is needed because a coordinate $a\in U$ is not an identity: labels may be reused after reduction. History and the Engine's version (R6) are indexed by $\mathrm{cre}$. The notation $a[s,b]$ leaves it implicit.
+The creation reference is fixed for the executor's life, like $s$. It is needed because a coordinate $a\in U$ is not an identity: labels may be reused after reduction. History, and the Engine's execution rights (R6), are indexed by $\mathrm{cre}$. The notation $a[s,b]$ leaves it implicit.
 
 The Kernel state space is
 
@@ -71,13 +71,13 @@ with creation references unique among live executors.
 
 A type has no structure in the Kernel: no $B_s$, $I_s$, role or kind. The Kernel does not say what program an executor runs, only that its type does not change during its life.
 
-**Program contracts are Core.** Core gives each type a program contract $\mathsf{Prog}_s(b,\hat\varepsilon)$ over the executor's data and an abstract execution (R3.7). The Core system is the Kernel restricted to executions that meet the contract:
+**Program contracts are Core.** Core gives each type a program contract $\mathsf{Prog}_s$ and restricts the Kernel to executions that meet it:
 
 $$\to_{\mathrm{Core}}\ =\ \{(k,k')\in{\to_K}\mid\text{the execution meets }\mathsf{Prog}_{s_a}\}.$$
 
-Since $\mathrm{Reach}_{\mathrm{Core}}\subseteq\mathrm{Reach}_K$, every Kernel theorem holds in every Core system (K-P, R7.1). Core invariants, for example "Root's registry names live executors" or "one outcome per request", are proved over $\to_{\mathrm{Core}}$.
+Core invariants, for example "Root's registry names live executors" or "one outcome per request", are proved over $\to_{\mathrm{Core}}$. Kernel safety theorems and invariants carry over to it (K-P, R7.1).
 
-**Selected input.** An abstract execution records each Receive as $(p,v)$, the value taken, and never the residual left in the channel. So $\mathsf{Prog}_s$ cannot see unreceived payloads, and a contract cannot depend on the absence of a message. A concrete witness does contain residuals, which is why contracts are stated over $\hat\varepsilon$, not over the witness. See R6.4 for what this means for Workers.
+A contract should be stated over what the execution received and produced, not over the residuals a concrete witness contains. Otherwise it could depend on the absence of a message. The projection $\pi$ of R6.3 is one way to state it; it is a function on concrete executions that the Kernel itself does not need.
 
 ## R3. Execution
 
@@ -96,7 +96,9 @@ The operations of the Kernel are the concrete $\mathsf M_5$ steps $t$ already in
 | $\mathsf{redc}(e)$ | Close | the owner of both ends | requires both payloads $0$; removes $e$ |
 | $\mathsf{rede}(a)$ | Terminate | $a$ | requires $O_a=\varnothing$; removes $a$ |
 
-Receive moves data from a channel into the executor; it is not observation. Observation (R6) changes nothing.
+Receive moves data from a channel into the executor; it is not observation. The Kernel has no notion of observation. That is an Engine notion (R6.2).
+
+**Transfer goes along a channel, not to a fixed executor.** The recipient of $\mathsf{xfer}(p,q,c)$ is whoever owns $\bar q$ at that step. The same holds for Send: data go to whoever owns the other end. A protocol that needs a particular recipient states that in Core.
 
 ### R3.2 Execution and commit
 
@@ -116,8 +118,6 @@ $M_1,\ldots,M_{n-1}$ are $\mathsf M_5$ states, not Kernel states. No other execu
 **Encoding.** Decodability is required only at the two ends of an execution. In between, $\Gamma(a)$ may be $\operatorname{enc}(s,\mathrm{cre},b)+v$: received values, outputs before their Send, or a staged child before Spawn and its cleanup. No property of $\operatorname{enc}$ beyond injectivity is assumed; in particular, $\operatorname{enc}$ need not respect $+$.
 
 **Lifecycle.** Every step's actor is the same live executor $a$. After Terminate, $a$ has no further step, because a removed executor cannot be an actor. So an execution never spans two lifecycles of a label.
-
-A Worker does not submit this concrete path; it submits an abstract execution, and commit chooses the path (R3.7).
 
 $$\frac{\varepsilon\ \text{an execution of}\ a\ \text{from}\ M\ \text{to}\ M'}{(M,J,\eta)\xrightarrow{a,\varepsilon}_K(M',\ J\mathbin\|(\eta,\mathrm{cre}_a,\varepsilon),\ \eta)}$$
 
@@ -173,51 +173,8 @@ The atomicity of a binding or a provision comes from the commit, not from a kind
 | Operation | $\mathsf M_5$ | one resource transformation (a concrete step) |
 | Execution | Kernel | a legal composition of one executor's operations |
 | Commit | Kernel | one execution applied atomically and recorded |
-| Activation | Engine implementation | a period during which a Worker holds the right to execute one executor; any number of commits |
+| Activation | Engine | a period during which a Worker holds the right to propose one executor's executions; any number of commits |
 | Protocol | Core | an interaction made of executions of several executors |
-
-### R3.7 Abstract execution and concrete witness
-
-A Worker cannot write the concrete path. Read residuals depend on what arrives before commit, intermediate private values depend on the encoding, and fresh names are fixed only at commit. The Kernel therefore separates the two.
-
-**Abstract execution.** $\hat\varepsilon=(\hat o_1,\ldots,\hat o_m;\ b')$, where $b'$ is the final data ($\bot$ if the executor terminates). Each operation is one of:
-
-| Operation | Premise at the running state |
-|---|---|
-| $\mathsf{receive}(p,v)$ | $p$ owned; its incoming payload is $r+v$ for some $r$ |
-| $\mathsf{send}(p,v)$ | $p$ owned |
-| $\mathsf{spawn}(t,d)\Rightarrow(x_c,x_e)$ | none (fresh names) |
-| $\mathsf{dup}(q)\Rightarrow x_f$ | $a\sim_q c$ for some $c\ne a$ |
-| $\mathsf{xfer}(p,q)$ | $p,q$ owned; $a\sim_q c$ |
-| $\mathsf{close}(e)$ | both ends owned; both payloads empty |
-| $\mathsf{terminate}$ | no endpoints; last operation |
-
-Endpoint arguments are existing endpoints or symbolic names bound by earlier operations of the same $\hat\varepsilon$. Premises are checked at the *running* state, after the earlier operations. So a Receive may take data the same execution sent earlier on a channel it owns at both ends, or use a channel it created earlier. Receives are not restricted to data in the initial context.
-
-**Projection.** A concrete execution $w$ (R3.2) projects to an abstract one:
-
-- $\mathsf{read}(\bar p,u,v)\mapsto\mathsf{receive}(p,v)$, dropping the residual $u$;
-- $\mathsf{write}(p,d,v)\mapsto\mathsf{send}(p,v)$;
-- $\mathsf{spawn}(a,c,\operatorname{enc}(t,\mathrm{cre}_c,d),e,\sigma)\mapsto\mathsf{spawn}(t,d)$;
-- $\mathsf{dup}$, $\mathsf{xfer}$, $\mathsf{redc}$ and $\mathsf{rede}$ map to $\mathsf{dup}$, $\mathsf{xfer}$, $\mathsf{close}$ and $\mathsf{terminate}$;
-- Compute steps project to nothing; the final data give $b'$.
-
-**Realization.** $\operatorname{Realize}(k,a,\hat\varepsilon,\theta,w)$ holds when $w$ is an execution of $a$ from the current $M$ whose projection is $\theta(\hat\varepsilon)$, where $\theta$ instantiates the symbolic names (fresh labels, fresh channel names, references of R4.3). The commit chooses, from the current state and not from the Worker's context:
-
-- the residual of each read;
-- the remainder of each write;
-- each intermediate Compute result.
-
-The record keeps $w$, and replay never re-chooses.
-
-**K-R (realizability).** In a model where $\ell$ admits every computation and names are unbounded, a realization exists if and only if every operation's premise holds at its running state. Computes are inserted where a Send or a Spawn needs the value staged and where a staged copy must be removed.
-
-**K-S (stability).** Let $\hat\varepsilon$ be realizable at $k_o$, and let $k$ be reached from $k_o$ by commits of other actors in one generation. Then $\hat\varepsilon$ is realizable at $k$, except when a premise that depends on other executors fails:
-
-- the peer condition of a $\mathsf{dup}$ or $\mathsf{xfer}$;
-- "no endpoints" for $\mathsf{terminate}$, if another executor gave $a$ an endpoint.
-
-*Proof.* By K-E1, each receive's residual grows by what arrived ($u+v+w$ is realized by $\mathsf{read}(\bar p,u+w,v)$ instead of $\mathsf{read}(\bar p,u,v)$). Owned endpoints persist, and a channel $a$ owns at both ends receives writes only from $a$. The old witness is not reused; a new one is built from the current state.
 
 ## R4. Kernel state, history and references
 
@@ -240,7 +197,7 @@ Here $\eta$ is the record's generation, $i$ its index, and $n$ the position of t
 - **One Spawn, two resources.** A Spawn step at position $n$ allocates both the executor $\mathsf{at}(\eta,i,n):\mathit{Cre}$ and its channel $\mathsf{at}(\eta,i,n):\mathit{ChanRef}$. The two types keep them apart. A Duplicate allocates only a channel.
 - **Genesis.** Executors of $M_0$ are $\mathsf{gen}(k)$, numbered in $M_0$. Channels of $M_0$ are $\mathsf{gen}(e)$, named by their channel name.
 - **Replaces K2.2.** These references replace the eight tags of K2.2.
-- **Proposals.** A proposal names what it creates by symbolic local names; commit instantiates them (R3.7).
+- **Within one execution.** An execution's own steps refer to what it creates by these references, which are fixed by the record's position. How a Worker names resources before commit is an Engine matter (R6.3).
 - **Channel resolution.** $\operatorname{Chan}(k,r)=e$ if $r$ allocated $e$ and no later step removed it, as K2.3 does now.
 
 ## R5. What leaves the Kernel
@@ -256,95 +213,163 @@ Here $\eta$ is the record's generation, $i$ its index, and $n$ the position of t
 
 ## R6. Engine
 
-The Engine holds all logical state durably and decides who may propose an execution. Workers compute; only the Engine applies.
+The Engine realizes Kernel executions when computations run concurrently, take arbitrary time, perform external effects and fail. It uses the Kernel unchanged. It adds execution rights, activations with a local view, proposals and their realization, and durability. Workers compute; only the Engine applies.
 
 | Held by the Engine and Store | Done by a Worker |
 |---|---|
-| Executor data, channel data, ownership, creation and removal, commits and journal | The executor's computation and its external effects |
+| Executor data, channel data, ownership, creation and removal, commits and journal; execution rights | The executor's computation and its external effects |
 
-### R6.1 Execution ownership
+### R6.1 Execution rights
 
-For each live executor the Store keeps a holder:
+For each live executor the Store holds at most one right:
 
-$$\operatorname{Holder}(\mathrm{cre})\in\{\bot\}\sqcup\mathcal W.$$
+$$\operatorname{Right}(\mathrm{cre})\in\{\bot\}\sqcup(\mathcal W\times X),$$
 
-- **What it is.** The holder is the one Worker, if any, that may propose executions of $\mathrm{cre}$.
-- **Not endpoint ownership.** Endpoint ownership (Kernel) says what an executor may access. Execution ownership (Engine) says who may propose its executions. A holder can do nothing that the executor itself could not.
-- **Where it lives.** It is Store data outside the Kernel state: it is never journaled, replayed or restored, and no Kernel premise reads it.
+where $x\in X$ is the identity of the right. A right acquired again, even by the same Worker, gets a new identity, so the earlier right is never usable again. Expiry and time limits are implementation choices; the definition has none.
+
+- **Not endpoint ownership.** Endpoint ownership (Kernel) says what an executor may access. An execution right (Engine) says who may propose the executor's executions. A holder can do nothing that the executor itself could not.
+- **Engine metadata.** Rights are Store data outside the Kernel state: they are never journaled or replayed, and no Kernel premise reads them.
 
 | Engine change | Effect |
 |---|---|
-| Acquire | $\operatorname{Holder}(\mathrm{cre}):\bot\mapsto w$, with a fresh lease number |
-| Release | the holder gives the right back, alone or atomically with its last commit |
-| Revoke | the Engine sets the holder back to $\bot$; the Worker's later commits are rejected |
+| Acquire | $\operatorname{Right}(\mathrm{cre}):\bot\mapsto(w,x)$ with a fresh $x$; starts an activation |
+| Release | the Worker gives the right back, alone or atomically with its last commit |
+| Revoke | the Engine sets the right to $\bot$ |
+| Restore | ends every right; a Worker continues only after a new Acquire (R6.5) |
 
-An **activation** is $\mathsf{Acquire};\mathsf{Commit}_1;\cdots;\mathsf{Commit}_n;\mathsf{Release}$ (or Revoke), with $n\ge0$. External effects happen between commits. Workers of different executors compute concurrently. Concurrency lies in the computation between commits, never inside one.
+An **activation** is $\mathsf{Acquire};\mathsf{Commit}_1;\cdots;\mathsf{Commit}_n;\mathsf{Release}$ (or Revoke, or Restore), with $n\ge0$. External effects happen between commits. Workers of different executors compute concurrently. Concurrency lies in the computation between commits, never inside one.
 
-### R6.2 Observation, version and commit
+### R6.2 Activation and local view
 
-**Observe.** Observation changes nothing:
+At Acquire the Engine observes the executor once. Observation changes nothing. Its result is the activation's *local view*:
 
-$$\operatorname{Observe}(k,\mathrm{cre})=(\mathrm{cre},\operatorname{Ver}(k,\mathrm{cre}),s,b,O_a,\mathcal R_a(M)).$$
+$$\Lambda=(s,\mathrm{cre},b,\ O^\Lambda,\ (h^\Lambda(\bar p))_{p\in O^\Lambda}).$$
 
-**Version.**
+During the activation the Worker computes only from $\Lambda$. The Engine does not deliver later arrivals to a running activation.
 
-$$\operatorname{Ver}(k,\mathrm{cre})=(\eta,\ \text{index of the last record whose participants include }\mathrm{cre}).$$
+After each of the activation's own commits, $\Lambda$ is updated by that commit's own operations only:
 
-**Proposal.** A proposal is an execution $\hat\varepsilon$ with symbolic names for the resources it creates.
+- the new data $b'$;
+- what it received is removed;
+- the endpoints it created or gave away are added or removed;
+- payloads on channels it owns at both ends follow its own sends and receives.
 
-**Commit.** The Store applies a proposal from Worker $w$, with lease $\lambda$ and context version $v$, atomically and durably if all of the following hold. Otherwise nothing changes.
+Data that other executors add meanwhile stay outside $\Lambda$ until a later activation.
 
-1. $\operatorname{Holder}(\mathrm{cre})=(w,\lambda)$;
-2. $\operatorname{Ver}(k,\mathrm{cre})=v$;
-3. a realization of the instantiated proposal exists at the current state (R3.7). The Store records the realization it chooses.
+**Local-view relation.** $\operatorname{Rel}(\Lambda,k)$ holds when:
 
-A successful commit returns the new context. A commit marked "release" also clears the holder in the same atomic step.
+1. $\Gamma_k(a)=\operatorname{enc}(s,\mathrm{cre},b)$;
+2. $O^\Lambda\subseteq O_a(k)$;
+3. for every $p\in O^\Lambda$, $h_k(\bar p)=h^\Lambda(\bar p)+w_p$ for some $w_p$, the unobserved arrivals.
 
-### R6.3 Guarantees
+At Acquire, $\operatorname{Rel}$ holds with every $w_p=0$.
+
+**E-V (the relation is maintained).** $\operatorname{Rel}$ is preserved:
+
+- by every commit of another actor, by K-E1;
+- by every commit of the activation, realized as in R6.3.
+
+So for each incoming resource the actual payload is the local payload plus what arrived unobserved.
+
+Two consequences:
+
+- **Absence carries no guarantee.** The Worker may compute from anything in $\Lambda$, including the absence of a message in $\Lambda$. Messages may have arrived unobserved since, so a type that must react to absence (a timeout or a cancel) needs it as an explicit message of its protocol.
+- **Delivery of later arrivals.** An implementation may realize "no later arrivals" by recording an epoch at Acquire and excluding messages after it. That mechanism is a choice, not part of the definition.
+
+### R6.3 Proposals and realization
+
+A Worker cannot write the concrete Kernel execution:
+
+- read residuals depend on unobserved arrivals;
+- intermediate private values depend on the encoding;
+- fresh names are fixed only at commit.
+
+It proposes an abstract execution instead, and the commit realizes it.
+
+**Abstract execution.** $\hat\varepsilon=(\hat o_1,\ldots,\hat o_m;\ b')$, where $b'$ is the final data ($\bot$ if the executor terminates). Its premises are checked step by step on the local view as the earlier operations change it:
+
+| Operation | Premise on the running local view |
+|---|---|
+| $\mathsf{receive}(p,v)$ | $p$ owned; its payload is $r+v$ for some $r$ |
+| $\mathsf{send}(p,v)$ | $p$ owned |
+| $\mathsf{spawn}(t,d)\Rightarrow(x_c,x_e)$ | none |
+| $\mathsf{dup}(q)\Rightarrow x_f$ | $q$ owned, its other end owned by another executor |
+| $\mathsf{xfer}(p,q)$ | $p,q$ owned; $q$'s other end owned by another executor |
+| $\mathsf{close}(e)$ | both ends owned; both payloads empty |
+| $\mathsf{terminate}$ | no endpoints; last operation |
+
+Arguments are endpoints of the view or symbolic names bound by earlier operations of $\hat\varepsilon$. A Receive may therefore take data the same execution sent earlier on a channel it owns at both ends, or use a channel it created.
+
+**Projection.** A concrete execution maps to an abstract one:
+
+- $\mathsf{read}(\bar p,u,v)\mapsto\mathsf{receive}(p,v)$, dropping the residual;
+- $\mathsf{write}(p,d,v)\mapsto\mathsf{send}(p,v)$;
+- $\mathsf{spawn}(a,c,\operatorname{enc}(t,\mathrm{cre}_c,d),e,\sigma)\mapsto\mathsf{spawn}(t,d)$;
+- $\mathsf{dup}$, $\mathsf{xfer}$, $\mathsf{redc}$ and $\mathsf{rede}$ map to $\mathsf{dup}$, $\mathsf{xfer}$, $\mathsf{close}$ and $\mathsf{terminate}$;
+- Compute steps map to nothing; the final data give $b'$.
+
+**Realization.** $\operatorname{Realize}(k,a,\hat\varepsilon,\theta,w)$ holds when:
+
+- $w$ is a Kernel execution of $a$ from the current $k$ (R3.2);
+- its projection is $\theta(\hat\varepsilon)$, where $\theta$ instantiates the symbolic names with fresh labels, channel names and the references of R4.3;
+- each read leaves the unobserved arrivals in place: where the local payload is $r+v$ and the actual payload is $r+v+w_p$, the read is $\mathsf{read}(\bar p,r+w_p,v)$.
+
+In a commutative monoid such a decomposition always exists. Where $C$ is not cancellative there may be other decompositions, and the realization must choose this one. The record keeps $w$, and replay never re-chooses.
+
+**E-R (realizability).** Assume $\ell$ admits every computation, and that labels and channel names are unbounded, so fresh ones can be chosen absent from the current state. If $\operatorname{Rel}(\Lambda,k)$ holds and every premise of $\hat\varepsilon$ holds on the running local view, then a realization exists at $k$, except when an actual-state premise that the view cannot see fails:
+
+- a $\mathsf{dup}$ or $\mathsf{xfer}$ along a $q$ whose other end has meanwhile come to $a$ itself (the channel is now co-located);
+- a $\mathsf{terminate}$ after another executor gave $a$ an endpoint.
+
+Computes are inserted where a Send or Spawn needs a value staged and a staged copy must be removed.
+
+**Recipient.** A realized $\mathsf{xfer}$ or $\mathsf{send}$ goes to whoever owns the other end at commit, which may differ from the owner when the view was taken (R3.1). E-R guarantees legality and preserved arrivals, not the same recipient.
+
+### R6.4 Commit
+
+A commit from Worker $w$ under right $x$, carrying the activation's commit number $n$ and a proposal $\hat\varepsilon$, is applied atomically and durably if all of the following hold. Otherwise nothing changes.
+
+1. $\operatorname{Right}(\mathrm{cre})=(w,x)$;
+2. exactly $n$ commits have been applied under $x$;
+3. a realization of $\hat\varepsilon$ exists at the current state, and the Store records the one it chooses.
+
+A successful commit updates $\Lambda$ (R6.2) and may release the right in the same atomic step. Condition 2 identifies the proposal within its right, so a retry after a lost reply cannot apply twice.
+
+### R6.5 Guarantees
 
 | ID | Statement | Rests on |
 |---|---|---|
-| E-1 Soundness | Every Engine change of the Kernel state is a Kernel commit or restore. The holder, acquire, release and revoke change no Kernel state. | Definition |
-| E-2 Exclusive ownership | At most one valid holder per executor; a revoked or released Worker's commits are rejected. | Condition 1; leases are fresh |
-| E-3 No duplicate application | The commits of one executor form a chain; each commit consumes its context's version, so the same proposal cannot apply twice. | Condition 2; Ver strictly increases |
-| E-4 Observation consistency | While the version matches, $b$ is unchanged, observed endpoints are still owned, and observed payloads have only grown. A proposal realizable at the observed state stays realizable, except for the cases of K-S. It is then rejected, never misapplied. The realization is rebuilt from the current state. | K-E1, K-S |
-| E-5 Restore | Restore increments $\eta$ and invalidates every context. Within one generation, observed endpoints cannot be removed or renamed, so allocation identity needs no separate check. Holders may stay. | K-E1, K7.2 |
-| E-6 Durability and restart | Applied commits survive crashes. Engine memory may be lost at any time; restart reads the Store. The holders in the Store stay valid until the Engine revokes them. | Store contract |
-| E-7 Effects | An external effect changes the Kernel state only through a later commit. | Only commits change $k$ |
+| E-1 Soundness | Every Engine change of the Kernel state is a Kernel commit or restore. Rights and their changes alter no Kernel state. | Definition |
+| E-2 Exclusive rights | At most one valid right per executor. After Release, Revoke or Restore, commits under the old right are rejected. | Condition 1; fresh identities |
+| E-3 At most once | Each proposal applies at most once. The commits of an activation form a chain. | Condition 2 |
+| E-4 Input stability | Arrivals during an activation are preserved, and are never consumed by a proposal that did not see them. A proposal valid on its local view is rejected only in the cases of E-R. | E-V, E-R, K-E1 |
+| E-5 Restore | No commit uses a right or local view from before a restore, because Restore ends every right. | Restore rule of R6.1 |
+| E-6 Durability and restart | Applied commits and rights survive crashes. Engine memory may be lost at any time; restart reads the Store. | Store contract |
+| E-7 Effects | An external effect changes the Kernel state only through a later commit. The Engine infers nothing about an effect from a failed or lost activation. | Only commits change $k$ |
 
-**What the Kernel needs.** Safety of the Kernel state needs only conditions 2 and 3. E-2 adds the ownership guarantee: a Worker the Engine has given up on cannot commit.
+**Implementation choices.** When to acquire or revoke, leases and expiry, heartbeats, timeouts, scheduling, priorities, epochs, and whether a Worker runs in the Engine's process or remotely.
 
-**Implementation choices.** When to acquire or revoke, heartbeats, timeouts, scheduling, priorities, and whether a Worker runs in the Engine's process or remotely.
+### R6.6 External effects
 
-### R6.4 Observation contract
-
-A Worker sees the whole readable configuration $\mathcal R_a(M)$, but a commit takes only what its Receives select.
-
-- **Arrivals.** Data that arrive after observation stay in the channel ($u+v+w\xrightarrow{\mathsf{Receive}(v)}u+w$). Nothing is lost when a Worker dies before committing.
-- **Absence.** A Worker may compute from unselected data, including the absence of a message, but that dependence carries no guarantee. The commit is judged on what the execution received, not on what the Worker saw. A type that must act on absence (a timeout or a cancel) needs it as an explicit message of its protocol (K1.3).
-- **Worker contract.** A Worker for type $s$ proposes, from its context, an abstract execution that is realizable at the observed state and meets $\mathsf{Prog}_s(b,\hat\varepsilon)$. Both are properties of the proposal, so meeting them does not depend on when it is committed.
-
-### R6.5 External effects
-
-The Engine does not interpret external effects. It manages only the holder and the legality of commits. Success, retry, compensation and idempotency belong to the type's program.
+The Engine does not interpret external effects. It manages only rights and the legality of commits. Success, retry, compensation and idempotency belong to the type's program.
 
 A type may record an intent before an effect and the outcome after it, for example $\mathsf{Pending}(\mathit{key})$ then a result. This is an optional pattern of individual Core types, not an Engine or Kernel requirement.
 
 A failed commit does not undo an effect that already happened.
 
-### R6.6 SDK
+### R6.7 SDK
 
 | API | Meaning |
 |---|---|
-| `ctx.observe()` | the readable configuration; changes nothing |
-| `ctx.state = …` | the next private data (Compute) |
-| `ctx.receive(p, v)` | take selected incoming data |
+| `ctx.view` | the local view $\Lambda$; reading it changes nothing |
+| `ctx.state = …` | the next private data |
+| `ctx.receive(p, v)` | take selected data from the view |
 | `ctx.send(p, v)` | append outgoing data |
 | `ctx.spawn(t, d)` | create an executor; returns symbolic names for the child and its channel |
-| `ctx.duplicate(q)`, `ctx.transfer(p, q)`, `ctx.close(e)`, `ctx.terminate()` | structural steps |
-| `ctx.commit({release})` | submit the built execution; returns the next context, or fails with nothing applied |
+| `ctx.duplicate(q)`, `ctx.transfer(p, q)`, `ctx.close(e)`, `ctx.terminate()` | structural operations |
+| `ctx.commit({release})` | submit the built proposal; on success the view reflects the activation's own operations |
 
-None of these calls changes anything until `ctx.commit()`. `bind` and `provide` can be SDK helpers that build the corresponding steps. They are not Kernel operations.
+None of these calls changes anything until `ctx.commit()`. `bind` and `provide` can be SDK helpers that build the corresponding operations. They are not Kernel operations.
 
 ## R7. Theorems
 
@@ -362,9 +387,11 @@ None of these calls changes anything until `ctx.commit()`. `bind` and `provide` 
 | K-C Capability | every step uses only endpoints its actor owns at that step; an executor gains an endpoint only by Spawn, Duplicate or Transfer from a connected executor | per step |
 | **K-E1** View monotonicity | if $k\to_K k'$ by an initiator other than $a$, then $\Gamma'(a)=\Gamma(a)$, $O_a\subseteq O'_a$, and every $h(\bar p)$ with $p\in O_a$ only grows | per step: only $o(p)$ moves $p$, only the owner of both ends closes, and only $a$ receives on its endpoints |
 | K-D1–D3 | replay, prefix recovery, reference safety | as now, with references $(\eta,i,n)$ |
-| K-P Restriction | every Kernel theorem holds for $\to_{\mathrm{Core}}$, for any program contracts | $\mathrm{Reach}_{\mathrm{Core}}\subseteq\mathrm{Reach}_K$ |
+| K-P Restriction | every Kernel invariant of reachable states, and every safety property of all executions, holds for $\to_{\mathrm{Core}}$, for any program contracts. Existence results (K-A1, realizability of a given execution) do not carry over: a contract may forbid the execution | $\mathrm{Reach}_{\mathrm{Core}}\subseteq\mathrm{Reach}_K$; $\to_{\mathrm{Core}}\subseteq\to_K$ |
 
 **What becomes trivial.** Realizability (group B) becomes almost empty: an execution *is* its $\mathsf M_5$ path, so no kind-specific witness construction is needed.
+
+**Independence from the Engine.** None of these statements mentions observation, proposals, rights or Workers. K-E1 is a general fact about commits of different actors; the Engine uses it but it was not added for the Engine.
 
 **K-E1 in the current Kernel.** It fails only for a child's $\mathsf{term}$ against Root. That case is why `ord_stable` needed extra assumptions.
 
@@ -381,12 +408,13 @@ None of these calls changes anything until `ctx.commit()`. `bind` and `provide` 
 | Encoding | $\Gamma(a)=\operatorname{enc}(s,\mathrm{cre},b)$ at Kernel states only; arbitrary in between; injectivity only (R3.2) |
 | Spawn | The child's encoding must be in the parent's resource at the Spawn step ($\mathsf M_5$ 5.4). Preparing and cleaning up are Computes of the same execution. No extra Kernel rule (R3.4) |
 | Composition | One live actor for every step; legality is checked step by step; one lifecycle (R3.2, R3.3) |
-| Fresh references | Typed $\mathsf{at}(\eta,i,n)$ for executors and channels, and $\mathsf{gen}$ for genesis; a proposal uses symbolic names that commit instantiates (R4.3) |
-| Proposal and witness | The Worker submits an abstract execution; commit chooses residuals, remainders, intermediate Computes and names at the current state; the record keeps the concrete witness (R3.7, K-R, K-S) |
-| Observation | Observation changes nothing; Receive consumes what it selects; dependence on unselected data carries no guarantee (R6.4) |
-| Execution ownership | Holder with a lease, Store data outside the Kernel; acquire, release and revoke (R6.1) |
-| Context consistency | Version $(\eta,\text{last participation})$; arrivals leave the version unchanged and only grow the view (E-4); a commit returns the next context |
-| Restore | Increments $\eta$, so every context is invalid; holders are untouched (E-5) |
+| Fresh references | Typed $\mathsf{at}(\eta,i,n)$ for executors and channels, and $\mathsf{gen}$ for genesis (R4.3) |
+| Proposal and witness | Engine: the Worker proposes an abstract execution; commit realizes it on the current state, keeping unobserved arrivals as read residuals; the record keeps the concrete witness (R6.3, E-R) |
+| Observation | Engine only: once per activation, at Acquire; the local view changes only by the activation's own commits (R6.2, E-V) |
+| Execution rights | One right per executor, identified by a fresh $x$; acquire, release, revoke; Store metadata outside the Kernel (R6.1) |
+| Stale and duplicate proposals | Rejected by the right identity and the commit number within the right (R6.4, E-2, E-3) |
+| Restore | Ends every right, so no pre-restore right or view can commit (E-5) |
+| Transfer recipient | The current owner of the other end; a fixed recipient is a Core protocol matter (R3.1) |
 | Program contracts | Core, as a restriction of $\to_K$ (R2, K-P) |
 
 Lean stages:
@@ -395,8 +423,8 @@ Lean stages:
 |---|---|
 | S1 | Delete the old Engine |
 | S2 | Actor, execution, commit and record on `Witness`; remove kinds |
-| S3 | K-T1–T5, K-C, K-E1 per step, lifted to executions; abstract executions, projection, K-R and K-S |
+| S3 | K-T1–T5, K-C, K-E1 per step, lifted to executions |
 | S4 | Replay and restore with new references |
-| S5 | Engine: holder, version, commit rule, E-1–E-7 |
-| S6 | Model and run: a genesis with $\omega$ and a Root type, a provision and a binding as single executions, a Pending/Done tool step, termination, restore rejecting a stale context |
+| S5 | Engine: rights, activation and local view, abstract executions, projection, realization, commit rule; E-V, E-R, E-1–E-7 |
+| S6 | Model and run: a genesis with $\omega$ and a Root type, a provision and a binding as single executions, a Pending/Done tool step, termination, a revoked right rejected, restore ending rights |
 | S7 | Specs, README, axiom audit |
