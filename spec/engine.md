@@ -10,7 +10,9 @@ This document replaces the earlier Engine specification (a distributed machine m
 
 The Kernel defines which operations are legal and how they change the state: executing, creating and removing executors and channels, moving endpoints, granting and revoking authority, restoring. It does not define who physically performs them. The Engine defines exactly that: who performs each Kernel operation, under which protocol and which contracts.
 
-$$\mathsf{Engine}=\mathsf{Kernel}+\mathsf{ExecutionRoles}+\mathsf{EffectContracts}+\mathsf{Recoverability}.$$
+$$\mathsf{Engine}=\mathsf{Kernel}+\mathsf{Roles}+\mathsf{JobProtocol}+\mathsf{ObservationContract}+\mathsf{EffectContract}+\mathsf{DurableAtomicStore}.$$
+
+The Engine defines semantic contracts, not implementation strategies: only what must hold however the Engine is implemented. How results are validated (checking, evidence, trust, or a mix), how Workers are chosen, scheduled, watched or timed out, whether messages are retransmitted, how output reaches a User, and how external effects are retried or compensated are implementation choices. None of them is part of the model.
 
 The Engine adds no Kernel primitive: no new kind, tag, reduction or restore rule. It uses the Kernel as defined: `CommitOf`, `Restore`, the journal, authority, and the invariants of K-A1. Every logical change it makes is a Kernel execution or a Kernel restore,
 $$\mathcal R_E\subseteq\mathcal R_K,$$
@@ -60,6 +62,7 @@ The encoding of $\mathsf{Idle}$, $\mathsf{Running}$, job identifiers and observa
 - **No Store data structure.** The Store is a contract (E4.1). B-trees, SQL, tries, caches, codecs, objects and reference counts belong to a Store implementation, verified later against that contract.
 - **No cost model.** Bounds on the work of a check or a transaction belong to an implementation.
 - **No fairness or eventual progress.** Recovery is stated as a possibility (E5).
+- **No mechanisms of implementation:** validation methods, scheduling, readiness, heartbeats, cancellation, timeouts, retransmission, output transport, retry policies.
 
 ## E2. Execution
 
@@ -93,7 +96,9 @@ A Worker returns a proposal $\hat r=(b',V,W,\kappa)$ for job $x$. $\mathsf{Done}
 
 $\mathsf{Fail}(x)$ is the Kernel result of the executor running $x$ with kind `.ord none`, no inputs, no outputs, and private data $\mathsf{Idle}(b)$. It is performed by the Engine, or by the job's Worker through a $\mathsf{Fail}$ message, and applied by the Engine. It ends the job logically; it does not stop a physical Worker. A later result for $x$ is refused, because $x$ no longer runs.
 
-**Authority.** $\mathsf{Fail}$ is an ordinary execution of $a$, so it needs $a$'s authority to operate, like every execution of $a$, and the Engine does not bypass this. If that authority is revoked while $x$ runs, no execution of $a$ is possible: neither $\mathsf{Fail}$ nor $\mathsf{Done}$. $\mathsf{Running}$ is then as inert as $\mathsf{Idle}$, and no result of the job can be applied. If authority is granted again, $\mathsf{Fail}$ is possible again. So Worker recoverability (E5.2) is stated for executors authorized to operate. An instance may also choose a policy in which operate grants of Worker-run executors are not revocable; the model does not require it.
+**Authority.** $\mathsf{Fail}$ is an ordinary execution of $a$, so it needs $a$'s authority to operate (K2.5), and the Engine does not bypass this. If that authority is revoked while $x$ runs, $\mathsf{Fail}(x)$ is not admissible. The job can then end only by a $\mathsf{Done}$ whose kind's own authority condition holds, for example a rejection, which needs no grant, or after authority to operate is granted again. Until then the job stays running and its executor makes no ordinary execution. So Worker recoverability (E5.2) is stated for executors authorized to operate. An instance may choose a policy in which operate grants of Worker-run executors are not revocable; the model does not require it.
+
+$\mathsf{Fail}$ means only that the job ended without a result. It says nothing about whether an external effect happened. A later job of the executor may inspect external state and decide what to do, as its own specification says.
 
 ### E2.5 (Other operations)
 
@@ -108,7 +113,8 @@ While $x$ runs, the executor's only possible executions are $\mathsf{Done}(x)$ a
 - its authority may be revoked.
 
 What is proved about this:
-- an ordinary execution of another executor is an input extension for every other executor: private data unchanged, owned endpoints kept, incoming payloads grown (`ord_inputExt`); and an ordinary result the Kernel admits stays admitted after it (`ord_stable`);
+- an ordinary execution of another executor is an input extension for every other executor: private data unchanged, owned endpoints kept, incoming payloads grown (`ord_inputExt`);
+- an ordinary result that sends no request, that the Kernel admits at $k$, stays admitted at $k'$ when $k'$ extends its executor's inputs, keeps its authority to operate, and instantiates the result the same way (`ord_stable`);
 - for every other kind, nothing more is claimed. $\mathsf{Done}$ is checked again at the state where it commits, so safety holds for every kind. Acceptance is claimed only where `ord_stable` gives it.
 
 No mechanism locks a running executor's resources.
@@ -131,40 +137,27 @@ The observation $c$ that $\mathsf{Start}$ records holds:
 
 **Observation safety.** $c$ is committed data of $a$ at the state $\mathsf{Start}$ commits at: the envelope is $a$'s, each endpoint is owned with $\operatorname{ChanAlloc}(J,\chi_p,p.\mathrm{chan})$, and each window value is present. This is an Engine contract (`StartSound`), not a Kernel premise: the Kernel's step relation consumes what it selects and cannot express an observation without consumption.
 
-### E3.3 (Worker contract)
+### E3.3 (Effect contract)
 
-A Worker sends $\mathsf{Result}(x,\hat r,\mathit{ev})$ or $\mathsf{Fail}(x)$ only to the Engine and never writes the Store. Only the Engine applies changes, so the rows below marked enforced hold for every program.
+What the Engine needs of a Worker is three relations, however they are implemented: what was observed ($c$, recorded by $\mathsf{Start}$), which Worker is assigned to the job ($w$ in $c$), and what it returned:
+$$\operatorname{Observed}(k,a,c),\qquad \operatorname{Assigned}(x,w),\qquad \operatorname{Returned}(w,x,\hat r).$$
+$\operatorname{Returned}$ holds only through a message from $w$ to the Engine. A Worker never writes the Store, and outputs are written only by $\mathsf{Done}$. These hold for every Worker program, because only the Engine applies changes.
 
-| Property | Required | How |
-|---|---|---|
-| No change to the Store | Yes | Enforced: only the Engine writes |
-| A result is attributed to its job | Yes | Enforced: the job's Worker is recorded in $c$ |
-| No logical output before $\mathsf{Done}$ | Yes | Enforced: outputs are written only by $\mathsf{Done}$ |
-| A result satisfies the specification | Yes | Checked by the Engine, or trusted (E3.4) |
-| Repeated $\mathsf{Execute}(x)$ is one execution | For retry classes $\mathsf{keyed}$, $\mathsf{never}$ | Worker contract (E3.5) |
-| Purity, determinism, termination | No | — |
-
-**Legality for the observation.** In the trusted mode, the contract is that a result is legal for its observation: $(b,V)\leadsto_s(b',W,\kappa)$ with $V$ within $c$'s window and every endpoint named in $c$. This links the external computation to the frame property: a result legal for $c$ at $\mathsf{Start}$ stays legal at $\mathsf{Done}$ after ordinary executions of others (`ord_stable`),
+**Link to the frame property.** Suppose a result is legal for its observation: $(b,V)\leadsto_s(b',W,\kappa)$, with $V$ within $c$'s window and every endpoint named in $c$, and its $\mathsf{Done}$ is admitted at the state where the job started. If $\hat r$ is ordinary and sends no request, and only ordinary executions of other executors happen until $\mathsf{Done}$, then $\mathsf{Done}$ is still admitted (`ord_stable`, with its assumptions: authority to operate kept and the same instantiation),
 $$\frac{(\mathsf{Running}(b,x,c),\,Q)\xrightarrow{\ \mathsf{Done}(r)\ }(\mathsf{Idle}(b'),\,Q')}{(\mathsf{Running}(b,x,c),\,Q+F)\xrightarrow{\ \mathsf{Done}(r)\ }(\mathsf{Idle}(b'),\,Q'+F)}.$$
-The frame property is the Kernel's (K1.3). The Worker contract is the separate premise that the result is legal for what the Worker observed.
+For other kinds, or other intervening executions, $\mathsf{Done}$ is checked at the state where it commits and nothing more is claimed. The frame property is the Kernel's (K1.3).
 
-### E3.4 (Checking modes)
+### E3.4 (Result validation)
 
-The Kernel assumes no decidability of $\leadsto_s$. Each specification version declares a mode: a **checker** that decides the specification premise, **evidence** checked with the result, or **trusted** (E3.3). In Lean the mode is an admission relation $\mathit{adm}$ on observation, proposal and evidence. The Engine's check $\operatorname{chk}$ for $\mathsf{Done}$ has two contracts:
-- `ChkSound`: if $\operatorname{chk}(k,x,\hat r,\mathit{ev})=k'$ and the mode admits the result, then $k\to_K k'$ is the $\mathsf{Done}(x,\hat r)$ commit and `Covers` holds;
-- `ChkComplete`: if the Kernel admits the $\mathsf{Done}(x,\hat r)$ commit at $k$, `Covers` holds, the mode admits it and the evidence is acceptable, then $\operatorname{chk}$ gives it.
+The Kernel assumes no decidability of $\leadsto_s$. The Engine has one validation function $\operatorname{validate}(k,x,\hat r)$ with one soundness contract and one completeness contract:
+- `ValidateSound`: $\operatorname{validate}(k,x,\hat r)=k'$ implies $\operatorname{LegalDone}(k,x,\hat r,k')$: some executor runs $x$ in $k$, $k\to_K k'$ is its $\mathsf{Done}(x,\hat r)$ commit (`CommitOf`), `Covers` holds, and $\hat r$ was returned by the job's Worker;
+- `ValidateComplete`: for every result in the scope the implementation supports, $\operatorname{Supported}(k,x,\hat r)$, if $\operatorname{LegalDone}$ holds for some $k'$ then $\operatorname{validate}$ gives one.
 
-Structural, authority, lifecycle and selected-input premises are checked in every mode. Completeness is relative to the mode: no general decision procedure for Kernel commits is needed or claimed.
+How an implementation meets these contracts (deciding the premise, checking a certificate, trusting the Worker, or a mix) is outside the model. Completeness is relative to the supported scope; no general decision procedure for Kernel commits is needed or claimed. A trivial implementation that supports nothing meets both contracts, so the witness (E8) shows a nontrivial one.
 
-### E3.5 (Assignment and retry)
+### E3.5 (Assignment)
 
-A job has one Worker, recorded in its observation. The Engine may send $\mathsf{Execute}(x,c)$ to that Worker again (a lost message), and the network may duplicate it. To use another Worker, the Engine ends the job by $\mathsf{Fail}(x)$ and starts a new one. There are no dispatch records. Each specification version declares a **retry class** for repeated $\mathsf{Execute}(x)$ and for a new job after $\mathsf{Fail}$:
-
-| Class | Worker obligation | Engine may resend $\mathsf{Execute}(x)$ or start anew after $\mathsf{Fail}$ |
-|---|---|---|
-| $\mathsf{free}$ | None (no external effect, or a read-only one) | Always |
-| $\mathsf{keyed}$ | External effects idempotent under key $x$; repeated $\mathsf{Execute}(x)$ is one execution | Yes |
-| $\mathsf{never}$ | Repeated $\mathsf{Execute}(x)$ is one execution | Only after the outcome is resolved by its Core protocol |
+A job has one Worker, recorded in its observation. To use another Worker, the Engine ends the job by $\mathsf{Fail}(x)$ and starts a new one. Whether and when to send $\mathsf{Execute}(x,c)$ again, and how to choose or watch Workers, are implementation choices; the model allows sending it any number of times, and the network may duplicate it. Repeated or duplicated execution of one job, idempotency and compensation of external effects are the business of the executor's specification and its Worker, not of the Engine.
 
 ## E4. Store and system
 
@@ -172,9 +165,9 @@ A job has one Worker, recorded in its observation. The Engine may send $\mathsf{
 
 The Store holds $S=(k,A)$: the Kernel state $k=(M,J,\eta)$, running jobs included, and the User associations $A$ (E6). It offers:
 - $\operatorname{read}(S)=(k,A)$;
-- $\operatorname{apply}(\tau,\Delta)$: if the token of the current state is $\tau$, replace it by $\Delta$'s result, atomically; otherwise change nothing and report failure.
+- conditional, atomic application of a change: the change states the token of the Kernel state it was computed from, and the association keys it depends on with their values as read; it applies, atomically, only if all of them are unchanged, and otherwise changes nothing.
 
-The token is $\tau(k)=(|J|,\eta)$. It never repeats along a run: a commit raises $|J|$ at the same $\eta$, and a restore raises $\eta$. So a successful $\operatorname{apply}(\tau,\cdot)$ applies to exactly the state that was read. Faults never change $S$, and only the Engine applies changes. How the Store is implemented is not part of the model.
+The Kernel token is $\tau(k)=(|J|,\eta)$. It never repeats along a run: a commit raises $|J|$ at the same $\eta$, and a restore raises $\eta$. So a change that applies with token $\tau$ applies to exactly the Kernel state that was read. The token says nothing about the associations: a change that depends on an association names that key in its condition, and association keys are written only when absent or by a close (E6). Faults never change $S$, and only the Engine applies changes (durability). How the Store is implemented is not part of the model.
 
 ### E4.2 (Engine)
 
@@ -183,9 +176,10 @@ The Engine's local state $z$ is volatile: snapshots it has read, results being c
 | Change | Condition (beyond the token) | Effect on $k$ |
 |---|---|---|
 | $\mathsf{Start}(a)$ | $a$ live, $\mathsf{Idle}$, not $\omega$; $\operatorname{start}(k,a)=(x,c,k')$ | $k'$ |
-| $\mathsf{Done}(x,\hat r)$ | $\operatorname{chk}(k,x,\hat r,\mathit{ev})=k'$, from a $\mathsf{Result}$ of the job's Worker | $k'$ |
-| $\mathsf{Fail}(x)$ | $x$ runs; by the Engine's choice or a $\mathsf{Fail}$ of the job's Worker | $\operatorname{fail}(k,x)$ |
-| $\omega$ commit, association change, restore | E6, E5.3 | As there |
+| $\mathsf{Done}(x,\hat r)$ | $\operatorname{validate}(k,x,\hat r)=k'$, for a $\mathsf{Result}$ of the job's Worker | $k'$ |
+| $\mathsf{Fail}(x)$ | $x$ runs and its executor is authorized to operate; at any time by the Engine's choice, or on a $\mathsf{Fail}$ of the job's Worker | $\operatorname{fail}(k,x)$ |
+| $\omega$ commit, restore | E6, E5.3; an $\omega$ commit also requires its association as read | As there |
+| Association change (open, close) | E6 | None: $k$ is unchanged |
 
 After a successful $\mathsf{Start}$ the Engine sends $\mathsf{Execute}(x,c)$. If an apply fails because the token changed, the Engine reads again and checks again; the Worker's computation is not repeated. A race between $\mathsf{Done}(x)$ and $\mathsf{Fail}(x)$ is decided by the Store: both need $x$ running and both end it, so at most one applies.
 
@@ -202,63 +196,60 @@ The system state is $(S,z,(w_i)_i,N)$: the Store, the Engine's local state ($\bo
 
 ### E5.1 (Engine recoverability)
 
-Every authoritative datum is in $S$: the Kernel state with its running jobs, each with its observation and its Worker, and the associations. $z$ holds nothing that cannot be lost. After $\mathsf{Restart}$ the Engine reads $S$ and may, for each running job, resend $\mathsf{Execute}(x,c)$ to its Worker, check a result that arrives, or end the job by $\mathsf{Fail}$. A change the crashed Engine had already sent applies only if its token is still current.
+Every authoritative datum is in $S$: the Kernel state with its running jobs, each with its observation and its Worker, and the associations. $z$ holds nothing that cannot be lost. After $\mathsf{Restart}$ the Engine reads $S$ and may, for each running job, resend $\mathsf{Execute}(x,c)$ to its Worker, check a result that arrives, or end the job by $\mathsf{Fail}$. A change the crashed Engine had already submitted applies only if its condition still holds.
 
 ### E5.2 (Worker failure)
 
-A Worker's survival is not assumed. For a running job $x$ whose executor is authorized to operate, $\mathsf{Fail}(x)$ is always admissible (E2.4), so the Engine can end it and start a new job, on any Worker, under the retry class. If authority to operate is revoked, the executor is frozen, $\mathsf{Idle}$ or $\mathsf{Running}$ alike (E2.4).
+A Worker's survival is not assumed. For a running job $x$ whose executor is authorized to operate, $\mathsf{Fail}(x)$ is always admissible (E2.4), so the Engine can end it and start a new job, on any Worker. If authority to operate is revoked, E2.4 applies.
 
 ### E5.3 (Restore)
 
 On a restore request from an operator association (E6), the Engine applies the Kernel restore to the prefix of the requested length $i\le|J|$, when $\operatorname{RecoveryAuthorized}(J,i)$ holds (K7.2): `RestoreSound` and `RestoreComplete`. $\mathsf{Running}$ is data, so the restore also restores which jobs run. No rule is added. Afterwards:
-- a running job whose Worker answers ends by $\mathsf{Done}$ when $\operatorname{chk}$ accepts at the restored state;
+- a running job whose Worker answers ends by $\mathsf{Done}$ when $\operatorname{validate}$ accepts at the restored state;
 - otherwise the Engine resends $\mathsf{Execute}$ or ends the job by $\mathsf{Fail}$;
 - a result whose $\mathsf{Start}$ is not in the restored history is refused (E2.1).
 
-The physical Worker is not restored, and external effects are not undone. If a retry may repeat an external action, the retry class and its Core protocol decide; no theorem asserts exactly-once execution.
+The physical Worker is not restored, and external effects are not undone. What a later job does about an external effect of a discarded one is decided by the executor's specification; no theorem asserts exactly-once execution.
 
 ## E6. Boundary
 
-**Users and associations.** A User is any program. On an opening request with credential $\mathit{cred}$ from User $l$, the policy parameter $\operatorname{admit}(l,\mathit{cred})$ gives an endpoint $p$ of $\omega$, its allocating reference $\chi_p$, and whether the connection may carry operator decisions. The Engine records $A(\kappa)=(l,p,\chi_p,\mathit{operator})$ for a fresh $\kappa$; closing writes a tombstone, and keys are never deleted. Messages on $\kappa$ are accepted only from $l$.
+**Users and associations.** A User is any program. On an opening request with credential $\mathit{cred}$ from User $l$, the policy parameter $\operatorname{admit}(l,\mathit{cred})$ gives an endpoint $p$ of $\omega$, its allocating reference $\chi_p$, and whether the association may carry operator decisions. The Engine records $A(\kappa)=(l,p,\chi_p,\mathit{operator})$ for a fresh $\kappa$, by a change whose condition is that $\kappa$ is absent. Closing writes a tombstone, and keys are never deleted. Requests on $\kappa$ are accepted only from $l$.
 
-**The boundary executor.** $\omega$ is an ordinary executor whose computations the Engine performs itself. Each User message becomes one commit of $\omega$, checked by the Kernel's rules:
-- **input**: an ordinary commit of $\omega$ writing the message to $p$;
-- **operator decisions**: issuance, revocation and requests, only on operator associations;
-- **output**: a commit of $\omega$ moves values from associated endpoints to an outbox in $\omega$'s data; delivery sends outbox entries, at least once; an acknowledgement commit removes an entry.
+**The boundary executor.** $\omega$ is an ordinary executor whose computations the Engine performs itself; it has no jobs. Each User request that changes the logical state is one commit of $\omega$, checked by the Kernel's rules: input written to the association's endpoint, and, on operator associations only, operator decisions (issuance, revocation, requests, restore). Output to a User is data read from its association's endpoint. How it is transported and whether it is acknowledged are implementation choices.
 
 **Contracts.**
-- `BoundarySafe`: every proposal of $\omega$ for an association is *for* it (`ForAssoc`): its endpoints and channels are the association's; a non-operator association's proposals are `.ord none`; $\omega$ has no job.
-- `AllocSound`: the Engine's test that $\chi_p$ is still the allocation of $p$'s channel is sound against `ChanAlloc`; it is asked before every commit and delivery for an association.
-- `OutSound`: delivered entries are entries of the association's endpoint in the outbox.
+- `BoundarySafe`: every proposal of $\omega$ for an association is *for* it (`ForAssoc`): the endpoints and channels it names are the association's; a non-operator association's proposals are `.ord none`.
+- `AllocSound`: the Engine's test that $\chi_p$ is still the allocation of $p$'s channel is sound against `ChanAlloc`. It is asked before every commit for an association and before any output is given to its User.
+- `OutSound`: output given to a User is data of its association's endpoint, read at a Kernel state where the association's allocation is current.
 
-All external input and output is a sequence of $\omega$ commits, so it follows the Kernel's rules for data, authority and history. A User receives no Kernel data except what is delivered from its own associations.
+All external input is a sequence of $\omega$ commits, so it follows the Kernel's rules for data, authority and history. A User receives no Kernel data except from its own associations' endpoints.
 
 ## E7. Properties
 
-The Kernel's safety theorems are not proved again: the model satisfies their premises (every change is `CommitOf` or `Restore` from a valid state, K-A1), so every reachable Kernel state is valid. The Engine's own obligations:
+The Kernel's safety theorems are not proved again: the model satisfies their premises (every change of the Kernel state is `CommitOf` or `Restore` from a valid state, K-A1), so every reachable Kernel state is valid. The Engine's own obligations:
 
 | Property | Statement | Assumptions |
 |---|---|---|
-| Kernel compatibility | Every Store change is one Kernel commit or one Kernel restore ($\mathcal R_E\subseteq\mathcal R_K$); every reachable Kernel state is valid | Store atomicity; `StartSound`, `ChkSound`, `RestoreSound`, `BoundarySafe`; admission; K-A1 |
-| Role safety | Only the Engine starts jobs; a $\mathsf{Done}(x)$ record carries a proposal the job's Worker sent for $x$; a $\mathsf{Fail}(x)$ comes from the Engine or that Worker; Users act only through their associations | Only the Engine applies changes; `ChkSound`, `BoundarySafe` |
-| Observation safety | Every running job's observation was committed data of its executor at its $\mathsf{Start}$ | `StartSound` |
-| Effect independence | A Worker's step changes only that Worker's state and the message set, and commutes with every step of another party | The system model only |
-| Frame stability | $\mathsf{Done}$ removes exactly its selection, and data that arrived while the job ran stay; an ordinary result stays admitted after ordinary executions of others | None beyond the Kernel (`commit_read`, `ord_stable`) |
+| Kernel compatibility | Every Store change projects to one Kernel commit, one Kernel restore, or no Kernel change (association changes) ($\mathcal R_E\subseteq\mathcal R_K$); every reachable Kernel state is valid | Store atomicity; `StartSound`, `ValidateSound`, `RestoreSound`, `BoundarySafe`; K-A1 |
+| Role safety | Only the Engine starts jobs; a $\mathsf{Done}(x)$ record carries a result the job's Worker returned for $x$; a $\mathsf{Fail}(x)$ is the Engine's or follows that Worker's $\mathsf{Fail}$; Users act only through their associations | Only the Engine applies changes; `ValidateSound`, `BoundarySafe` |
+| Observation safety | Every running job's observation was committed data of its executor at its $\mathsf{Start}$, with channel allocations | `StartSound` |
+| Effect independence | A Worker's step changes only that Worker's state and the message set. It commutes with every step of another party that does not receive a message the Worker step sends | The system model only |
+| Frame stability | $\mathsf{Done}$ removes exactly its selection, and data that arrived while the job ran stay; under `ord_stable`'s assumptions an ordinary result stays admitted after ordinary executions of others (E3.3) | None beyond the Kernel (`commit_read`, `ord_stable`) |
 | Job safety | An executor has at most one running job; in every journal each $x$ ends at most once; a running job's $\mathsf{Start}$ is in the journal, so stale results are refused | $s^E$; job identity (E2.1) |
-| Store atomicity | Each change applies atomically to exactly the state read | The Store contract |
-| Recoverability | After a crash the Engine resumes from $S$ alone; a running job of an authorized executor can always be ended; if an executor is $\mathsf{Idle}$ and a Worker would answer admissibly, some run commits its $\mathsf{Start}$ and $\mathsf{Done}$ | `StartComplete`, `ChkComplete` |
-| Restore compatibility | A restore is one Kernel restore; afterwards a running job ends by $\mathsf{Done}$ exactly when $\operatorname{chk}$ accepts at the restored state, or by $\mathsf{Fail}$ | `RestoreSound`, `ChkSound`, `ChkComplete` |
-| User isolation | A User's messages act only on its own associations, and it is delivered only its own associations' outputs | `BoundarySafe`, `AllocSound`, `OutSound` |
+| Store atomicity and durability | Each change applies atomically, exactly to the Kernel state and the association keys it read; faults change nothing | The Store contract |
+| Recoverability | After a crash the Engine resumes from $S$ alone; a running job of an executor authorized to operate can always be ended; if an executor is $\mathsf{Idle}$ and its Worker would return a supported legal result, some run commits its $\mathsf{Start}$ and $\mathsf{Done}$ | `StartComplete`, `ValidateComplete` |
+| Restore compatibility | A restore is one Kernel restore; afterwards a running job ends by $\mathsf{Done}$ exactly when $\operatorname{validate}$ accepts at the restored state, or by $\mathsf{Fail}$ | `RestoreSound`, `ValidateSound`, `ValidateComplete` |
+| User isolation | A User's requests act only on its own associations, and it is given only its own associations' output | `BoundarySafe`, `AllocSound`, `OutSound` |
 
-Contracts that are functions of the configuration: `StartSound` and `StartComplete` (E2.2, E3.2), `ChkSound` and `ChkComplete` (E3.4), `RestoreSound` and `RestoreComplete` (E5.3), `BoundarySafe`, `AllocSound` and `OutSound` (E6). $\operatorname{fail}$ is defined, not assumed.
+Contracts that are functions of the configuration: `StartSound` and `StartComplete` (E2.2, E3.2), `ValidateSound` and `ValidateComplete` (E3.4), `RestoreSound` and `RestoreComplete` (E5.3), `BoundarySafe`, `AllocSound` and `OutSound` (E6). $\operatorname{fail}$ is defined, not assumed.
 
 ## E8. Witness
 
 A minimal, nontrivial instance shows that the contracts can hold together and that the Engine realizes the asynchronous execution it is made for.
 
 - **Instance.** The genesis instance (K-A1, $\omega$ and $\rho$) with wrapped specifications and one application specification whose step is a Boolean function.
-- **Checker.** $\operatorname{chk}$ decides plain ordinary results (`.ord none`) by their premises and answers the explicit state after the plain witness; $\mathsf{Start}$, $\mathsf{Fail}$ and a plain $\mathsf{Done}$ are all of that kind. Soundness and completeness hold for every state. Decidability is stated separately on finite representations: a finite bag is a list of atoms with counts, `toBag` maps it to a $\mathsf{Bag}$, and on represented states and results the premises equal a Boolean function of the representations.
-- **Bootstrap.** Genesis has only $\omega$ and $\rho$, and executors are created only by provision. $\rho$'s jobs propose a provide request and then the provision; one operator association issues the grant through $\omega$, the only trusted issuer at genesis. For these kinds $\operatorname{chk}$ answers a commit exactly when one exists, and the Kernel's realizability theorems give one at valid states. Two provisions give application executors $a$ and $b$.
+- **Validation.** The supported scope is plain ordinary results (`.ord none`) plus the bootstrap kinds below. For plain results, $\operatorname{validate}$ tests their premises and answers the state after the plain witness; $\mathsf{Start}$, $\mathsf{Fail}$ and a plain $\mathsf{Done}$ are all of that kind. `ValidateSound` and `ValidateComplete` are proved for every state. Computability is not claimed: it is a property of an implementation, not of the model. No finite data representation and no general decision procedure is introduced.
+- **Bootstrap.** Genesis has only $\omega$ and $\rho$, and executors are created only by provision. $\rho$'s jobs propose a provide request and then the provision; one operator association issues the grant through $\omega$, the only trusted issuer at genesis. For these kinds $\operatorname{validate}$ answers a commit exactly when one exists, and the Kernel's realizability theorems give one at valid states. Two provisions give application executors $a$ and $b$.
 - **Runs**, in this order:
   1. $\rho$ writes $u+v$ to $a$; $a$'s job starts with $v$ in its window; while its Worker computes, $b$'s job ends by $\mathsf{Done}$ and $\rho$ writes $w$ to $a$; then $a$'s result applies by $\mathsf{Done}$ without recomputation, leaving $u+w$;
   2. a stale result: after a restore to before $\mathsf{Start}(x)$ and a new $\mathsf{Start}$, the old result for $x$ is refused;
@@ -266,7 +257,7 @@ A minimal, nontrivial instance shows that the contracts can hold together and th
   4. an Engine crash and restart during a job, then $\mathsf{Done}$;
   5. a duplicate result: the second copy is refused;
   6. a $\mathsf{Done}$/$\mathsf{Fail}$ race: one applies;
-  7. a restore to between $\mathsf{Start}$ and $\mathsf{Done}$, then the result is accepted or refused exactly as $\operatorname{chk}$ decides at the restored state.
+  7. a restore to between $\mathsf{Start}$ and $\mathsf{Done}$, then the result is accepted or refused exactly as $\operatorname{validate}$ decides at the restored state.
 
 ## E9. Lean plan
 
@@ -288,9 +279,9 @@ A minimal, nontrivial instance shows that the contracts can hold together and th
 | `Engine/Data.lean` | Logical data (trimmed) |
 | `Engine/Basic.lean` | Job identifiers, status and its encoding, observations, the wrapped specification $s^E$, `Running` on Kernel states |
 | `Engine/Execution.lean` | $\mathsf{Start}$, $\mathsf{Done}$, $\mathsf{Fail}$ as Kernel results; their commits (`CommitOf`) under their premises; `Covers`; $\operatorname{fail}$ |
-| `Engine/Worker.lean` | Worker effects, the Worker contract, checking modes, `ChkSound`/`ChkComplete`, `StartSound`/`StartComplete` |
+| `Engine/Worker.lean` | Worker effects, the effect contract ($\operatorname{Observed}$, $\operatorname{Assigned}$, $\operatorname{Returned}$), `ValidateSound`/`ValidateComplete`, `StartSound`/`StartComplete` |
 | `Engine/Store.lean` | The Store contract, the Engine's changes, the system transitions (E4) |
-| `Engine/Boundary.lean` | Associations, $\omega$ commits, `BoundarySafe`, `AllocSound`, `OutSound` |
+| `Engine/Boundary.lean` | Associations, $\omega$ commits, `BoundarySafe`, `AllocSound`, `OutSound`; no output protocol |
 | `Engine/Safety.lean` | Kernel compatibility, role safety, observation safety, effect independence, frame stability, job safety, Store atomicity, User isolation |
 | `Engine/Recovery.lean` | Engine and Worker recoverability, restore compatibility |
 | `Engine/Model.lean` | The minimal instance, its checker, the bootstrap and the runs (E8) |
@@ -299,8 +290,8 @@ A minimal, nontrivial instance shows that the contracts can hold together and th
 
 | Stage | Content |
 |---|---|
-| L1 | Extract `Kernel/Stable.lean` from `Semantics/Stable` and `Input`; trim `Data` to its logical part. Build with the old Engine still present |
-| L2 | Remove the old Engine (`Index/`, the concrete modules, `Semantics/`); `Engine.lean` and `Checks.lean` keep only what remains. Build green on Foundation, Kernel and the kept files |
+| L1 | Extract `Kernel/Stable.lean` from `Semantics/Stable` and `Input`, with the old Engine still present and unchanged except for importing the moved lemmas. Build green |
+| L2 | Remove the old Engine (`Index/`, the concrete modules, `Semantics/`) and, together with it, trim `Data` to its logical part (the old Engine depends on the physical part); `Engine.lean` and `Checks.lean` keep only what remains. Build green on Foundation, Kernel and the kept files |
 | L3 | `Basic` and `Execution`: the wrapped specification, job identity, the three executions and their Kernel commits; Start uniqueness and termination exclusivity on journals |
 | L4 | `Worker` and `Store`: effects, contracts, the Store contract and the system transitions |
 | L5 | `Boundary` and `Safety`: the boundary contracts and the properties of E7 except recovery |

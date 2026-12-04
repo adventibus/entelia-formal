@@ -13,7 +13,7 @@ Core supplies common execution patterns and implementations. Auth/Session, Agent
 A developer supplies:
 
 - A Provider specification and the specifications it can provide, including initial-state predicates and local transition relations.
-- Worker implementations supporting those specifications, using the Engine's open registration/readiness/execution interface.
+- Worker implementations supporting those specifications, implementing the Engine's effect contract (observation, assignment, returned result); registration, readiness and scheduling are implementation choices.
 - Provisioning and authorization rules satisfying the Kernel contract, including correlated success/rejection and safe closure.
 
 The SDK may automate encoding, context decoding, request correlation, readiness, generation of legal proposals and error handling. It must not expose an unchecked global state mutation API. A Worker may execute both the Provider and its children; multiple Workers may implement the same specification. All creation is logical Provider-driven Spawn, including when a Worker returns a new executor descriptor to Engine.
@@ -89,7 +89,7 @@ A concrete workspace can describe files, processes, services or remote resources
 
 $$\mathcal T_{ext}\subseteq Z\times Q_T\times Z\times R_T.$$
 
-For an allowed request, the Worker may realize $(z,q,z',r)\in\mathcal T_{ext}$ and return a logical proposal describing the result. Logical computation uses the Tool specification, Kernel grants and owned channels. The external operation is not in general atomic with Kernel commit. The Engine contract distinguishes unperformed, completed and uncertain external outcomes to the extent required by the specific Tool protocol; retries/compensation are defined by that protocol. A Tool failure is ordinary result or state data, not a new Machine primitive.
+For an allowed request, the Worker may realize $(z,q,z',r)\in\mathcal T_{ext}$ and return a logical proposal describing the result. Logical computation uses the Tool specification, Kernel grants and owned channels. The external operation is not in general atomic with Kernel commit. The Engine does not interpret external effects: whether an external operation was not performed, completed or has an uncertain outcome is determined by the Tool executor and its Worker, according to the Tool's specification, and so are retries and compensation. An Engine $\mathsf{Fail}$ ends a job logically and says nothing about the external effect. A Tool failure is ordinary result or state data, not a new Machine primitive.
 
 ### C4.3 (Workspace conformance)
 
@@ -106,7 +106,7 @@ Construct a concrete finite trace using a single compatible M5 instance, Kernel,
 | Auth | Authorized login request yields Session; denied request yields rejection without a child |
 | Bind | Session requests Agent Provider binding; Root duplicates/transfers a channel |
 | Provide | Agent Provider obtains scoped grant, spawns Agent and connects it to Session and Root |
-| Execute | Engine dispatches ready Agent with local context; commits its proposal |
+| Execute | Engine starts a job of the Agent (Start, recording its observation); its Worker computes; Engine applies the result (Done) |
 | Tool | Root binds Agent to Tool Provider; Tool Provider creates workspace-scoped executor; Agent sends request and reads result |
 | User interaction | Agent connects to authorized Session or uses its existing link, obtains a user response without Root relaying ordinary messages |
 | Close | Result delivered; relevant ordinary channels drained/closed; unregistration and control-link release; endpoint-free reduction |
