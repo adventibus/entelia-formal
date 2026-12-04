@@ -59,3 +59,4 @@ import Entelia.Engine.Semantics.Boundary
 import Entelia.Engine.Semantics.Trusted
 import Entelia.Engine.Semantics.Recovery
 import Entelia.Engine.Semantics.Witness
+import Entelia.Engine.Semantics.Stable
