@@ -80,6 +80,15 @@ def RunRead (tr : List SS) (ρ : St) : Prop :=
 def Sent (tr : List SS) (k : WId) (x : Id) (r : LRes Sid Auth) (ev : Ev) : Prop :=
   ∃ d₁ ∈ tr, ⟨.mach (.worker k), .mach .engine, .msg (.result x r ev)⟩ ∈ d₁.n
 
+/-- Along run `tr`, User `l` sent message `m` to the Engine. -/
+def USent (tr : List SS) (l : UId) (m : Msg Sid Auth) : Prop :=
+  ∃ d₁ ∈ tr, ⟨.mach (.user l), .mach .engine, .msg m⟩ ∈ d₁.n
+
+/-- Connection `κ` was read in the run as an operator connection of User `l`. -/
+def OpRead (tr : List SS) (κ : Id) (l : UId) : Prop :=
+  ∃ ρ, RunRead C W U tr ρ ∧ ∃ A : LAssoc UId, assocOf (ρ (.assoc κ)) = some A ∧ A.user = l ∧
+    A.operator = true
+
 /-- The origin of a validation is backed: a Worker's `Result` sent in the run, or the
     Engine's own proposal for a connection whose association of that User was read in the
     run. -/
@@ -107,7 +116,8 @@ inductive TP (tr : List SS) : TX → Prop where
   | restore {τ : Nat × Nat} {k' : KSt Sid Auth} {κ : Id} {l : UId} {ρ : St} {k : KSt Sid Auth}
       {i : Nat} :
       RunRead C W U tr ρ → kstOf (ρ .kst) = some k → tokOf (ρ .head) = some τ →
-      C.restore k i = some k' → TP tr (txRestore τ k' κ l)
+      C.restore k i = some k' → USent C W U tr l (.restore κ i) → OpRead C W U tr κ l →
+      TP tr (txRestore τ k' κ l)
 
 /-- An `Execute(x, c)` to Worker `k` carries an attempt record of `k` with context `c` held by
     a Store state of the run. -/
@@ -126,6 +136,7 @@ def DelOK (tr : List SS) (l : UId) (κ : Id) (seq : Nat) (b : Blob) : Prop :=
 def InOK (tr : List SS) : Entry → Prop
   | (.store, .resp _ (.ok ρ _)) => RunRead C W U tr ρ
   | (.mach (.worker k), .msg (.result x r ev)) => Sent C W U tr k x r ev
+  | (.mach (.user l), .msg m) => USent C W U tr l m
   | _ => True
 
 /-- What the Engine may emit. -/
@@ -139,6 +150,8 @@ def OutOK (tr : List SS) : Entry → Prop
 def PdOK (tr : List SS) : Purpose Sid Auth WId UId → Prop
   | .val o r ev => OSent C W U tr o r ev
   | .commit o r ev => OSent C W U tr o r ev
+  | .umsg l m => USent C W U tr l m
+  | .restoreRd i κ l => USent C W U tr l (.restore κ i) ∧ OpRead C W U tr κ l
   | _ => True
 
 /-- The Engine's state is consistent with run `tr`. -/
@@ -171,6 +184,12 @@ theorem OSent.mono {o : Origin WId UId} {r ev} (h : OSent C W U tr o r ev) :
     obtain ⟨⟨ρ, hρ, ha⟩, hl, hr⟩ := h
     exact ⟨⟨ρ, hρ.mono, ha⟩, hl, hr⟩
 
+theorem USent.mono {l m} (h : USent C W U tr l m) : USent C W U (d' :: tr) l m := by
+  obtain ⟨d₁, hd, h⟩ := h; exact ⟨d₁, List.mem_cons_of_mem _ hd, h⟩
+
+theorem OpRead.mono {κ l} (h : OpRead C W U tr κ l) : OpRead C W U (d' :: tr) κ l := by
+  obtain ⟨ρ, hρ, h⟩ := h; exact ⟨ρ, hρ.mono, h⟩
+
 theorem TP.mono {T : TX} (h : TP C W U tr T) : TP C W U (d' :: tr) T := by
   cases h with
   | read ks => exact .read ks
@@ -179,7 +198,7 @@ theorem TP.mono {T : TX} (h : TP C W U tr T) : TP C W U (d' :: tr) T := by
   | fail x k => exact .fail x k
   | assoc h => exact .assoc h
   | close κ l => exact .close κ l
-  | restore h1 h2 h3 h4 => exact .restore h1.mono h2 h3 h4
+  | restore h1 h2 h3 h4 h5 h6 => exact .restore h1.mono h2 h3 h4 (USent.mono h5) (OpRead.mono h6)
 
 theorem DelOK.mono {l κ seq b} (h : DelOK C W U tr l κ seq b) : DelOK C W U (d' :: tr) l κ seq b := by
   obtain ⟨ρ, hρ, h⟩ := h; exact ⟨ρ, hρ.mono, h⟩
@@ -188,19 +207,26 @@ theorem ExecOK.mono {k x c} (h : ExecOK C W U tr k x c) : ExecOK C W U (d' :: tr
   obtain ⟨d₁, hd, h⟩ := h; exact ⟨d₁, List.mem_cons_of_mem _ hd, h⟩
 
 theorem InOK.mono {e : Entry} (h : InOK C W U tr e) : InOK C W U (d' :: tr) e := by
-  match e, h with
-  | (.store, .resp _ (.ok ρ _)), h => exact RunRead.mono h
-  | (.mach (.worker k), .msg (.result x r ev)), h => exact Sent.mono h
-  | (.store, .msg _), _ | (.store, .req _ _), _ | (.store, .resp _ .denied), _ => trivial
-  | (.mach .engine, _), _ | (.mach (.user _), _), _ => trivial
-  | (.mach (.worker _), .req _ _), _ | (.mach (.worker _), .resp _ _), _ => trivial
-  | (.mach (.worker _), .msg (.execute _ _)), _ | (.mach (.worker _), .msg (.fail _)), _
-  | (.mach (.worker _), .msg (.busy _)), _ | (.mach (.worker _), .msg (.outcome _ _)), _
-  | (.mach (.worker _), .msg (.uopen _)), _ | (.mach (.worker _), .msg (.opened _)), _
-  | (.mach (.worker _), .msg (.usend _ _ _)), _ | (.mach (.worker _), .msg (.accepted _ _)), _
-  | (.mach (.worker _), .msg (.deliver _ _ _)), _ | (.mach (.worker _), .msg (.ack _ _)), _
-  | (.mach (.worker _), .msg (.uclose _)), _ | (.mach (.worker _), .msg (.restore _ _)), _
-  | (.mach (.worker _), .msg (.ext _)), _ => trivial
+  rcases e with ⟨a, c⟩
+  cases a with
+  | store =>
+    cases c with
+    | resp t r =>
+      cases r with
+      | ok ρ b => exact RunRead.mono h
+      | denied => trivial
+    | _ => trivial
+  | mach i =>
+    cases i with
+    | worker k =>
+      cases c with
+      | msg m => cases m <;> first | trivial | exact Sent.mono h
+      | _ => trivial
+    | user l =>
+      cases c with
+      | msg m => exact USent.mono h
+      | _ => trivial
+    | engine => trivial
 
 theorem OutOK.mono {e : Entry} (h : OutOK C W U tr e) : OutOK C W U (d' :: tr) e := by
   rcases e with ⟨a, c⟩
@@ -217,7 +243,7 @@ theorem OutOK.mono {e : Entry} (h : OutOK C W U tr e) : OutOK C W U (d' :: tr) e
       | _ => cases m <;> trivial
 
 theorem PdOK.mono {π : Purpose Sid Auth WId UId} (h : PdOK C W U tr π) : PdOK C W U (d' :: tr) π := by
-  cases π <;> first | trivial | exact OSent.mono h
+  cases π <;> first | trivial | exact OSent.mono h | exact USent.mono h | exact ⟨h.1.mono, h.2.mono⟩
 
 theorem EP.mono {x : ES} (h : EP C W U tr x) : EP C W U (d' :: tr) x :=
   ⟨fun e he => (h.1 e he).mono, fun e he => (h.2.1 e he).mono, fun n π hp => (h.2.2 n π hp).mono⟩
@@ -382,7 +408,10 @@ theorem EP.respond (h : EP C W U tr x) {π : Purpose Sid Auth WId UId} (hπ : Pd
           · exact h.startVal ⟨⟨ρ, hρ, hA⟩, hl, rfl⟩
           · exact h.req (by trivial) (.close _ _)
           · split
-            · exact h.req (by trivial) (.read _)
+            · rename_i κ' i hκ hop
+              have hκ' : κ' = κ := by simpa using hκ
+              subst hκ'
+              exact h.req (π := .restoreRd i κ' l) ⟨hπ, ρ, hρ, A, hA, hl, hop⟩ (.read _)
             · exact h
           · exact h
         · exact h
@@ -393,7 +422,7 @@ theorem EP.respond (h : EP C W U tr x) {π : Purpose Sid Auth WId UId} (hπ : Pd
     · rename_i kk τ hk hτ
       split
       · rename_i k' hr
-        exact h.req (by trivial) (.restore hρ hk hτ hr)
+        exact h.req (by trivial) (.restore hρ hk hτ hr hπ.1 hπ.2)
       · exact h
     · exact h
   | restoreTx => exact h
@@ -453,7 +482,7 @@ theorem EP.handle (h : EP C W U tr x) (hne : tr ≠ []) {e : Entry} (he : InOK C
         cases m <;> simp only [Semantics.handle, Semantics.EState.fresh]
         all_goals first
           | exact h
-          | exact h.req (by trivial) (.read _)
+          | exact h.req (π := .umsg l _) he (.read _)
           | (split
              · rename_i p χ op hadm
                exact (h.seq _).req (by trivial) (.assoc (A := ⟨l, p, χ, op⟩) hadm)
@@ -565,6 +594,10 @@ theorem VJ.step {tr : List (SysState (runtime C W U))} {d d' : SysState (runtime
             cases c with
             | msg m =>
               cases m <;> first | trivial | exact ⟨d, hdt', hpk⟩
+            | _ => trivial
+          | user l =>
+            cases c with
+            | msg m => exact ⟨d, hdt', hpk⟩
             | _ => trivial
           | _ => trivial
     · dsimp only at hz; rw [upd_ne _ _ hj] at hz; exact he' z hz

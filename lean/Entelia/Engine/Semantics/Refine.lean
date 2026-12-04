@@ -213,7 +213,7 @@ theorem RJ.step {K : KM} {adm} (hC : Contracts K C adm) {tr} {d d' : SysState (r
             | user => cases hA'
           have hcm := (hC.chk _ _ _ _ _ hc hadm).1
           exact ⟨k', by simp [cur, kstOf, (commit_apply hap).1], .inr (.inl ⟨r, hcm⟩)⟩
-        | restore hρ hkr hτ hres =>
+        | restore hρ hkr hτ hres _hu _ho =>
           rename_i τ k' κ l ρ kr i
           have hh : d.s .head = some (tokVal τ) := by
             have : headIs (restrict d.s (txRestore (WId := WId) τ k' κ l).R) τ = true := by

@@ -57,3 +57,4 @@ import Entelia.Engine.Semantics.Independence
 import Entelia.Engine.Semantics.Control
 import Entelia.Engine.Semantics.Boundary
 import Entelia.Engine.Semantics.Trusted
+import Entelia.Engine.Semantics.Recovery
