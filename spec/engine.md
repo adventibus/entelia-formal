@@ -25,6 +25,14 @@ The Worker contract is needed only for the trusted checking mode (E4.6). The str
 
 The Engine adds no Kernel semantics, and the Kernel is used as defined (§9).
 
+**The Engine is a restricted model of the Kernel, not a new execution semantics.** The Kernel's executor relation $(b,V)\leadsto_s(b',W,\kappa)$ and its commit rule (K1.6) say which executions are legal and how a result changes the state. They do not say who computes, when a computation starts, how long it takes, or how its result is obtained. The Engine fixes exactly these, and nothing else:
+- **Who and how.** A Worker computes; the Engine checks the result and commits it. Every forward change of the Kernel state the Engine makes is one Kernel commit, so the Engine's executions are a subset of the Kernel's, $\mathcal R_E\subseteq\mathcal R_K$, cut out by the Engine's own rules: admission, the check, coverage by the context, a current stamp, and the boundary. A restore is a Kernel restore (E7.3).
+- **The computation is an external effect.** Dispatch ($\mathsf{Execute}$), the Worker's computation and the delivery of its $\mathsf{Result}$ are steps of machines outside the Kernel state. They are not Kernel transitions, and under $\pi_E$ they stutter. One step of an executor stays one atomic Kernel commit. It is not split into a Request execution and a Result execution: such a split would have to read the executor's private data from outside it, which the Kernel forbids (K0.2), and would consume the observation at the Request, which changes the application's specification. Request and result between executors, for example a call to an external service, are a Core protocol over ordinary channels (E7.4), not the Engine's dispatch.
+- **Concurrency comes from the external effects.** Kernel commits happen one at a time and atomically. Many Workers compute at once, because their computations are not Kernel transitions. The Engine makes the Kernel concurrent in this sense only: no Kernel transition is made concurrent.
+- **The contract on a result is a frame property.** Between the dispatch and the commit, other commits may run. A result computed from a fixed observation must remain usable at the state where it commits. For data that arrived meanwhile, the Kernel gives this by its selected-input contract (K1.3): the result is judged at the commit state, depends only on the values it selects, and leaves in place everything it did not select,
+$$\frac{(b,\,U+V)\xrightarrow{\;r\;}(b',\,U)}{(b,\,U+V+F)\xrightarrow{\;r\;}(b',\,U+F)}.$$
+It does not require a Worker to return the same result on every extension of its input. It requires that the result of one computation, from one observation, can still be committed safely. Safety for every kind is the check at the commit state (S3). Stability, which means the check still accepts after an arrival, is proved for ordinary results and ordinary arrivals (`ord_stable`, `arrival_commit_ord`, S7).
+
 **Two levels.** §10 states the Engine over an abstract ACID Store whose state is the logical Kernel state. It keeps the same machines, faults, Workers and protocol, and that level is the current verification target. Several parts of §2–§7 are the concrete level, a later implementation refinement (E10.7):
 - the Store layout and representation (E2.3–E2.5);
 - the Indexer and the commit transaction (E4.3–E4.4);
@@ -37,7 +45,7 @@ The Engine adds no Kernel semantics, and the Kernel is used as defined (§9).
 | Entelia Runtime (§2–§7) | Data representation in the Store, the Engine program, Worker and User contracts, protocols, validation, bounded commit, recovery |
 | Core | Agent execution model (execution, handler, event, job), standard Providers, SDK, external-effect contracts |
 
-**Why committing late is sound.** A computation in progress is runtime state; the Kernel sees only committed results. A computation may read the state and finish much later, while other commits interleave. This is sound because of the Kernel's selected-input contract (K1.3): a result is judged on the state at commit and may depend only on the values it selects, and the commit leaves in place every value that arrived meanwhile.
+**Why committing late is sound.** A computation in progress is an external effect, and the Kernel sees only committed results. A computation may read the state and finish much later, while other commits interleave. This is sound by the frame property above: a result is judged on the state at commit, may depend only on the values it selects, and the commit leaves in place every value that arrived meanwhile.
 
 ### E0.2 (Principles)
 
@@ -336,7 +344,7 @@ The Engine does not interpret a Worker's internal steps. It observes only the in
 
 $$c\xRightarrow{W_k}r\quad\text{or}\quad c\xRightarrow{W_k}\mathsf{fail},$$
 
-meaning: after receiving $\mathsf{Execute}(x,c)$, some run of the Worker sends $\mathsf{Result}(x,r,\cdot)$, or $\mathsf{Fail}(x,\cdot)$; some runs send nothing. With the Worker's internal state and its external environment as $z$, the full behavior is $(c,z)\Rightarrow(r,z')$. $z$ may be changed by anything outside the Kernel, including Users or other Workers calling the Worker's own API. This abstracts the interface; it does not assume purity.
+meaning: after receiving $\mathsf{Execute}(x,c)$, some run of the Worker sends $\mathsf{Result}(x,r,\cdot)$, or $\mathsf{Fail}(x,\cdot)$; some runs send nothing. In Kernel terms this relation is an external effect (E0.1): no step of it is a Kernel transition, and its result enters the Kernel only through a commit the Engine checks. With the Worker's internal state and its external environment as $z$, the full behavior is $(c,z)\Rightarrow(r,z')$. $z$ may be changed by anything outside the Kernel, including Users or other Workers calling the Worker's own API. This abstracts the interface; it does not assume purity.
 
 ### E3.2 (Worker contract)
 
@@ -888,7 +896,7 @@ These are assumptions of the runtime model, not Kernel changes. Two Store-level 
 
 ### E10.1 (Why a second level)
 
-The Engine exists to separate long Worker computations from short state changes, in time. A Worker may compute for as long as it likes, use external services, keep internal state and cause external effects. The Engine starts a computation and later commits its result. Its work does not depend on how long the computation ran, and it never holds a Store transaction open while the computation runs.
+The Engine is the Kernel with fixed rules for who computes and how results enter (E0.1). A Worker's computation is an external effect between a dispatch and a commit, so it may last as long as it likes, use external services, keep internal state and cause external effects, while other commits run. The Engine starts a computation and later commits its result as one Kernel commit. Its work does not depend on how long the computation ran, and it never holds a Store transaction open while the computation runs.
 
 §2–§7 prove this together with a concrete representation: physical values, objects, reference counts, tree nodes, the persistent cache trie, and collection. That proves three things at once:
 - semantic correctness;

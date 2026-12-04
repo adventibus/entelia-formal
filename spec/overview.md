@@ -10,7 +10,7 @@ Entelia is an extensible execution system in which state machines are dynamicall
 |---|---|---|
 | Foundation | Six machine levels $\mathsf M_0,\ldots,\mathsf M_5$ | Structural safety and one-step refinement |
 | Kernel | Logical execution and lifecycle contracts on $\mathsf M_5$ | End-to-end semantic safety |
-| Engine | Runtime, control plane and Worker protocol realizing the Kernel | Commit consistency, dispatch, recovery and runtime refinement |
+| Engine | A restricted model of the Kernel: who computes, when, and how results enter; Worker computation is an external effect | Commit consistency, dispatch, recovery and runtime refinement |
 | Core | Engine, standard Providers and implementation interfaces | Conformance of Auth/Session, Agent, Tool and extensions |
 
 The Foundation is mechanized in `lean/Entelia/Foundation/` (Lean 4, no `sorry`, axioms limited to `propext` and `Quot.sound`). Its declarations, in particular `RawStep5`, are dependencies of the Kernel, not new proof obligations.
