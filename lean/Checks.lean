@@ -363,3 +363,14 @@ end Entelia.Foundation.Checks
 #print axioms Entelia.Engine.Semantics.tok_step
 #print axioms Entelia.Engine.Semantics.trivial_contracts
 #print axioms Entelia.Engine.Semantics.trivial_outSound
+#print axioms Entelia.Engine.Semantics.VJ.trace
+#print axioms Entelia.Engine.Semantics.att_mono
+#print axioms Entelia.Engine.Semantics.built_change
+#print axioms Entelia.Engine.Semantics.a_T1
+#print axioms Entelia.Engine.Semantics.built_invariant
+#print axioms Entelia.Engine.Semantics.att_trace
+#print axioms Entelia.Engine.Semantics.a_T4_execute
+#print axioms Entelia.Engine.Semantics.a_T4_execute_out
+#print axioms Entelia.Engine.Semantics.txCommit_worker_inj
+#print axioms Entelia.Engine.Semantics.TP.commit_worker
+#print axioms Entelia.Engine.Semantics.a_T4_commit
