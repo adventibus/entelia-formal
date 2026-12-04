@@ -10,6 +10,7 @@ Mechanized formal specification and structural safety verification of Entelia in
 | [`spec/overview.md`](spec/overview.md) | Architecture and verification roadmap | Draft |
 | [`spec/kernel.md`](spec/kernel.md) | **Kernel** on $\mathsf M_5$: Provider, atomic commit, history and recovery | Specification draft; Lean definitions and the 13 obligation statements in `lean/Entelia/Kernel/`; K-A1, K-A2, K-B1–K-B5, K-C3 and safety proved; K-C1, K-C2 and group D pending |
 | [`spec/engine.md`](spec/engine.md) | **Engine**: the Kernel with execution roles (Engine, Worker, Store, User), jobs as Start and Done/Fail executions of the executor with the Worker's computation as an external effect, an abstract atomic durable Store, recoverability, and the boundary | Specification draft, rewritten 2026-12-04. The Lean model is being rebuilt to it (plan E9); the earlier Engine and its proofs are in the Git history at `c5d5521` |
+| [`spec/redesign.md`](spec/redesign.md) | **Redesign proposal**: a structural Kernel (ord, spawn, dup, xfer, close, term), protocols (requests, registry, binding, authority) moved to Core, and an Engine reduced to observation, a journal version and a conditional durable commit | Proposal, 2026-12-05; decisions R7 open |
 | [`spec/core.md`](spec/core.md) | Core: standard Providers (Auth/Session, Agent, Tool) | Draft |
 
 ## Lean 4 Verification (`lean/`)
