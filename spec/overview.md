@@ -48,7 +48,7 @@ These are simulations, not necessarily injective one-step refinements. Runtime-o
 2. Registration makes a Worker implementation available to the Engine and causes Root to provide a logical Provider executor.
 3. An authorized request asks Root to bind a requester to an existing named executor, e.g. Auth, an Agent Provider, or a Session. Root realizes the connection using duplication and transfer.
 4. A bound Provider receives a request, obtains authorization and constructs the complete initial data of the child. The new executor is connected to its requester and Root. A denied request returns data without creating a child.
-5. Engine dispatches ready executors to compatible Workers. Workers compute proposals on selected inputs from local contexts; Engine instantiates commit-time names and references, validates, and commits legal Kernel transitions. Incoming data are consumed only on successful commit.
+5. Engine starts a job of a ready executor by a Start execution of that executor, which records its observation, and dispatches it to a compatible Worker. The Worker computes outside the Kernel, an external effect, while other executions continue. Engine instantiates commit-time names and references, validates the result at the current state and applies it by a Done execution, or ends the job by Fail. Incoming data are consumed only by Done.
 6. Executors communicate directly over channels, and may request further bindings/provisioning. Root is not a message router for ordinary traffic.
 7. Completion or failure is reported through channels; resources are closed by legal transfers, draining and reductions. Recovery restores a journal prefix by replay and advances the generation; it restores logical state, not the outside world.
 
