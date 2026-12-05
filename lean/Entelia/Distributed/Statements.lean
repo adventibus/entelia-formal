@@ -8,7 +8,7 @@ import Entelia.Distributed.Machine
 
 namespace Entelia.Distributed
 
-open Entelia.Foundation Entelia.Journaled
+open Entelia.Foundation Entelia.Atomic
 
 variable {W X U E C : Type} [DecidableEq U] [DecidableEq E] [CommMonoid C]
 variable (ℓ : C → C → Prop) (M0 : RawState4 U E C)
@@ -24,25 +24,25 @@ def D_O : Prop :=
 /-- D-V1: a commit of another executor preserves `Rel`, with the same view: what it wrote
     to a known endpoint is exactly the new recorded arrival. -/
 def D_V1 : Prop :=
-  ∀ (Λ : LView E C) obs (k k' : JState U E C) cre c t,
-    ValidJ ℓ M0 k → obs ≤ k.J.length → Rel M0 Λ obs k cre → (ids M0 k.J).exec c ≠ some cre →
+  ∀ (Λ : LView E C) obs (k k' : AState U E C) cre c t,
+    ValidA ℓ M0 k → obs ≤ k.J.length → Rel M0 Λ obs k cre → (ids M0 k.J).exec c ≠ some cre →
     Commit ℓ M0 k c t k' → Rel M0 Λ obs k' cre
 
 /-- D-V2: the activation's own realized commit preserves `Rel` for the updated view, with
     the same observation position and the recorded arrivals kept. -/
 def D_V2 : Prop :=
-  ∀ (Λ Λ' Λ'' : LView E C) obs (k k' : JState U E C) cre a lw t ρ,
-    ValidJ ℓ M0 k → obs ≤ k.J.length → Rel M0 Λ obs k cre → (ids M0 k.J).exec a = some cre →
+  ∀ (Λ Λ' Λ'' : LView E C) obs (k k' : AState U E C) cre a lw t ρ,
+    ValidA ℓ M0 k → obs ≤ k.J.length → Rel M0 Λ obs k cre → (ids M0 k.J).exec a = some cre →
     LExec ℓ Λ lw (some Λ') → Realize ℓ M0 k a cre obs lw t ρ → Commit ℓ M0 k a t k' →
     UpdR ρ Λ' Λ'' → Rel M0 Λ'' obs k' cre
 
 /-- D-T (transport): for every `ℓ`, with infinitely many executor and channel names (fresh
-    names for spawn and allocation), at a valid JEM state with a related view, a locally
+    names for spawn and allocation), at a valid AEM state with a related view, a locally
     legal execution meeting the side conditions is realized by a commit of `a`, and if the
     activation continues its updated view exists. -/
 def D_T [Infinite U] [Infinite E] : Prop :=
-  ∀ (Λ : LView E C) obs (k : JState U E C) cre a (lw : List (LStep E C)) r,
-    ValidJ ℓ M0 k → obs ≤ k.J.length → Rel M0 Λ obs k cre → (ids M0 k.J).exec a = some cre →
+  ∀ (Λ : LView E C) obs (k : AState U E C) cre a (lw : List (LStep E C)) r,
+    ValidA ℓ M0 k → obs ≤ k.J.length → Rel M0 Λ obs k cre → (ids M0 k.J).exec a = some cre →
     LExec ℓ Λ lw r → SideOK k a Λ lw →
     ∃ t ρ k', Realize ℓ M0 k a cre obs lw t ρ ∧ Commit ℓ M0 k a t k' ∧
       ∀ Λ', r = some Λ' → ∃ Λ'', UpdR ρ Λ' Λ''
@@ -50,8 +50,8 @@ def D_T [Infinite U] [Infinite E] : Prop :=
 /-- D-T exactness: a realizable local execution meets the side conditions, so a realization
     fails only because of a hidden endpoint. -/
 def D_T_exact : Prop :=
-  ∀ (Λ : LView E C) obs (k : JState U E C) cre a (lw : List (LStep E C)) r t ρ,
-    ValidJ ℓ M0 k → Rel M0 Λ obs k cre → (ids M0 k.J).exec a = some cre →
+  ∀ (Λ : LView E C) obs (k : AState U E C) cre a (lw : List (LStep E C)) r t ρ,
+    ValidA ℓ M0 k → Rel M0 Λ obs k cre → (ids M0 k.J).exec a = some cre →
     LExec ℓ Λ lw r → Realize ℓ M0 k a cre obs lw t ρ → SideOK k a Λ lw
 
 /-- D-T at the DEM (applicable commit): in a reachable state, with a valid initial state
@@ -68,7 +68,7 @@ def D_1 : Prop :=
   ∀ s s' : DState W X U E C, DStep ℓ M0 s s' →
     s'.k = s.k ∨ (∃ a t, Commit ℓ M0 s.k a t s'.k) ∨ (∃ i, Restore M0 s.k i s'.k)
 
-/-- D-1, corollary: the JEM state of a reachable DEM state is a reachable JEM state. -/
+/-- D-1, corollary: the AEM state of a reachable DEM state is a reachable AEM state. -/
 def D_1_reach : Prop :=
   ∀ s : DState W X U E C, ReachD ℓ M0 s → Reach ℓ M0 s.k
 
@@ -95,7 +95,7 @@ def D_3 : Prop :=
     ReachD ℓ M0 s0 → DStepL ℓ M0 s0 (.commit cre w x n lw) s1 →
     (distributed ℓ M0).Steps s1 s2 → ¬ DStepL ℓ M0 s2 (.commit cre' w' x n lw') s3
 
-/-- D-4 (simulation): every held right's view is related to the JEM state, with its
+/-- D-4 (simulation): every held right's view is related to the AEM state, with its
     observation position in the journal. -/
 def D_4 : Prop :=
   Valid4 M0 → ∀ s : DState W X U E C, ReachD ℓ M0 s →

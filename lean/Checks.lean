@@ -230,7 +230,7 @@ theorem concrete_derived_connection_witness :
 #print axioms empty_state5_unique
 #print axioms empty_terminal
 
--- §6 Transitive One-Step Refinement Chain & JEM Safety Inheritance Bridge
+-- §6 Transitive One-Step Refinement Chain & AEM Safety Inheritance Bridge
 #print axioms m5_refines_m3
 #print axioms m5_refines_m2
 #print axioms m5_refines_m1
@@ -247,41 +247,41 @@ theorem concrete_derived_connection_witness :
 
 end Entelia.Foundation.Checks
 
-/-! ## JEM definition checks (`spec/journaled.md`)
+/-! ## AEM definition checks (`spec/atomic.md`)
 
-The theorems are stated as propositions in `Entelia.Journaled.Statements` and
-`Entelia.Distributed.Statements`. Proved: every JEM theorem of J8 except the optional J-A3, and
+The theorems are stated as propositions in `Entelia.Atomic.Statements` and
+`Entelia.Distributed.Statements`. Proved: every AEM theorem of A8 except the optional A-A3, and
 every DEM theorem of D4, D5 and D8. -/
 
-#print axioms Entelia.Journaled.legalStep_rawStep5
-#print axioms Entelia.Journaled.legalPath_steps
-#print axioms Entelia.Journaled.legalPath_valid
+#print axioms Entelia.Atomic.legalStep_rawStep5
+#print axioms Entelia.Atomic.legalPath_steps
+#print axioms Entelia.Atomic.legalPath_valid
 
--- J-L3
-#print axioms Entelia.Journaled.j_T1
-#print axioms Entelia.Journaled.j_T2
-#print axioms Entelia.Journaled.j_T3
-#print axioms Entelia.Journaled.j_T4
-#print axioms Entelia.Journaled.j_C
-#print axioms Entelia.Journaled.j_E1
+-- A-L3
+#print axioms Entelia.Atomic.a_T1
+#print axioms Entelia.Atomic.a_T2
+#print axioms Entelia.Atomic.a_T3
+#print axioms Entelia.Atomic.a_T4
+#print axioms Entelia.Atomic.a_C
+#print axioms Entelia.Atomic.a_E1
 
--- J-L4
-#print axioms Entelia.Journaled.j_A1
-#print axioms Entelia.Journaled.j_A2
-#print axioms Entelia.Journaled.j_T3_prov
-#print axioms Entelia.Journaled.j_S1
-#print axioms Entelia.Journaled.j_S2
-#print axioms Entelia.Journaled.j_D1
-#print axioms Entelia.Journaled.j_D2
-#print axioms Entelia.Journaled.j_D3
-#print axioms Entelia.Journaled.j_P
+-- A-L4
+#print axioms Entelia.Atomic.a_A1
+#print axioms Entelia.Atomic.a_A2
+#print axioms Entelia.Atomic.a_T3_prov
+#print axioms Entelia.Atomic.a_S1
+#print axioms Entelia.Atomic.a_S2
+#print axioms Entelia.Atomic.a_D1
+#print axioms Entelia.Atomic.a_D2
+#print axioms Entelia.Atomic.a_D3
+#print axioms Entelia.Atomic.a_P
 
--- J-L5: concrete run
-#print axioms Entelia.Journaled.Run.run
-#print axioms Entelia.Journaled.Run.run_valid
-#print axioms Entelia.Journaled.Run.name_reuse
-#print axioms Entelia.Journaled.Run.discarded_unresolved
-#print axioms Entelia.Journaled.Run.final_ids
+-- A-L5: concrete run
+#print axioms Entelia.Atomic.Run.run
+#print axioms Entelia.Atomic.Run.run_valid
+#print axioms Entelia.Atomic.Run.name_reuse
+#print axioms Entelia.Atomic.Run.discarded_unresolved
+#print axioms Entelia.Atomic.Run.final_ids
 
 /-! ## DEM proofs (`spec/distributed.md` D10) -/
 

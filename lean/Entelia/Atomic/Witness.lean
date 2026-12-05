@@ -1,6 +1,6 @@
 /-
-  Entelia JEM — Concrete steps (`spec/journaled.md` J1)
-  Source: `spec/journaled.md` J1, K5.
+  Entelia AEM — Concrete steps (`spec/atomic.md` A1)
+  Source: `spec/atomic.md` A1, A5.
 
   A concrete step fixes every choice of one `RawStep5` instance (names, decompositions,
   computation results), so a recorded path can be re-applied exactly (replay) without
@@ -11,11 +11,11 @@
 
 import Entelia.Foundation.M5_CapabilityMachine
 
-namespace Entelia.Journaled
+namespace Entelia.Atomic
 
 open Entelia.Foundation
 
-/-- K6.1: one concrete `M5` step, every choice fixed. -/
+/-- A6.1: one concrete `M5` step, every choice fixed. -/
 inductive TStep (U E C : Type) where
   /-- Rule 4.8 with result `d'`. -/
   | comp (a : U) (d' : C)
@@ -36,7 +36,7 @@ inductive TStep (U E C : Type) where
 
 variable {U E C : Type} [DecidableEq U] [DecidableEq E] [CommMonoid C]
 
-/-- K6.1: the deterministic update a step performs. On an illegal step the value is
+/-- A6.1: the deterministic update a step performs. On an illegal step the value is
     unspecified and never used: every theorem concerns legal paths. -/
 def apply (M : RawState4 U E C) : TStep U E C → RawState4 U E C
   | .comp a d' => (M.1, M.2.insert a d')
@@ -59,7 +59,7 @@ def apply (M : RawState4 U E C) : TStep U E C → RawState4 U E C
   | .redc e => (M.1.removeChannel e, M.2)
   | .rede a => (M.1, M.2.erase a)
 
-/-- K6.1: `LegalStep(M, t)` — the premises of the corresponding `RawStep5` rule. -/
+/-- A6.1: `LegalStep(M, t)` — the premises of the corresponding `RawStep5` rule. -/
 def LegalStep (ℓ : C → C → Prop) (M : RawState4 U E C) : TStep U E C → Prop
   | .comp a d' => ∃ d, M.2.lookup a = some d ∧ ℓ d d'
   | .write p d v => ∃ hp : p.chan ∈ M.1.L, M.2.lookup (M.1.o ⟨p, hp⟩) = some (d + v)
@@ -88,7 +88,7 @@ def LegalPath (ℓ : C → C → Prop) : RawState4 U E C → List (TStep U E C) 
 def rawMachine5 (ℓ : C → C → Prop) : StateMachine (RawState4 U E C) where
   δ := RawStep5 ℓ
 
-/-- K6.1: `LegalStep(M, t) ⟹ M →₅ Apply(M, t)`. -/
+/-- A6.1: `LegalStep(M, t) ⟹ M →₅ Apply(M, t)`. -/
 theorem legalStep_rawStep5 {ℓ : C → C → Prop} {M : RawState4 U E C} {t : TStep U E C}
     (h : LegalStep ℓ M t) : RawStep5 ℓ M (apply M t) := by
   obtain ⟨g, m⟩ := M
@@ -121,7 +121,7 @@ theorem legalStep_rawStep5 {ℓ : C → C → Prop} {M : RawState4 U E C} {t : T
   | rede a =>
     exact RawStep5.execReduce h.1 h.2
 
-/-- J-A2 core: a legal concrete path is a finite `M5` path, `M →₅* ApplyPath(M, w)`. -/
+/-- A-A2 core: a legal concrete path is a finite `M5` path, `M →₅* ApplyPath(M, w)`. -/
 theorem legalPath_steps {ℓ : C → C → Prop} :
     ∀ {M : RawState4 U E C} {w : List (TStep U E C)},
       LegalPath ℓ M w → (rawMachine5 ℓ).Steps M (applyPath M w)
@@ -138,4 +138,4 @@ theorem legalPath_valid {ℓ : C → C → Prop} :
         step4_preserves_valid hv (rawStep5_to_rawStep4 hv (legalStep_rawStep5 h))
       legalPath_valid (M := apply M t) hv' hw
 
-end Entelia.Journaled
+end Entelia.Atomic

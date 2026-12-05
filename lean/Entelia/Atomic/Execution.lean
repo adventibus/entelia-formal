@@ -1,14 +1,14 @@
 /-
-  Entelia JEM — Actor and execution (`spec/journaled.md` J1, J2)
+  Entelia AEM — Actor and execution (`spec/atomic.md` A1, A2)
 
   The actor of a concrete step is read from the state before it; it is not new state.
   An execution of `a` is a nonempty concrete path whose every step is legal in turn and
   has actor `a`. Nothing else is required.
 -/
 
-import Entelia.Journaled.Witness
+import Entelia.Atomic.Witness
 
-namespace Entelia.Journaled
+namespace Entelia.Atomic
 
 open Entelia.Foundation
 
@@ -22,7 +22,7 @@ def ownerOf (M : RawState4 U E C) (p : Ref E) : Option U :=
 def payloadOf (M : RawState4 U E C) (p : Ref E) : Option C :=
   if hp : p.chan ∈ M.1.L then some (M.1.h ⟨p, hp⟩) else none
 
-/-- J1: the actor of a step, read from the state before it.
+/-- A1: the actor of a step, read from the state before it.
     `read p u v` reads resource `p` into the owner of `p̄`. -/
 def actor (M : RawState4 U E C) : TStep U E C → Option U
   | .comp a _ => some a
@@ -34,14 +34,14 @@ def actor (M : RawState4 U E C) : TStep U E C → Option U
   | .redc e => ownerOf M ⟨e, .pos⟩
   | .rede a => some a
 
-/-- J2: every step legal in the state before it, every actor `a`. -/
+/-- A2: every step legal in the state before it, every actor `a`. -/
 def ExecPath (ℓ : C → C → Prop) (a : U) : RawState4 U E C → List (TStep U E C) → Prop
   | _, [] => True
   | M, t :: w => LegalStep ℓ M t ∧ actor M t = some a ∧ ExecPath ℓ a (apply M t) w
 
-/-- J2 (execution): `Exec(M, a, ε, M')`. -/
+/-- A2 (execution): `Exec(M, a, ε, M')`. -/
 def Exec (ℓ : C → C → Prop) (M : RawState4 U E C) (a : U) (w : List (TStep U E C))
     (M' : RawState4 U E C) : Prop :=
   w ≠ [] ∧ ExecPath ℓ a M w ∧ M' = applyPath M w
 
-end Entelia.Journaled
+end Entelia.Atomic

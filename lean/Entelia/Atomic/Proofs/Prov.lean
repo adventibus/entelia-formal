@@ -1,10 +1,10 @@
 /-
-  Entelia JEM — Proofs: provenance of references, J-D3 and J-T3 provenance (stage J-L4)
+  Entelia AEM — Proofs: provenance of references, A-D3 and A-T3 provenance (stage A-L4)
 -/
 
-import Entelia.Journaled.Proofs.Valid
+import Entelia.Atomic.Proofs.Valid
 
-namespace Entelia.Journaled
+namespace Entelia.Atomic
 
 open Entelia.Foundation
 
@@ -133,11 +133,11 @@ theorem ids_chan_alloc {J : List (Record U E C)} {f : E} {g i n : Nat}
   · simp only [ids0] at h1; split at h1 <;> simp at h1
   · exact hj
 
-/-- J-D3 (reference safety). -/
-theorem j_D3 : J_D3 ℓ M0 := by
+/-- A-D3 (reference safety). -/
+theorem a_D3 : A_D3 ℓ M0 := by
   intro _ k hk
   exact ⟨fun c g i n h => ids_exec_alloc h, fun f g i n h => ids_chan_alloc h,
-    fun k' hs i j j' hj hj' hg => j_D3_stable hk hs i j j' hj hj' hg⟩
+    fun k' hs i j j' hj hj' hg => a_D3_stable hk hs i j j' hj hj' hg⟩
 
 theorem idPath_exec_gen {g i : Nat} {c a0 : U} :
     ∀ {n : Nat} {ι : Ids U E} {w : List (TStep U E C)},
@@ -169,10 +169,10 @@ theorem idsFrom_exec_gen {c a0 : U} :
 
 /-- Commits and restores keep the journal legal, replaying to the state, with generations
     bounded; no validity of `M0` is needed. -/
-theorem reach_hist {k : JState U E C} (hk : Reach ℓ M0 k) :
+theorem reach_hist {k : AState U E C} (hk : Reach ℓ M0 k) :
     LegalHistory ℓ M0 k.J ∧ replay M0 k.J = k.M ∧ ∀ j ∈ k.J, j.gen ≤ k.η := by
   unfold Reach at hk
-  suffices h : ∀ k1 k2 : JState U E C, (journaled ℓ M0).Steps k1 k2 →
+  suffices h : ∀ k1 k2 : AState U E C, (atomic ℓ M0).Steps k1 k2 →
       (LegalHistory ℓ M0 k1.J ∧ replay M0 k1.J = k1.M ∧ ∀ j ∈ k1.J, j.gen ≤ k1.η) →
       LegalHistory ℓ M0 k2.J ∧ replay M0 k2.J = k2.M ∧ ∀ j ∈ k2.J, j.gen ≤ k2.η from
     h _ _ hk ⟨trivial, rfl, fun _ h => absurd h List.not_mem_nil⟩
@@ -213,8 +213,8 @@ theorem idOK_ids0' : IdOK M0 (ids0 M0) := by
   · simp only [ids0] at he hf; split at he <;> split at hf <;> simp_all
     rw [← hf] at he; cases he; rfl
 
-/-- J-T3 (provenance). -/
-theorem j_T3_prov : J_T3_prov ℓ M0 := by
+/-- A-T3 (provenance). -/
+theorem a_T3_prov : A_T3_prov ℓ M0 := by
   intro k hk c hc
   obtain ⟨hJ, hr, _⟩ := reach_hist hk
   have hok := legalFrom_dom hJ idOK_ids0' bound_ids0
@@ -233,4 +233,4 @@ theorem j_T3_prov : J_T3_prov ℓ M0 := by
     obtain ⟨j, hj, hg, a, v, e, σ, hs⟩ := ids_exec_alloc hrc
     exact ⟨g, i, n, j, hrc, hj, hg, a, v, e, σ, hs⟩
 
-end Entelia.Journaled
+end Entelia.Atomic

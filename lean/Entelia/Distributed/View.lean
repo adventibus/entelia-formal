@@ -3,14 +3,14 @@
 
   A local view is observed once per activation. A local step has the premises of the `M5`
   rule seen from the executor (Foundation Definition 5.2), plus Close; it names no other
-  executor and no actual fresh name. Computes use the same `ℓ` as the JEM.
+  executor and no actual fresh name. Computes use the same `ℓ` as the AEM.
 -/
 
-import Entelia.Journaled
+import Entelia.Atomic
 
 namespace Entelia.Distributed
 
-open Entelia.Foundation Entelia.Journaled
+open Entelia.Foundation Entelia.Atomic
 
 /-- D2: `Λ = (d, O^Λ, h^Λ)`. `inc p` is the incoming payload `h(p̄)` of `p`. `inc` is total,
     but only its values on `owned` have a meaning: no legality condition, effect on owned
@@ -88,7 +88,7 @@ structure LView.Agree (Λ1 Λ2 : LView E C) : Prop where
 
 /-- D2: `Observe(k, a)`: the executor's data, its own endpoints and their incoming
     payloads. -/
-def observe (k : JState U E C) (a : U) : LView E C where
+def observe (k : AState U E C) (a : U) : LView E C where
   priv := (k.M.2.lookup a).getD 0
   owned r := ownerOf k.M r = some a
   inc r := (payloadOf k.M r.dual).getD 0

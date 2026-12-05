@@ -25,7 +25,7 @@ import Entelia.Distributed.Proofs.Transport
 
 namespace Entelia.Distributed.Run
 
-open Entelia.Foundation Entelia.Journaled Entelia.Distributed
+open Entelia.Foundation Entelia.Atomic Entelia.Distributed
 
 /-- `(ℕ, max, 0)`. -/
 def MaxNat : Type := Nat
@@ -72,7 +72,7 @@ def cre0 : Cre Nat := .gen 0
 def cre1 : Cre Nat := .gen 1
 def cre3 : Cre Nat := .gen 3
 
-def k0 : JState Nat Nat MaxNat := init M0
+def k0 : AState Nat Nat MaxNat := init M0
 def s0 : S := dinit M0
 
 /-- `UpdR` with the identity renaming. -/
@@ -94,7 +94,7 @@ def lw1a : List (LStep Nat MaxNat) := [.write ⟨0, .neg⟩ 7 5]
 def Λ1a : LView Nat MaxNat :=
   { Λ1 with priv := 7, inc := setAt Λ1.inc (⟨0, .neg⟩ : Ref Nat).dual (Λ1.inc ⟨0, .pos⟩ + 5) }
 def t1a : List (TStep Nat Nat MaxNat) := [.write ⟨0, .neg⟩ 7 5]
-def k1 : JState Nat Nat MaxNat := ⟨applyPath k0.M t1a, [⟨0, cre1, t1a⟩], 0⟩
+def k1 : AState Nat Nat MaxNat := ⟨applyPath k0.M t1a, [⟨0, cre1, t1a⟩], 0⟩
 def s2 : S := { s1 with k := k1, right := setAt s1.right cre1 (some ⟨1, 1, 1, Λ1a, 0⟩) }
 
 theorem lexec1a : LExec ℓ Λ1 lw1a (some Λ1a) := ⟨by simp [lw1a], ⟨rfl, rfl⟩, rfl⟩
@@ -128,7 +128,7 @@ def lw1b : List (LStep Nat MaxNat) := [.write ⟨0, .neg⟩ 7 3]
 def Λ1b : LView Nat MaxNat :=
   { Λ1a with priv := 7, inc := setAt Λ1a.inc (⟨0, .neg⟩ : Ref Nat).dual (Λ1a.inc ⟨0, .pos⟩ + 3) }
 def t1b : List (TStep Nat Nat MaxNat) := [.write ⟨0, .neg⟩ 7 3]
-def k2 : JState Nat Nat MaxNat := ⟨applyPath k1.M t1b, k1.J ++ [⟨0, cre1, t1b⟩], 0⟩
+def k2 : AState Nat Nat MaxNat := ⟨applyPath k1.M t1b, k1.J ++ [⟨0, cre1, t1b⟩], 0⟩
 def s4 : S := { s3 with k := k2, right := setAt s3.right cre1 (some ⟨1, 1, 2, Λ1b, 0⟩) }
 
 theorem lexec1b : LExec ℓ Λ1a lw1b (some Λ1b) := ⟨by simp [lw1b], ⟨rfl, rfl⟩, rfl⟩
@@ -152,7 +152,7 @@ theorem arrival_hidden :
 def lw0a : List (LStep Nat MaxNat) := [.read ⟨0, .pos⟩ 0 5, .comp 6]
 def Λ0' : LView Nat MaxNat := { Λ0 with priv := 6, inc := setAt Λ0.inc ⟨0, .pos⟩ 0 }
 def t0a : List (TStep Nat Nat MaxNat) := [.read ⟨0, .neg⟩ 3 5, .comp 0 6]
-def k3 : JState Nat Nat MaxNat := ⟨applyPath k2.M t0a, k2.J ++ [⟨0, cre0, t0a⟩], 0⟩
+def k3 : AState Nat Nat MaxNat := ⟨applyPath k2.M t0a, k2.J ++ [⟨0, cre0, t0a⟩], 0⟩
 def s5 : S := { s4 with k := k3, right := setAt s4.right cre0 (some ⟨0, 0, 1, Λ0', 1⟩) }
 
 theorem lexec0a : LExec ℓ Λ0 lw0a (some Λ0') := by
@@ -207,7 +207,7 @@ def τb : Nat → Nat := setAt id 2 1
 /-- The view after the commit: the endpoints renamed by `ρb`. -/
 def Λ0b'' : LView Nat MaxNat :=
   ⟨Λ0b.priv, fun r => ∃ r0, Λ0b.owned r0 ∧ rn ρb r0 = r, fun r => Λ0b.inc (rn τb r)⟩
-def k4 : JState Nat Nat MaxNat := ⟨applyPath k3.M t0b, k3.J ++ [⟨0, cre0, t0b⟩], 0⟩
+def k4 : AState Nat Nat MaxNat := ⟨applyPath k3.M t0b, k3.J ++ [⟨0, cre0, t0b⟩], 0⟩
 def s7 : S := { s6 with k := k4, right := setAt s6.right cre0 (some ⟨0, 0, 2, Λ0b'', 1⟩) }
 
 /-- The channels at the start are `0` and `1`. -/
@@ -306,7 +306,7 @@ theorem own2 {r : Ref Nat} (h : ownerOf k4.M r = some 2) : r = ⟨2, .neg⟩ := 
 
 def lw2 : List (LStep Nat MaxNat) := [.xfer ⟨2, .neg⟩ ⟨2, .neg⟩, .term]
 def t2 : List (TStep Nat Nat MaxNat) := [.xfer ⟨2, .neg⟩ ⟨2, .neg⟩ 0, .rede 2]
-def k5 : JState Nat Nat MaxNat := ⟨applyPath k4.M t2, k4.J ++ [⟨0, cre2, t2⟩], 0⟩
+def k5 : AState Nat Nat MaxNat := ⟨applyPath k4.M t2, k4.J ++ [⟨0, cre2, t2⟩], 0⟩
 def s10 : S := { s9 with k := k5, right := setAt s9.right cre2 none }
 
 theorem lexec2 : LExec ℓ Λ2 lw2 none := by
@@ -358,7 +358,7 @@ def s12 : S :=
 theorem step12 : DStepL ℓ M0 s11 (.acquire cre3 3 4) s12 :=
   DStepL.acquire (a := 3) rfl (by decide) (by rintro ((((h | h) | h) | h) | h) <;> cases h)
 
-def k6 : JState Nat Nat MaxNat := ⟨replay M0 (k5.J.take 1), k5.J.take 1, 1⟩
+def k6 : AState Nat Nat MaxNat := ⟨replay M0 (k5.J.take 1), k5.J.take 1, 1⟩
 def s13 : S := { k := k6, right := fun _ => none, issued := s12.issued }
 
 theorem step13 : DStepL ℓ M0 s12 (.restore 1) s13 := DStepL.restore ⟨by decide, rfl⟩

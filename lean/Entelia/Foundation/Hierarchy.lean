@@ -1,12 +1,12 @@
 /-
-  Entelia Machine Foundation — §6 Transitive Refinement Chain & JEM Safety Bridge
+  Entelia Machine Foundation — §6 Transitive Refinement Chain & AEM Safety Bridge
   Source: `spec/foundations.md` §6 ("Refinement summary":
           `M5 ≼ M4 ≼ M3 ≼ M2 ≼ M1 ≼ M0`).
 
   Sections:
   1. Compatible Instantiations of `M3`, `M2`, `M1`, `M0` Induced by `(U, E, C, ℓ)`
   2. Complete Transitive One-Step Refinement Chain `M5 ≼ M4 ≼ M3 ≼ M2 ≼ M1 ≼ M0`
-  3. Transitive Invariant Transfer & Future JEM Bridge (`K ≼* M5`)
+  3. Transitive Invariant Transfer & Future AEM Bridge (`K ≼* M5`)
 -/
 
 import Entelia.Foundation.M5_CapabilityMachine
@@ -79,9 +79,9 @@ theorem m0_invariant_to_m5 (U : Type u) (E : Type v)
     (machine5 U E ℓ).Invariant Init5 (fun s => Inv0 s.val) :=
   (m5_refines_m0 U E ℓ).pullback_invariant hInit hInv0
 
-/-! ## 3. JEM Safety Inheritance Bridge (`K ≼* M5`) -/
+/-! ## 3. AEM Safety Inheritance Bridge (`K ≼* M5`) -/
 
-/-- Any upper-model machine `K` (such as the Entelia JEM) whose transitions refine `M5` via
+/-- Any upper-model machine `K` (such as the Entelia AEM) whose transitions refine `M5` via
     `s →_K t ⟹ π(s) →_M5* π(t)` automatically inherits every inductive invariant of `M5`. -/
 theorem kernel_inherits_m5_inductive [DecidableEq U] [DecidableEq E] [CommMonoid C]
     {DK : Type z} {K : StateMachine DK} {ℓ : C → C → Prop}

@@ -1,6 +1,6 @@
-# Entelia — JEM and DEM redesign (rationale)
+# Entelia — AEM and DEM redesign (rationale)
 
-**Rationale, adopted 2026-12-05.** [`journaled.md`](journaled.md) and [`distributed.md`](distributed.md) are the specifications; where they differ from this document, they hold. This document keeps the reasons that led to them. Foundation ($\mathsf M_0$–$\mathsf M_5$) is unchanged.
+**Rationale, adopted 2026-12-05.** [`atomic.md`](atomic.md) and [`distributed.md`](distributed.md) are the specifications; where they differ from this document, they hold. This document keeps the reasons that led to them. Foundation ($\mathsf M_0$–$\mathsf M_5$) is unchanged.
 
 **Audit of 2026-12-05** (`DESIGN_PRINCIPLES.md` §0: is this an actual problem?). Removed, with nothing put in their place:
 
@@ -12,31 +12,31 @@
 
 ## R0. Diagnosis
 
-The current JEM defines thirteen result kinds. Seven of them are protocols: $\mathsf{rej}$, $\mathsf{publish}$, $\mathsf{unpublish}$, $\mathsf{endorse}$, $\mathsf{issue}$, $\mathsf{revoke}$, $\mathsf{bind}$. The structural ones ($\mathsf{prov}$, $\mathsf{term}$) are fixed compositions of $\mathsf M_5$ steps. All of them exist because the JEM had no general notion of an atomic composition: every atomic unit had to be named.
+The current AEM defines thirteen result kinds. Seven of them are protocols: $\mathsf{rej}$, $\mathsf{publish}$, $\mathsf{unpublish}$, $\mathsf{endorse}$, $\mathsf{issue}$, $\mathsf{revoke}$, $\mathsf{bind}$. The structural ones ($\mathsf{prov}$, $\mathsf{term}$) are fixed compositions of $\mathsf M_5$ steps. All of them exist because the AEM had no general notion of an atomic composition: every atomic unit had to be named.
 
-This proposal starts from $\mathsf M_5$ instead. The JEM adds no operation and does not interpret data. It adds atomic execution and history:
+This proposal starts from $\mathsf M_5$ instead. The AEM adds no operation and does not interpret data. It adds atomic execution and history:
 
-| Concept | $\mathsf M_5$ | JEM |
+| Concept | $\mathsf M_5$ | AEM |
 |---|---|---|
 | Executor | $a[d]$ | $a[d]$, unchanged: no type, no encoding |
 | Execution | single reductions | a finite legal path of one executor's steps, taken as one atomic transition |
 | Identity | coordinates, reusable after reduction | derived from history: the step that created the executor (R2) |
 | History | none | one journal record per execution; replay and prefix restore |
 
-$$D_J=D_5\ \text{(on resource states)},\qquad {\to_J}\subseteq{\to_5^{*}}.$$
+$$D_A=D_5\ \text{(on resource states)},\qquad {\to_A}\subseteq{\to_5^{*}}.$$
 
-The JEM restricts no state. It recognizes certain $\mathsf M_5$ paths as atomic execution units and records them. The protocol kinds, Root, Providers, requests, registry and authority of the earlier JEM are not JEM or DEM concepts (R5).
+The AEM restricts no state. It recognizes certain $\mathsf M_5$ paths as atomic execution units and records them. The protocol kinds, Root, Providers, requests, registry and authority of the earlier AEM are not AEM or DEM concepts (R5).
 
 Each model extends the one below to solve one problem, and adds only what that problem needs:
 
 | Model | Problem it solves | Adds | Proves |
 |---|---|---|---|
 | Foundation ($\mathsf M_0$–$\mathsf M_5$) | How is computation structured? | Resources, channels, ownership, operations | Algebraic properties of the resource model |
-| JEM | How is computation executed atomically, traced and restored? | Atomic commit, history, replay, restore | Atomicity, lifecycle facts, commit safety, replay, restore |
-| DEM | How is it executed safely when computation is concurrent and distributed? | Execution rights, activations, local views, durability | Concurrent execution safety, local-to-JEM refinement, durability |
+| AEM | How is computation executed atomically, traced and restored? | Atomic commit, history, replay, restore | Atomicity, lifecycle facts, commit safety, replay, restore |
+| DEM | How is it executed safely when computation is concurrent and distributed? | Execution rights, activations, local views, durability | Concurrent execution safety, local-to-AEM refinement, durability |
 | SEM | How does the model become a useful system? | Designed when that model is reached | — |
 
-"Robust" in the JEM means logical: executions are atomic, the history explains every state, and any committed prefix can be restored. Survival of physical failures is the DEM's durability.
+"Robust" in the AEM means logical: executions are atomic, the history explains every state, and any committed prefix can be restored. Survival of physical failures is the DEM's durability.
 
 ## R1. Resource configuration
 
@@ -66,7 +66,7 @@ $a$ appends to its outgoing resources but cannot read them, unless it owns both 
 
 ## R2. Executor and identity
 
-A JEM executor is an $\mathsf M_5$ executor $a[d]$ with $d\in C$. The JEM does not look inside $d$. There is no type set, no immutable specification, no encoding, no type preservation, and no validity check at Spawn.
+An AEM executor is an $\mathsf M_5$ executor $a[d]$ with $d\in C$. The AEM does not look inside $d$. There is no type set, no immutable specification, no encoding, no type preservation, and no validity check at Spawn.
 
 **Identity is derived from history.** A coordinate $a\in U$ is not an identity, because labels may be reused after reduction. Identity is a function of the initial state and the journal:
 
@@ -74,16 +74,16 @@ $$\operatorname{Id}_{J}:A\rightharpoonup\mathit{Cre},$$
 
 computed by replay. Every executor of $M_0$ gets $\mathsf{gen}(k)$. A Spawn step at position $n$ of record $i$, which creates label $c$, sets $\operatorname{Id}(c)=\mathsf{at}(\eta_i,i,n)$. Reduction of $c$ removes it. Nothing is stored in private data.
 
-The invariant states that $\operatorname{Id}$ is defined exactly on the live executors and is injective. History $H(J,\mathrm{cre})$, references (R4.3) and, above the JEM, execution rights are indexed by $\operatorname{Id}$.
+The invariant states that $\operatorname{Id}$ is defined exactly on the live executors and is injective. History $H(J,\mathrm{cre})$, references (R4.3) and, above the AEM, execution rights are indexed by $\operatorname{Id}$.
 
 
 ## R3. Execution
 
 ### R3.1 Operations are $\mathsf M_5$ steps
 
-The operations of the JEM are the concrete $\mathsf M_5$ steps $t$ already in `Witness.lean` (K6.1). Each has an *actor*, determined by the state before the step:
+The operations of the AEM are the concrete $\mathsf M_5$ steps $t$ already in `Witness.lean` (A6.1). Each has an *actor*, determined by the state before the step:
 
-| Step | JEM name | Actor | Effect |
+| Step | AEM name | Actor | Effect |
 |---|---|---|---|
 | $\mathsf{comp}(a,d')$ | Compute | $a$ | $\ell(\Gamma(a),d')$ |
 | $\mathsf{read}(\bar p,u,v)$, $p\in O_a$ | Receive | $o(p)=a$ | $h(\bar p)=u+v\ \to\ u$; $\Gamma(a)\to\Gamma(a)+v$ |
@@ -94,7 +94,7 @@ The operations of the JEM are the concrete $\mathsf M_5$ steps $t$ already in `W
 | $\mathsf{redc}(e)$ | Close | the owner of both ends | requires both payloads $0$; removes $e$ |
 | $\mathsf{rede}(a)$ | Terminate | $a$ | requires $O_a=\varnothing$; removes $a$ |
 
-Receive moves data from a channel into the executor; it is not observation. The JEM has no notion of observation. That is a DEM notion (R6.2).
+Receive moves data from a channel into the executor; it is not observation. The AEM has no notion of observation. That is a DEM notion (R6.2).
 
 **Transfer goes along a channel, not to a fixed executor.** The recipient of $\mathsf{xfer}(p,q,c)$ is whoever owns $\bar q$ at that step. The same holds for Send: data go to whoever owns the other end.
 
@@ -114,27 +114,27 @@ $M_1,\ldots,M_{n-1}$ are not commit boundaries: no other execution starts from t
 
 **Lifecycle.** Every step's actor is the same live executor $a$. After Terminate, $a$ has no further step, because a removed executor cannot be an actor. So an execution never spans two lifecycles of a label.
 
-$$\frac{\varepsilon\ \text{an execution of}\ a\ \text{from}\ M\ \text{to}\ M'}{(M,J,\eta)\xrightarrow{a,\varepsilon}_J(M',\ J\mathbin\|(\eta,\operatorname{Id}_J(a),\varepsilon),\ \eta)}$$
+$$\frac{\varepsilon\ \text{an execution of}\ a\ \text{from}\ M\ \text{to}\ M'}{(M,J,\eta)\xrightarrow{a,\varepsilon}_A(M',\ J\mathbin\|(\eta,\operatorname{Id}_J(a),\varepsilon),\ \eta)}$$
 
-The record is the concrete witness, as today; replay re-applies it (K6.4, unchanged).
+The record is the concrete witness, as today; replay re-applies it (A6.4, unchanged).
 
 ### R3.3 One actor per commit
 
 A commit fixes its actor. It does not limit the number or kind of steps.
 
-**Why not mix actors.** An $\mathsf M_5$ path may interleave actors ($M_0\xrightarrow{a}M_1\xrightarrow{b}M_2\xrightarrow{a}M_3$), but the JEM does not accept such a path as one execution.
+**Why not mix actors.** An $\mathsf M_5$ path may interleave actors ($M_0\xrightarrow{a}M_1\xrightarrow{b}M_2\xrightarrow{a}M_3$), but the AEM does not accept such a path as one execution.
 
 - **Interaction stays asynchronous.** When $a$ sends to $b$, it changes a resource $b$ can read, but it does not run $b$. Folding $b$'s Receive into $a$'s commit would make $a$ and $b$ one joint actor, and channels would no longer be asynchronous.
-- **The DEM can run executors concurrently.** J-T2 (an execution changes the private data of no executor but its actor) holds because of this rule.
+- **The DEM can run executors concurrently.** A-T2 (an execution changes the private data of no executor but its actor) holds because of this rule.
 
 A transaction over several executors would be a separate model, with rights to several executors held at once. None is needed now.
 
 **Commit size is a semantic choice.** $\mathsf{Commit}_a([t_1,\ldots,t_4])$ and $\mathsf{Commit}_a([t_1,t_2]);\mathsf{Commit}_a([t_3,t_4])$ are both legal, but they differ:
 
-- the second exposes an intermediate JEM state to others;
+- the second exposes an intermediate AEM state to others;
 - the second gives a recovery point in between.
 
-The executor's program, not the JEM, decides which one is meant.
+The executor's program, not the AEM, decides which one is meant.
 
 ### R3.4 What follows without extra rules
 
@@ -144,7 +144,7 @@ Each item below follows from the single-executor condition and step legality alo
 - **Spawn, then the child computes.** Rejected: the child is another actor.
 - **Terminate, then any step.** Rejected: $a$ no longer exists.
 - **Compute by another executor.** Rejected.
-- **Order of steps.** The current JEM's prescribed order (reads, compute, structural steps, cleanup, writes) is no longer prescribed; legality decides.
+- **Order of steps.** The current AEM's prescribed order (reads, compute, structural steps, cleanup, writes) is no longer prescribed; legality decides.
 - **Spawn data.** The data of the new executor must already be in the parent's resource *at the Spawn step*: that is $\mathsf M_5$ rule 5.4. Preparing it (Compute), spawning, then removing the copy (Compute) is one execution. The "strict versus combined" question disappears: any legal order is one execution.
 - **Multiple structural steps in one execution.** Allowed: several Duplicates, or Spawn then Transfer then Send.
 
@@ -165,11 +165,11 @@ The atomicity of a binding or a provision comes from the commit, not from a kind
 | Unit | Defined by | Meaning |
 |---|---|---|
 | Operation | $\mathsf M_5$ | one resource transformation (a concrete step) |
-| Execution | JEM | a legal composition of one executor's operations |
-| Commit | JEM | one execution applied atomically and recorded |
+| Execution | AEM | a legal composition of one executor's operations |
+| Commit | AEM | one execution applied atomically and recorded |
 | Activation | DEM | a period during which a Worker holds the right to propose one executor's executions; any number of commits |
 
-## R4. JEM state, history and references
+## R4. AEM state, history and references
 
 ### R4.1 State
 
@@ -189,21 +189,21 @@ Here $\eta$ is the record's generation, $i$ its index, and $n$ the position of t
 
 - **One Spawn, two resources.** A Spawn step at position $n$ allocates both the executor $\mathsf{at}(\eta,i,n):\mathit{Cre}$ and its channel $\mathsf{at}(\eta,i,n):\mathit{ChanRef}$. The two types keep them apart. A Duplicate allocates only a channel.
 - **Genesis.** Executors of $M_0$ are $\mathsf{gen}(k)$, numbered in $M_0$. Channels of $M_0$ are $\mathsf{gen}(e)$, named by their channel name.
-- **Replaces K2.2.** These references replace the eight tags of K2.2.
+- **Replaces A2.2.** These references replace the eight tags of A2.2.
 - **Identity.** The creation reference of an executor is $\operatorname{Id}$ of R2.
-- **Channel resolution.** $\operatorname{Chan}(k,r)=e$ if $r$ allocated $e$ and no later step removed it, as K2.3 does now.
+- **Channel resolution.** $\operatorname{Chan}(k,r)=e$ if $r$ allocated $e$ and no later step removed it, as A2.3 does now.
 
-## R5. What leaves the JEM
+## R5. What leaves the AEM
 
 The thirteen result kinds, executor types and their encodings, Root, $\omega$, control links, the registry, Providers, requests and outcomes, issuance, revocation, endorsement and authority, recipient acceptance, and Root's computation at termination. None of them is moved to another model by this design. Genesis is any valid $\mathsf M_5$ state.
 
 ## R6. DEM
 
-**Why a model above the JEM.** The JEM is the ideal model with no time between observation and execution. Each execution is computed from, and applied to, the actor's current readable resources at one logical instant. This does not mean every executor knows the whole system; it means an actor's view and the state it executes on coincide.
+**Why a model above the AEM.** The AEM is the ideal model with no time between observation and execution. Each execution is computed from, and applied to, the actor's current readable resources at one logical instant. This does not mean every executor knows the whole system; it means an actor's view and the state it executes on coincide.
 
-The DEM is the model in which they differ. A Worker computes from what it observed when its activation began, while other executors commit. The DEM's task is to preserve the meaning of the execution the Worker built from its observation when that execution is applied to the actual, later state. Its central result is therefore a simulation between the Worker's local execution and the concurrent JEM execution (D-Sim, R6.3). Commit legality alone is not enough.
+The DEM is the model in which they differ. A Worker computes from what it observed when its activation began, while other executors commit. The DEM's task is to preserve the meaning of the execution the Worker built from its observation when that execution is applied to the actual, later state. Its central result is therefore a simulation between the Worker's local execution and the concurrent AEM execution (D-Sim, R6.3). Commit legality alone is not enough.
 
-The DEM uses the JEM unchanged. It has no types and no providers. Which program runs a given executor is chosen by the implementation, from the executor's data; the abstract DEM needs no such map. Creating an executor (a Spawn in some commit) and running it (an activation) are independent events.
+The DEM uses the AEM unchanged. It has no types and no providers. Which program runs a given executor is chosen by the implementation, from the executor's data; the abstract DEM needs no such map. Creating an executor (a Spawn in some commit) and running it (an activation) are independent events.
 
 It adds:
 
@@ -226,8 +226,8 @@ $$\operatorname{Right}(\mathrm{cre})\in\{\bot\}\sqcup(\mathcal W\times X),$$
 
 where $x\in X$ is the identity of the right. A right acquired again, even by the same Worker, gets a new identity, so the earlier right is never usable again. Expiry and time limits are implementation choices; the definition has none.
 
-- **Not endpoint ownership.** Endpoint ownership (JEM) says what an executor may access. An execution right (DEM) says who may propose the executor's executions. A holder can do nothing that the executor itself could not.
-- **DEM metadata.** Rights are Store data outside the JEM state: they are never journaled or replayed, and no JEM premise reads them.
+- **Not endpoint ownership.** Endpoint ownership (AEM) says what an executor may access. An execution right (DEM) says who may propose the executor's executions. A holder can do nothing that the executor itself could not.
+- **DEM metadata.** Rights are Store data outside the AEM state: they are never journaled or replayed, and no AEM premise reads them.
 
 | DEM change | Effect |
 |---|---|
@@ -257,7 +257,7 @@ Changes by other executors stay outside $\Lambda$ until a later activation. That
 
 $$O_a(k)=O^\Lambda\sqcup O^{\mathrm{hidden}}_a,$$
 
-where hidden endpoints are present in the JEM but not observed by this activation.
+where hidden endpoints are present in the AEM but not observed by this activation.
 
 The activation's own Spawns and Duplicates add their new endpoints to $\Lambda$ at once, under symbolic names inside the proposal. After commit, the instantiation $\theta$ (R6.3) maps those names to the actual allocations and references, and $\Lambda$ uses those from then on.
 
@@ -276,7 +276,7 @@ Clause 1 holds at commit boundaries: the Worker's computation since its last com
 
 **D-V (the relation is maintained).** $\operatorname{Rel}$ is preserved:
 
-- by every commit of another actor (*external commit preservation*), by J-D1: $\Lambda$ itself is unchanged, and the actual state only adds unobserved data and hidden endpoints;
+- by every commit of another actor (*external commit preservation*), by A-D1: $\Lambda$ itself is unchanged, and the actual state only adds unobserved data and hidden endpoints;
 - by every commit of the activation, realized as in R6.3.
 
 So for each incoming resource the actual payload is the local payload plus what arrived unobserved.
@@ -287,7 +287,7 @@ Two consequences:
 
 ### R6.3 Proposals and realization
 
-A Worker cannot write the concrete JEM execution:
+A Worker cannot write the concrete AEM execution:
 
 - read residuals depend on unobserved arrivals;
 - intermediate private values (received values, staged outputs and children) are bookkeeping of the witness;
@@ -319,7 +319,7 @@ Arguments are endpoints of the view or symbolic names bound by earlier operation
 
 **Realization.** $\operatorname{Realize}(k,a,\hat\varepsilon,\theta,w)$ holds when:
 
-- $w$ is a JEM execution of $a$ from the current $k$ (R3.2);
+- $w$ is an AEM execution of $a$ from the current $k$ (R3.2);
 - its projection is $\theta(\hat\varepsilon)$, where $\theta$ instantiates the symbolic names with fresh labels, channel names and the references of R4.3;
 - each read leaves the unobserved arrivals in place: where the local payload is $r+v$ and the actual payload is $r+v+w_p$, the read is $\mathsf{read}(\bar p,r+w_p,v)$.
 
@@ -329,7 +329,7 @@ In a commutative monoid such a decomposition always exists. Where $C$ is not can
 
 | Operation | Stable under external extension? | Reason |
 |---|---|---|
-| Compute (own data) | yes | private data change only by $a$ (J-D1) |
+| Compute (own data) | yes | private data change only by $a$ (A-D1) |
 | $\mathsf{receive}(p,v)$ of observed data | yes | the actual payload is $r+v+w_p$; residual $r+w_p$ |
 | $\mathsf{send}(p,v)$ on an owned endpoint | yes | $p$ is still owned; the recipient is the current owner of $\bar p$ |
 | $\mathsf{close}(e)$, both ends in $O^\Lambda$ | yes | clause 4: payloads are exactly the local ones |
@@ -338,15 +338,15 @@ In a commutative monoid such a decomposition always exists. Where $C$ is not can
 | $\mathsf{dup}(q)$, $\mathsf{xfer}(\cdot,q)$ | depends on the peer | needs $q$'s other end owned by another executor; it may meanwhile have come to $a$ (co-located) |
 | $\mathsf{terminate}$ | can break | needs $O_a=\varnothing$; hidden endpoints make it false |
 
-These per-operation facts are proved first, from $\mathsf M_5$ legality and J-D1. They decide what the DEM can and cannot guarantee. The JEM gets no reservation, lock, mode or "terminating" state to make the last two rows stable. That would restrict the JEM to solve a DEM problem.
+These per-operation facts are proved first, from $\mathsf M_5$ legality and A-D1. They decide what the DEM can and cannot guarantee. The AEM gets no reservation, lock, mode or "terminating" state to make the last two rows stable. That would restrict the AEM to solve a DEM problem.
 
 **D-R (realizability, superseded by D-T of `distributed.md`).** Assume $\ell$ admits every computation, and that labels and channel names are unbounded, so fresh ones can be chosen absent from the current state. If $\operatorname{Rel}(\Lambda,k)$ holds and every premise of $\hat\varepsilon$ holds on the running local view, then a realization exists at $k$, unless a step of the last two rows fails on the actual state. Computes are inserted where a Send or Spawn needs a value staged and where a staged copy must be removed.
 
-**D-Sim (activation simulation).** Fix an activation with local views $\Lambda_0\xrightarrow{\hat\varepsilon_1}\Lambda_1\xrightarrow{\hat\varepsilon_2}\cdots$, and any interleaving of other actors' commits with its own commits in the JEM ($M_0\xrightarrow{B}M_1\xrightarrow{\varepsilon_1}M_2\xrightarrow{C}M_3\xrightarrow{\varepsilon_2}\cdots$). Then, as long as each realization exists:
+**D-Sim (activation simulation).** Fix an activation with local views $\Lambda_0\xrightarrow{\hat\varepsilon_1}\Lambda_1\xrightarrow{\hat\varepsilon_2}\cdots$, and any interleaving of other actors' commits with its own commits in the AEM ($M_0\xrightarrow{B}M_1\xrightarrow{\varepsilon_1}M_2\xrightarrow{C}M_3\xrightarrow{\varepsilon_2}\cdots$). Then, as long as each realization exists:
 
 - $\operatorname{Rel}(\Lambda_j,M)$ holds at every point;
 - each $\varepsilon_j$ realizes $\hat\varepsilon_j$: it has the same new data $d'$, the same consumed values and the same outputs;
-- the only difference is that unobserved data are kept in the JEM: locally $(d,x)\to(d',r,z)$, and actually $(d,x+y)\to(d',r+y,z)$.
+- the only difference is that unobserved data are kept in the AEM: locally $(d,x)\to(d',r,z)$, and actually $(d,x+y)\to(d',r+y,z)$.
 
 What D-Sim does *not* say: that re-running the program on the newer input $x+y$ gives the same result. It says that the execution built from $x$ is applied soundly to the extended state.
 
@@ -368,10 +368,10 @@ A successful commit updates $\Lambda$ (R6.2) and may release the right in the sa
 
 | ID | Statement | Rests on |
 |---|---|---|
-| D-1 Soundness | Every DEM change of the JEM state is a JEM commit or restore. Rights and their changes alter no JEM state. | Definition |
+| D-1 Soundness | Every DEM change of the AEM state is an AEM commit or restore. Rights and their changes alter no AEM state. | Definition |
 | D-2 Exclusive rights | At most one valid right per executor. After Release, Revoke or Restore, commits under the old right are rejected. | Condition 1; fresh identities |
 | D-3 At most once | Each proposal applies at most once. The commits of an activation form a chain. | Condition 2 |
-| D-4 Input stability | Arrivals and endpoints gained during an activation are preserved and never consumed by a proposal that did not see them. A proposal valid on its local view is rejected only in the cases of D-R, and is otherwise applied with the same meaning (D-Sim). | D-V, D-R, D-Sim, J-D1 |
+| D-4 Input stability | Arrivals and endpoints gained during an activation are preserved and never consumed by a proposal that did not see them. A proposal valid on its local view is rejected only in the cases of D-R, and is otherwise applied with the same meaning (D-Sim). | D-V, D-R, D-Sim, A-D1 |
 | D-5 Restore | No commit uses a right or local view from before a restore, because Restore ends every right. | Restore rule of R6.1 |
 | D-6 Durability and restart | Applied commits and rights survive crashes. DEM memory may be lost at any time; restart reads the Store. | Store contract |
 
@@ -379,50 +379,50 @@ A successful commit updates $\Lambda$ (R6.2) and may release the right in the sa
 
 ## R7. Theorems
 
-### R7.1 JEM
+### R7.1 AEM
 
 | ID | Statement | Proof idea |
 |---|---|---|
-| J-A1 | A model exists: an $\mathsf M_5$ instance with $\ell$ admitting every computation and any valid $M_0$ | trivial; no envelope or policy |
-| J-A2 | $k\to_J k'\Rightarrow\pi(k)\to_5^{*}\pi(k')$ | each step is legal: `legalStep_rawStep5` |
-| J-T1 Identity | a surviving executor keeps its identity $\operatorname{Id}$; each new executor gets the reference of its Spawn step | definition of $\operatorname{Id}$ by replay |
-| J-T2 Isolation | an execution of $a$ leaves every other existing executor's private data unchanged | per step: only `comp`, `read` and `write` touch $\Gamma$, and only the actor's |
-| J-T3 Creation | new executors appear only by Spawn steps of the actor; provenance back to $M_0$ | per step |
-| J-T4 Removal | only the initiator can be removed, and only with no endpoints | `rede` actor and premise |
-| J-T5 Preservation | $\operatorname{Valid}_J$ is preserved by commit and restore | invariant: valid $\mathsf M_5$ state, $\operatorname{Id}$ defined exactly on live executors and injective, replay, generations, allocation identity |
-| J-C Capability | every step uses only endpoints its actor owns at that step; an executor gains an endpoint only by Spawn, Duplicate or Transfer from a connected executor | per step |
-| **J-D1** View monotonicity | if $k\to_J k'$ by an initiator other than $a$, then $\Gamma'(a)=\Gamma(a)$, $O_a\subseteq O'_a$, and every $h(\bar p)$ with $p\in O_a$ only grows | per step: only $o(p)$ moves $p$, only the owner of both ends closes, and only $a$ receives on its endpoints |
-| J-D1–D3 | replay, prefix recovery, reference safety | as now, with references $(\eta,i,n)$ |
-| J-P Restriction | every JEM invariant of reachable states, and every safety property of all executions, holds for any restriction of $\to_J$ by a higher model. Existence results (J-A1, realizability of a given execution) do not carry over | the restricted reachable states are JEM-reachable |
+| A-A1 | A model exists: an $\mathsf M_5$ instance with $\ell$ admitting every computation and any valid $M_0$ | trivial; no envelope or policy |
+| A-A2 | $k\to_A k'\Rightarrow\pi(k)\to_5^{*}\pi(k')$ | each step is legal: `legalStep_rawStep5` |
+| A-T1 Identity | a surviving executor keeps its identity $\operatorname{Id}$; each new executor gets the reference of its Spawn step | definition of $\operatorname{Id}$ by replay |
+| A-T2 Isolation | an execution of $a$ leaves every other existing executor's private data unchanged | per step: only `comp`, `read` and `write` touch $\Gamma$, and only the actor's |
+| A-T3 Creation | new executors appear only by Spawn steps of the actor; provenance back to $M_0$ | per step |
+| A-T4 Removal | only the initiator can be removed, and only with no endpoints | `rede` actor and premise |
+| A-T5 Preservation | $\operatorname{Valid}_A$ is preserved by commit and restore | invariant: valid $\mathsf M_5$ state, $\operatorname{Id}$ defined exactly on live executors and injective, replay, generations, allocation identity |
+| A-C Capability | every step uses only endpoints its actor owns at that step; an executor gains an endpoint only by Spawn, Duplicate or Transfer from a connected executor | per step |
+| **A-D1** View monotonicity | if $k\to_A k'$ by an initiator other than $a$, then $\Gamma'(a)=\Gamma(a)$, $O_a\subseteq O'_a$, and every $h(\bar p)$ with $p\in O_a$ only grows | per step: only $o(p)$ moves $p$, only the owner of both ends closes, and only $a$ receives on its endpoints |
+| A-D1–D3 | replay, prefix recovery, reference safety | as now, with references $(\eta,i,n)$ |
+| A-P Restriction | every AEM invariant of reachable states, and every safety property of all executions, holds for any restriction of $\to_A$ by a higher model. Existence results (A-A1, realizability of a given execution) do not carry over | the restricted reachable states are AEM-reachable |
 
 **What becomes trivial.** Realizability (group B) becomes almost empty: an execution *is* its $\mathsf M_5$ path, so no kind-specific witness construction is needed.
 
-**Independence from the DEM.** None of these statements mentions observation, proposals, rights or Workers. J-D1 is a general fact about commits of different actors; the DEM uses it but it was not added for the DEM.
+**Independence from the DEM.** None of these statements mentions observation, proposals, rights or Workers. A-D1 is a general fact about commits of different actors; the DEM uses it but it was not added for the DEM.
 
-**J-D1 in the current JEM.** It fails only for a child's $\mathsf{term}$ against Root. That case is why `ord_stable` needed extra assumptions.
+**A-D1 in the current AEM.** It fails only for a child's $\mathsf{term}$ against Root. That case is why `ord_stable` needed extra assumptions.
 
 ### R7.2 What is lost
 
-1. **JEM-atomic authority.** Authority becomes atomic only at an executor that decides and acts in one execution, and through endpoint possession. Revocation that must bind another executor needs a forwarder.
-2. **JEM-level types.** Type preservation and the validity of a child's data are no longer JEM guarantees.
-3. **JEM-level guarantees from Root.** Reachability from Root, registry liveness and one outcome per request are no longer JEM guarantees.
-4. **Existing proofs.** Every kind-specific proof (J-B1–B4 cases, J-C2, Root and grant clauses of $\operatorname{Valid}_J$) is deleted, not migrated.
+1. **AEM-atomic authority.** Authority becomes atomic only at an executor that decides and acts in one execution, and through endpoint possession. Revocation that must bind another executor needs a forwarder.
+2. **AEM-level types.** Type preservation and the validity of a child's data are no longer AEM guarantees.
+3. **AEM-level guarantees from Root.** Reachability from Root, registry liveness and one outcome per request are no longer AEM guarantees.
+4. **Existing proofs.** Every kind-specific proof (A-B1–B4 cases, A-C2, Root and grant clauses of $\operatorname{Valid}_A$) is deleted, not migrated.
 
 ## R8. Boundary conditions
 
 | Item | Resolution |
 |---|---|
-| Data | The JEM does not interpret data (R2) |
+| Data | The AEM does not interpret data (R2) |
 | Identity | Derived from history by replay: $\operatorname{Id}(c)$ is the reference of the Spawn step that created $c$ (R2) |
 | Spawn | $\mathsf M_5$ rule 5.4 as is: the child's data must be in the parent's resource at the Spawn step; preparing and cleaning up are Computes of the same execution (R3.4) |
 | Composition | One live actor for every step; legality is checked step by step; one lifecycle (R3.2, R3.3) |
 | Fresh references | Typed $\mathsf{at}(\eta,i,n)$ for executors and channels, and $\mathsf{gen}$ for genesis (R4.3) |
 | Proposal and witness | DEM: the Worker proposes an abstract execution; commit realizes it on the current state, keeping unobserved arrivals as read residuals; the record keeps the concrete witness (R6.3, D-R) |
 | Observation | DEM only: once per activation, at Acquire; the local view changes only by the activation's own commits; data and endpoints from others stay hidden until a later activation (R6.2, D-V) |
-| Topology changes | Own Spawn, Duplicate, Transfer and Close update the view; Close of a channel owned at both ends is stable; Duplicate and Transfer depend on the peer; Terminate can fail on hidden endpoints. No JEM restriction is added for these (R6.3) |
-| Execution rights | One right per executor, identified by a fresh $x$; acquire, release, revoke; Store metadata outside the JEM (R6.1) |
+| Topology changes | Own Spawn, Duplicate, Transfer and Close update the view; Close of a channel owned at both ends is stable; Duplicate and Transfer depend on the peer; Terminate can fail on hidden endpoints. No AEM restriction is added for these (R6.3) |
+| Execution rights | One right per executor, identified by a fresh $x$; acquire, release, revoke; Store metadata outside the AEM (R6.1) |
 | Stale and duplicate proposals | Rejected by the right identity and the commit number within the right (R6.4, D-2, D-3) |
 | Restore | Ends every right, so no pre-restore right or view can commit (D-5) |
 | Transfer recipient | The current owner of the other end (R3.1) |
 
-Lean stages: `journaled.md` J10 and `distributed.md` D10.
+Lean stages: `atomic.md` A10 and `distributed.md` D10.

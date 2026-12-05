@@ -1,10 +1,10 @@
 /-
-  Entelia JEM — Proofs: one commit (stage J-L3): J-T1 and J-D1.
+  Entelia AEM — Proofs: one commit (stage A-L3): A-T1 and A-D1.
 -/
 
-import Entelia.Journaled.Proofs.Exec
+import Entelia.Atomic.Proofs.Exec
 
-namespace Entelia.Journaled
+namespace Entelia.Atomic
 
 open Entelia.Foundation
 
@@ -27,12 +27,12 @@ theorem ids_append_single (J : List (Record U E C)) (j : Record U E C) :
     ids M0 (J ++ [j]) = idPath j.gen (J.length + 1) 1 (ids M0 J) j.steps := by
   unfold ids; rw [idsFrom_append_single]; congr 1; omega
 
-theorem ids_commit {k k' : JState U E C} {w : List (TStep U E C)}
+theorem ids_commit {k k' : AState U E C} {w : List (TStep U E C)}
     {cre : Cre U} (hJ : k'.J = k.J ++ [⟨k.η, cre, w⟩]) :
     ids M0 k'.J = idPath k.η (k.J.length + 1) 1 (ids M0 k.J) w := by
   rw [hJ, ids_append_single]
 
-theorem j_T1 : J_T1 ℓ M0 := by
+theorem a_T1 : A_T1 ℓ M0 := by
   intro k k' a w ⟨cre, ⟨_, hw, hM⟩, _, hJ, _⟩
   rw [ids_commit (M0 := M0) hJ]
   refine ⟨fun b hb hb' => ?_, fun e he he' hs hd => ?_, rfl⟩
@@ -44,7 +44,7 @@ theorem j_T1 : J_T1 ℓ M0 := by
     | dup a' c q f σ => simp only [Allocates] at hal; subst hal; exact hd a' c q σ ht
     | _ => exact hal
 
-theorem j_E1 : J_E1 ℓ M0 := by
+theorem a_E1 : A_E1 ℓ M0 := by
   intro k k' a w ⟨cre, ⟨_, hw, hM⟩, _, hJ, _⟩ c hc hcd
   rw [hM, ids_commit (M0 := M0) hJ]
   refine ⟨path_lookup_other hw hc hcd, fun p hp => ⟨path_owner_keep hw hc hp,
@@ -55,4 +55,4 @@ theorem j_E1 : J_E1 ℓ M0 := by
   obtain ⟨x, hx⟩ := path_payload_grow hc hw hp hu
   exact ⟨u, x, hu, hx⟩
 
-end Entelia.Journaled
+end Entelia.Atomic

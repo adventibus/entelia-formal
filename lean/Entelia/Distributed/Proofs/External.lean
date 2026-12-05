@@ -6,7 +6,7 @@ import Entelia.Distributed.Proofs.Rights
 
 namespace Entelia.Distributed
 
-open Entelia.Foundation Entelia.Journaled
+open Entelia.Foundation Entelia.Atomic
 
 set_option linter.unusedSectionVars false
 
@@ -128,7 +128,7 @@ theorem Arr_congr {J : List (Record U E C)} {obs : Nat} {cre : Cre U}
   unfold Arr; rw [h]
 
 /-- The Acquire case: the observed view is related, with no arrivals yet. -/
-theorem rel_observe {k : JState U E C} {a : U} {cre : Cre U} (hV : ValidJ ℓ M0 k)
+theorem rel_observe {k : AState U E C} {a : U} {cre : Cre U} (hV : ValidA ℓ M0 k)
     (ha : (ids M0 k.J).exec a = some cre) : Rel M0 (observe k a) k.J.length k cre := by
   have hdom : a ∈ k.M.2.dom := (hV.2.2.2.2.1 a).1 (by rw [ha]; rfl)
   obtain ⟨d, hd⟩ := Option.isSome_iff_exists.1 (FinMap.mem_dom.1 hdom)
@@ -147,8 +147,8 @@ theorem d_V1 : D_V1 ℓ M0 := by
   obtain ⟨crec, ⟨_, hw, hM⟩, hcrec, hJ, _⟩ := hcom
   have hac : a ≠ c := fun h => hc (h ▸ ha)
   have hdom : a ∈ k.M.2.dom := FinMap.mem_dom.2 (by rw [hpriv]; rfl)
-  have hE := j_E1 (ℓ := ℓ) (M0 := M0) k k' c t ⟨crec, ⟨‹_›, hw, hM⟩, hcrec, hJ, ‹_›⟩ a hac hdom
-  have hT := j_T1 (ℓ := ℓ) (M0 := M0) k k' c t ⟨crec, ⟨‹_›, hw, hM⟩, hcrec, hJ, ‹_›⟩
+  have hE := a_E1 (ℓ := ℓ) (M0 := M0) k k' c t ⟨crec, ⟨‹_›, hw, hM⟩, hcrec, hJ, ‹_›⟩ a hac hdom
+  have hT := a_T1 (ℓ := ℓ) (M0 := M0) k k' c t ⟨crec, ⟨‹_›, hw, hM⟩, hcrec, hJ, ‹_›⟩
   have hdom' : a ∈ k'.M.2.dom := FinMap.mem_dom.2 (by rw [hE.1, hpriv]; rfl)
   have hcre : crec ≠ cre := fun h => hc (h ▸ hcrec)
   refine ⟨a, (hT.1 a hdom hdom').trans ha, hE.1.trans hpriv, fun p hp => ?_⟩

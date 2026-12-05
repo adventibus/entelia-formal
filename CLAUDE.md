@@ -15,10 +15,10 @@ The workspace rules in `../CLAUDE.md` also apply:
    - why it belongs to this model;
    - why it cannot be derived from existing definitions;
    - what it excludes.
-3. **One model at a time.** Order: JEM specification, JEM Lean, JEM review, then DEM specification, DEM Lean, whole verification, then SEM. Do not change JEM and DEM together to solve each other's problems. Do not start SEM protocols while DEM correctness is open.
+3. **One model at a time.** Order: AEM specification, AEM Lean, AEM review, then DEM specification, DEM Lean, whole verification, then SEM. Do not change AEM and DEM together to solve each other's problems. Do not start SEM protocols while DEM correctness is open.
 4. **Foundation is fixed.** M0–M5 stay unchanged unless a genuine mathematical deficiency is demonstrated and the user agrees.
 5. **Contracts, not mechanisms.** Specify guarantees (exclusive execution rights, rejection of stale proposals, atomic durable commits, recoverability). Never specify leases, versions, retries, heartbeats, modes or checkers as general semantics. A concrete model may use them as witnesses.
-6. **Composition, not kinds.** A JEM execution is a legal sequence of M5 steps by one actor, committed atomically. Do not add operation kinds for compositions (bind, provision, request, registration, authorization).
+6. **Composition, not kinds.** An AEM execution is a legal sequence of M5 steps by one actor, committed atomically. Do not add operation kinds for compositions (bind, provision, request, registration, authorization).
 7. **Proofs follow the specification.** Never strengthen a definition, add a hypothesis or narrow a model only to make a proof go through. When a proof is hard:
    - check that the statement is true and belongs to this model;
    - look for counterexamples;
@@ -36,15 +36,18 @@ The workspace rules in `../CLAUDE.md` also apply:
 ## Scope of the models
 
 - **Mathematical Foundations (M0–M5):** the mathematical structure of computation.
-- **Journaled Executor Machine (JEM):** atomic single-executor commits, history, replay, restore, and the safety properties between commits.
-- **Distributed Executor Machine (DEM):** safe realization of JEM executions under concurrent and distributed computation: the simulation between an activation's local execution and the changing authoritative JEM state, execution rights and durability.
+**Purpose.** Let developers define arbitrary programs and run them in a safe distributed execution environment ([`spec/overview.md`](spec/overview.md) §1). The SEM is the last model.
+
+- **Atomic Execution Machine (AEM):** the synchronous reference machine: the unit execution of one executor, applied atomically, and when executions occur; history, replay, restore and the safety properties between commits.
+- **Distributed Execution Machine (DEM):** safe asynchronous, distributed realization of AEM executions, preserving their semantics: the simulation between an activation's local execution and the changing authoritative AEM state, execution rights and durability.
 - **Specialized Executor Machine (SEM):** type-indexed specialized executor semantics over the common executor machine, selected by the type carried in executor data. Provider, Auth, Agent and Tool are instances, not further models.
 
 These are mathematical models, not software architecture layers. Software architecture is decided separately, at implementation.
 
 ## Current state
 
-- **Specifications.** [`spec/journaled.md`](spec/journaled.md) and [`spec/distributed.md`](spec/distributed.md) hold the design. [`spec/redesign.md`](spec/redesign.md) is the rationale that led to them.
-- **Lean.** JEM and DEM are in `lean/Entelia/Journaled/` and `lean/Entelia/Distributed/`. The JEM is complete: every theorem proved except the optional J-A3, a concrete run, and the review in `spec/journaled.md` K11. The DEM is complete: every theorem of D4, D5 and D8 proved (including the applicable commit), a concrete run, and the review in `spec/distributed.md` D11. Foundation and JEM were not changed for the DEM.
+- **Specifications.** [`spec/atomic.md`](spec/atomic.md) and [`spec/distributed.md`](spec/distributed.md) hold the design. [`spec/redesign.md`](spec/redesign.md) is the rationale that led to them.
+- **Lean.** AEM and DEM are in `lean/Entelia/Atomic/` and `lean/Entelia/Distributed/`. The AEM is complete: every theorem proved except the optional A-A3, a concrete run, and the review in `spec/atomic.md` A11. The DEM is complete: every theorem of D4, D5 and D8 proved (including the applicable commit), a concrete run, and the review in `spec/distributed.md` D11. Foundation and AEM were not changed for the DEM.
 - **Approved DEM corrections.** `Rel` clause 4 states that a channel known at both ends has no arrivals; the view has no channel-identity snapshot (identities come from the current journal); the view's payload function is total and meaningful only on its endpoints; commit has no release flag.
-- **SEM.** Started 2026-12-05: [`spec/specialized.md`](spec/specialized.md) is a draft: the common model (instance, types, conformance as a Worker contract, S-1–S-3) is approved; authority kept and requests with S-4 await decisions (C10). No SEM definition is fixed and no SEM Lean exists until they are approved.
+- **Proposed, awaiting decisions.** When executions occur ([`spec/atomic.md`](spec/atomic.md) A12: permission `Ready = Live`, obligation `Pending` by values, the empty execution, a fairness contract) and its preservation by the DEM ([`spec/distributed.md`](spec/distributed.md) D12). Nothing of it is adopted.
+- **SEM.** Started 2026-12-05: [`spec/specialized.md`](spec/specialized.md) is a draft: the common model (instance, types, conformance as a Worker contract, S-1–S-3) is approved; authority kept and requests with S-4 await decisions (S10). No SEM definition is fixed and no SEM Lean exists until they are approved.

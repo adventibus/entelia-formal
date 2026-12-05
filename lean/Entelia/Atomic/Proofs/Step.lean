@@ -1,10 +1,10 @@
 /-
-  Entelia JEM — Proofs: one legal step of actor `a` (stage J-L3)
+  Entelia AEM — Proofs: one legal step of actor `a` (stage A-L3)
 -/
 
-import Entelia.Journaled.Proofs.Basic
+import Entelia.Atomic.Proofs.Basic
 
-namespace Entelia.Journaled
+namespace Entelia.Atomic
 
 open Entelia.Foundation
 
@@ -369,4 +369,4 @@ theorem step_payload_both {ℓ : C → C → Prop} {M : RawState4 U E C} {t : TS
     simp [this]
   | rede => rfl
 
-end Entelia.Journaled
+end Entelia.Atomic

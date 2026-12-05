@@ -1,14 +1,14 @@
 /-
-  Entelia JEM — Proofs: identity invariants of a legal history (stage J-L4)
+  Entelia AEM — Proofs: identity invariants of a legal history (stage A-L4)
 
   A legal history from a valid `M0` replays to a valid state whose identities are defined
   exactly on the live executors and channels and are injective. `IdOK` and `Bound` are
-  proof-internal predicates; they add nothing to the JEM.
+  proof-internal predicates; they add nothing to the AEM.
 -/
 
-import Entelia.Journaled.Proofs.Easy
+import Entelia.Atomic.Proofs.Easy
 
-namespace Entelia.Journaled
+namespace Entelia.Atomic
 
 open Entelia.Foundation
 
@@ -227,7 +227,7 @@ theorem legalFrom_valid :
       (bound_idPath j.steps hb)
 
 theorem idOK_ids0 (hv : Valid4 M0) : IdOK M0 (ids0 M0) := by
-  obtain ⟨_, _, _, _, h1, h2, h3, h4⟩ := j_A1 (ℓ := fun _ _ => True) hv
+  obtain ⟨_, _, _, _, h1, h2, h3, h4⟩ := a_A1 (ℓ := fun _ _ => True) hv
   exact ⟨h1, h2, h3, h4⟩
 
 theorem valid_of_legal (hv : Valid4 M0) {J : List (Record U E C)} (hJ : LegalHistory ℓ M0 J) :
@@ -259,18 +259,18 @@ theorem legalFrom_take :
   | _, _, _, _, _ :: _, m + 1, ⟨hg, hex, hrest⟩ => ⟨hg, hex, legalFrom_take m hrest⟩
 
 /-- `Valid_K` from a legal history, its replay and the generation bound. -/
-theorem validJ_of (hv : Valid4 M0) {k : JState U E C} (hJ : LegalHistory ℓ M0 k.J)
-    (hr : replay M0 k.J = k.M) (hg : ∀ j ∈ k.J, j.gen ≤ k.η) : ValidJ ℓ M0 k := by
+theorem validA_of (hv : Valid4 M0) {k : AState U E C} (hJ : LegalHistory ℓ M0 k.J)
+    (hr : replay M0 k.J = k.M) (hg : ∀ j ∈ k.J, j.gen ≤ k.η) : ValidA ℓ M0 k := by
   obtain ⟨hv', h1, h2, h3, h4⟩ := valid_of_legal hv hJ
   rw [hr] at hv' h1 h3
   exact ⟨hv', hJ, hr, hg, h1, h2, h3, h4⟩
 
-/-- J-S1 (preservation). -/
-theorem j_S1 : J_S1 ℓ M0 := by
+/-- A-S1 (preservation). -/
+theorem a_S1 : A_S1 ℓ M0 := by
   intro hv k k' ⟨_, hJ, hr, hg, _⟩ hst
   rcases hst with ⟨a, w, cre, hex, hcre, hJ', hη⟩ | ⟨m, hm, rfl⟩
   · have hM : k'.M = applyPath k.M w := hex.2.2
-    refine validJ_of hv ?_ ?_ ?_
+    refine validA_of hv ?_ ?_ ?_
     · rw [hJ']
       refine legalFrom_append_single _ hJ (Nat.zero_le _) hg ⟨a, ?_, hcre⟩
       have hr' : replayFrom M0 k.J = k.M := hr
@@ -280,30 +280,30 @@ theorem j_S1 : J_S1 ℓ M0 := by
       rcases List.mem_append.1 hj with hj | hj
       · exact hg j hj
       · simp at hj; rw [hj]; exact Nat.le_refl _
-  · exact validJ_of hv (legalFrom_take m hJ) rfl
+  · exact validA_of hv (legalFrom_take m hJ) rfl
       (fun j hj => Nat.le_succ_of_le (hg j (List.mem_of_mem_take hj)))
 
-/-- J-S2 (safety). -/
-theorem j_S2 : J_S2 ℓ M0 := by
+/-- A-S2 (safety). -/
+theorem a_S2 : A_S2 ℓ M0 := by
   intro hv k hk
   unfold Reach at hk
-  suffices h : ∀ k1 k2 : JState U E C, (journaled ℓ M0).Steps k1 k2 → ValidJ ℓ M0 k1 →
-      ValidJ ℓ M0 k2 from h _ _ hk (j_A1 hv)
+  suffices h : ∀ k1 k2 : AState U E C, (atomic ℓ M0).Steps k1 k2 → ValidA ℓ M0 k1 →
+      ValidA ℓ M0 k2 from h _ _ hk (a_A1 hv)
   intro k1 k2 hs
   induction hs with
   | refl => exact id
-  | step hst _ ih => exact fun h => ih (j_S1 hv _ _ h hst)
+  | step hst _ ih => exact fun h => ih (a_S1 hv _ _ h hst)
 
-/-- J-D1 (replay). -/
-theorem j_D1 : J_D1 ℓ M0 := by
+/-- A-D1 (replay). -/
+theorem a_D1 : A_D1 ℓ M0 := by
   intro hv k hk
-  obtain ⟨_, hJ, hr, _⟩ := j_S2 hv k hk
+  obtain ⟨_, hJ, hr, _⟩ := a_S2 hv k hk
   exact ⟨hJ, hr⟩
 
-/-- J-D2 (prefix recovery). -/
-theorem j_D2 : J_D2 ℓ M0 := by
+/-- A-D2 (prefix recovery). -/
+theorem a_D2 : A_D2 ℓ M0 := by
   intro hv k k' i hk hres
-  refine ⟨j_S1 hv k k' hk (Or.inr ⟨i, hres⟩), legalFrom_take i hk.2.1, ?_⟩
+  refine ⟨a_S1 hv k k' hk (Or.inr ⟨i, hres⟩), legalFrom_take i hk.2.1, ?_⟩
   rw [hres.2]
 
-end Entelia.Journaled
+end Entelia.Atomic

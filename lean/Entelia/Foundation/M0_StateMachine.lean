@@ -81,7 +81,7 @@ structure Refines {DB : Type u} {DA : Type v}
   sim       : ∀ {s t : DB}, B.Step s t → A.Step (i s) (i t)
 
 /-- Multi-step simulation `s →_B t ⟹ π(s) →_A* π(t)`, exported for models above `M5`
-    (such as `JEM ≼* M5`). -/
+    (such as `AEM ≼* M5`). -/
 def SimulatesStar {DB : Type u} {DA : Type v}
     (B : StateMachine DB) (A : StateMachine DA) (π : DB → DA) : Prop :=
   ∀ {s t : DB}, B.Step s t → A.Steps (π s) (π t)
@@ -158,7 +158,7 @@ theorem trans {DC : Type u} {DB : Type v} {DA : Type w}
     SimulatesStar C A (π ∘ ρ) :=
   fun hStep => steps_simulatesStar hBA (hCB hStep)
 
-/-- Transition-inductive invariants pull back along multi-step simulations (`JEM ≼* M5`). -/
+/-- Transition-inductive invariants pull back along multi-step simulations (`AEM ≼* M5`). -/
 theorem pullback_inductive {B : StateMachine DB} {A : StateMachine DA} {π : DB → DA}
     (hSim : SimulatesStar B A π) {Inv : DA → Prop} (hInd : A.InductiveInvariant Inv) :
     B.InductiveInvariant (fun s => Inv (π s)) :=
