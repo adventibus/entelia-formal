@@ -108,6 +108,20 @@ theorem path_payload_exact {a c : U} {p : Ref E} (hc : a ≠ c) :
     have h2 := path_payload_exact hc hw (step_owner_keep hl ha (Ne.symm (Ne.symm hc)) hp) h1
     simp only [applyPath]; rw [h2, CommMonoid.add_assoc, ← writesTo_cons]
 
+/-- Another actor writes nothing to an endpoint `a` owns. -/
+theorem path_writes_zero {a c : U} {q : Ref E} (hc : a ≠ c) :
+    ∀ {M : RawState4 U E C} {w}, ExecPath ℓ c M w → ownerOf M q = some a → writesTo q w = 0
+  | _, [], _, _ => rfl
+  | _, t :: _, ⟨hl, ha, hw⟩, hq => by
+    have h2 := path_writes_zero hc hw (step_owner_keep hl ha hc hq)
+    rw [writesTo_cons, h2, CommMonoid.add_zero]
+    cases t with
+    | write q' d v =>
+      by_cases he : q' = q
+      · subst he; simp only [actor] at ha; rw [ha] at hq; cases hq; exact absurd rfl hc
+      · simp [writesTo, he]
+    | _ => rfl
+
 /-- The Acquire case: the observed view is related, with no arrivals yet. -/
 theorem rel_observe {k : KState U E C} {a : U} {cre : Cre U} (hV : ValidK ℓ M0 k)
     (ha : (ids M0 k.J).exec a = some cre) : Rel M0 (observe M0 k a) k.J.length k cre := by
@@ -125,7 +139,7 @@ theorem rel_observe {k : KState U E C} {a : U} {cre : Cre U} (hV : ValidK ℓ M0
       · exact Or.inr hp'
     simp [observe, this]
   have hinc : (observe M0 k a).inc p = u := by simp [observe, hp', hu]
-  refine ⟨hp', hκ.symm, ?_, fun _ => by rw [hinc, hu]⟩
+  refine ⟨hp', hκ.symm, ?_, fun _ => Arr_nil_drop _ _ _ _⟩
   rw [Arr_nil_drop, hinc, hu, CommMonoid.add_zero]
 
 /-- E-V1 (external commits). -/
@@ -141,9 +155,13 @@ theorem e_V1 : E_V1 ℓ M0 := by
   refine ⟨a, (hT.1 a hdom hdom').trans ha, hE.1.trans hpriv, fun p hp => ?_⟩
   obtain ⟨ho, hκ, hpay, hboth⟩ := hown p hp
   obtain ⟨ho', hκ', _, hboth'⟩ := hE.2 p ho
-  refine ⟨ho', hκ'.trans hκ, ?_, fun hpd => (hboth' (hown p.dual hpd).1).trans (hboth hpd)⟩
   have hle : max obs (allocIndex (Λ.κ p.chan)) ≤ k.J.length :=
     Nat.max_le.2 ⟨hobs, hκ ▸ allocIndex_le⟩
+  refine ⟨ho', hκ'.trans hκ, ?_, fun hpd => ?_⟩
+  case refine_2 =>
+    rw [hJ, Arr_snoc _ _ _ _ _ _ hle, hboth hpd]
+    simp only [hcre, if_false, CommMonoid.zero_add]
+    exact path_writes_zero hac hw (hown p.dual hpd).1
   rw [hM, path_payload_exact hac hw ho hpay, hJ, Arr_snoc _ _ _ _ _ _ hle]
   simp only [hcre, if_false, CommMonoid.add_assoc]
 

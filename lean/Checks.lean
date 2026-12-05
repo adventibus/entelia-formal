@@ -290,3 +290,5 @@ The theorems are stated as propositions in `Entelia.Kernel.Statements` and
 #print axioms Entelia.Engine.e_5
 #print axioms Entelia.Engine.e_V1
 #print axioms Entelia.Engine.rel_observe
+#print axioms Entelia.Engine.e_V2
+#print axioms Entelia.Engine.e_4

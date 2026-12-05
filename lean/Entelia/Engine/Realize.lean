@@ -34,7 +34,8 @@ def Arr (J : List (Record U E C)) (obs : Nat) (cre : Cre U) (κ : E → Option (
   ((J.drop (max obs (allocIndex (κ p.chan)))).map
     (fun j => if j.cre = cre then 0 else writesTo p.dual j.steps)).foldr (· + ·) 0
 
-/-- E4: `Rel(Λ, j, k, cre)`; `j` is the journal length at observation. -/
+/-- E4: `Rel(Λ, j, k, cre)`; `j` is the journal length at observation. A channel known at
+    both ends has no arrivals. -/
 def Rel (M0 : RawState4 U E C) (Λ : LView E C) (obs : Nat) (k : KState U E C) (cre : Cre U) :
     Prop :=
   ∃ a, (ids M0 k.J).exec a = some cre ∧ k.M.2.lookup a = some Λ.priv ∧
@@ -42,7 +43,7 @@ def Rel (M0 : RawState4 U E C) (Λ : LView E C) (obs : Nat) (k : KState U E C) (
       ownerOf k.M p = some a ∧
       (ids M0 k.J).chan p.chan = Λ.κ p.chan ∧
       payloadOf k.M p.dual = some (Λ.inc p + Arr k.J obs cre Λ.κ p) ∧
-      (Λ.owned p.dual → payloadOf k.M p.dual = some (Λ.inc p))
+      (Λ.owned p.dual → Arr k.J obs cre Λ.κ p = 0)
 
 /-- `ρ p`: the channel of `p` renamed. -/
 def rn (ρ : E → E) (p : Ref E) : Ref E := ⟨ρ p.chan, p.sign⟩
