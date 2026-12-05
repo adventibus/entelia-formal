@@ -30,11 +30,11 @@ Entelia is specified as four mathematical models. Each solves one problem that t
 | Property | Model |
 |---|---|
 | safe access to resources and data | Foundations |
-| the unit of execution and when executions occur | EM |
+| the unit of execution and which executors must be executed (Executable) | EM |
 | atomicity, history, restore | EM |
 | robustness against Worker behaviour and failure | EM, preserved by the DEM |
 | concurrent execution and execution rights | DEM |
-| preserving execution opportunities, and conditional progress | DEM |
+| preserving Executable, and conditional progress | DEM |
 | defining and running arbitrary programs | SEM |
 | preserving program semantics | SEM with the DEM |
 
@@ -72,9 +72,9 @@ Statements and sections are labelled by model: E-… and E0–E11 for the EM, D-
 | 1 | Design principles | Done |
 | 2 | Mathematical Foundations, specification and Lean | Done |
 | 3 | EM specification, Lean, concrete run, review | Done ([`execution.md`](execution.md) E11); E-A3 optional, not proved |
-| 3a | EM: Worker semantics (opportunities, outcomes, robustness, conditional progress) | Proposed ([`execution.md`](execution.md) E12), awaiting decisions |
+| 3a | EM: Worker semantics (Executable, outcomes, robustness, conditional progress) | Proposed ([`execution.md`](execution.md) E12), awaiting decisions |
 | 4 | DEM specification, Lean, concrete run, review | Done ([`distributed.md`](distributed.md) D11) |
-| 4a | DEM: preserving obligations | Proposed ([`distributed.md`](distributed.md) D12), after 3a |
+| 4a | DEM: preserving Executable | Proposed ([`distributed.md`](distributed.md) D12), after 3a |
 | 5 | SEM specification | Draft; common model approved, authority and requests awaiting decisions (S10) |
 | 6 | SEM Lean, concrete run, review | After the specification is approved |
 

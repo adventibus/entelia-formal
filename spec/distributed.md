@@ -296,49 +296,62 @@ Statement corrections made while proving, all approved:
 
 The DEM is complete. SEM is the next model.
 
-## D12. Preserving obligations (proposed, after E12)
+## D12. Preserving Executable (proposed, after E12)
 
-If E12 is adopted, the DEM preserves the EM's obligation, read from the journal as in the EM: $\operatorname{Pending}$ at a DEM state $e$ is $\operatorname{Pending}$ at $k_e$. This needs no new state and no predicate on runs. The journal is the durable state, so obligations survive the loss of DEM or Worker local state: rights are lost, obligations are not.
+If E12 is adopted, the DEM preserves $\operatorname{Executable}$ and adds only its existing right:
 
-**The problem.** An EM empty record is computed on the current state. A DEM commit is computed on a view observed earlier. Suppose $a$ observes at $j$, $b$ writes toward $a$ at $j+1$, and $a$ commits $()$ at $j+2$. The record at $j+2$ would settle $a$ on a state containing $b$'s write, which $a$ never saw: a lost wakeup. Non-empty commits do not have this problem. By E12 they leave $a$ pending, whatever view they were computed from.
+$$\operatorname{Executable}_{\mathrm{DEM}}(e)=\{a\in\operatorname{Executable}_{\mathrm{EM}}(k_e)\mid \operatorname{Right}_e(a)=\bot\}.$$
 
-**Proposed restriction (the only change).** An empty commit is applicable only when the activation's view agrees with $a$'s actual observable state, $\Lambda\sim\operatorname{observe}(k,a)$ (the agreement of D-O). Non-empty commits are applicable as now (D-T).
-- **Why necessary:** without it, the run above settles an executor on a state it never observed.
-- **Why this model:** views and arrivals hidden from them exist only in the DEM. In the EM an execution is always computed on the current state.
-- **Why not derived:** D-T accepts every locally legal execution, the empty one included, whatever arrived since observation.
-- **What it excludes:** only empty commits on stale views. The Worker then ends the activation without settling, $a$ stays pending, and a later activation observes the current state. This is rejection of a stale proposal, limited to the one commit that claims "computed on the current state", and it adds no state.
+- **What can be delegated.** These are the executors to which the DEM can delegate a new activation now. An executor in $\operatorname{Executable}_{\mathrm{EM}}(k_e)$ that holds a right is still to be executed, but it is already delegated, and its Worker continues.
+- **No new state.** $\operatorname{Executable}_{\mathrm{EM}}$ is read from the journal, so it survives the loss of DEM or Worker local state: rights are lost, executability is not.
+- **Quiescence.** $\operatorname{Executable}_{\mathrm{DEM}}(e)=\varnothing$ with no right held is the same as $\operatorname{Executable}_{\mathrm{EM}}(k_e)=\varnothing$ with no right held. Without external input or a restore, no execution is required.
 
-**Boundaries correspond.**
-- **The boundary.** In the EM it is an empty record. In the DEM it is an accepted empty commit, which projects (D-1) to that record.
-- **Release and revoke are not boundaries.** An activation that ends without an empty commit leaves $a$ pending, the safe direction.
-- **Several commits in one activation.** An activation with commits $w_1,\dots,w_n,()$ projects to the same EM records. Each non-empty commit leaves $a$ pending in the EM, and the continuing activation is $a$'s next opportunity. The final $()$ settles $a$.
+**The existing semantics to keep.** A Worker computes on a view observed earlier. Changes by others since observation, such as arrivals and endpoints, stay outside the view, and a commit is realized on the later actual state with them kept exactly (D-T, D-4). This is not changed.
 
-The correspondence is therefore the existing projection, not a new relation.
+**The problem.** $\operatorname{Executable}_{\mathrm{EM}}$ reads the actual journal, and a DEM commit is computed on a view. Suppose $a$ observes at $j$, and $b$ writes toward $a$ at $j+1$. Then $a$ commits at $j+2$ an execution computed on its view that only sends.
 
-**Proposed results.**
-- **D-W (no lost wakeup).** In every reachable DEM state, if $a$ is settled, its actual observable state agrees with the view on which its settling empty commit was accepted. This follows from the restriction at that commit and from $V_a$ being unchanged since.
-- **D-E (a later observation).** Assume two contracts:
-  - **Activation fairness:** an executor that is pending and live, and holds no right, is eventually activated.
-  - **No right is held forever:** every right is eventually released or revoked. This does not require a program to terminate: a revoke needs no cooperation from the Worker.
+The realization leaves $a$'s actual context unchanged. So the EM sees an execution that ended at a context containing $b$'s write, which $a$ never saw, and removes $a$ from $\operatorname{Executable}$: a lost wakeup. Commits that change $a$'s actual context do not have this problem: they leave $a$ executable whatever view they were computed from.
 
-  Then for every reachable state $e$ at which $a$ is pending, with journal $J_e$, eventually one of these holds:
-  - $a$ is not pending;
-  - an activation of $a$ observes a journal of which $J_e$ is a prefix;
-  - the journal is no longer an extension of $J_e$, because a restore discarded a record of $J_e$. The obligation is then that of the restored state, and D-E applies again from it.
+**Proposed restriction (the only change).** A commit whose realization leaves $a$'s actual context unchanged is applicable only if the activation's view agrees with $a$'s actual context, $\Lambda\sim\operatorname{observe}(k,a)$ (the agreement of D-O). Every other commit is applicable as now (D-T).
 
-  The statement compares kept histories, not positions: after a restore, a position $\ge|J_e|$ need not contain $J_e$. It observes a state after the change, not every intermediate state: several changes may merge into one observation.
-  - D-E is nearly its own contracts. It is stated to make explicit what fairness gives, namely that an acquire observes the current journal.
-- **Commit progress**, unchanged. D-T at the DEM gives an applicable commit. An empty commit is applicable exactly when the view is current. Whether a commit is proposed is the Worker's choice.
+The test is on actual contexts, not on the view. In a non-cancellative monoid, a local execution may change the view, $\Lambda'\ne\Lambda$, while its realization leaves the actual context unchanged, $\Lambda'+y=\Lambda+y$ for the arrivals $y$.
 
-**The EM's robustness, preserved** (if E12 is adopted). Each EM contract has its DEM counterpart, mostly proved already:
+- **Why necessary:** without it, the run above removes an executor from $\operatorname{Executable}$ on a context it never observed.
+- **Why this model:** views and the arrivals hidden from them exist only in the DEM. In the EM an execution is always computed on the current context.
+- **Why not derived:** D-T accepts every locally legal execution meeting $\operatorname{SideOK}$, whatever arrived since observation.
+- **What it excludes:** only those commits, on stale views. The Worker ends the activation, $a$ stays executable, and a later activation observes the current context; the program then runs on the context that is actual.
+
+  This is an exception to the approved property that other executors' commits never force a restart. The exception holds only for commits that leave $a$'s actual context unchanged while that context changed since observation. Every other commit is unaffected.
+
+  Under the alternative (A) of E12, only empty commits remove an executor from $\operatorname{Executable}$, and the restriction applies to them alone. That keeps the no-restart property whole. This is the alternative's only advantage.
+
+**Boundaries correspond.** A DEM commit projects to an EM commit (D-1), and it removes $a$ from $\operatorname{Executable}$ exactly when the EM commit does.
+- Release and revoke change no EM state. An activation that ends with $a$ executable leaves it executable, which is the safe direction.
+- An activation with several commits projects to the same EM records, one by one.
+
+**The EM's robustness, preserved.**
 
 | EM contract (E12.4) | In the DEM |
 |---|---|
 | a failure does not change the committed state | a lost Worker's right is revoked; acquire, release and revoke project to no EM change (D-1) |
 | an illegal execution is not applied | commit requires the realization of a locally legal execution (D-T) |
 | atomic application | a DEM commit projects to one EM commit (D-1) |
-| no silent discharge | release and revoke are not boundaries; empty commits only on a current view (D-W) |
+| no silent removal from $\operatorname{Executable}$ | release and revoke are not boundaries; the restriction above (D-W) |
 | resumption from the committed state | the journal is the authority; a new activation observes it, and rights are DEM metadata |
-| at most once (basis condition $(\eta,\lvert J\rvert)$) | a commit under right $x$ with number $n$ is applied at most once (D-3); the realized commit is an EM commit on the current state |
+| at most once (basis $(\eta,\lvert J\rvert)$) | a commit under right $x$ with number $n$ is applied at most once (D-3); the realized commit is an EM commit at the current basis |
 
-**Decision needed.** (6) The restriction of empty commits to views that agree with the actual observable state.
+**Proposed results.**
+- **D-W (no lost wakeup).** In every reachable DEM state, if $a$ is live and not in $\operatorname{Executable}_{\mathrm{EM}}(k_e)$, then $a$'s actual context agrees with the view on which its last commit was accepted. This follows from the restriction at that commit and from $V_a\sim\overline V_a$ since.
+- **D-E (a later observation).** Assume two contracts:
+  - **Activation fairness:** an executor in $\operatorname{Executable}_{\mathrm{DEM}}$ from some point on is eventually activated.
+  - **No right is held forever:** every right is eventually released or revoked. This does not require a program to terminate: a revoke needs no cooperation from the Worker.
+
+  Then for every reachable state $e$ at which $a\in\operatorname{Executable}_{\mathrm{EM}}(k_e)$, with journal $J_e$, eventually one of these holds:
+  - $a$ is no longer executable;
+  - an activation of $a$ observes a journal of which $J_e$ is a prefix;
+  - the journal no longer extends $J_e$, because a restore discarded a record of $J_e$. D-E then applies again from the restored state.
+
+  It observes a context after the change, not every intermediate one: several changes may merge into one observation.
+- **Commit progress**, unchanged. D-T at the DEM gives an applicable commit, except, under the restriction, one that leaves $a$'s actual context unchanged on a stale view. Whether a commit is proposed is the Worker's choice.
+
+**Decision needed.** (6) The restriction above. If the alternative (A) is chosen in E12, the restriction narrows to empty commits.

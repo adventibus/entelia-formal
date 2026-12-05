@@ -347,17 +347,34 @@ The EM is complete. Like the Foundation, it changes only for a demonstrated defi
 
 ## E12. Worker semantics (proposed, awaiting decisions)
 
-The EM defines how a given legal execution is applied. It does not define the relation between the machine and the Worker that produces executions: which executors must be given an opportunity, what each outcome of a Worker's computation means, and what survives a Worker's failure. This section is a proposal. Nothing in it is adopted, and the Lean is unchanged.
+The EM defines how a given legal execution is applied. It does not define the relation between the machine and the Worker that produces executions: which executors must be executed, what each outcome of a Worker's computation means, and what survives a Worker's failure. This section is a proposal. Nothing in it is adopted, and the Lean is unchanged.
 
-**Preserved exactly.** No operation, resource rule, execution path, commit, replay or restore is redesigned. Every existing non-empty execution keeps its meaning, and this is stated as a theorem (E-SP below).
+**Preserved exactly.** No operation, resource rule, execution path, commit, replay or restore is redesigned. Every existing non-empty execution keeps its meaning, and this is stated as a theorem (E-SP).
+
+**One new concept.** Worker semantics adds one definition, $\operatorname{Executable}$. Everything else reuses what exists:
+
+| Concept | Meaning | Source |
+|---|---|---|
+| Executor | the logical subject of computation | $\mathsf M_1$–$\mathsf M_5$ |
+| Worker | the physical subject of computation; not a definition (E12.1) | E0 |
+| Execution | a finite legal sequence of one executor's operations | E2 |
+| Commit | the atomic application of an execution | E3 |
+| Context | $V_a(k)=(d_a,O_a,(h(\bar p))_{p\in O_a})$, what is observable of $a$ at $k$; $\sim$ is equality of contexts | D-O |
+| **Executable** | the executors that must be executed: live, with a context not yet processed | new (E12.3) |
+
+There is no separate permission, obligation, completion, opportunity or activity concept.
+- **Permission** is the existing commit rule: any legal execution of a live executor may be committed.
+- **Opportunity** appears only as a physical word in the fairness contract.
+- **Activity** is the DEM's existing right.
 
 ### E12.1 The Worker is not a definition
 
-A Worker observes an executor's committed state and produces an execution, or nothing, or fails. One computation produces one execution: many operations, all with the same actor (E2), committed atomically. One actor does not mean one affected executor: the execution may compute, write to several channels, spawn executors and transfer endpoints, and so change other executors' observable states, always under the actor's own endpoints (E-C). This is the existing EM; Worker semantics does not change it. How it computes is not modelled. Its computation is arbitrary: it may be wrong, never terminate, or fail at any point. The program an executor is meant to run is the SEM's.
+A Worker observes an executor's committed context and produces an execution, or nothing, or fails.
+- **One computation, one execution.** The execution may have many operations, all with the same actor (E2), committed atomically.
+- **One actor, many affected executors.** The execution may compute, write to several channels, spawn executors and transfer endpoints, and so change other executors' contexts, always under the actor's own endpoints (E-C). This is the existing EM.
+- **Not modelled.** How a Worker computes is not modelled. Its computation is arbitrary: it may be wrong, never terminate, or fail at any point. The program an executor is meant to run is the SEM's.
 
 So the EM adds no Worker relation, registry or state. Its guarantees are quantified over every Worker behaviour: every sequence of proposals, empty or not, legal or not, and every failure.
-
-Write $V_a=(d_a,O_a,(h(\bar p))_{p\in O_a})$ for what a Worker observes of $a$ at the committed state.
 
 ### E12.2 The lifecycle is the existing commit
 
@@ -368,75 +385,81 @@ The lifecycle is select, observe, compute, commit.
 | Outcome of the Worker's computation | Meaning in the machine |
 |---|---|
 | a legal execution $w\ne()$ | applied by commit, atomically |
-| nothing to do on this state | the empty execution $()$, committed: the opportunity is complete (E12.3) |
+| nothing to do on this context | the empty execution $()$, committed (E12.3) |
 | an illegal execution | not applied: the commit premise fails, and the state is unchanged |
-| failure, or no result | no transition: the state is unchanged, and the opportunity is incomplete |
+| failure, or no result | no transition: the state is unchanged, and the executor stays executable |
 
-### E12.3 Execution opportunities
+**Offered and recorded.**
+- **Offered:** an executor is handed to a Worker that observes its committed context. This is a physical event of the execution contract, not a machine transition, and it leaves no trace when the Worker fails.
+- **Recorded:** an execution is committed as a record in the journal, the only trace in the logical machine.
 
-These definitions are unchanged from the previous proposal.
+The fairness contract (E12.5) is about offers. $\operatorname{Executable}$ reads records only.
 
-**Offered and recorded.** An opportunity is *offered* when $a$ is handed to a Worker that observes its committed state. That is a physical event of the execution contract, not a machine transition, and it leaves no trace when the Worker fails. An execution is *recorded* when it is committed: a record in the journal, the only trace in the logical machine. The fairness contract (E12.5) is about offered opportunities; $\operatorname{Pending}$ and $\operatorname{Settled}$ read only recorded executions. No machine state is added for offers.
+### E12.3 Executable
 
-**Three notions, kept apart.**
+**The processed context.** Let $a$'s last record in $J$ since its allocation be at position $i$. If that execution left $a$'s context unchanged, $V_a(\operatorname{Replay}(M_0,J_{\le i-1}))\sim V_a(\operatorname{Replay}(M_0,J_{\le i}))$, then $\overline V_a(k)$ is that context: $a$ executed on it, and its execution ended there. Otherwise, and when $a$ has no record since its allocation, $\overline V_a(k)$ is undefined.
 
-| Notion | Meaning | Read from |
-|---|---|---|
-| recorded execution | $a$ executed on the current state, successfully: a record $(a,w)$, possibly with $w=()$ | the journal |
-| change | $V_a$ now differs from $V_a$ at the state on which $a$ last settled | the state and the journal |
-| settled: the execution for the current state is complete | $a$'s last record since its allocation is empty, and $V_a$ is unchanged since that record | the state and the journal |
+$$\operatorname{Executable}_{\mathrm{EM}}(k)=\{a\in\operatorname{Live}(k)\mid \overline V_a(k)\ \text{undefined, or}\ V_a(k)\not\sim\overline V_a(k)\}.$$
 
-- **Permission**, unchanged: $\operatorname{Ready}(a)=\operatorname{Live}(a)$. Any live executor may execute any legal execution.
-- **Empty execution:** an execution may have $n=0$. $(a,())$ is legal for every live $a$, applied as $M\to M$, with its record appended.
-- **Settled:** at $k=(M,J,\eta)$, $\operatorname{Settled}(a)$ holds when $a$'s last record in $J$ since its allocation is $(a,())$ at position $i$, and $V_a$ at $M$ equals $V_a$ at $\operatorname{Replay}(M_0,J[{:}i])$.
-- **Obligation:** $\operatorname{Pending}(a)\iff\operatorname{Live}(a)\wedge\neg\operatorname{Settled}(a)$. A new executor has no record, so it is pending from its creation.
+This is computed from $(M,J)$ alone: no new state. After a restore it is that of the kept prefix, with no special rule. A new executor has no record, so it is executable from its creation. Scheduling is the choice of an element of this set, and it is not modelled.
 
-**Own executions.** Only an empty execution settles. A non-empty execution leaves its executor pending, whether or not it changed its own $V_a$. This is intended, and the reason is the EM's own: a program may be nondeterministic. That $a$ ran on $V$ and chose $w$ does not mean it has nothing more to do on $V$, or on the result. Settling by an unchanged $V_a$ would let a commit that only writes out settle $a$ while its program still had work.
+**The two tests.** The definition is chosen to pass both:
+- **T1, own change.** $a[s_0]\to a[s_1]\to a[s_2]$. The first execution changed $a$'s context, so $\overline V_a$ is undefined and $a$ stays executable on $s_1$.
+- **T2, a change and a change back.** $a$ computes on $V$, consumes a message $x$ and reaches $V'$. Before $a$ runs again, $b$ writes $x$ again, so the context is $V$ again. $a$'s last execution moved its context, so $\overline V_a$ is undefined and the new $x$ is not lost.
 
-**Others' executions, by values.** For $b\ne a$, an execution of $a$ adds no record of $b$, so it affects $\operatorname{Settled}(b)$ only through $V_b$. $V_b$ changes only by a write toward $b$, an endpoint transferred or duplicated to $b$, or $b$'s creation (E-E1, E-C).
-- A write that leaves $V_b$ unchanged does not unsettle $b$: in a non-cancellative $C$, $y+x=y$ with $x\ne0$ is possible.
-- $V_0\to V_1\to V_0$ leaves $b$ settled again at $V_0$. By D-O the program depends only on $V_b$, so intermediate values need not be executed on.
+The two simpler choices fail one test each:
+- **The context after the last execution** fails T1: $a$ would not be executed on $s_1$.
+- **The context the last execution was computed on** fails T2: the context equals it again, and the new $x$ would be lost.
 
-**Restore.** $\operatorname{Pending}$ is a function of $(M,J)$. After a restore it is that of the kept prefix, with no special rule.
+**Others' executions, by values.** For $b\ne a$, an execution of $a$ adds no record of $b$, so $\overline V_b$ is unchanged, and $b$'s membership changes only through $V_b$. $V_b$ changes only by a write toward $b$, an endpoint transferred or duplicated to $b$, or $b$'s creation (E-E1, E-C).
+- A write that leaves $V_b$ unchanged does not make $b$ executable: in a non-cancellative $C$, $y+x=y$ with $x\ne0$ is possible.
+- $V_0\to V_1\to V_0$ by others leaves a processed $b$ at $V_0$ not executable. By D-O the program depends only on $V_b$.
 
-**External triggers are outside.** No model state makes an executor that reacts to the external world pending. External input is nondeterminism of its program (SEM S6). Since $\operatorname{Ready}=\operatorname{Live}$, such an executor may execute at any time.
+**The empty execution, and when it is needed.** $(a,())$ is legal for every live $a$, applied as $M\to M$ with its record appended. It always leaves $a$'s context unchanged, so it sets $\overline V_a$ to the current context.
 
-**One record kind.** $(a,())$ is the $n=0$ case of a legal sequence of one actor's steps, told apart by $w=()$, not by a kind (rule 6). The alternatives are worse:
-- **No record:** completion would leave no trace, so $\operatorname{Pending}$ would not be derivable from the journal, and recovery would need other persisted state.
-- **A separate "decline" kind:** a new kind for what the empty sequence already expresses.
+It is needed exactly when a program has nothing to do on a context it has not processed: a new executor's first context, or the context its own last execution produced. Any execution that leaves its context unchanged sets $\overline V_a$, so a program that only sends does not need $()$ afterwards.
 
-**What an empty execution claims, and what it does not.** The EM accepts $(a,())$ from any Worker. It cannot judge whether $a$'s program really had nothing to do: a wrong Worker may submit $()$ where the program would have acted. Structural safety holds regardless (E-SP: an empty commit changes only $J$). What is lost is only the program's progress, and the executor stays permitted ($\operatorname{Ready}=\operatorname{Live}$) and becomes pending again at the next change of $V_a$. That a submitted $()$ is what the program would do is a conformance obligation of the Worker to the executor's program, stated in the SEM, like every other claim about program correctness.
+$(a,())$ is the $n=0$ case of a legal sequence of one actor's steps, told apart by $w=()$, not by a kind (rule 6).
+
+**What an empty execution claims.** The EM accepts $()$ from any Worker. It cannot judge whether $a$'s program really had nothing to do.
+- **Safety:** structural safety holds regardless (E-SP).
+- **What is lost:** only the program's progress, until $V_a$ next changes.
+- **Whose obligation:** that a submitted execution, empty or not, is what the program would do is the Worker's conformance obligation, stated in the SEM.
+
+**External triggers are outside.** No context makes an executor that reacts to the external world executable. External input is nondeterminism of its program (SEM S6). By the commit rule such an executor may still execute at any time. Executing an executor that is not executable is permitted. Whether its program then repeats an effect on an already processed context is the program's semantics.
+
+**The alternative (A).** Instead of the fixpoint, only an empty execution sets $\overline V_a$. It passes both tests too. But a program whose execution leaves its context unchanged, for example one that only sends, stays executable. Run again on the same context, it repeats its execution until it returns $()$. Its only advantage is in the DEM (D12).
 
 ### E12.4 Robustness against the Worker
 
 | Contract | In the EM |
 |---|---|
-| A Worker failing during computation does not change the committed state | A failure is no transition. That an applied commit is entirely present or entirely absent, and survives, is the implementation's contract (atomic, durable commit). The model's commit is one transition. |
+| A Worker failing during computation does not change the committed state | A failure is no transition. That an applied commit is entirely present or entirely absent, and survives, is the implementation's contract (atomic, durable storage). The model's commit is one transition. |
 | An illegal execution is not applied | The commit premise requires a legal execution of one live actor (E2, E3); existing. |
-| An applied execution is atomic | One transition, a finite legal $\mathsf M_5$ path whose intermediate states are not EM states (E-E2); existing. |
-| A failure does not discharge an obligation | Only a commit or a restore changes $(M,J)$, and only a record of $a$ settles $a$ (E-O3). |
-| A replacement Worker resumes from the committed state | Legality, $\operatorname{Pending}$ and the basis condition are functions of $k$ alone, and no Worker state is part of $k$. A replacement Worker therefore has exactly the opportunities and executions of the one it replaces. |
+| An applied execution is atomic | One transition, a finite legal $\mathsf M_5$ path whose intermediate states are not EM states (E-A2); existing. |
+| A failure does not silently remove an executor from $\operatorname{Executable}$ | Only a commit or a restore changes $(M,J)$ (E-X2). |
+| A replacement Worker resumes from the committed state | Legality, $\operatorname{Executable}$ and the basis are functions of $k$ alone, and no Worker state is part of $k$. |
 | An execution is not applied twice in recovery | The basis condition below. |
 
-**The basis condition (proposed).** The basis of $k=(M,J,\eta)$ is $\operatorname{Basis}(k)=(\eta,\lvert J\rvert)$, the restore generation (E3) and the journal length. A proposal names the basis on which it was computed, $(a,w,(g,i))$, and it is applied only if $(g,i)=(\eta,\lvert J\rvert)$. This states what E0 already says: an execution is computed from and applied to the same committed state.
+**The basis condition (proposed).** The basis of $k=(M,J,\eta)$ is $\operatorname{Basis}(k)=(\eta,\lvert J\rvert)$, the restore generation (E3) and the journal length. A proposal names the basis on which it was computed, $(a,w,(g,i))$, and it is applied only if $(g,i)=\operatorname{Basis}(k)$.
 
-The position alone is not enough: after $\lvert J\rvert=5\xrightarrow{\text{commit}}6\xrightarrow{\mathsf{restore}(5)}5$, a proposal computed at position $5$ would be accepted again. The generation distinguishes the two: a commit keeps $\eta$ and extends $J$, and a restore sets $\eta+1$ (E6). So the basis strictly increases, lexicographically, along every run, and no new state or identity is needed. Rule 2:
-- **Why necessary:** after a Worker fails between commit and acknowledgement, a resubmission of the same $w$ is in general legal on the new state: a write applied twice doubles its effect. Today's commit, which applies any legal execution to the current state, admits this.
+The position alone is not enough: after $\lvert J\rvert=5\xrightarrow{\text{commit}}6\xrightarrow{\mathsf{restore}(5)}5$, a proposal computed at position $5$ would be accepted again. A commit keeps $\eta$ and extends $J$, and a restore sets $\eta+1$ (E6). So the basis strictly increases, lexicographically, along every run, and no new state or identity is needed. Rule 2:
+- **Why necessary:** after a Worker fails between commit and acknowledgement, a resubmission of the same $w$ is in general legal on the new state: a write applied twice doubles its effect. Today's commit admits this.
 - **Why this model:** it concerns the Worker and the committed state, with one logical Worker. No distribution is involved.
 - **Why not derived:** nothing in the commit rule relates an execution to the state it was computed from.
-- **What it excludes:** only proposals computed on an earlier state. As a relation on states, commit is unchanged: it is the old commit at the current basis. The condition is about resubmission of the same proposal; it does not forbid a Worker from proposing the same steps again, computed on a new basis. A replacement Worker recomputes from the committed state. The DEM realizes the condition: it applies an execution computed on an earlier view only by realization, as an EM commit on the current state, and at most once (D-3).
+- **What it excludes:** only proposals computed on another basis. As a relation on states, commit is unchanged: it is the old commit at the current basis. A Worker may propose the same steps again, computed on a new basis.
+
+**Rule 2, $\operatorname{Executable}$.**
+- **Why necessary:** without it, an executor whose context changed may never be executed, and the DEM has no execution semantics to preserve.
+- **Why this model:** it is defined from the EM state and journal alone.
+- **Why not derived:** no existing definition relates an executor to the contexts it has executed on.
+- **What it excludes:** nothing. It is a set computed from $k$, and the commit rule is unchanged.
 
 **Rule 2, the empty execution.**
-- **Why necessary:** without it, "nothing to do on this state" cannot be stated. An obligation would then never end, and it would not be derivable from the journal.
+- **Why necessary:** under the fixpoint definition, a program with nothing to do on an unprocessed context has no other way to have it processed. The executor would stay executable forever, and $\operatorname{Executable}=\varnothing$ could never hold.
 - **Why this model:** it is an outcome of the Worker's computation, independent of distribution.
-- **Why not derived:** the journal records only non-empty executions, and completion changes no state.
+- **Why not derived:** the journal records only non-empty executions, and "nothing to do" changes no state.
 - **What it excludes:** nothing, by E-SP.
-
-**Rule 2, $\operatorname{Settled}$ and $\operatorname{Pending}$.**
-- **Why necessary:** without an obligation, an executor whose state changed may never be given an opportunity, and the DEM has no execution semantics to preserve.
-- **Why this model:** they are defined from the EM state and journal alone.
-- **Why not derived:** no existing definition relates an executor to the states it has executed on.
-- **What it excludes:** nothing. They are predicates, and permission is unchanged.
 
 ### E12.5 Results
 
@@ -444,28 +467,30 @@ The position alone is not enough: after $\lvert J\rvert=5\xrightarrow{\text{comm
 - **E-SP (semantic preservation).**
   1. For $w\ne()$, a commit of $(a,w,\operatorname{Basis}(k))$ from $k$ to $k'$ exists exactly when the current commit of $(a,w)$ from $k$ to $k'$ exists.
   2. An empty commit changes only $J$, appending $(a,())$: $M$ and $\eta$ are unchanged, and so are replay, identities and $\operatorname{Valid}_E$.
-  3. **Resource states are preserved:** the resource states $M$ of reachable states are the same as before.
-  4. **Journal traces are not:** journals now contain empty records, so positions, restore positions and the index component of references $\mathsf{at}(\eta,i,n)$ count them. The correspondence is the map that drops empty records (and maps $\mathsf{restore}(i)$ to the restore at the number of non-empty records in $J_{\le i}$): it preserves the resource state, the generation, the sequence of non-empty records, and which references resolve to what, up to that renumbering.
+  3. **Resource states are preserved:** the resource states of reachable states are the same as before.
+  4. **Journal traces are not.** Positions, restore positions and the index component of references $\mathsf{at}(\eta,i,n)$ count empty records. The correspondence drops empty records, mapping $\mathsf{restore}(i)$ to the restore at the number of non-empty records in $J_{\le i}$. It preserves the resource state, the generation, the sequence of non-empty records, and which references resolve to what, up to that renumbering.
   5. Every theorem of E8 holds, with positions in the extended journal.
 
   The proofs are re-checked for $n\ge0$.
-- **E-O1 (non-empty commit).** After $(a,w)$ with $w\ne()$, $a$ is pending if it is live. For $b\ne a$, $b$'s last record is unchanged. $b$ is settled after the commit iff that record is $(b,())$ at some $i$ and $V_b$ after the commit equals $V_b$ at $i$.
-- **E-O2 (empty commit).** After $(a,())$, $a$ is settled, and no other executor's $\operatorname{Settled}$ changes.
-- **E-O3 (no silent discharge).** If $a$ is pending at $k$ and not at $k'$ after one transition, then one of the following holds:
-  - the transition is an empty commit of $a$;
+- **E-X1 (commit).**
+  - After a commit of $a$, $a\notin\operatorname{Executable}$ iff the commit left $V_a$ unchanged.
+  - For $b\ne a$, $\overline V_b$ is unchanged, and $b\in\operatorname{Executable}$ after it iff $\overline V_b$ is undefined or $V_b\not\sim\overline V_b$ after it.
+- **E-X2 (no silent removal).** If $a\in\operatorname{Executable}(k)$ and $a\notin\operatorname{Executable}(k')$ after one transition, then one of the following holds:
+  - the transition is a commit of $a$ that left $V_a$ unchanged;
   - $a$ is not live at $k'$;
-  - $a$'s last record at $k'$ is $(a,())$ at some $i$, and $V_a$ at $k'$ equals $V_a$ at $i$. This happens by others' commits or a restore.
+  - $\overline V_a(k')$ is defined and $V_a(k')\sim\overline V_a(k')$, by others' commits or a restore.
 
-  Failures are not transitions, so they discharge nothing.
-- **E-B (at most once).** Under the basis condition, along any run a proposal with basis $(g,i)$ is applied at most once, and at most one commit at all is applied at a given basis, including across restores. After a failure, its resubmission is rejected once anything has been committed or restored. The proof is the strict increase of the basis.
+  Failures are not transitions, so they remove nothing.
+- **E-B (at most once).** Under the basis condition, along any run at most one commit is applied at a given basis, including across restores. A resubmitted proposal is rejected once anything has been committed or restored.
 
-**Conditional progress.** These are not theorems about arbitrary Workers. They are statements under explicit contracts, and no contract asks that a computation terminate or be correct.
-- **Opportunity fairness (contract):** an executor that is pending and live from some point on is eventually offered an opportunity: handed to a Worker that observes its committed state. An offer whose Worker fails counts as offered, records nothing, and leaves $a$ pending, so the contract offers it again.
-- **E-F (progress).** Assume opportunity fairness, and that the Worker's computations for $a$ eventually end without failure, with a legal proposal on the current state. Then a persistently pending $a$ eventually has a commit. If its program never settles, it keeps being pending and keeps receiving opportunities: that is its semantics, not a failure of the machine.
+**Conditional progress.** These are statements under explicit contracts. No contract asks that a computation terminate or be correct.
+- **Opportunity fairness (contract):** an executor that is executable from some point on is eventually offered to a Worker. An offer whose Worker fails records nothing, and the executor stays executable, so it is offered again.
+- **E-F (progress).** Assume opportunity fairness, and that the Worker's computations for $a$ eventually end without failure, with a legal proposal on the current basis. Then an executor that stays executable eventually has a commit. A program that never reaches a processed context keeps being executed: that is its semantics.
+- **Quiescence.** $\operatorname{Executable}(k)=\varnothing$ means that no execution is required. Executions remain permitted, so external input can still cause them.
 
 **Decisions needed.**
-1. Worker semantics in the EM, as above: the Worker is not a definition, the lifecycle is the existing commit, and the outcomes table.
-2. The obligation: $\operatorname{Pending}=\operatorname{Live}\wedge\neg\operatorname{Settled}$, settled only by an empty execution.
+1. Worker semantics as above, with $\operatorname{Executable}$ the only new concept.
+2. The processed context $\overline V_a$: the fixpoint definition (recommended), or the alternative (A).
 3. The empty execution, committed as the one record kind ($n\ge0$), with E-SP.
-4. The basis condition, for at most once.
+4. The basis condition $(\eta,\lvert J\rvert)$.
 5. Opportunity fairness as an explicit contract.
