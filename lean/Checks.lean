@@ -300,6 +300,7 @@ every Engine theorem of E4, E5 and E8. -/
 #print axioms Entelia.Engine.Run.run
 #print axioms Entelia.Engine.Run.not_cancellative
 #print axioms Entelia.Engine.Run.both_held
+#print axioms Entelia.Engine.Run.arrival_hidden
 #print axioms Entelia.Engine.Run.arrival_kept
 #print axioms Entelia.Engine.Run.stale_rejected
 #print axioms Entelia.Engine.Run.retried_rejected
