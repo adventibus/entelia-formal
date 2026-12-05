@@ -1,7 +1,6 @@
 # Decision needed: what `observe` exposes to the Worker
 
-Status: **awaiting the user's decision.** Branch `docs/engine-runtime-spec`, after `2b34500`.
-Nothing in the model has been changed for this.
+Status: **decided: option B**, done in `1b6ec15` (E-O in `spec/engine.md` E2, `lean/Entelia/Engine/Proofs/Observe.lean`).
 
 ## The question
 
