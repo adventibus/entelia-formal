@@ -1,168 +1,199 @@
 # Entelia — Core
 
-**Specification draft, started 2026-12-05 · awaiting approval (C9)** · Depends on the Engine ([`engine.md`](engine.md)) and the Kernel ([`kernel.md`](kernel.md)), used unchanged. Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
+**Specification draft, started 2026-12-05 · partly approved (C10)** · Depends on the Engine ([`engine.md`](engine.md)) and the Kernel ([`kernel.md`](kernel.md)), used unchanged. Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
 
-Nothing in this draft is a fixed definition yet. Each proposed definition carries the four answers of the design rules (why necessary, why this layer, why not derived, what it excludes) and waits for approval. The earlier Core draft (standard Providers on a Root and Kernel-level authorization) is in the Git history at `4ff51d2`. It depends on concepts that no longer exist and is not restored.
+Approved items are marked **(approved)**. Items still proposed carry the four answers of the design rules (why necessary, why this layer, why not derived, what it excludes) and are marked **(proposed)**. The earlier Core draft (standard Providers on a Root and Kernel-level authorization) is in the Git history at `4ff51d2`. It depends on concepts that no longer exist and is not restored.
 
-## C0. Purpose
+## C0. Purpose and scope
 
 **Problem.** How does the model become a useful system, in which actual programs, services, users and agents interact?
 
-The Engine answers how a given local execution is applied safely while other executors commit. It leaves open what an executor is for:
+The Engine answers how a given local execution is applied safely while other executors commit. It leaves open what an executor is for. Core's question: **for which executor does which program run, which local executions does it produce, and how is that realized by the Engine?**
 
-| Question | Engine | Core |
-|---|---|---|
-| What does an executor's data mean? | any $d\in C$ | a type and a state of that type |
-| Which program runs an executor? | not defined; any holder of a right may propose any locally legal execution | the type's program |
-| What does Compute mean? | an arbitrary common relation $\ell$ | fixed by the Core instance |
-| How is an executor of a given kind created and connected? | Spawn, Duplicate, Transfer | compositions of these by typed executors |
-| How do users and external systems take part? | not defined | executors whose programs take external input or cause external effects |
+**Scope.** Core is a specification of interfaces and their semantics, not of concrete programs.
 
-Core's question: **for which executor does which program run, and which local executions does it produce?**
+| | Contains |
+|---|---|
+| Model (this document) | interfaces, their semantics, their realization through the Engine, and the guarantees that follow |
+| SDK | programming interfaces corresponding to the model |
+| Implementation | concrete realizations: credential formats, authentication mechanisms, policy languages, agent algorithms, program loading, processes |
+
+Core proves the properties needed to establish the interface semantics and their realization. It does not prove the security of an authentication mechanism or the quality of an agent's results.
 
 **Inherited unchanged.** Foundation M0–M5, the Kernel and the Engine with all their theorems. Core adds no transition, no operation and no Engine state.
 
 ## C1. What the lower layers already decide
 
-These facts settle several candidate requirements before any definition is proposed.
-
 | Fact | Source | Consequence for Core |
 |---|---|---|
-| Authority is possession of a live endpoint, and endpoints are linear: never copied, moved only by their owner to a neighbour | M5, Theorems 5.9, 5.11 | Access to a service is holding an endpoint to it. Core needs no second access-control model. |
-| Data are copyable: Spawn gives the child a copy of a summand of the parent's data and keeps the parent's data, and $\ell$ may copy | M5, Rule 5.4 | No authority or trust can rest on tokens carried in data: any holder can copy them. Only endpoints are unforgeable. |
-| An executor's private data change only by its own steps | M5, Theorem 5.10 | Properties of an executor's state depend only on its own commits. |
-| Connected components never merge | M5, Theorem 5.12 | Executors that must ever interact are in one component, from $M_0$ or by creation inside it. A user arrives as input at an executor already in the system, not as a new component. |
-| The Engine checks Foundation legality and $\ell$ on every commit, whoever proposes it, and nothing else about the choice of execution | Engine E6 | A property of which execution is chosen (respond correctly, approve only valid credentials) is not enforced by the Engine. It holds only if the executions committed for that executor are the program's (C3). |
-| The Worker observes exactly $(d,O^\Lambda,h^\Lambda\vert_{O^\Lambda})$, and local execution depends on nothing else | Engine E2, E-O | A program is a function of that input. |
-| A commit is applied soundly when it meets $\operatorname{SideOK}$; its spawned data and final private data are the local ones | Engine E-T, E-V2 | Properties of a conforming local execution transfer to the actual Kernel state. |
-| Restore replays the journal | Kernel | If Core keeps its state in executor data and channels, restore needs nothing new. External effects are not undone (Engine E7, principles §9). |
+| Endpoint ownership is linear: an endpoint is never copied and is moved only by its owner, to a neighbour | M5, Theorems 5.9, 5.11 | Endpoint ownership is the unforgeable resource capability Foundation guarantees. Holding an endpoint to a service is structural access to it. |
+| Endpoints are transferable | M5, Rule 5.6 | Holding an endpoint does not establish who first received it. |
+| Data are copyable: Spawn gives the child a copy of a summand of the parent's data, and $\ell$ may copy | M5, Rule 5.4 | A value carried in a message can be copied and resent by anyone who received it. Data-based authentication is not thereby impossible: private data are isolated (Theorem 5.10), so a value an executor never writes stays its own. |
+| An executor's private data change only by its own steps | M5, Theorem 5.10 | Its committed state depends only on its own commits. Its later behaviour still depends on what arrives and on endpoints transferred to it. |
+| Connected components never merge | M5, Theorem 5.12 | Executors that must ever interact are in one component, from $M_0$ or by creation inside it. A user arrives as input at an executor already in the system. |
+| A transfer $\mathsf{xfer}(p,q)$ reaches the owner of $\bar q$ at the commit | M5, Rule 5.6; Engine realization | A Provider that answers a request over $q$ reaches the current peer, which need not be the executor that wrote the request. |
+| The Engine checks Foundation legality and $\ell$ on every commit, whoever proposes it, and nothing else about which execution is chosen | Engine E6 | Which execution a program chooses is not enforced by the Engine. Program properties hold only for conforming commits (C3). |
+| The Worker observes exactly $(d,O^\Lambda,h^\Lambda\vert_{O^\Lambda})$ | Engine E2, E-O | A program is a function of that input. |
+| A commit meeting $\operatorname{SideOK}$ is applied soundly; its spawned data and final private data are the local ones | Engine E-T, E-V2 | Properties of a conforming local execution transfer to the actual Kernel state. |
+| Restore replays a prefix of the journal | Kernel | Core keeps its state in executor data and channels, so restore needs nothing new. External effects are not undone (Engine E7, principles §9). |
 
-## C2. Proposed: typed data (awaiting approval)
+## C2. Typed executors
 
-**C2.1 Core instance.** Core fixes the parameters the lower layers leave open:
+**C2.1 Core instance (approved).**
 
-$$\mathcal I=(C,\ \ell,\ \mathcal T,\ \operatorname{dec}),\qquad \operatorname{dec}:C\rightharpoonup\textstyle\sum_{\tau\in\mathcal T}S_\tau.$$
+$$\mathcal I=(C,\ \ell,\ \mathcal T,\ X,\ \operatorname{dec}),\qquad \operatorname{dec}:C\rightharpoonup\textstyle\sum_{\tau\in\mathcal T}X\times S_\tau .$$
 
-$\mathcal T$ is a set of executor types, and $\operatorname{dec}(d)=(\tau,s)$ reads private data $d$ as a state $s$ of type $\tau$. Messages are ordinary elements of $C$ in channel payloads. The Kernel and the Engine are instantiated with this $C$ and $\ell$, without change.
+Core fixes the parameters that the lower layers leave open. The Kernel and the Engine are instantiated with this $C$ and $\ell$, without change. $\operatorname{dec}(d)=(\tau,x,s)$ reads private data as a type, an authority (C2.3) and a state. Data that do not decode are untyped. They are allowed, and no Core guarantee speaks about them.
 
-- **Why necessary.** No statement about what an executor does can be made while its data have no meaning.
-- **Why Core.** The Kernel and the Engine are deliberately parametric in $C$ and $\ell$ (principles §2: "if a system needs types, Core defines them as a structure of data").
-- **Why not derived.** No existing definition gives data a meaning.
-- **What it excludes.** Nothing in the lower layers. Data that do not decode are simply untyped; they are allowed and no Core guarantee speaks about them.
-
-**C2.2 Executor type.**
+**C2.2 Executor type (approved).**
 
 $$\tau=(S_\tau,\ \operatorname{Init}_\tau,\ \mathcal B_\tau),\qquad \mathcal B_\tau\subseteq\mathit{View}\times\mathit{LocalExecution}.$$
 
-$\operatorname{Init}_\tau\subseteq S_\tau$ are the allowed initial states. $\mathcal B_\tau$ is the type's program: from the observed view, which local executions it may commit. It is a relation, so nondeterminism, including external input (C6), is part of it. The program must satisfy:
+$\mathcal B_\tau$ is the type's program: from the observed view, which local executions it may commit. It is a relation, so nondeterminism and external input (C6) are part of it. It must satisfy four clauses:
 
 1. **Observable input only.** If $\Lambda_1\sim\Lambda_2$ (Engine E2), then $(\Lambda_1,\hat w)\in\mathcal B_\tau\iff(\Lambda_2,\hat w)\in\mathcal B_\tau$.
 2. **Locally legal.** $(\Lambda,\hat w)\in\mathcal B_\tau\Rightarrow\exists\Lambda'.\ \operatorname{LExec}(\Lambda,\hat w,\Lambda')$.
-3. **Type kept.** The final private data of $\hat w$ decode with type $\tau$, unless $\hat w$ ends with $\mathsf{term}$.
-4. **Children typed.** Every $\mathsf{spawn}(v,\cdot,\cdot)$ in $\hat w$ has $\operatorname{dec}(v)=(\tau',s_0)$ with $s_0\in\operatorname{Init}_{\tau'}$.
+3. **Type kept at commit boundaries.** Unless $\hat w$ ends with $\mathsf{term}$, the private data at the end of $\hat w$ decode with type $\tau$. Data in the middle of an execution are unrestricted: reads, computes and writes may pass through untyped temporary data.
+4. **Children typed.** Every $\mathsf{spawn}(v,\cdot,\cdot)$ in $\hat w$ has $\operatorname{dec}(v)=(\tau',x',s_0)$ with $s_0\in\operatorname{Init}_{\tau'}$.
 
-- **Why necessary.** It is the minimum needed to state what an executor of a kind does and how it is created.
-- **Why Core.** Programs and initial-state predicates are excluded from the Kernel and the Engine by their purpose.
-- **Why not derived.** $\ell$ constrains single Compute steps only. It cannot express which reads, writes, spawns or transfers a program chooses, nor what a child must start with: Spawn is not checked by $\ell$.
-- **What it excludes.** Clause 3 excludes changing type by a conforming execution. That loses no expressiveness: a program with phases is one type whose state records the phase. Clause 4 excludes conforming programs that create untyped or wrongly initialized children.
+Type stability concerns the committed states of one executor, identified by its Kernel allocation identity $\mathrm{cre}$, not by its name: names are reused, identities are not.
 
-**Not proposed: $\operatorname{Supports}(w,\tau)$.** Which Worker runs which type is how an implementation meets the conformance contract (C3), not part of it (principles §6: contracts, not mechanisms; Engine: "which program runs an executor is an implementation choice"). Several Workers may run one type, and one Worker several types. A Worker registry and a scheduling policy have no established requirement.
+**No $\operatorname{Supports}(w,\tau)$, no Worker registry, no scheduling semantics (approved).** Which Worker runs which type is how an implementation meets the conformance contract (C3), not part of it.
 
-## C3. Proposed: conformance (awaiting approval)
+**C2.3 Authority (proposed).** $X$ is an abstract authority space. $x$ in $\operatorname{dec}(d)=(\tau,x,s)$ is the executor's authority: data a peer may use to verify and judge the executor's requests. Core prescribes no representation, credential format, verification algorithm, or issuance or delegation policy.
 
-**C3.1 Conforming commit.** An Engine commit $\mathsf{commit}(\mathrm{cre},w,x,n,\hat w)$ in a state where $\mathrm{Right}(\mathrm{cre})=(w,x,n,\Lambda,j)$ and $\operatorname{dec}(d^\Lambda)=(\tau,\cdot)$ **conforms** when $(\Lambda,\hat w)\in\mathcal B_\tau$.
+Proposed clause for $\mathcal B_\tau$, extending clause 3: **authority kept.** The authority at the end of $\hat w$ is the authority at its start. An executor's authority is then fixed at its creation, by its creator (C5.1) or by $M_0$.
 
-**C3.2 Conforming run for $A$.** A run of the Engine conforms for a set $A$ of executors (by identity $\mathrm{cre}$) when every commit of every executor of $A$ conforms, and every executor of $A$ starts typed: it is in $M_0$ with a typed initial state, or it was spawned by a conforming commit.
+- **Why necessary.** It gives every executor, of every type, an authority that peers and Providers handle in the same way, and that means one thing for the executor's whole life: the authority it was created with.
+- **Why Core.** Authority is the meaning of data. The lower layers give data no meaning.
+- **Why not derived.** Without a common component, an authority would sit inside each type's own state $S_\tau$, and no statement independent of the type could be made about it (C-1, C-2, C-4).
+- **What it excludes.** Changing an executor's authority in place. That loses nothing: a party that gains authority (after authentication, for example) is given a new executor created with it (C5.1, C5.2). Data a program uses to change its behaviour can still live in $s$.
+- **Not implied.** Authority data do not establish authenticated identity (C1: copyable data). What a request's authority does establish is C-4, under its hypothesis.
 
-Core guarantees are stated for conforming runs: *for every run that conforms for $A$, property $P_A$ holds*. Nothing is assumed of executors outside $A$: they may commit any execution the Engine accepts. A guarantee about Auth then holds whatever untrusted Agents do, as long as Auth's own commits conform.
+**C2.4 Request (proposed).** The Core instance also reads payload data as requests:
 
-- **Why necessary.** By C1, the Engine accepts every locally legal execution from any holder of a right. Without a conformance hypothesis, no property of a type holds: a holder of Auth's right could approve anything.
-- **Why Core.** It is about programs, which only Core has.
-- **Why not derived.** The Engine's guarantees concern the realization of whatever is proposed, not which proposal is made.
-- **What it excludes.** Nothing from the model. It limits each Core theorem to runs where the named executors run their programs, and says so in the statement.
+$$\operatorname{req}:C\rightharpoonup X\times Q,\qquad \operatorname{req}(m)=(x,q).$$
 
-**C3.3 Decision D1: who ensures conformance.** Two readings, with different layers:
+Proposed clause for $\mathcal B_\tau$: **own authority.** Every summand that $\hat w$ writes and that $\operatorname{req}$ reads as a request carries the writer's own authority $x$. Whether to accept a request is the receiver's program, $\operatorname{Accept}_\tau(s,x,q)$ inside $\mathcal B_\tau$. There is no global verification function.
 
-| Reading | Meaning | Layer impact |
+- **Why necessary.** Without it, a request's authority is a bearer value: anyone who received it can copy and resend it, and nothing can be said about who wrote it. With it, C-4 holds.
+- **Why Core.** Same as C2.3.
+- **Why not derived.** No existing clause constrains what a program writes.
+- **What it excludes.** A conforming program cannot write a request in another executor's name: forwarding someone else's authority is not a request. Such data can still be sent inside $q$.
+
+## C3. Conformance (approved)
+
+**C3.1 Conforming commit.** A commit $\mathsf{commit}(\mathrm{cre},w,x,n,\hat w)$ in a state where $\mathrm{Right}(\mathrm{cre})=(w,x,n,\Lambda,j)$ and $\operatorname{dec}(d^\Lambda)=(\tau,\cdot,\cdot)$ **conforms** when $(\Lambda,\hat w)\in\mathcal B_\tau$.
+
+**C3.2 Conforming run for $A$.** A run conforms for a set $A$ of executor identities when every commit of every executor of $A$ conforms, and every executor of $A$ starts typed: it is in $M_0$ with a typed initial state, or it was spawned by a conforming commit.
+
+**C3.3 Worker contract.** Conformance is a hypothesis on the Workers that hold rights of the executors of $A$, not something the Engine checks:
+
+| Layer | Requirement on a Worker |
+|---|---|
+| Engine | hold a valid right and propose a locally legal execution (checked) |
+| Core | propose an execution of the executor's program, $(\Lambda,\hat w)\in\mathcal B_\tau$ (assumed, for the executors named) |
+| Implementation | select and run the right program correctly |
+
+Every Core theorem names the set $A$ whose Workers it assumes conform. Nothing is assumed of executors outside $A$. **A Worker that does not conform, holding a right of an executor in $A$, voids every guarantee that depends on that executor.** For example, an untrusted Worker holding Auth's right voids Auth's guarantees. Supporting such Workers is not a requirement, so the Engine's commit rule is unchanged.
+
+## C4. Guarantees of the common model
+
+| ID | Statement | Status |
 |---|---|---|
-| **Contract (recommended)** | Conformance is a stated hypothesis on the Workers that run the executors of $A$. An implementation meets it by running the type's program. | None: Engine unchanged. |
-| **Verification** | The commit rule checks $(\Lambda,\hat w)\in\mathcal B_\tau$. | An Engine change, with decidable programs: admissible only if untrusted Workers for trusted executors are an established requirement, then reported with the four answers. |
+| C-1 Type stability | In a run that conforms for $\{a\}$, every committed state in which $a$ exists decodes with the type of its creation (and, with C2.3, the authority of its creation). | approved |
+| C-2 Typed creation | A child spawned by a conforming commit starts, in the actual Kernel state, with the data its creator's local execution gave it: a typed initial state of its decoded type. | approved |
+| C-3 Preservation | C-1 and C-2 for $a$ are not affected by the commits of other executors. | approved, with the scope below |
+| C-4 Request authority | For an endpoint $p$: if every executor that owns $\bar p$ while it writes to $h(\bar p)$ conforms, then every request that the owner of $p$ reads from $h(\bar p)$ carries the authority of the executor that owned $\bar p$ when the request was written. | proposed, with C2.4 |
 
-The contract reading keeps "assumed correct" and "checked" separate, as required: every Core theorem names the executors whose conformance it assumes.
+**Scope of C-3.** C-3 covers only C-1 and C-2. It does not say that a program's behaviour is independent of other executors: incoming data and endpoints transferred to $a$ change its later observations and behaviour. The proof accounts for each kind of step:
 
-## C4. Proposed guarantees of the common model (awaiting approval)
+- **creation:** $a$ is typed at creation by C3.2;
+- **own commits:** clause 3 and E-V2 (the actual private data are the local final data);
+- **other executors' commits:** they never change $a$'s private data (Theorem 5.10);
+- **termination:** $a$ no longer exists, so nothing is claimed;
+- **restore:** the restored state is the replay of a journal prefix. Every executor in it is in a state that the run committed, under the same identity, so C-1 holds there. An executor created after the prefix does not exist in the restored state.
 
-| ID | Statement | From |
-|---|---|---|
-| C-1 Type stability | In a run that conforms for $\{a\}$, $a$ has the same type in every state in which it exists, and its data always decode. | C2.2 clause 3, Engine E-V2 (the actual private data are the local final data), M5 Theorem 5.10 (only $a$'s commits change its data) |
-| C-2 Typed creation | A child spawned by a conforming commit starts in $\operatorname{Init}_{\tau'}$ of its decoded type, in the actual Kernel state. | C2.2 clause 4, Engine realization (the spawned data are the local ones) |
-| C-3 Locality | Whether a run conforms for $\{a\}$ depends only on $a$'s commits and its creation. C-1 and C-2 for $a$ hold whatever other executors commit. | C3.2, Theorem 5.10 |
+**Scope of C-4.** The authority identifies the writer only through the hypothesis on the owners of $\bar p$. Endpoint possession alone identifies nobody: $\bar p$ may have been transferred, and the current owner of $\bar p$ need not be the executor that first received it.
 
-These are the common results every type uses. Properties of a particular type (C5) are proved for that type, with C-1–C-3.
+"Core runs are Engine runs" holds by construction (Core adds no transition), so it is not stated as a result.
 
-**Not a theorem.** "Core runs are Engine runs" holds by construction (Core adds no transition), so it is not stated as a result.
+## C5. Interfaces of particular types
 
-## C5. Particular types
+Each is an ordinary type of C2, specified by an abstract relation that is a parameter. Its implementation is outside the model. Its guarantees hold for runs that conform for it, and say how its relation is realized by Engine executions.
 
-Each is an ordinary type of C2, not a primitive. Each is introduced only for the requirement given, and its guarantees are proved for runs conforming for it.
+**C5.1 Provider.** Parameter: a provision relation
 
-**C5.1 Provider.** Requirement: create an executor of a type with a valid initial state, and connect it to the requester. One conforming commit: read the request, compute the initial data $\operatorname{enc}(\tau,s_0)$, spawn it, and transfer the Provider's endpoint of the new channel to the requester over the request channel. Afterwards the requester and the child are directly connected, and the Provider takes no part in their traffic.
+$$\operatorname{Prov}\subseteq S_{\mathrm{Prov}}\times X\times Q\times\textstyle\sum_{\tau'}X\times\operatorname{Init}_{\tau'} .$$
 
-- Guarantee to prove: after the commit, the requester holds an endpoint whose peer is a new executor of type $\tau$ with $s_0\in\operatorname{Init}_\tau$ (C-2), and at that point the requester's endpoint is the only endpoint connected to the child.
-- The semantic content is the Provider's policy: which requests may create which initial states. It is part of $\mathcal B_{\mathrm{Provider}}$.
+From its state, the requester's authority and the request, the Provider determines the child's complete initial data $(\tau',x',s_0')$, including its authority. Realization, in one conforming commit:
 
-**C5.2 Authentication and authorization.**
+1. read the request $(x,q)$ from $p$;
+2. compute $v=\operatorname{enc}(\tau',x',s_0')$ with $\operatorname{Prov}(s,x,q,(\tau',x',s_0'))$;
+3. spawn the child with $v$ (Rule 5.4);
+4. transfer the Provider's endpoint of the new channel over $p$.
+
+Guarantee to prove: after the commit, the child exists in the actual state with exactly $(\tau',x',s_0')$ (C-2), and the endpoint to it is held by the **current** owner of $\bar p$. With C-4, the authority $x$ of the request is that of the owner of $\bar p$ when it was written. If $\bar p$ moved between the write and the commit, the endpoint reaches the new owner. Whether a Provider must reach only the original requester is decided with Provider's and Auth's actual requirements. No mechanism is added for it now.
+
+How a Provider chooses $x'$ is its own policy. No universal issuance or delegation policy is imposed, and no Provider is central.
+
+**C5.2 Auth.** Parameter: an abstract authentication or authorization relation
+
+$$\mathcal A\subseteq S_{\mathrm{Auth}}\times X\times Q\times R .$$
+
+Auth's program answers a request $(x,q)$ only with an $r$ such that $\mathcal A(s,x,q,r)$. Approving may mean providing an executor with a new authority (C5.1). Guarantee to prove: in a run conforming for Auth, every answer Auth writes satisfies $\mathcal A$ for the request it read and Auth's committed state.
 
 | Concept | Question | Where |
 |---|---|---|
 | Endpoint ownership | what can an executor access? | Foundation |
 | Execution right | who may propose an executor's executions? | Engine |
-| Authentication | who is the external party? | Core: an Auth type |
-| Authorization | may this party use this service? | Core: the deciding type's program |
+| Authority | what may a peer use to judge an executor's requests? | Core, C2.3 |
+| Authentication, authorization | does $\mathcal A$ hold for this request? | Core: an Auth type's relation |
 
-- **Initial trust.** It comes from $M_0$: the executors installed there, their types and their endpoints, together with the conformance of the executors named in a theorem. An executor cannot make itself trusted by issuing data (data are copyable, C1). Trust in a peer comes only from how an endpoint to it was obtained: from a conforming Provider or Auth, or from $M_0$.
-- **Authentication.** It is relative to a boundary. Auth's guarantee is "Auth approves only when its authentication relation holds on the input it read". That the input really came from the claimed party is a hypothesis on the boundary (C6), not a theorem.
-- **Authorization** is a decision of the executor whose private state holds the policy, made in one of its commits. By the Engine (Rel clause 1) that private state is current at every commit, so such a decision never uses a stale policy of its own. A revocation is a commit of the policy holder. If the policy holder and the service are different executors, a revocation reaches the service as a message, after requests it has already accepted. This is the meaning of authorization in a message-passing system, not an Engine defect.
-- **Revoking access.** An endpoint cannot be taken from its holder by anyone else (linearity). Access is withdrawn by the service side refusing requests, or by the holder's own conforming program giving the endpoint up.
-- Auth takes no part in traffic after a connection is made.
+- **Initial trust** comes from $M_0$: its executors, their types, authorities and endpoints, and the conformance hypothesis of the theorem at hand.
+- **External truth.** That a request really came from the external party it claims is a hypothesis on the boundary executor's Worker (C6), not a theorem.
+- **Policy and staleness.** A policy kept in the policy holder's private data cannot become stale through another executor's commit: only the holder's own commits change it. A revocation request that has arrived but not yet been observed is not yet reflected in that policy. This is the Engine's observation semantics, not a defect.
+- **Revoking access.** Nobody can take an endpoint from its holder. Access is withdrawn by the service refusing requests, or by the holder's own program giving the endpoint up.
+- Auth is not a mandatory intermediary. It takes no part in traffic after a connection is made, and no central authority registry exists.
 
-**C5.3 Agent.** An Agent is a type whose program performs a task. Its actions are the eight existing operations: input is Read, reasoning is Compute, results are Write, other executors are obtained from Providers, and services are used over channels. LLM calls, planning, memory and prompts belong to a particular Agent type's state and program, and are nondeterminism or external input in $\mathcal B_{\mathrm{Agent}}$. An Agent has no authority beyond its endpoints. Core proves no task success, termination or output quality. It proves only what conformance gives.
+**C5.3 Agent.** Parameter: the relation between an Agent's inputs, state and outputs, as nondeterminism of $\mathcal B_{\mathrm{Agent}}$. An Agent uses the existing operations: input is Read, reasoning is Compute, results are Write, other executors come from Providers, and services are used over channels. LLMs, planning, memory and prompts are implementation. An Agent has no authority beyond its endpoints and its $x$. No task success, termination or quality is proved.
 
-**C5.4 External effects (Tool).** A Tool is a type whose program causes effects outside the model (files, processes, external APIs). The boundary:
+**C5.4 Tool.** Parameter: the relation between a request, the external execution and its result. The boundary:
 
 - the external effect is performed by the Worker outside the model; it is not a Kernel transition;
 - its result enters the model only through the Tool's commits, as data its program produces;
-- restore does not undo it, and the Engine infers nothing about it from a failure (Engine E7, principles §9);
+- restore does not undo it, and the Engine infers nothing about it from a failure;
 - whether an effect happened, retries and compensation belong to the Tool type's program and state.
 
-No mechanism for the atomicity or recovery of external effects is proposed.
+**C5.5 Users and Session.** A user is outside the model and takes part through an executor already in the system, whose Worker is the external adapter. A Session type is not introduced until the user–Agent interaction model establishes that it is needed.
 
-**C5.5 Users.** A user is outside the model. A user takes part through an executor already in the system (C1, components): its Worker is the external adapter, and its program takes the user's input as external input. Whether this executor needs a type of its own (a Session) is decided only when the user–Agent interaction model is fixed. Until then, no Session type is introduced.
+**Order (approved).** The common model (C2–C4) first, then Provider and Auth, then Agent and Tool.
 
 ## C6. External input and boundaries
 
-External input is nondeterminism of a program: $\mathcal B_\tau$ allows several local executions for one view, and the Worker's choice among them is the input. Its data enter by Compute, so the Core instance's $\ell$ must allow those Compute steps for the boundary types. No further concept is needed.
-
-Every guarantee that depends on the external world (a credential came from its owner; a tool call happened once) is a stated hypothesis on the boundary executor's Worker, never a consequence of the model.
+External input is nondeterminism of a program: $\mathcal B_\tau$ allows several local executions for one view, and the Worker's choice among them is the input. Its data enter by Compute, so the instance's $\ell$ must allow those Compute steps for the boundary types. Every guarantee that depends on the external world (a credential came from its owner; a tool call happened once) is a stated hypothesis on the boundary executor's Worker, never a consequence of the model.
 
 ## C7. Not in Core
 
-With no established requirement: a Root executor, a central registry, a mandatory control channel, a global scheduler, a request queue, Kernel-level or Engine-level authorization, a Worker registry, and a Session type before the interaction model is fixed. They are not reintroduced because an earlier design had them.
+With no established requirement: a Root executor, a central registry or authority registry, a mandatory Auth intermediary, a mandatory control channel, a global scheduler, a request queue, Kernel-level or Engine-level authorization, a Worker registry, concrete credentials, tokens or policy languages, and a Session type before the interaction model is fixed.
 
-## C8. Lean plan (after approval)
+## C8. Lean plan (after the remaining approvals)
 
 | Stage | Work |
 |---|---|
-| C-L1 | Core instance, types, conformance (C2, C3), statements C-1–C-3 |
-| C-L2 | Proofs of C-1–C-3 from the Engine theorems |
-| C-L3 | Provider and Auth as types; their guarantees |
-| C-L4 | A concrete run: a Provider creating and connecting a typed executor; an approval and a denial by Auth; a non-conforming executor outside $A$ that cannot break $A$'s guarantees |
+| C-L1 | Core instance, types, authority, requests, conformance (C2, C3); statements C-1–C-4 |
+| C-L2 | Proofs of C-1–C-4 from the Engine and Kernel theorems, including restore |
+| C-L3 | Provider and Auth with abstract relations; their realization guarantees |
+| C-L4 | A concrete run: a Provider creating and connecting a typed executor with an authority; an approval and a denial by an instance of $\mathcal A$; an endpoint moved between a request and its answer; a non-conforming executor outside $A$ that cannot break $A$'s guarantees |
 | C-L5 | Axiom audit, `leanchecker`, review |
 
-## C9. Decisions needed
+## C9. Review notes on the authority proposal
 
-1. **D1, conformance:** a contract on Workers (recommended) or a check in the commit rule (C3.3).
-2. **Typed data and types (C2.1, C2.2):** approve the Core instance $(C,\ell,\mathcal T,\operatorname{dec})$, and the four program clauses, including type stability by clause 3.
-3. **Conformance and the common guarantees (C3, C4):** approve C-1–C-3 as the results of the common model.
-4. **Particular types:** confirm Provider and Auth as the first types, with Agent and Tool after them (C5).
-5. **Users:** confirm that the Session question waits for the interaction model (C5.5).
+- **A common authority means one thing only if it is fixed.** If $x$ could change in place, it would be a field like any other in $s$, and the common component would add no type-independent statement. Fixed at creation, it is "the authority this executor was created with", set by its creator: a statement about provenance, through Kernel identities.
+- **A request's authority is a bearer value without C2.4.** By C1 any recipient can copy and resend it. The own-authority clause and C-4 give it a meaning: under conformance of the writing ends, it is the writer's. This is also how the endpoint/identity distinction becomes exact. The authority says which authority wrote, given conforming writers. The endpoint says only who can write now.
+- **Conformance is realistic for nondeterministic programs.** Clauses 2–4 and the own-authority clause are structural. An SDK can enforce them whatever an Agent's model chooses, so an LLM-driven Agent can still conform.
+
+## C10. Decisions needed
+
+1. **Authority kept (C2.3):** fix an executor's authority at its creation, like its type.
+2. **Requests (C2.4) and C-4:** adopt the own-authority clause and C-4. Without them, keep Request as an SDK convention with no model guarantee.

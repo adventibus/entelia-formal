@@ -15,6 +15,8 @@ Each layer extends the one below to solve one problem, and adds only what that p
 
 The reasons for the current Kernel and Engine are in [`redesign.md`](redesign.md).
 
+**Engine and Core.** The Engine solves the safe realization of local executions under concurrent and distributed computation: whatever locally legal execution a Worker proposes, it is applied soundly to the changing authoritative state. It does not say which execution is proposed. Core defines which programs executors run, $\mathcal B_\tau$ for an executor of type $\tau$, and the contract by which Workers conform to those programs. Core's guarantees hold for the executors whose Workers conform, and never rely on the others.
+
 ## 2. Relations between the layers
 
 $$\mathsf M_5\preceq\mathsf M_4\preceq\cdots\preceq\mathsf M_0\quad\text{(proved)},$$

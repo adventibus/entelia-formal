@@ -13,7 +13,7 @@ Design and formalization rules: [`DESIGN_PRINCIPLES.md`](DESIGN_PRINCIPLES.md) (
 | [`spec/kernel.md`](spec/kernel.md) | **Kernel** = $\mathsf M_5$ + atomic commit + history: single-executor executions committed atomically, journal, replay, restore, identities derived from history | Specification, rewritten 2026-12-05; Lean in `lean/Entelia/Kernel/`: every theorem proved except the optional K-A3, a concrete run, reviewed (K11) |
 | [`spec/engine.md`](spec/engine.md) | **Engine**: execution rights, activations with a local view, realization of local executions on the actual Kernel state (simulation), durability | Specification, rewritten 2026-12-05; Lean in `lean/Entelia/Engine/`: every theorem proved, a concrete run, reviewed (E11) |
 | [`spec/redesign.md`](spec/redesign.md) | Rationale for the current Kernel and Engine, audited against `DESIGN_PRINCIPLES.md` §0 | Rationale; `kernel.md` and `engine.md` hold |
-| [`spec/core.md`](spec/core.md) | **Core**: typed executors, programs and conformance; Provider, Auth, Agent, Tool as types | Specification draft, started 2026-12-05; awaiting decisions (C9) |
+| [`spec/core.md`](spec/core.md) | **Core**: typed executors, programs and conformance; Provider, Auth, Agent, Tool as types | Specification draft, started 2026-12-05; common model approved, authority and requests awaiting decisions (C10) |
 
 ## Lean 4 Verification (`lean/`)
 
