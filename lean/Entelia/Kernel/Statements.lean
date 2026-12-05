@@ -114,7 +114,9 @@ def K_D2 : Prop :=
     ValidK ℓ M0 k' ∧ LegalHistory ℓ M0 (k.J.take i) ∧ k'.M = replay M0 (k.J.take i)
 
 /-- K-D3 (reference safety): a resolved reference denotes what its allocating step created,
-    in the record of that index and generation of the current journal. -/
+    in the record of that index and generation of the current journal; and along any run
+    from a reachable state, including restores, an index and a generation determine the
+    record, so no reference is reused for another allocation. -/
 def K_D3 : Prop :=
   Valid4 M0 → ∀ k : KState U E C, Reach ℓ M0 k →
     (∀ c g i n, (ids M0 k.J).exec c = some (.alloc g i n) →
@@ -123,7 +125,9 @@ def K_D3 : Prop :=
     (∀ f g i n, (ids M0 k.J).chan f = some (.alloc g i n) →
       ∃ j, k.J[i - 1]? = some j ∧ j.gen = g ∧
         ((∃ a c v σ, j.steps[n - 1]? = some (TStep.spawn a c v f σ)) ∨
-         (∃ a c q σ, j.steps[n - 1]? = some (TStep.dup a c q f σ))))
+         (∃ a c q σ, j.steps[n - 1]? = some (TStep.dup a c q f σ)))) ∧
+    (∀ k' : KState U E C, (kernel ℓ M0).Steps k k' → ∀ (i : Nat) (j j' : Record U E C),
+      k.J[i]? = some j → k'.J[i]? = some j' → j.gen = j'.gen → j = j')
 
 /-! ## P. Restriction -/
 

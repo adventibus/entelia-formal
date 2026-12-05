@@ -81,18 +81,6 @@ def Live (M0 : RawState4 U E C) (k : KState U E C) (cre : Cre U) (a : U) : Prop 
 def Chan (M0 : RawState4 U E C) (k : KState U E C) (r : CRef E) (e : E) : Prop :=
   (ids M0 k.J).chan e = some r
 
-/-- Whether reference `cre` was allocated by record `i`. -/
-def allocatedBy : Cre U → Nat → Bool
-  | .alloc _ i _, i' => i == i'
-  | .gen _, _ => false
-
-/-- K4.2: `H(J, cre)`, the indices of the records of `cre` or that allocated it. -/
-def history (J : List (Record U E C)) (cre : Cre U) : List Nat :=
-  ((List.range J.length).map (· + 1)).filter fun i =>
-    match J[i - 1]? with
-    | some j => decide (j.cre = cre) || allocatedBy cre i
-    | none => false
-
 /-- K5: replay from a state. -/
 def replayFrom : RawState4 U E C → List (Record U E C) → RawState4 U E C
   | M, [] => M

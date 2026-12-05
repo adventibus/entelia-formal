@@ -188,12 +188,6 @@ Other steps change neither map. Nothing is stored in private data.
 
 A reference therefore never retargets to a later resource that reuses a name.
 
-**History of an executor.**
-
-$$H(J,\mathrm{cre})=\bigl(i\ \big|\ \mathrm{cre}_{j_i}=\mathrm{cre}\ \text{or record}\ i\ \text{allocated}\ \mathrm{cre}\bigr).$$
-
-It is defined, not stored, and stays available after the executor is removed.
-
 **Purpose of identity.** Identity serves lifecycle tracking, replay and reference safety. It is not an addressing mechanism. An executor reaches another executor only through endpoints it owns (K-C), never through an identity, so the Kernel has no reason to connect identities to private data.
 
 ## K5. Replay and history legality
@@ -232,7 +226,18 @@ $\operatorname{Valid}_K(M,J,\eta)$ is the conjunction of:
 
 Every theorem holds for every $\mathsf M_5$ instance and every valid $M_0$, unless stated otherwise. None mentions observation, proposals, rights or Workers.
 
-The required results are the forward refinement K-A2 and the T, C, E, S and D results: commit safety, replay, restore and identity safety. K-A3 is a derived property, proved only if it follows from the existing definitions. It is not a prerequisite for completing the Kernel.
+The required results answer three questions: is execution legal, is history correct, is restoration safe.
+
+| Required result | Theorems |
+|---|---|
+| Refinement | K-A2 |
+| Initial validity | K-A1 |
+| Preservation | K-S1 |
+| Inter-commit stability | K-E1 |
+| History correctness | K-D1, K-D2 |
+| Identity safety | K-T1, K-D3 |
+
+The others are lemmas toward these or corollaries of them: K-T2, K-T3, K-T3 provenance, K-T4, K-C, K-S2 and K-P. K-A3 is a derived property, proved only if it follows from the existing definitions. None of these is a prerequisite for completing the Kernel.
 
 | ID | Statement |
 |---|---|
@@ -244,7 +249,7 @@ The required results are the forward refinement K-A2 and the T, C, E, S and D re
 | K-T1 (identity) | Every executor live at both $M$ and $M'$ keeps its $\operatorname{Id}$. Every channel live at both $M$ and $M'$ whose name no step of $\varepsilon$ allocates keeps its $\operatorname{CId}$: within one execution a channel may be closed and its name allocated again, and the name then denotes the new channel. Each executor or channel created by $\varepsilon$ gets the reference of its last allocating step. An executor name is not reused within an execution: only $a$ is removed, and it takes no step after $\mathsf{rede}$. |
 | K-T2 (isolation) | For every $c\in A\setminus\{a\}$: $c\in A'$ and $\Gamma'(c)=\Gamma(c)$. |
 | K-T3 (creation) | $A'\setminus A$ is exactly the executors spawned by steps of $\varepsilon$. Hence every live executor is a genesis executor or was spawned by some record (provenance). |
-| K-T4 (removal) | $A\setminus A'\subseteq\{a\}$. If $a$ is removed, it owned no endpoint at its $\mathsf{rede}$ step. A channel is removed only when $a$ owned both its ends and both payloads were empty. |
+| K-T4 (removal) | $A\setminus A'\subseteq\{a\}$, and a channel live at $M$ and not at $M'$ had both ends owned by $a$ at $M$. That $a$ owned no endpoint at its $\mathsf{rede}$ step, and that both payloads were empty when the channel was removed, are the premises of those steps (K2), not part of this theorem. |
 | K-C (capability) | Every step uses only endpoints that its actor owns at that step. For $c\ne a$, every endpoint in $O'_c\setminus O_c$ is one of: $c$'s end of a channel that $\varepsilon$ created with $c$ (Spawn of $c$, or Duplicate along a channel joining $a$ and $c$); or an endpoint that $\varepsilon$ transferred along a channel joining $a$ and $c$. |
 | **K-E1 (view monotonicity)** | For every $c\in A\setminus\{a\}$: $\Gamma'(c)=\Gamma(c)$; $O_c\subseteq O'_c$; for every $p\in O_c$, $\operatorname{CId}'(p.\mathrm{chan})=\operatorname{CId}(p.\mathrm{chan})$ and $h'(\bar p)=h(\bar p)+w_p$ for some $w_p$. If $c$ owns both ends of a channel at $M$, both payloads are unchanged. |
 | **S. Invariant** | |
@@ -253,7 +258,7 @@ The required results are the forward refinement K-A2 and the T, C, E, S and D re
 | **D. History and recovery** | |
 | K-D1 (replay) | $\operatorname{Reach}(M,J,\eta)\Rightarrow\operatorname{LegalHistory}(J)\land\operatorname{Replay}(M_0,J)=M$. |
 | K-D2 (prefix recovery) | A restore yields $\operatorname{Valid}_K$, a legal prefix, and exactly the state committed at that boundary. |
-| K-D3 (reference safety) | Along any run from $k_0$, including restores and name reuse, distinct allocations never share a reference, and a resolved reference denotes the resource its allocation created. |
+| K-D3 (reference safety) | In every reachable state, a resolved reference $\mathrm{at}(g,i,n)$ denotes what step $n$ of record $i$ created, and record $i$ has generation $g$. Along any run from a reachable state, including restores and name reuse, a record index and a generation determine the record: if $k\to_K^{*}k'$ and both journals have a record at index $i$ of the same generation, it is the same record. Hence a reference resolved in two states of a run denotes the same allocation, and distinct allocations never share a reference. |
 | **P. Restriction** | |
 | K-P | If a higher layer restricts commits to a subrelation ${\to'}\subseteq{\to_K^{\mathrm{commit}}}$, every state it reaches is $\operatorname{Reach}$-able, so K-S, K-D and every per-execution statement hold for it. Existence results (K-A1, K-A3) do not carry over: the restriction may forbid the execution. |
 

@@ -128,7 +128,7 @@ A local execution names neither residuals of unobserved data, nor the child or t
 | $\mathsf{close}(e)$ | $\mathsf{redc}(\theta e)$ |
 | $\mathsf{term}$ | $\mathsf{rede}(a)$ |
 
-- **Read residual.** A read consumes exactly the value $v$ the Worker consumed locally. Its residual is the local residual $u$ plus some $x$ with actual payload $(u+x)+v$. This is all the state determines. If $C$ is cancellative, $x$ is unique and equals what arrived unobserved. In a non-cancellative $C$, what arrived is not a function of the state: with $\max$, a payload $1$ is the same state whether or not a second $1$ arrived. So no claim about preserving particular arrivals is made.
+- **Read residual.** A read consumes exactly the value $v$ the Worker consumed locally. Its residual is the local residual $u$ plus some $x$ with actual payload $(u+x)+v$. If $C$ is cancellative, $x$ is unique and equals what arrived unobserved. In a non-cancellative $C$ it is not determined by $M$: with $\max$, a payload $1$ is the same $M$ whether or not a second $1$ arrived. It is determined by the journal, which records every write since the view was taken (defect 3 below).
 - **Free choices.** The child $c$ of a Spawn, and the peer $c$ of a Duplicate or Transfer, are fixed by the legality of $t$: a fresh label, or the current owner of $\overline{\theta q}$.
 
 **Realize.** $\operatorname{Realize}(k,a,\Lambda,\hat w,\theta,w)$ holds when:
@@ -162,6 +162,14 @@ A local execution names neither residuals of unobserved data, nor the child or t
 Then $\operatorname{Realize}(k,a,\Lambda,\hat w,\theta,w)$ for some $\theta$ and $w$.
 
 **Defect: E-T as stated is false.** One permutation $\theta$ serves the whole local execution. A channel can leave the view without leaving the actual state: after $\mathsf{xfer}(p,q)$ with $\bar p\notin O^\Lambda$, the local name $p.\mathrm{chan}$ is unknown locally, so a later $\mathsf{spawn}(v,p.\mathrm{chan},\sigma)$ or $\mathsf{dup}(q',p.\mathrm{chan},\sigma)$ is locally legal. The actual channel $\theta(p.\mathrm{chan})$ is still live, so the concrete step is not fresh. This holds whether $p.\mathrm{chan}$ was in $O^\Lambda$, so fixed by $\theta$, or allocated earlier in $\hat w$. The side conditions do not exclude it, and the $\mathsf{spawn}$ and $\mathsf{dup}$ (names) row of the table is wrong for it. The fix belongs to the Engine and is to be decided after the Kernel proofs. The Kernel is not changed for it.
+
+**Defects to fix in the Engine phase, after the Kernel proofs.** Each is a gap between a stated guarantee and the definitions or statements. None needs a Kernel change, and each new definition is reported first (`CLAUDE.md` rule 2).
+
+1. **Allocation correspondence.** The single permutation above. The correspondence should follow each allocation of the local execution, not each name.
+2. **Side conditions too strong.** `SideOK` checks the peer of $q$ at the start of the commit. Only a *hidden* endpoint is an obstacle, meaning $o_k(\bar q)=a$ with $\bar q\notin O^\Lambda$. With $\bar q\in O^\Lambda$, the local premise $\bar q\notin O^\Lambda$ at the step means an earlier local step moved it, and the concrete execution moves it too. Example: $\mathsf{xfer}(e^-,q);\mathsf{dup}(e^+,f)$ with $e^\pm\in O^\Lambda$ is realizable but not covered.
+3. **Arrivals.** `Rel` and `Realize` keep every local residual inside the actual one, but they do not tie the extra part to what other executors actually wrote. The journal records those writes, so the arrivals since the view was taken are determined by $k$ without new state. The intended result is: locally $(d,i)\to(d',r,z)$; actually $(d,i+y)\to(d',r+y,z)$, with $y$ the recorded arrivals.
+4. **Run-level right safety.** E-2 and E-3 are per transition. The guarantees are about runs: a right that has ended is never used again, and a commit of a right at number $n$ applies at most once along a run. They follow from the current definitions: $\mathrm{Issued}$ only grows, numbers increase, and an issued identity is not reissued. They should be stated and proved as such. E-5 is then a corollary.
+5. **View scope.** `observe` takes `inc` and `κ` from the whole state. No local step, nor `Rel` or `Realize`, uses them outside $O^\Lambda$. The definition should say that only owned endpoints are observed, so the view is local by construction.
 
 The side conditions are exactly the last two rows of the table. A peer that is a new channel of $\hat w$ is the child or an earlier peer, never $a$, so it needs no condition. The Kernel gets no reservation, lock or mode to remove these two cases: that would restrict the Kernel to solve an Engine problem.
 
@@ -204,7 +212,7 @@ The Engine state $e$ is the Store's content, and every transition of E6 is one a
 - a Worker that fails keeps its right until it is released or revoked;
 - restart continues from $e$.
 
-A concrete Store must make each transition atomic and durable. How it does so is not specified.
+A concrete Store must make each transition atomic and durable. How it does so is not specified. This is a contract on the Store: the model proves nothing about physical storage or failure recovery beyond it.
 
 ## E8. Guarantees
 
