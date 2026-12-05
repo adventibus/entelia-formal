@@ -310,11 +310,9 @@ $$\operatorname{Executable}_{\mathrm{DEM}}(e)=\{a\in\operatorname{Executable}_{\
 
 None of this changes. A non-empty commit never affects $\operatorname{Executable}$ (E12.3), so every DEM commit that is applicable today stays applicable, and none of them can remove an executor from $\operatorname{Executable}$, whatever view it was computed on.
 
-**The empty commit is accepted like any other.** A Worker that finds nothing to do on its view commits $()$ under its right. The record is $(a,(),j)$, where $j$ is the right's observation position: the declaration is about the context the Worker observed, which is the context at $j$ together with $a$'s own commits under this right. The DEM checks nothing about the actual context.
+**The empty commit is accepted like any other.** A Worker that finds nothing to do on its view commits $()$ under its right. The record is $(a,(),\rho(\Lambda))$: the view $\Lambda$ the right holds, which is what the Worker processed, with its endpoints renamed by the right's renaming $\rho$ to the journal's names. The DEM checks nothing about the actual context.
 
-Changes by others since $j$ are exactly the records of other executors after $j$, and they make $a$ executable again by the EM's definition (E12.3). No information is lost, and no condition the Worker cannot check is placed on its commit.
-
-Own commits after $j$ belong to the same right: rights are exclusive (D-2), and a restore ends every right (D-5). So the declaration covers what the Worker knew, and nothing else.
+Whatever differs between the actual context and $\rho(\Lambda)$, arrivals or endpoints from others since observation, residuals left by the monoid (E12.3), or endpoints given to $a$ by its own commits under option 3 below, makes $a$ executable again by the EM's definition. No information is lost, and no condition the Worker cannot check is placed on its commit. The DEM already holds $\Lambda$ and $\rho$ in the right, so the record needs no new state.
 
 **Starting and continuing are separate.** $\operatorname{Executable}$ governs starting; the right governs continuing.
 
@@ -322,7 +320,7 @@ Own commits after $j$ belong to the same right: rights are exclusive (D-2), and 
 |---|---|
 | acquire (the DEM delegates a new execution) | as today, and $a\in\operatorname{Executable}_{\mathrm{DEM}}(e)$ |
 | non-empty commit | as today: the right, $\operatorname{LExec}$, $\operatorname{SideOK}$ (D-T) |
-| empty commit | as today: the right; the record carries the right's observation position $j$ |
+| empty commit | as today: the right; the record carries the right's view $\rho(\Lambda)$ |
 | release, revoke, restore | as today |
 
 A commit under a held right is never checked against $\operatorname{Executable}$. An execution started while $a$ was executable is committed even if others' commits have since made $a$ not executable (E12.3). The DEM's projection to EM commits is unchanged.
@@ -333,7 +331,7 @@ Rule 2 for the acquire premise:
 - **Why not derived:** acquire today requires only a live executor without a right.
 - **What it excludes:** only acquiring an executor that declared $()$ on its unchanged current context. No existing DEM run is excluded: without empty records every live executor is executable.
 
-**Boundaries correspond.** Only an empty commit removes $a$ from $\operatorname{Executable}$. It projects (D-1) to the EM's $(a,(),j)$.
+**Boundaries correspond.** Only an empty commit removes $a$ from $\operatorname{Executable}$. It projects (D-1) to the EM's $(a,(),\bar V)$ with $\bar V=\rho(\Lambda)$.
 - Release and revoke change no EM state. An activation that ends without $()$ leaves $a$ executable, which is the safe direction.
 - An activation with several commits projects to the same EM records, one by one.
 
@@ -344,12 +342,12 @@ Rule 2 for the acquire premise:
 | a failure does not change the committed state | a lost Worker's right is revoked; acquire, release and revoke project to no EM change (D-1) |
 | an illegal execution is not applied | commit requires the realization of a locally legal execution (D-T) |
 | atomic application | a DEM commit projects to one EM commit (D-1) |
-| no silent removal from $\operatorname{Executable}$ | release and revoke are not boundaries; an empty commit declares on its view, and others' records after $j$ count (D-W) |
+| no silent removal from $\operatorname{Executable}$ | release and revoke are not boundaries; an empty commit declares on its view, and any difference from the actual context counts (D-W) |
 | resumption from the committed state | the journal is the authority; a new activation observes it, and rights are DEM metadata |
 | at most once (basis $(\eta,\lvert J\rvert)$) | a commit under right $x$ with number $n$ is applied at most once (D-3); the realized commit is an EM commit at the current basis |
 
 **Proposed results.**
-- **D-W (no lost wakeup).** In every reachable DEM state, if $a$ is live and not in $\operatorname{Executable}_{\mathrm{EM}}(k_e)$, then $a$'s actual context agrees with the view on which its last empty commit was declared. No record of another executor after $j$ changed $V_a$, and by D-4 the actual context is the view together with exactly those changes.
+- **D-W (no lost wakeup).** In every reachable DEM state, if $a$ is live and not in $\operatorname{Executable}_{\mathrm{EM}}(k_e)$, then $a$'s actual context equals the view, renamed to the journal's names, on which its last empty commit was declared. This is immediate from E12.3; what is to be proved is that $\rho(\Lambda)$ is a context of $a$ in the journal's names, so that the comparison is meaningful (from D-4 and the injectivity of $\rho$ on the view).
 - **D-E (a later observation).** Assume two contracts:
   - **Activation fairness:** an executor in $\operatorname{Executable}_{\mathrm{DEM}}$ from some point on is eventually activated.
   - **No right is held forever:** every right is eventually released or revoked. This does not require a program to terminate: a revoke needs no cooperation from the Worker.
@@ -404,7 +402,7 @@ $$\operatorname{LExec}_n(\Lambda,\hat w,\Lambda')\iff\operatorname{LExec}(\Lambd
 
 Why it suffices: at $n=0$ the view is the observation at $j$, so $O^\Lambda=O_a(k_j)$. If every channel of $a$ has both ends at $a$, no other executor holds an end of a channel to $a$. Then no step of another executor after $j$ changes $d_a$, $O_a$ or $h(\bar p)$ for $p\in O_a$: a transfer or duplication towards $a$ needs such an end, and a write to $h(\bar p)$ needs $\bar p$. A restore ends the right. So at the commit the actual context of $a$ equals the view, every step is realized exactly, and $O^{\Lambda'}=\varnothing$ gives $O_a=\varnothing$. Channels with both ends at $a$ are allowed, so $(\mathsf{read},\mathsf{read},\mathsf{close},\mathsf{term})$ is allowed. There is no half-closed channel (Rule 4.14 removes both ends), so the condition needs no other case.
 
-*What it excludes.* A $\mathsf{term}$ at $n>0$, or from a view with a channel to another executor, is rejected even when the present DEM accepts it. This is forced, not a choice of this condition: two DEM states can give $a$ the same right and view and differ only in whether another executor transferred an endpoint to $a$ after $j$; $\operatorname{SideOK}$ accepts the $\mathsf{term}$ in one and rejects it in the other. So no condition checkable by the Worker accepts every $\mathsf{term}$ the present DEM accepts. Nothing becomes unreachable: an execution that gives away $a$'s outside endpoints is committed, the right is released, and a fresh right (Executable, since $a$'s last record is not empty) commits the $\mathsf{term}$ at $n=0$ if the new view is closed. If others keep giving $a$ endpoints, $a$ does not terminate, which is $\mathsf M_5$'s own rule.
+*What it excludes.* A $\mathsf{term}$ at $n>0$, or from a view with a channel to another executor, is rejected even when the present DEM accepts it. This is forced, not a choice of this condition: two DEM states can give $a$ the same right and view and differ only in whether another executor transferred an endpoint to $a$ after $j$; $\operatorname{SideOK}$ accepts the $\mathsf{term}$ in one and rejects it in the other. So no condition checkable by the Worker accepts every $\mathsf{term}$ the present DEM accepts. Reachable resource states are preserved, existing atomic traces are not: a single commit that gives away $a$'s last outside endpoints and terminates is no longer one commit. Nothing becomes unreachable: an execution that gives away $a$'s outside endpoints is committed, the right is released, and a fresh right (Executable, since $a$'s last record is not empty) commits the $\mathsf{term}$ at $n=0$ if the new view is closed. If others keep giving $a$ endpoints, $a$ does not terminate, which is $\mathsf M_5$'s own rule.
 
 Rule 2 for the $\mathsf{term}$ condition:
 - **Why necessary.** Under the core principle, legality must be decided from the right and the view; $\mathsf{term}$ is the one step whose $\mathsf M_5$ legality depends on endpoints the view may lack.
@@ -412,8 +410,8 @@ Rule 2 for the $\mathsf{term}$ condition:
 - **Why not derived.** $\operatorname{LExec}$ checks $O^{\Lambda'}=\varnothing$, which is not $O_a=\varnothing$ once others may have acted.
 - **What it excludes.** The commits described above, and nothing without $\mathsf{term}$.
 
-*Consequence for E12.* With option 3, $a$'s own commit can give $a$ an endpoint its view lacks (the second column above). If the Worker then commits an empty execution under the same right, it declares done on a view without that endpoint, and no record of another executor follows. $\operatorname{Executable}$ would exclude $a$ although it holds an endpoint the Worker never saw. The fix is to count every record after $d$ that changes $V_a$, $a$'s own included, in the definition of $\operatorname{Executable}_{\mathrm{EM}}$. In the EM's own runs $d=\lvert J\rvert$, so nothing changes there. In the DEM an empty commit after own commits of the same right leaves $a$ executable; a fresh right with $n=0$ then settles it. This is a change to E12, recorded here because it comes from the DEM (rule 3); it is a candidate, not applied.
+*Consequence for E12.* With option 3, $a$'s own commit can give $a$ an endpoint its view lacks (the second column above). A position-based $\operatorname{Executable}$ would then miss it, and a review found a second counterexample independent of option 3 (residuals in a non-cancellative monoid). E12.3 now records the processed context in the empty record, which handles both: the endpoint is in the actual context and not in $\rho(\Lambda)$, so $a$ stays executable, and a fresh right observes it.
 
 *Rule 4.* Inside $\mathsf M_5$ alone, the restriction $a\ne b$ causes no problem: the view is exact, and the premise is checkable from it. The deficiency appears against the core principle: it makes the meaning of $\mathsf{dup}$ and $\mathsf{xfer}$ depend on whether $\bar q$ is $a$'s, which a stale view cannot show. That is the case for the change, for the user to accept or not.
 
-**Decisions needed.** (7) The empty commit is accepted under a valid right, with no condition on the actual context, and its record carries the right's observation position. (8) Acquire requires $a\in\operatorname{Executable}_{\mathrm{DEM}}(e)$. Commits are never checked against $\operatorname{Executable}$. (9) The core principle: with its exact limit (1), receiver-participating transfer (2), or self-transfer and self-duplication with the local $\mathsf{term}$ condition (3), with the E12 consequence.
+**Decisions needed.** (7) The empty commit is accepted under a valid right, with no condition on the actual context, and its record carries the right's view $\rho(\Lambda)$. (8) Acquire requires $a\in\operatorname{Executable}_{\mathrm{DEM}}(e)$. Commits are never checked against $\operatorname{Executable}$. (9) The core principle: with its exact limit (1), receiver-participating transfer (2), or self-transfer and self-duplication with the local $\mathsf{term}$ condition (3), with the E12 consequence.
