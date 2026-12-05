@@ -376,11 +376,13 @@ The lifecycle is select, observe, compute, commit.
 
 These definitions are unchanged from the previous proposal.
 
+**Offered and recorded.** An opportunity is *offered* when $a$ is handed to a Worker that observes its committed state. That is a physical event of the execution contract, not a machine transition, and it leaves no trace when the Worker fails. An execution is *recorded* when it is committed: a record in the journal, the only trace in the logical machine. The fairness contract (E12.5) is about offered opportunities; $\operatorname{Pending}$ and $\operatorname{Settled}$ read only recorded executions. No machine state is added for offers.
+
 **Three notions, kept apart.**
 
 | Notion | Meaning | Read from |
 |---|---|---|
-| opportunity | $a$ executes on the current state: a record $(a,w)$, possibly with $w=()$ | the journal |
+| recorded execution | $a$ executed on the current state, successfully: a record $(a,w)$, possibly with $w=()$ | the journal |
 | change | $V_a$ now differs from $V_a$ at the state on which $a$ last settled | the state and the journal |
 | settled: the execution for the current state is complete | $a$'s last record since its allocation is empty, and $V_a$ is unchanged since that record | the state and the journal |
 
@@ -402,6 +404,8 @@ These definitions are unchanged from the previous proposal.
 **One record kind.** $(a,())$ is the $n=0$ case of a legal sequence of one actor's steps, told apart by $w=()$, not by a kind (rule 6). The alternatives are worse:
 - **No record:** completion would leave no trace, so $\operatorname{Pending}$ would not be derivable from the journal, and recovery would need other persisted state.
 - **A separate "decline" kind:** a new kind for what the empty sequence already expresses.
+
+**What an empty execution claims, and what it does not.** The EM accepts $(a,())$ from any Worker. It cannot judge whether $a$'s program really had nothing to do: a wrong Worker may submit $()$ where the program would have acted. Structural safety holds regardless (E-SP: an empty commit changes only $J$). What is lost is only the program's progress, and the executor stays permitted ($\operatorname{Ready}=\operatorname{Live}$) and becomes pending again at the next change of $V_a$. That a submitted $()$ is what the program would do is a conformance obligation of the Worker to the executor's program, stated in the SEM, like every other claim about program correctness.
 
 ### E12.4 Robustness against the Worker
 
@@ -456,7 +460,7 @@ The position alone is not enough: after $\lvert J\rvert=5\xrightarrow{\text{comm
 - **E-B (at most once).** Under the basis condition, along any run a proposal with basis $(g,i)$ is applied at most once, and at most one commit at all is applied at a given basis, including across restores. After a failure, its resubmission is rejected once anything has been committed or restored. The proof is the strict increase of the basis.
 
 **Conditional progress.** These are not theorems about arbitrary Workers. They are statements under explicit contracts, and no contract asks that a computation terminate or be correct.
-- **Opportunity fairness (contract):** an executor that is pending and live from some point on is eventually handed to a Worker.
+- **Opportunity fairness (contract):** an executor that is pending and live from some point on is eventually offered an opportunity: handed to a Worker that observes its committed state. An offer whose Worker fails counts as offered, records nothing, and leaves $a$ pending, so the contract offers it again.
 - **E-F (progress).** Assume opportunity fairness, and that the Worker's computations for $a$ eventually end without failure, with a legal proposal on the current state. Then a persistently pending $a$ eventually has a commit. If its program never settles, it keeps being pending and keeps receiving opportunities: that is its semantics, not a failure of the machine.
 
 **Decisions needed.**
