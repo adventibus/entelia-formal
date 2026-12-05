@@ -4,8 +4,9 @@
   Along a realization, an endpoint the executor owned at `k` is still its own, or was in
   the view; an owned local endpoint that maps to such an endpoint maps to one in the view;
   a channel of the executor at `k` that is gone was in the view. Then a `dup` or `xfer`
-  over a connection whose peer is a hidden endpoint of the executor is not legal (a
-  connection joins two different executors), and neither is `rede` with a hidden endpoint.
+  with a hidden endpoint is not legal. Since the Foundation allows self-targets, a `dup` or
+  `xfer` whose peer is a hidden endpoint of the executor is legal, so only the `term` clause
+  of the side conditions is forced.
 -/
 
 import Entelia.Distributed.Proofs.Sim
@@ -71,30 +72,11 @@ theorem XInv.rn_fix {Λi : LView E C} {M : RawState4 U E C} {ρ : E → E} {N : 
     (h : XInv k a Λ Λi M ρ N) {q : Ref E} (hq : ¬ N q.chan) : rn ρ q = q :=
   ref_eq (h.fix _ hq) rfl
 
-/-- The side condition of a `dup` or `xfer` over `q`, from the peer's actual owner. -/
-theorem XInv.side {Λi : LView E C} {g : SharedState U E C} {m : FinMap U C} {ρ : E → E}
-    {N : E → Prop} [DecidablePred N] (h : XInv k a Λ Λi (g, m) ρ N) {q : Ref E} {b : U}
-    (hq : (rn ρ q).chan ∈ g.L) (hb : g.o (Endpoint.dual ⟨rn ρ q, hq⟩) = b) (hab : a ≠ b) :
-    N q.chan ∨ Λ.owned q.dual ∨ ownerOf k.M q.dual ≠ some a := by
-  by_cases hN : N q.chan
-  · exact Or.inl hN
-  · right
-    by_cases ho : ownerOf k.M q.dual = some a
-    · left
-      rcases h.keep q.dual ho with hi | hi
-      · exfalso
-        have h1 : ownerOf (g, m) (rn ρ q).dual = some b := by
-          rw [← hb]; exact ownerOf_of_mem (x := (rn ρ q).dual) hq
-        rw [h.rn_fix hN, hi] at h1
-        exact hab (Option.some.inj h1)
-      · exact hi
-    · exact Or.inr ho
-
 theorem side_exact :
     ∀ (lw : List (LStep E C)) (t : List (TStep U E C)) (Λi : LView E C) (M : RawState4 U E C)
       (ρ ρf : E → E) (α : Ref E → C) (N : E → Prop) [DecidablePred N] (r : Option (LView E C)),
       XInv k a Λ Λi M ρ N → LExecPath ℓ Λi lw r → RPath a ρ α lw t ρf → ExecPath ℓ a M t →
-      SidePath k a Λ N lw
+      TermSide k a Λ lw
   | [], _, _, _, _, _, _, _, _, _, _, _, _, _ => trivial
   | _ :: _, [], _, _, _, _, _, _, _, _, _, _, hr, _ => by cases ‹LStep E C› <;> simp [RPath] at hr
   | s :: lw, t :: w, Λi, ⟨g, m⟩, ρ, ρf, α, N, _, r, h, hl, hr, ⟨hlt, hat, hw⟩ => by
@@ -130,18 +112,14 @@ theorem side_exact :
       obtain ⟨c, f', rfl, hr⟩ := hr
       simp only [lapply] at hrest
       obtain ⟨_, _, hne⟩ := hll
-      obtain ⟨hq, ⟨_, hb, hab⟩, hf'⟩ := hlt
-      exact ⟨h.side hq hb hab, side_exact lw w _ _ _ ρf _ _ r (h.alloc hne hf') hrest hr hw⟩
+      obtain ⟨_, _, _, hf'⟩ := hlt
+      exact side_exact lw w _ _ _ ρf _ _ r (h.alloc hne hf') hrest hr hw
     | xfer p q =>
       obtain ⟨c, rfl, hr⟩ := hr
       simp only [lapply] at hrest
       obtain ⟨hp, _, _⟩ := hll
-      obtain ⟨hpL, hq, ⟨_, hb, hab⟩⟩ := hlt
-      have hoa : g.o ⟨rn ρ p, hpL⟩ = a := by
-        have := hat; simp only [actor] at this
-        rw [ownerOf_of_mem hpL] at this; exact Option.some.inj this
-      rw [hoa] at hab
-      refine ⟨h.side hq hb hab, side_exact lw w _ _ ρ ρf α N r ?_ hrest hr hw⟩
+      obtain ⟨hpL, _, _, _⟩ := hlt
+      refine side_exact lw w _ _ ρ ρf α N r ?_ hrest hr hw
       simp only [apply, hpL, ↓reduceDIte]
       refine ⟨h.fix, fun x hx => ?_, fun r0 ⟨hr0, _⟩ hk => h.loc r0 hr0 hk, fun x hx hL => h.gone x hx hL⟩
       rcases h.keep x hx with ho | ho

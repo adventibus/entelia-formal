@@ -66,9 +66,10 @@ def LegalStep (ℓ : C → C → Prop) (M : RawState4 U E C) : TStep U E C → P
   | .read p u v => ∃ hp : p.chan ∈ M.1.L, M.1.h ⟨p, hp⟩ = u + v ∧
       ∃ d, M.2.lookup (M.1.o (Endpoint.dual (⟨p, hp⟩ : Endpoint M.1.L))) = some d
   | .spawn a b v e _ => ∃ d, M.2.lookup a = some (d + v) ∧ b ∉ M.2.dom ∧ e ∉ M.1.L
-  | .dup a b q f _ => ∃ hq : q.chan ∈ M.1.L, Connected M.1 a ⟨q, hq⟩ b ∧ f ∉ M.1.L
+  | .dup a b q f _ => ∃ hq : q.chan ∈ M.1.L,
+      M.1.o ⟨q, hq⟩ = a ∧ M.1.o (Endpoint.dual (⟨q, hq⟩ : Endpoint M.1.L)) = b ∧ f ∉ M.1.L
   | .xfer p q b => ∃ (hp : p.chan ∈ M.1.L) (hq : q.chan ∈ M.1.L),
-      Connected M.1 (M.1.o ⟨p, hp⟩) ⟨q, hq⟩ b
+      M.1.o ⟨q, hq⟩ = M.1.o ⟨p, hp⟩ ∧ M.1.o (Endpoint.dual (⟨q, hq⟩ : Endpoint M.1.L)) = b
   | .redc e => ∃ he : e ∈ M.1.L,
       M.1.o ⟨⟨e, .pos⟩, he⟩ = M.1.o ⟨⟨e, .neg⟩, he⟩ ∧
       M.1.h ⟨⟨e, .pos⟩, he⟩ = 0 ∧ M.1.h ⟨⟨e, .neg⟩, he⟩ = 0
@@ -109,12 +110,12 @@ theorem legalStep_rawStep5 {ℓ : C → C → Prop} {M : RawState4 U E C} {t : T
     obtain ⟨d, hd, hb, he⟩ := h
     exact RawStep5.spawn σ hd hb he
   | dup a b q f σ =>
-    obtain ⟨hq, hc, hf⟩ := h
-    exact RawStep5.duplicate σ hc hf
+    obtain ⟨hq, hoq, hoqd, hf⟩ := h
+    exact RawStep5.duplicate (q := ⟨q, hq⟩) σ hoq hoqd hf
   | xfer p q b =>
-    obtain ⟨hp, hq, hc⟩ := h
+    obtain ⟨hp, hq, hoq, hoqd⟩ := h
     simp only [apply, hp, ↓reduceDIte]
-    exact RawStep5.transfer (p := ⟨p, hp⟩) (q := ⟨q, hq⟩) rfl hc
+    exact RawStep5.transfer (p := ⟨p, hp⟩) (q := ⟨q, hq⟩) rfl hoq hoqd
   | redc e =>
     obtain ⟨he, ho, h₁, h₂⟩ := h
     exact RawStep5.chanReduce he ho h₁ h₂

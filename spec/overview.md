@@ -72,9 +72,9 @@ Statements and sections are labelled by model: E-… and E0–E11 for the EM, D-
 | 1 | Design principles | Done |
 | 2 | Mathematical Foundations, specification and Lean | Done |
 | 3 | EM specification, Lean, concrete run, review | Done ([`execution.md`](execution.md) E11); E-A3 optional, not proved |
-| 3a | EM: Worker semantics (Executable, outcomes, robustness, conditional progress) | Proposed ([`execution.md`](execution.md) E12), awaiting decisions |
+| 3a | EM: Worker semantics (Executable, outcomes, robustness, conditional progress) | Approved 2026-12-06 ([`execution.md`](execution.md) E12); Lean pending |
 | 4 | DEM specification, Lean, concrete run, review | Done ([`distributed.md`](distributed.md) D11) |
-| 4a | DEM: preserving Executable | Proposed ([`distributed.md`](distributed.md) D12), after 3a |
+| 4a | DEM: preserving Executable; option 3 for `SideOK` | Approved 2026-12-06 ([`distributed.md`](distributed.md) D12); Foundation part done, DEM Lean pending |
 | 5 | SEM specification | Draft; common model approved, authority and requests awaiting decisions (S10) |
 | 6 | SEM Lean, concrete run, review | After the specification is approved |
 

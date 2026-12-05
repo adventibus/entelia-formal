@@ -72,9 +72,9 @@ theorem concrete_full_lifecycle_to_empty :
   -- Step 5: Self-transfer (`p = q = 0⁺`) from `0` to `1`
   let e0Pos_s4 : Endpoint s4.val.1.L := ⟨⟨0, .pos⟩, he0_s2⟩
   have hOwn0Pos_s4 : s4.val.1.o e0Pos_s4 = 0 := rfl
-  have hConn_s4 : Connected s4.val.1 0 e0Pos_s4 1 := ⟨rfl, rfl, by decide⟩
+  have hDual_s4 : s4.val.1.o (Endpoint.dual e0Pos_s4) = 1 := rfl
   have r5 : RawStep5 incRel s4.val (s4.val.1.reassign e0Pos_s4 1, s4.val.2) :=
-    .transfer hOwn0Pos_s4 hConn_s4
+    .transfer hOwn0Pos_s4 hOwn0Pos_s4 hDual_s4
   let s5 : State5 Nat Nat Nat := ⟨_, step5_preserves_valid s4.property r5⟩
 
   -- Step 6: Executor reduction of `0` (`O_0 = ∅`)

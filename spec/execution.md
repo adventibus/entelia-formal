@@ -22,14 +22,14 @@ The EM is the synchronous reference machine: logically one Worker, and an execut
 
 $$\mathsf{EM}=\mathsf M_5+\mathsf{AtomicExecution}+\mathsf{History}+\mathsf{WorkerSemantics}.$$
 
-The first three are defined and proved (E1–E11). The journal is supporting structure: it records the executions that occur, and it is the basis of replay, restore, allocation identity, and the DEM's exact arrivals. $\mathsf{WorkerSemantics}$ (execution opportunities, the outcomes of a Worker's computation, robustness, conditional progress) is proposed in E12 and awaits decisions. It changes no operation and no existing execution.
+The first three are defined and proved (E1–E11). The journal is supporting structure: it records the executions that occur, and it is the basis of replay, restore, allocation identity, and the DEM's exact arrivals. $\mathsf{WorkerSemantics}$ (execution opportunities, the outcomes of a Worker's computation, robustness, conditional progress) is specified in E12, approved on 2026-12-06 and not yet formalized. It changes no operation and no existing execution.
 
 | Question | State |
 |---|---|
 | What is one execution? | defined (E2) |
 | How is it applied? | defined: atomic commit (E3) |
 | How are executions recorded and restored? | defined (E3–E6) |
-| How does a Worker realize executions, robustly, and which executors must be given an opportunity? | proposed (E12), awaiting decisions |
+| How does a Worker realize executions, robustly, and which executors must be given an opportunity? | approved (E12), Lean pending |
 
 **Inherited unchanged.** One $\mathsf M_5$ instance $(U,E,C,\ell)$: occurrence labels, channel names, a commutative monoid of payloads, and one computation relation. Also inherited: its states, its rules and their legality, and its proved properties. The resource state space is the same:
 
@@ -85,8 +85,8 @@ Access is Foundation Definition 4.7: $I_a=\{a\}\sqcup\overline{O_a}$ and $W_a=\{
 | $\mathsf{write}(p,d,v)$ | 4.9 | $\Gamma(o(p))=d+v$ | $o(p)$ |
 | $\mathsf{read}(q,u,v)$ | 4.10 | $h(q)=u+v$ | $o(\bar q)$, the reader |
 | $\mathsf{spawn}(a,c,v,e,\sigma)$ | 5.4 | $\Gamma(a)=d+v$, $c\notin A$, $e\notin L$ | $a$ |
-| $\mathsf{dup}(a,c,q,f,\sigma)$ | 5.5 | $a\sim_q c$, $f\notin L$ | $a$ |
-| $\mathsf{xfer}(p,q,c)$ | 5.6 | $o(p)\sim_q c$ | $o(p)$ |
+| $\mathsf{dup}(a,c,q,f,\sigma)$ | 5.5 | $o(q)=a$, $o(\bar q)=c$ (possibly $c=a$), $f\notin L$ | $a$ |
+| $\mathsf{xfer}(p,q,c)$ | 5.6 | $o(q)=o(p)$, $o(\bar q)=c$ (possibly $c=o(p)$) | $o(p)$ |
 | $\mathsf{redc}(e)$ | 4.14 | $o(e^+)=o(e^-)$, both payloads $0$ | $o(e^+)$ |
 | $\mathsf{rede}(a)$ | 4.15 | $a\in A$, $O_a=\varnothing$ | $a$ |
 
@@ -345,7 +345,7 @@ Statement corrections made while proving: E-T1, where a channel name can be clos
 
 The EM is complete. Like the Foundation, it changes only for a demonstrated deficiency, never to simplify DEM proofs.
 
-## E12. Worker semantics (proposed, awaiting decisions)
+## E12. Worker semantics (approved 2026-12-06, Lean pending)
 
 The EM defines how a given legal execution is applied. It does not define the relation between the machine and the Worker that produces executions: which executors must be executed, what each outcome of a Worker's computation means, and what survives a Worker's failure. This section is a proposal. Nothing in it is adopted, and the Lean is unchanged.
 
@@ -515,7 +515,7 @@ The position alone is not enough: after $\lvert J\rvert=5\xrightarrow{\text{comm
 - **E-F (progress).** Assume opportunity fairness, and that the Worker's computations for $a$ eventually end without failure, with a legal proposal on the current basis. Then an executor that stays executable eventually has a commit. A program that never declares $()$ keeps being executed: that is its semantics.
 - **Quiescence.** Under the selection contract, $\operatorname{Executable}(k)=\varnothing$ means that no new execution starts. Without external input or a restore, the machine stays at $k$. In the DEM this is a transition-level stop (D12).
 
-**Decisions needed.**
+**Decisions (approved 2026-12-06).**
 1. Worker semantics as above, with $\operatorname{Executable}$ the only new concept.
 2. Only the empty execution removes an executor from $\operatorname{Executable}$. Its record carries the context the Worker processed, and the executor is executable again exactly when its current context differs from it.
 3. $\operatorname{Executable}$ governs the start of executions (the selection contract), never commit.

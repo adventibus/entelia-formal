@@ -214,7 +214,7 @@ At M4, topology transformations are not subject to local initiation permissions.
 
 **Rule 4.11 (Allocation).** Add one fresh occurrence $b[v]$. Optionally allocate a finite set of fresh channels between $b$ and existing occurrences, with each new channel's two resource values initialized to $0_C$. No old channel or private payload changes. Allocation may be administrative or initiated by a live occurrence. This is one atomic allocation transition.
 
-**Rule 4.12 (Channel creation).** For any distinct existing occurrences $a,b$, introduce a fresh channel $e$ with
+**Rule 4.12 (Channel creation).** For any existing occurrences $a,b$, possibly $a=b$, introduce a fresh channel $e$ with
 
 $$o(e^+)=a,\quad o(e^-)=b,\quad h(e^+)=h(e^-)=0_C.$$
 
@@ -276,17 +276,19 @@ $$a[d+v]\to_5 a[d+v]+b[v]+e_{ab}[0_C,0_C].$$
 
 Here $b$ and $e$ are new in the full source state, and $e_{ab}[u,w]$ denotes a channel with $o(e^+)=a$, $o(e^-)=b$, $h(e^+)=u$, $h(e^-)=w$. The new private data $v$ include all executable information. The parent payload is preserved. The signs may be exchanged consistently. No old capabilities are copied to the child.
 
-**Rule 5.5 (Duplication).** If $a\sim_q b$,
+**Rule 5.5 (Duplication).** If $o(q)=a$ and $b=o(\bar q)$, possibly $b=a$,
 
 $$e_{ab}[u,w]\to_5 e_{ab}[u,w]+f_{ab}[0_C,0_C]$$
 
-where the notation for the existing channel may be oriented by $q$ rather than by its original sign. Equivalently, for a new $f$, set $o(f^+)=a$, $o(f^-)=b$ and both new resource values to $0_C$. Old data and ownership are preserved. An owner of either endpoint may initiate duplication.
+where the notation for the existing channel may be oriented by $q$ rather than by its original sign. Equivalently, for a new $f$, set $o(f^+)=a$, $o(f^-)=b$ and both new resource values to $0_C$. Old data and ownership are preserved. An owner of either endpoint may initiate duplication. If $a$ owns both ends of $q$'s channel, the new channel has both ends at $a$.
 
-**Rule 5.6 (Endpoint transfer).** If $o(p)=a$ and $a\sim_q b$,
+**Rule 5.6 (Endpoint transfer).** If $o(p)=o(q)=a$ and $b=o(\bar q)$, possibly $b=a$,
 
 $$o'=o[p\mapsto b],\qquad h'=h,\qquad L'=L.$$
 
-The transmitting executor need only hold $p$ and $q$. The target is the complementary owner of $q$, resolved by the machine. In particular $p=q$ is allowed. Both the read and write permissions associated with $p$ move to $b$. The channel payloads are not copied or erased. The rule works in either direction because either endpoint can be $q$.
+The transmitting executor need only hold $p$ and $q$. The target is the complementary owner of $q$, resolved by the machine. In particular $p=q$ is allowed. If $b=a$, ownership is unchanged.
+
+**Remark 5.6a (Self-targets).** Rules 5.5 and 5.6 do not require $a\ne b$. The meaning of a duplication or a transfer along $q$ is the same whoever owns $\bar q$: the new end or the endpoint goes to the complementary owner of $q$. With $a\ne b$ required, whether the step is enabled would depend on whether $\bar q$ is $a$'s, which a later model in which executors compute on earlier observations cannot see (`distributed.md` D12, option 3). Channels with both ends at one executor already arise by Rule 5.6 with $p=q$ and are reduced by Rule 4.14, so no new kind of state is introduced. The relation only grows: every run of the earlier rules is a run. Both the read and write permissions associated with $p$ move to $b$. The channel payloads are not copied or erased. The rule works in either direction because either endpoint can be $q$.
 
 **Definition 5.7 (Transition).** $\to_5$ consists of the inherited data and reduction rules and 5.4–5.6, applied in the full state. The common execution semantics may further restrict which enabled rule is selected, provided that choice is based on local accessible data; no per-executor transition relation is required.
 
@@ -296,7 +298,7 @@ The transmitting executor need only hold $p$ and $q$. The target is the compleme
 
 $$D_5=D_4,\qquad \to_5\subseteq\to_4.$$
 
-**Proof.** The inherited rules are identical. Spawn is an instance of linked allocation (4.11) with one new channel and a locally selected initial payload. Duplication is channel creation (4.12) constrained to existing neighbors. Transfer is endpoint reassignment (4.13) constrained by current ownership and an existing connection. Each is one M4 step. $\square$
+**Proof.** The inherited rules are identical. Spawn is an instance of linked allocation (4.11) with one new channel and a locally selected initial payload. Duplication is channel creation (4.12) between $a$ and the complementary owner of $q$. Transfer is endpoint reassignment (4.13) constrained by current ownership and an existing connection. Each is one M4 step. $\square$
 
 **Theorem 5.9 (Linear ownership).** Every live endpoint has exactly one owner, and every live channel has exactly two directional resource coordinates.
 
@@ -306,13 +308,13 @@ $$D_5=D_4,\qquad \to_5\subseteq\to_4.$$
 
 **Proof.** The private computation relation takes one private payload. Write and read each change one private coordinate and one channel coordinate. Spawn creates a new coordinate from parent data without changing another existing one. All topology rules leave existing private coordinates unchanged. $\square$
 
-**Theorem 5.11 (Structural locality).** A new channel connects either an executor to its newly allocated child or two already connected executors. An existing endpoint can move only to a current neighbor of its owner.
+**Theorem 5.11 (Structural locality).** A new channel connects an executor to its newly allocated child, two already connected executors, or an executor to itself when it owns both ends of an existing channel. An existing endpoint that changes owner moves only to a current neighbor of its owner.
 
-**Proof.** These are exactly the premises of 5.4–5.6. $\square$
+**Proof.** These are exactly the premises of 5.4–5.6: the new end or the endpoint goes to the complementary owner of $q$, which is a neighbor if it differs from $a$. $\square$
 
 **Theorem 5.12 (Component isolation).** Distinct connected components of the undirected ownership graph cannot be merged by M5 transitions. New occurrences belong to their parent's component.
 
-**Proof.** Spawn adds a vertex and a channel within the parent's extended component. Duplication adds an edge inside a component. Reassignment moves an endpoint across an existing edge, hence within the same component. Reduction only deletes vertices or edges. Data rules leave the graph unchanged. Apply induction over finite executions. $\square$
+**Proof.** Spawn adds a vertex and a channel within the parent's extended component. Duplication adds an edge, possibly a loop, inside a component. Reassignment moves an endpoint across an existing edge, hence within the same component. Reduction only deletes vertices or edges. Data rules leave the graph unchanged. Apply induction over finite executions. $\square$
 
 **Corollary 5.13 (Derived connection).** If $a\sim_p b$ and $a\sim_q c$ with $b\ne c$, duplicate the channel selected by $p$ to obtain a fresh endpoint at $a$, then transfer that endpoint through $q$. A channel between $b$ and $c$ is thereby constructed without an arbitrary remote creation primitive.
 

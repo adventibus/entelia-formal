@@ -332,7 +332,7 @@ theorem owns_none2 : (apply k4.M (.xfer ⟨2, .neg⟩ ⟨2, .neg⟩ 0)).1.ownedR
   · next hne => exact hne (own2 ho')
 
 theorem exec2 : Exec ℓ k4.M 2 t2 (applyPath k4.M t2) := by
-  refine ⟨by simp [t2], ⟨⟨by decide, by decide, by decide, by decide, by decide⟩, by decide, ?_⟩, rfl⟩
+  refine ⟨by simp [t2], ⟨⟨by decide, by decide, by decide, by decide⟩, by decide, ?_⟩, rfl⟩
   exact ⟨⟨by decide, owns_none2⟩, rfl, trivial⟩
 
 /-- A terminating commit ends the right. -/

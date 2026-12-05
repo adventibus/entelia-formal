@@ -216,7 +216,7 @@ theorem build [Infinite U] [Infinite E] {k : EState U E C} {a : U} {Λ : LView E
       let c := g.o (Endpoint.dual ⟨rn ρ q, hpL q hq⟩)
       have hca : a ≠ c := fun h' => hpeer q hq hnd hside h'.symm
       have hlt : LegalStep ℓ (g, m) (.dup a c (rn ρ q) f' σ) :=
-        ⟨hpL q hq, ⟨hown q hq, rfl, hca⟩, hf'⟩
+        ⟨hpL q hq, hown q hq, rfl, hf'⟩
       have hat : actor (g, m) (.dup a c (rn ρ q) f' σ) = some a := rfl
       have hsr : StepRel a ρ α (.dup q f σ) (.dup a c (rn ρ q) f' σ) (setAt ρ f f')
           (zeroAt α f) := ⟨c, f', rfl, rfl, rfl⟩
@@ -231,7 +231,7 @@ theorem build [Infinite U] [Infinite E] {k : EState U E C} {a : U} {Λ : LView E
       let c := g.o (Endpoint.dual ⟨rn ρ q, hpL q hq⟩)
       have hca : a ≠ c := fun h' => hpeer q hq hnd hside h'.symm
       have hlt : LegalStep ℓ (g, m) (.xfer (rn ρ p) (rn ρ q) c) :=
-        ⟨hpL p hp, hpL q hq, ⟨by rw [hown q hq, hown p hp], rfl, by rw [hown p hp]; exact hca⟩⟩
+        ⟨hpL p hp, hpL q hq, by rw [hown q hq, hown p hp], rfl⟩
       have hat : actor (g, m) (.xfer (rn ρ p) (rn ρ q) c) = some a := hW.own p hp
       have hsr : StepRel a ρ α (.xfer p q) (.xfer (rn ρ p) (rn ρ q) c) ρ α := ⟨c, rfl, rfl, rfl⟩
       have hT1 : TInv k a Λ { Λi with owned := fun r => Λi.owned r ∧ r ≠ p }

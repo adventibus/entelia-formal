@@ -41,7 +41,7 @@ theorem no_step_after_rede {M : RawState4 U E C} {a : U} {t : TStep U E C}
     obtain ⟨d, hd, _⟩ := hl'; simp_all
   | dup b c q f σ =>
     simp only [actor, Option.some.injEq] at ha; subst ha
-    obtain ⟨hq, ⟨hqa, _⟩, _⟩ := hl'
+    obtain ⟨hq, hqa, _, _⟩ := hl'
     exact hown q (ownerOf_eq_some.2 ⟨hq, hqa⟩)
   | xfer p q b => exact hown p ha
   | redc e => exact hown _ ha
@@ -272,7 +272,7 @@ theorem path_ids_chan_other {a c : U} {p : Ref E} (hc : c ≠ a) :
         have : p.chan ≠ f := fun h => hf (h ▸ hL)
         simp [idStep, upd, this]
       | dup a' c' q f σ =>
-        obtain ⟨_, _, hf⟩ := hl
+        obtain ⟨_, _, _, hf⟩ := hl
         have : p.chan ≠ f := fun h => hf (h ▸ hL)
         simp [idStep, upd, this]
       | redc f =>

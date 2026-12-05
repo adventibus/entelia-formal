@@ -52,14 +52,14 @@ def k6 : EState Nat Nat Nat := ⟨applyPath k5.M w6, k5.J ++ [⟨1, .alloc 0 1 1
 theorem commit1 : Commit inc M0 (init M0) 0 w1 k1 := by
   refine ⟨.gen 0, ⟨by simp [w1], ?_, rfl⟩, rfl, rfl, rfl⟩
   refine ⟨⟨6, rfl, by decide, by decide⟩, rfl, ?_⟩
-  refine ⟨⟨by decide, ⟨rfl, rfl, by decide⟩, by decide⟩, rfl, ?_⟩
+  refine ⟨⟨by decide, rfl, rfl, by decide⟩, rfl, ?_⟩
   refine ⟨⟨10, rfl, rfl⟩, rfl, ?_⟩
   exact ⟨⟨by decide, rfl⟩, rfl, trivial⟩
 
 theorem commit2 : Commit inc M0 k1 1 w2 k2 := by
   refine ⟨.alloc 0 1 1, ⟨by simp [w2], ?_, rfl⟩, rfl, rfl, rfl⟩
   refine ⟨⟨by decide, rfl, 4, rfl⟩, rfl, ?_⟩
-  exact ⟨⟨by decide, by decide, rfl, rfl, by decide⟩, rfl, trivial⟩
+  exact ⟨⟨by decide, by decide, rfl, rfl⟩, rfl, trivial⟩
 
 theorem commit3 : Commit inc M0 k2 0 w3 k3 := by
   refine ⟨.gen 0, ⟨by simp [w3], ?_, rfl⟩, rfl, rfl, rfl⟩
@@ -98,7 +98,7 @@ theorem owns_none : (apply k5.M (.xfer ⟨0, .neg⟩ ⟨0, .neg⟩ 0)).1.ownedRe
 
 theorem commit6 : Commit inc M0 k5 1 w6 k6 := by
   refine ⟨.alloc 0 1 1, ⟨by simp [w6], ?_, rfl⟩, rfl, rfl, rfl⟩
-  refine ⟨⟨by decide, by decide, rfl, rfl, by decide⟩, rfl, ?_⟩
+  refine ⟨⟨by decide, by decide, rfl, rfl⟩, rfl, ?_⟩
   exact ⟨⟨by decide, owns_none⟩, rfl, trivial⟩
 
 /-- The run: commits, a restore, commits. -/

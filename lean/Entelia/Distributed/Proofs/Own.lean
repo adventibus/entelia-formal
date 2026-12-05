@@ -244,13 +244,13 @@ theorem winv_step {gi i n : Nat} (hi : Jf.length ≤ i) {s : LStep E C} {t : TSt
     obtain ⟨c, f', rfl, rfl, rfl⟩ := hs
     simp only [lapply, Option.some.injEq] at hap; subst hap
     obtain ⟨_, _, hne⟩ := hll
-    obtain ⟨_, _, hf'⟩ := hlt
+    obtain ⟨_, _, _, hf'⟩ := hlt
     exact h.alloc (c := c) hne hf' rfl hi rfl
   | xfer p q =>
     obtain ⟨c, rfl, h1, h2⟩ := hs; subst ρ1 α1
     simp only [lapply, Option.some.injEq] at hap; subst hap
     obtain ⟨hp, _, _⟩ := hll
-    obtain ⟨hpL, _, _⟩ := hlt
+    obtain ⟨hpL, _, _, _⟩ := hlt
     simp only [apply, hpL, ↓reduceDIte]
     refine ⟨h.priv, fun r ⟨hr, hrp⟩ => ?_, fun r ⟨hr, _⟩ => h.pay r hr,
       fun r ⟨hr, _⟩ ⟨hd, _⟩ => h.both r hr hd, fun r ⟨hr, _⟩ => h.arr r hr,

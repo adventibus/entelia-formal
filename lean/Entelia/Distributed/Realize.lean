@@ -100,6 +100,14 @@ def SidePath (k : EState U E C) (a : U) (Λ : LView E C) : (E → Prop) → List
   | N, .term :: lw => (∀ p, ownerOf k.M p = some a → Λ.owned p) ∧ SidePath k a Λ N lw
   | N, _ :: lw => SidePath k a Λ N lw
 
+/-- D5: the `term` clause of the side conditions alone: at a `term`, every endpoint of `a`
+    at `k` is in the view. Since the Foundation allows self-targets (Rules 5.5, 5.6), it is
+    the only clause that a realization forces (D-T exactness). -/
+def TermSide (k : EState U E C) (a : U) (Λ : LView E C) : List (LStep E C) → Prop
+  | [] => True
+  | .term :: lw => (∀ p, ownerOf k.M p = some a → Λ.owned p) ∧ TermSide k a Λ lw
+  | _ :: lw => TermSide k a Λ lw
+
 /-- D5: `SideOK(k, a, Λ, ŵ)`. -/
 def SideOK (k : EState U E C) (a : U) (Λ : LView E C) (lw : List (LStep E C)) : Prop :=
   SidePath k a Λ (fun _ => False) lw

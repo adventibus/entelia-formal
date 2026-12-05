@@ -145,19 +145,22 @@ inductive RawStep5 {U : Type u} {E : Type v} {C : Type w}
       b ∉ m.dom →
       e ∉ g.L →
       RawStep5 ℓ (g, m) (g.addChannelOrient orient e a b, m.insert b v)
-  /-- Rule 5.5 (Duplication): if `a ~_q b`, allocate fresh `f` between `a` and `b`
-      with `0_C` payloads (`orient` allows orientation by `q` or standard sign). -/
+  /-- Rule 5.5 (Duplication): if `o(q) = a` and `b = o(q̄)` (possibly `b = a`), allocate fresh
+      `f` between `a` and `b` with `0_C` payloads (`orient` allows orientation by `q` or
+      standard sign). -/
   | duplicate {g : SharedState U E C} {m : FinMap U C}
       {a b : U} {q : Endpoint g.L} {f : E} (orient : Sign) :
-      Connected g a q b →
+      g.o q = a →
+      g.o (Endpoint.dual q) = b →
       f ∉ g.L →
       RawStep5 ℓ (g, m) (g.addChannelOrient orient f a b, m)
-  /-- Rule 5.6 (Endpoint transfer): if `o(p) = a` and `a ~_q b` (allowing `p = q`),
-      reassign `o' = o[p ↦ b]`. -/
+  /-- Rule 5.6 (Endpoint transfer): if `o(p) = o(q) = a` and `b = o(q̄)` (allowing `p = q`
+      and `b = a`), reassign `o' = o[p ↦ b]`. -/
   | transfer {g : SharedState U E C} {m : FinMap U C}
       {a b : U} {p q : Endpoint g.L} :
       g.o p = a →
-      Connected g a q b →
+      g.o q = a →
+      g.o (Endpoint.dual q) = b →
       RawStep5 ℓ (g, m) (g.reassign p b, m)
 
 /-- Definition 5.7 (Transition): `→₅` on valid capability states `D₅ = D₄`. -/
@@ -201,15 +204,14 @@ theorem rawStep5_to_rawStep4 [DecidableEq U] [DecidableEq E] [CommMonoid C]
       refine RawStep4.alloc hb hDisj ?_
       intro _ _
       exact Or.inl ⟨rfl, haDom⟩
-  | @duplicate g m a b q f orient hConn hf =>
-    rcases hConn with ⟨hoq, hoqd, hab⟩
+  | @duplicate g m a b q f orient hoq hoqd hf =>
     have haDom : a ∈ m.dom := hoq ▸ hValid q
     have hbDom : b ∈ m.dom := hoqd ▸ hValid (Endpoint.dual q)
     cases orient
-    · exact RawStep4.chanCreate haDom hbDom hab hf
-    · exact RawStep4.chanCreate hbDom haDom hab.symm hf
-  | @transfer g m a b p q _ hConn =>
-    have hbDom : b ∈ m.dom := hConn.2.1 ▸ hValid (Endpoint.dual q)
+    · exact RawStep4.chanCreate haDom hbDom hf
+    · exact RawStep4.chanCreate hbDom haDom hf
+  | @transfer g m a b p q _ _ hoqd =>
+    have hbDom : b ∈ m.dom := hoqd ▸ hValid (Endpoint.dual q)
     exact RawStep4.reassign hbDom
 
 /-- Theorem (Raw-State Validity Preservation for `M5`):
@@ -326,13 +328,14 @@ def LocalOpEnabled [DecidableEq U] [DecidableEq E] [CommMonoid C]
         s.val.2.lookup a = some (d + v) ∧ b ∉ s.val.2.dom ∧ e ∉ s.val.1.L ∧
         RawStep5 ℓ s.val (s.val.1.addChannelOrient orient e a b, s.val.2.insert b v)
   | .duplicate q orient =>
-      ∃ (hq : q.chan ∈ s.val.1.L) (c : U) (f : E),
-        Connected s.val.1 a ⟨q, hq⟩ c ∧ f ∉ s.val.1.L ∧
-        RawStep5 ℓ s.val (s.val.1.addChannelOrient orient f a c, s.val.2)
+      ∃ (hq : q.chan ∈ s.val.1.L) (f : E),
+        s.val.1.o ⟨q, hq⟩ = a ∧ f ∉ s.val.1.L ∧
+        RawStep5 ℓ s.val
+          (s.val.1.addChannelOrient orient f a (s.val.1.o (Endpoint.dual ⟨q, hq⟩)), s.val.2)
   | .transfer p q =>
-      ∃ (hp : p.chan ∈ s.val.1.L) (hq : q.chan ∈ s.val.1.L) (c : U),
-        s.val.1.o ⟨p, hp⟩ = a ∧ Connected s.val.1 a ⟨q, hq⟩ c ∧
-        RawStep5 ℓ s.val (s.val.1.reassign ⟨p, hp⟩ c, s.val.2)
+      ∃ (hp : p.chan ∈ s.val.1.L) (hq : q.chan ∈ s.val.1.L),
+        s.val.1.o ⟨p, hp⟩ = a ∧ s.val.1.o ⟨q, hq⟩ = a ∧
+        RawStep5 ℓ s.val (s.val.1.reassign ⟨p, hp⟩ (s.val.1.o (Endpoint.dual ⟨q, hq⟩)), s.val.2)
   | .execReduce =>
       a ∈ s.val.2.dom ∧ s.val.1.ownedRefs a = ∅ ∧
         RawStep5 ℓ s.val (s.val.1, s.val.2.erase a)
@@ -373,8 +376,8 @@ private theorem localOpEnabled_iff_view [DecidableEq U] [DecidableEq E]
       | .write p d v       => p ∈ vw.owned ∧ vw.priv = d + v
       | .read cap u v      => vw.incoming.lookup cap = some (u + v)
       | .spawn d v _       => vw.priv = d + v
-      | .duplicate q _     => q ∈ vw.owned ∧ q.dual ∉ vw.owned
-      | .transfer p q      => p ∈ vw.owned ∧ q ∈ vw.owned ∧ q.dual ∉ vw.owned
+      | .duplicate q _     => q ∈ vw.owned
+      | .transfer p q      => p ∈ vw.owned ∧ q ∈ vw.owned
       | .execReduce        => vw.owned = ∅ := by
   dsimp [viewOf] at hView
   cases hlook : s.val.2.lookup a with
@@ -436,22 +439,23 @@ private theorem localOpEnabled_iff_view [DecidableEq U] [DecidableEq E]
         exact ⟨b, e, hlook', hb, he, .spawn orient hlook' hb he⟩
     | duplicate q orient =>
       dsimp [LocalOpEnabled]
-      rw [← connected_exists_iff_ownedRefs s a q]
       constructor
-      · rintro ⟨hq, c, _, hConn, _⟩
-        exact ⟨hq, c, hConn⟩
-      · rintro ⟨hq, c, hConn⟩
+      · rintro ⟨hq, _, hoq, _, _⟩
+        exact SharedState.mem_ownedRefs_iff.mpr ⟨hq, hoq⟩
+      · intro hqOwn
+        rcases SharedState.mem_ownedRefs_iff.mp hqOwn with ⟨hq, hoq⟩
         rcases FinSet.exists_fresh s.val.1.L with ⟨f, hf⟩
-        exact ⟨hq, c, f, hConn, hf, .duplicate orient hConn hf⟩
+        exact ⟨hq, f, hoq, hf, .duplicate orient hoq rfl hf⟩
     | transfer p q =>
       dsimp [LocalOpEnabled]
-      rw [← connected_exists_iff_ownedRefs s a q]
       constructor
-      · rintro ⟨hp, hq, c, hop, hConn, _⟩
-        exact ⟨SharedState.mem_ownedRefs_iff.mpr ⟨hp, hop⟩, hq, c, hConn⟩
-      · rintro ⟨hpOwn, hq, c, hConn⟩
+      · rintro ⟨hp, hq, hop, hoq, _⟩
+        exact ⟨SharedState.mem_ownedRefs_iff.mpr ⟨hp, hop⟩,
+          SharedState.mem_ownedRefs_iff.mpr ⟨hq, hoq⟩⟩
+      · rintro ⟨hpOwn, hqOwn⟩
         rcases SharedState.mem_ownedRefs_iff.mp hpOwn with ⟨hp, hop⟩
-        exact ⟨hp, hq, c, hop, hConn, .transfer hop hConn⟩
+        rcases SharedState.mem_ownedRefs_iff.mp hqOwn with ⟨hq, hoq⟩
+        exact ⟨hp, hq, hop, hoq, .transfer hop hoq rfl⟩
     | execReduce =>
       dsimp [LocalOpEnabled]
       have haDom : a ∈ s.val.2.dom := FinMap.mem_dom_iff_exists.mpr ⟨da, hlook⟩
@@ -475,8 +479,9 @@ theorem local_view_sufficiency [DecidableEq U] [DecidableEq E]
 
 /-- Theorem 5.11 (Structural Locality — Channel Creation):
     Every newly created channel `e ∈ L' \ L` in an `M5` transition either connects an existing
-    parent occurrence to its newly spawned child, or connects two occurrences that were already
-    connected neighbors in the source state. -/
+    parent occurrence to its newly spawned child, connects two occurrences that were already
+    connected neighbors in the source state, or connects an occurrence to itself when it owns
+    both ends of an existing channel. -/
 theorem structural_locality_new_channel [DecidableEq U] [DecidableEq E] [CommMonoid C]
     {ℓ : C → C → Prop} {s t : State5 U E C}
     (hStep : Step5 ℓ s t) {e : E}
@@ -485,8 +490,10 @@ theorem structural_locality_new_channel [DecidableEq U] [DecidableEq E] [CommMon
     let y := t.val.1.o ⟨⟨e, .neg⟩, hNew⟩
     ((x ∈ s.val.2.dom ∧ y ∉ s.val.2.dom ∧ t.val.2.dom = s.val.2.dom.insert y) ∨
      (y ∈ s.val.2.dom ∧ x ∉ s.val.2.dom ∧ t.val.2.dom = s.val.2.dom.insert x)) ∨
-    (t.val.2 = s.val.2 ∧ ∃ q : Endpoint s.val.1.L,
-      Connected s.val.1 x q y ∨ Connected s.val.1 y q x) := by
+    (t.val.2 = s.val.2 ∧
+      ((∃ q : Endpoint s.val.1.L, Connected s.val.1 x q y ∨ Connected s.val.1 y q x) ∨
+       (x = y ∧ ∃ q : Endpoint s.val.1.L,
+          s.val.1.o q = x ∧ s.val.1.o (Endpoint.dual q) = x))) := by
   rcases s with ⟨⟨g, m⟩, _⟩
   rcases t with ⟨⟨g', m'⟩, _⟩
   change RawStep5 ℓ (g, m) (g', m') at hStep
@@ -521,7 +528,7 @@ theorem structural_locality_new_channel [DecidableEq U] [DecidableEq E] [CommMon
         rw [hx, hy]
         exact Or.inl (Or.inr ⟨haDom, hb, FinMap.dom_insert b v m⟩)
       · exact absurd hInG hNotOld
-  | @duplicate _ _ a b q f orient hConn _ =>
+  | @duplicate _ _ a b q f orient hoq hoqd _ =>
     cases orient
     · dsimp [SharedState.addChannelOrient, SharedState.addChannel] at hNew
       rcases FinSet.mem_insert.mp hNew with rfl | hInG
@@ -531,7 +538,9 @@ theorem structural_locality_new_channel [DecidableEq U] [DecidableEq E] [CommMon
           dsimp [SharedState.addChannel]; simp [hNotOld]
         dsimp [SharedState.addChannelOrient]
         rw [hx, hy]
-        exact Or.inr ⟨rfl, q, Or.inl hConn⟩
+        by_cases hab : a = b
+        · exact Or.inr ⟨rfl, Or.inr ⟨hab, q, hoq, hoqd.trans hab.symm⟩⟩
+        · exact Or.inr ⟨rfl, Or.inl ⟨q, Or.inl ⟨hoq, hoqd, hab⟩⟩⟩
       · exact absurd hInG hNotOld
     · dsimp [SharedState.addChannelOrient, SharedState.addChannel] at hNew
       rcases FinSet.mem_insert.mp hNew with rfl | hInG
@@ -541,7 +550,9 @@ theorem structural_locality_new_channel [DecidableEq U] [DecidableEq E] [CommMon
           dsimp [SharedState.addChannel]; simp [hNotOld]
         dsimp [SharedState.addChannelOrient]
         rw [hx, hy]
-        exact Or.inr ⟨rfl, q, Or.inr hConn⟩
+        by_cases hab : a = b
+        · exact Or.inr ⟨rfl, Or.inr ⟨hab.symm, q, hoq.trans hab, hoqd⟩⟩
+        · exact Or.inr ⟨rfl, Or.inl ⟨q, Or.inr ⟨hoq, hoqd, hab⟩⟩⟩
       · exact absurd hInG hNotOld
   | transfer _ _ => exact absurd hNew hNotOld
 
@@ -575,11 +586,11 @@ theorem structural_locality_transfer [DecidableEq U] [DecidableEq E] [CommMonoid
       dsimp [SharedState.addChannelOrient, SharedState.addChannel] at hMoved
       simp [hOld] at hMoved
     }
-  | @transfer _ _ a b p₀ q hop₀ hConn =>
+  | @transfer _ _ a b p₀ q hop₀ hoq hoqd =>
     dsimp [SharedState.reassign] at hMoved ⊢
     by_cases hp : (⟨p, hNew⟩ : Endpoint g.L) = p₀
-    · simp only [hp, ↓reduceIte, hop₀]
-      exact ⟨q, hConn⟩
+    · simp only [hp, ↓reduceIte, hop₀] at hMoved ⊢
+      exact ⟨q, hoq, hoqd, fun h => hMoved h.symm⟩
     · simp [hp] at hMoved
 
 /-! ### 3.E Disjoint-Configuration Component Isolation (Theorem 5.12) -/
@@ -1264,16 +1275,14 @@ theorem component_isolation [DecidableEq U] [DecidableEq E] [CommMonoid C]
       exact Subtype.ext (Prod.ext
         (SharedState.addChannelOrient_union_right gA gB orient e a b heFresh)
         (union_insert_right hbNotA))
-  | @duplicate _ _ a b q f orient hConn hfFresh =>
+  | @duplicate _ _ a b q f orient hoq hoqd hfFresh =>
     have hfNotA : f ∉ gA.L := fun h => hfFresh (FinSet.mem_union.mpr (Or.inl h))
     have hfNotB : f ∉ gB.L := fun h => hfFresh (FinSet.mem_union.mpr (Or.inr h))
-    rcases hConn with ⟨hoq, hoqd, hab⟩
     by_cases hqA : q.val.chan ∈ gA.L
     · dsimp [SharedState.union, Endpoint.dual] at hoq hoqd
       simp only [hqA, ↓reduceDIte] at hoq hoqd
-      have hConnA : Connected gA a ⟨q.val, hqA⟩ b := ⟨hoq, hoqd, hab⟩
       have hRawA : RawStep5 ℓ (gA, mA) (gA.addChannelOrient orient f a b, mA) :=
-        .duplicate orient hConnA hfNotA
+        .duplicate (q := ⟨q.val, hqA⟩) orient hoq hoqd hfNotA
       let A' : State5 U E C :=
         ⟨(gA.addChannelOrient orient f a b, mA), step5_preserves_valid hValA hRawA⟩
       have hOrth' : Orthogonal A' sB := by
@@ -1294,9 +1303,8 @@ theorem component_isolation [DecidableEq U] [DecidableEq E] [CommMonoid C]
         · exact h2
       dsimp [SharedState.union, Endpoint.dual] at hoq hoqd
       simp only [hqA, ↓reduceDIte] at hoq hoqd
-      have hConnB : Connected gB a ⟨q.val, hqB⟩ b := ⟨hoq, hoqd, hab⟩
       have hRawB : RawStep5 ℓ (gB, mB) (gB.addChannelOrient orient f a b, mB) :=
-        .duplicate orient hConnB hfNotB
+        .duplicate (q := ⟨q.val, hqB⟩) orient hoq hoqd hfNotB
       let B' : State5 U E C :=
         ⟨(gB.addChannelOrient orient f a b, mB), step5_preserves_valid hValB hRawB⟩
       have hOrth' : Orthogonal sA B' := by
@@ -1311,8 +1319,7 @@ theorem component_isolation [DecidableEq U] [DecidableEq E] [CommMonoid C]
       refine Or.inr ⟨B', hOrth', ?_, hRawB⟩
       exact Subtype.ext (Prod.ext
         (SharedState.addChannelOrient_union_right gA gB orient f a b hfFresh) rfl)
-  | @transfer _ _ a b p q hop hConn =>
-    rcases hConn with ⟨hoq, hoqd, hab⟩
+  | @transfer _ _ a b p q hop hoq hoqd =>
     by_cases hqA : q.val.chan ∈ gA.L
     · dsimp [SharedState.union, Endpoint.dual] at hoq hoqd
       simp only [hqA, ↓reduceDIte] at hoq hoqd
@@ -1331,9 +1338,8 @@ theorem component_isolation [DecidableEq U] [DecidableEq E] [CommMonoid C]
           exact hOrth.disjPriv a haA haB
       dsimp [SharedState.union] at hop
       simp only [hpA, ↓reduceDIte] at hop
-      have hConnA : Connected gA a ⟨q.val, hqA⟩ b := ⟨hoq, hoqd, hab⟩
       have hRawA : RawStep5 ℓ (gA, mA) (gA.reassign ⟨p.val, hpA⟩ b, mA) :=
-        .transfer hop hConnA
+        .transfer (q := ⟨q.val, hqA⟩) hop hoq hoqd
       let A' : State5 U E C := ⟨(gA.reassign ⟨p.val, hpA⟩ b, mA), step5_preserves_valid hValA hRawA⟩
       have hOrth' : Orthogonal A' sB := ⟨hOrth.disjPriv, hOrth.disjChan⟩
       refine Or.inl ⟨A', hOrth', ?_, hRawA⟩
@@ -1357,9 +1363,8 @@ theorem component_isolation [DecidableEq U] [DecidableEq E] [CommMonoid C]
         · exact h2
       dsimp [SharedState.union] at hop
       simp only [hpNotA, ↓reduceDIte] at hop
-      have hConnB : Connected gB a ⟨q.val, hqB⟩ b := ⟨hoq, hoqd, hab⟩
       have hRawB : RawStep5 ℓ (gB, mB) (gB.reassign ⟨p.val, hpB⟩ b, mB) :=
-        .transfer hop hConnB
+        .transfer (q := ⟨q.val, hqB⟩) hop hoq hoqd
       let B' : State5 U E C := ⟨(gB.reassign ⟨p.val, hpB⟩ b, mB), step5_preserves_valid hValB hRawB⟩
       have hOrth' : Orthogonal sA B' := ⟨hOrth.disjPriv, hOrth.disjChan⟩
       refine Or.inr ⟨B', hOrth', ?_, hRawB⟩
@@ -1410,7 +1415,7 @@ theorem derived_connection [DecidableEq U] [DecidableEq E] [Infinite E] [CommMon
   rcases s with ⟨⟨g, m⟩, hVal⟩
   rcases FinSet.exists_fresh g.L with ⟨f, hfNot⟩
   have hStep1Raw : RawStep5 ℓ (g, m) (g.addChannelOrient .pos f a b, m) :=
-    .duplicate .pos hp hfNot
+    .duplicate .pos hp.1 hp.2.1 hfNot
   let s₁ : State5 U E C :=
     ⟨(g.addChannel f a b, m), step5_preserves_valid hVal hStep1Raw⟩
   have hqIn1 : q.val.chan ∈ (g.addChannel f a b).L :=
@@ -1430,7 +1435,7 @@ theorem derived_connection [DecidableEq U] [DecidableEq E] [Infinite E] [CommMon
     dsimp [SharedState.addChannel, fPos₁]
     simp only [hfNot, ↓reduceDIte]
   have hStep2Raw : RawStep5 ℓ s₁.val ((g.addChannel f a b).reassign fPos₁ c, m) :=
-    .transfer hfPosOwn hq1Conn
+    .transfer hfPosOwn hq1Conn.1 hq1Conn.2.1
   let t : State5 U E C :=
     ⟨((g.addChannel f a b).reassign fPos₁ c, m), step5_preserves_valid s₁.property hStep2Raw⟩
   have hStep1 : (machine5 U E ℓ).Step ⟨(g, m), hVal⟩ s₁ := hStep1Raw

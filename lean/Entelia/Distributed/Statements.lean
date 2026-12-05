@@ -47,12 +47,13 @@ def D_T [Infinite U] [Infinite E] : Prop :=
     ∃ t ρ k', Realize ℓ M0 k a cre obs lw t ρ ∧ Commit ℓ M0 k a t k' ∧
       ∀ Λ', r = some Λ' → ∃ Λ'', UpdR ρ Λ' Λ''
 
-/-- D-T exactness: a realizable local execution meets the side conditions, so a realization
-    fails only because of a hidden endpoint. -/
+/-- D-T exactness: a realizable local execution meets the `term` clause of the side
+    conditions. With self-targets in the Foundation, the `dup` and `xfer` clauses of
+    `SideOK` are sufficient for D-T but no longer necessary. -/
 def D_T_exact : Prop :=
   ∀ (Λ : LView E C) obs (k : EState U E C) cre a (lw : List (LStep E C)) r t ρ,
     ValidE ℓ M0 k → Rel M0 Λ obs k cre → (ids M0 k.J).exec a = some cre →
-    LExec ℓ Λ lw r → Realize ℓ M0 k a cre obs lw t ρ → SideOK k a Λ lw
+    LExec ℓ Λ lw r → Realize ℓ M0 k a cre obs lw t ρ → TermSide k a Λ lw
 
 /-- D-T at the DEM (applicable commit): in a reachable state, with a valid initial state
     and infinitely many names, a held right whose locally legal execution meets the side

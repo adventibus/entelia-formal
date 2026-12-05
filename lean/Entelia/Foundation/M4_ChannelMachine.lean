@@ -256,12 +256,11 @@ inductive RawStep4 {U : Type u} {E : Type v} {C : Type w}
         (newO ⟨⟨e, .pos⟩, he⟩ = b ∧ newO ⟨⟨e, .neg⟩, he⟩ ∈ m.dom) ∨
         (newO ⟨⟨e, .neg⟩, he⟩ = b ∧ newO ⟨⟨e, .pos⟩, he⟩ ∈ m.dom)) →
       RawStep4 ℓ (g, m) (g.addChannels F newO, m.insert b v)
-  /-- Rule 4.12 (Channel creation): for distinct existing `a, b`, add fresh `e` with
+  /-- Rule 4.12 (Channel creation): for existing `a, b` (possibly `a = b`), add fresh `e` with
       `o(e⁺) = a`, `o(e⁻) = b`, `h(e⁺) = h(e⁻) = 0_C`. -/
   | chanCreate {g : SharedState U E C} {m : FinMap U C} {a b : U} {e : E} :
       a ∈ m.dom →
       b ∈ m.dom →
-      a ≠ b →
       e ∉ g.L →
       RawStep4 ℓ (g, m) (g.addChannel e a b, m)
   /-- Rule 4.13 (Endpoint reassignment): for live `p` and existing `b`, `o' = o[p ↦ b]`. -/
@@ -318,7 +317,7 @@ theorem step4_preserves_valid [DecidableEq U] [DecidableEq E] [CommMonoid C]
         cases sg
         · exact Or.inr hpos
         · exact Or.inl hneg
-  | @chanCreate g m a b e ha hb _ _ =>
+  | @chanCreate g m a b e ha hb _ =>
     intro ⟨p, hp⟩
     dsimp [SharedState.addChannel]
     by_cases hOld : p.chan ∈ g.L
@@ -381,7 +380,7 @@ def m4CompatRels3 [DecidableEq E] [CommMonoid C]
     (∃ (p : Endpoint g.L) (u v : C), g.h p = u + v ∧ d' = d + v ∧ g' = g.updatePayload p u) ∨
     -- Rules 4.12–4.14: global topology / channel reduction leaving selected private value unchanged
     (d' = d ∧ (
-      (∃ (a b : U) (e : E), a ≠ b ∧ e ∉ g.L ∧ g' = g.addChannel e a b) ∨
+      (∃ (a b : U) (e : E), e ∉ g.L ∧ g' = g.addChannel e a b) ∨
       (∃ (p : Endpoint g.L) (b : U), g' = g.reassign p b) ∨
       (∃ (e : E) (he : e ∈ g.L),
         g.o ⟨⟨e, .pos⟩, he⟩ = g.o ⟨⟨e, .neg⟩, he⟩ ∧
@@ -417,14 +416,14 @@ theorem m4_refines_m3 (U : Type u) (E : Type v) [DecidableEq U] [DecidableEq E] 
       exact Step3.ofExec hb (Or.inr (Or.inr (Or.inl ⟨p, u, v, hhp, rfl, rfl⟩)))
     | @alloc _ _ b v F newO hb hDisj _ =>
       exact Step3.ofAlloc hb ⟨F, newO, hDisj, rfl⟩
-    | @chanCreate _ _ a b e ha _ hab he =>
+    | @chanCreate _ _ a b e ha _ he =>
       rcases FinMap.mem_dom_iff_exists.mp ha with ⟨da, hda⟩
       have selfInsert : m.insert a da = m := by
         ext x; by_cases hx : x = a
         · subst hx; simp [hda]
         · simp [hx]
       have hχ : (m4CompatRels3 ℓ).χ (g, da) (g.addChannel e a b, da) :=
-        Or.inr (Or.inr (Or.inr ⟨rfl, Or.inl ⟨a, b, e, hab, he, rfl⟩⟩))
+        Or.inr (Or.inr (Or.inr ⟨rfl, Or.inl ⟨a, b, e, he, rfl⟩⟩))
       have hstep := Step3.ofExec hda hχ
       rwa [selfInsert] at hstep
     | @reassign _ _ p b hb =>
