@@ -296,12 +296,30 @@ Statement corrections made while proving, all approved:
 
 The DEM is complete. SEM is the next model.
 
-## D12. Preserving execution opportunities (proposed, after A12)
+## D12. Preserving obligations (proposed, after A12)
 
-If A12 is adopted, the DEM must preserve the AEM's obligation, and it cannot do so by the AEM's formula. A DEM commit is computed from an older view: if $a$ observes at $j$, another executor writes toward $a$ at $j+1$, and $a$ commits at $j+2$, the record at $j+2$ would make the AEM's $\operatorname{Pending}(a)$ false although $a$ never saw $j+1$. What the DEM preserves is the obligation:
+If A12 is adopted, the DEM preserves the AEM's obligation, read from the journal as in the AEM: $\operatorname{Pending}$ at a DEM state $e$ is $\operatorname{Pending}$ at $k_e$. This needs no new state and no predicate on runs. The journal is the durable state, so obligations survive the loss of DEM or Worker local state: rights are lost, obligations are not.
 
-- an activation's observation position is the boundary of what $a$ has processed. A release marks it processed; a revoke does not;
-- changes after it keep $a$ pending until a later activation observes them. Pending is then a predicate on the DEM's run, not new state. An implementation may over-approximate it, since extra activations are harmless;
-- the DEM's counterpart of the empty execution is an activation that releases without committing.
+**The problem.** An AEM empty record is computed on the current state. A DEM commit is computed on a view observed earlier. Suppose $a$ observes at $j$, $b$ writes toward $a$ at $j+1$, and $a$ commits $()$ at $j+2$. The record at $j+2$ would settle $a$ on a state containing $b$'s write, which $a$ never saw: a lost wakeup. Non-empty commits do not have this problem. By A12 they leave $a$ pending, whatever view they were computed from.
 
-Proposed results: **D-W (no lost wakeup)**, a safety theorem: a live executor with no right that is not pending has an actual observable state that agrees (D-O) with the final view of its last released activation, from D-4. **D-L (every change is eventually observed)**, conditional liveness: under the activation-fairness contract and the contract that every activation eventually ends, a change toward $a$ at position $i$ is eventually observed by an activation at a position $\ge i$, unless $a$ ceases to exist or a restore discards record $i$. Commit progress: D-T at the DEM already proves that an applicable commit exists; whether it is proposed is the Worker's.
+**Proposed restriction (the only change).** An empty commit is applicable only when the activation's view agrees with $a$'s actual observable state, $\Lambda\sim\operatorname{observe}(k,a)$ (the agreement of D-O). Non-empty commits are applicable as now (D-T).
+- **Why necessary:** without it, the run above settles an executor on a state it never observed.
+- **Why this model:** views and arrivals hidden from them exist only in the DEM. In the AEM an execution is always computed on the current state.
+- **Why not derived:** D-T accepts every locally legal execution, the empty one included, whatever arrived since observation.
+- **What it excludes:** only empty commits on stale views. The Worker then ends the activation without settling, $a$ stays pending, and a later activation observes the current state. This is rejection of a stale proposal, limited to the one commit that claims "computed on the current state", and it adds no state.
+
+**Boundaries correspond.**
+- **The boundary.** In the AEM it is an empty record. In the DEM it is an accepted empty commit, which projects (D-1) to that record.
+- **Release and revoke are not boundaries.** An activation that ends without an empty commit leaves $a$ pending, the safe direction.
+- **Several commits in one activation.** An activation with commits $w_1,\dots,w_n,()$ projects to the same AEM records. Each non-empty commit leaves $a$ pending in the AEM, and the continuing activation is $a$'s next opportunity. The final $()$ settles $a$.
+
+The correspondence is therefore the existing projection, not a new relation.
+
+**Proposed results.**
+- **D-W (no lost wakeup).** In every reachable DEM state, if $a$ is settled, its actual observable state agrees with the view on which its settling empty commit was accepted. This follows from the restriction at that commit and from $V_a$ being unchanged since.
+- **D-E (a later observation).** Assume two contracts: an executor that is pending, live and without a right is eventually activated; and every activation eventually ends. Then if $a$ is pending at position $i$ and stays so, some activation of $a$ observes at a position $\ge i$.
+  - It observes a state after the change, not every intermediate state: several changes may merge into one observation.
+  - D-E is nearly its own contracts. It is stated to make explicit what fairness gives, namely that an acquire observes the current journal.
+- **Commit progress**, unchanged. D-T at the DEM gives an applicable commit. An empty commit is applicable exactly when the view is current. Whether a commit is proposed is the Worker's choice.
+
+**Decision needed.** (4) The restriction of empty commits to views that agree with the actual observable state.

@@ -71,7 +71,7 @@ Statements and sections are labelled by model: A-… and A0–A11 for the AEM, D
 | 3 | AEM specification, Lean, concrete run, review | Done ([`atomic.md`](atomic.md) A11); A-A3 optional, not proved |
 | 3a | AEM: when executions occur | Proposed ([`atomic.md`](atomic.md) A12), awaiting decisions |
 | 4 | DEM specification, Lean, concrete run, review | Done ([`distributed.md`](distributed.md) D11) |
-| 4a | DEM: preserving execution opportunities | Proposed ([`distributed.md`](distributed.md) D12), after 3a |
+| 4a | DEM: preserving obligations | Proposed ([`distributed.md`](distributed.md) D12), after 3a |
 | 5 | SEM specification | Draft; common model approved, authority and requests awaiting decisions (S10) |
 | 6 | SEM Lean, concrete run, review | After the specification is approved |
 

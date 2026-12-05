@@ -335,22 +335,64 @@ The AEM is complete. Like the Foundation, it changes only for a demonstrated def
 
 ## A12. When executions occur (proposed, awaiting decisions)
 
-The AEM defines an execution and its application. It does not define when an executor's execution occurs. This section is a proposal, and nothing in it is adopted.
+The AEM defines an execution and how it is applied. It does not define when an executor's execution occurs. This section is a proposal: nothing in it is adopted, and the Lean is unchanged (an execution still has $n\ge1$).
 
-**Permission and obligation.**
+Write $V_a=(d_a,O_a,(h(\bar p))_{p\in O_a})$ for $a$'s observable state: what its program depends on (D-O).
 
-- **Permission** (who may execute now): every live executor, with any legal execution: $\operatorname{Ready}(k)=\operatorname{Live}(k)$. This is the present AEM. Restricting it would exclude an executor continuing its own work without outside input, and executors driven by external input, and no guarantee needs the restriction.
-- **Obligation** (who must eventually be given an opportunity): $\operatorname{Pending}(a)$, which holds when the observable state $V_a=(d_a,O_a,(h(\bar p))_{p\in O_a})$ has changed since $a$'s last execution opportunity. Which pending executor runs next is scheduling, outside the model.
+**Three notions, kept apart.**
 
-**Findings.**
+| Notion | Meaning | Read from |
+|---|---|---|
+| opportunity | $a$ executes on the current state: a record $(a,w)$, possibly with $w=()$ | the journal |
+| change | $V_a$ now differs from $V_a$ at the state on which $a$ last settled | the state and the journal |
+| settled: the execution for the current state is complete | $a$'s last record since its allocation is empty, and $V_a$ is unchanged since that record | the state and the journal |
 
-- **Values, not events.** By D-O a program depends only on $V_a$, so a write that leaves $V_a$ unchanged (in a non-cancellative $C$) creates no obligation. Another executor changes $V_a$ only by a write toward $a$, an endpoint transferred or duplicated to $a$, or $a$'s creation (A-E1, A-C).
-- **External triggers are outside.** An executor that must react to the external world (a Tool, a user's executor) is not made pending by any model state. External input is nondeterminism of its program (SEM S6), and reacting to it is the boundary Worker's responsibility.
-- **A declined attempt is not expressible today.** An execution has at least one step and the journal records only commits, so "$a$ had its opportunity and did nothing" leaves no trace. Proposed: allow the empty execution ($n=0$) as a commit; its record means that $a$ ran on that state and changed nothing. $\operatorname{Pending}$ is then derived from the journal: $V_a$ changed by records after $a$'s last record, or $a$ has no record since its creation. After a restore it is derived from the kept prefix, with no special rule.
-  - Why necessary: without it "this executor processed its current state" cannot be stated, so obligations cannot be defined.
-  - Why this model: it concerns the unit of execution, independent of distribution.
-  - Why not derived: the journal records only non-empty commits, and declining changes no state.
-  - What it excludes: nothing; it adds empty records, which allocate nothing and which replay and identities ignore. The definition of execution changes from $n\ge1$ to $n\ge0$, so the AEM proofs are re-checked.
-- **What is a theorem and what is a contract.** That a commit by $a$ clears $a$'s obligation and creates obligations exactly for the other executors whose $V$ changed is a theorem (from A-E1 and A-C). That every pending executor eventually has an opportunity is a fairness contract, stated as an assumption: as a theorem it would restate its assumption.
+An opportunity is not completion: an executor may execute on a state and still have more to do on it, or on the state its execution produced.
 
-**Decisions needed.** (1) Permission stays $\operatorname{Ready}=\operatorname{Live}$; obligation $\operatorname{Pending}$ is AEM semantics, by values, with external triggers stated as outside. (2) The empty execution as a commit. (3) Activation fairness as an explicit contract.
+**Proposed definitions.**
+
+- **Permission**, unchanged: $\operatorname{Ready}(a)=\operatorname{Live}(a)$. Any live executor may execute any legal execution, settled or not.
+- **Empty execution:** an execution may have $n=0$. $(a,())$ is legal for every live $a$; it is applied as $M\to M$ and its record is appended.
+- **Settled:** at $k=(M,J,\eta)$, $\operatorname{Settled}(a)$ holds when $a$'s last record in $J$ since its allocation is $(a,())$ at position $i$, and $V_a$ at $M$ equals $V_a$ at $\operatorname{Replay}(M_0,J[{:}i])$.
+- **Obligation:** $\operatorname{Pending}(a)\iff\operatorname{Live}(a)\wedge\neg\operatorname{Settled}(a)$.
+
+**Own changes.** Only an empty execution settles. A non-empty execution leaves its executor pending, whether or not it changed its own $V_a$. In $a[s_0]\to a[s_1]\to a[s_2]$, after the first commit $a$ is pending and must be given another opportunity. It is settled when it executes $()$ on a state.
+
+The reason is in the AEM, not the DEM. A program may be nondeterministic. That $a$ ran on $V$ and chose $w$ does not mean it has nothing more to do on $V$, or on the result. The program says that only by the empty execution.
+
+**Others' changes, by values.** For $b\ne a$, an execution of $a$ unsettles $b$ exactly when it changes $V_b$. That happens only by a write toward $b$, an endpoint transferred or duplicated to $b$, or $b$'s creation (A-E1, A-C). A write that leaves $V_b$ unchanged does not unsettle $b$: in a non-cancellative $C$, $y+x=y$ with $x\ne0$ is possible. By D-O the program depends only on $V_b$.
+
+**Restore.** $\operatorname{Pending}$ is a function of $(M,J)$, so after a restore it is computed from the kept prefix, with no special rule. An executor whose settling record was discarded is pending, unless an earlier record in the prefix settles it.
+
+**External triggers are outside.** An executor that reacts to the external world is not made pending by any model state.
+- External input is nondeterminism of its program (SEM S6). Reacting to it is the boundary Worker's responsibility.
+- Being permitted ($\operatorname{Ready}=\operatorname{Live}$), such an executor may execute at any time.
+
+**One record kind.** The empty execution is recorded like every other execution. $(a,())$ is the $n=0$ case of a legal sequence of one actor's steps, told apart by $w=()$, not by a kind (rule 6). The alternatives:
+- **No record.** "$a$ settled on this state" would leave no trace, so $\operatorname{Pending}$ would not be derivable from the journal. A restarted implementation would need other persisted state for it.
+- **A separate "decline" kind.** A new kind for what the empty sequence already expresses.
+
+Only $a$'s last record is read, so an implementation may drop an empty record of $a$ that has a later record of $a$.
+
+**Rule 2, the empty execution.**
+- **Why necessary:** without it, "the execution for this state is complete" cannot be stated. The obligation would then never end, and it would not be derivable from the journal.
+- **Why this model:** it concerns the unit of execution, independent of distribution.
+- **Why not derived:** the journal records only non-empty executions, and settling changes no state.
+- **What it excludes:** nothing. It adds records that allocate nothing and that replay and identities ignore. The definition of execution changes from $n\ge1$ to $n\ge0$, so the AEM proofs are re-checked. A-A2 holds with the empty path.
+
+**Rule 2, $\operatorname{Settled}$ and $\operatorname{Pending}$.**
+- **Why necessary:** when executions occur is part of the AEM's purpose. Without an obligation, an executor whose state changed may never execute again, and the DEM has no execution semantics to preserve.
+- **Why this model:** they are defined from the AEM state and journal alone.
+- **Why not derived:** no existing definition relates an executor to the states it has executed on.
+- **What it excludes:** no state and no execution. They are predicates, and permission is unchanged.
+
+**Proposed theorems,** from the definitions, A-E1 and A-C:
+- **A-O1 (non-empty commit).** After $(a,w)$ with $w\ne()$, $a$ is pending if it is live. For $b\ne a$, $b$ is settled after the commit iff it was settled before and $V_b$ is unchanged.
+- **A-O2 (empty commit).** After $(a,())$, $a$ is settled, and no other executor's $\operatorname{Settled}$ changes.
+
+**Fairness is a contract.** That every pending executor is eventually given an opportunity is assumed, not proved: as a theorem it would restate its assumption. In a run, an executor that is pending and live from some point on executes at some later point. Whether it then settles is its program's choice: a program that never settles runs forever, and that is its semantics.
+
+**Decisions needed.**
+1. The obligation as AEM semantics, with the three notions. $\operatorname{Pending}=\operatorname{Live}\wedge\neg\operatorname{Settled}$, only an empty execution settles, and an executor's own non-empty execution leaves it pending.
+2. The empty execution as a commit of the one record kind ($n\ge0$).
+3. Activation fairness as an explicit contract.
