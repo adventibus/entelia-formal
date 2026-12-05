@@ -304,7 +304,7 @@ $$\operatorname{Executable}_{\mathrm{DEM}}(e)=\{a\in\operatorname{Executable}_{\
 
 - **What can be delegated.** These are the executors to which the DEM can delegate a new activation now. An executor in $\operatorname{Executable}_{\mathrm{EM}}(k_e)$ that holds a right is still to be executed, but it is already delegated, and its Worker continues.
 - **No new state.** $\operatorname{Executable}_{\mathrm{EM}}$ is read from the journal, so it survives the loss of DEM or Worker local state: rights are lost, executability is not.
-- **Quiescence.** $\operatorname{Executable}_{\mathrm{DEM}}(e)=\varnothing$ with no right held is the same as $\operatorname{Executable}_{\mathrm{EM}}(k_e)=\varnothing$ with no right held. Under the guard (E12 (ii)) it is a stop: only a restore can follow. Under (i), no execution is required.
+- **Quiescence.** $\operatorname{Executable}_{\mathrm{DEM}}(e)=\varnothing$ with no right held is the same as $\operatorname{Executable}_{\mathrm{EM}}(k_e)=\varnothing$ with no right held. It is a stop at the level of transitions: no acquire is possible, and no commit is possible without a right. Only a restore can follow. External input reaches the machine only through executors that never declare $()$, so a system with live external boundaries is never stopped.
 
 **The existing semantics to keep.** A Worker computes on a view observed earlier. Changes by others since observation, such as arrivals and endpoints, stay outside the view, and a commit is realized on the later actual state with them kept exactly (D-T, D-4). Other executors' commits never force a Worker to restart.
 
@@ -318,7 +318,22 @@ So $()$ is realized only when the activation's view agrees with $a$'s actual con
 - **Why not derived:** D-T realizes every locally legal execution meeting $\operatorname{SideOK}$, and it would realize $()$ trivially.
 - **What it excludes:** only empty executions on stale views, which do not exist in today's DEM. No existing commit is restricted, and the no-restart property is kept whole.
 
-**Under the guard (E12 decision (ii)).** The DEM inherits the guard through its projection. Acquire requires $a\in\operatorname{Executable}_{\mathrm{DEM}}(e)$, and a commit requires $a\in\operatorname{Executable}_{\mathrm{EM}}(k_e)$. This excludes no existing DEM run: without empty records every live executor is executable. After an accepted $()$, its Worker ends the activation.
+**Starting and continuing are separate.** $\operatorname{Executable}$ governs starting; the right governs continuing.
+
+| Transition | Condition |
+|---|---|
+| acquire (the DEM delegates a new execution) | as today, and $a\in\operatorname{Executable}_{\mathrm{DEM}}(e)$ |
+| non-empty commit | as today: the right, $\operatorname{LExec}$, $\operatorname{SideOK}$ (D-T) |
+| empty commit | as today, and $\Lambda\sim\operatorname{observe}(k,a)$ |
+| release, revoke, restore | as today |
+
+A commit under a held right is never checked against $\operatorname{Executable}$. An execution started while $a$ was executable is committed even if others' commits have since made $a$ not executable (E12.3). The DEM's projection to EM commits is unchanged.
+
+Rule 2 for the acquire premise:
+- **Why necessary:** without it, $\operatorname{Executable}_{\mathrm{DEM}}=\varnothing$ does not stop delegation, and an executor that declared it had nothing to do is activated again on the same context.
+- **Why this model:** acquire, the delegation of a new execution, is a DEM transition. It realizes the EM's selection contract.
+- **Why not derived:** acquire today requires only a live executor without a right.
+- **What it excludes:** only acquiring an executor that declared $()$ on its unchanged current context. No existing DEM run is excluded: without empty records every live executor is executable.
 
 **Boundaries correspond.** Only an accepted empty commit removes $a$ from $\operatorname{Executable}$. It projects (D-1) to the EM's $(a,())$.
 - Release and revoke change no EM state. An activation that ends without $()$ leaves $a$ executable, which is the safe direction.
@@ -347,6 +362,6 @@ So $()$ is realized only when the activation's view agrees with $a$'s actual con
   - the journal no longer extends $J_e$, because a restore discarded a record of $J_e$. D-E then applies again from the restored state.
 
   It observes a context after the change, not every intermediate one: several changes may merge into one observation.
-- **Commit progress**, unchanged. D-T at the DEM gives an applicable commit for every non-empty locally legal execution meeting $\operatorname{SideOK}$, as today. Under the guard it also needs $a\in\operatorname{Executable}_{\mathrm{EM}}(k_e)$, which holds in every run without empty records. Whether a commit is proposed is the Worker's choice.
+- **Commit progress**, unchanged. D-T at the DEM gives an applicable commit for every non-empty locally legal execution meeting $\operatorname{SideOK}$, as today. Whether a commit is proposed is the Worker's choice.
 
-**Decision needed.** (7) The empty execution is realized only on a current view.
+**Decisions needed.** (7) The empty execution is realized only on a current view. (8) Acquire requires $a\in\operatorname{Executable}_{\mathrm{DEM}}(e)$; commits are not checked against $\operatorname{Executable}$.
