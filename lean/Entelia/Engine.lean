@@ -13,3 +13,4 @@ import Entelia.Engine.Proofs.Rights
 import Entelia.Engine.Proofs.External
 import Entelia.Engine.Proofs.Own
 import Entelia.Engine.Proofs.Sim
+import Entelia.Engine.Proofs.Exact

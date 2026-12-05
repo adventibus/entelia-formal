@@ -292,3 +292,4 @@ The theorems are stated as propositions in `Entelia.Kernel.Statements` and
 #print axioms Entelia.Engine.rel_observe
 #print axioms Entelia.Engine.e_V2
 #print axioms Entelia.Engine.e_4
+#print axioms Entelia.Engine.e_T_exact
