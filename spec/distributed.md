@@ -317,8 +317,16 @@ The correspondence is therefore the existing projection, not a new relation.
 
 **Proposed results.**
 - **D-W (no lost wakeup).** In every reachable DEM state, if $a$ is settled, its actual observable state agrees with the view on which its settling empty commit was accepted. This follows from the restriction at that commit and from $V_a$ being unchanged since.
-- **D-E (a later observation).** Assume two contracts: an executor that is pending, live and without a right is eventually activated; and every activation eventually ends. Then if $a$ is pending at position $i$ and stays so, some activation of $a$ observes at a position $\ge i$.
-  - It observes a state after the change, not every intermediate state: several changes may merge into one observation.
+- **D-E (a later observation).** Assume two contracts:
+  - **Activation fairness:** an executor that is pending and live, and holds no right, is eventually activated.
+  - **No right is held forever:** every right is eventually released or revoked. This does not require a program to terminate: a revoke needs no cooperation from the Worker.
+
+  Then for every reachable state $e$ at which $a$ is pending, with journal $J_e$, eventually one of these holds:
+  - $a$ is not pending;
+  - an activation of $a$ observes a journal of which $J_e$ is a prefix;
+  - the journal is no longer an extension of $J_e$, because a restore discarded a record of $J_e$. The obligation is then that of the restored state, and D-E applies again from it.
+
+  The statement compares kept histories, not positions: after a restore, a position $\ge|J_e|$ need not contain $J_e$. It observes a state after the change, not every intermediate state: several changes may merge into one observation.
   - D-E is nearly its own contracts. It is stated to make explicit what fairness gives, namely that an acquire observes the current journal.
 - **Commit progress**, unchanged. D-T at the DEM gives an applicable commit. An empty commit is applicable exactly when the view is current. Whether a commit is proposed is the Worker's choice.
 

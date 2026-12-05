@@ -358,9 +358,11 @@ An opportunity is not completion: an executor may execute on a state and still h
 
 **Own changes.** Only an empty execution settles. A non-empty execution leaves its executor pending, whether or not it changed its own $V_a$. In $a[s_0]\to a[s_1]\to a[s_2]$, after the first commit $a$ is pending and must be given another opportunity. It is settled when it executes $()$ on a state.
 
-The reason is in the AEM, not the DEM. A program may be nondeterministic. That $a$ ran on $V$ and chose $w$ does not mean it has nothing more to do on $V$, or on the result. The program says that only by the empty execution.
+The reason is in the AEM, not the DEM. A program may be nondeterministic. That $a$ ran on $V$ and chose $w$ does not mean it has nothing more to do on $V$, or on the result. The program says that only by the empty execution. This is intended, and it is stronger than settling by an unchanged $V_a$: under that alternative a non-empty execution that leaves $V_a$ unchanged would settle $a$ although its program may still have more to do on $V_a$.
 
-**Others' changes, by values.** For $b\ne a$, an execution of $a$ unsettles $b$ exactly when it changes $V_b$. That happens only by a write toward $b$, an endpoint transferred or duplicated to $b$, or $b$'s creation (A-E1, A-C). A write that leaves $V_b$ unchanged does not unsettle $b$: in a non-cancellative $C$, $y+x=y$ with $x\ne0$ is possible. By D-O the program depends only on $V_b$.
+**Others' changes, by values.** For $b\ne a$, an execution of $a$ adds no record of $b$, so it affects $\operatorname{Settled}(b)$ only through $V_b$: $b$ is settled after it exactly when $b$'s last record is $(b,())$ at some $i$ and $V_b$ equals its value at $i$. $V_b$ changes only by a write toward $b$, an endpoint transferred or duplicated to $b$, or $b$'s creation (A-E1, A-C).
+- A write that leaves $V_b$ unchanged does not unsettle $b$: in a non-cancellative $C$, $y+x=y$ with $x\ne0$ is possible.
+- A change and a change back, $V_0\to V_1\to V_0$, leave $b$ settled again at $V_0$. The intermediate value need not be executed on: by D-O the program depends only on $V_b$.
 
 **Restore.** $\operatorname{Pending}$ is a function of $(M,J)$, so after a restore it is computed from the kept prefix, with no special rule. An executor whose settling record was discarded is pending, unless an earlier record in the prefix settles it.
 
@@ -371,8 +373,6 @@ The reason is in the AEM, not the DEM. A program may be nondeterministic. That $
 **One record kind.** The empty execution is recorded like every other execution. $(a,())$ is the $n=0$ case of a legal sequence of one actor's steps, told apart by $w=()$, not by a kind (rule 6). The alternatives:
 - **No record.** "$a$ settled on this state" would leave no trace, so $\operatorname{Pending}$ would not be derivable from the journal. A restarted implementation would need other persisted state for it.
 - **A separate "decline" kind.** A new kind for what the empty sequence already expresses.
-
-Only $a$'s last record is read, so an implementation may drop an empty record of $a$ that has a later record of $a$.
 
 **Rule 2, the empty execution.**
 - **Why necessary:** without it, "the execution for this state is complete" cannot be stated. The obligation would then never end, and it would not be derivable from the journal.
@@ -387,8 +387,8 @@ Only $a$'s last record is read, so an implementation may drop an empty record of
 - **What it excludes:** no state and no execution. They are predicates, and permission is unchanged.
 
 **Proposed theorems,** from the definitions, A-E1 and A-C:
-- **A-O1 (non-empty commit).** After $(a,w)$ with $w\ne()$, $a$ is pending if it is live. For $b\ne a$, $b$ is settled after the commit iff it was settled before and $V_b$ is unchanged.
-- **A-O2 (empty commit).** After $(a,())$, $a$ is settled, and no other executor's $\operatorname{Settled}$ changes.
+- **A-O1 (non-empty commit).** After $(a,w)$ with $w\ne()$, $a$ is pending if it is live. For $b\ne a$, $b$'s last record is unchanged, and $b$ is settled after the commit iff that record is $(b,())$ at some $i$ and $V_b$ after the commit equals $V_b$ at $i$. In particular a settled $b$ whose $V_b$ is unchanged stays settled, and a commit that returns $V_b$ to its value at $i$ settles $b$ again.
+- **A-O2 (empty commit).** After $(a,())$, $a$ is settled, and no other executor's $\operatorname{Settled}$ changes, since $M$ is unchanged.
 
 **Fairness is a contract.** That every pending executor is eventually given an opportunity is assumed, not proved: as a theorem it would restate its assumption. In a run, an executor that is pending and live from some point on executes at some later point. Whether it then settles is its program's choice: a program that never settles runs forever, and that is its semantics.
 
