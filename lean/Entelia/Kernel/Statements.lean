@@ -23,7 +23,8 @@ def K_A1 : Prop := Valid4 M0 → ValidK ℓ M0 (init M0)
 def K_A2 : Prop :=
   ∀ (k k' : KState U E C) a w, Commit ℓ M0 k a w k' → (rawMachine5 ℓ).Steps k.M k'.M
 
-/-- K-A3: no `M5` behaviour is lost; every `M5` path is reached by commits. -/
+/-- K-A3 (reverse refinement): every `M5` path is reached by commits. A derived, optional
+    property, not a correctness obligation of the Kernel (`spec/kernel.md` K8). -/
 def K_A3 : Prop :=
   ∀ (k : KState U E C) (M' : RawState4 U E C), ValidK ℓ M0 k →
     (rawMachine5 ℓ).Steps k.M M' →

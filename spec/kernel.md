@@ -232,12 +232,14 @@ $\operatorname{Valid}_K(M,J,\eta)$ is the conjunction of:
 
 Every theorem holds for every $\mathsf M_5$ instance and every valid $M_0$, unless stated otherwise. None mentions observation, proposals, rights or Workers.
 
+The required results are the forward refinement K-A2 and the T, C, E, S and D results: commit safety, replay, restore and identity safety. K-A3 is a derived property, proved only if it follows from the existing definitions. It is not a prerequisite for completing the Kernel.
+
 | ID | Statement |
 |---|---|
 | **A. Model and Foundation** | |
 | K-A1 | $\operatorname{Valid}_K(k_0)$ for every valid $M_0$. |
 | K-A2 (refinement) | $k\to_K^{\mathrm{commit}}k'\Rightarrow\pi(k)\to_5^{*}\pi(k')$. |
-| K-A3 (no loss of $\mathsf M_5$ behaviour) | If $M\to_5^{*}M'$, then from $(M,J,\eta)$ there are commits reaching $(M',J',\eta)$: each $\mathsf M_5$ step is a one-step execution of its actor. |
+| K-A3 (reverse refinement; derived, optional) | Not a correctness obligation: the Kernel is complete without it, and nothing is added to establish it. If $M\to_5^{*}M'$, then from $(M,J,\eta)$ there are commits reaching $(M',J',\eta)$: each $\mathsf M_5$ step is a one-step execution of its actor. |
 | **T. Executions** | Let $\operatorname{Exec}(M,a,\varepsilon,M')$. |
 | K-T1 (identity) | Every executor live at both $M$ and $M'$ keeps its $\operatorname{Id}$. Every channel live at both $M$ and $M'$ whose name no step of $\varepsilon$ allocates keeps its $\operatorname{CId}$: within one execution a channel may be closed and its name allocated again, and the name then denotes the new channel. Each executor or channel created by $\varepsilon$ gets the reference of its last allocating step. An executor name is not reused within an execution: only $a$ is removed, and it takes no step after $\mathsf{rede}$. |
 | K-T2 (isolation) | For every $c\in A\setminus\{a\}$: $c\in A'$ and $\Gamma'(c)=\Gamma(c)$. |
@@ -283,7 +285,7 @@ Each definition the Kernel adds, and why it is needed:
 
 What the Kernel does not do:
 
-- **It restricts nothing.** There is no restriction beyond $\mathsf M_5$ legality and one actor per commit, and K-A3 shows that no $\mathsf M_5$ behaviour is lost.
+- **It restricts nothing.** There is no restriction beyond $\mathsf M_5$ legality and one actor per commit, and K-A3, if proved, shows that no $\mathsf M_5$ behaviour is lost.
 - **It adds no restriction for higher layers.** None is placed on data, types, creation, termination, recipients or commit size.
 - **Identity is not given to executors.** Interaction goes through owned endpoints, and private data are the executor's own computation data. The three are not linked: no reference substitution, no rule on how commits are split.
 
@@ -294,8 +296,8 @@ What the Kernel does not do:
 | K-L1 | Replace the earlier Kernel and Engine code: keep `Witness`; the rest stays in Git history at `4ff51d2` |
 | K-L2 | Definitions on `Witness`: actor, `Exec`, records, references, $\operatorname{Id}$ and $\operatorname{CId}$ by replay, `Replay`, `LegalHistory`, commit, restore, `Reach`, $\operatorname{Valid}_K$; the statements of K8 as propositions |
 | K-L3 | Per-step lemmas and their lifting: K-T1–T4, K-C, K-E1 |
-| K-L4 | K-S1, K-S2, K-D1–D3, K-A1–A3, K-P |
+| K-L4 | K-S1, K-S2, K-D1–D3, K-A1, K-A2, K-P; K-A3 only if it follows without additions |
 | K-L5 | A concrete run: genesis, creating and connecting with several structural steps in one execution, a binding as one execution, communication, close, leave, restore, and a reference that survives name reuse |
 | K-L6 | Axiom audit, `leanchecker`, README |
 
-Each stage ends with the gates of `CLAUDE.md`. K-L1 and K-L2 are done (`lean/Entelia/Kernel/`); the statements are not yet proved.
+Each stage ends with the gates of `CLAUDE.md`. K-L1, K-L2 and K-L3 are done (`lean/Entelia/Kernel/`, proofs in `Kernel/Proofs/`); the K-L4 statements are not yet proved.

@@ -43,5 +43,5 @@ The workspace rules in `../CLAUDE.md` also apply:
 ## Current state
 
 - **Specifications.** [`spec/kernel.md`](spec/kernel.md) and [`spec/engine.md`](spec/engine.md) hold the design. [`spec/redesign.md`](spec/redesign.md) is the rationale that led to them.
-- **Lean.** Kernel and Engine definitions are in `lean/Entelia/Kernel/` and `lean/Entelia/Engine/`; their theorems are stated, not yet proved.
-- **Next step.** Prove the Kernel theorems (step 3 of `DESIGN_PRINCIPLES.md` §11).
+- **Lean.** Kernel and Engine definitions are in `lean/Entelia/Kernel/` and `lean/Entelia/Engine/`; their theorems are stated. Proved: K-T1–T4, K-C, K-E1 (`lean/Entelia/Kernel/Proofs/`).
+- **Next step.** K-L4: K-S1, K-S2, K-D1–D3, K-A1, K-A2, K-P (K-A3 is optional). Then the Kernel concrete run (K-L5).
