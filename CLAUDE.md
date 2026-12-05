@@ -43,5 +43,6 @@ The workspace rules in `../CLAUDE.md` also apply:
 ## Current state
 
 - **Specifications.** [`spec/kernel.md`](spec/kernel.md) and [`spec/engine.md`](spec/engine.md) hold the design. [`spec/redesign.md`](spec/redesign.md) is the rationale that led to them.
-- **Lean.** Kernel and Engine definitions are in `lean/Entelia/Kernel/` and `lean/Entelia/Engine/`; their theorems are stated. The Kernel is complete: every theorem proved except the optional K-A3, a concrete run, and the review in `spec/kernel.md` K11. The Engine theorems are not proved.
-- **Next step.** The Engine proofs (`spec/engine.md` E10, E-L2 onward). The five Engine defects are resolved in the specification and the definitions (approved: per-allocation renaming, side conditions on hidden endpoints, the observation position and arrivals from the journal, run-level right safety, a local view by construction). Foundation and Kernel are not changed for Engine proofs.
+- **Lean.** Kernel and Engine are in `lean/Entelia/Kernel/` and `lean/Entelia/Engine/`. The Kernel is complete: every theorem proved except the optional K-A3, a concrete run, and the review in `spec/kernel.md` K11. The Engine is complete: every theorem of E4, E5 and E8 proved (including the applicable commit), a concrete run, and the review in `spec/engine.md` E11. Foundation and Kernel were not changed for the Engine.
+- **Approved Engine corrections.** `Rel` clause 4 states that a channel known at both ends has no arrivals; the view has no channel-identity snapshot (identities come from the current journal); the view's payload function is total and meaningful only on its endpoints; commit has no release flag.
+- **Next step.** Core, when the user starts it.

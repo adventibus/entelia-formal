@@ -29,16 +29,31 @@ theorem e_1 : E_1 (W := W) (X := X) ℓ M0 := by
   | commit _ _ _ _ hc _ => exact Or.inr (Or.inl ⟨_, _, hc⟩)
   | restore hr => exact Or.inr (Or.inr ⟨_, hr⟩)
 
-theorem nextRight_cases {rel : Bool} {w : W} {x : X} {n obs : Nat} {ρ : E → E}
-    {k' : KState U E C} {r : Option (LView E C)} {r' : Option (Right W X E C)}
-    (h : NextRight M0 rel w x n obs ρ k' r r') :
+/-- E-1, corollary. -/
+theorem e_1_reach : E_1_reach (W := W) (X := X) ℓ M0 := by
+  intro s h
+  suffices hs : ∀ s1 s2 : EState W X U E C, (engine ℓ M0).Steps s1 s2 →
+      Reach ℓ M0 s1.k → Reach ℓ M0 s2.k from hs _ _ h (.refl _)
+  intro s1 s2 hs
+  induction hs with
+  | refl => exact id
+  | step hst _ ih =>
+    intro hk
+    refine ih ?_
+    rcases e_1 _ _ hst with he | hc | hr
+    · rw [he]; exact hk
+    · exact hk.trans (.single (Or.inl hc))
+    · exact hk.trans (.single (Or.inr hr))
+
+theorem nextRight_cases {w : W} {x : X} {n obs : Nat} {ρ : E → E}
+    {r : Option (LView E C)} {r' : Option (Right W X E C)}
+    (h : NextRight w x n obs ρ r r') :
     r' = none ∨ ∃ Λ'', r' = some ⟨w, x, n + 1, Λ'', obs⟩ := by
   cases r with
   | none => exact Or.inl h
   | some Λ' =>
-    rcases h with ⟨_, h⟩ | ⟨_, Λ'', _, h⟩
-    · exact Or.inl h
-    · exact Or.inr ⟨Λ'', h⟩
+    obtain ⟨Λ'', _, h⟩ := h
+    exact Or.inr ⟨Λ'', h⟩
 
 /-- Issued identities only grow. -/
 theorem step_issued {s s' : EState W X U E C} {l : Label W X U E C}
@@ -75,7 +90,7 @@ theorem step_held {s s' : EState W X U E C} {l : Label W X U E C}
     by_cases hc : c = cre
     · subst hc; simp [setAt_self] at hr'
     · simp only [setAt_ne _ _ hc] at hr'; exact ⟨r', hr', rfl, rfl, Nat.le_refl _⟩
-  | @commit cre w x n obs Λ _ _ _ _ _ _ _ _ hR _ _ _ _ hN =>
+  | @commit cre w x n obs Λ _ _ _ _ _ _ _ hR _ _ _ _ hN =>
     by_cases hc : c = cre
     · subst hc; simp only [setAt_self] at hr'
       rcases nextRight_cases hN with h0 | ⟨Λ'', h1⟩
@@ -131,7 +146,7 @@ theorem rightsInv_step {s s' : EState W X U E C} {l : Label W X U E C}
         · subst hc'; simp [setAt_self] at hr'
         · simp only [setAt_ne _ _ hc, setAt_ne _ _ hc'] at hr hr'
           exact huniq c c' r r' hr hr' hrid
-  | @commit cre w x n obs Λ _ _ _ _ _ _ _ r1 hR _ _ _ _ hN =>
+  | @commit cre w x n obs Λ _ _ _ _ _ _ r1 hR _ _ _ _ hN =>
     have hold : ∀ c r, (setAt s.right cre r1 : Cre U → Option (Right W X E C)) c = some r →
         ∃ r0, s.right c = some r0 ∧ r0.rid = r.rid := by
       intro c r hr
@@ -209,7 +224,7 @@ theorem e_2 : E_2 (W := W) (X := X) ℓ M0 := by
 
 /-- E-3 (at most once). -/
 theorem e_3 : E_3 (W := W) (X := X) ℓ M0 := by
-  intro s0 s1 s2 s3 cre cre' w w' x n lw lw' rel rel' h0 hc01 h12 hc23
+  intro s0 s1 s2 s3 cre cre' w w' x n lw lw' h0 hc01 h12 hc23
   have hI := reachE_inv h0
   -- the right `x` at `s0` has number `n`
   have hR0 : ∃ Λ obs, s0.right cre = some ⟨w, x, n, Λ, obs⟩ := by
@@ -222,7 +237,7 @@ theorem e_3 : E_3 (W := W) (X := X) ℓ M0 := by
       n + 1 ≤ r'.count := by
     intro c r' hr' hrid
     cases hc01 with
-    | @commit _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hN =>
+    | @commit _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hN =>
       by_cases hc : c = cre
       · subst hc; simp only [setAt_self] at hr'
         rcases nextRight_cases hN with h0' | ⟨Λ'', h1'⟩

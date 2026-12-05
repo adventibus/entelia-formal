@@ -42,7 +42,7 @@ theorem simInv_step (hv : Valid4 M0) {s s' : EState W X U E C} {l : Label W X U 
     by_cases hc : c = cre
     · subst hc; simp [setAt_self] at hr
     · simp only [setAt_ne _ _ hc] at hr; exact hR c r hr
-  | @commit cre w x n obs Λ lw rel a ρ t rv k' r' hown ha hlx hreal hc hN =>
+  | @commit cre w x n obs Λ lw a ρ t rv k' r' hown ha hlx hreal hc hN =>
     have hV' : ValidK ℓ M0 k' := k_S1 hv s.k k' hV (Or.inl ⟨a, t, hc⟩)
     have hlen : s.k.J.length ≤ k'.J.length := by
       obtain ⟨_, _, _, hJ, _⟩ := hc; rw [hJ]; simp
@@ -54,10 +54,9 @@ theorem simInv_step (hv : Valid4 M0) {s s' : EState W X U E C} {l : Label W X U 
       cases rv with
       | none => cases hN
       | some Λ' =>
-        rcases hN with ⟨_, hN⟩ | ⟨_, Λ'', hupd, hN⟩
-        · cases hN
-        · cases hN
-          exact ⟨Nat.le_trans hobs hlen,
+        obtain ⟨Λ'', hupd, hN⟩ := hN
+        cases hN
+        exact ⟨Nat.le_trans hobs hlen,
             e_V2 Λ Λ' Λ'' obs s.k k' c a lw t ρ hV hobs hrel ha hlx hreal hc hupd⟩
     · simp only [setAt_ne _ _ hcc] at hr
       obtain ⟨hobs', hrel'⟩ := hR c r hr
@@ -66,15 +65,19 @@ theorem simInv_step (hv : Valid4 M0) {s s' : EState W X U E C} {l : Label W X U 
   | @restore i k' hres =>
     exact ⟨k_S1 hv s.k k' hV (Or.inr ⟨i, hres⟩), fun _ _ hr => by simp at hr⟩
 
-/-- E-4 (simulation). -/
-theorem e_4 : E_4 (W := W) (X := X) ℓ M0 := by
-  intro hv s h
+/-- Every reachable Engine state satisfies the simulation invariant. -/
+theorem reachE_simInv (hv : Valid4 M0) {s : EState W X U E C} (h : ReachE ℓ M0 s) :
+    SimInv ℓ M0 s := by
+  unfold ReachE at h
   suffices hs : ∀ s1 s2 : EState W X U E C, (engine ℓ M0).Steps s1 s2 → SimInv ℓ M0 s1 →
       SimInv ℓ M0 s2 from
-    (hs _ _ h ⟨k_S2 hv (init M0) (.refl _), fun _ _ hr => by simp [einit] at hr⟩).2
+    hs _ _ h ⟨k_S2 hv (init M0) (.refl _), fun _ _ hr => by simp [einit] at hr⟩
   intro s1 s2 hs
   induction hs with
   | refl => exact id
   | step hst _ ih => obtain ⟨_, hst⟩ := hst; exact fun hI => ih (simInv_step hv hst hI)
+
+/-- E-4 (simulation). -/
+theorem e_4 : E_4 (W := W) (X := X) ℓ M0 := fun hv _ h => (reachE_simInv hv h).2
 
 end Entelia.Engine

@@ -25,11 +25,6 @@ theorem rn_id (r : Ref E) : rn id r = r := by cases r; rfl
 
 theorem rn_dual (ρ : E → E) (r : Ref E) : (rn ρ r).dual = rn ρ r.dual := rfl
 
-theorem Arr_congr {J : List (Record U E C)} {obs : Nat} {cre : Cre U}
-    {κ κ' : E → Option (CRef E)} {p : Ref E} (h : κ p.chan = κ' p.chan) :
-    Arr J obs cre κ p = Arr J obs cre κ' p := by
-  unfold Arr; rw [h]
-
 /-- No arrivals are counted from an allocation at or after the end of the journal. -/
 theorem Arr_late {J : List (Record U E C)} {obs : Nat} {cre : Cre U}
     {κ : E → Option (CRef E)} {p : Ref E} {g i n : Nat} (hi : J.length ≤ i)
@@ -137,6 +132,154 @@ theorem rpath_term_none {Λ Λ' : LView E C} {lw : List (LStep E C)} :
     LExecPath ℓ Λ (.term :: lw) (some Λ') → False := by
   intro ⟨_, h⟩; simp [lapply] at h
 
+end Walk
+
+/-- One step of the realization walk: the concrete step and the next renaming and
+    arrivals. -/
+def StepRel (a : U) (ρ : E → E) (α : Ref E → C) :
+    LStep E C → TStep U E C → (E → E) → (Ref E → C) → Prop
+  | .comp d', t, ρ1, α1 => t = .comp a d' ∧ ρ1 = ρ ∧ α1 = α
+  | .write p d v, t, ρ1, α1 => t = .write (rn ρ p) d v ∧ ρ1 = ρ ∧ α1 = α
+  | .read p u v, t, ρ1, α1 => t = .read (rn ρ p).dual (u + α p) v ∧ ρ1 = ρ ∧ α1 = α
+  | .spawn v e σ, t, ρ1, α1 =>
+      ∃ c e', t = .spawn a c v e' σ ∧ ρ1 = setAt ρ e e' ∧ α1 = zeroAt α e
+  | .dup q f σ, t, ρ1, α1 =>
+      ∃ c f', t = .dup a c (rn ρ q) f' σ ∧ ρ1 = setAt ρ f f' ∧ α1 = zeroAt α f
+  | .xfer p q, t, ρ1, α1 => ∃ c, t = .xfer (rn ρ p) (rn ρ q) c ∧ ρ1 = ρ ∧ α1 = α
+  | .close e, t, ρ1, α1 => t = .redc (ρ e) ∧ ρ1 = ρ ∧ α1 = α
+  | .term, t, ρ1, α1 => t = .rede a ∧ ρ1 = ρ ∧ α1 = α
+
+theorem rpath_cons {a : U} {ρ ρn : E → E} {α : Ref E → C} {s : LStep E C}
+    {lw : List (LStep E C)} {t : TStep U E C} {w : List (TStep U E C)} :
+    RPath a ρ α (s :: lw) (t :: w) ρn ↔
+      ∃ ρ1 α1, StepRel a ρ α s t ρ1 α1 ∧ RPath a ρ1 α1 lw w ρn := by
+  cases s <;> simp only [RPath, StepRel] <;> constructor
+  all_goals first
+    | (rintro ⟨h1, h2⟩; exact ⟨_, _, ⟨h1, rfl, rfl⟩, h2⟩)
+    | (rintro ⟨_, _, ⟨h1, rfl, rfl⟩, h2⟩; exact ⟨h1, h2⟩)
+    | (rintro ⟨c, e, h1, h2⟩; exact ⟨_, _, ⟨c, e, h1, rfl, rfl⟩, h2⟩)
+    | (rintro ⟨_, _, ⟨c, e, h1, rfl, rfl⟩, h2⟩; exact ⟨c, e, h1, h2⟩)
+    | (rintro ⟨c, h1, h2⟩; exact ⟨_, _, ⟨c, h1, rfl, rfl⟩, h2⟩)
+    | (rintro ⟨_, _, ⟨c, h1, rfl, rfl⟩, h2⟩; exact ⟨c, h1, h2⟩)
+
+section Step
+
+variable {Jf : List (Record U E C)} {obs : Nat} {cre : Cre U} {a : U}
+
+/-- The walk invariant is kept by one step. -/
+theorem winv_step {gi i n : Nat} (hi : Jf.length ≤ i) {s : LStep E C} {t : TStep U E C}
+    {Λ Λ1 : LView E C} {M : RawState4 U E C} {ρ ρ1 : E → E} {α α1 : Ref E → C} {ι : Ids U E}
+    (h : WInv Jf obs cre a Λ M ρ α ι) (hll : LLegal ℓ Λ s) (hap : lapply Λ s = some Λ1)
+    (hs : StepRel a ρ α s t ρ1 α1) (hlt : LegalStep ℓ M t) (hat : actor M t = some a) :
+    WInv Jf obs cre a Λ1 (apply M t) ρ1 α1 (idStep gi i n ι t) := by
+  obtain ⟨g, m⟩ := M
+  cases s with
+  | comp d' =>
+    obtain ⟨rfl, h1, h2⟩ := hs; subst ρ1 α1
+    simp only [lapply, Option.some.injEq] at hap; subst hap
+    refine ⟨?_, fun r hr => h.own r hr, fun r hr => h.pay r hr, h.both, h.arr, h.inj⟩
+    show (m.insert a d').lookup a = some d'; simp
+  | write p d v =>
+    obtain ⟨rfl, h1, h2⟩ := hs; subst ρ1 α1
+    simp only [lapply, Option.some.injEq] at hap; subst hap
+    obtain ⟨hp, hd⟩ := hll
+    obtain ⟨hpL, _⟩ := hlt
+    have ho : g.o ⟨rn ρ p, hpL⟩ = a := by
+      have := hat; simp only [actor] at this
+      obtain ⟨_, ho⟩ := ownerOf_eq_some.1 this; exact ho
+    simp only [apply, hpL, ↓reduceDIte, ho]
+    refine ⟨?_, fun r hr => h.own r hr, fun r hr => ?_, h.both, h.arr, h.inj⟩
+    · show (m.insert a d).lookup a = some d; simp
+    · show payloadOf (g.updatePayload _ _, _) _ = _
+      rw [payloadOf_updatePayload]
+      split
+      · next he =>
+        have hrp : r = p.dual := h.rn_inj_dual hr hp (by
+          have := congrArg Ref.dual he; simp only [Ref.dual_dual] at this; exact this)
+        subst hrp
+        have hpay := h.pay p.dual hr
+        have hh : payloadOf (g, m) (rn ρ p) = some (g.h ⟨rn ρ p, hpL⟩) := by
+          simp [payloadOf, hpL]
+        rw [rn_dual, Ref.dual_dual] at hpay
+        rw [hh, Option.some.injEq] at hpay
+        simp only [setAt_self, hpay, Option.some.injEq]
+        rw [CommMonoid.add_assoc, CommMonoid.add_comm (α p.dual), ← CommMonoid.add_assoc]
+      · next he =>
+        have hrp : r ≠ p.dual := fun hrp => he (by subst hrp; rw [rn_dual, Ref.dual_dual])
+        simp only [setAt_ne _ _ hrp]
+        exact (payloadOf_priv g m _ _).trans (h.pay r hr)
+  | read p u v =>
+    obtain ⟨rfl, h1, h2⟩ := hs; subst ρ1 α1
+    simp only [lapply, Option.some.injEq] at hap; subst hap
+    obtain ⟨hp, hu⟩ := hll
+    obtain ⟨hpL, _, d, hd⟩ := hlt
+    have ho : g.o (Endpoint.dual (⟨(rn ρ p).dual, hpL⟩ : Endpoint g.L)) = a := by
+      have := hat; simp only [actor] at this
+      obtain ⟨_, ho⟩ := ownerOf_eq_some.1 this; exact ho
+    have hma : m.lookup a = some Λ.priv := h.priv
+    simp only [apply, hpL, ↓reduceDIte, ho, hma]
+    refine ⟨?_, fun r hr => h.own r hr, fun r hr => ?_, h.both, h.arr, h.inj⟩
+    · show (m.insert a (Λ.priv + v)).lookup a = some (Λ.priv + v); simp
+    · show payloadOf (g.updatePayload _ _, _) _ = _
+      rw [payloadOf_updatePayload]
+      split
+      · next he =>
+        have hrp : r = p := h.rn_inj hr hp (by
+          have := congrArg Ref.dual he; simp only [Ref.dual_dual] at this; exact this)
+        subst hrp
+        simp only [setAt_self]
+      · next he =>
+        have hrp : r ≠ p := fun hrp => he (by subst hrp; rfl)
+        simp only [setAt_ne _ _ hrp]
+        exact (payloadOf_priv g m _ _).trans (h.pay r hr)
+  | spawn v e σ =>
+    obtain ⟨c, e', rfl, rfl, rfl⟩ := hs
+    simp only [lapply, Option.some.injEq] at hap; subst hap
+    obtain ⟨_, hne⟩ := hll
+    obtain ⟨d, hd, hc, he'⟩ := hlt
+    have hd' : m.lookup a = some (d + v) := hd
+    have hca : a ≠ c := fun hac => hc (FinMap.mem_dom.2 (by rw [← hac, hd']; rfl))
+    exact h.alloc (m' := m.insert c v) (c := c) hne he' (by simp [hca]) hi rfl
+  | dup q f σ =>
+    obtain ⟨c, f', rfl, rfl, rfl⟩ := hs
+    simp only [lapply, Option.some.injEq] at hap; subst hap
+    obtain ⟨_, _, hne⟩ := hll
+    obtain ⟨_, _, hf'⟩ := hlt
+    exact h.alloc (c := c) hne hf' rfl hi rfl
+  | xfer p q =>
+    obtain ⟨c, rfl, h1, h2⟩ := hs; subst ρ1 α1
+    simp only [lapply, Option.some.injEq] at hap; subst hap
+    obtain ⟨hp, _, _⟩ := hll
+    obtain ⟨hpL, _, _⟩ := hlt
+    simp only [apply, hpL, ↓reduceDIte]
+    refine ⟨h.priv, fun r ⟨hr, hrp⟩ => ?_, fun r ⟨hr, _⟩ => h.pay r hr,
+      fun r ⟨hr, _⟩ ⟨hd, _⟩ => h.both r hr hd, fun r ⟨hr, _⟩ => h.arr r hr,
+      fun r r' ⟨hr, _⟩ ⟨hr', _⟩ => h.inj r r' hr hr'⟩
+    show ownerOf (g.reassign _ _, m) _ = _
+    rw [ownerOf_reassign]
+    have : rn ρ r ≠ rn ρ p := fun he => hrp (h.rn_inj hr hp he)
+    simp only [this, ite_false]; exact h.own r hr
+  | close e =>
+    obtain ⟨rfl, h1, h2⟩ := hs; subst ρ1 α1
+    simp only [lapply, Option.some.injEq] at hap; subst hap
+    obtain ⟨hpos, _, _, _⟩ := hll
+    have hne : ∀ r, Λ.owned r → r.chan ≠ e → ρ r.chan ≠ ρ e := fun r hr hre he =>
+      hre (h.inj r ⟨e, .pos⟩ hr hpos he)
+    refine ⟨h.priv, fun r ⟨hr, hre⟩ => ?_, fun r ⟨hr, hre⟩ => ?_,
+      fun r ⟨hr, _⟩ ⟨hd, _⟩ => h.both r hr hd, fun r ⟨hr, hre⟩ => ?_,
+      fun r r' ⟨hr, _⟩ ⟨hr', _⟩ => h.inj r r' hr hr'⟩
+    · show ownerOf (g.removeChannel _, m) _ = _
+      rw [ownerOf_removeChannel]
+      simp only [rn, hne r hr hre, ite_false]; exact h.own r hr
+    · show payloadOf (g.removeChannel _, m) _ = _
+      rw [payloadOf_removeChannel]
+      simp only [rn, Ref.dual_chan, hne r hr hre, ite_false]; exact h.pay r hr
+    · rw [h.arr r hr]
+      apply Arr_congr
+      show ι.chan (ρ r.chan) = upd ι.chan (ρ e) none (ρ r.chan)
+      rw [upd_ne _ _ (hne r hr hre)]
+  | term => simp [lapply] at hap
+
 /-- The walk: the invariant holds after the whole commit. -/
 theorem walk_inv {gi i : Nat} (hi : Jf.length ≤ i) :
     ∀ (lw : List (LStep E C)) (t : List (TStep U E C)) (Λ Λ' : LView E C)
@@ -150,127 +293,17 @@ theorem walk_inv {gi i : Nat} (hi : Jf.length ≤ i) :
     exact ⟨α, h⟩
   | [], _ :: _, _, _, _, _, _, _, _, _, _, _, hr, _ => by simp [RPath] at hr
   | _ :: _, [], _, _, _, _, _, _, _, _, _, _, hr, _ => by cases ‹LStep E C› <;> simp [RPath] at hr
-  | s :: lw, t :: w, Λ, Λ', ⟨g, m⟩, ρ, ρf, α, ι, n, h, hl, hr, ⟨hlt, hat, hw⟩ => by
+  | s :: lw, t :: w, Λ, Λ', M, ρ, ρf, α, ι, n, h, hl, hr, ⟨hlt, hat, hw⟩ => by
     obtain ⟨hll, hrest⟩ := hl
-    cases s with
-    | comp d' =>
-      obtain ⟨rfl, hr⟩ := hr
-      simp only [lapply] at hrest
-      simp only [actor] at hat
-      refine walk_inv hi lw w _ Λ' _ ρ ρf α _ (n + 1) ?_ hrest hr hw
-      refine ⟨?_, fun r hr => h.own r hr, fun r hr => h.pay r hr, h.both, h.arr, h.inj⟩
-      show (m.insert a d').lookup a = some d'; simp
-    | write p d v =>
-      obtain ⟨rfl, hr⟩ := hr
-      simp only [lapply] at hrest
-      obtain ⟨hp, hd⟩ := hll
-      obtain ⟨hpL, _⟩ := hlt
-      refine walk_inv hi lw w _ Λ' _ ρ ρf α _ (n + 1) ?_ hrest hr hw
-      have ho : g.o ⟨rn ρ p, hpL⟩ = a := by
-        have := hat; simp only [actor] at this
-        obtain ⟨_, ho⟩ := ownerOf_eq_some.1 this; exact ho
-      simp only [apply, hpL, ↓reduceDIte, ho]
-      refine ⟨?_, fun r hr => h.own r hr, fun r hr => ?_, h.both, h.arr, h.inj⟩
-      · show (m.insert a d).lookup a = some d; simp
-      · show payloadOf (g.updatePayload _ _, _) _ = _
-        rw [payloadOf_updatePayload]
-        split
-        · next he =>
-          have hrp : r = p.dual := by
-            exact h.rn_inj_dual hr hp (by
-              have := congrArg Ref.dual he; simp only [Ref.dual_dual] at this; exact this)
-          subst hrp
-          have hpay := h.pay p.dual hr
-          have hh : payloadOf (g, m) (rn ρ p) = some (g.h ⟨rn ρ p, hpL⟩) := by
-            simp [payloadOf, hpL]
-          rw [rn_dual, Ref.dual_dual] at hpay
-          rw [hh, Option.some.injEq] at hpay
-          simp only [setAt_self, hpay, Option.some.injEq]
-          rw [CommMonoid.add_assoc, CommMonoid.add_comm (α p.dual), ← CommMonoid.add_assoc]
-        · next he =>
-          have hrp : r ≠ p.dual := fun hrp => he (by subst hrp; rw [rn_dual, Ref.dual_dual])
-          simp only [setAt_ne _ _ hrp]
-          exact (payloadOf_priv g m _ _).trans (h.pay r hr)
-    | read p u v =>
-      obtain ⟨rfl, hr⟩ := hr
-      simp only [lapply] at hrest
-      obtain ⟨hp, hu⟩ := hll
-      obtain ⟨hpL, _, d, hd⟩ := hlt
-      refine walk_inv hi lw w _ Λ' _ ρ ρf α _ (n + 1) ?_ hrest hr hw
-      have ho : g.o (Endpoint.dual (⟨(rn ρ p).dual, hpL⟩ : Endpoint g.L)) = a := by
-        have := hat; simp only [actor] at this
-        obtain ⟨_, ho⟩ := ownerOf_eq_some.1 this; exact ho
-      have hd' : m.lookup (g.o (Endpoint.dual (⟨(rn ρ p).dual, hpL⟩ : Endpoint g.L))) =
-          some d := hd
-      have hma : m.lookup a = some Λ.priv := h.priv
-      simp only [apply, hpL, ↓reduceDIte, ho, hma]
-      refine ⟨?_, fun r hr => h.own r hr, fun r hr => ?_, h.both, h.arr, h.inj⟩
-      · show (m.insert a (Λ.priv + v)).lookup a = some (Λ.priv + v); simp
-      · show payloadOf (g.updatePayload _ _, _) _ = _
-        rw [payloadOf_updatePayload]
-        split
-        · next he =>
-          have hrp : r = p := h.rn_inj hr hp (by
-            have := congrArg Ref.dual he; simp only [Ref.dual_dual] at this; exact this)
-          subst hrp
-          simp only [setAt_self]
-        · next he =>
-          have hrp : r ≠ p := fun hrp => he (by subst hrp; rfl)
-          simp only [setAt_ne _ _ hrp]
-          exact (payloadOf_priv g m _ _).trans (h.pay r hr)
-    | spawn v e σ =>
-      obtain ⟨c, e', rfl, hr⟩ := hr
-      simp only [lapply] at hrest
-      obtain ⟨_, hne⟩ := hll
-      obtain ⟨d, hd, hc, he'⟩ := hlt
-      refine walk_inv hi lw w _ Λ' _ _ ρf _ _ (n + 1) ?_ hrest hr hw
-      have hd' : m.lookup a = some (d + v) := hd
-      have hca : a ≠ c := fun hac => hc (FinMap.mem_dom.2 (by rw [← hac, hd']; rfl))
-      exact h.alloc (m' := m.insert c v) (c := c) hne he' (by simp [hca]) hi rfl
-    | dup q f σ =>
-      obtain ⟨c, f', rfl, hr⟩ := hr
-      simp only [lapply] at hrest
-      obtain ⟨_, _, hne⟩ := hll
-      obtain ⟨_, _, hf'⟩ := hlt
-      refine walk_inv hi lw w _ Λ' _ _ ρf _ _ (n + 1) ?_ hrest hr hw
-      exact h.alloc (c := c) hne hf' rfl hi rfl
-    | xfer p q =>
-      obtain ⟨c, rfl, hr⟩ := hr
-      simp only [lapply] at hrest
-      obtain ⟨hp, _, _⟩ := hll
-      obtain ⟨hpL, _, _⟩ := hlt
-      refine walk_inv hi lw w _ Λ' _ ρ ρf α _ (n + 1) ?_ hrest hr hw
-      simp only [apply, hpL, ↓reduceDIte]
-      refine ⟨h.priv, fun r ⟨hr, hrp⟩ => ?_, fun r ⟨hr, _⟩ => h.pay r hr,
-        fun r ⟨hr, _⟩ ⟨hd, _⟩ => h.both r hr hd, fun r ⟨hr, _⟩ => h.arr r hr,
-        fun r r' ⟨hr, _⟩ ⟨hr', _⟩ => h.inj r r' hr hr'⟩
-      show ownerOf (g.reassign _ _, m) _ = _
-      rw [ownerOf_reassign]
-      have : rn ρ r ≠ rn ρ p := fun he => hrp (h.rn_inj hr hp he)
-      simp only [this, ite_false]; exact h.own r hr
-    | close e =>
-      obtain ⟨rfl, hr⟩ := hr
-      simp only [lapply] at hrest
-      obtain ⟨hpos, _, _, _⟩ := hll
-      refine walk_inv hi lw w _ Λ' _ ρ ρf α _ (n + 1) ?_ hrest hr hw
-      have hne : ∀ r, Λ.owned r → r.chan ≠ e → ρ r.chan ≠ ρ e := fun r hr hre he =>
-        hre (h.inj r ⟨e, .pos⟩ hr hpos he)
-      refine ⟨h.priv, fun r ⟨hr, hre⟩ => ?_, fun r ⟨hr, hre⟩ => ?_,
-        fun r ⟨hr, _⟩ ⟨hd, _⟩ => h.both r hr hd, fun r ⟨hr, hre⟩ => ?_,
-        fun r r' ⟨hr, _⟩ ⟨hr', _⟩ => h.inj r r' hr hr'⟩
-      · show ownerOf (g.removeChannel _, m) _ = _
-        rw [ownerOf_removeChannel]
-        simp only [rn, hne r hr hre, ite_false]; exact h.own r hr
-      · show payloadOf (g.removeChannel _, m) _ = _
-        rw [payloadOf_removeChannel]
-        simp only [rn, Ref.dual_chan, hne r hr hre, ite_false]; exact h.pay r hr
-      · rw [h.arr r hr]
-        apply Arr_congr
-        show ι.chan (ρ r.chan) = upd ι.chan (ρ e) none (ρ r.chan)
-        rw [upd_ne _ _ (hne r hr hre)]
-    | term => exact absurd ⟨hll, hrest⟩ rpath_term_none
+    obtain ⟨ρ1, α1, hs, hr⟩ := rpath_cons.1 hr
+    cases hap : lapply Λ s with
+    | none => cases s <;> simp [lapply] at hap; exact absurd ⟨hll, hrest⟩ rpath_term_none
+    | some Λ1 =>
+      rw [hap] at hrest
+      exact walk_inv hi lw w Λ1 Λ' _ ρ1 ρf α1 _ (n + 1)
+        (winv_step hi h hll hap hs hlt hat) hrest hr hw
 
-end Walk
+end Step
 
 /-- E-V2 (own commits). -/
 theorem e_V2 : E_V2 ℓ M0 := by
@@ -283,35 +316,28 @@ theorem e_V2 : E_V2 ℓ M0 := by
   subst hcc
   have hlen : k'.J.length ≤ k.J.length + 1 := by rw [hJ]; simp
   -- the initial invariant
-  have h0 : WInv k'.J obs crec a0 Λ k.M id (Arr k.J obs crec Λ.κ) (ids M0 k.J) := by
+  have h0 : WInv k'.J obs crec a0 Λ k.M id (Arr k.J obs crec (ids M0 k.J).chan)
+      (ids M0 k.J) := by
     refine ⟨hpriv, fun r hr => by rw [rn_id]; exact (hown r hr).1,
-      fun r hr => by rw [rn_id]; exact (hown r hr).2.2.1,
-      fun r hr hd => (hown r hr).2.2.2 hd, fun r hr => ?_, fun r r' _ _ he => he⟩
-    have hκ := (hown r hr).2.1
-    have hle : max obs (allocIndex (Λ.κ r.chan)) ≤ k.J.length :=
-      Nat.max_le.2 ⟨hobs, hκ ▸ allocIndex_le⟩
-    rw [rn_id, hJ, Arr_congr (κ' := Λ.κ) hκ, Arr_snoc _ _ _ _ _ _ hle]
+      fun r hr => by rw [rn_id]; exact (hown r hr).2.1,
+      fun r hr hd => (hown r hr).2.2 hd, fun r hr => ?_, fun r r' _ _ he => he⟩
+    have hle : max obs (allocIndex ((ids M0 k.J).chan r.chan)) ≤ k.J.length :=
+      Nat.max_le.2 ⟨hobs, allocIndex_le⟩
+    rw [rn_id, hJ, Arr_snoc _ _ _ _ _ _ hle]
     simp only [ite_true, CommMonoid.add_zero]
   obtain ⟨αf, hf⟩ := walk_inv (ℓ := ℓ) (gi := k.η) hlen lw t Λ Λ' k.M id ρ _ _ 1 h0
     hlx.2 hrp hw
   rw [← ids_commit (M0 := M0) hJ, ← hM] at hf
-  obtain ⟨hup1, hup2, hup3, _, hup5, _⟩ := hupd
+  obtain ⟨hup1, hup2, hup3⟩ := hupd
   have hdom : a0 ∈ k.M.2.dom := FinMap.mem_dom.2 (by rw [hpriv]; rfl)
   have hdom' : a0 ∈ k'.M.2.dom := FinMap.mem_dom.2 (by rw [hf.priv]; rfl)
   have hT := k_T1 (ℓ := ℓ) (M0 := M0) k k' a0 t ⟨crec, ⟨‹_›, hw, hM⟩, hcrec, hJ, ‹_›⟩
   refine ⟨a0, (hT.1 a0 hdom hdom').trans ha, by rw [hup1]; exact hf.priv, fun p hp => ?_⟩
   obtain ⟨r0, hr0, rfl⟩ := (hup2 p).1 hp
-  have hκ'' : Λ''.κ (rn ρ r0).chan = (ids M0 k'.J).chan (rn ρ r0).chan := by
-    apply hup5
-    cases hs : (rn ρ r0).sign
-    · exact Or.inl (by rw [← hs]; exact hp)
-    · exact Or.inr (by rw [← hs]; exact hp)
-  have harr : Arr k'.J obs crec Λ''.κ (rn ρ r0) = αf r0 := by
-    rw [hf.arr r0 hr0]; exact Arr_congr hκ''
-  refine ⟨hf.own r0 hr0, hκ''.symm, ?_, fun hpd => ?_⟩
-  · rw [hf.pay r0 hr0, harr, hup3 r0 hr0]
+  refine ⟨hf.own r0 hr0, ?_, fun hpd => ?_⟩
+  · rw [hf.pay r0 hr0, hf.arr r0 hr0, hup3 r0 hr0]
   · obtain ⟨r1, hr1, he⟩ := (hup2 _).1 hpd
     have hr1d : r1 = r0.dual := hf.rn_inj_dual hr1 hr0 (by rw [he]; rfl)
-    rw [harr]; exact hf.both r0 hr0 (hr1d ▸ hr1)
+    rw [← hf.arr r0 hr0]; exact hf.both r0 hr0 (hr1d ▸ hr1)
 
 end Entelia.Engine

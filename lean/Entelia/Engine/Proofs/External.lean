@@ -122,9 +122,14 @@ theorem path_writes_zero {a c : U} {q : Ref E} (hc : a ≠ c) :
       · simp [writesTo, he]
     | _ => rfl
 
+theorem Arr_congr {J : List (Record U E C)} {obs : Nat} {cre : Cre U}
+    {κ κ' : E → Option (CRef E)} {p : Ref E} (h : κ p.chan = κ' p.chan) :
+    Arr J obs cre κ p = Arr J obs cre κ' p := by
+  unfold Arr; rw [h]
+
 /-- The Acquire case: the observed view is related, with no arrivals yet. -/
 theorem rel_observe {k : KState U E C} {a : U} {cre : Cre U} (hV : ValidK ℓ M0 k)
-    (ha : (ids M0 k.J).exec a = some cre) : Rel M0 (observe M0 k a) k.J.length k cre := by
+    (ha : (ids M0 k.J).exec a = some cre) : Rel M0 (observe k a) k.J.length k cre := by
   have hdom : a ∈ k.M.2.dom := (hV.2.2.2.2.1 a).1 (by rw [ha]; rfl)
   obtain ⟨d, hd⟩ := Option.isSome_iff_exists.1 (FinMap.mem_dom.1 hdom)
   refine ⟨a, ha, by simp [observe, hd], fun p hp => ?_⟩
@@ -132,14 +137,8 @@ theorem rel_observe {k : KState U E C} {a : U} {cre : Cre U} (hV : ValidK ℓ M0
   have hL : p.chan ∈ k.M.1.L := ownerOf_isSome.1 (by rw [hp']; rfl)
   obtain ⟨u, hu⟩ := Option.isSome_iff_exists.1
     (payloadOf_isSome (p := p.dual) |>.2 (by rw [Ref.dual_chan]; exact hL))
-  have hκ : (observe M0 k a).κ p.chan = (ids M0 k.J).chan p.chan := by
-    have : ownerOf k.M ⟨p.chan, .pos⟩ = some a ∨ ownerOf k.M ⟨p.chan, .neg⟩ = some a := by
-      obtain ⟨e, s⟩ := p; cases s
-      · exact Or.inl hp'
-      · exact Or.inr hp'
-    simp [observe, this]
-  have hinc : (observe M0 k a).inc p = u := by simp [observe, hp', hu]
-  refine ⟨hp', hκ.symm, ?_, fun _ => Arr_nil_drop _ _ _ _⟩
+  have hinc : (observe k a).inc p = u := by simp [observe, hu]
+  refine ⟨hp', ?_, fun _ => Arr_nil_drop _ _ _ _⟩
   rw [Arr_nil_drop, hinc, hu, CommMonoid.add_zero]
 
 /-- E-V1 (external commits). -/
@@ -153,16 +152,17 @@ theorem e_V1 : E_V1 ℓ M0 := by
   have hdom' : a ∈ k'.M.2.dom := FinMap.mem_dom.2 (by rw [hE.1, hpriv]; rfl)
   have hcre : crec ≠ cre := fun h => hc (h ▸ hcrec)
   refine ⟨a, (hT.1 a hdom hdom').trans ha, hE.1.trans hpriv, fun p hp => ?_⟩
-  obtain ⟨ho, hκ, hpay, hboth⟩ := hown p hp
-  obtain ⟨ho', hκ', _, hboth'⟩ := hE.2 p ho
-  have hle : max obs (allocIndex (Λ.κ p.chan)) ≤ k.J.length :=
-    Nat.max_le.2 ⟨hobs, hκ ▸ allocIndex_le⟩
-  refine ⟨ho', hκ'.trans hκ, ?_, fun hpd => ?_⟩
-  case refine_2 =>
-    rw [hJ, Arr_snoc _ _ _ _ _ _ hle, hboth hpd]
-    simp only [hcre, if_false, CommMonoid.zero_add]
+  obtain ⟨ho, hpay, hboth⟩ := hown p hp
+  obtain ⟨ho', hκ', _, _⟩ := hE.2 p ho
+  have hle : max obs (allocIndex ((ids M0 k.J).chan p.chan)) ≤ k.J.length :=
+    Nat.max_le.2 ⟨hobs, allocIndex_le⟩
+  have hA : Arr k'.J obs cre (ids M0 k'.J).chan p =
+      Arr k.J obs cre (ids M0 k.J).chan p + writesTo p.dual t := by
+    rw [Arr_congr hκ', hJ, Arr_snoc _ _ _ _ _ _ hle]
+    simp only [hcre, ite_false]
+  refine ⟨ho', ?_, fun hpd => ?_⟩
+  · rw [hM, path_payload_exact hac hw ho hpay, hA, CommMonoid.add_assoc]
+  · rw [hA, hboth hpd, CommMonoid.zero_add]
     exact path_writes_zero hac hw (hown p.dual hpd).1
-  rw [hM, path_payload_exact hac hw ho hpay, hJ, Arr_snoc _ _ _ _ _ _ hle]
-  simp only [hcre, if_false, CommMonoid.add_assoc]
 
 end Entelia.Engine

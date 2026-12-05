@@ -250,7 +250,8 @@ end Entelia.Foundation.Checks
 /-! ## Kernel definition checks (`spec/kernel.md`)
 
 The theorems are stated as propositions in `Entelia.Kernel.Statements` and
-`Entelia.Engine.Statements`. Proved: every Kernel theorem of K8 except the optional K-A3. -/
+`Entelia.Engine.Statements`. Proved: every Kernel theorem of K8 except the optional K-A3, and
+every Engine theorem of E4, E5 and E8. -/
 
 #print axioms Entelia.Kernel.legalStep_rawStep5
 #print axioms Entelia.Kernel.legalPath_steps
@@ -285,6 +286,7 @@ The theorems are stated as propositions in `Entelia.Kernel.Statements` and
 /-! ## Engine proofs (`spec/engine.md` E10) -/
 
 #print axioms Entelia.Engine.e_1
+#print axioms Entelia.Engine.e_1_reach
 #print axioms Entelia.Engine.e_2
 #print axioms Entelia.Engine.e_3
 #print axioms Entelia.Engine.e_5
@@ -293,3 +295,15 @@ The theorems are stated as propositions in `Entelia.Kernel.Statements` and
 #print axioms Entelia.Engine.e_V2
 #print axioms Entelia.Engine.e_4
 #print axioms Entelia.Engine.e_T_exact
+#print axioms Entelia.Engine.e_T
+#print axioms Entelia.Engine.e_T_commit
+#print axioms Entelia.Engine.Run.run
+#print axioms Entelia.Engine.Run.not_cancellative
+#print axioms Entelia.Engine.Run.both_held
+#print axioms Entelia.Engine.Run.arrival_kept
+#print axioms Entelia.Engine.Run.stale_rejected
+#print axioms Entelia.Engine.Run.retried_rejected
+#print axioms Entelia.Engine.Run.renamed
+#print axioms Entelia.Engine.Run.term_ends
+#print axioms Entelia.Engine.Run.restore_ends
+#print axioms Entelia.Engine.Run.held_related

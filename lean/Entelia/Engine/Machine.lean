@@ -30,18 +30,17 @@ inductive Label (W X U E C : Type) where
   | acquire (cre : Cre U) (w : W) (x : X)
   | release (cre : Cre U) (w : W) (x : X)
   | revoke (cre : Cre U)
-  | commit (cre : Cre U) (w : W) (x : X) (n : Nat) (lw : List (LStep E C)) (rel : Bool)
+  | commit (cre : Cre U) (w : W) (x : X) (n : Nat) (lw : List (LStep E C))
   | restore (i : Nat)
 
 variable {W X U E C : Type} [DecidableEq U] [DecidableEq E] [CommMonoid C]
 
-/-- E6: the right after a commit: it ends on release or `term`; otherwise its number
+/-- E6: the right after a commit: it ends with the executor (`term`); otherwise its number
     advances, its view is updated, and its observation position stays. -/
-def NextRight (M0 : RawState4 U E C) (rel : Bool) (w : W) (x : X) (n obs : Nat) (ρ : E → E)
-    (k' : KState U E C) : Option (LView E C) → Option (Right W X E C) → Prop
+def NextRight (w : W) (x : X) (n obs : Nat) (ρ : E → E) :
+    Option (LView E C) → Option (Right W X E C) → Prop
   | none, r' => r' = none
-  | some Λ', r' => (rel = true ∧ r' = none) ∨
-      (rel = false ∧ ∃ Λ'', UpdR M0 ρ k' Λ' Λ'' ∧ r' = some ⟨w, x, n + 1, Λ'', obs⟩)
+  | some Λ', r' => ∃ Λ'', UpdR ρ Λ' Λ'' ∧ r' = some ⟨w, x, n + 1, Λ'', obs⟩
 
 /-- E6: the Engine transitions. -/
 inductive EStepL (ℓ : C → C → Prop) (M0 : RawState4 U E C) :
@@ -51,7 +50,7 @@ inductive EStepL (ℓ : C → C → Prop) (M0 : RawState4 U E C) :
       (ids M0 s.k.J).exec a = some cre →
       ¬ s.issued x →
       EStepL ℓ M0 s (.acquire cre w x)
-        { s with right := setAt s.right cre (some ⟨w, x, 0, observe M0 s.k a, s.k.J.length⟩),
+        { s with right := setAt s.right cre (some ⟨w, x, 0, observe s.k a, s.k.J.length⟩),
                  issued := fun y => s.issued y ∨ y = x }
   | release {s : EState W X U E C} {cre : Cre U} {w : W} {x : X} {n obs : Nat}
       {Λ : LView E C} :
@@ -60,16 +59,16 @@ inductive EStepL (ℓ : C → C → Prop) (M0 : RawState4 U E C) :
   | revoke {s : EState W X U E C} {cre : Cre U} :
       EStepL ℓ M0 s (.revoke cre) { s with right := setAt s.right cre none }
   | commit {s : EState W X U E C} {cre : Cre U} {w : W} {x : X} {n obs : Nat}
-      {Λ : LView E C} {lw : List (LStep E C)} {rel : Bool} {a : U} {ρ : E → E}
+      {Λ : LView E C} {lw : List (LStep E C)} {a : U} {ρ : E → E}
       {t : List (TStep U E C)} {r : Option (LView E C)} {k' : KState U E C}
       {r' : Option (Right W X E C)} :
       s.right cre = some ⟨w, x, n, Λ, obs⟩ →
       (ids M0 s.k.J).exec a = some cre →
       LExec ℓ Λ lw r →
-      Realize ℓ s.k a cre obs Λ lw t ρ →
+      Realize ℓ M0 s.k a cre obs lw t ρ →
       Commit ℓ M0 s.k a t k' →
-      NextRight M0 rel w x n obs ρ k' r r' →
-      EStepL ℓ M0 s (.commit cre w x n lw rel) { s with k := k', right := setAt s.right cre r' }
+      NextRight w x n obs ρ r r' →
+      EStepL ℓ M0 s (.commit cre w x n lw) { s with k := k', right := setAt s.right cre r' }
   | restore {s : EState W X U E C} {i : Nat} {k' : KState U E C} :
       Restore M0 s.k i k' →
       EStepL ℓ M0 s (.restore i) { k := k', right := fun _ => none, issued := s.issued }

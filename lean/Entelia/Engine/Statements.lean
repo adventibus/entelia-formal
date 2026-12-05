@@ -25,28 +25,44 @@ def E_V1 : Prop :=
 def E_V2 : Prop :=
   ∀ (Λ Λ' Λ'' : LView E C) obs (k k' : KState U E C) cre a lw t ρ,
     ValidK ℓ M0 k → obs ≤ k.J.length → Rel M0 Λ obs k cre → (ids M0 k.J).exec a = some cre →
-    LExec ℓ Λ lw (some Λ') → Realize ℓ k a cre obs Λ lw t ρ → Commit ℓ M0 k a t k' →
-    UpdR M0 ρ k' Λ' Λ'' → Rel M0 Λ'' obs k' cre
+    LExec ℓ Λ lw (some Λ') → Realize ℓ M0 k a cre obs lw t ρ → Commit ℓ M0 k a t k' →
+    UpdR ρ Λ' Λ'' → Rel M0 Λ'' obs k' cre
 
-/-- E-T (transport): for every `ℓ` and infinite `U` and `E`, a locally legal execution
-    meeting the side conditions is realizable at the actual state. -/
+/-- E-T (transport): for every `ℓ`, with infinitely many executor and channel names (fresh
+    names for spawn and allocation), at a valid Kernel state with a related view, a locally
+    legal execution meeting the side conditions is realized by a commit of `a`, and if the
+    activation continues its updated view exists. -/
 def E_T [Infinite U] [Infinite E] : Prop :=
   ∀ (Λ : LView E C) obs (k : KState U E C) cre a (lw : List (LStep E C)) r,
     ValidK ℓ M0 k → obs ≤ k.J.length → Rel M0 Λ obs k cre → (ids M0 k.J).exec a = some cre →
     LExec ℓ Λ lw r → SideOK k a Λ lw →
-    ∃ t ρ, Realize ℓ k a cre obs Λ lw t ρ
+    ∃ t ρ k', Realize ℓ M0 k a cre obs lw t ρ ∧ Commit ℓ M0 k a t k' ∧
+      ∀ Λ', r = some Λ' → ∃ Λ'', UpdR ρ Λ' Λ''
 
 /-- E-T exactness: a realizable local execution meets the side conditions, so a realization
     fails only because of a hidden endpoint. -/
 def E_T_exact : Prop :=
   ∀ (Λ : LView E C) obs (k : KState U E C) cre a (lw : List (LStep E C)) r t ρ,
     ValidK ℓ M0 k → Rel M0 Λ obs k cre → (ids M0 k.J).exec a = some cre →
-    LExec ℓ Λ lw r → Realize ℓ k a cre obs Λ lw t ρ → SideOK k a Λ lw
+    LExec ℓ Λ lw r → Realize ℓ M0 k a cre obs lw t ρ → SideOK k a Λ lw
+
+/-- E-T at the Engine (applicable commit): in a reachable state, with a valid initial state
+    and infinitely many names, a held right whose locally legal execution meets the side
+    conditions has an applicable Engine commit. -/
+def E_T_commit [Infinite U] [Infinite E] : Prop :=
+  Valid4 M0 → ∀ s : EState W X U E C, ReachE ℓ M0 s →
+    ∀ cre w x n (Λ : LView E C) obs a (lw : List (LStep E C)) r,
+      s.right cre = some ⟨w, x, n, Λ, obs⟩ → (ids M0 s.k.J).exec a = some cre →
+      LExec ℓ Λ lw r → SideOK s.k a Λ lw → ∃ s', EStepL ℓ M0 s (.commit cre w x n lw) s'
 
 /-- E-1 (soundness): every transition leaves `k`, commits to it or restores it. -/
 def E_1 : Prop :=
   ∀ s s' : EState W X U E C, EStep ℓ M0 s s' →
     s'.k = s.k ∨ (∃ a t, Commit ℓ M0 s.k a t s'.k) ∨ (∃ i, Restore M0 s.k i s'.k)
+
+/-- E-1, corollary: the Kernel state of a reachable Engine state is a reachable Kernel state. -/
+def E_1_reach : Prop :=
+  ∀ s : EState W X U E C, ReachE ℓ M0 s → Reach ℓ M0 s.k
 
 /-- E-2 (exclusive rights). In every reachable state a held right was issued and belongs to
     one executor. Along any run, a right that is no longer held is never held again, and a
@@ -67,9 +83,9 @@ def E_2 : Prop :=
 /-- E-3 (at most once): along any run, a commit under right `x` with number `n` is applied
     at most once. -/
 def E_3 : Prop :=
-  ∀ (s0 s1 s2 s3 : EState W X U E C) cre cre' w w' x n lw lw' rel rel',
-    ReachE ℓ M0 s0 → EStepL ℓ M0 s0 (.commit cre w x n lw rel) s1 →
-    (engine ℓ M0).Steps s1 s2 → ¬ EStepL ℓ M0 s2 (.commit cre' w' x n lw' rel') s3
+  ∀ (s0 s1 s2 s3 : EState W X U E C) cre cre' w w' x n lw lw',
+    ReachE ℓ M0 s0 → EStepL ℓ M0 s0 (.commit cre w x n lw) s1 →
+    (engine ℓ M0).Steps s1 s2 → ¬ EStepL ℓ M0 s2 (.commit cre' w' x n lw') s3
 
 /-- E-4 (simulation): every held right's view is related to the Kernel state, with its
     observation position in the journal. -/

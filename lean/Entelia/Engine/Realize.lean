@@ -27,8 +27,9 @@ def allocIndex : Option (CRef E) → Nat
   | some (.alloc _ i _) => i
   | _ => 0
 
-/-- E4: `Arr_J(j, cre, κ, p)`: the values that other executors wrote to `h(p̄)` in records
-    numbered after `j` and after the allocation `κ(p.chan)`. -/
+/-- E4: the values that other executors wrote to `h(p̄)` in records numbered after `j` and
+    after the allocation `κ(p.chan)`. `Arr_J(j, cre, p)` is `Arr J j cre CId_J p`: the
+    allocation is read from the identities of the current journal. -/
 def Arr (J : List (Record U E C)) (obs : Nat) (cre : Cre U) (κ : E → Option (CRef E))
     (p : Ref E) : C :=
   ((J.drop (max obs (allocIndex (κ p.chan)))).map
@@ -41,9 +42,8 @@ def Rel (M0 : RawState4 U E C) (Λ : LView E C) (obs : Nat) (k : KState U E C) (
   ∃ a, (ids M0 k.J).exec a = some cre ∧ k.M.2.lookup a = some Λ.priv ∧
     ∀ p, Λ.owned p →
       ownerOf k.M p = some a ∧
-      (ids M0 k.J).chan p.chan = Λ.κ p.chan ∧
-      payloadOf k.M p.dual = some (Λ.inc p + Arr k.J obs cre Λ.κ p) ∧
-      (Λ.owned p.dual → Arr k.J obs cre Λ.κ p = 0)
+      payloadOf k.M p.dual = some (Λ.inc p + Arr k.J obs cre (ids M0 k.J).chan p) ∧
+      (Λ.owned p.dual → Arr k.J obs cre (ids M0 k.J).chan p = 0)
 
 /-- `ρ p`: the channel of `p` renamed. -/
 def rn (ρ : E → E) (p : Ref E) : Ref E := ⟨ρ p.chan, p.sign⟩
@@ -71,21 +71,19 @@ def RPath (a : U) :
   | ρ, α, .term :: lw, t :: w, ρn => t = .rede a ∧ RPath a ρ α lw w ρn
   | _, _, _, _, _ => False
 
-/-- E5: `Realize(k, a, cre, j, Λ, ŵ, w, ρ)`: the walk from the identity renaming and the
+/-- E5: `Realize(k, a, cre, j, ŵ, w, ρ)`: the walk from the identity renaming and the
     recorded arrivals, ending with `ρ`, and `w` is an execution of `a` at `k`. -/
-def Realize (ℓ : C → C → Prop) (k : KState U E C) (a : U) (cre : Cre U) (obs : Nat)
-    (Λ : LView E C) (lw : List (LStep E C)) (w : List (TStep U E C)) (ρ : E → E) : Prop :=
-  RPath a id (Arr k.J obs cre Λ.κ) lw w ρ ∧ Exec ℓ k.M a w (applyPath k.M w)
+def Realize (ℓ : C → C → Prop) (M0 : RawState4 U E C) (k : KState U E C) (a : U) (cre : Cre U)
+    (obs : Nat) (lw : List (LStep E C)) (w : List (TStep U E C)) (ρ : E → E) :
+    Prop :=
+  RPath a id (Arr k.J obs cre (ids M0 k.J).chan) lw w ρ ∧ Exec ℓ k.M a w (applyPath k.M w)
 
-/-- E5: `Λ''` is the view after the commit: the channels of `Λ'` renamed by `ρ`, the local
-    payloads kept, `κ` the identities at `k'` of the known channels, nothing else. -/
-def UpdR (M0 : RawState4 U E C) (ρ : E → E) (k' : KState U E C) (Λ' Λ'' : LView E C) : Prop :=
+/-- E5: `Λ''` is the view after the commit: the endpoints of `Λ'` renamed by `ρ`, with their
+    local payloads. -/
+def UpdR (ρ : E → E) (Λ' Λ'' : LView E C) : Prop :=
   Λ''.priv = Λ'.priv ∧
   (∀ r, Λ''.owned r ↔ ∃ r0, Λ'.owned r0 ∧ rn ρ r0 = r) ∧
-  (∀ r0, Λ'.owned r0 → Λ''.inc (rn ρ r0) = Λ'.inc r0) ∧
-  (∀ r, ¬ Λ''.owned r → Λ''.inc r = 0) ∧
-  (∀ e, (Λ''.owned ⟨e, .pos⟩ ∨ Λ''.owned ⟨e, .neg⟩) → Λ''.κ e = (ids M0 k'.J).chan e) ∧
-  (∀ e, ¬ (Λ''.owned ⟨e, .pos⟩ ∨ Λ''.owned ⟨e, .neg⟩) → Λ''.κ e = none)
+  (∀ r0, Λ'.owned r0 → Λ''.inc (rn ρ r0) = Λ'.inc r0)
 
 /-- E5: the side conditions along the local execution. `N` holds the local names allocated
     so far in `ŵ`: a step on such a channel concerns a new allocation, whose peer is never
