@@ -274,3 +274,10 @@ The theorems are stated as propositions in `Entelia.Kernel.Statements` and
 #print axioms Entelia.Kernel.k_D2
 #print axioms Entelia.Kernel.k_D3
 #print axioms Entelia.Kernel.k_P
+
+-- K-L5: concrete run
+#print axioms Entelia.Kernel.Run.run
+#print axioms Entelia.Kernel.Run.run_valid
+#print axioms Entelia.Kernel.Run.name_reuse
+#print axioms Entelia.Kernel.Run.discarded_unresolved
+#print axioms Entelia.Kernel.Run.final_ids

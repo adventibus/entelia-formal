@@ -73,14 +73,6 @@ def idsFrom (i : Nat) (ι : Ids U E) : List (Record U E C) → Ids U E
 def ids (M0 : RawState4 U E C) (J : List (Record U E C)) : Ids U E :=
   idsFrom 1 (ids0 M0) J
 
-/-- K4.2: `Live(k, cre) = a`. -/
-def Live (M0 : RawState4 U E C) (k : KState U E C) (cre : Cre U) (a : U) : Prop :=
-  (ids M0 k.J).exec a = some cre
-
-/-- K4.2: `Chan(k, r) = e`. -/
-def Chan (M0 : RawState4 U E C) (k : KState U E C) (r : CRef E) (e : E) : Prop :=
-  (ids M0 k.J).chan e = some r
-
 /-- K5: replay from a state. -/
 def replayFrom : RawState4 U E C → List (Record U E C) → RawState4 U E C
   | M, [] => M

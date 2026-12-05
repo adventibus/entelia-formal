@@ -248,9 +248,9 @@ The others are lemmas toward these or corollaries of them: K-T2, K-T3, K-T3 prov
 | **T. Executions** | Let $\operatorname{Exec}(M,a,\varepsilon,M')$. |
 | K-T1 (identity) | Every executor live at both $M$ and $M'$ keeps its $\operatorname{Id}$. Every channel live at both $M$ and $M'$ whose name no step of $\varepsilon$ allocates keeps its $\operatorname{CId}$: within one execution a channel may be closed and its name allocated again, and the name then denotes the new channel. Each executor or channel created by $\varepsilon$ gets the reference of its last allocating step. An executor name is not reused within an execution: only $a$ is removed, and it takes no step after $\mathsf{rede}$. |
 | K-T2 (isolation) | For every $c\in A\setminus\{a\}$: $c\in A'$ and $\Gamma'(c)=\Gamma(c)$. |
-| K-T3 (creation) | $A'\setminus A$ is exactly the executors spawned by steps of $\varepsilon$. Hence every live executor is a genesis executor or was spawned by some record (provenance). |
+| K-T3 (creation) | Every executor of $A'\setminus A$ was spawned by a step of $\varepsilon$. Provenance: in every reachable state, every live executor is a genesis executor or was spawned by the step its $\operatorname{Id}$ names. |
 | K-T4 (removal) | $A\setminus A'\subseteq\{a\}$, and a channel live at $M$ and not at $M'$ had both ends owned by $a$ at $M$. That $a$ owned no endpoint at its $\mathsf{rede}$ step, and that both payloads were empty when the channel was removed, are the premises of those steps (K2), not part of this theorem. |
-| K-C (capability) | Every step uses only endpoints that its actor owns at that step. For $c\ne a$, every endpoint in $O'_c\setminus O_c$ is one of: $c$'s end of a channel that $\varepsilon$ created with $c$ (Spawn of $c$, or Duplicate along a channel joining $a$ and $c$); or an endpoint that $\varepsilon$ transferred along a channel joining $a$ and $c$. |
+| K-C (capability) | That every step uses only endpoints its actor owns at that step is a premise of the step (K2). For $c\ne a$, every endpoint in $O'_c\setminus O_c$ is one of: $c$'s end of a channel that $\varepsilon$ created with $c$ (Spawn of $c$, or Duplicate along a channel joining $a$ and $c$); or an endpoint that $\varepsilon$ transferred along a channel joining $a$ and $c$. |
 | **K-E1 (view monotonicity)** | For every $c\in A\setminus\{a\}$: $\Gamma'(c)=\Gamma(c)$; $O_c\subseteq O'_c$; for every $p\in O_c$, $\operatorname{CId}'(p.\mathrm{chan})=\operatorname{CId}(p.\mathrm{chan})$ and $h'(\bar p)=h(\bar p)+w_p$ for some $w_p$. If $c$ owns both ends of a channel at $M$, both payloads are unchanged. |
 | **S. Invariant** | |
 | K-S1 (preservation) | $\operatorname{Valid}_K$ is preserved by commit and by restore. |
@@ -302,7 +302,25 @@ What the Kernel does not do:
 | K-L2 | Definitions on `Witness`: actor, `Exec`, records, references, $\operatorname{Id}$ and $\operatorname{CId}$ by replay, `Replay`, `LegalHistory`, commit, restore, `Reach`, $\operatorname{Valid}_K$; the statements of K8 as propositions |
 | K-L3 | Per-step lemmas and their lifting: K-T1–T4, K-C, K-E1 |
 | K-L4 | K-S1, K-S2, K-D1–D3, K-A1, K-A2, K-P; K-A3 only if it follows without additions |
-| K-L5 | A concrete run: genesis, creating and connecting with several structural steps in one execution, a binding as one execution, communication, close, leave, restore, and a reference that survives name reuse |
+| K-L5 | A concrete run (`Kernel/Run.lean`): genesis; one execution that spawns, duplicates, computes and writes; a read and a transfer in one execution; close and reuse of a channel name; restore; reuse of the name in the next generation; leave. Every state is $\operatorname{Valid}_K$, the name carries three references, and the discarded one never resolves again |
 | K-L6 | Axiom audit, `leanchecker`, README |
 
-Each stage ends with the gates of `CLAUDE.md`. K-L1 to K-L4 are done (`lean/Entelia/Kernel/`, proofs in `Kernel/Proofs/`): every theorem of K8 is proved except the optional K-A3. K-S1 and K-D2 assume a valid $M_0$, as every theorem here does: a restore to the empty prefix returns to $M_0$.
+Each stage ends with the gates of `CLAUDE.md`. K-L1 to K-L5 are done (`lean/Entelia/Kernel/`, proofs in `Kernel/Proofs/`, the run in `Kernel/Run.lean`): every theorem of K8 is proved except the optional K-A3. K-S1 and K-D2 assume a valid $M_0$, as every theorem here does: a restore to the empty prefix returns to $M_0$.
+
+## K11. Review
+
+The final review of the Kernel, against its purpose.
+
+| Check | Result |
+|---|---|
+| Every primitive step is exactly an $\mathsf M_5$ step | `LegalStep` restates the premises of the eight `RawStep5` rules, and `apply` their effects. `legalStep_rawStep5` proves that each legal concrete step is the corresponding `RawStep5` step. No operation kind is added. |
+| Every commit refines a legal $\mathsf M_5$ path | K-A2. |
+| The required theorems are proved, under the intended assumptions | K-A1, K-A2, K-S1, K-E1, K-D1, K-D2, K-T1, K-D3, with the lemmas K-T2–T4, K-T3 provenance, K-C, K-S2 and K-P. The only assumption is a valid $M_0$, where the statement needs it (K-A1, K-S1, K-S2, K-D1–D3). Axioms: `propext` and `Quot.sound`. K-A3 is optional and not proved. |
+| Replay, restore and allocation identity are correct | K-D1, K-D2, K-T1 and K-D3, and the run. |
+| No unnecessary definition or restriction | Each definition is used by a commit, a restore, $\operatorname{Valid}_K$ or a required theorem. Removed in review: the per-executor history projection, and `Live` and `Chan` in Lean, which are notation for $\operatorname{Id}_J(a)=\mathrm{cre}$ and $\operatorname{CId}_J(e)=r$. Nothing restricts $\mathsf M_5$ beyond one actor per commit. `kernelCommits` serves only the optional K-A3 statement. |
+| The run exercises the semantics without new requirements | `Kernel/Run.lean` uses only the definitions above, with $\ell$ an increment on $\mathbb N$. |
+
+Statement corrections made while proving: K-T1, where a channel name can be closed and reallocated within one execution; K-S1 and K-D2, which were missing the valid-$M_0$ assumption; K-D3, which now states reuse safety across restores.
+
+The Kernel is complete. Like the Foundation, it changes only for a demonstrated deficiency, never to simplify Engine proofs.
+

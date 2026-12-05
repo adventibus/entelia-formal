@@ -43,5 +43,5 @@ The workspace rules in `../CLAUDE.md` also apply:
 ## Current state
 
 - **Specifications.** [`spec/kernel.md`](spec/kernel.md) and [`spec/engine.md`](spec/engine.md) hold the design. [`spec/redesign.md`](spec/redesign.md) is the rationale that led to them.
-- **Lean.** Kernel and Engine definitions are in `lean/Entelia/Kernel/` and `lean/Entelia/Engine/`; their theorems are stated. Every Kernel theorem is proved except the optional K-A3 (`lean/Entelia/Kernel/Proofs/`); the Engine theorems are not.
-- **Next step.** K-L5: a concrete Kernel run (`spec/kernel.md` K10), then the Kernel review. Then the Engine defects listed in `spec/engine.md` E5.
+- **Lean.** Kernel and Engine definitions are in `lean/Entelia/Kernel/` and `lean/Entelia/Engine/`; their theorems are stated. The Kernel is complete: every theorem proved except the optional K-A3, a concrete run, and the review in `spec/kernel.md` K11. The Engine theorems are not proved.
+- **Next step.** The Engine: the five defects listed in `spec/engine.md` E5, each new definition reported first (rule 2), then the Engine proofs. Foundation and Kernel are not changed for Engine proofs.
