@@ -59,7 +59,11 @@ $$\Lambda=(d,\ O^\Lambda,\ h^\Lambda)$$
 | $O^\Lambda$ | $O_a$ | the endpoints known to the activation, by channel name |
 | $h^\Lambda(p)$ | $h(\bar p)$ | the incoming payload of a known endpoint |
 
-**Values outside $O^\Lambda$.** $h^\Lambda$ is a total function, but only its values on $O^\Lambda$ have a meaning. No local premise, no effect on a known endpoint, no relation and no update reads a value outside $O^\Lambda$, and none is normalized: an allocation sets the value of its new endpoint before the endpoint enters $O^\Lambda$.
+**What the Worker observes.** The Worker's observable input is exactly $(d,\ O^\Lambda,\ h^\Lambda|_{O^\Lambda})$. $h^\Lambda$ is a total function only as a representation of the view: its values outside $O^\Lambda$ have no meaning and are not part of what the Worker observes. No local premise, no effect on a known endpoint, no relation and no update reads a value outside $O^\Lambda$, and none is normalized: an allocation sets the value of its new endpoint before the endpoint enters $O^\Lambda$.
+
+Two views agree, $\Lambda_1\sim\Lambda_2$, when $d_1=d_2$, $O^{\Lambda_1}=O^{\Lambda_2}$ and $h^{\Lambda_1}|_{O^{\Lambda_1}}=h^{\Lambda_2}|_{O^{\Lambda_2}}$.
+
+**E-O (observation).** If $\Lambda_1\sim\Lambda_2$ and $\operatorname{LExec}(\Lambda_1,\hat w,\Lambda_1')$, then $\operatorname{LExec}(\Lambda_2,\hat w,\Lambda_2')$ for some $\Lambda_2'$, with $\Lambda_1'=\bot\iff\Lambda_2'=\bot$, and $\Lambda_1'\sim\Lambda_2'$ otherwise. Local execution therefore depends only on what the Worker observes.
 
 **Observe.** $\operatorname{Observe}(k,a)$ is the view built from $k$ by the second column, with $j=\lvert J\rvert$. Only the executor's data, its own endpoints and their incoming payloads are observed.
 
@@ -236,9 +240,10 @@ The required results answer three questions: is execution exclusive, is local co
 | E-4 Simulation | For a valid $M_0$, in every reachable state, every held right $(w,x,n,\Lambda,j)$ has $j\le\lvert J\rvert$ and $\operatorname{Rel}(\Lambda,j,k,\mathrm{cre})$. |
 | E-5 Restore | A restore ends every right, and no right held before it is held after it. A corollary of the restore rule and E-2. |
 | E-V1, E-V2 | As in E4 and E5: other executors' commits leave the view unchanged and keep $\operatorname{Rel}$; the activation's own commits keep $\operatorname{Rel}$ for the updated view, with the exact recorded arrivals. |
+| E-O Observation | As in E2: views that agree on $(d,O^\Lambda,h^\Lambda|_{O^\Lambda})$ admit the same local executions, with agreeing results. |
 | E-T, E-T exactness | As in E5: a locally legal execution is realizable exactly when no hidden endpoint blocks it, and then a commit applies it, with an updated view if the activation continues. |
 
-**Realizing the local computation.** By the correspondence, every applied commit has the Worker's Computes, written values and consumed values. Every read residual is the local residual plus the recorded arrivals, and the final data are the local ones (E-V2, clause 1). Locally $(d,i)\to(d',r,z)$; actually $(d,i+y)\to(d',r+y,z)$, where $y=\operatorname{Arr}$ is what other executors wrote. E-4 does not say that re-running the program on $i+y$ gives the same result. It says that the execution built from $i$ is applied soundly to the extended state and keeps $y$, so a Worker never restarts or rebuilds its result because other executors acted meanwhile.
+**Realizing the local computation.** By the correspondence, every applied commit has the Worker's Computes, written values and consumed values. Every read residual is the local residual plus the recorded arrivals, and the final data are the local ones (E-V2, clause 1). Locally $(d,i)\to(d',r,z)$; actually $(d,i+y)\to(d',r+y,z)$, where $y=\operatorname{Arr}$ is what other executors wrote. E-4 does not say that re-running the program on $i+y$ gives the same result. It says that a locally legal execution built from $i$ that meets $\operatorname{SideOK}(k,a,\Lambda,\hat w)$ at the current state is applied soundly to the extended state and keeps $y$ (E-T, E-T at the Engine). Under that condition, other executors' commits since the observation never force the Worker to restart or rebuild its result. When $\operatorname{SideOK}$ fails, the execution is not realizable at that state (E-T exactness): a hidden endpoint of $a$ blocks it, and the Worker cannot commit it under this right.
 
 E-4 follows from the Acquire case, E-V1 and E-V2.
 
@@ -262,9 +267,9 @@ The Engine adds no Kernel restriction, no executor type, no program, no arrival 
 
 | Stage | Work |
 |---|---|
-| E-L1 | Definitions and statements (`lean/Entelia/Engine/`): views, local steps, `LExec`, `observe`, `Arr`, `Rel`, the realization walk, `Realize`, `UpdR`, `SideOK`, Engine state and transitions, `ReachE`; E-V1, E-V2, E-T, E-T exactness, E-T at the Engine, E-1–E-5 and the E-1 corollary. Done. |
+| E-L1 | Definitions and statements (`lean/Entelia/Engine/`): views, local steps, `LExec`, `observe`, `Arr`, `Rel`, the realization walk, `Realize`, `UpdR`, `SideOK`, Engine state and transitions, `ReachE`; E-V1, E-V2, E-T, E-T exactness, E-T at the Engine, E-1–E-5 and the E-1 corollary; agreement of views and E-O. Done. |
 | E-L2 | E-1, E-2, E-3, E-5 (`Proofs/Rights`), E-V1 and the Acquire case (`Proofs/External`). Done. |
-| E-L3 | E-V2 (`Proofs/Own`: a walk invariant), E-4 (`Proofs/Sim`), E-T exactness (`Proofs/Exact`), E-T and the applicable commit (`Proofs/Transport`). Done. |
+| E-L3 | E-V2 (`Proofs/Own`: a walk invariant), E-4 (`Proofs/Sim`), E-T exactness (`Proofs/Exact`), E-T and the applicable commit (`Proofs/Transport`), E-O (`Proofs/Observe`). Done. |
 | E-L5 | A concrete run (`Run`), with $C=(\mathbb N,\max,0)$, which is not cancellative: two executors holding rights at once; several commits under one right; a right acquired at a position $j>0$ that sees $5$, then an arrival of $3$ that leaves the payload at $5+3=5$, so the payload does not show it, and a read of $5$ whose realization leaves the recorded arrival $3$ where the local residual is $0$; a revoked right and its stale proposal rejected; a commit that allocates under a local name that is an actual channel hidden from the executor, so that $\rho$ renames it to a fresh name and the updated view is the renamed one (E-4 at that state); a retried proposal rejected; a release; an acquire of a spawned executor and a commit that ends with $\mathsf{term}$ and ends the right; a restore that ends two held rights. Done. |
 | E-L6 | Axiom audit (`Checks.lean`: only `propext` and `Quot.sound`), `leanchecker`, README. Done. |
 
@@ -274,10 +279,11 @@ The final review of the Engine, against its purpose: the safe realization of Ker
 
 | Check | Result |
 |---|---|
-| The Lean statements are the specification's | E-1 and its corollary, E-2, E-3, E-4, E-5, E-V1, E-V2, E-T, E-T exactness and E-T at the Engine in `Engine/Statements.lean` state the results of E4, E5 and E8 with the same hypotheses: $\operatorname{Valid}_K(k)$, $j\le\lvert J\rvert$ and $a=\operatorname{Live}(k,\mathrm{cre})$ where the statement concerns one Kernel state, a valid $M_0$ where it concerns reachable states, and infinite $U$ and $E$ for E-T and the applicable commit. E-T exactness is stated with fewer hypotheses than E-T: it needs neither $j\le\lvert J\rvert$ nor freshness. |
+| The Lean statements are the specification's | E-O, E-1 and its corollary, E-2, E-3, E-4, E-5, E-V1, E-V2, E-T, E-T exactness and E-T at the Engine in `Engine/Statements.lean` state the results of E4, E5 and E8 with the same hypotheses: $\operatorname{Valid}_K(k)$, $j\le\lvert J\rvert$ and $a=\operatorname{Live}(k,\mathrm{cre})$ where the statement concerns one Kernel state, a valid $M_0$ where it concerns reachable states, and infinite $U$ and $E$ for E-T and the applicable commit. E-T exactness is stated with fewer hypotheses than E-T: it needs neither $j\le\lvert J\rvert$ nor freshness. |
 | The required theorems are proved | All of them (`Engine/Proofs/`). Axioms: `propext` and `Quot.sound` only; `leanchecker` accepts the library; no `sorry`, `admit` or `axiom`. |
 | E-T gives an applicable commit, not only a Kernel execution | E-T builds the realization, the commit and, when the activation continues, the updated view; E-T at the Engine turns it into an applicable $\mathsf{commit}$ transition at every reachable state, using E-4. The renaming $\rho$ and its left inverse are needed only on the channels known along the walk, and are proof witnesses, not state. |
 | The guarantees hold under the intended assumptions only | Exclusive rights, at most once and restore need nothing. The simulation needs a valid $M_0$. Transport needs fresh names. No hypothesis was added to make a proof go through, and $C$ is an arbitrary commutative monoid: the run uses the non-cancellative $(\mathbb N,\max,0)$. |
+| The Worker observes only its own part | Its input is $(d,O^\Lambda,h^\Lambda|_{O^\Lambda})$; the total payload function is a representation. E-O proves that local execution depends on nothing else. No normalization, state or access control is added. |
 | No unnecessary definition, state or mode | Removed in review: the channel-identity snapshot of the view, since identities come from $\operatorname{CId}_J$ of the current journal; normalization of the view outside its endpoints, since $h^\Lambda$ is total and meaningful only on $O^\Lambda$, and neither observation nor local computation reads it elsewhere; the release flag of a commit, since commit and release are separate transitions and $\mathsf{term}$ ends the right by itself. Each remaining definition is listed in E9 with what needs it. |
 | Foundation and Kernel are unchanged | No file under `Foundation` or `Kernel` changed for the Engine. |
 | The run exercises the semantics | `Engine/Run.lean`, as listed in E10: two concurrent rights; an arrival that the payload does not show, kept exactly in a non-cancellative monoid; an allocation under a name taken by a hidden actual channel, renamed by $\rho$, with the renamed view kept related (E-4 at that state); a stale and a retried proposal rejected; a release; a spawned executor acquired and terminated, ending its right; a restore ending two held rights. |
@@ -285,6 +291,7 @@ The final review of the Engine, against its purpose: the safe realization of Ker
 Statement corrections made while proving, all approved:
 - $\operatorname{Rel}$ clause 4: a channel known at both ends has no arrivals. The earlier equality is not enough without cancellation.
 - $\operatorname{Upd}^{\rho}$ constrains only the view's endpoints, so that it always exists.
+- E8 no longer says without condition that a Worker never restarts: transport holds when $\operatorname{SideOK}$ holds.
 - E-V1 and E-V2 state $\operatorname{Valid}_K(k)$, and E-V2 states $a=\operatorname{Live}(k,\mathrm{cre})$; E-4 states a valid $M_0$.
 
 The Engine is complete. Core is the next layer.

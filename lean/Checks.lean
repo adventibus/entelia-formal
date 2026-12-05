@@ -285,6 +285,7 @@ every Engine theorem of E4, E5 and E8. -/
 
 /-! ## Engine proofs (`spec/engine.md` E10) -/
 
+#print axioms Entelia.Engine.e_O
 #print axioms Entelia.Engine.e_1
 #print axioms Entelia.Engine.e_1_reach
 #print axioms Entelia.Engine.e_2

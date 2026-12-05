@@ -13,6 +13,14 @@ open Entelia.Foundation Entelia.Kernel
 variable {W X U E C : Type} [DecidableEq U] [DecidableEq E] [CommMonoid C]
 variable (ℓ : C → C → Prop) (M0 : RawState4 U E C)
 
+/-- E-O (observation): local execution depends only on what the Worker observes. Views that
+    agree on `(d, O, h|_O)` have the same local executions, ending both with `term` or both
+    in views that agree. -/
+def E_O : Prop :=
+  ∀ (Λ1 Λ2 : LView E C) lw r1, Λ1.Agree Λ2 → LExec ℓ Λ1 lw r1 →
+    ∃ r2, LExec ℓ Λ2 lw r2 ∧ (r1 = none ↔ r2 = none) ∧
+      ∀ Λ1' Λ2', r1 = some Λ1' → r2 = some Λ2' → Λ1'.Agree Λ2'
+
 /-- E-V1: a commit of another executor preserves `Rel`, with the same view: what it wrote
     to a known endpoint is exactly the new recorded arrival. -/
 def E_V1 : Prop :=

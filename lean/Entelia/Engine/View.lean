@@ -79,6 +79,13 @@ def LExec (ℓ : C → C → Prop) (Λ : LView E C) (w : List (LStep E C)) (r : 
     Prop :=
   w ≠ [] ∧ LExecPath ℓ Λ w r
 
+/-- E2: two views agree on what a Worker observes, `(d, O, h|_O)`: the same data, the same
+    endpoints, and the same payloads on those endpoints. -/
+structure LView.Agree (Λ1 Λ2 : LView E C) : Prop where
+  priv : Λ1.priv = Λ2.priv
+  owned : ∀ r, Λ1.owned r ↔ Λ2.owned r
+  inc : ∀ r, Λ1.owned r → Λ1.inc r = Λ2.inc r
+
 /-- E2: `Observe(k, a)`: the executor's data, its own endpoints and their incoming
     payloads. -/
 def observe (k : KState U E C) (a : U) : LView E C where
