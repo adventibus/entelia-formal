@@ -98,7 +98,7 @@ $\operatorname{Rel}(\Lambda,k,\mathrm{cre})$, for $\Lambda\ne\bot$, holds when, 
 
 1. $a$ exists and $\Gamma_k(a)=d$;
 2. every $p\in O^\Lambda$ satisfies $o_k(p)=a$ and $\operatorname{CId}_J(p.\mathrm{chan})=\kappa(p.\mathrm{chan})$;
-3. for every $p\in O^\Lambda$, $h_k(\bar p)=h^\Lambda(p)+x_p$ for some $x_p$, the unobserved arrivals;
+3. for every $p\in O^\Lambda$, $h_k(\bar p)=h^\Lambda(p)+x_p$ for some $x_p$;
 4. if $p,\bar p\in O^\Lambda$, then $h_k(\bar p)=h^\Lambda(p)$.
 
 At Acquire, $\operatorname{Rel}(\operatorname{Observe}(k,a),k,\mathrm{cre})$ holds with every $x_p=0$.
@@ -107,7 +107,7 @@ At Acquire, $\operatorname{Rel}(\operatorname{Observe}(k,a),k,\mathrm{cre})$ hol
 
 **E-V1 (external commits).** If $\operatorname{Rel}(\Lambda,k,\mathrm{cre})$ and $k\xrightarrow{c,\varepsilon}_K k'$ with $c\ne\operatorname{Live}(k,\mathrm{cre})$, then $\operatorname{Rel}(\Lambda,k',\mathrm{cre})$. This follows from K-E1 and K-T1.
 
-**Absence carries no guarantee.** A Worker may compute from anything in $\Lambda$, including the absence of a message. Data may have arrived unobserved since; the realized commit keeps them (E5).
+**Absence carries no guarantee.** A Worker may compute from anything in $\Lambda$, including the absence of a message. Data may have arrived unobserved since. The realized commit leaves every local residual inside the actual one (E5).
 
 ## E5. Realization
 
@@ -128,7 +128,7 @@ A local execution names neither residuals of unobserved data, nor the child or t
 | $\mathsf{close}(e)$ | $\mathsf{redc}(\theta e)$ |
 | $\mathsf{term}$ | $\mathsf{rede}(a)$ |
 
-- **Read residual.** A read consumes exactly the value $v$ the Worker consumed locally. Its residual is the local residual $u$ plus a part $x$ that the Worker did not see. In a non-cancellative $C$ the residual is otherwise not determined; this form keeps every local residual in the actual one.
+- **Read residual.** A read consumes exactly the value $v$ the Worker consumed locally. Its residual is the local residual $u$ plus some $x$ with actual payload $(u+x)+v$. This is all the state determines. If $C$ is cancellative, $x$ is unique and equals what arrived unobserved. In a non-cancellative $C$, what arrived is not a function of the state: with $\max$, a payload $1$ is the same state whether or not a second $1$ arrived. So no claim about preserving particular arrivals is made.
 - **Free choices.** The child $c$ of a Spawn, and the peer $c$ of a Duplicate or Transfer, are fixed by the legality of $t$: a fresh label, or the current owner of $\overline{\theta q}$.
 
 **Realize.** $\operatorname{Realize}(k,a,\Lambda,\hat w,\theta,w)$ holds when:
@@ -137,7 +137,7 @@ A local execution names neither residuals of unobserved data, nor the child or t
 2. $\hat w$ and $w$ correspond step by step under $\theta$;
 3. $\operatorname{Exec}(M_k,a,w,M')$ for some $M'$.
 
-**Recipients.** A realized Send or Transfer goes to whoever owns the other end at commit, which may differ from the owner when the view was taken. The Engine guarantees legality and preserved arrivals, not the same recipient.
+**Recipients.** A realized Send or Transfer goes to whoever owns the other end at commit, which may differ from the owner when the view was taken. The Engine guarantees legality and the read residual above, not the same recipient.
 
 **Transport, by operation.** The actual state differs from $\Lambda$ only by unobserved arrivals, hidden endpoints, and peers on channels whose other end is not in $O^\Lambda$.
 
@@ -160,6 +160,8 @@ A local execution names neither residuals of unobserved data, nor the child or t
   - if $\hat w$ contains $\mathsf{term}$, then $O_a(k)=O^\Lambda$.
 
 Then $\operatorname{Realize}(k,a,\Lambda,\hat w,\theta,w)$ for some $\theta$ and $w$.
+
+**Defect: E-T as stated is false.** One permutation $\theta$ serves the whole local execution. A channel can leave the view without leaving the actual state: after $\mathsf{xfer}(p,q)$ with $\bar p\notin O^\Lambda$, the local name $p.\mathrm{chan}$ is unknown locally, so a later $\mathsf{spawn}(v,p.\mathrm{chan},\sigma)$ or $\mathsf{dup}(q',p.\mathrm{chan},\sigma)$ is locally legal. The actual channel $\theta(p.\mathrm{chan})$ is still live, so the concrete step is not fresh. This holds whether $p.\mathrm{chan}$ was in $O^\Lambda$, so fixed by $\theta$, or allocated earlier in $\hat w$. The side conditions do not exclude it, and the $\mathsf{spawn}$ and $\mathsf{dup}$ (names) row of the table is wrong for it. The fix belongs to the Engine and is to be decided after the Kernel proofs. The Kernel is not changed for it.
 
 The side conditions are exactly the last two rows of the table. A peer that is a new channel of $\hat w$ is the child or an earlier peer, never $a$, so it needs no condition. The Kernel gets no reservation, lock or mode to remove these two cases: that would restrict the Kernel to solve an Engine problem.
 
@@ -211,7 +213,7 @@ A concrete Store must make each transition atomic and durable. How it does so is
 | E-1 Soundness | Every transition leaves $k$ unchanged, or is a Kernel commit or a Kernel restore of it. Hence every reachable Engine state has a $\operatorname{Reach}$-able Kernel state, and K-S and K-D hold for it (K-P). |
 | E-2 Exclusive rights | At most one right per executor. After a release, a revoke, a terminating commit or a restore, no commit under that right is applied again: its identity $x$ is never issued again. |
 | E-3 At most once | Two applied commits under the same right have different commit numbers. A retried proposal after a lost reply is rejected. |
-| E-4 Simulation | In every reachable state, every right's view is related to the Kernel state: $\mathrm{Right}(\mathrm{cre})=(w,x,n,\Lambda)\Rightarrow\operatorname{Rel}(\Lambda,k,\mathrm{cre})$. Every applied commit realizes the Worker's local execution: the same Computes, the same consumed values, the same outputs and the same final data. Locally $(d,i)\to(d',r,z)$; actually $(d,i+y)\to(d',r+y,z)$, where $y$ arrived unobserved. |
+| E-4 Simulation | In every reachable state, every right's view is related to the Kernel state: $\mathrm{Right}(\mathrm{cre})=(w,x,n,\Lambda)\Rightarrow\operatorname{Rel}(\Lambda,k,\mathrm{cre})$. Every applied commit realizes the Worker's local execution: the same Computes, the same consumed values, the same outputs and the same final data. Locally $(d,i)\to(d',r,z)$; actually $(d,i+y)\to(d',r+y,z)$ for some $y$. |
 | E-5 Restore | No commit uses a right or a view from before a restore. |
 | E-T Transport | As in E5: a locally legal execution is realizable, except in its two side conditions. |
 

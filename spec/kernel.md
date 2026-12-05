@@ -239,7 +239,7 @@ Every theorem holds for every $\mathsf M_5$ instance and every valid $M_0$, unle
 | K-A2 (refinement) | $k\to_K^{\mathrm{commit}}k'\Rightarrow\pi(k)\to_5^{*}\pi(k')$. |
 | K-A3 (no loss of $\mathsf M_5$ behaviour) | If $M\to_5^{*}M'$, then from $(M,J,\eta)$ there are commits reaching $(M',J',\eta)$: each $\mathsf M_5$ step is a one-step execution of its actor. |
 | **T. Executions** | Let $\operatorname{Exec}(M,a,\varepsilon,M')$. |
-| K-T1 (identity) | Every executor and channel live at both $M$ and $M'$ keeps its $\operatorname{Id}$ or $\operatorname{CId}$. Each one created by $\varepsilon$ gets the reference of its allocating step. |
+| K-T1 (identity) | Every executor live at both $M$ and $M'$ keeps its $\operatorname{Id}$. Every channel live at both $M$ and $M'$ whose name no step of $\varepsilon$ allocates keeps its $\operatorname{CId}$: within one execution a channel may be closed and its name allocated again, and the name then denotes the new channel. Each executor or channel created by $\varepsilon$ gets the reference of its last allocating step. An executor name is not reused within an execution: only $a$ is removed, and it takes no step after $\mathsf{rede}$. |
 | K-T2 (isolation) | For every $c\in A\setminus\{a\}$: $c\in A'$ and $\Gamma'(c)=\Gamma(c)$. |
 | K-T3 (creation) | $A'\setminus A$ is exactly the executors spawned by steps of $\varepsilon$. Hence every live executor is a genesis executor or was spawned by some record (provenance). |
 | K-T4 (removal) | $A\setminus A'\subseteq\{a\}$. If $a$ is removed, it owned no endpoint at its $\mathsf{rede}$ step. A channel is removed only when $a$ owned both its ends and both payloads were empty. |

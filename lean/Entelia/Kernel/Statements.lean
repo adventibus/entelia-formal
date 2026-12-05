@@ -32,11 +32,16 @@ def K_A3 : Prop :=
 /-! ## T. Executions -/
 
 /-- K-T1: surviving executors and channels keep their identity; the identities after a
-    commit are those of replaying its steps as record `|J| + 1`. -/
+    commit are those of replaying its steps as record `|J| + 1`. A channel name live before
+    and after may have been closed and allocated again within the execution, so a channel
+    survives only if no step of `w` allocates its name. An executor name cannot be reused:
+    only the actor is removed, and it takes no step afterwards. -/
 def K_T1 : Prop :=
   ∀ (k k' : KState U E C) a w, Commit ℓ M0 k a w k' →
     (∀ b, b ∈ k.M.2.dom → b ∈ k'.M.2.dom → (ids M0 k'.J).exec b = (ids M0 k.J).exec b) ∧
-    (∀ e, e ∈ k.M.1.L → e ∈ k'.M.1.L → (ids M0 k'.J).chan e = (ids M0 k.J).chan e) ∧
+    (∀ e, e ∈ k.M.1.L → e ∈ k'.M.1.L →
+      (∀ a' c v σ, TStep.spawn a' c v e σ ∉ w) → (∀ a' c q σ, TStep.dup a' c q e σ ∉ w) →
+      (ids M0 k'.J).chan e = (ids M0 k.J).chan e) ∧
     ids M0 k'.J = idPath k.η (k.J.length + 1) 1 (ids M0 k.J) w
 
 /-- K-T2 (isolation): no other executor's private data change. -/
