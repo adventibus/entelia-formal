@@ -95,9 +95,10 @@ def K_E1 : Prop :=
 
 /-! ## S. Invariant -/
 
-/-- K-S1: `Valid_K` is preserved by commit and by restore. -/
+/-- K-S1: `Valid_K` is preserved by commit and by restore. `M0` is valid, as everywhere
+    (`spec/kernel.md` K8): a restore to the empty prefix returns to `M0`. -/
 def K_S1 : Prop :=
-  ∀ k k' : KState U E C, ValidK ℓ M0 k → KStep ℓ M0 k k' → ValidK ℓ M0 k'
+  Valid4 M0 → ∀ k k' : KState U E C, ValidK ℓ M0 k → KStep ℓ M0 k k' → ValidK ℓ M0 k'
 
 /-- K-S2 (safety). -/
 def K_S2 : Prop := Valid4 M0 → ∀ k : KState U E C, Reach ℓ M0 k → ValidK ℓ M0 k
@@ -110,7 +111,7 @@ def K_D1 : Prop :=
 
 /-- K-D2 (prefix recovery). -/
 def K_D2 : Prop :=
-  ∀ (k k' : KState U E C) i, ValidK ℓ M0 k → Restore M0 k i k' →
+  Valid4 M0 → ∀ (k k' : KState U E C) i, ValidK ℓ M0 k → Restore M0 k i k' →
     ValidK ℓ M0 k' ∧ LegalHistory ℓ M0 (k.J.take i) ∧ k'.M = replay M0 (k.J.take i)
 
 /-- K-D3 (reference safety): a resolved reference denotes what its allocating step created,

@@ -305,4 +305,4 @@ What the Kernel does not do:
 | K-L5 | A concrete run: genesis, creating and connecting with several structural steps in one execution, a binding as one execution, communication, close, leave, restore, and a reference that survives name reuse |
 | K-L6 | Axiom audit, `leanchecker`, README |
 
-Each stage ends with the gates of `CLAUDE.md`. K-L1, K-L2 and K-L3 are done (`lean/Entelia/Kernel/`, proofs in `Kernel/Proofs/`); the K-L4 statements are not yet proved.
+Each stage ends with the gates of `CLAUDE.md`. K-L1 to K-L4 are done (`lean/Entelia/Kernel/`, proofs in `Kernel/Proofs/`): every theorem of K8 is proved except the optional K-A3. K-S1 and K-D2 assume a valid $M_0$, as every theorem here does: a restore to the empty prefix returns to $M_0$.

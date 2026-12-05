@@ -250,7 +250,7 @@ end Entelia.Foundation.Checks
 /-! ## Kernel definition checks (`spec/kernel.md`)
 
 The theorems are stated as propositions in `Entelia.Kernel.Statements` and
-`Entelia.Engine.Statements`. Proved so far: the step lemmas and K-L3 (K-T1–T4, K-C, K-E1). -/
+`Entelia.Engine.Statements`. Proved: every Kernel theorem of K8 except the optional K-A3. -/
 
 #print axioms Entelia.Kernel.legalStep_rawStep5
 #print axioms Entelia.Kernel.legalPath_steps
@@ -263,3 +263,14 @@ The theorems are stated as propositions in `Entelia.Kernel.Statements` and
 #print axioms Entelia.Kernel.k_T4
 #print axioms Entelia.Kernel.k_C
 #print axioms Entelia.Kernel.k_E1
+
+-- K-L4
+#print axioms Entelia.Kernel.k_A1
+#print axioms Entelia.Kernel.k_A2
+#print axioms Entelia.Kernel.k_T3_prov
+#print axioms Entelia.Kernel.k_S1
+#print axioms Entelia.Kernel.k_S2
+#print axioms Entelia.Kernel.k_D1
+#print axioms Entelia.Kernel.k_D2
+#print axioms Entelia.Kernel.k_D3
+#print axioms Entelia.Kernel.k_P
