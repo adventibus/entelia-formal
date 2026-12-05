@@ -63,7 +63,7 @@ theorem simInv_step (hv : Valid4 M0) {s s' : DState W X U E C} {l : Label W X U 
       refine ⟨Nat.le_trans hobs' hlen, d_V1 r.view r.obs s.k k' c a t hV hobs' hrel' ?_ hc⟩
       rw [ha]; exact fun he => hcc (Option.some.inj he).symm
   | @restore i k' hres =>
-    exact ⟨e_S1 hv s.k k' hV (Or.inr ⟨i, hres⟩), fun _ _ hr => by simp at hr⟩
+    exact ⟨e_S1 hv s.k k' hV (Or.inr (Or.inr ⟨i, hres⟩)), fun _ _ hr => by simp at hr⟩
 
 /-- Every reachable DEM state satisfies the simulation invariant. -/
 theorem reachD_simInv (hv : Valid4 M0) {s : DState W X U E C} (h : ReachD ℓ M0 s) :

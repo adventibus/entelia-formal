@@ -43,7 +43,7 @@ theorem d_1_reach : D_1_reach (W := W) (X := X) ℓ M0 := by
     rcases d_1 _ _ hst with he | hc | hr
     · rw [he]; exact hk
     · exact hk.trans (.single (Or.inl hc))
-    · exact hk.trans (.single (Or.inr hr))
+    · exact hk.trans (.single (Or.inr (Or.inr hr)))
 
 theorem nextRight_cases {w : W} {x : X} {n obs : Nat} {ρ : E → E}
     {r : Option (LView E C)} {r' : Option (Right W X E C)}

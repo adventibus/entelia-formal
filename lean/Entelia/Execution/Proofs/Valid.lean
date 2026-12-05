@@ -220,7 +220,7 @@ theorem legalFrom_valid :
       LegalFrom ℓ M ι i g J → Valid4 M → IdOK M ι → Bound i 1 ι →
       Valid4 (replayFrom M J) ∧ IdOK (replayFrom M J) (idsFrom i ι J)
   | _, _, _, _, [], _, hv, hok, _ => ⟨hv, hok⟩
-  | M, ι, i, _, j :: J, ⟨_, ⟨a, ⟨_, hw, _⟩, _⟩, hrest⟩, hv, hok, hb => by
+  | M, ι, i, _, j :: J, ⟨_, ⟨a, _, hw, _⟩, hrest⟩, hv, hok, hb => by
     have hlp := execPath_legalPath hw
     simp only [replayFrom, idsFrom]
     exact legalFrom_valid hrest (legalPath_valid hv hlp) (idOK_path hlp hok hb)
@@ -243,8 +243,8 @@ theorem replayFrom_append_single (r : Record U E C) :
 theorem legalFrom_append_single (r : Record U E C) :
     ∀ {M : RawState4 U E C} {ι : Ids U E} {i g : Nat} {J : List (Record U E C)},
       LegalFrom ℓ M ι i g J → g ≤ r.gen → (∀ j ∈ J, j.gen ≤ r.gen) →
-      (∃ a, Exec ℓ (replayFrom M J) a r.steps (applyPath (replayFrom M J) r.steps) ∧
-        (idsFrom i ι J).exec a = some r.cre) →
+      (∃ a, (r.steps ≠ [] ∨ a ∈ (replayFrom M J).2.dom) ∧
+        ExecPath ℓ a (replayFrom M J) r.steps ∧ (idsFrom i ι J).exec a = some r.cre) →
       LegalFrom ℓ M ι i g (J ++ [r])
   | _, _, _, _, [], _, hg, _, hx => ⟨hg, hx, trivial⟩
   | _, _, _, _, j :: _, ⟨hgj, hex, hrest⟩, _, hJ, hx =>
@@ -268,14 +268,24 @@ theorem validE_of (hv : Valid4 M0) {k : EState U E C} (hJ : LegalHistory ℓ M0 
 /-- E-S1 (preservation). -/
 theorem e_S1 : E_S1 ℓ M0 := by
   intro hv k k' ⟨_, hJ, hr, hg, _⟩ hst
-  rcases hst with ⟨a, w, cre, hex, hcre, hJ', hη⟩ | ⟨m, hm, rfl⟩
+  have hr' : replayFrom M0 k.J = k.M := hr
+  rcases hst with ⟨a, w, cre, hex, hcre, hJ', hη⟩ | ⟨a, V, cre, ha, hcre, hM, hJ', hη⟩ | ⟨m, hm, rfl⟩
   · have hM : k'.M = applyPath k.M w := hex.2.2
     refine validE_of hv ?_ ?_ ?_
     · rw [hJ']
-      refine legalFrom_append_single _ hJ (Nat.zero_le _) hg ⟨a, ?_, hcre⟩
-      have hr' : replayFrom M0 k.J = k.M := hr
-      simp only [hr']; exact ⟨hex.1, hex.2.1, rfl⟩
+      refine legalFrom_append_single _ hJ (Nat.zero_le _) hg ⟨a, ?_, ?_, hcre⟩
+      · exact Or.inl hex.1
+      · simp only [hr']; exact hex.2.1
     · rw [hJ', replay, replayFrom_append_single, ← replay, hr, hM]
+    · rw [hJ', hη]; intro j hj
+      rcases List.mem_append.1 hj with hj | hj
+      · exact hg j hj
+      · simp at hj; rw [hj]; exact Nat.le_refl _
+  · refine validE_of hv ?_ ?_ ?_
+    · rw [hJ']
+      refine legalFrom_append_single _ hJ (Nat.zero_le _) hg ⟨a, ?_, trivial, hcre⟩
+      exact Or.inr (by simp only [hr']; exact ha)
+    · rw [hJ', replay, replayFrom_append_single, ← replay, hr, hM]; rfl
     · rw [hJ', hη]; intro j hj
       rcases List.mem_append.1 hj with hj | hj
       · exact hg j hj
@@ -303,7 +313,7 @@ theorem e_D1 : E_D1 ℓ M0 := by
 /-- E-D2 (prefix recovery). -/
 theorem e_D2 : E_D2 ℓ M0 := by
   intro hv k k' i hk hres
-  refine ⟨e_S1 hv k k' hk (Or.inr ⟨i, hres⟩), legalFrom_take i hk.2.1, ?_⟩
+  refine ⟨e_S1 hv k k' hk (Or.inr (Or.inr ⟨i, hres⟩)), legalFrom_take i hk.2.1, ?_⟩
   rw [hres.2]
 
 end Entelia.Execution

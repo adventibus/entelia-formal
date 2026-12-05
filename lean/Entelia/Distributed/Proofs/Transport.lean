@@ -324,7 +324,7 @@ theorem d_T [Infinite U] [Infinite E] : D_T ℓ M0 := by
   intro Λ obs k cre a lw r hV hobs ⟨a0, ha0, hpriv, hown⟩ ha hlx hside
   have ha0a : a0 = a := hV.2.2.2.2.2.1 a0 a cre ha0 ha
   subst ha0a
-  let Jf : List (Record U E C) := k.J ++ [⟨k.η, cre, []⟩]
+  let Jf : List (Record U E C) := k.J ++ [⟨k.η, cre, [], none⟩]
   have hlen : Jf.length ≤ k.J.length + 1 := by simp [Jf]
   have h0 : WInv Jf obs cre a0 Λ k.M id (Arr k.J obs cre (ids M0 k.J).chan) (ids M0 k.J) := by
     refine ⟨hpriv, fun r hr => by rw [rn_id]; exact (hown r hr).1,
@@ -339,7 +339,7 @@ theorem d_T [Infinite U] [Infinite E] : D_T ℓ M0 := by
       fun _ _ => rfl⟩
   obtain ⟨t, ρ, hr, hw, hu⟩ := build (ℓ := ℓ) (gi := k.η) hlen lw Λ k.M id id _ _ 1
     (fun _ => False) r h0 hT0 hlx.2 hside
-  refine ⟨t, ρ, ⟨k.M |> fun M => applyPath M t, k.J ++ [⟨k.η, cre, t⟩], k.η⟩,
+  refine ⟨t, ρ, ⟨k.M |> fun M => applyPath M t, k.J ++ [⟨k.η, cre, t, none⟩], k.η⟩,
     ⟨hr, rpath_ne_nil hr hlx.1, hw, rfl⟩, ⟨cre, ⟨rpath_ne_nil hr hlx.1, hw, rfl⟩, ha, rfl, rfl⟩, hu⟩
 
 /-- D-T at the DEM: the applicable commit. -/

@@ -283,6 +283,21 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Execution.Run.discarded_unresolved
 #print axioms Entelia.Execution.Run.final_ids
 
+-- E12 (Worker semantics): E-SP, E-X1, E-X2, E-B, and the concrete run with an empty commit
+#print axioms Entelia.Execution.e_SP1
+#print axioms Entelia.Execution.e_SP2
+#print axioms Entelia.Execution.e_SP3
+#print axioms Entelia.Execution.e_X1_commit
+#print axioms Entelia.Execution.e_X1_empty
+#print axioms Entelia.Execution.e_X1_other
+#print axioms Entelia.Execution.e_X2
+#print axioms Entelia.Execution.e_B_step
+#print axioms Entelia.Execution.e_B
+#print axioms Entelia.Execution.Run.run8_valid
+#print axioms Entelia.Execution.Run.executable6
+#print axioms Entelia.Execution.Run.not_executable7
+#print axioms Entelia.Execution.Run.executable8
+
 /-! ## DEM proofs (`spec/distributed.md` D10) -/
 
 #print axioms Entelia.Distributed.d_O

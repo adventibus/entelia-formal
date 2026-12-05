@@ -22,14 +22,14 @@ The EM is the synchronous reference machine: logically one Worker, and an execut
 
 $$\mathsf{EM}=\mathsf M_5+\mathsf{AtomicExecution}+\mathsf{History}+\mathsf{WorkerSemantics}.$$
 
-The first three are defined and proved (E1–E11). The journal is supporting structure: it records the executions that occur, and it is the basis of replay, restore, allocation identity, and the DEM's exact arrivals. $\mathsf{WorkerSemantics}$ (execution opportunities, the outcomes of a Worker's computation, robustness, conditional progress) is specified in E12, approved on 2026-12-06 and not yet formalized. It changes no operation and no existing execution.
+The first three are defined and proved (E1–E11). The journal is supporting structure: it records the executions that occur, and it is the basis of replay, restore, allocation identity, and the DEM's exact arrivals. $\mathsf{WorkerSemantics}$ (execution opportunities, the outcomes of a Worker's computation, robustness, conditional progress) is specified in E12, approved on 2026-12-06 and formalized (E12.6). It changes no operation and no existing execution.
 
 | Question | State |
 |---|---|
 | What is one execution? | defined (E2) |
 | How is it applied? | defined: atomic commit (E3) |
 | How are executions recorded and restored? | defined (E3–E6) |
-| How does a Worker realize executions, robustly, and which executors must be given an opportunity? | approved (E12), Lean pending |
+| How does a Worker realize executions, robustly, and which executors must be given an opportunity? | defined and proved (E12) |
 
 **Inherited unchanged.** One $\mathsf M_5$ instance $(U,E,C,\ell)$: occurrence labels, channel names, a commutative monoid of payloads, and one computation relation. Also inherited: its states, its rules and their legality, and its proved properties. The resource state space is the same:
 
@@ -345,9 +345,9 @@ Statement corrections made while proving: E-T1, where a channel name can be clos
 
 The EM is complete. Like the Foundation, it changes only for a demonstrated deficiency, never to simplify DEM proofs.
 
-## E12. Worker semantics (approved 2026-12-06, Lean pending)
+## E12. Worker semantics (approved 2026-12-06, formalized)
 
-The EM defines how a given legal execution is applied. It does not define the relation between the machine and the Worker that produces executions: which executors must be executed, what each outcome of a Worker's computation means, and what survives a Worker's failure. This section is a proposal. Nothing in it is adopted, and the Lean is unchanged.
+The EM defines how a given legal execution is applied. It does not define the relation between the machine and the Worker that produces executions: which executors must be executed, what each outcome of a Worker's computation means, and what survives a Worker's failure. This section was approved on 2026-12-06 and is formalized in Lean (E12.6).
 
 **Preserved exactly.** No operation, resource rule, execution path, commit, replay or restore is redesigned. Every existing non-empty execution keeps its meaning, and this is stated as a theorem (E-SP).
 
@@ -522,3 +522,23 @@ The position alone is not enough: after $\lvert J\rvert=5\xrightarrow{\text{comm
 4. The empty execution, committed as the one record kind ($n\ge0$), with E-SP.
 5. The basis condition $(\eta,\lvert J\rvert)$.
 6. Opportunity fairness as an explicit contract.
+
+### E12.6 Lean
+
+Definitions in `lean/Entelia/Execution/` (`History`, `Commit`, `Worker`); proofs in `Proofs/Worker.lean`; all gates pass.
+
+| Specification | Lean |
+|---|---|
+| the empty record $(a,(),\bar V)$ | `Record.decl`: `some V̄` on a record with no steps, `none` on a non-empty record |
+| one record kind, $n\ge0$ (decision 4) | `LegalFrom`: each record is a legal sequence of $n\ge0$ steps of one actor, live if $n=0$ |
+| the empty commit | `CommitEmpty`; `EStep` is commit, empty commit or restore; `ENStep`/`emNE` is the EM before E12 |
+| $V_a(k)$, $\bar V_a(k)$, $\operatorname{Executable}$ | `ctx`, `lastDecl` (by the identity `cre`, so "since its allocation"), `Executable` |
+| $\operatorname{Basis}$ | `Basis`, `BasisLt` (lexicographic) |
+| E-SP 1, 2, 3 | `e_SP1`, `e_SP2`, `e_SP3` (resource state, generation, and the generations and steps of the non-empty records) |
+| E-SP 5 | the theorems of E8 are proved for the extended `EStep` and `LegalFrom` |
+| E-X1 | `e_X1_commit`, `e_X1_empty`, `e_X1_other` |
+| E-X2 | `e_X2`, stated positively: if none of the four causes occurs, the executor stays executable. This is the constructive form of the list above; context equality is not decidable. |
+| E-B | `e_B_step` (every transition increases the basis), `e_B` |
+| concrete run | `Run`: steps 7 and 8 extend the run with an empty commit of `3` and a write by `0` to `3`; `3` is executable, then not (`not_executable7`), then executable again (`executable8`) |
+
+Not formalized: the selection contract, opportunity fairness, E-F and quiescence are contracts on Workers, which are not modelled (E12.1). E-SP 4 is a remark, not a theorem.

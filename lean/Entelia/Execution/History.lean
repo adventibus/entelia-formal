@@ -23,11 +23,13 @@ inductive CRef (E : Type) where
   | alloc (g i n : Nat)
   deriving DecidableEq
 
-/-- E3: a record `(η_j, cre_j, ε_j)`. -/
+/-- E3: a record `(η_j, cre_j, ε_j)`. E12.3: an empty record (`steps = []`) carries the
+    context its Worker processed, `decl = some V̄`; a non-empty record carries `none`. -/
 structure Record (U E C : Type) where
   gen : Nat
   cre : Cre U
   steps : List (TStep U E C)
+  decl : Option (LocalView E C)
 
 /-- E3: the EM state `k = (M, J, η)`. -/
 structure EState (U E C : Type) where
@@ -83,13 +85,14 @@ def replay (M0 : RawState4 U E C) (J : List (Record U E C)) : RawState4 U E C :=
   replayFrom M0 J
 
 /-- E5: legality of records numbered from `i`, from state `M` with identities `ι`, after
-    generation `g`. -/
+    generation `g`. E12.4: each record is a legal sequence of `n ≥ 0` steps of one live
+    actor; for `n = 0` (the empty execution) the actor is live. -/
 def LegalFrom (ℓ : C → C → Prop) :
     RawState4 U E C → Ids U E → Nat → Nat → List (Record U E C) → Prop
   | _, _, _, _, [] => True
   | M, ι, i, g, j :: J =>
       g ≤ j.gen ∧
-      (∃ a, Exec ℓ M a j.steps (applyPath M j.steps) ∧ ι.exec a = some j.cre) ∧
+      (∃ a, (j.steps ≠ [] ∨ a ∈ M.2.dom) ∧ ExecPath ℓ a M j.steps ∧ ι.exec a = some j.cre) ∧
       LegalFrom ℓ (applyPath M j.steps) (idPath j.gen i 1 ι j.steps) (i + 1) j.gen J
 
 /-- E5: `LegalHistory(J)`. -/

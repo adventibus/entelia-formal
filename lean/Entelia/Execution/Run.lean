@@ -8,11 +8,13 @@
   4. Restore to the first two records (generation `1`).
   5. `0` closes channel `1` and spawns `3` on a new channel named `1` again.
   6. `1` gives up its last endpoint and leaves.
+  7. `3` finds nothing to do and commits the empty execution on its context (E12.3).
+  8. `0` writes `2` toward `3`.
   The run is `Reach`-able and every state is `Valid_K` (E-S2). The channel name `1` carries
   three different references, and the discarded one is never resolved again.
 -/
 
-import Entelia.Execution.Proofs.Prov
+import Entelia.Execution.Proofs.Worker
 
 namespace Entelia.Execution.Run
 
@@ -33,21 +35,21 @@ theorem valid_M0 : Valid4 M0 := fun ⟨_, hp⟩ => False.elim (FinSet.not_mem_em
 
 def w1 : List (TStep Nat Nat Nat) :=
   [.spawn 0 1 4 0 .pos, .dup 0 1 ⟨0, .pos⟩ 1 .pos, .comp 0 11, .write ⟨0, .pos⟩ 6 5]
-def k1 : EState Nat Nat Nat := ⟨applyPath M0 w1, [⟨0, .gen 0, w1⟩], 0⟩
+def k1 : EState Nat Nat Nat := ⟨applyPath M0 w1, [⟨0, .gen 0, w1, none⟩], 0⟩
 
 def w2 : List (TStep Nat Nat Nat) := [.read ⟨0, .pos⟩ 0 5, .xfer ⟨1, .neg⟩ ⟨0, .neg⟩ 0]
-def k2 : EState Nat Nat Nat := ⟨applyPath k1.M w2, k1.J ++ [⟨0, .alloc 0 1 1, w2⟩], 0⟩
+def k2 : EState Nat Nat Nat := ⟨applyPath k1.M w2, k1.J ++ [⟨0, .alloc 0 1 1, w2, none⟩], 0⟩
 
 def w3 : List (TStep Nat Nat Nat) := [.redc 1, .spawn 0 2 1 1 .neg]
-def k3 : EState Nat Nat Nat := ⟨applyPath k2.M w3, k2.J ++ [⟨0, .gen 0, w3⟩], 0⟩
+def k3 : EState Nat Nat Nat := ⟨applyPath k2.M w3, k2.J ++ [⟨0, .gen 0, w3, none⟩], 0⟩
 
 def k4 : EState Nat Nat Nat := ⟨replay M0 (k3.J.take 2), k3.J.take 2, 1⟩
 
 def w5 : List (TStep Nat Nat Nat) := [.redc 1, .spawn 0 3 0 1 .neg]
-def k5 : EState Nat Nat Nat := ⟨applyPath k4.M w5, k4.J ++ [⟨1, .gen 0, w5⟩], 1⟩
+def k5 : EState Nat Nat Nat := ⟨applyPath k4.M w5, k4.J ++ [⟨1, .gen 0, w5, none⟩], 1⟩
 
 def w6 : List (TStep Nat Nat Nat) := [.xfer ⟨0, .neg⟩ ⟨0, .neg⟩ 0, .rede 1]
-def k6 : EState Nat Nat Nat := ⟨applyPath k5.M w6, k5.J ++ [⟨1, .alloc 0 1 1, w6⟩], 1⟩
+def k6 : EState Nat Nat Nat := ⟨applyPath k5.M w6, k5.J ++ [⟨1, .alloc 0 1 1, w6, none⟩], 1⟩
 
 theorem commit1 : Commit inc M0 (init M0) 0 w1 k1 := by
   refine ⟨.gen 0, ⟨by simp [w1], ?_, rfl⟩, rfl, rfl, rfl⟩
@@ -104,7 +106,7 @@ theorem commit6 : Commit inc M0 k5 1 w6 k6 := by
 /-- The run: commits, a restore, commits. -/
 theorem run : (em inc M0).Steps (init M0) k6 :=
   .step (Or.inl ⟨0, w1, commit1⟩) <| .step (Or.inl ⟨1, w2, commit2⟩) <|
-  .step (Or.inl ⟨0, w3, commit3⟩) <| .step (Or.inr ⟨2, restore4⟩) <|
+  .step (Or.inl ⟨0, w3, commit3⟩) <| .step (Or.inr (Or.inr ⟨2, restore4⟩)) <|
   .step (Or.inl ⟨0, w5, commit5⟩) <| .single (Or.inl ⟨1, w6, commit6⟩)
 
 /-- Every state of the run is valid (E-S2, non-vacuously). -/
@@ -134,5 +136,49 @@ theorem final_ids :
     (ids M0 k6.J).exec 0 = some (.gen 0) ∧ (ids M0 k6.J).exec 1 = none ∧
     (ids M0 k6.J).exec 3 = some (.alloc 1 3 2) ∧ (ids M0 k6.J).exec 2 = none := by
   refine ⟨rfl, rfl, rfl, rfl⟩
+
+/-! ## Worker semantics (E12): an empty execution, then a change by another executor -/
+
+/-- The context of `3` at `k6`: data `0`, endpoint `1⁺`, nothing incoming. -/
+def V3 : LocalView Nat Nat := ⟨0, k6.M.1.ownedRefs 3, incomingRefs k6.M.1 3⟩
+
+def k7 : EState Nat Nat Nat := ⟨k6.M, k6.J ++ [⟨1, .alloc 1 3 2, [], some V3⟩], 1⟩
+
+def w8 : List (TStep Nat Nat Nat) := [.write ⟨1, .neg⟩ 4 2]
+def k8 : EState Nat Nat Nat := ⟨applyPath k7.M w8, k7.J ++ [⟨1, .gen 0, w8, none⟩], 1⟩
+
+theorem empty7 : CommitEmpty M0 k6 3 V3 k7 := ⟨.alloc 1 3 2, by decide, rfl, rfl, rfl, rfl⟩
+
+theorem commit8 : Commit inc M0 k7 0 w8 k8 := by
+  refine ⟨.gen 0, ⟨by simp [w8], ?_, rfl⟩, rfl, rfl, rfl⟩
+  exact ⟨⟨by decide, rfl⟩, rfl, trivial⟩
+
+/-- The extended run, with an empty commit, is `Reach`-able and valid. -/
+theorem run8 : Reach inc M0 k8 :=
+  run.trans (.step (Or.inr (Or.inl ⟨3, V3, empty7⟩)) (.single (Or.inl ⟨0, w8, commit8⟩)))
+
+theorem run8_valid : ValidE inc M0 k8 := e_S2 valid_M0 k8 run8
+
+/-- Before its empty commit, `3` is executable: it has no record. -/
+theorem executable6 : Executable M0 k6 3 :=
+  ⟨.alloc 1 3 2, by decide, rfl, fun V h => by
+    have : lastDecl (.alloc 1 3 2) k6.J = (none : Option (LocalView Nat Nat)) := rfl
+    rw [this] at h; cases h⟩
+
+/-- After it, `3` is not executable: its context is the declared one (E-X1). -/
+theorem not_executable7 : ¬ Executable M0 k7 3 := fun h =>
+  ((e_X1_empty (M0 := M0) k6 k7 3 V3 empty7).1 h) rfl
+
+/-- After `0` writes to it, `3` is executable again: its incoming payload is `2`, not `0`. -/
+theorem executable8 : Executable M0 k8 3 := by
+  refine ⟨.alloc 1 3 2, by decide, rfl, fun V h hc => ?_⟩
+  have hl : lastDecl (.alloc 1 3 2) k8.J = some V3 := rfl
+  rw [hl] at h; cases h
+  have h1 := congrArg (Option.map fun v : LocalView Nat Nat => v.incoming.lookup ⟨1, .pos⟩) hc
+  have h2 : Option.map (fun v : LocalView Nat Nat => v.incoming.lookup ⟨1, .pos⟩)
+      (ctx k8.M 3) = some (some 2) := by decide
+  have h3 : Option.map (fun v : LocalView Nat Nat => v.incoming.lookup ⟨1, .pos⟩)
+      (some V3) = some (some 0) := by decide
+  rw [h2, h3] at h1; cases h1
 
 end Entelia.Execution.Run

@@ -14,19 +14,34 @@ variable {U E C : Type} [DecidableEq U] [DecidableEq E] [CommMonoid C]
 def Commit (ℓ : C → C → Prop) (M0 : RawState4 U E C) (k : EState U E C) (a : U)
     (w : List (TStep U E C)) (k' : EState U E C) : Prop :=
   ∃ cre, Exec ℓ k.M a w k'.M ∧ (ids M0 k.J).exec a = some cre ∧
-    k'.J = k.J ++ [⟨k.η, cre, w⟩] ∧ k'.η = k.η
+    k'.J = k.J ++ [⟨k.η, cre, w, none⟩] ∧ k'.η = k.η
+
+/-- E12.3 (the empty execution): a live `a` declares that it has nothing to do on the
+    context `V`, which its Worker processed. Only the journal changes. -/
+def CommitEmpty (M0 : RawState4 U E C) (k : EState U E C) (a : U) (V : LocalView E C)
+    (k' : EState U E C) : Prop :=
+  ∃ cre, a ∈ k.M.2.dom ∧ (ids M0 k.J).exec a = some cre ∧
+    k'.M = k.M ∧ k'.J = k.J ++ [⟨k.η, cre, [], some V⟩] ∧ k'.η = k.η
 
 /-- E6 (restore): the committed prefix of length `i`, with the next generation. -/
 def Restore (M0 : RawState4 U E C) (k : EState U E C) (i : Nat) (k' : EState U E C) : Prop :=
   i ≤ k.J.length ∧ k' = ⟨replay M0 (k.J.take i), k.J.take i, k.η + 1⟩
 
-/-- E6: `→_K^all`, commit or restore. -/
+/-- E6, E12: `→_K^all`, commit (`n ≥ 1`), the empty commit (`n = 0`) or restore. -/
 def EStep (ℓ : C → C → Prop) (M0 : RawState4 U E C) (k k' : EState U E C) : Prop :=
+  (∃ a w, Commit ℓ M0 k a w k') ∨ (∃ a V, CommitEmpty M0 k a V k') ∨ (∃ i, Restore M0 k i k')
+
+/-- E-SP: the EM before E12, commit or restore without empty commits. -/
+def ENStep (ℓ : C → C → Prop) (M0 : RawState4 U E C) (k k' : EState U E C) : Prop :=
   (∃ a w, Commit ℓ M0 k a w k') ∨ (∃ i, Restore M0 k i k')
 
 /-- The EM as a state machine. -/
 def em (ℓ : C → C → Prop) (M0 : RawState4 U E C) : StateMachine (EState U E C) where
   δ := EStep ℓ M0
+
+/-- E-SP: the EM before E12, as a state machine. -/
+def emNE (ℓ : C → C → Prop) (M0 : RawState4 U E C) : StateMachine (EState U E C) where
+  δ := ENStep ℓ M0
 
 /-- Commits only, as a state machine. -/
 def emCommits (ℓ : C → C → Prop) (M0 : RawState4 U E C) : StateMachine (EState U E C) where

@@ -28,7 +28,7 @@ theorem ids_append_single (J : List (Record U E C)) (j : Record U E C) :
   unfold ids; rw [idsFrom_append_single]; congr 1; omega
 
 theorem ids_commit {k k' : EState U E C} {w : List (TStep U E C)}
-    {cre : Cre U} (hJ : k'.J = k.J ++ [⟨k.η, cre, w⟩]) :
+    {cre : Cre U} (hJ : k'.J = k.J ++ [⟨k.η, cre, w, none⟩]) :
     ids M0 k'.J = idPath k.η (k.J.length + 1) 1 (ids M0 k.J) w := by
   rw [hJ, ids_append_single]
 

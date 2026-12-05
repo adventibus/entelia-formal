@@ -18,6 +18,16 @@ theorem execPath_legalPath {a : U} :
   | _, [], _ => trivial
   | _, _ :: _, ⟨hl, _, hw⟩ => ⟨hl, execPath_legalPath hw⟩
 
+/-- A commit or an empty commit appends one record of the current generation and keeps the
+    generation; otherwise the step is a restore. -/
+theorem estep_append {k k' : EState U E C} (h : EStep ℓ M0 k k') :
+    (∃ r : Record U E C, k'.J = k.J ++ [r] ∧ r.gen = k.η ∧ k'.η = k.η) ∨
+      (∃ i, Restore M0 k i k') := by
+  rcases h with ⟨a, w, cre, _, _, hJ, hη⟩ | ⟨a, V, cre, _, _, _, hJ, hη⟩ | hr
+  · exact Or.inl ⟨_, hJ, rfl, hη⟩
+  · exact Or.inl ⟨_, hJ, rfl, hη⟩
+  · exact Or.inr hr
+
 /-- E-A2 (refinement). -/
 theorem e_A2 : E_A2 ℓ M0 := by
   intro k k' a w ⟨_, ⟨_, hw, hM⟩, _⟩
@@ -61,11 +71,11 @@ theorem reach_gen_le {k : EState U E C} (hk : Reach ℓ M0 k) : ∀ j ∈ k.J, j
   | refl => exact id
   | step hst _ ih =>
     intro hg; apply ih
-    rcases hst with ⟨a, w, cre, _, _, hJ, hη⟩ | ⟨i, _, rfl⟩
+    rcases estep_append hst with ⟨r, hJ, hr, hη⟩ | ⟨i, _, rfl⟩
     · rw [hJ, hη]; intro j hj
       rcases List.mem_append.1 hj with hj | hj
       · exact hg j hj
-      · simp at hj; rw [hj]; exact Nat.le_refl _
+      · simp at hj; rw [hj, hr]; exact Nat.le_refl _
     · intro j hj; exact Nat.le_succ_of_le (hg j (List.mem_of_mem_take hj))
 
 /-- Along a run, a record at index `i` either survives or is replaced only by records of a
@@ -85,12 +95,12 @@ theorem steps_record_stable {k : EState U E C} (hg : ∀ j ∈ k.J, j.gen ≤ k.
         ∀ (i : Nat) (j : Record U E C), k.J[i]? = some j →
           k2.J[i]? = some j ∨ (j.gen < k2.η ∧ ∀ j', k2.J[i]? = some j' → j.gen < j'.gen)) := by
     intro k1 k2 _ hst ⟨hη, hg1, hi⟩
-    rcases hst with ⟨a, w, cre, _, _, hJ, hη2⟩ | ⟨m, hm, rfl⟩
+    rcases estep_append hst with ⟨r, hJ, hr, hη2⟩ | ⟨m, hm, rfl⟩
     · rw [hJ, hη2]
       refine ⟨hη, fun j hj => ?_, fun i j hj => ?_⟩
       · rcases List.mem_append.1 hj with hj | hj
         · exact hg1 j hj
-        · simp at hj; rw [hj]; exact Nat.le_refl _
+        · simp at hj; rw [hj, hr]; exact Nat.le_refl _
       · rcases hi i j hj with h | ⟨hlt, hgt⟩
         · left; rw [List.getElem?_append_left (List.getElem?_eq_some_iff.1 h).1]; exact h
         · right; refine ⟨hlt, fun j' hj' => ?_⟩
@@ -98,7 +108,7 @@ theorem steps_record_stable {k : EState U E C} (hg : ∀ j ∈ k.J, j.gen ≤ k.
           · rw [List.getElem?_append_left hil] at hj'; exact hgt j' hj'
           · rw [List.getElem?_append_right (Nat.le_of_not_lt hil)] at hj'
             rcases Nat.eq_zero_or_pos (i - k1.J.length) with h0 | h0
-            · rw [h0] at hj'; simp at hj'; rw [← hj']; exact hlt
+            · rw [h0] at hj'; simp at hj'; rw [← hj', hr]; exact hlt
             · obtain ⟨n, hn⟩ := Nat.exists_eq_add_of_lt h0
               rw [hn] at hj'; simp at hj'
     · refine ⟨Nat.le_succ_of_le hη, fun j hj => Nat.le_succ_of_le (hg1 j (List.mem_of_mem_take hj)),

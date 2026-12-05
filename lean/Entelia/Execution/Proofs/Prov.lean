@@ -181,14 +181,24 @@ theorem reach_hist {k : EState U E C} (hk : Reach ℓ M0 k) :
   | refl => exact id
   | step hst _ ih =>
     intro ⟨hJ, hr, hg⟩; apply ih
-    rcases hst with ⟨a, w, cre, hex, hcre, hJ', hη⟩ | ⟨m, hm, rfl⟩
+    have hr' : replayFrom M0 _ = _ := hr
+    rcases hst with ⟨a, w, cre, hex, hcre, hJ', hη⟩ | ⟨a, V, cre, ha, hcre, hM, hJ', hη⟩ |
+        ⟨m, hm, rfl⟩
     · have hM := hex.2.2
       refine ⟨?_, ?_, ?_⟩
       · rw [hJ']
-        refine legalFrom_append_single _ hJ (Nat.zero_le _) hg ⟨a, ?_, hcre⟩
-        have hr' : replayFrom M0 _ = _ := hr
-        simp only [hr']; exact ⟨hex.1, hex.2.1, rfl⟩
+        refine legalFrom_append_single _ hJ (Nat.zero_le _) hg ⟨a, Or.inl hex.1, ?_, hcre⟩
+        simp only [hr']; exact hex.2.1
       · rw [hJ', replay, replayFrom_append_single, ← replay, hr, hM]
+      · rw [hJ', hη]; intro j hj
+        rcases List.mem_append.1 hj with hj | hj
+        · exact hg j hj
+        · simp at hj; rw [hj]; exact Nat.le_refl _
+    · refine ⟨?_, ?_, ?_⟩
+      · rw [hJ']
+        refine legalFrom_append_single _ hJ (Nat.zero_le _) hg ⟨a, ?_, trivial, hcre⟩
+        exact Or.inr (by simp only [hr']; exact ha)
+      · rw [hJ', replay, replayFrom_append_single, ← replay, hr, hM]; rfl
       · rw [hJ', hη]; intro j hj
         rcases List.mem_append.1 hj with hj | hj
         · exact hg j hj
@@ -200,7 +210,7 @@ theorem legalFrom_dom :
     ∀ {M : RawState4 U E C} {ι : Ids U E} {i g : Nat} {J : List (Record U E C)},
       LegalFrom ℓ M ι i g J → IdOK M ι → Bound i 1 ι → IdOK (replayFrom M J) (idsFrom i ι J)
   | _, _, _, _, [], _, hok, _ => hok
-  | _, _, i, _, j :: _, ⟨_, ⟨_, ⟨_, hw, _⟩, _⟩, hrest⟩, hok, hb => by
+  | _, _, i, _, j :: _, ⟨_, ⟨_, _, hw, _⟩, hrest⟩, hok, hb => by
     simp only [replayFrom, idsFrom]
     exact legalFrom_dom hrest (idOK_path (execPath_legalPath hw) hok hb) (bound_idPath j.steps hb)
 
