@@ -220,7 +220,7 @@ theorem legalFrom_valid :
       LegalFrom ℓ M ι i g J → Valid4 M → IdOK M ι → Bound i 1 ι →
       Valid4 (replayFrom M J) ∧ IdOK (replayFrom M J) (idsFrom i ι J)
   | _, _, _, _, [], _, hv, hok, _ => ⟨hv, hok⟩
-  | M, ι, i, _, j :: J, ⟨_, ⟨a, _, hw, _⟩, hrest⟩, hv, hok, hb => by
+  | M, ι, i, _, j :: J, ⟨_, _, ⟨a, _, hw, _⟩, hrest⟩, hv, hok, hb => by
     have hlp := execPath_legalPath hw
     simp only [replayFrom, idsFrom]
     exact legalFrom_valid hrest (legalPath_valid hv hlp) (idOK_path hlp hok hb)
@@ -240,23 +240,31 @@ theorem replayFrom_append_single (r : Record U E C) :
   | _, [] => rfl
   | M, j :: J => replayFrom_append_single r (applyPath M j.steps) J
 
+/-- A non-empty commit's record carries no declared context. -/
+theorem decl_commit {g : Nat} {cre : Cre U} {w : List (TStep U E C)} (h : w ≠ []) :
+    (⟨g, cre, w, none⟩ : Record U E C).decl.isSome = (⟨g, cre, w, none⟩ : Record U E C).steps.isEmpty := by
+  cases w with
+  | nil => exact absurd rfl h
+  | cons _ _ => rfl
+
 theorem legalFrom_append_single (r : Record U E C) :
     ∀ {M : RawState4 U E C} {ι : Ids U E} {i g : Nat} {J : List (Record U E C)},
       LegalFrom ℓ M ι i g J → g ≤ r.gen → (∀ j ∈ J, j.gen ≤ r.gen) →
+      r.decl.isSome = r.steps.isEmpty →
       (∃ a, (r.steps ≠ [] ∨ a ∈ (replayFrom M J).2.dom) ∧
         ExecPath ℓ a (replayFrom M J) r.steps ∧ (idsFrom i ι J).exec a = some r.cre) →
       LegalFrom ℓ M ι i g (J ++ [r])
-  | _, _, _, _, [], _, hg, _, hx => ⟨hg, hx, trivial⟩
-  | _, _, _, _, j :: _, ⟨hgj, hex, hrest⟩, _, hJ, hx =>
-    ⟨hgj, hex, legalFrom_append_single r hrest (hJ j List.mem_cons_self)
-      (fun j' hj' => hJ j' (List.mem_cons_of_mem _ hj')) hx⟩
+  | _, _, _, _, [], _, hg, _, hd, hx => ⟨hg, hd, hx, trivial⟩
+  | _, _, _, _, j :: _, ⟨hgj, hdj, hex, hrest⟩, _, hJ, hd, hx =>
+    ⟨hgj, hdj, hex, legalFrom_append_single r hrest (hJ j List.mem_cons_self)
+      (fun j' hj' => hJ j' (List.mem_cons_of_mem _ hj')) hd hx⟩
 
 theorem legalFrom_take :
     ∀ {M : RawState4 U E C} {ι : Ids U E} {i g : Nat} {J : List (Record U E C)} (m : Nat),
       LegalFrom ℓ M ι i g J → LegalFrom ℓ M ι i g (J.take m)
   | _, _, _, _, [], m, _ => by simp; trivial
   | _, _, _, _, _ :: _, 0, _ => trivial
-  | _, _, _, _, _ :: _, m + 1, ⟨hg, hex, hrest⟩ => ⟨hg, hex, legalFrom_take m hrest⟩
+  | _, _, _, _, _ :: _, m + 1, ⟨hg, hd, hex, hrest⟩ => ⟨hg, hd, hex, legalFrom_take m hrest⟩
 
 /-- `Valid_K` from a legal history, its replay and the generation bound. -/
 theorem validE_of (hv : Valid4 M0) {k : EState U E C} (hJ : LegalHistory ℓ M0 k.J)
@@ -273,7 +281,7 @@ theorem e_S1 : E_S1 ℓ M0 := by
   · have hM : k'.M = applyPath k.M w := hex.2.2
     refine validE_of hv ?_ ?_ ?_
     · rw [hJ']
-      refine legalFrom_append_single _ hJ (Nat.zero_le _) hg ⟨a, ?_, ?_, hcre⟩
+      refine legalFrom_append_single _ hJ (Nat.zero_le _) hg (decl_commit hex.1) ⟨a, ?_, ?_, hcre⟩
       · exact Or.inl hex.1
       · simp only [hr']; exact hex.2.1
     · rw [hJ', replay, replayFrom_append_single, ← replay, hr, hM]
@@ -283,7 +291,7 @@ theorem e_S1 : E_S1 ℓ M0 := by
       · simp at hj; rw [hj]; exact Nat.le_refl _
   · refine validE_of hv ?_ ?_ ?_
     · rw [hJ']
-      refine legalFrom_append_single _ hJ (Nat.zero_le _) hg ⟨a, ?_, trivial, hcre⟩
+      refine legalFrom_append_single _ hJ (Nat.zero_le _) hg rfl ⟨a, ?_, trivial, hcre⟩
       exact Or.inr (by simp only [hr']; exact ha)
     · rw [hJ', replay, replayFrom_append_single, ← replay, hr, hM]; rfl
     · rw [hJ', hη]; intro j hj

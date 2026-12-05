@@ -86,12 +86,13 @@ def replay (M0 : RawState4 U E C) (J : List (Record U E C)) : RawState4 U E C :=
 
 /-- E5: legality of records numbered from `i`, from state `M` with identities `ι`, after
     generation `g`. E12.4: each record is a legal sequence of `n ≥ 0` steps of one live
-    actor; for `n = 0` (the empty execution) the actor is live. -/
+    actor; for `n = 0` (the empty execution) the actor is live. A record carries a declared
+    context exactly when it is empty (E12.3). -/
 def LegalFrom (ℓ : C → C → Prop) :
     RawState4 U E C → Ids U E → Nat → Nat → List (Record U E C) → Prop
   | _, _, _, _, [] => True
   | M, ι, i, g, j :: J =>
-      g ≤ j.gen ∧
+      g ≤ j.gen ∧ j.decl.isSome = j.steps.isEmpty ∧
       (∃ a, (j.steps ≠ [] ∨ a ∈ M.2.dom) ∧ ExecPath ℓ a M j.steps ∧ ι.exec a = some j.cre) ∧
       LegalFrom ℓ (applyPath M j.steps) (idPath j.gen i 1 ι j.steps) (i + 1) j.gen J
 

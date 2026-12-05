@@ -59,7 +59,7 @@ theorem e_SP2 : E_SP2 ℓ M0 := by
   have hr' : replayFrom M0 k.J = k.M := hr
   refine ⟨hM ▸ hv, ?_, by rw [hrep, hr, hM], ?_, ?_, ?_, ?_, ?_⟩
   · rw [hJ]
-    refine legalFrom_append_single _ hL (Nat.zero_le _) hg ⟨a, ?_, trivial, hcre⟩
+    refine legalFrom_append_single _ hL (Nat.zero_le _) hg rfl ⟨a, ?_, trivial, hcre⟩
     exact Or.inr (by simp only [hr']; exact ha)
   · rw [hJ, hη]; intro j hj
     rcases List.mem_append.1 hj with hj | hj
@@ -261,5 +261,17 @@ theorem e_B : E_B ℓ M0 := by
     · exact basisLt_trans (e_B_step _ _ h12) h
   rw [heq] at hlt
   rcases hlt with h | ⟨_, h⟩ <;> exact Nat.lt_irrefl _ h
+
+theorem appliedAt_step {k k' : EState U E C} {b : Nat × Nat} (h : AppliedAt ℓ M0 k b k') :
+    b = Basis k ∧ EStep ℓ M0 k k' := by
+  rcases h with ⟨a, w, hb, hc⟩ | ⟨a, V, hb, he⟩
+  · exact ⟨hb, Or.inl ⟨a, w, hc⟩⟩
+  · exact ⟨hb, Or.inr (Or.inl ⟨a, V, he⟩)⟩
+
+theorem e_B_proposal : E_B_proposal ℓ M0 := by
+  intro b k0 k1 k2 k3 k4 h01 h12 h23 h34
+  obtain ⟨hb1, hs12⟩ := appliedAt_step h12
+  obtain ⟨hb3, hs34⟩ := appliedAt_step h34
+  exact e_B k0 k1 k2 k3 k4 h01 hs12 h23 hs34 (hb1.symm.trans hb3)
 
 end Entelia.Execution

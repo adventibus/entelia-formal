@@ -530,15 +530,15 @@ Definitions in `lean/Entelia/Execution/` (`History`, `Commit`, `Worker`); proofs
 | Specification | Lean |
 |---|---|
 | the empty record $(a,(),\bar V)$ | `Record.decl`: `some V̄` on a record with no steps, `none` on a non-empty record |
-| one record kind, $n\ge0$ (decision 4) | `LegalFrom`: each record is a legal sequence of $n\ge0$ steps of one actor, live if $n=0$ |
+| one record kind, $n\ge0$ (decision 4) | `LegalFrom`: each record is a legal sequence of $n\ge0$ steps of one actor, live if $n=0$, and carries a declared context exactly when it is empty (`decl.isSome = steps.isEmpty`); so every valid, hence every reachable, journal has this form |
 | the empty commit | `CommitEmpty`; `EStep` is commit, empty commit or restore; `ENStep`/`emNE` is the EM before E12 |
 | $V_a(k)$, $\bar V_a(k)$, $\operatorname{Executable}$ | `ctx`, `lastDecl` (by the identity `cre`, so "since its allocation"), `Executable` |
-| $\operatorname{Basis}$ | `Basis`, `BasisLt` (lexicographic) |
+| $\operatorname{Basis}$, the basis condition | `Basis`, `BasisLt` (lexicographic); `CommitAt`, `CommitEmptyAt`: a proposal of basis $b$ applied only at a state of basis $b$, otherwise the existing commit |
 | E-SP 1, 2, 3 | `e_SP1`, `e_SP2`, `e_SP3` (resource state, generation, and the generations and steps of the non-empty records) |
 | E-SP 5 | the theorems of E8 are proved for the extended `EStep` and `LegalFrom` |
 | E-X1 | `e_X1_commit`, `e_X1_empty`, `e_X1_other` |
 | E-X2 | `e_X2`, stated positively: if none of the four causes occurs, the executor stays executable. This is the constructive form of the list above; context equality is not decidable. |
-| E-B | `e_B_step` (every transition increases the basis), `e_B` |
+| E-B | `e_B_step` (every transition increases the basis), `e_B` (two transitions of a run start from different bases), `e_B_proposal` (proposals of one basis are applied at most once in total, along any run with restores) |
 | concrete run | `Run`: steps 7 and 8 extend the run with an empty commit of `3` and a write by `0` to `3`; `3` is executable, then not (`not_executable7`), then executable again (`executable8`) |
 
-Not formalized: the selection contract, opportunity fairness, E-F and quiescence are contracts on Workers, which are not modelled (E12.1). E-SP 4 is a remark, not a theorem.
+Not formalized: the selection contract, opportunity fairness, E-F and quiescence are contracts on Workers, which are not modelled (E12.1); stating E-F as a theorem would need assumptions on abstract runs, not a Worker model. E-SP 4 (references renumbered) is a remark, not a proved theorem; E-SP 3 proves the resource-state part.

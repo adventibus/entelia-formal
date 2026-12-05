@@ -187,7 +187,7 @@ theorem reach_hist {k : EState U E C} (hk : Reach ℓ M0 k) :
     · have hM := hex.2.2
       refine ⟨?_, ?_, ?_⟩
       · rw [hJ']
-        refine legalFrom_append_single _ hJ (Nat.zero_le _) hg ⟨a, Or.inl hex.1, ?_, hcre⟩
+        refine legalFrom_append_single _ hJ (Nat.zero_le _) hg (decl_commit hex.1) ⟨a, Or.inl hex.1, ?_, hcre⟩
         simp only [hr']; exact hex.2.1
       · rw [hJ', replay, replayFrom_append_single, ← replay, hr, hM]
       · rw [hJ', hη]; intro j hj
@@ -196,7 +196,7 @@ theorem reach_hist {k : EState U E C} (hk : Reach ℓ M0 k) :
         · simp at hj; rw [hj]; exact Nat.le_refl _
     · refine ⟨?_, ?_, ?_⟩
       · rw [hJ']
-        refine legalFrom_append_single _ hJ (Nat.zero_le _) hg ⟨a, ?_, trivial, hcre⟩
+        refine legalFrom_append_single _ hJ (Nat.zero_le _) hg rfl ⟨a, ?_, trivial, hcre⟩
         exact Or.inr (by simp only [hr']; exact ha)
       · rw [hJ', replay, replayFrom_append_single, ← replay, hr, hM]; rfl
       · rw [hJ', hη]; intro j hj
@@ -210,7 +210,7 @@ theorem legalFrom_dom :
     ∀ {M : RawState4 U E C} {ι : Ids U E} {i g : Nat} {J : List (Record U E C)},
       LegalFrom ℓ M ι i g J → IdOK M ι → Bound i 1 ι → IdOK (replayFrom M J) (idsFrom i ι J)
   | _, _, _, _, [], _, hok, _ => hok
-  | _, _, i, _, j :: _, ⟨_, ⟨_, _, hw, _⟩, hrest⟩, hok, hb => by
+  | _, _, i, _, j :: _, ⟨_, _, ⟨_, _, hw, _⟩, hrest⟩, hok, hb => by
     simp only [replayFrom, idsFrom]
     exact legalFrom_dom hrest (idOK_path (execPath_legalPath hw) hok hb) (bound_idPath j.steps hb)
 

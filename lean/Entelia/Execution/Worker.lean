@@ -43,6 +43,22 @@ def Basis (k : EState U E C) : Nat × Nat := (k.η, k.J.length)
 /-- The lexicographic order on bases. -/
 def BasisLt (p q : Nat × Nat) : Prop := p.1 < q.1 ∨ (p.1 = q.1 ∧ p.2 < q.2)
 
+/-- E12.4 (the basis condition): a proposal `(a, w, b)` computed on basis `b` is applied
+    only at a state of basis `b`. As a relation on states this is the existing commit. -/
+def CommitAt (ℓ : C → C → Prop) (M0 : RawState4 U E C) (k : EState U E C) (b : Nat × Nat)
+    (a : U) (w : List (TStep U E C)) (k' : EState U E C) : Prop :=
+  b = Basis k ∧ Commit ℓ M0 k a w k'
+
+/-- E12.4: the empty proposal `(a, (), V̄, b)` under the basis condition. -/
+def CommitEmptyAt (M0 : RawState4 U E C) (k : EState U E C) (b : Nat × Nat) (a : U)
+    (V : LocalView E C) (k' : EState U E C) : Prop :=
+  b = Basis k ∧ CommitEmpty M0 k a V k'
+
+/-- A proposal of basis `b` is applied by the transition `k → k'`. -/
+def AppliedAt (ℓ : C → C → Prop) (M0 : RawState4 U E C) (k : EState U E C) (b : Nat × Nat)
+    (k' : EState U E C) : Prop :=
+  (∃ a w, CommitAt ℓ M0 k b a w k') ∨ (∃ a V, CommitEmptyAt M0 k b a V k')
+
 variable (ℓ : C → C → Prop) (M0 : RawState4 U E C)
 
 /-! ## E-SP (semantic preservation) -/
@@ -118,5 +134,12 @@ def E_B : Prop :=
   ∀ k0 k1 k2 k3 k4 : EState U E C,
     (em ℓ M0).Steps k0 k1 → EStep ℓ M0 k1 k2 → (em ℓ M0).Steps k2 k3 → EStep ℓ M0 k3 k4 →
     Basis k1 ≠ Basis k3
+
+/-- E-B, 3 (at most once, for proposals): along any run, including restores, proposals
+    computed on one basis are applied at most once in total. -/
+def E_B_proposal : Prop :=
+  ∀ (b : Nat × Nat) (k0 k1 k2 k3 k4 : EState U E C),
+    (em ℓ M0).Steps k0 k1 → AppliedAt ℓ M0 k1 b k2 → (em ℓ M0).Steps k2 k3 →
+    AppliedAt ℓ M0 k3 b k4 → False
 
 end Entelia.Execution

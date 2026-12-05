@@ -293,6 +293,7 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Execution.e_X2
 #print axioms Entelia.Execution.e_B_step
 #print axioms Entelia.Execution.e_B
+#print axioms Entelia.Execution.e_B_proposal
 #print axioms Entelia.Execution.Run.run8_valid
 #print axioms Entelia.Execution.Run.executable6
 #print axioms Entelia.Execution.Run.not_executable7
