@@ -1,4 +1,4 @@
-# Entelia — Machine Foundation
+# Entelia — Mathematical Foundations ($\mathsf M_0$–$\mathsf M_5$)
 
 **Mathematical draft**
 
@@ -340,6 +340,6 @@ For these compatible instances every arrow is a one-step refinement, not merely 
 - Occurrence labels are structural coordinates, not additional executor data or persistent identities. An implementation that exposes or stores such labels needs a corresponding equivariant interpretation.
 - Empty co-located channels may be reduced. Disposal or absorption of nonempty co-located channel data, mandatory normalization, and scheduling are intentionally not specified. Consequently, isolated executors are reducible, not automatically absent from all valid states.
 - The linked-allocation rule in M4 and the shared-state update in upper lifecycle rules are deliberate choices to obtain single-step refinement of Spawn. Without these choices a multi-step refinement would be needed.
-- Capability authority governs only structural ownership and local channel manipulation. Root, provider, binding, specification types, application authorization, trace and recovery belong to later layers.
+- Capability authority governs only structural ownership and local channel manipulation. Root, provider, binding, specification types, application authorization, trace and recovery belong to later models.
 
 The proofs above are mathematical rule arguments; they are mechanized in `lean/Entelia/Foundation/`.

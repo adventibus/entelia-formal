@@ -230,7 +230,7 @@ theorem concrete_derived_connection_witness :
 #print axioms empty_state5_unique
 #print axioms empty_terminal
 
--- §6 Transitive One-Step Refinement Chain & Kernel Safety Inheritance Bridge
+-- §6 Transitive One-Step Refinement Chain & JEM Safety Inheritance Bridge
 #print axioms m5_refines_m3
 #print axioms m5_refines_m2
 #print axioms m5_refines_m1
@@ -247,65 +247,65 @@ theorem concrete_derived_connection_witness :
 
 end Entelia.Foundation.Checks
 
-/-! ## Kernel definition checks (`spec/kernel.md`)
+/-! ## JEM definition checks (`spec/journaled.md`)
 
-The theorems are stated as propositions in `Entelia.Kernel.Statements` and
-`Entelia.Engine.Statements`. Proved: every Kernel theorem of K8 except the optional K-A3, and
-every Engine theorem of E4, E5 and E8. -/
+The theorems are stated as propositions in `Entelia.Journaled.Statements` and
+`Entelia.Distributed.Statements`. Proved: every JEM theorem of J8 except the optional J-A3, and
+every DEM theorem of D4, D5 and D8. -/
 
-#print axioms Entelia.Kernel.legalStep_rawStep5
-#print axioms Entelia.Kernel.legalPath_steps
-#print axioms Entelia.Kernel.legalPath_valid
+#print axioms Entelia.Journaled.legalStep_rawStep5
+#print axioms Entelia.Journaled.legalPath_steps
+#print axioms Entelia.Journaled.legalPath_valid
 
--- K-L3
-#print axioms Entelia.Kernel.k_T1
-#print axioms Entelia.Kernel.k_T2
-#print axioms Entelia.Kernel.k_T3
-#print axioms Entelia.Kernel.k_T4
-#print axioms Entelia.Kernel.k_C
-#print axioms Entelia.Kernel.k_E1
+-- J-L3
+#print axioms Entelia.Journaled.j_T1
+#print axioms Entelia.Journaled.j_T2
+#print axioms Entelia.Journaled.j_T3
+#print axioms Entelia.Journaled.j_T4
+#print axioms Entelia.Journaled.j_C
+#print axioms Entelia.Journaled.j_E1
 
--- K-L4
-#print axioms Entelia.Kernel.k_A1
-#print axioms Entelia.Kernel.k_A2
-#print axioms Entelia.Kernel.k_T3_prov
-#print axioms Entelia.Kernel.k_S1
-#print axioms Entelia.Kernel.k_S2
-#print axioms Entelia.Kernel.k_D1
-#print axioms Entelia.Kernel.k_D2
-#print axioms Entelia.Kernel.k_D3
-#print axioms Entelia.Kernel.k_P
+-- J-L4
+#print axioms Entelia.Journaled.j_A1
+#print axioms Entelia.Journaled.j_A2
+#print axioms Entelia.Journaled.j_T3_prov
+#print axioms Entelia.Journaled.j_S1
+#print axioms Entelia.Journaled.j_S2
+#print axioms Entelia.Journaled.j_D1
+#print axioms Entelia.Journaled.j_D2
+#print axioms Entelia.Journaled.j_D3
+#print axioms Entelia.Journaled.j_P
 
--- K-L5: concrete run
-#print axioms Entelia.Kernel.Run.run
-#print axioms Entelia.Kernel.Run.run_valid
-#print axioms Entelia.Kernel.Run.name_reuse
-#print axioms Entelia.Kernel.Run.discarded_unresolved
-#print axioms Entelia.Kernel.Run.final_ids
+-- J-L5: concrete run
+#print axioms Entelia.Journaled.Run.run
+#print axioms Entelia.Journaled.Run.run_valid
+#print axioms Entelia.Journaled.Run.name_reuse
+#print axioms Entelia.Journaled.Run.discarded_unresolved
+#print axioms Entelia.Journaled.Run.final_ids
 
-/-! ## Engine proofs (`spec/engine.md` E10) -/
+/-! ## DEM proofs (`spec/distributed.md` D10) -/
 
-#print axioms Entelia.Engine.e_O
-#print axioms Entelia.Engine.e_1
-#print axioms Entelia.Engine.e_1_reach
-#print axioms Entelia.Engine.e_2
-#print axioms Entelia.Engine.e_3
-#print axioms Entelia.Engine.e_5
-#print axioms Entelia.Engine.e_V1
-#print axioms Entelia.Engine.rel_observe
-#print axioms Entelia.Engine.e_V2
-#print axioms Entelia.Engine.e_4
-#print axioms Entelia.Engine.e_T_exact
-#print axioms Entelia.Engine.e_T
-#print axioms Entelia.Engine.e_T_commit
-#print axioms Entelia.Engine.Run.run
-#print axioms Entelia.Engine.Run.not_cancellative
-#print axioms Entelia.Engine.Run.both_held
-#print axioms Entelia.Engine.Run.arrival_hidden
-#print axioms Entelia.Engine.Run.arrival_kept
-#print axioms Entelia.Engine.Run.stale_rejected
-#print axioms Entelia.Engine.Run.retried_rejected
-#print axioms Entelia.Engine.Run.renamed
-#print axioms Entelia.Engine.Run.term_ends
-#print axioms Entelia.Engine.Run.restore_ends
-#print axioms Entelia.Engine.Run.held_related
+#print axioms Entelia.Distributed.d_O
+#print axioms Entelia.Distributed.d_1
+#print axioms Entelia.Distributed.d_1_reach
+#print axioms Entelia.Distributed.d_2
+#print axioms Entelia.Distributed.d_3
+#print axioms Entelia.Distributed.d_5
+#print axioms Entelia.Distributed.d_V1
+#print axioms Entelia.Distributed.rel_observe
+#print axioms Entelia.Distributed.d_V2
+#print axioms Entelia.Distributed.d_4
+#print axioms Entelia.Distributed.d_T_exact
+#print axioms Entelia.Distributed.d_T
+#print axioms Entelia.Distributed.d_T_commit
+#print axioms Entelia.Distributed.Run.run
+#print axioms Entelia.Distributed.Run.not_cancellative
+#print axioms Entelia.Distributed.Run.both_held
+#print axioms Entelia.Distributed.Run.arrival_hidden
+#print axioms Entelia.Distributed.Run.arrival_kept
+#print axioms Entelia.Distributed.Run.stale_rejected
+#print axioms Entelia.Distributed.Run.retried_rejected
+#print axioms Entelia.Distributed.Run.renamed
+#print axioms Entelia.Distributed.Run.term_ends
+#print axioms Entelia.Distributed.Run.restore_ends
+#print axioms Entelia.Distributed.Run.held_related

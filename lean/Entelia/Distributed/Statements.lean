@@ -1,0 +1,112 @@
+/-
+  Entelia DEM — Statements of the results (`spec/distributed.md` D4, D5, D8)
+
+  Stated as propositions; the proofs are stages D-L2 to D-L4.
+-/
+
+import Entelia.Distributed.Machine
+
+namespace Entelia.Distributed
+
+open Entelia.Foundation Entelia.Journaled
+
+variable {W X U E C : Type} [DecidableEq U] [DecidableEq E] [CommMonoid C]
+variable (ℓ : C → C → Prop) (M0 : RawState4 U E C)
+
+/-- D-O (observation): local execution depends only on what the Worker observes. Views that
+    agree on `(d, O, h|_O)` have the same local executions, ending both with `term` or both
+    in views that agree. -/
+def D_O : Prop :=
+  ∀ (Λ1 Λ2 : LView E C) lw r1, Λ1.Agree Λ2 → LExec ℓ Λ1 lw r1 →
+    ∃ r2, LExec ℓ Λ2 lw r2 ∧ (r1 = none ↔ r2 = none) ∧
+      ∀ Λ1' Λ2', r1 = some Λ1' → r2 = some Λ2' → Λ1'.Agree Λ2'
+
+/-- D-V1: a commit of another executor preserves `Rel`, with the same view: what it wrote
+    to a known endpoint is exactly the new recorded arrival. -/
+def D_V1 : Prop :=
+  ∀ (Λ : LView E C) obs (k k' : JState U E C) cre c t,
+    ValidJ ℓ M0 k → obs ≤ k.J.length → Rel M0 Λ obs k cre → (ids M0 k.J).exec c ≠ some cre →
+    Commit ℓ M0 k c t k' → Rel M0 Λ obs k' cre
+
+/-- D-V2: the activation's own realized commit preserves `Rel` for the updated view, with
+    the same observation position and the recorded arrivals kept. -/
+def D_V2 : Prop :=
+  ∀ (Λ Λ' Λ'' : LView E C) obs (k k' : JState U E C) cre a lw t ρ,
+    ValidJ ℓ M0 k → obs ≤ k.J.length → Rel M0 Λ obs k cre → (ids M0 k.J).exec a = some cre →
+    LExec ℓ Λ lw (some Λ') → Realize ℓ M0 k a cre obs lw t ρ → Commit ℓ M0 k a t k' →
+    UpdR ρ Λ' Λ'' → Rel M0 Λ'' obs k' cre
+
+/-- D-T (transport): for every `ℓ`, with infinitely many executor and channel names (fresh
+    names for spawn and allocation), at a valid JEM state with a related view, a locally
+    legal execution meeting the side conditions is realized by a commit of `a`, and if the
+    activation continues its updated view exists. -/
+def D_T [Infinite U] [Infinite E] : Prop :=
+  ∀ (Λ : LView E C) obs (k : JState U E C) cre a (lw : List (LStep E C)) r,
+    ValidJ ℓ M0 k → obs ≤ k.J.length → Rel M0 Λ obs k cre → (ids M0 k.J).exec a = some cre →
+    LExec ℓ Λ lw r → SideOK k a Λ lw →
+    ∃ t ρ k', Realize ℓ M0 k a cre obs lw t ρ ∧ Commit ℓ M0 k a t k' ∧
+      ∀ Λ', r = some Λ' → ∃ Λ'', UpdR ρ Λ' Λ''
+
+/-- D-T exactness: a realizable local execution meets the side conditions, so a realization
+    fails only because of a hidden endpoint. -/
+def D_T_exact : Prop :=
+  ∀ (Λ : LView E C) obs (k : JState U E C) cre a (lw : List (LStep E C)) r t ρ,
+    ValidJ ℓ M0 k → Rel M0 Λ obs k cre → (ids M0 k.J).exec a = some cre →
+    LExec ℓ Λ lw r → Realize ℓ M0 k a cre obs lw t ρ → SideOK k a Λ lw
+
+/-- D-T at the DEM (applicable commit): in a reachable state, with a valid initial state
+    and infinitely many names, a held right whose locally legal execution meets the side
+    conditions has an applicable DEM commit. -/
+def D_T_commit [Infinite U] [Infinite E] : Prop :=
+  Valid4 M0 → ∀ s : DState W X U E C, ReachD ℓ M0 s →
+    ∀ cre w x n (Λ : LView E C) obs a (lw : List (LStep E C)) r,
+      s.right cre = some ⟨w, x, n, Λ, obs⟩ → (ids M0 s.k.J).exec a = some cre →
+      LExec ℓ Λ lw r → SideOK s.k a Λ lw → ∃ s', DStepL ℓ M0 s (.commit cre w x n lw) s'
+
+/-- D-1 (soundness): every transition leaves `k`, commits to it or restores it. -/
+def D_1 : Prop :=
+  ∀ s s' : DState W X U E C, DStep ℓ M0 s s' →
+    s'.k = s.k ∨ (∃ a t, Commit ℓ M0 s.k a t s'.k) ∨ (∃ i, Restore M0 s.k i s'.k)
+
+/-- D-1, corollary: the JEM state of a reachable DEM state is a reachable JEM state. -/
+def D_1_reach : Prop :=
+  ∀ s : DState W X U E C, ReachD ℓ M0 s → Reach ℓ M0 s.k
+
+/-- D-2 (exclusive rights). In every reachable state a held right was issued and belongs to
+    one executor. Along any run, a right that is no longer held is never held again, and a
+    right held at two states belongs to the same executor and holder. -/
+def D_2 : Prop :=
+  (∀ s : DState W X U E C, ReachD ℓ M0 s → ∀ cre r, s.right cre = some r → s.issued r.rid) ∧
+  (∀ s : DState W X U E C, ReachD ℓ M0 s → ∀ cre cre' r r',
+    s.right cre = some r → s.right cre' = some r' → r.rid = r'.rid → cre = cre') ∧
+  (∀ (s0 s1 s2 : DState W X U E C) (x : X), ReachD ℓ M0 s0 →
+    (distributed ℓ M0).Steps s0 s1 → (distributed ℓ M0).Steps s1 s2 →
+    (∃ cre r, s0.right cre = some r ∧ r.rid = x) →
+    (¬ ∃ cre r, s1.right cre = some r ∧ r.rid = x) →
+    ¬ ∃ cre r, s2.right cre = some r ∧ r.rid = x) ∧
+  (∀ (s0 s1 : DState W X U E C) cre cre' r r', ReachD ℓ M0 s0 → (distributed ℓ M0).Steps s0 s1 →
+    s0.right cre = some r → s1.right cre' = some r' → r.rid = r'.rid →
+    cre = cre' ∧ r.holder = r'.holder)
+
+/-- D-3 (at most once): along any run, a commit under right `x` with number `n` is applied
+    at most once. -/
+def D_3 : Prop :=
+  ∀ (s0 s1 s2 s3 : DState W X U E C) cre cre' w w' x n lw lw',
+    ReachD ℓ M0 s0 → DStepL ℓ M0 s0 (.commit cre w x n lw) s1 →
+    (distributed ℓ M0).Steps s1 s2 → ¬ DStepL ℓ M0 s2 (.commit cre' w' x n lw') s3
+
+/-- D-4 (simulation): every held right's view is related to the JEM state, with its
+    observation position in the journal. -/
+def D_4 : Prop :=
+  Valid4 M0 → ∀ s : DState W X U E C, ReachD ℓ M0 s →
+    ∀ cre r, s.right cre = some r → r.obs ≤ s.k.J.length ∧ Rel M0 r.view r.obs s.k cre
+
+/-- D-5 (restore), a corollary of the restore rule and D-2: a restore ends every right, and
+    no right held before it is held after it. -/
+def D_5 : Prop :=
+  (∀ (s s' : DState W X U E C) i, DStepL ℓ M0 s (.restore i) s' → ∀ cre, s'.right cre = none) ∧
+  (∀ (s0 s1 s2 : DState W X U E C) i cre r, ReachD ℓ M0 s0 →
+    DStepL ℓ M0 s0 (.restore i) s1 → (distributed ℓ M0).Steps s1 s2 → s0.right cre = some r →
+    ∀ cre' r', s2.right cre' = some r' → r'.rid ≠ r.rid)
+
+end Entelia.Distributed

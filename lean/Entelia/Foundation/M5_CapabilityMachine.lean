@@ -6,7 +6,7 @@
   Sections:
   1. Specification: State5 (`D₅ = D₄`), LocalView, Connected (`a ~_q b`), RawStep5, Step5
   2. Validity & Refinement: Raw-state validity preservation & Theorem 5.8 (`M5 ≼_{id} M4`)
-  3. Characteristic Structural Guarantees (Exported Safety API for Kernel):
+  3. Characteristic Structural Guarantees (Exported Safety API for JEM):
      - Linear Ownership (Theorem 5.9)
      - Private Isolation & Directional Access (Theorem 5.10)
      - Local-View Sufficiency (`View_M(a) = View_N(b) ⟹ identical local enabledness`)
