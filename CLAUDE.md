@@ -8,8 +8,9 @@ The workspace rules in `../CLAUDE.md` also apply:
 
 ## Core rules
 
+0. **Is this an actual problem?** Before anything else, establish that the problem exists: the layer's purpose, the guarantees it needs, and an actual mathematical deficiency against them. Never invent requirements, anticipate hypothetical Core protocols, keep speculative features as open decisions or deferred work, or keep earlier concepts because they exist. A feature with no established requirement is discarded without options. The same holds for theorems outside the layer's purpose.
 1. **Follow [`DESIGN_PRINCIPLES.md`](DESIGN_PRINCIPLES.md).** Each layer adds only what its own semantics needs. Never move a concept downward to make a current problem easier.
-2. **Report before adding.** Before introducing any new definition, restriction, assumption, invariant, role or mode, report four answers to the user and wait:
+2. **Report before adding.** For an actual problem (rule 0), before introducing any new definition, restriction, assumption, invariant, role or mode, report four answers to the user and wait:
    - why it is necessary;
    - why it belongs to this layer;
    - why it cannot be derived from existing definitions;
@@ -32,7 +33,15 @@ The workspace rules in `../CLAUDE.md` also apply:
 - **No gaps.** No `sorry`, `admit` or `axiom`.
 - **Commit.** One commit per stage, ending with the attribution line, then push to the working branch.
 
+## Scope of the layers
+
+- **Foundation:** the mathematical structure of computation.
+- **Kernel:** atomic single-executor commits, history, replay, restore, and the safety properties between commits.
+- **Engine:** safe realization of Kernel executions under concurrent and distributed computation: the simulation between an activation's local execution and the changing authoritative Kernel state, execution rights and durability.
+- **Core:** actual system functionality, designed when that layer is reached.
+
 ## Current state
 
-- **Redesign.** The design is in [`spec/redesign.md`](spec/redesign.md). `spec/kernel.md` and `spec/engine.md` describe the earlier model until they are rewritten from it.
-- **Next step.** Rewrite the Kernel specification (step 2 of `DESIGN_PRINCIPLES.md` §11).
+- **Specifications.** [`spec/kernel.md`](spec/kernel.md) and [`spec/engine.md`](spec/engine.md) hold the design. [`spec/redesign.md`](spec/redesign.md) is the rationale that led to them.
+- **Lean.** Kernel and Engine definitions are in `lean/Entelia/Kernel/` and `lean/Entelia/Engine/`; their theorems are stated, not yet proved.
+- **Next step.** Prove the Kernel theorems (step 3 of `DESIGN_PRINCIPLES.md` §11).

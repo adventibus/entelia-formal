@@ -1,77 +1,43 @@
 # Entelia — Overview
 
-**Formal specification draft · Verification roadmap**
+**Formal specification draft · Verification roadmap** · Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
 
-## 1. Architecture
+## 1. Layers
 
-Entelia is an extensible execution system in which state machines are dynamically provided, connected, authorized and executed through a common algebraic foundation.
+Each layer extends the one below to solve one problem, and adds only what that problem needs.
 
-| Layer | Definition | Verification boundary |
+| Layer | Problem | Adds | Document |
+|---|---|---|---|
+| Foundation | How is computation structured? | $\mathsf M_0$–$\mathsf M_5$: executors, private data, channels, ownership, operations | [`foundations.md`](foundations.md), mechanized |
+| Kernel | How is computation executed atomically, traced and restored? | Single-executor executions committed atomically; journal, replay, restore; identities derived from history | [`kernel.md`](kernel.md) |
+| Engine | How are Kernel executions realized safely under concurrent and distributed computation? | Execution rights; activations with a local view; realization of local executions on the actual state; durability | [`engine.md`](engine.md) |
+| Core | How does the model become a useful system? | Designed when that layer is reached | [`core.md`](core.md) |
+
+The reasons for the current Kernel and Engine are in [`redesign.md`](redesign.md).
+
+## 2. Relations between the layers
+
+$$\mathsf M_5\preceq\mathsf M_4\preceq\cdots\preceq\mathsf M_0\quad\text{(proved)},$$
+$$k\to_K^{\mathrm{commit}}k'\Rightarrow\pi(k)\to_5^{*}\pi(k')\quad\text{(K-A2)},$$
+$$e\to_E e'\Rightarrow k_e=k_{e'}\ \lor\ k_e\to_K k_{e'}\quad\text{(E-1)}.$$
+
+Restore is a separate relation of the Kernel, not a forward execution.
+
+## 3. Verification order
+
+| Step | Work | State |
 |---|---|---|
-| Foundation | Six machine levels $\mathsf M_0,\ldots,\mathsf M_5$ | Structural safety and one-step refinement |
-| Kernel | Logical execution and lifecycle contracts on $\mathsf M_5$ | End-to-end semantic safety |
-| Engine | A specialization of the Kernel: who performs its operations; a Worker job is a Start and a Done execution of the executor, with an external effect between | Commit consistency, dispatch, recovery and runtime refinement |
-| Core | Engine, standard Providers and implementation interfaces | Conformance of Auth/Session, Agent, Tool and extensions |
+| 1 | Design principles | Done |
+| 2 | Kernel specification | Done ([`kernel.md`](kernel.md)) |
+| 3 | Kernel in Lean | Definitions and statements done; proofs next |
+| 4 | Kernel review | — |
+| 5 | Engine specification | Done ([`engine.md`](engine.md)) |
+| 6 | Engine in Lean | Definitions and statements done; proofs after the Kernel |
+| 7 | Whole verification | — |
+| 8 | Core | When reached |
 
-The Foundation is mechanized in `lean/Entelia/Foundation/` (Lean 4, no `sorry`, axioms limited to `propext` and `Quot.sound`). Its declarations, in particular `RawStep5`, are dependencies of the Kernel, not new proof obligations.
+Every Lean change keeps the gates of `CLAUDE.md`: a clean build, no `sorry`, `admit` or `axiom`, `#print axioms` limited to `propext` and `Quot.sound`, and `leanchecker`.
 
-The Kernel rests on three pillars: **Provider** (every post-bootstrap executor is created by an authorized provision), **Atomic commit** (a computed result changes nothing; a commit installs the new state with its history record) and **History** (committed records hold concrete witnesses, so states are replayed and restored by prefix). Workers compute data, the Engine commits state, and the Kernel defines what a commit means.
+## 4. Scope
 
-## 2. Foundation interface
-
-Write a capability-channel state as
-
-$$M=(L,o,h;\Gamma),\quad A=\operatorname{dom}(\Gamma),\quad P_L=L\times\{+,-\}.$$
-
-Here $o:P_L\to A$ assigns endpoints, $h:P_L\to C$ stores directional payloads, and $\Gamma:A\to C$ stores private data. $C$ is a commutative monoid. For $p=e^\sigma$, write $\bar p=e^{-\sigma}$ and $O_a=o^{-1}(a)$.
-
-$$\operatorname{View}_M(a)=(\Gamma(a),O_a,(h(\bar p))_{p\in O_a}).$$
-
-An owner writes to $p$ and reads from $\bar p$. The signs are symmetric. Each channel is bidirectional, not two separate channels. A bare name is not ownership. Channel resources are not FIFO queues. The Foundation permits local computation, write/read, spawn, duplication, endpoint transfer, empty co-located channel reduction and endpoint-free executor reduction. Reduction is not implicit. Names are fresh in the source state; lifetime freshness is not a Foundation requirement.
-
-## 3. Semantic relations
-
-The proven Foundation chain remains
-
-$$\mathsf M_5\preceq\mathsf M_4\preceq\cdots\preceq\mathsf M_0.$$
-
-Let $\mathcal K$ be the Kernel machine with state $k=(M,J,\eta)$ (Foundation state, journal, recovery generation) and projection $\pi_K(k)=M$. Let $\mathcal E$ be the Engine machine, with projection $\pi_E$ to $\mathcal K$. For forward commits, the new proof targets are
-
-$$k\to_K k'\Rightarrow \pi_K(k)\to_5^*\pi_K(k'),$$
-$$s\to_E s'\Rightarrow \pi_E(s)\to_K^*\pi_E(s').$$
-
-These are simulations, not necessarily injective one-step refinements. Runtime-only steps may stutter. Kernel operations may contain several Foundation steps. Each witness must use the same compatible Foundation instance. Recovery has a separate restoration relation, since restoration need not be a forward execution. No arbitrary transition of $\mathsf M_5$ is automatically a legal Kernel transition.
-
-## 4. End-to-end execution
-
-1. A trusted operator initializes the Root and its boundary channel.
-2. Registration makes a Worker implementation available to the Engine and causes Root to provide a logical Provider executor.
-3. An authorized request asks Root to bind a requester to an existing named executor, e.g. Auth, an Agent Provider, or a Session. Root realizes the connection using duplication and transfer.
-4. A bound Provider receives a request, obtains authorization and constructs the complete initial data of the child. The new executor is connected to its requester and Root. A denied request returns data without creating a child.
-5. Engine starts a job of a ready executor by a Start execution of that executor, which records its observation, and dispatches it to a compatible Worker. The Worker computes outside the Kernel, an external effect, while other executions continue. Engine instantiates commit-time names and references, validates the result at the current state and applies it by a Done execution, or ends the job by Fail. Incoming data are consumed only by Done.
-6. Executors communicate directly over channels, and may request further bindings/provisioning. Root is not a message router for ordinary traffic.
-7. Completion or failure is reported through channels; resources are closed by legal transfers, draining and reductions. Recovery restores a journal prefix by replay and advances the generation; it restores logical state, not the outside world.
-
-## 5. Extensibility
-
-A Provider is an executor whose specification permits providing other executors; Root is a distinguished Provider. A Worker implements execution for one or more specifications, including Provider specifications. Worker registration and logical Provider registration are related but different operations. There is no separate primitive Provider, Agent, Session or Tool resource.
-
-Core supplies default specifications, the Engine, a Worker/Provider SDK and external-facing APIs. Extensions supply specifications and implementations against the same contracts, not new Kernel rules. The public Session API is distinct from the Engine's OpenAPI Worker protocol. External execution is represented by boundary adapters with the same logical channel contract; physical side effects are not assumed reversible.
-
-## 6. Verification order
-
-| Stage | Deliverable | Gate |
-|---|---|---|
-| Foundation (mechanized) | [`foundations.md`](foundations.md), `lean/Entelia/Foundation/` | Done: refinement chain and structural guarantees |
-| Kernel | [`kernel.md`](kernel.md) | K8.2: A. model construction, B. functional realizability, C. semantic soundness, D. history and recovery |
-| Engine | [`engine.md`](engine.md) | The Kernel with execution roles, Worker effect contracts, an abstract atomic durable Store and recoverability; jobs as Start and Done/Fail executions; every logical change a Kernel execution or restore |
-| Reference Engine | Implementation | A real Engine and Store conforming to the formal model's contracts (network protocol, Store data structures, cost) |
-| Core | [`core.md`](core.md) | Agent execution model (execution, handler, event, job), SDK, external-effect contracts |
-| Standard Providers | [`core.md`](core.md) | Auth, Session, Agent, Tool specifications and Workers |
-| System conformance | Implementation | End-to-end conformance and fault testing of the real system |
-
-Use the existing Lean 4 toolchain and dependency policy; no `sorry`, `admit` or user axioms. Abstract specifications, trust and external implementation conformance are explicit parameters/hypotheses, not unproved global axioms. Report theorem signatures, assumptions, clean build and `#print axioms` dependencies. A checked conditional theorem is not evidence that a deployed Worker, authenticator or external system satisfies its hypotheses.
-
-## 7. Scope
-
-Apart from the Foundation, these documents are a proposed verification specification, not verified Lean code or a claim of runtime implementation. Safety means every reachable logical state is valid, including failure and termination paths. Liveness, scheduling fairness, availability, cryptographic security, physical persistence and external rollback require additional hypotheses. No such guarantees follow merely from the Foundation refinement chain.
+Apart from the Foundation, these documents are a specification, not yet verified Lean code. Safety means every reachable state is valid, including restore. Liveness, fairness, availability and physical persistence need further hypotheses; none follows from the safety results.

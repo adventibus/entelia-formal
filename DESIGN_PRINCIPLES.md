@@ -1,5 +1,29 @@
 # Entelia — Architectural and Formalization Principles
 
+## 0. First Question: Is This an Actual Problem?
+
+Before asking whether a definition or mechanism is necessary, establish whether the problem itself is necessary. The working order is:
+
+1. Identify the actual purpose of the current layer.
+2. Identify the semantic guarantees required to achieve that purpose.
+3. Determine whether an actual mathematical deficiency prevents those guarantees.
+4. Only then consider additional definitions, assumptions, restrictions or mechanisms.
+
+Do not reverse this order by imagining functionality and then searching for a justification for it. In particular:
+
+- Do not invent requirements.
+- Do not anticipate hypothetical Core protocols.
+- Do not design features for hypothetical future use cases.
+- Do not turn speculative functionality into open architectural decisions.
+- Do not keep unnecessary features as deferred work or future extensions.
+- Do not impose restrictions simply because a feature is not currently supported.
+- Do not preserve concepts from an earlier design merely because they already exist.
+- Do not introduce additional semantics to make an illustrative example work.
+
+If a feature has no established requirement, discard it without presenting implementation options. The same holds for theorems: a property unrelated to the current layer's purpose is not proved, and no definition or assumption is added to prove it.
+
+Do not confuse internal resource identity and allocation safety, which serve history, replay and restore, with application-level addressing or references stored inside data.
+
 ## 1. Fundamental Principle
 
 Each layer introduces only the concepts it needs to express its own semantics.
@@ -17,9 +41,11 @@ When something can be expressed with existing definitions and relations, prefer 
 | Layer | Problem it solves | Core concepts | What it proves |
 |---|---|---|---|
 | Foundation | How is computation structured? | Resource, operation | Algebraic properties of the resource model |
-| Kernel | How is computation executed atomically, traced and restored? | Atomic commit, history | Atomicity, lifecycle facts, commit safety, replay, restore |
-| Engine | How is it executed safely when computation is concurrent and distributed? | Execution right, activation, local view, durability | Concurrent execution safety, local-to-Kernel refinement, durability |
-| Core | How does the model become a useful system? | Executor type, program, protocol | Correctness of concrete programs and protocols |
+| Kernel | How is computation executed atomically, traced and restored? | Atomic single-executor commit, history, replay, restore | Atomicity, commit safety, replay, restore |
+| Engine | How are Kernel executions realized safely under concurrent and distributed computation? | Execution right, activation, local view, durability | Simulation of an activation's local execution against the changing authoritative Kernel state; exclusive rights; durability |
+| Core | How does the model become a useful system? | Designed when that layer is reached | — |
+
+Nothing beyond these purposes enters the current design without an established requirement. The aim is not a framework that anticipates everything; it is the smallest sufficient mathematical model.
 
 To decide where a concept goes, ask whether the layer's own problem needs it:
 
@@ -72,7 +98,7 @@ Kernel must not define executor behaviours, types, state machines, initial-state
 
 ### Engine — Execution Rights and Concurrent Computation
 
-Engine realizes Kernel executions in a system where computations may run concurrently, take arbitrary time, perform external effects and fail. Its responsibilities are limited to:
+Engine realizes Kernel executions in a system where computations may run concurrently, take arbitrary time and fail. Its responsibilities are limited to:
 
 - Maintaining the authoritative Kernel state.
 - Providing executor-local observations.
@@ -93,15 +119,11 @@ Creating an executor (a Spawn) and running it (an activation) are independent ev
 
 Engine must not redefine Kernel operations or introduce alternative Kernel execution semantics.
 
-Engine must not interpret the meaning of external effects. External effects are not Kernel transitions, and Kernel restore does not restore the external world.
-
-Pending states, reconciliation, retry, compensation and idempotency may be useful application patterns. They are not mandatory Engine semantics.
+What a Worker does outside the model while it computes is not an Engine concern. It is not a Kernel transition, and Kernel restore does not undo it.
 
 ### Core — Concrete Executor Semantics
 
-Core defines concrete executor types and their behaviours, using Kernel and Engine.
-
-Executor types, and types such as Root, Auth, Session, Agent and Tool, belong here. A provider is not a primitive of any layer: Spawn is the creation operation, and a creation service is an ordinary executor that Core defines only when a system needs one. Their protocols, policies, state machines and correctness properties are expressed with the existing execution model.
+Core defines actual system functionality, using Kernel and Engine. It is designed when the work reaches that layer, from the requirements established then; nothing about it is fixed in advance.
 
 If only a particular executor type or protocol needs a property, define and prove it at this layer.
 
@@ -118,6 +140,8 @@ The following are implementation concerns, unless a specific semantic guarantee 
 Specify the guarantee, not a particular mechanism for achieving it.
 
 ## 3. Rules for Introducing Definitions
+
+First answer §0: **is this an actual problem that we need to solve?** If not, stop; the questions below are not reached.
 
 Before introducing a new definition, answer these questions:
 
@@ -140,7 +164,7 @@ None of the following is a reason to introduce a definition:
 
 Distinguish semantic necessities from proof auxiliaries. Auxiliary definitions are acceptable when they add no semantic commitment.
 
-**Report before adding.** When work seems to need a new definition, restriction or assumption, report four answers first, before writing it:
+**Report before adding.** When work on an established requirement seems to need a new definition, restriction or assumption, report four answers first, before writing it. The rule applies to genuine mathematical or semantic necessities, not to every imaginable feature:
 
 - **Why necessary?** What can be stated or proved with it that cannot be without it.
 - **Why this layer?** Why it belongs here and not above.
@@ -262,6 +286,8 @@ After proving the abstract properties, construct a concrete model showing that t
 - Recovery after Worker or Engine failure.
 - Restore and reference safety.
 
+It exercises the layer's own semantics, not application scenarios.
+
 The concrete model must demonstrate the general semantics without imposing its implementation choices on the abstract model.
 
 A successful example is evidence of realizability. It does not replace a general theorem.
@@ -300,7 +326,7 @@ Current order of work:
 | 5 | Rewrite the Engine specification | Execution rights, context, commit, recovery |
 | 6 | Complete the Engine in Lean | Contracts, safety, recovery, concrete witness |
 | 7 | Verify the whole | Refinement, build, axiom audit |
-| 8 | Design Core | Executor types, Root, Auth, SDK and others |
+| 8 | Design Core | From the requirements established then |
 
 ## 12. Completion Criteria
 
