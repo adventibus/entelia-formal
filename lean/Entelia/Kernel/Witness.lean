@@ -1,6 +1,6 @@
 /-
-  Entelia Kernel — K6.1 Concrete transition witness
-  Source: `spec/kernel.md` K6.1.
+  Entelia Kernel — Concrete steps (`spec/kernel.md` K1)
+  Source: `spec/kernel.md` K1, K5.
 
   A concrete step fixes every choice of one `RawStep5` instance (names, decompositions,
   computation results), so a recorded path can be re-applied exactly (replay) without
