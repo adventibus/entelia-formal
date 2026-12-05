@@ -1,5 +1,5 @@
 /-
-  Entelia DEM (`spec/distributed.md`): the AEM with execution rights, activations with a
+  Entelia DEM (`spec/distributed.md`): the EM with execution rights, activations with a
   local view, realization of local executions, and the Store as the DEM state.
   View (D2, D3) → Realize (D4, D5) → Machine (D1, D6, D7) → Statements (D-V1, D-V2, D-T,
   D-T exactness, D-T at the DEM, D-O, D-1–D-5) → Proofs (Rights: D-1, D-2, D-3, D-5; Observe: D-O;

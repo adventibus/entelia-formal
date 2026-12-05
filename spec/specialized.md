@@ -1,8 +1,8 @@
 # Entelia — Specialized Executor Machine (SEM)
 
-**Specification draft, started 2026-12-05 · partly approved (S10)** · Depends on the DEM ([`distributed.md`](distributed.md)) and the AEM ([`atomic.md`](atomic.md)), used unchanged. Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
+**Specification draft, started 2026-12-05 · partly approved (S10)** · Depends on the DEM ([`distributed.md`](distributed.md)) and the EM ([`execution.md`](execution.md)), used unchanged. Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
 
-Approved items are marked **(approved)**. Items still proposed carry the four answers of the design rules (why necessary, why this model, why not derived, what it excludes) and are marked **(proposed)**. The earlier SEM draft (standard Providers on a Root and AEM-level authorization) is in the Git history at `4ff51d2`. It depends on concepts that no longer exist and is not restored.
+Approved items are marked **(approved)**. Items still proposed carry the four answers of the design rules (why necessary, why this model, why not derived, what it excludes) and are marked **(proposed)**. The earlier SEM draft (standard Providers on a Root and EM-level authorization) is in the Git history at `4ff51d2`. It depends on concepts that no longer exist and is not restored.
 
 ## S0. Purpose and scope
 
@@ -23,7 +23,7 @@ The DEM answers how a given local execution is applied safely while other execut
 | Model | Semantic extension |
 |---|---|
 | Mathematical Foundations | the structure of the common executor machine |
-| AEM | its unit executions, applied atomically |
+| EM | its unit executions, applied atomically |
 | DEM | their asynchronous, distributed realization |
 | SEM | its specialization by type: developer-defined programs |
 
@@ -39,7 +39,7 @@ Every model below uses one common relation for all executors: $\chi$ in $\mathsf
 
 SEM proves the properties needed to establish the interface semantics and their realization. It does not prove the security of an authentication mechanism or the quality of an agent's results.
 
-**Inherited unchanged.** Foundation M0–M5, the AEM and the DEM with all their theorems. SEM adds no transition, no operation and no DEM state.
+**Inherited unchanged.** Foundation M0–M5, the EM and the DEM with all their theorems. SEM adds no transition, no operation and no DEM state.
 
 ## S1. What the lower models already decide
 
@@ -53,8 +53,8 @@ SEM proves the properties needed to establish the interface semantics and their 
 | A transfer $\mathsf{xfer}(p,q)$ reaches the owner of $\bar q$ at the commit | M5, Rule 5.6; DEM realization | A Provider that answers a request over $q$ reaches the current peer, which need not be the executor that wrote the request. |
 | The DEM checks Foundation legality and $\ell$ on every commit, whoever proposes it, and nothing else about which execution is chosen | DEM D6 | Which execution a program chooses is not enforced by the DEM. Program properties hold only for conforming commits (S3). |
 | The Worker observes exactly $(d,O^\Lambda,h^\Lambda\vert_{O^\Lambda})$ | DEM D2, D-O | A program is a function of that input. |
-| A commit meeting $\operatorname{SideOK}$ is applied soundly; its spawned data and final private data are the local ones | DEM D-T, D-V2 | Properties of a conforming local execution transfer to the actual AEM state. |
-| Restore replays a prefix of the journal | AEM | SEM keeps its state in executor data and channels, so restore needs nothing new. External effects are not undone (DEM D7, principles §9). |
+| A commit meeting $\operatorname{SideOK}$ is applied soundly; its spawned data and final private data are the local ones | DEM D-T, D-V2 | Properties of a conforming local execution transfer to the actual EM state. |
+| Restore replays a prefix of the journal | EM | SEM keeps its state in executor data and channels, so restore needs nothing new. External effects are not undone (DEM D7, principles §9). |
 
 ## S2. Typed executors
 
@@ -62,7 +62,7 @@ SEM proves the properties needed to establish the interface semantics and their 
 
 $$\mathcal I=(C,\ \ell,\ \mathcal T,\ X,\ \operatorname{dec}),\qquad \operatorname{dec}:C\rightharpoonup\textstyle\sum_{\tau\in\mathcal T}X\times S_\tau .$$
 
-SEM fixes the parameters that the lower models leave open. The AEM and the DEM are instantiated with this $C$ and $\ell$, without change. $\operatorname{dec}(d)=(\tau,x,s)$ reads private data as a type, an authority (S2.4) and a state. Data that do not decode are untyped. They are allowed, and no SEM guarantee speaks about them.
+SEM fixes the parameters that the lower models leave open. The EM and the DEM are instantiated with this $C$ and $\ell$, without change. $\operatorname{dec}(d)=(\tau,x,s)$ reads private data as a type, an authority (S2.4) and a state. Data that do not decode are untyped. They are allowed, and no SEM guarantee speaks about them.
 
 **S2.2 Executor type (approved).**
 
@@ -75,7 +75,7 @@ $\mathcal B_\tau$ is the type's program: from the observed view, which local exe
 3. **Type kept at commit boundaries.** Unless $\hat w$ ends with $\mathsf{term}$, the private data at the end of $\hat w$ decode with type $\tau$. Data in the middle of an execution are unrestricted: reads, computes and writes may pass through untyped temporary data.
 4. **Children typed.** Every $\mathsf{spawn}(v,\cdot,\cdot)$ in $\hat w$ has $\operatorname{dec}(v)=(\tau',x',s_0)$ with $s_0\in\operatorname{Init}_{\tau'}$.
 
-Type stability concerns the committed states of one executor, identified by its AEM allocation identity $\mathrm{cre}$, not by its name: names are reused, identities are not.
+Type stability concerns the committed states of one executor, identified by its EM allocation identity $\mathrm{cre}$, not by its name: names are reused, identities are not.
 
 **S2.3 Dispatch (approved as the reading of S2.1–S2.2).** Write $\operatorname{type}(d)=\tau$ when $\operatorname{dec}(d)=(\tau,\cdot,\cdot)$. SEM's common program relation is
 
@@ -87,7 +87,7 @@ The types partition the typed data:
 
 $$C_\tau=\{d\in C\mid\operatorname{type}(d)=\tau\},\qquad C_{\mathrm{typed}}=\bigsqcup_{\tau\in\mathcal T}C_\tau .$$
 
-What is partitioned is the logical execution semantics, not the AEM state or the physical execution. Executors of different types share channels and interact through them. With this notation, clause 3 and S-1 say that a conforming commit by an executor that continues keeps it in its part: $d\in C_\tau$ and $a[d]\to a[d']$ by a conforming commit imply $d'\in C_\tau$.
+What is partitioned is the logical execution semantics, not the EM state or the physical execution. Executors of different types share channels and interact through them. With this notation, clause 3 and S-1 say that a conforming commit by an executor that continues keeps it in its part: $d\in C_\tau$ and $a[d]\to a[d']$ by a conforming commit imply $d'\in C_\tau$.
 
 **No $\operatorname{Supports}(w,\tau)$, no Worker registry, no scheduling semantics (approved).** Which Worker runs which type is how an implementation meets the conformance contract (S3), not part of it.
 
@@ -133,7 +133,7 @@ Every SEM theorem names the set $A$ whose Workers it assumes conform. Nothing is
 | ID | Statement | Status |
 |---|---|---|
 | S-1 Type stability | In a run that conforms for $\{a\}$, every committed state in which $a$ exists decodes with the type of its creation (and, with S2.4, the authority of its creation). | approved |
-| S-2 Typed creation | A child spawned by a conforming commit starts, in the actual AEM state, with the data its creator's local execution gave it: a typed initial state of its decoded type. | approved |
+| S-2 Typed creation | A child spawned by a conforming commit starts, in the actual EM state, with the data its creator's local execution gave it: a typed initial state of its decoded type. | approved |
 | S-3 Preservation | S-1 and S-2 for $a$ are not affected by the commits of other executors. | approved, with the scope below |
 | S-4 Request authority | For an endpoint $p$: if every executor that owns $\bar p$ while it writes to $h(\bar p)$ conforms, then every request that the owner of $p$ reads from $h(\bar p)$ carries the authority of the executor that owned $\bar p$ when the request was written. | proposed, with S2.5 |
 
@@ -191,7 +191,7 @@ Auth's program answers a request $(x,q)$ only with an $r$ such that $\mathcal A(
 
 **S5.4 Tool.** Parameter: the relation between a request, the external execution and its result. The boundary:
 
-- the external effect is performed by the Worker outside the model; it is not an AEM transition;
+- the external effect is performed by the Worker outside the model; it is not an EM transition;
 - its result enters the model only through the Tool's commits, as data its program produces;
 - restore does not undo it, and the DEM infers nothing about it from a failure;
 - whether an effect happened, retries and compensation belong to the Tool type's program and state.
@@ -206,21 +206,21 @@ External input is nondeterminism of a program: $\mathcal B_\tau$ allows several 
 
 ## S7. Not in SEM
 
-With no established requirement: a Root executor, a central registry or authority registry, a mandatory Auth intermediary, a mandatory control channel, a global scheduler, a request queue, AEM-level or DEM-level authorization, a Worker registry, concrete credentials, tokens or policy languages, and a Session type before the interaction model is fixed.
+With no established requirement: a Root executor, a central registry or authority registry, a mandatory Auth intermediary, a mandatory control channel, a global scheduler, a request queue, EM-level or DEM-level authorization, a Worker registry, concrete credentials, tokens or policy languages, and a Session type before the interaction model is fixed.
 
 ## S8. Lean plan (after the remaining approvals)
 
 | Stage | Work |
 |---|---|
 | S-L1 | SEM instance, types, authority, requests, conformance (S2, S3); statements S-1–S-4 |
-| S-L2 | Proofs of S-1–S-4 from the DEM and AEM theorems, including restore |
+| S-L2 | Proofs of S-1–S-4 from the DEM and EM theorems, including restore |
 | S-L3 | Provider and Auth with abstract relations; their realization guarantees |
 | S-L4 | A concrete run: a Provider creating and connecting a typed executor with an authority; an approval and a denial by an instance of $\mathcal A$; an endpoint moved between a request and its answer; a non-conforming executor outside $A$ that cannot break $A$'s guarantees |
 | S-L5 | Axiom audit, `leanchecker`, review |
 
 ## S9. Review notes on the authority proposal
 
-- **A common authority means one thing only if it is fixed.** If $x$ could change in place, it would be a field like any other in $s$, and the common component would add no type-independent statement. Fixed at creation, it is "the authority this executor was created with", set by its creator: a statement about provenance, through AEM identities.
+- **A common authority means one thing only if it is fixed.** If $x$ could change in place, it would be a field like any other in $s$, and the common component would add no type-independent statement. Fixed at creation, it is "the authority this executor was created with", set by its creator: a statement about provenance, through EM identities.
 - **A request's authority is a bearer value without S2.5.** By S1 any recipient can copy and resend it. The own-authority clause and S-4 give it a meaning: under conformance of the writing ends, it is the writer's. This is also how the endpoint/identity distinction becomes exact. The authority says which authority wrote, given conforming writers. The endpoint says only who can write now.
 - **Conformance is realistic for nondeterministic programs.** Clauses 2–4 and the own-authority clause are structural. An SDK can enforce them whatever an Agent's model chooses, so an LLM-driven Agent can still conform.
 

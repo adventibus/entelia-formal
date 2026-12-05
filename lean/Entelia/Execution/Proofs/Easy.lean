@@ -1,10 +1,10 @@
 /-
-  Entelia AEM — Proofs: A-A1, A-A2, A-P, and the generation part of A-D3 (stage A-L4)
+  Entelia EM — Proofs: E-A1, E-A2, E-P, and the generation part of E-D3 (stage E-L4)
 -/
 
-import Entelia.Atomic.Proofs.Commit
+import Entelia.Execution.Proofs.Commit
 
-namespace Entelia.Atomic
+namespace Entelia.Execution
 
 open Entelia.Foundation
 
@@ -18,16 +18,16 @@ theorem execPath_legalPath {a : U} :
   | _, [], _ => trivial
   | _, _ :: _, ⟨hl, _, hw⟩ => ⟨hl, execPath_legalPath hw⟩
 
-/-- A-A2 (refinement). -/
-theorem a_A2 : A_A2 ℓ M0 := by
+/-- E-A2 (refinement). -/
+theorem e_A2 : E_A2 ℓ M0 := by
   intro k k' a w ⟨_, ⟨_, hw, hM⟩, _⟩
   rw [hM]; exact legalPath_steps (execPath_legalPath hw)
 
-/-- A-P (restriction). -/
-theorem a_P : A_P ℓ M0 := by
+/-- E-P (restriction). -/
+theorem e_P : E_P ℓ M0 := by
   intro R hR k hk
   unfold Reach
-  suffices h : ∀ s t, (StateMachine.mk R).Steps s t → (atomic ℓ M0).Steps s t from h _ _ hk
+  suffices h : ∀ s t, (StateMachine.mk R).Steps s t → (em ℓ M0).Steps s t from h _ _ hk
   intro s t hst
   induction hst with
   | refl => exact .refl _
@@ -35,8 +35,8 @@ theorem a_P : A_P ℓ M0 := by
     obtain ⟨a, w, hc⟩ := hR _ _ hs
     exact .step (Or.inl ⟨a, w, hc⟩) ih
 
-/-- A-A1 (initial validity). -/
-theorem a_A1 : A_A1 ℓ M0 := by
+/-- E-A1 (initial validity). -/
+theorem e_A1 : E_A1 ℓ M0 := by
   intro hv
   refine ⟨hv, trivial, rfl, fun _ h => absurd h List.not_mem_nil, ?_, ?_, ?_, ?_⟩
   · intro a; simp [ids, idsFrom, ids0, init]
@@ -51,9 +51,9 @@ theorem a_A1 : A_A1 ℓ M0 := by
     rw [← hf] at he; cases he; rfl
 
 /-- Every record of a reachable state has a generation at most the current one. -/
-theorem reach_gen_le {k : AState U E C} (hk : Reach ℓ M0 k) : ∀ j ∈ k.J, j.gen ≤ k.η := by
+theorem reach_gen_le {k : EState U E C} (hk : Reach ℓ M0 k) : ∀ j ∈ k.J, j.gen ≤ k.η := by
   unfold Reach at hk
-  suffices h : ∀ k k' : AState U E C, (atomic ℓ M0).Steps k k' →
+  suffices h : ∀ k k' : EState U E C, (em ℓ M0).Steps k k' →
       (∀ j ∈ k.J, j.gen ≤ k.η) → ∀ j ∈ k'.J, j.gen ≤ k'.η from
     h _ _ hk (fun _ h => absurd h List.not_mem_nil)
   intro k k' hs
@@ -70,14 +70,14 @@ theorem reach_gen_le {k : AState U E C} (hk : Reach ℓ M0 k) : ∀ j ∈ k.J, j
 
 /-- Along a run, a record at index `i` either survives or is replaced only by records of a
     strictly later generation. -/
-theorem steps_record_stable {k : AState U E C} (hg : ∀ j ∈ k.J, j.gen ≤ k.η) :
-    ∀ {k' : AState U E C}, (atomic ℓ M0).Steps k k' →
+theorem steps_record_stable {k : EState U E C} (hg : ∀ j ∈ k.J, j.gen ≤ k.η) :
+    ∀ {k' : EState U E C}, (em ℓ M0).Steps k k' →
       k.η ≤ k'.η ∧ (∀ j ∈ k'.J, j.gen ≤ k'.η) ∧
       ∀ (i : Nat) (j : Record U E C), k.J[i]? = some j →
         k'.J[i]? = some j ∨ (j.gen < k'.η ∧ ∀ j', k'.J[i]? = some j' → j.gen < j'.gen) := by
   intro k' hs
   -- reverse induction: extend the invariant one step at the end
-  have key : ∀ k1 k2 : AState U E C, (atomic ℓ M0).Steps k k1 → AStep ℓ M0 k1 k2 →
+  have key : ∀ k1 k2 : EState U E C, (em ℓ M0).Steps k k1 → EStep ℓ M0 k1 k2 →
       (k.η ≤ k1.η ∧ (∀ j ∈ k1.J, j.gen ≤ k1.η) ∧
         ∀ (i : Nat) (j : Record U E C), k.J[i]? = some j →
           k1.J[i]? = some j ∨ (j.gen < k1.η ∧ ∀ j', k1.J[i]? = some j' → j.gen < j'.gen)) →
@@ -116,8 +116,8 @@ theorem steps_record_stable {k : AState U E C} (hg : ∀ j ∈ k.J, j.gen ≤ k.
         · simp [him] at hj'; exact hgt j' hj'
         · simp [him] at hj'
   -- forward induction on `Steps`, generalizing the start
-  suffices h : ∀ k1 k2 : AState U E C, (atomic ℓ M0).Steps k1 k2 →
-      ∀ k0, (atomic ℓ M0).Steps k0 k1 → k0 = k →
+  suffices h : ∀ k1 k2 : EState U E C, (em ℓ M0).Steps k1 k2 →
+      ∀ k0, (em ℓ M0).Steps k0 k1 → k0 = k →
       (k.η ≤ k1.η ∧ (∀ j ∈ k1.J, j.gen ≤ k1.η) ∧
         ∀ (i : Nat) (j : Record U E C), k.J[i]? = some j →
           k1.J[i]? = some j ∨ (j.gen < k1.η ∧ ∀ j', k1.J[i]? = some j' → j.gen < j'.gen)) →
@@ -133,12 +133,12 @@ theorem steps_record_stable {k : AState U E C} (hg : ∀ j ∈ k.J, j.gen ≤ k.
     subst h0
     exact ih k0 (h01.trans (.single hst)) rfl (key _ _ h01 hst hinv)
 
-/-- A-D3, third part: an index and a generation determine the record along a run. -/
-theorem a_D3_stable {k k' : AState U E C} (hk : Reach ℓ M0 k) (hs : (atomic ℓ M0).Steps k k')
+/-- E-D3, third part: an index and a generation determine the record along a run. -/
+theorem a_D3_stable {k k' : EState U E C} (hk : Reach ℓ M0 k) (hs : (em ℓ M0).Steps k k')
     (i : Nat) (j j' : Record U E C) (hj : k.J[i]? = some j) (hj' : k'.J[i]? = some j')
     (hgen : j.gen = j'.gen) : j = j' := by
   rcases (steps_record_stable (reach_gen_le hk) hs).2.2 i j hj with h | ⟨_, hgt⟩
   · rw [hj'] at h; cases h; rfl
   · exact absurd hgen (Nat.ne_of_lt (hgt j' hj'))
 
-end Entelia.Atomic
+end Entelia.Execution

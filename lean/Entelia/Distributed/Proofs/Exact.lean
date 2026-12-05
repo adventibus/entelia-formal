@@ -12,7 +12,7 @@ import Entelia.Distributed.Proofs.Sim
 
 namespace Entelia.Distributed
 
-open Entelia.Foundation Entelia.Atomic
+open Entelia.Foundation Entelia.Execution
 
 set_option linter.unusedSectionVars false
 
@@ -29,7 +29,7 @@ theorem mem_ownedRefs {M : RawState4 U E C} {p : Ref E} {a : U} (h : ownerOf M p
   simp [hp, ho]
 
 /-- The exactness invariant, relative to the state `k` and view `Λ` at the start. -/
-structure XInv (k : AState U E C) (a : U) (Λ Λi : LView E C) (M : RawState4 U E C)
+structure XInv (k : EState U E C) (a : U) (Λ Λi : LView E C) (M : RawState4 U E C)
     (ρ : E → E) (N : E → Prop) : Prop where
   fix : ∀ e, ¬ N e → ρ e = e
   keep : ∀ p, ownerOf k.M p = some a → ownerOf M p = some a ∨ Λ.owned p
@@ -38,7 +38,7 @@ structure XInv (k : AState U E C) (a : U) (Λ Λi : LView E C) (M : RawState4 U 
 
 section
 
-variable {k : AState U E C} {a : U} {Λ : LView E C}
+variable {k : EState U E C} {a : U} {Λ : LView E C}
 
 theorem XInv.alloc {Λi : LView E C} {g : SharedState U E C} {m m' : FinMap U C} {ρ : E → E}
     {N : E → Prop} {f f' : E} {σ : Sign} {c : U}

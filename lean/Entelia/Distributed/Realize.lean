@@ -12,7 +12,7 @@ import Entelia.Distributed.View
 
 namespace Entelia.Distributed
 
-open Entelia.Foundation Entelia.Atomic
+open Entelia.Foundation Entelia.Execution
 
 variable {U E C : Type} [DecidableEq U] [DecidableEq E] [CommMonoid C]
 
@@ -37,7 +37,7 @@ def Arr (J : List (Record U E C)) (obs : Nat) (cre : Cre U) (κ : E → Option (
 
 /-- D4: `Rel(Λ, j, k, cre)`; `j` is the journal length at observation. A channel known at
     both ends has no arrivals. -/
-def Rel (M0 : RawState4 U E C) (Λ : LView E C) (obs : Nat) (k : AState U E C) (cre : Cre U) :
+def Rel (M0 : RawState4 U E C) (Λ : LView E C) (obs : Nat) (k : EState U E C) (cre : Cre U) :
     Prop :=
   ∃ a, (ids M0 k.J).exec a = some cre ∧ k.M.2.lookup a = some Λ.priv ∧
     ∀ p, Λ.owned p →
@@ -73,7 +73,7 @@ def RPath (a : U) :
 
 /-- D5: `Realize(k, a, cre, j, ŵ, w, ρ)`: the walk from the identity renaming and the
     recorded arrivals, ending with `ρ`, and `w` is an execution of `a` at `k`. -/
-def Realize (ℓ : C → C → Prop) (M0 : RawState4 U E C) (k : AState U E C) (a : U) (cre : Cre U)
+def Realize (ℓ : C → C → Prop) (M0 : RawState4 U E C) (k : EState U E C) (a : U) (cre : Cre U)
     (obs : Nat) (lw : List (LStep E C)) (w : List (TStep U E C)) (ρ : E → E) :
     Prop :=
   RPath a id (Arr k.J obs cre (ids M0 k.J).chan) lw w ρ ∧ Exec ℓ k.M a w (applyPath k.M w)
@@ -89,7 +89,7 @@ def UpdR (ρ : E → E) (Λ' Λ'' : LView E C) : Prop :=
     so far in `ŵ`: a step on such a channel concerns a new allocation, whose peer is never
     `a`. The obstacles are hidden endpoints: the peer `q̄` of an observed connection that
     is actually `a`'s but not in the view, and any hidden endpoint at `term`. -/
-def SidePath (k : AState U E C) (a : U) (Λ : LView E C) : (E → Prop) → List (LStep E C) → Prop
+def SidePath (k : EState U E C) (a : U) (Λ : LView E C) : (E → Prop) → List (LStep E C) → Prop
   | _, [] => True
   | N, .spawn _ e _ :: lw => SidePath k a Λ (fun x => N x ∨ x = e) lw
   | N, .dup q f _ :: lw =>
@@ -101,7 +101,7 @@ def SidePath (k : AState U E C) (a : U) (Λ : LView E C) : (E → Prop) → List
   | N, _ :: lw => SidePath k a Λ N lw
 
 /-- D5: `SideOK(k, a, Λ, ŵ)`. -/
-def SideOK (k : AState U E C) (a : U) (Λ : LView E C) (lw : List (LStep E C)) : Prop :=
+def SideOK (k : EState U E C) (a : U) (Λ : LView E C) (lw : List (LStep E C)) : Prop :=
   SidePath k a Λ (fun _ => False) lw
 
 end Entelia.Distributed

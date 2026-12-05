@@ -1,14 +1,14 @@
 /-
-  Entelia AEM — Proofs: executions (stage A-L3)
+  Entelia EM — Proofs: executions (stage E-L3)
 
-  The per-step lemmas lifted along an execution: A-T2, A-T3, A-T4, A-C, and the parts of
-  A-T1 and A-D1 about one execution.
+  The per-step lemmas lifted along an execution: E-T2, E-T3, E-T4, E-C, and the parts of
+  E-T1 and E-D1 about one execution.
 -/
 
-import Entelia.Atomic.Proofs.Step
-import Entelia.Atomic.Statements
+import Entelia.Execution.Proofs.Step
+import Entelia.Execution.Statements
 
-namespace Entelia.Atomic
+namespace Entelia.Execution
 
 open Entelia.Foundation
 
@@ -56,7 +56,7 @@ theorem execPath_rede {M : RawState4 U E C} {a : U} {w : List (TStep U E C)}
   | nil => rfl
   | cons t w => exact (no_step_after_rede hl hw.1 hw.2.1).elim
 
-/-! ## A-T2, A-T3, A-T4, A-C -/
+/-! ## E-T2, E-T3, E-T4, E-C -/
 
 theorem path_lookup_other {a c : U} :
     ∀ {M : RawState4 U E C} {w}, ExecPath ℓ a M w → c ≠ a → c ∈ M.2.dom →
@@ -68,7 +68,7 @@ theorem path_lookup_other {a c : U} :
     simp only [applyPath]
     exact (path_lookup_other hw hc hd').trans (step_lookup_other hl ha hc hd)
 
-theorem a_T2 : A_T2 (U := U) (E := E) ℓ := by
+theorem e_T2 : E_T2 (U := U) (E := E) ℓ := by
   intro M M' a w ⟨_, hw, hM⟩ c hc hd
   subst hM; exact path_lookup_other hw hc hd
 
@@ -84,7 +84,7 @@ theorem path_dom_new {a c : U} :
     · obtain ⟨v, e, σ, hm⟩ := path_dom_new hw h' hd
       exact ⟨v, e, σ, List.mem_cons_of_mem _ hm⟩
 
-theorem a_T3 : A_T3 (U := U) (E := E) ℓ := by
+theorem e_T3 : E_T3 (U := U) (E := E) ℓ := by
   intro M M' a w ⟨_, hw, hM⟩ c h' h
   subst hM; exact path_dom_new hw h' h
 
@@ -124,7 +124,7 @@ theorem path_L_removed {a : U} {e : E} :
       · exact hpos
       · exact hneg
 
-theorem a_T4 : A_T4 (U := U) (E := E) (C := C) ℓ := by
+theorem e_T4 : E_T4 (U := U) (E := E) (C := C) ℓ := by
   intro M M' a w ⟨_, hw, hM⟩
   subst hM
   exact ⟨fun c h h' => path_dom_removed hw h h',
@@ -148,7 +148,7 @@ theorem path_owner_gain {a c : U} {p : Ref E} (hc : c ≠ a) :
       · exact Or.inr (Or.inl ⟨q, σ, List.mem_cons_of_mem _ hm⟩)
       · exact Or.inr (Or.inr ⟨q, List.mem_cons_of_mem _ hm⟩)
 
-theorem a_C : A_C (U := U) (E := E) (C := C) ℓ := by
+theorem e_C : E_C (U := U) (E := E) (C := C) ℓ := by
   intro M M' a w ⟨_, hw, hM⟩ c p hc h' h
   subst hM; exact path_owner_gain hc hw h' h
 
@@ -288,4 +288,4 @@ theorem path_ids_chan_other {a c : U} {p : Ref E} (hc : c ≠ a) :
     rw [path_ids_chan_other hc hw (step_owner_keep hl ha hc hp)]
     exact hstep
 
-end Entelia.Atomic
+end Entelia.Execution

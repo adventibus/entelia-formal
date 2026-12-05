@@ -1,0 +1,464 @@
+# Entelia — Execution Machine (EM)
+
+**Mathematical specification draft, rewritten 2026-12-05** · Depends on the verified Capability Channel Machine $\mathsf M_5$ ([`foundations.md`](foundations.md), `lean/Entelia/Foundation/`). Rationale: [`redesign.md`](redesign.md). Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
+
+The earlier EM, with thirteen result kinds, is in the Git history at `4ff51d2`. The Lean definitions of this specification are in `lean/Entelia/Execution/` (E10).
+
+## E0. Purpose
+
+**Problem.** How is the computation of a logical executor realized by a physical Worker? $\mathsf M_0$–$\mathsf M_5$ define which transitions of executors are possible. They do not say who computes a transition, when, or what happens when that computation fails. The EM is the first model with a Worker. It defines how admissible computations of executors are realized by a Worker and applied to the machine, robustly against the Worker's behaviour and failure.
+
+| | Executor | Worker |
+|---|---|---|
+| Exists in | the logical machine | the physical execution environment, abstracted |
+| Role | the subject of computation | the realization of that computation |
+| State | private data, endpoints, ownership | the temporary state of a running computation, not part of the machine |
+| Lifetime | Spawn to termination | started, fails, is replaced |
+| Identity | a logical reference in the machine | an interchangeable resource, with no identity in the model |
+
+An executor exists without a Worker, and its committed state survives every Worker failure. A Worker is not modelled as a CPU or a process: it is a computing resource that may fail and be replaced.
+
+The EM is the synchronous reference machine: logically one Worker, and an execution is computed from and applied to the same committed state. Its unit is the **execution** of an executor: a finite legal sequence of one executor's operations, applied atomically.
+
+$$\mathsf{EM}=\mathsf M_5+\mathsf{AtomicExecution}+\mathsf{History}+\mathsf{WorkerSemantics}.$$
+
+The first three are defined and proved (E1–E11). The journal is supporting structure: it records the executions that occur, and it is the basis of replay, restore, allocation identity, and the DEM's exact arrivals. $\mathsf{WorkerSemantics}$ (execution opportunities, the outcomes of a Worker's computation, robustness, conditional progress) is proposed in E12 and awaits decisions. It changes no operation and no existing execution.
+
+| Question | State |
+|---|---|
+| What is one execution? | defined (E2) |
+| How is it applied? | defined: atomic commit (E3) |
+| How are executions recorded and restored? | defined (E3–E6) |
+| How does a Worker realize executions, robustly, and which executors must be given an opportunity? | proposed (E12), awaiting decisions |
+
+**Inherited unchanged.** One $\mathsf M_5$ instance $(U,E,C,\ell)$: occurrence labels, channel names, a commutative monoid of payloads, and one computation relation. Also inherited: its states, its rules and their legality, and its proved properties. The resource state space is the same:
+
+$$D_E=D_5,\qquad {\to_E}\subseteq{\to_5^{*}}.$$
+
+**Added.**
+
+- Executions: finite legal paths of one executor's steps.
+- Commit: one execution applied atomically.
+- The journal, the restore generation, replay and prefix restore.
+- References to allocations.
+- Executor and channel identity derived from the journal.
+
+**Not in the EM.** Interpretation of executor data, observation, execution rights and durability. Anything else not listed above is not in the EM either.
+
+"Robust" here is logical:
+
+- every execution is atomic;
+- the journal explains every state;
+- any committed prefix can be restored.
+
+Survival of physical failures is the DEM's durability.
+
+## E1. Foundation interface
+
+A state is $M=(L,o,h,\Gamma)$:
+
+| Component | Meaning |
+|---|---|
+| $A=\operatorname{dom}\Gamma$ | the live executors |
+| $P_L=L\times\{+,-\}$ | the endpoints |
+| $o:P_L\to A$ | ownership |
+| $h:P_L\to C$ | directional payloads |
+| $\Gamma:A\to C$ | private data |
+| $O_a=o^{-1}(a)$ | the endpoints $a$ owns |
+| $\bar p$ | the other end of $p$ |
+
+A channel is notation for two directional resources:
+
+$$e_{ac}[u,v]=e^+[u]+e^-[v],\qquad o(e^+)=a,\ o(e^-)=c.$$
+
+The $+$ between resources is disjoint union; the $+$ inside a resource is the monoid.
+
+Access is Foundation Definition 4.7: $I_a=\{a\}\sqcup\overline{O_a}$ and $W_a=\{a\}\sqcup O_a$. The incoming payload of $p\in O_a$ is $h(\bar p)$.
+
+**Concrete steps.** A step $t$ fixes every choice of one $\mathsf M_5$ rule: names, decompositions and computation results. The steps, $\operatorname{Apply}(M,t)$ and $\operatorname{LegalStep}(M,t)$, are those of `Witness.lean`, and $\operatorname{LegalStep}(M,t)\Rightarrow M\to_5\operatorname{Apply}(M,t)$ is proved (`legalStep_rawStep5`).
+
+**Actor.** Each step has an actor, read from the state before it:
+
+| Step | Rule | Legality (abridged) | Actor $\operatorname{act}(M,t)$ |
+|---|---|---|---|
+| $\mathsf{comp}(a,d')$ | 4.8 | $a\in A$, $\ell(\Gamma(a),d')$ | $a$ |
+| $\mathsf{write}(p,d,v)$ | 4.9 | $\Gamma(o(p))=d+v$ | $o(p)$ |
+| $\mathsf{read}(q,u,v)$ | 4.10 | $h(q)=u+v$ | $o(\bar q)$, the reader |
+| $\mathsf{spawn}(a,c,v,e,\sigma)$ | 5.4 | $\Gamma(a)=d+v$, $c\notin A$, $e\notin L$ | $a$ |
+| $\mathsf{dup}(a,c,q,f,\sigma)$ | 5.5 | $a\sim_q c$, $f\notin L$ | $a$ |
+| $\mathsf{xfer}(p,q,c)$ | 5.6 | $o(p)\sim_q c$ | $o(p)$ |
+| $\mathsf{redc}(e)$ | 4.14 | $o(e^+)=o(e^-)$, both payloads $0$ | $o(e^+)$ |
+| $\mathsf{rede}(a)$ | 4.15 | $a\in A$, $O_a=\varnothing$ | $a$ |
+
+The actor is not new state. It is determined by the step and the state, and on a legal step it is a live executor.
+
+- **Send** writes from $a$'s private resource to an endpoint it owns.
+- **Receive** moves data from the incoming resource of an endpoint $a$ owns into $a$'s private resource. It is a transfer of data, not observation; the EM has no notion of observation.
+- **Recipients.** A Send or a Transfer along $q$ reaches whoever owns $\bar q$ at that step. The EM never names a recipient executor.
+
+## E2. Execution
+
+**Definition (execution).** An execution of $a$ from $M$ to $M'$ is a finite sequence $\varepsilon=(t_1,\ldots,t_n)$, $n\ge1$, such that, with $M_0=M$ and $M_i=\operatorname{Apply}(M_{i-1},t_i)$:
+
+1. $\operatorname{LegalStep}(M_{i-1},t_i)$ for every $i$;
+2. $\operatorname{act}(M_{i-1},t_i)=a$ for every $i$;
+3. $M'=M_n$.
+
+Write $\operatorname{Exec}(M,a,\varepsilon,M')$.
+
+Nothing else is required. $M$ and $M'$ are valid $\mathsf M_5$ states because each step is legal. The states $M_1,\ldots,M_{n-1}$ are not commit boundaries: no other execution starts from them, and the journal never shows them. A step is checked in the state just before it, so the number, kinds and order of steps are free.
+
+### E2.1 What follows without further rules
+
+| Situation | Result | Reason |
+|---|---|---|
+| Transfer of $p$, then a Send on $p$ | rejected | the write's actor is the new owner |
+| Spawn of $c$, then a step of $c$ | rejected | another actor |
+| Terminate, then any step | rejected | $a$ is no longer live, so it cannot be an actor |
+| A step by another executor | rejected | condition 2 |
+| Data for a Spawn | must be in $a$'s private resource at that step (rule 5.4) | preparing it and removing the copy are Computes of the same execution |
+| Several structural steps (Spawns, Duplicates, Transfers, Closes) | allowed | each legal in turn |
+| Receive of data the same execution sent on a channel it owns at both ends | allowed | legality is checked in the running state |
+
+An execution cannot span two lifecycles of a label. After $\mathsf{rede}(a)$, $a$ is not live, so no later step of the execution can have actor $a$.
+
+### E2.2 One actor
+
+An $\mathsf M_5$ path may interleave actors. The EM does not take such a path as one execution, for two reasons:
+
+- **Asynchrony.** A Send changes a resource the receiver can read, but does not run the receiver. Folding the receiver's Receive into the sender's execution would make the two one joint actor.
+- **Isolation.** E-T2 below holds because of this rule.
+
+A transaction over several executors would be a separate model. None is defined.
+
+### E2.3 Granularity
+
+$\operatorname{Exec}(M,a,t_1t_2t_3t_4,M')$ committed once, and the same steps committed as $t_1t_2$ then $t_3t_4$, are both legal. They differ in what others can see in between, and in where a restore can stop. Choosing between them belongs to the executor's program, not to the EM.
+
+### E2.4 Former kinds as executions
+
+| Pattern | Steps of one executor |
+|---|---|
+| ordinary step | read*; comp; write* |
+| create and connect | read*; comp; spawn; [dup]; xfer*; comp; write* |
+| binding by an intermediary $a$ with $a\sim_p c$, $a\sim_q d$ | dup along $p$; xfer of the new endpoint along $q$ |
+| close | read both directions; comp; redc |
+| leave | xfer of the last endpoint along itself to its peer; rede |
+
+Their atomicity comes from the commit, not from a kind.
+
+## E3. EM state and commit
+
+$$k=(M,J,\eta).$$
+
+- $M$ is an $\mathsf M_5$ state.
+- $J$ is the journal, a list of records.
+- $\eta\in\mathbb N$ is the restore generation.
+
+A record is $j=(\eta_j,\mathrm{cre}_j,\varepsilon_j)$: its generation, its actor's identity (E4) and its concrete steps. Its index is its position in $J$, counted from 1.
+
+**Initial state.** $k_0=(M_0,[\,],0)$ for a valid $\mathsf M_5$ state $M_0$. It is a parameter: any valid state.
+
+**Commit.**
+
+$$\frac{\operatorname{Exec}(M,a,\varepsilon,M')}{(M,J,\eta)\xrightarrow{\ a,\varepsilon\ }_E\bigl(M',\ J\mathbin\|(\eta,\operatorname{Id}_J(a),\varepsilon),\ \eta\bigr)}$$
+
+Rules that follow from this definition:
+
+- **One record per commit.** Every commit appends exactly one record, and every record is one commit. No state change happens without its record.
+- **Logical atomicity.** No EM state lies between the source and the target of a commit. This is definitional.
+- **Failure is not a transition.** A sequence that is not an execution changes nothing.
+
+**Freshness.** Each Spawn or Duplicate picks names absent from the state just before that step. Names may be reused after a reduction. Identity never relies on names (E4).
+
+## E4. References and identity
+
+### E4.1 References
+
+References are positions in the history, with one type for executors and one for channels:
+
+$$\mathit{Cre}::=\mathsf{gen}(a)\mid\mathsf{at}(\eta,i,n),\qquad \mathit{Ref}_E::=\mathsf{gen}(e)\mid\mathsf{at}(\eta,i,n).$$
+
+- **Genesis.** $\mathsf{gen}(a)$ for $a\in A_{M_0}$, and $\mathsf{gen}(e)$ for $e\in L_{M_0}$.
+- **Allocation.** $\mathsf{at}(\eta,i,n)$ names what step $n$ of record $i$, of generation $\eta$, allocated:
+  - a $\mathsf{spawn}$ allocates an executor reference and a channel reference with the same triple;
+  - a $\mathsf{dup}$ allocates a channel reference.
+
+  The two types keep the two allocations of one Spawn apart.
+
+### E4.2 Identity
+
+Replay along the journal computes two partial maps:
+
+$$\operatorname{Id}_J:A\rightharpoonup\mathit{Cre},\qquad \operatorname{CId}_J:L\rightharpoonup\mathit{Ref}_E.$$
+
+| Event | $\operatorname{Id}$ | $\operatorname{CId}$ |
+|---|---|---|
+| Start, from $M_0$ | $\operatorname{Id}(a)=\mathsf{gen}(a)$ | $\operatorname{CId}(e)=\mathsf{gen}(e)$ |
+| Step $n$ of record $i$ is $\mathsf{spawn}(a,c,v,e,\sigma)$ | sets $\operatorname{Id}(c)=\mathsf{at}(\eta_i,i,n)$ | sets $\operatorname{CId}(e)=\mathsf{at}(\eta_i,i,n)$ |
+| Step $n$ of record $i$ is $\mathsf{dup}(a,c,q,f,\sigma)$ | — | sets $\operatorname{CId}(f)=\mathsf{at}(\eta_i,i,n)$ |
+| $\mathsf{rede}(c)$ | removes $c$ | — |
+| $\mathsf{redc}(e)$ | — | removes $e$ |
+
+Other steps change neither map. Nothing is stored in private data.
+
+**Resolution.**
+
+- $\operatorname{Live}(k,\mathrm{cre})=a$ if and only if $\operatorname{Id}_J(a)=\mathrm{cre}$.
+- $\operatorname{Chan}(k,r)=e$ if and only if $\operatorname{CId}_J(e)=r$.
+
+A reference therefore never retargets to a later resource that reuses a name.
+
+**Purpose of identity.** Identity serves lifecycle tracking, replay and reference safety. It is not an addressing mechanism. An executor reaches another executor only through endpoints it owns (E-C), never through an identity, so the EM has no reason to connect identities to private data.
+
+## E5. Replay and history legality
+
+$$\operatorname{Replay}(M_0,[\,])=M_0,\qquad \operatorname{Replay}(M_0,J\mathbin\|j)=\operatorname{ApplyPath}(\operatorname{Replay}(M_0,J),\varepsilon_j).$$
+
+Replay re-applies the recorded steps. It never re-runs a computation or re-chooses a name or a decomposition.
+
+**Legal history.** $\operatorname{LegalHistory}(J)$ holds when, for every record $j_i$:
+
+1. there is an $a$ with $\operatorname{Exec}(\operatorname{Replay}(M_0,J_{<i}),a,\varepsilon_{j_i},\operatorname{Replay}(M_0,J_{\le i}))$;
+2. $\operatorname{Id}_{J_{<i}}(a)=\mathrm{cre}_{j_i}$;
+3. generations do not decrease along $J$.
+
+## E6. Restore
+
+$$\frac{i\le|J|}{(M,J,\eta)\xrightarrow{\ \mathsf{restore}(i)\ }_E\bigl(\operatorname{Replay}(M_0,J_{\le i}),\ J_{\le i},\ \eta+1\bigr)}$$
+
+- **What returns.** Restore returns the whole resource state, including private data, both payloads of every channel and ownership, to a committed boundary.
+- **Generations.** Records of the prefix keep their generations, and later records get $\eta+1$. The generation never decreases, so references allocated on a discarded branch are distinguished from later ones.
+- **Not a forward commit.** Restore is not a forward commit and not an $\mathsf M_5$ path.
+- **No authorization in the EM.** Who may restore, and when, is not an EM concern.
+
+$$\to_E^{\mathrm{all}}={\to_E^{\mathrm{commit}}}\cup{\to_E^{\mathrm{restore}}},\qquad \operatorname{Reach}(k)\iff k_0\to_E^{\mathrm{all}\,*}k.$$
+
+## E7. Invariant
+
+$\operatorname{Valid}_E(M,J,\eta)$ is the conjunction of:
+
+1. $M$ is a valid $\mathsf M_5$ state.
+2. $\operatorname{LegalHistory}(J)$ and $\operatorname{Replay}(M_0,J)=M$.
+3. $\eta_j\le\eta$ for every record $j$.
+4. $\operatorname{Id}_J$ is defined exactly on $A$ and is injective; $\operatorname{CId}_J$ is defined exactly on $L$ and is injective.
+
+## E8. Theorems
+
+Every theorem holds for every $\mathsf M_5$ instance and every valid $M_0$, unless stated otherwise. None mentions observation, proposals, rights or Workers.
+
+The required results answer three questions: is execution legal, is history correct, is restoration safe.
+
+| Required result | Theorems |
+|---|---|
+| Refinement | E-A2 |
+| Initial validity | E-A1 |
+| Preservation | E-S1 |
+| Inter-commit stability | E-E1 |
+| History correctness | E-D1, E-D2 |
+| Identity safety | E-T1, E-D3 |
+
+The others are lemmas toward these or corollaries of them: E-T2, E-T3, E-T3 provenance, E-T4, E-C, E-S2 and E-P. E-A3 is a derived property, proved only if it follows from the existing definitions. None of these is a prerequisite for completing the EM.
+
+| ID | Statement |
+|---|---|
+| **A. Model and Foundation** | |
+| E-A1 | $\operatorname{Valid}_E(k_0)$ for every valid $M_0$. |
+| E-A2 (refinement) | $k\to_E^{\mathrm{commit}}k'\Rightarrow\pi(k)\to_5^{*}\pi(k')$. |
+| E-A3 (reverse refinement; derived, optional) | Not a correctness obligation: the EM is complete without it, and nothing is added to establish it. If $M\to_5^{*}M'$, then from $(M,J,\eta)$ there are commits reaching $(M',J',\eta)$: each $\mathsf M_5$ step is a one-step execution of its actor. |
+| **T. Executions** | Let $\operatorname{Exec}(M,a,\varepsilon,M')$. |
+| E-T1 (identity) | Every executor live at both $M$ and $M'$ keeps its $\operatorname{Id}$. Every channel live at both $M$ and $M'$ whose name no step of $\varepsilon$ allocates keeps its $\operatorname{CId}$: within one execution a channel may be closed and its name allocated again, and the name then denotes the new channel. Each executor or channel created by $\varepsilon$ gets the reference of its last allocating step. An executor name is not reused within an execution: only $a$ is removed, and it takes no step after $\mathsf{rede}$. |
+| E-T2 (isolation) | For every $c\in A\setminus\{a\}$: $c\in A'$ and $\Gamma'(c)=\Gamma(c)$. |
+| E-T3 (creation) | Every executor of $A'\setminus A$ was spawned by a step of $\varepsilon$. Provenance: in every reachable state, every live executor is a genesis executor or was spawned by the step its $\operatorname{Id}$ names. |
+| E-T4 (removal) | $A\setminus A'\subseteq\{a\}$, and a channel live at $M$ and not at $M'$ had both ends owned by $a$ at $M$. That $a$ owned no endpoint at its $\mathsf{rede}$ step, and that both payloads were empty when the channel was removed, are the premises of those steps (E2), not part of this theorem. |
+| E-C (capability) | That every step uses only endpoints its actor owns at that step is a premise of the step (E2). For $c\ne a$, every endpoint in $O'_c\setminus O_c$ is one of: $c$'s end of a channel that $\varepsilon$ created with $c$ (Spawn of $c$, or Duplicate along a channel joining $a$ and $c$); or an endpoint that $\varepsilon$ transferred along a channel joining $a$ and $c$. |
+| **E-E1 (view monotonicity)** | For every $c\in A\setminus\{a\}$: $\Gamma'(c)=\Gamma(c)$; $O_c\subseteq O'_c$; for every $p\in O_c$, $\operatorname{CId}'(p.\mathrm{chan})=\operatorname{CId}(p.\mathrm{chan})$ and $h'(\bar p)=h(\bar p)+w_p$ for some $w_p$. If $c$ owns both ends of a channel at $M$, both payloads are unchanged. |
+| **S. Invariant** | |
+| E-S1 (preservation) | $\operatorname{Valid}_E$ is preserved by commit and by restore. |
+| E-S2 (safety) | $\operatorname{Reach}(k)\Rightarrow\operatorname{Valid}_E(k)$. |
+| **D. History and recovery** | |
+| E-D1 (replay) | $\operatorname{Reach}(M,J,\eta)\Rightarrow\operatorname{LegalHistory}(J)\land\operatorname{Replay}(M_0,J)=M$. |
+| E-D2 (prefix recovery) | A restore yields $\operatorname{Valid}_E$, a legal prefix, and exactly the state committed at that boundary. |
+| E-D3 (reference safety) | In every reachable state, a resolved reference $\mathrm{at}(g,i,n)$ denotes what step $n$ of record $i$ created, and record $i$ has generation $g$. Along any run from a reachable state, including restores and name reuse, a record index and a generation determine the record: if $k\to_E^{*}k'$ and both journals have a record at index $i$ of the same generation, it is the same record. Hence a reference resolved in two states of a run denotes the same allocation, and distinct allocations never share a reference. |
+| **P. Restriction** | |
+| E-P | If a higher model restricts commits to a subrelation ${\to'}\subseteq{\to_E^{\mathrm{commit}}}$, every state it reaches is $\operatorname{Reach}$-able, so E-S, E-D and every per-execution statement hold for it. Existence results (E-A1, E-A3) do not carry over: the restriction may forbid the execution. |
+
+### Proof notes
+
+- **Per step, then lifted.** E-T2, E-T4, E-C and E-E1 are proved for each step whose actor is $a$, then lifted to executions by induction.
+- **E-E1 per step.**
+  - Only $\mathsf{comp}$, $\mathsf{write}$ and $\mathsf{read}$ change $\Gamma$, and only the actor's.
+  - Only $o(p)$ moves $p$.
+  - Only the owner of both ends removes a channel.
+  - Only $o(p)=c$ reads $h(\bar p)$.
+  - A channel $c$ owns at both ends is written and read only by $c$.
+- **E-T1 and E-D3.** They follow from the definition of $\operatorname{Id}$ and $\operatorname{CId}$ by replay, and from freshness in the source state of each allocating step.
+- **E-A3.** It needs only $\operatorname{act}$ to be live on a legal step.
+
+## E9. Sufficiency and minimality
+
+Each definition the EM adds, and why it is needed:
+
+| Definition | Needed for | New state or derived? |
+|---|---|---|
+| Actor | single-executor executions | derived from the step and the state |
+| Execution | the atomic unit | a predicate on $\mathsf M_5$ paths |
+| Commit and record | atomicity; history explains every state | the record is the execution itself |
+| Journal $J$ | replay, restore, identity | new state, the purpose of the model |
+| Generation $\eta$ | distinguishing references across restores (E-D3) | new state, one number |
+| References and $\operatorname{Id}$, $\operatorname{CId}$ | identity across name reuse; resolution | derived from $J$ |
+| Restore | the purpose of the model | a relation, not a forward commit |
+
+What the EM does not do:
+
+- **It restricts nothing.** There is no restriction beyond $\mathsf M_5$ legality and one actor per commit, and E-A3, if proved, shows that no $\mathsf M_5$ behaviour is lost.
+- **It adds no restriction for higher models.** None is placed on data, types, creation, termination, recipients or commit size.
+- **Identity is not given to executors.** Interaction goes through owned endpoints, and private data are the executor's own computation data. The three are not linked: no reference substitution, no rule on how commits are split.
+
+## E10. Lean plan
+
+| Stage | Work |
+|---|---|
+| E-L1 | Replace the earlier EM and DEM code: keep `Witness`; the rest stays in Git history at `4ff51d2` |
+| E-L2 | Definitions on `Witness`: actor, `Exec`, records, references, $\operatorname{Id}$ and $\operatorname{CId}$ by replay, `Replay`, `LegalHistory`, commit, restore, `Reach`, $\operatorname{Valid}_E$; the statements of E8 as propositions |
+| E-L3 | Per-step lemmas and their lifting: E-T1–T4, E-C, E-E1 |
+| E-L4 | E-S1, E-S2, E-D1–D3, E-A1, E-A2, E-P; E-A3 only if it follows without additions |
+| E-L5 | A concrete run (`Execution/Run.lean`): genesis; one execution that spawns, duplicates, computes and writes; a read and a transfer in one execution; close and reuse of a channel name; restore; reuse of the name in the next generation; leave. Every state is $\operatorname{Valid}_E$, the name carries three references, and the discarded one never resolves again |
+| E-L6 | Axiom audit, `leanchecker`, README |
+
+Each stage ends with the gates of `CLAUDE.md`. E-L1 to E-L5 are done (`lean/Entelia/Execution/`, proofs in `Execution/Proofs/`, the run in `Execution/Run.lean`): every theorem of E8 is proved except the optional E-A3. E-S1 and E-D2 assume a valid $M_0$, as every theorem here does: a restore to the empty prefix returns to $M_0$.
+
+## E11. Review
+
+The final review of the EM, against its purpose.
+
+| Check | Result |
+|---|---|
+| Every primitive step is exactly an $\mathsf M_5$ step | `LegalStep` restates the premises of the eight `RawStep5` rules, and `apply` their effects. `legalStep_rawStep5` proves that each legal concrete step is the corresponding `RawStep5` step. No operation kind is added. |
+| Every commit refines a legal $\mathsf M_5$ path | E-A2. |
+| The required theorems are proved, under the intended assumptions | E-A1, E-A2, E-S1, E-E1, E-D1, E-D2, E-T1, E-D3, with the lemmas E-T2–T4, E-T3 provenance, E-C, E-S2 and E-P. The only assumption is a valid $M_0$, where the statement needs it (E-A1, E-S1, E-S2, E-D1–D3). Axioms: `propext` and `Quot.sound`. E-A3 is optional and not proved. |
+| Replay, restore and allocation identity are correct | E-D1, E-D2, E-T1 and E-D3, and the run. |
+| No unnecessary definition or restriction | Each definition is used by a commit, a restore, $\operatorname{Valid}_E$ or a required theorem. Removed in review: the per-executor history projection, and `Live` and `Chan` in Lean, which are notation for $\operatorname{Id}_J(a)=\mathrm{cre}$ and $\operatorname{CId}_J(e)=r$. Nothing restricts $\mathsf M_5$ beyond one actor per commit. `atomicCommits` serves only the optional E-A3 statement. |
+| The run exercises the semantics without new requirements | `Execution/Run.lean` uses only the definitions above, with $\ell$ an increment on $\mathbb N$. |
+
+Statement corrections made while proving: E-T1, where a channel name can be closed and reallocated within one execution; E-S1 and E-D2, which were missing the valid-$M_0$ assumption; E-D3, which now states reuse safety across restores.
+
+The EM is complete. Like the Foundation, it changes only for a demonstrated deficiency, never to simplify DEM proofs.
+
+## E12. Worker semantics (proposed, awaiting decisions)
+
+The EM defines how a given legal execution is applied. It does not define the relation between the machine and the Worker that produces executions: which executors must be given an opportunity, what each outcome of a Worker's computation means, and what survives a Worker's failure. This section is a proposal. Nothing in it is adopted, and the Lean is unchanged.
+
+**Preserved exactly.** No operation, resource rule, execution path, commit, replay or restore is redesigned. Every existing non-empty execution keeps its meaning, and this is stated as a theorem (E-SP below).
+
+### E12.1 The Worker is not a definition
+
+A Worker observes an executor's committed state and produces an execution, or nothing, or fails. How it computes is not modelled. Its computation is arbitrary: it may be wrong, never terminate, or fail at any point. The program an executor is meant to run is the SEM's.
+
+So the EM adds no Worker relation, registry or state. Its guarantees are quantified over every Worker behaviour: every sequence of proposals, empty or not, legal or not, and every failure.
+
+Write $V_a=(d_a,O_a,(h(\bar p))_{p\in O_a})$ for what a Worker observes of $a$ at the committed state.
+
+### E12.2 The lifecycle is the existing commit
+
+The lifecycle is select, observe, compute, commit.
+- **Select, observe and compute** happen in the Worker. They are not machine transitions: selecting changes nothing, observing reads the committed state, and computing changes only the Worker's temporary state.
+- **Commit** is the existing transition. The EM's transitions stay commit and restore.
+
+| Outcome of the Worker's computation | Meaning in the machine |
+|---|---|
+| a legal execution $w\ne()$ | applied by commit, atomically |
+| nothing to do on this state | the empty execution $()$, committed: the opportunity is complete (E12.3) |
+| an illegal execution | not applied: the commit premise fails, and the state is unchanged |
+| failure, or no result | no transition: the state is unchanged, and the opportunity is incomplete |
+
+### E12.3 Execution opportunities
+
+These definitions are unchanged from the previous proposal.
+
+**Three notions, kept apart.**
+
+| Notion | Meaning | Read from |
+|---|---|---|
+| opportunity | $a$ executes on the current state: a record $(a,w)$, possibly with $w=()$ | the journal |
+| change | $V_a$ now differs from $V_a$ at the state on which $a$ last settled | the state and the journal |
+| settled: the execution for the current state is complete | $a$'s last record since its allocation is empty, and $V_a$ is unchanged since that record | the state and the journal |
+
+- **Permission**, unchanged: $\operatorname{Ready}(a)=\operatorname{Live}(a)$. Any live executor may execute any legal execution.
+- **Empty execution:** an execution may have $n=0$. $(a,())$ is legal for every live $a$, applied as $M\to M$, with its record appended.
+- **Settled:** at $k=(M,J,\eta)$, $\operatorname{Settled}(a)$ holds when $a$'s last record in $J$ since its allocation is $(a,())$ at position $i$, and $V_a$ at $M$ equals $V_a$ at $\operatorname{Replay}(M_0,J[{:}i])$.
+- **Obligation:** $\operatorname{Pending}(a)\iff\operatorname{Live}(a)\wedge\neg\operatorname{Settled}(a)$. A new executor has no record, so it is pending from its creation.
+
+**Own executions.** Only an empty execution settles. A non-empty execution leaves its executor pending, whether or not it changed its own $V_a$. This is intended, and the reason is the EM's own: a program may be nondeterministic. That $a$ ran on $V$ and chose $w$ does not mean it has nothing more to do on $V$, or on the result. Settling by an unchanged $V_a$ would let a commit that only writes out settle $a$ while its program still had work.
+
+**Others' executions, by values.** For $b\ne a$, an execution of $a$ adds no record of $b$, so it affects $\operatorname{Settled}(b)$ only through $V_b$. $V_b$ changes only by a write toward $b$, an endpoint transferred or duplicated to $b$, or $b$'s creation (E-E1, E-C).
+- A write that leaves $V_b$ unchanged does not unsettle $b$: in a non-cancellative $C$, $y+x=y$ with $x\ne0$ is possible.
+- $V_0\to V_1\to V_0$ leaves $b$ settled again at $V_0$. By D-O the program depends only on $V_b$, so intermediate values need not be executed on.
+
+**Restore.** $\operatorname{Pending}$ is a function of $(M,J)$. After a restore it is that of the kept prefix, with no special rule.
+
+**External triggers are outside.** No model state makes an executor that reacts to the external world pending. External input is nondeterminism of its program (SEM S6). Since $\operatorname{Ready}=\operatorname{Live}$, such an executor may execute at any time.
+
+**One record kind.** $(a,())$ is the $n=0$ case of a legal sequence of one actor's steps, told apart by $w=()$, not by a kind (rule 6). The alternatives are worse:
+- **No record:** completion would leave no trace, so $\operatorname{Pending}$ would not be derivable from the journal, and recovery would need other persisted state.
+- **A separate "decline" kind:** a new kind for what the empty sequence already expresses.
+
+### E12.4 Robustness against the Worker
+
+| Contract | In the EM |
+|---|---|
+| A Worker failing during computation does not change the committed state | A failure is no transition. That an applied commit is entirely present or entirely absent, and survives, is the implementation's contract (atomic, durable commit). The model's commit is one transition. |
+| An illegal execution is not applied | The commit premise requires a legal execution of one live actor (E2, E3); existing. |
+| An applied execution is atomic | One transition, a finite legal $\mathsf M_5$ path whose intermediate states are not EM states (E-E2); existing. |
+| A failure does not discharge an obligation | Only a commit or a restore changes $(M,J)$, and only a record of $a$ settles $a$ (E-O3). |
+| A replacement Worker resumes from the committed state | Legality, $\operatorname{Pending}$ and the basis condition are functions of $k$ alone, and no Worker state is part of $k$. A replacement Worker therefore has exactly the opportunities and executions of the one it replaces. |
+| An execution is not applied twice in recovery | The basis condition below. |
+
+**The basis condition (proposed).** A proposal names the journal position at which it was computed, $(a,w,i)$, and it is applied only if $i=\lvert J\rvert$. This states what E0 already says: an execution is computed from and applied to the same committed state. Rule 2:
+- **Why necessary:** after a Worker fails between commit and acknowledgement, a resubmission of the same $w$ is in general legal on the new state: a write applied twice doubles its effect. Today's commit, which applies any legal execution to the current state, admits this.
+- **Why this model:** it concerns the Worker and the committed state, with one logical Worker. No distribution is involved.
+- **Why not derived:** nothing in the commit rule relates an execution to the state it was computed from.
+- **What it excludes:** only proposals computed on an earlier state. As a relation on states, commit is unchanged: it is the old commit at $i=\lvert J\rvert$. A replacement Worker recomputes from the committed state. The DEM realizes the condition: it applies an execution computed on an earlier view only by realization, as an EM commit on the current state, and at most once (D-3).
+
+**Rule 2, the empty execution.**
+- **Why necessary:** without it, "nothing to do on this state" cannot be stated. An obligation would then never end, and it would not be derivable from the journal.
+- **Why this model:** it is an outcome of the Worker's computation, independent of distribution.
+- **Why not derived:** the journal records only non-empty executions, and completion changes no state.
+- **What it excludes:** nothing, by E-SP.
+
+**Rule 2, $\operatorname{Settled}$ and $\operatorname{Pending}$.**
+- **Why necessary:** without an obligation, an executor whose state changed may never be given an opportunity, and the DEM has no execution semantics to preserve.
+- **Why this model:** they are defined from the EM state and journal alone.
+- **Why not derived:** no existing definition relates an executor to the states it has executed on.
+- **What it excludes:** nothing. They are predicates, and permission is unchanged.
+
+### E12.5 Results
+
+**Unconditional structural safety**, for every Worker behaviour:
+- **E-SP (semantic preservation).**
+  1. For $w\ne()$, a commit of $(a,w,\lvert J\rvert)$ from $k$ to $k'$ exists exactly when the current commit of $(a,w)$ from $k$ to $k'$ exists.
+  2. An empty commit changes only $J$, appending $(a,())$: $M$ and $\eta$ are unchanged, and so are replay, identities and $\operatorname{Valid}_E$.
+  3. The resource states of reachable states are the same as before.
+  4. Every theorem of E8 holds unchanged.
+
+  The proofs are re-checked for $n\ge0$. Positions now count empty records, and a restore position refers to the extended journal.
+- **E-O1 (non-empty commit).** After $(a,w)$ with $w\ne()$, $a$ is pending if it is live. For $b\ne a$, $b$'s last record is unchanged. $b$ is settled after the commit iff that record is $(b,())$ at some $i$ and $V_b$ after the commit equals $V_b$ at $i$.
+- **E-O2 (empty commit).** After $(a,())$, $a$ is settled, and no other executor's $\operatorname{Settled}$ changes.
+- **E-O3 (no silent discharge).** If $a$ is pending at $k$ and not at $k'$ after one transition, then one of the following holds:
+  - the transition is an empty commit of $a$;
+  - $a$ is not live at $k'$;
+  - $a$'s last record at $k'$ is $(a,())$ at some $i$, and $V_a$ at $k'$ equals $V_a$ at $i$. This happens by others' commits or a restore.
+
+  Failures are not transitions, so they discharge nothing.
+- **E-B (at most once).** Under the basis condition, a proposal $(a,w,i)$ is applied at most once along any run, and after a failure its resubmission is rejected once anything has been committed.
+
+**Conditional progress.** These are not theorems about arbitrary Workers. They are statements under explicit contracts, and no contract asks that a computation terminate or be correct.
+- **Opportunity fairness (contract):** an executor that is pending and live from some point on is eventually handed to a Worker.
+- **E-F (progress).** Assume opportunity fairness, and that the Worker's computations for $a$ eventually end without failure, with a legal proposal on the current state. Then a persistently pending $a$ eventually has a commit. If its program never settles, it keeps being pending and keeps receiving opportunities: that is its semantics, not a failure of the machine.
+
+**Decisions needed.**
+1. Worker semantics in the EM, as above: the Worker is not a definition, the lifecycle is the existing commit, and the outcomes table.
+2. The obligation: $\operatorname{Pending}=\operatorname{Live}\wedge\neg\operatorname{Settled}$, settled only by an empty execution.
+3. The empty execution, committed as the one record kind ($n\ge0$), with E-SP.
+4. The basis condition, for at most once.
+5. Opportunity fairness as an explicit contract.

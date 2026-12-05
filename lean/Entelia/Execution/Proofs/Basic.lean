@@ -1,12 +1,12 @@
 /-
-  Entelia AEM — Proofs: the effect of one concrete step (stage A-L3)
+  Entelia EM — Proofs: the effect of one concrete step (stage E-L3)
 
   `ownerOf`, `payloadOf`, `L` and private data after each structural update.
 -/
 
-import Entelia.Atomic.Execution
+import Entelia.Execution.Execution
 
-namespace Entelia.Atomic
+namespace Entelia.Execution
 
 open Entelia.Foundation
 
@@ -142,4 +142,4 @@ theorem payloadOf_eq_some {M : RawState4 U E C} {p : Ref E} {c : C} :
     payloadOf M p = some c ↔ ∃ hp : p.chan ∈ M.1.L, M.1.h ⟨p, hp⟩ = c := by
   unfold payloadOf; by_cases h : p.chan ∈ M.1.L <;> simp [h]
 
-end Entelia.Atomic
+end Entelia.Execution

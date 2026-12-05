@@ -9,7 +9,7 @@ import Entelia.Distributed.Realize
 
 namespace Entelia.Distributed
 
-open Entelia.Foundation Entelia.Atomic
+open Entelia.Foundation Entelia.Execution
 
 /-- D1: a right `(w, x, n, Λ, j)`; `j` is the journal length when `Λ` was observed. -/
 structure Right (W X E C : Type) where
@@ -21,7 +21,7 @@ structure Right (W X E C : Type) where
 
 /-- D1: `e = (k, Right, Issued)`. -/
 structure DState (W X U E C : Type) where
-  k : AState U E C
+  k : EState U E C
   right : Cre U → Option (Right W X E C)
   issued : X → Prop
 
@@ -60,7 +60,7 @@ inductive DStepL (ℓ : C → C → Prop) (M0 : RawState4 U E C) :
       DStepL ℓ M0 s (.revoke cre) { s with right := setAt s.right cre none }
   | commit {s : DState W X U E C} {cre : Cre U} {w : W} {x : X} {n obs : Nat}
       {Λ : LView E C} {lw : List (LStep E C)} {a : U} {ρ : E → E}
-      {t : List (TStep U E C)} {r : Option (LView E C)} {k' : AState U E C}
+      {t : List (TStep U E C)} {r : Option (LView E C)} {k' : EState U E C}
       {r' : Option (Right W X E C)} :
       s.right cre = some ⟨w, x, n, Λ, obs⟩ →
       (ids M0 s.k.J).exec a = some cre →
@@ -69,7 +69,7 @@ inductive DStepL (ℓ : C → C → Prop) (M0 : RawState4 U E C) :
       Commit ℓ M0 s.k a t k' →
       NextRight w x n obs ρ r r' →
       DStepL ℓ M0 s (.commit cre w x n lw) { s with k := k', right := setAt s.right cre r' }
-  | restore {s : DState W X U E C} {i : Nat} {k' : AState U E C} :
+  | restore {s : DState W X U E C} {i : Nat} {k' : EState U E C} :
       Restore M0 s.k i k' →
       DStepL ℓ M0 s (.restore i) { k := k', right := fun _ => none, issued := s.issued }
 

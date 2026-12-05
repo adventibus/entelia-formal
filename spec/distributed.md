@@ -1,26 +1,26 @@
 # Entelia — Distributed Execution Machine (DEM)
 
-**Mathematical specification draft, rewritten 2026-12-05** · Depends on the AEM ([`atomic.md`](atomic.md)), used unchanged. Rationale: [`redesign.md`](redesign.md). Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
+**Mathematical specification draft, rewritten 2026-12-05** · Depends on the EM ([`execution.md`](execution.md)), used unchanged. Rationale: [`redesign.md`](redesign.md). Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
 
 The earlier DEM, with roles, Start and Done/Fail jobs and attempts, is in the Git history at `4ff51d2`.
 
 ## D0. Purpose
 
-**Problem.** How are AEM executions realized safely when computation is asynchronous and distributed? The AEM is the synchronous reference machine. The DEM distributes its single logical executor over independent Workers, and preserves the AEM's execution semantics: it does not invent execution rules of its own. Execution rights make explicit the exclusivity that is implicit in the AEM, where one executor runs at a time.
+**Problem.** How are EM executions realized safely when computation is asynchronous and distributed? The EM is the synchronous reference machine, with logically one Worker. The DEM distributes the realization over independent Workers, and preserves the EM's execution semantics and its robustness against Workers: it does not invent execution rules of its own. Execution rights make explicit the exclusivity that is implicit in the EM, where one Worker computes at a time.
 
-In the AEM an execution is computed from, and applied to, one state. In a running system a Worker computes for an executor while other executors commit. The DEM is the model in which these two states differ.
+In the EM an execution is computed from, and applied to, one state. In a running system a Worker computes for an executor while other executors commit. The DEM is the model in which these two states differ.
 
-**Inherited unchanged.** The AEM: its state $k=(M,J,\eta)$, commits, restore, identities, $\operatorname{Valid}_A$ and its theorems. The DEM changes the AEM state only by AEM commits and AEM restores.
+**Inherited unchanged.** The EM: its state $k=(M,J,\eta)$, commits, restore, identities, $\operatorname{Valid}_E$ and its theorems. The DEM changes the EM state only by EM commits and EM restores.
 
 **Added.**
 
 - Execution rights: who may propose an executor's executions.
 - Activations, each with a local view observed once, and the journal position of that observation.
-- Local executions on the local view, and their realization on the actual AEM state.
+- Local executions on the local view, and their realization on the actual EM state.
 - The commit rule.
 - Durability: the DEM state is the Store's content.
 
-**Central result.** A simulation between an activation's local execution and the changing authoritative AEM state (D-T, D-4).
+**Central result.** A simulation between an activation's local execution and the changing authoritative EM state (D-T, D-4).
 
 **Not in the DEM.** Executor types, programs, providers, protocols, scheduling policy, leases, heartbeats, timeouts, and anything a Worker does outside the model while it computes.
 
@@ -30,7 +30,7 @@ $$e=(k,\ \mathrm{Right},\ \mathrm{Issued}).$$
 
 | Component | Meaning |
 |---|---|
-| $k$ | the authoritative AEM state |
+| $k$ | the authoritative EM state |
 | $\mathrm{Right}:\mathit{Cre}\rightharpoonup\mathcal W\times X\times\mathbb N\times\mathit{View}\times\mathbb N$ | at most one right per executor |
 | $\mathrm{Issued}\subseteq X$ | right identities issued so far |
 
@@ -43,8 +43,8 @@ $\mathrm{Right}(\mathrm{cre})=(w,x,n,\Lambda,j)$ means:
 
 $\mathcal W$ (Workers) and $X$ (right identities) are sets; $X$ is infinite.
 
-- **Not endpoint ownership.** Ownership (AEM) says what an executor may access. A right (DEM) says who may propose its executions. A holder can do nothing the executor itself could not.
-- **Not AEM state.** Rights are never journaled or replayed, and no AEM premise reads them.
+- **Not endpoint ownership.** Ownership (EM) says what an executor may access. A right (DEM) says who may propose its executions. A holder can do nothing the executor itself could not.
+- **Not EM state.** Rights are never journaled or replayed, and no EM premise reads them.
 - **Why $j$.** The arrivals at a known endpoint since observation are determined by the journal (D4), but only from the observation onwards. The journal does not record acquires, and $n$ only locates the activation's own commits. Arrivals between an acquire and the first commit lie between the executor's previous record and its next one, with nothing marking the boundary. So $j$ cannot be derived, and it is the only state added for arrivals.
 
 ## D2. Local view
@@ -71,7 +71,7 @@ Two views agree, $\Lambda_1\sim\Lambda_2$, when $d_1=d_2$, $O^{\Lambda_1}=O^{\La
 
 $$O_a(k)=O^\Lambda\sqcup O^{\mathrm{hidden}}_a.$$
 
-**Channel names and identity.** A channel name can be reused after a reduction, but not while $a$ owns an end of it: by A-D1 no other executor removes such a channel, so the identity $\operatorname{CId}_J$ of every known channel stays fixed while it is known. The view therefore stores no identity: the allocation of a known channel is read from the current journal (D4).
+**Channel names and identity.** A channel name can be reused after a reduction, but not while $a$ owns an end of it: by E-E1 no other executor removes such a channel, so the identity $\operatorname{CId}_J$ of every known channel stays fixed while it is known. The view therefore stores no identity: the allocation of a known channel is read from the current journal (D4).
 
 ## D3. Local execution
 
@@ -92,7 +92,7 @@ The premises are exactly those of the $\mathsf M_5$ rules seen from the executor
 
 $\operatorname{LExec}(\Lambda,\hat w,\Lambda')$: every step is legal in turn, and $\Lambda'$ is the result ($\bot$ after $\mathsf{term}$).
 
-**The same $\ell$.** A local execution contains its Computes, under the same $\ell$ as the AEM. Nothing is assumed about $\ell$ (review 7.2).
+**The same $\ell$.** A local execution contains its Computes, under the same $\ell$ as the EM. Nothing is assumed about $\ell$ (review 7.2).
 
 **What it cannot express.**
 
@@ -108,7 +108,7 @@ $$\operatorname{Arr}_J(j,\mathrm{cre},p)=\sum_{\substack{i>\max(j,\ i_J(p))\\ \m
 where $i_J(p)$ is the record index of $\operatorname{CId}_J(p.\mathrm{chan})=\mathrm{at}(g,i,n)$, and $0$ for a genesis channel. It is the total that other executors wrote to $h(\bar p)$ in records after the observation and after the allocation of $p$'s channel. It is derived from the journal, and nothing accumulates it.
 
 - **Own writes excluded.** Records of $\mathrm{cre}$ are the activation's own: rights are exclusive, so after $j$ every record of $\mathrm{cre}$ is a commit of this activation.
-- **Allocation lifetime.** While $p\in O^\Lambda$, $p$ is $a$'s, so no other executor can close its channel (A-D1), and in every later record the name denotes that channel. Before the allocation the name may have denoted another channel, which is why counting starts after $i_J(p)$.
+- **Allocation lifetime.** While $p\in O^\Lambda$, $p$ is $a$'s, so no other executor can close its channel (E-E1), and in every later record the name denotes that channel. Before the allocation the name may have denoted another channel, which is why counting starts after $i_J(p)$.
 - **Scope.** Only endpoints of $O^\Lambda$ are concerned. An endpoint that leaves the view is no longer tracked.
 - **No cancellativity.** Nothing is subtracted, so $C$ needs no cancellation.
 
@@ -123,13 +123,13 @@ At Acquire, $\operatorname{Rel}(\operatorname{Observe}(k,a),\lvert J\rvert,k,\ma
 
 **Why clause 4 holds.** When $a$ owns both ends of a channel, only $a$ can write to it, read from it, move either end or close it. This needs no mechanism.
 
-**D-V1 (external commits).** If $\operatorname{Valid}_A(k)$, $\operatorname{Rel}(\Lambda,j,k,\mathrm{cre})$, $j\le\lvert J\rvert$ and $k\xrightarrow{c,\varepsilon}_A k'$ with $c\ne\operatorname{Live}(k,\mathrm{cre})$, then $\operatorname{Rel}(\Lambda,j,k',\mathrm{cre})$, with the same view. What $c$ wrote to $h(\bar p)$ is exactly the new term of $\operatorname{Arr}$. This follows from A-D1, A-T1 and the steps of $\varepsilon$.
+**D-V1 (external commits).** If $\operatorname{Valid}_E(k)$, $\operatorname{Rel}(\Lambda,j,k,\mathrm{cre})$, $j\le\lvert J\rvert$ and $k\xrightarrow{c,\varepsilon}_E k'$ with $c\ne\operatorname{Live}(k,\mathrm{cre})$, then $\operatorname{Rel}(\Lambda,j,k',\mathrm{cre})$, with the same view. What $c$ wrote to $h(\bar p)$ is exactly the new term of $\operatorname{Arr}$. This follows from E-E1, E-T1 and the steps of $\varepsilon$.
 
 **Absence carries no guarantee.** A Worker may compute from anything in $\Lambda$, including the absence of a message. Data may have arrived unobserved since. The realized commit keeps them exactly (D5).
 
 ## D5. Realization
 
-A local execution names neither residuals of unobserved data, nor the child or the peer, nor actual fresh names. The commit realizes it as an AEM execution.
+A local execution names neither residuals of unobserved data, nor the child or the peer, nor actual fresh names. The commit realizes it as an EM execution.
 
 **The realization walk.** The local execution is walked step by step with two maps. They are a witness of the realization, not DEM state:
 
@@ -181,13 +181,13 @@ A local step $\hat t$ corresponds to a concrete step $t$ of actor $a$, with $\rh
 
 $\operatorname{SideOK}(k,a,\Lambda,\hat w)$ holds when every condition holds.
 
-**D-T (transport).** Let $U$ and $E$ be infinite (fresh executor and channel names exist), and $\ell$ arbitrary. If $\operatorname{Valid}_A(k)$, $j\le\lvert J\rvert$, $\operatorname{Rel}(\Lambda,j,k,\mathrm{cre})$ with $a=\operatorname{Live}(k,\mathrm{cre})$, $\operatorname{LExec}(\Lambda,\hat w,\Lambda')$ and $\operatorname{SideOK}(k,a,\Lambda,\hat w)$, then for some $w$, $\rho$ and $k'$: $\operatorname{Realize}(k,a,\mathrm{cre},j,\hat w,w,\rho)$, $k\xrightarrow{a,w}_A k'$, and if $\Lambda'\ne\bot$ some $\Lambda''$ has $\operatorname{Upd}^{\rho}(\Lambda',\Lambda'')$.
+**D-T (transport).** Let $U$ and $E$ be infinite (fresh executor and channel names exist), and $\ell$ arbitrary. If $\operatorname{Valid}_E(k)$, $j\le\lvert J\rvert$, $\operatorname{Rel}(\Lambda,j,k,\mathrm{cre})$ with $a=\operatorname{Live}(k,\mathrm{cre})$, $\operatorname{LExec}(\Lambda,\hat w,\Lambda')$ and $\operatorname{SideOK}(k,a,\Lambda,\hat w)$, then for some $w$, $\rho$ and $k'$: $\operatorname{Realize}(k,a,\mathrm{cre},j,\hat w,w,\rho)$, $k\xrightarrow{a,w}_E k'$, and if $\Lambda'\ne\bot$ some $\Lambda''$ has $\operatorname{Upd}^{\rho}(\Lambda',\Lambda'')$.
 
 **D-T at the DEM (applicable commit).** Let $U$ and $E$ be infinite and $M_0$ valid. In a reachable DEM state, if $\mathrm{Right}(\mathrm{cre})=(w,x,n,\Lambda,j)$, $a=\operatorname{Live}(k,\mathrm{cre})$, $\operatorname{LExec}(\Lambda,\hat w,\Lambda')$ and $\operatorname{SideOK}(k,a,\Lambda,\hat w)$, then $\mathsf{commit}(\mathrm{cre},w,x,n,\hat w)$ is applicable. It follows from D-4 and D-T.
 
-**D-T exactness.** If $\operatorname{Realize}(k,a,\mathrm{cre},j,\hat w,w,\rho)$ also holds, under the same hypotheses without $\operatorname{SideOK}$, then $\operatorname{SideOK}$ holds. A realization fails only because of a hidden endpoint, an existing semantic condition, and never because of how names correspond. The AEM gets no reservation, lock or mode to remove these cases: that would restrict the AEM to solve a DEM problem.
+**D-T exactness.** If $\operatorname{Realize}(k,a,\mathrm{cre},j,\hat w,w,\rho)$ also holds, under the same hypotheses without $\operatorname{SideOK}$, then $\operatorname{SideOK}$ holds. A realization fails only because of a hidden endpoint, an existing semantic condition, and never because of how names correspond. The EM gets no reservation, lock or mode to remove these cases: that would restrict the EM to solve a DEM problem.
 
-**D-V2 (own commits).** If $\operatorname{Valid}_A(k)$, $\operatorname{Rel}(\Lambda,j,k,\mathrm{cre})$ with $a=\operatorname{Live}(k,\mathrm{cre})$, $j\le\lvert J\rvert$, $\operatorname{LExec}(\Lambda,\hat w,\Lambda')$ with $\Lambda'\ne\bot$, $\operatorname{Realize}(k,a,\mathrm{cre},j,\hat w,w,\rho)$, $k\xrightarrow{a,w}_A k'$ and $\operatorname{Upd}^{\rho}(\Lambda',\Lambda'')$, then $\operatorname{Rel}(\Lambda'',j,k',\mathrm{cre})$, with the same $j$. The new record is the activation's own, so the recorded arrivals carry over unchanged. A channel allocated by the commit has its identity at that record in $\operatorname{CId}_{J'}$, so its arrivals start after it.
+**D-V2 (own commits).** If $\operatorname{Valid}_E(k)$, $\operatorname{Rel}(\Lambda,j,k,\mathrm{cre})$ with $a=\operatorname{Live}(k,\mathrm{cre})$, $j\le\lvert J\rvert$, $\operatorname{LExec}(\Lambda,\hat w,\Lambda')$ with $\Lambda'\ne\bot$, $\operatorname{Realize}(k,a,\mathrm{cre},j,\hat w,w,\rho)$, $k\xrightarrow{a,w}_E k'$ and $\operatorname{Upd}^{\rho}(\Lambda',\Lambda'')$, then $\operatorname{Rel}(\Lambda'',j,k',\mathrm{cre})$, with the same $j$. The new record is the activation's own, so the recorded arrivals carry over unchanged. A channel allocated by the commit has its identity at that record in $\operatorname{CId}_{J'}$, so its arrivals start after it.
 
 ## D6. DEM transitions
 
@@ -196,8 +196,8 @@ $\operatorname{SideOK}(k,a,\Lambda,\hat w)$ holds when every condition holds.
 | $\mathsf{acquire}(\mathrm{cre},w,x)$ | $\mathrm{Right}(\mathrm{cre})=\bot$; $\operatorname{Live}(k,\mathrm{cre})=a$; $x\notin\mathrm{Issued}$ | $\mathrm{Right}(\mathrm{cre}):=(w,x,0,\operatorname{Observe}(k,a),\lvert J\rvert)$; $x$ is added to $\mathrm{Issued}$ |
 | $\mathsf{release}(\mathrm{cre},w,x)$ | $\mathrm{Right}(\mathrm{cre})=(w,x,\cdot,\cdot,\cdot)$ | $\mathrm{Right}(\mathrm{cre}):=\bot$ |
 | $\mathsf{revoke}(\mathrm{cre})$ | — | $\mathrm{Right}(\mathrm{cre}):=\bot$ |
-| $\mathsf{commit}(\mathrm{cre},w,x,n,\hat w)$ | see below | $k\xrightarrow{a,w}_A k'$; the right advances, or ends with the executor |
-| $\mathsf{restore}(i)$ | $i\le\lvert J\rvert$ | $k\xrightarrow{\mathsf{restore}(i)}_A k'$; every right ends |
+| $\mathsf{commit}(\mathrm{cre},w,x,n,\hat w)$ | see below | $k\xrightarrow{a,w}_E k'$; the right advances, or ends with the executor |
+| $\mathsf{restore}(i)$ | $i\le\lvert J\rvert$ | $k\xrightarrow{\mathsf{restore}(i)}_E k'$; every right ends |
 
 **Commit.** The premises are:
 
@@ -206,7 +206,7 @@ $\operatorname{SideOK}(k,a,\Lambda,\hat w)$ holds when every condition holds.
 3. $\operatorname{LExec}(\Lambda,\hat w,\Lambda')$, which is local legality (review 7.1);
 4. $\operatorname{Realize}(k,a,\mathrm{cre},j,\hat w,w,\rho)$. The Store chooses $w$ and $\rho$, and the record keeps $w$.
 
-Then $k':=$ the AEM commit of $w$ by $a$, and
+Then $k':=$ the EM commit of $w$ by $a$, and
 
 $$\mathrm{Right}(\mathrm{cre}):=\begin{cases}\bot&\text{if }\Lambda'=\bot,\\(w,x,n+1,\Lambda'',j)\ \text{with}\ \operatorname{Upd}^{\rho}(\Lambda',\Lambda'')&\text{otherwise.}\end{cases}$$
 
@@ -234,7 +234,7 @@ The required results answer three questions: is execution exclusive, is local co
 
 | ID | Statement |
 |---|---|
-| D-1 Soundness | Every transition leaves $k$ unchanged, or is an AEM commit or an AEM restore of it. Hence every reachable DEM state has a $\operatorname{Reach}$-able AEM state (stated and proved as its corollary), and A-S and A-D hold for it (A-P). |
+| D-1 Soundness | Every transition leaves $k$ unchanged, or is an EM commit or an EM restore of it. Hence every reachable DEM state has a $\operatorname{Reach}$-able EM state (stated and proved as its corollary), and E-S and E-D hold for it (E-P). |
 | D-2 Exclusive rights | In every reachable state, a held right was issued and belongs to one executor. Along any run, a right that is no longer held is never held again, and a right held at two states belongs to the same executor and holder. |
 | D-3 At most once | Along any run from a reachable state, a commit under right $x$ with number $n$ is applied at most once. A retried proposal after a lost reply is rejected. |
 | D-4 Simulation | For a valid $M_0$, in every reachable state, every held right $(w,x,n,\Lambda,j)$ has $j\le\lvert J\rvert$ and $\operatorname{Rel}(\Lambda,j,k,\mathrm{cre})$. |
@@ -261,7 +261,7 @@ D-4 follows from the Acquire case, D-V1 and D-V2.
 | Channel identities of known channels | the start of arrivals (D4) | derived: $\operatorname{CId}_J$ of the current journal (D2) |
 | $\mathrm{Issued}$ | fresh right identities | DEM state |
 
-The DEM adds no AEM restriction, no executor type, no program, no arrival buffer and no event log. It does not interpret data, and it assumes no cancellativity of $C$.
+The DEM adds no EM restriction, no executor type, no program, no arrival buffer and no event log. It does not interpret data, and it assumes no cancellativity of $C$.
 
 ## D10. Lean plan
 
@@ -275,43 +275,43 @@ The DEM adds no AEM restriction, no executor type, no program, no arrival buffer
 
 ## D11. Review
 
-The final review of the DEM, against its purpose: the safe realization of AEM executions under concurrent and distributed computation.
+The final review of the DEM, against its purpose: the safe realization of EM executions under concurrent and distributed computation.
 
 | Check | Result |
 |---|---|
-| The Lean statements are the specification's | D-O, D-1 and its corollary, D-2, D-3, D-4, D-5, D-V1, D-V2, D-T, D-T exactness and D-T at the DEM in `Distributed/Statements.lean` state the results of D4, D5 and D8 with the same hypotheses: $\operatorname{Valid}_A(k)$, $j\le\lvert J\rvert$ and $a=\operatorname{Live}(k,\mathrm{cre})$ where the statement concerns one AEM state, a valid $M_0$ where it concerns reachable states, and infinite $U$ and $E$ for D-T and the applicable commit. D-T exactness is stated with fewer hypotheses than D-T: it needs neither $j\le\lvert J\rvert$ nor freshness. |
+| The Lean statements are the specification's | D-O, D-1 and its corollary, D-2, D-3, D-4, D-5, D-V1, D-V2, D-T, D-T exactness and D-T at the DEM in `Distributed/Statements.lean` state the results of D4, D5 and D8 with the same hypotheses: $\operatorname{Valid}_E(k)$, $j\le\lvert J\rvert$ and $a=\operatorname{Live}(k,\mathrm{cre})$ where the statement concerns one EM state, a valid $M_0$ where it concerns reachable states, and infinite $U$ and $E$ for D-T and the applicable commit. D-T exactness is stated with fewer hypotheses than D-T: it needs neither $j\le\lvert J\rvert$ nor freshness. |
 | The required theorems are proved | All of them (`Distributed/Proofs/`). Axioms: `propext` and `Quot.sound` only; `leanchecker` accepts the library; no `sorry`, `admit` or `axiom`. |
-| D-T gives an applicable commit, not only an AEM execution | D-T builds the realization, the commit and, when the activation continues, the updated view; D-T at the DEM turns it into an applicable $\mathsf{commit}$ transition at every reachable state, using D-4. The renaming $\rho$ and its left inverse are needed only on the channels known along the walk, and are proof witnesses, not state. |
+| D-T gives an applicable commit, not only an EM execution | D-T builds the realization, the commit and, when the activation continues, the updated view; D-T at the DEM turns it into an applicable $\mathsf{commit}$ transition at every reachable state, using D-4. The renaming $\rho$ and its left inverse are needed only on the channels known along the walk, and are proof witnesses, not state. |
 | The guarantees hold under the intended assumptions only | Exclusive rights, at most once and restore need nothing. The simulation needs a valid $M_0$. Transport needs fresh names. No hypothesis was added to make a proof go through, and $C$ is an arbitrary commutative monoid: the run uses the non-cancellative $(\mathbb N,\max,0)$. |
 | The Worker observes only its own part | Its input is $(d,O^\Lambda,h^\Lambda|_{O^\Lambda})$; the total payload function is a representation. D-O proves that local execution depends on nothing else. No normalization, state or access control is added. |
 | No unnecessary definition, state or mode | Removed in review: the channel-identity snapshot of the view, since identities come from $\operatorname{CId}_J$ of the current journal; normalization of the view outside its endpoints, since $h^\Lambda$ is total and meaningful only on $O^\Lambda$, and neither observation nor local computation reads it elsewhere; the release flag of a commit, since commit and release are separate transitions and $\mathsf{term}$ ends the right by itself. Each remaining definition is listed in D9 with what needs it. |
-| Foundation and AEM are unchanged | No file under `Foundation` or `Atomic` changed for the DEM. |
+| Foundation and EM are unchanged | No file under `Foundation` or `Execution` changed for the DEM. |
 | The run exercises the semantics | `Distributed/Run.lean`, as listed in D10: two concurrent rights; an arrival that the payload does not show, kept exactly in a non-cancellative monoid; an allocation under a name taken by a hidden actual channel, renamed by $\rho$, with the renamed view kept related (D-4 at that state); a stale and a retried proposal rejected; a release; a spawned executor acquired and terminated, ending its right; a restore ending two held rights. |
 
 Statement corrections made while proving, all approved:
 - $\operatorname{Rel}$ clause 4: a channel known at both ends has no arrivals. The earlier equality is not enough without cancellation.
 - $\operatorname{Upd}^{\rho}$ constrains only the view's endpoints, so that it always exists.
 - D8 no longer says without condition that a Worker never restarts: transport holds when $\operatorname{SideOK}$ holds.
-- D-V1 and D-V2 state $\operatorname{Valid}_A(k)$, and D-V2 states $a=\operatorname{Live}(k,\mathrm{cre})$; D-4 states a valid $M_0$.
+- D-V1 and D-V2 state $\operatorname{Valid}_E(k)$, and D-V2 states $a=\operatorname{Live}(k,\mathrm{cre})$; D-4 states a valid $M_0$.
 
 The DEM is complete. SEM is the next model.
 
-## D12. Preserving obligations (proposed, after A12)
+## D12. Preserving obligations (proposed, after E12)
 
-If A12 is adopted, the DEM preserves the AEM's obligation, read from the journal as in the AEM: $\operatorname{Pending}$ at a DEM state $e$ is $\operatorname{Pending}$ at $k_e$. This needs no new state and no predicate on runs. The journal is the durable state, so obligations survive the loss of DEM or Worker local state: rights are lost, obligations are not.
+If E12 is adopted, the DEM preserves the EM's obligation, read from the journal as in the EM: $\operatorname{Pending}$ at a DEM state $e$ is $\operatorname{Pending}$ at $k_e$. This needs no new state and no predicate on runs. The journal is the durable state, so obligations survive the loss of DEM or Worker local state: rights are lost, obligations are not.
 
-**The problem.** An AEM empty record is computed on the current state. A DEM commit is computed on a view observed earlier. Suppose $a$ observes at $j$, $b$ writes toward $a$ at $j+1$, and $a$ commits $()$ at $j+2$. The record at $j+2$ would settle $a$ on a state containing $b$'s write, which $a$ never saw: a lost wakeup. Non-empty commits do not have this problem. By A12 they leave $a$ pending, whatever view they were computed from.
+**The problem.** An EM empty record is computed on the current state. A DEM commit is computed on a view observed earlier. Suppose $a$ observes at $j$, $b$ writes toward $a$ at $j+1$, and $a$ commits $()$ at $j+2$. The record at $j+2$ would settle $a$ on a state containing $b$'s write, which $a$ never saw: a lost wakeup. Non-empty commits do not have this problem. By E12 they leave $a$ pending, whatever view they were computed from.
 
 **Proposed restriction (the only change).** An empty commit is applicable only when the activation's view agrees with $a$'s actual observable state, $\Lambda\sim\operatorname{observe}(k,a)$ (the agreement of D-O). Non-empty commits are applicable as now (D-T).
 - **Why necessary:** without it, the run above settles an executor on a state it never observed.
-- **Why this model:** views and arrivals hidden from them exist only in the DEM. In the AEM an execution is always computed on the current state.
+- **Why this model:** views and arrivals hidden from them exist only in the DEM. In the EM an execution is always computed on the current state.
 - **Why not derived:** D-T accepts every locally legal execution, the empty one included, whatever arrived since observation.
 - **What it excludes:** only empty commits on stale views. The Worker then ends the activation without settling, $a$ stays pending, and a later activation observes the current state. This is rejection of a stale proposal, limited to the one commit that claims "computed on the current state", and it adds no state.
 
 **Boundaries correspond.**
-- **The boundary.** In the AEM it is an empty record. In the DEM it is an accepted empty commit, which projects (D-1) to that record.
+- **The boundary.** In the EM it is an empty record. In the DEM it is an accepted empty commit, which projects (D-1) to that record.
 - **Release and revoke are not boundaries.** An activation that ends without an empty commit leaves $a$ pending, the safe direction.
-- **Several commits in one activation.** An activation with commits $w_1,\dots,w_n,()$ projects to the same AEM records. Each non-empty commit leaves $a$ pending in the AEM, and the continuing activation is $a$'s next opportunity. The final $()$ settles $a$.
+- **Several commits in one activation.** An activation with commits $w_1,\dots,w_n,()$ projects to the same EM records. Each non-empty commit leaves $a$ pending in the EM, and the continuing activation is $a$'s next opportunity. The final $()$ settles $a$.
 
 The correspondence is therefore the existing projection, not a new relation.
 
@@ -330,4 +330,15 @@ The correspondence is therefore the existing projection, not a new relation.
   - D-E is nearly its own contracts. It is stated to make explicit what fairness gives, namely that an acquire observes the current journal.
 - **Commit progress**, unchanged. D-T at the DEM gives an applicable commit. An empty commit is applicable exactly when the view is current. Whether a commit is proposed is the Worker's choice.
 
-**Decision needed.** (4) The restriction of empty commits to views that agree with the actual observable state.
+**The EM's robustness, preserved** (if E12 is adopted). Each EM contract has its DEM counterpart, mostly proved already:
+
+| EM contract (E12.4) | In the DEM |
+|---|---|
+| a failure does not change the committed state | a lost Worker's right is revoked; acquire, release and revoke project to no EM change (D-1) |
+| an illegal execution is not applied | commit requires the realization of a locally legal execution (D-T) |
+| atomic application | a DEM commit projects to one EM commit (D-1) |
+| no silent discharge | release and revoke are not boundaries; empty commits only on a current view (D-W) |
+| resumption from the committed state | the journal is the authority; a new activation observes it, and rights are DEM metadata |
+| at most once (basis condition) | a commit under right $x$ with number $n$ is applied at most once (D-3); the realized commit is an EM commit on the current state |
+
+**Decision needed.** (6) The restriction of empty commits to views that agree with the actual observable state.

@@ -38,22 +38,22 @@ Every new definition, restriction, assumption, invariant and theorem must be jus
 
 When something can be expressed with existing definitions and relations, prefer composition and derivation to a new primitive.
 
-The models are mathematical models, not software architecture layers. The Mathematical Foundations ($\mathsf M_0$–$\mathsf M_5$) are a chain of one-step refinements; the AEM, the DEM and the SEM are models of their own, each built on the one before it, related as described in `spec/overview.md` §2. How an implementation is divided into components is decided separately.
+The models are mathematical models, not software architecture layers. The Mathematical Foundations ($\mathsf M_0$–$\mathsf M_5$) are a chain of one-step refinements; the EM, the DEM and the SEM are models of their own, each built on the one before it, related as described in `spec/overview.md` §2. How an implementation is divided into components is decided separately.
 
 **Each model exists to solve one problem.** It adds only the semantics that problem needs:
 
 | Model | Problem it solves | Main concepts | What it proves |
 |---|---|---|---|
 | Mathematical Foundations ($\mathsf M_0$–$\mathsf M_5$) | How is computation structured? | Resource, operation | Algebraic properties of the resource model |
-| Atomic Execution Machine (AEM) | How does the machine execute? | The unit execution of one executor, applied atomically; when executions occur (proposed, A12); history, replay, restore as support | Atomicity, commit safety, replay, restore |
-| Distributed Execution Machine (DEM) | How are AEM executions realized safely when computation is asynchronous and distributed? | Execution right, activation, local view, durability | Simulation of an activation's local execution against the changing authoritative AEM state; exclusive rights; durability |
+| Execution Machine (EM) | How is the computation of a logical executor realized by a physical Worker? | The unit execution of one executor, applied atomically; history, replay, restore; Worker semantics: opportunities, outcomes, robustness (proposed, E12) | Atomicity, commit safety, replay, restore |
+| Distributed Execution Machine (DEM) | How are EM executions realized safely when computation is asynchronous and distributed? | Execution right, activation, local view, durability | Simulation of an activation's local execution against the changing authoritative EM state; exclusive rights; durability |
 | Specialized Executor Machine (SEM) | How does each executor run a program that a developer defines? | Executor types and their programs, dispatched by type; conformance of Workers to those programs | Interface semantics and their realization through the DEM, for conforming executors |
 
 Nothing beyond these purposes enters the current design without an established requirement. The aim is not a framework that anticipates everything; it is the smallest sufficient mathematical model.
 
 To decide where a concept goes, ask whether the model's own problem needs it:
 
-- Does the AEM's atomic execution or restore need authorization? No, so authorization is not in the AEM.
+- Does the EM's atomic execution or restore need authorization? No, so authorization is not in the EM.
 - Does the DEM's concurrent execution safety need a provider? No, so a provider is not in the DEM.
 
 ## 2. Model Boundaries
@@ -71,73 +71,73 @@ Foundation defines the mathematical structure of computation:
 
 The existing M0–M5 models are the basis of all later models.
 
-Do not modify or extend Foundation to meet the needs of AEM, DEM, SEM or an implementation, unless a genuine mathematical deficiency in Foundation has been demonstrated.
+Do not modify or extend Foundation to meet the needs of EM, DEM, SEM or an implementation, unless a genuine mathematical deficiency in Foundation has been demonstrated.
 
 Foundation stays independent of executor types, application protocols, execution rights, storage, scheduling and external effects.
 
-### Atomic Execution Machine (AEM) — Executor Lifecycle and Atomic Execution
+### Execution Machine (EM) — Executor Lifecycle and Atomic Execution
 
-AEM makes Foundation computation atomic, traceable and restorable. Its responsibilities are limited to:
+EM makes Foundation computation atomic, traceable and restorable. Its responsibilities are limited to:
 
 - Legal compositions of Foundation operations by one executor.
 - Atomic execution and commit.
 - Execution history, replay and restore.
 - Executor identity, derived from history: the step that created the executor.
 
-AEM introduces no new primitive resource operation, and it does not interpret executor data. It has the same resource state space as M5, with no executor types, no specifications, no encodings and no type preservation. If a system needs types, SEM defines them as a structure of data.
+EM introduces no new primitive resource operation, and it does not interpret executor data. It has the same resource state space as M5, with no executor types, no specifications, no encodings and no type preservation. If a system needs types, SEM defines them as a structure of data.
 
-"Robust" in the AEM means logical: executions are atomic, history explains every state, and any committed prefix can be restored. Survival of physical failures is the DEM's durability.
+"Robust" in the EM means logical: executions are atomic, history explains every state, and any committed prefix can be restored. Survival of physical failures is the DEM's durability.
 
 An execution is a finite legal sequence of Foundation operations by one executor:
 
 - the actor stays fixed throughout the execution;
 - each operation must be legal in the state immediately before it;
-- the number and combination of operations are unrestricted, unless a restriction follows from Foundation legality or from an explicitly stated AEM invariant.
+- the number and combination of operations are unrestricted, unless a restriction follows from Foundation legality or from an explicitly stated EM invariant.
 
 A commit atomically applies and records one execution.
 
-Do not introduce dedicated operation kinds for compositions that existing operations already express. Binding, provisioning, requesting, responding, registration, authentication and authorization are not primitive AEM operations.
+Do not introduce dedicated operation kinds for compositions that existing operations already express. Binding, provisioning, requesting, responding, registration, authentication and authorization are not primitive EM operations.
 
-AEM must not define executor behaviours, types, state machines, initial-state predicates or behavioural specifications.
+EM must not define executor behaviours, types, state machines, initial-state predicates or behavioural specifications.
 
 ### Distributed Execution Machine (DEM) — Execution Rights and Concurrent Computation
 
-DEM realizes AEM executions in a system where computations may run concurrently, take arbitrary time and fail. Its responsibilities are limited to:
+DEM realizes EM executions in a system where computations may run concurrently, take arbitrary time and fail. Its responsibilities are limited to:
 
-- Maintaining the authoritative AEM state.
+- Maintaining the authoritative EM state.
 - Providing executor-local observations.
 - Delegating, validating, releasing and revoking execution rights.
-- Validating and atomically committing AEM executions.
+- Validating and atomically committing EM executions.
 - Preserving committed state durably.
 - Recovering from the loss of DEM or Worker local state.
 
 Rules for execution rights:
 
 - **Scope.** An execution right concerns one executor. It grants the right to propose executions for that executor, not direct access to the authoritative state.
-- **Several commits.** A Worker may commit several times while it holds an execution right. Each commit remains a separate atomic AEM execution.
+- **Several commits.** A Worker may commit several times while it holds an execution right. Each commit remains a separate atomic EM execution.
 - **End of a right.** Releasing or revoking an execution right must prevent further commits under that right.
 
-The DEM's central result is a simulation: a Worker computes from the local view it observed when its activation began, while other executors commit. The execution it builds must be applied to the actual, later AEM state with the same meaning. Changes by others (data and endpoints) stay outside the local view until a later activation.
+The DEM's central result is a simulation: a Worker computes from the local view it observed when its activation began, while other executors commit. The execution it builds must be applied to the actual, later EM state with the same meaning. Changes by others (data and endpoints) stay outside the local view until a later activation.
 
 Creating an executor (a Spawn) and running it (an activation) are independent events. The DEM has no executor types and no providers. Which program runs an executor is an implementation choice.
 
-DEM must not redefine AEM operations or introduce alternative AEM execution semantics.
+DEM must not redefine EM operations or introduce alternative EM execution semantics.
 
-What a Worker does outside the model while it computes is not a DEM concern. It is not an AEM transition, and AEM restore does not undo it.
+What a Worker does outside the model while it computes is not a DEM concern. It is not an EM transition, and EM restore does not undo it.
 
 ### Specialized Executor Machine (SEM) — Specialized Executor Semantics
 
-SEM defines actual system functionality, using AEM and DEM. It is designed when the work reaches that model, from the requirements established then; nothing about it is fixed in advance.
+SEM defines actual system functionality, using EM and DEM. It is designed when the work reaches that model, from the requirements established then; nothing about it is fixed in advance.
 
 If only a particular executor type or protocol needs a property, define and prove it at this model.
 
-Do not modify AEM or DEM merely to make a SEM property easier to prove.
+Do not modify EM or DEM merely to make a SEM property easier to prove.
 
 ### SDK and Implementation
 
 SDK provides a programming interface for building executor executions. Implementation realizes the mathematical contracts of the lower models.
 
-Neither SDK convenience nor implementation strategy justifies new mathematical primitives in Foundation, AEM or DEM.
+Neither SDK convenience nor implementation strategy justifies new mathematical primitives in Foundation, EM or DEM.
 
 The following are implementation concerns, unless a specific semantic guarantee requires otherwise: physical processes, threads, databases, network protocols, queues, leases, heartbeats, timeouts, scheduling, serialization and transport.
 
@@ -206,7 +206,7 @@ For example:
 
 Their atomicity comes from the commit boundary, not from a dedicated operation kind.
 
-The AEM should not enumerate every meaningful execution pattern. The restriction on an execution is its single actor and the legality of its constituent operations, not a limit on the number of operations.
+The EM should not enumerate every meaningful execution pattern. The restriction on an execution is its single actor and the legality of its constituent operations, not a limit on the number of operations.
 
 Introduce a compound primitive only if legal composition cannot give its required semantics.
 
@@ -255,9 +255,9 @@ Rules:
 
 Every higher-model model must preserve the semantics of the model below:
 
-- **AEM.** Every committed execution corresponds to a finite legal M5 path.
-- **DEM.** Every change to the authoritative logical state is accounted for by the existing AEM semantics, or by explicitly identified DEM metadata that does not alter those semantics.
-- **SEM.** Every logical executor operation is expressed through the DEM and AEM contracts.
+- **EM.** Every committed execution corresponds to a finite legal M5 path.
+- **DEM.** Every change to the authoritative logical state is accounted for by the existing EM semantics, or by explicitly identified DEM metadata that does not alter those semantics.
+- **SEM.** Every logical executor operation is expressed through the DEM and EM contracts.
 
 Prove preservation from the actual transition relations. Do not establish compatibility by assuming that the resulting state satisfies the desired invariant.
 
@@ -271,7 +271,7 @@ Do not conflate safety with liveness:
 - **Recoverability** establishes that committed state survives failures and that execution can resume from an appropriate committed state.
 - **Liveness** requires additional progress assumptions. It must not be silently inferred from safety or recoverability.
 
-A Worker may fail, stop responding or never terminate. None of this may invalidate already committed AEM state.
+A Worker may fail, stop responding or never terminate. None of this may invalidate already committed EM state.
 
 External effects may have occurred even when a Worker fails. The DEM must not infer their outcome from the failure of an execution.
 
@@ -313,9 +313,9 @@ For each model, complete this sequence before going on to the next:
 
 Ordering rules:
 
-- Do not start DEM formalization while AEM semantics remain unresolved.
+- Do not start DEM formalization while EM semantics remain unresolved.
 - Do not introduce SEM protocols while resolving DEM correctness.
-- Do not change AEM and DEM together to solve each other's problems. The AEM must first stand as a complete mathematical model on its own, and the DEM must then use the finished AEM.
+- Do not change EM and DEM together to solve each other's problems. The EM must first stand as a complete mathematical model on its own, and the DEM must then use the finished EM.
 
 When an architectural change becomes necessary, document the reason and its exact semantic consequences before changing the model.
 
@@ -324,9 +324,9 @@ Current order of work:
 | Step | Work | Scope |
 |---|---|---|
 | 1 | Fix the design principles | All models |
-| 2 | Rewrite the AEM specification | Executor, lifecycle, composition, history |
-| 3 | Complete the AEM in Lean | Definitions, theorems, concrete witness |
-| 4 | Review and settle the AEM | Semantics, minimality, axiom audit |
+| 2 | Rewrite the EM specification | Executor, lifecycle, composition, history |
+| 3 | Complete the EM in Lean | Definitions, theorems, concrete witness |
+| 4 | Review and settle the EM | Semantics, minimality, axiom audit |
 | 5 | Rewrite the DEM specification | Execution rights, context, commit, recovery |
 | 6 | Complete the DEM in Lean | Contracts, safety, recovery, concrete witness |
 | 7 | Verify the whole | Refinement, build, axiom audit |
@@ -353,7 +353,7 @@ Completion does not require anticipating every future application or implementat
 Each model answers one question:
 
 - **Foundation:** how computation is structured.
-- **AEM:** how the machine executes: the unit execution of an executor, applied atomically, and when executions occur; history and restore support it.
+- **EM:** how a Worker realizes the computation of a logical executor: unit executions applied atomically, history and restore, execution opportunities, and robustness against the Worker's behaviour and failure.
 - **DEM:** how those executions are realized safely when computation is asynchronous and distributed, and how committed state survives failure.
 - **SEM:** how each executor runs a program that a developer defines; the end point of the modelling: type-indexed specialized executor machines over the common executor machine, dispatched by each executor's type.
 

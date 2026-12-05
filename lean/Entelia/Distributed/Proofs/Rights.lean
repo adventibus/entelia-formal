@@ -6,7 +6,7 @@ import Entelia.Distributed.Statements
 
 namespace Entelia.Distributed
 
-open Entelia.Foundation Entelia.Atomic
+open Entelia.Foundation Entelia.Execution
 
 set_option linter.unusedSectionVars false
 

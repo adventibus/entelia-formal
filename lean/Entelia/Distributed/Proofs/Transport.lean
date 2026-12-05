@@ -16,7 +16,7 @@ import Entelia.Distributed.Proofs.Exact
 
 namespace Entelia.Distributed
 
-open Entelia.Foundation Entelia.Atomic
+open Entelia.Foundation Entelia.Execution
 
 set_option linter.unusedSectionVars false
 
@@ -41,7 +41,7 @@ theorem newOwner_eq {s s' : Sign} {a b : U} (hab : a ≠ b) (h : newOwner s a b 
   cases s <;> cases s' <;> first | rfl | exact absurd h.symm hab
 
 /-- The transport invariant, relative to the state `k` and view `Λ` at the start. -/
-structure TInv (k : AState U E C) (a : U) (Λ Λi : LView E C) (M : RawState4 U E C)
+structure TInv (k : EState U E C) (a : U) (Λ Λi : LView E C) (M : RawState4 U E C)
     (ρ τ : E → E) (N : E → Prop) : Prop where
   fix : ∀ e, ¬ N e → ρ e = e
   peer : ∀ r, Λi.owned r → N r.chan → ownerOf M (rn ρ r).dual ≠ some a
@@ -51,7 +51,7 @@ structure TInv (k : AState U E C) (a : U) (Λ Λi : LView E C) (M : RawState4 U 
 
 section
 
-variable {k : AState U E C} {a : U} {Λ : LView E C}
+variable {k : EState U E C} {a : U} {Λ : LView E C}
 
 theorem TInv.alloc {Λi : LView E C} {g : SharedState U E C} {m m' : FinMap U C}
     {ρ τ : E → E} {N : E → Prop} {f f' : E} {s : Sign} {c : U}
@@ -102,7 +102,7 @@ theorem TInv.alloc {Λi : LView E C} {g : SharedState U E C} {m m' : FinMap U C}
 end
 
 /-- A local execution realizable step by step, with its updated view. -/
-theorem build [Infinite U] [Infinite E] {k : AState U E C} {a : U} {Λ : LView E C}
+theorem build [Infinite U] [Infinite E] {k : EState U E C} {a : U} {Λ : LView E C}
     {Jf : List (Record U E C)} {obs : Nat} {cre : Cre U} {gi i : Nat} (hi : Jf.length ≤ i) :
     ∀ (lw : List (LStep E C)) (Λi : LView E C) (M : RawState4 U E C) (ρ τ : E → E)
       (α : Ref E → C) (ι : Ids U E) (_n : Nat) (N : E → Prop) [DecidablePred N]

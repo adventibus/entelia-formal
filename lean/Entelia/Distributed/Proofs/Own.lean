@@ -11,7 +11,7 @@ import Entelia.Distributed.Proofs.External
 
 namespace Entelia.Distributed
 
-open Entelia.Foundation Entelia.Atomic
+open Entelia.Foundation Entelia.Execution
 
 set_option linter.unusedSectionVars false
 
@@ -331,7 +331,7 @@ theorem d_V2 : D_V2 ℓ M0 := by
   obtain ⟨hup1, hup2, hup3⟩ := hupd
   have hdom : a0 ∈ k.M.2.dom := FinMap.mem_dom.2 (by rw [hpriv]; rfl)
   have hdom' : a0 ∈ k'.M.2.dom := FinMap.mem_dom.2 (by rw [hf.priv]; rfl)
-  have hT := a_T1 (ℓ := ℓ) (M0 := M0) k k' a0 t ⟨crec, ⟨‹_›, hw, hM⟩, hcrec, hJ, ‹_›⟩
+  have hT := e_T1 (ℓ := ℓ) (M0 := M0) k k' a0 t ⟨crec, ⟨‹_›, hw, hM⟩, hcrec, hJ, ‹_›⟩
   refine ⟨a0, (hT.1 a0 hdom hdom').trans ha, by rw [hup1]; exact hf.priv, fun p hp => ?_⟩
   obtain ⟨r0, hr0, rfl⟩ := (hup2 p).1 hp
   refine ⟨hf.own r0 hr0, ?_, fun hpd => ?_⟩
