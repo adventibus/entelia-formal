@@ -12,8 +12,9 @@ namespace Entelia.Engine
 
 open Entelia.Foundation Entelia.Kernel
 
-/-- E2: `Λ = (d, O^Λ, h^Λ, κ)`. `inc p` is the incoming payload `h(p̄)` of `p`; values off
-    `owned` are not used. -/
+/-- E2: `Λ = (d, O^Λ, h^Λ, κ)`. `inc p` is the incoming payload `h(p̄)` of `p`; `κ` the
+    allocation identity of the known channels. Values off `owned` are `0` and `none` at
+    observation and after an update, and no definition reads them. -/
 structure LView (E C : Type) where
   priv : C
   owned : Ref E → Prop
@@ -79,11 +80,13 @@ def LExec (ℓ : C → C → Prop) (Λ : LView E C) (w : List (LStep E C)) (r : 
     Prop :=
   w ≠ [] ∧ LExecPath ℓ Λ w r
 
-/-- E2: `Observe(k, a)`. -/
+/-- E2: `Observe(k, a)`. Only the executor's own endpoints, their incoming payloads and
+    their channels' identities are observed. -/
 def observe (M0 : RawState4 U E C) (k : KState U E C) (a : U) : LView E C where
   priv := (k.M.2.lookup a).getD 0
   owned r := ownerOf k.M r = some a
-  inc r := (payloadOf k.M r.dual).getD 0
-  κ := (ids M0 k.J).chan
+  inc r := if ownerOf k.M r = some a then (payloadOf k.M r.dual).getD 0 else 0
+  κ e := if ownerOf k.M ⟨e, .pos⟩ = some a ∨ ownerOf k.M ⟨e, .neg⟩ = some a
+    then (ids M0 k.J).chan e else none
 
 end Entelia.Engine

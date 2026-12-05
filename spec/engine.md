@@ -15,7 +15,7 @@ In the Kernel an execution is computed from, and applied to, one state. In a run
 **Added.**
 
 - Execution rights: who may propose an executor's executions.
-- Activations, each with a local view observed once.
+- Activations, each with a local view observed once, and the journal position of that observation.
 - Local executions on the local view, and their realization on the actual Kernel state.
 - The commit rule.
 - Durability: the Engine state is the Store's content.
@@ -31,19 +31,21 @@ $$e=(k,\ \mathrm{Right},\ \mathrm{Issued}).$$
 | Component | Meaning |
 |---|---|
 | $k$ | the authoritative Kernel state |
-| $\mathrm{Right}:\mathit{Cre}\rightharpoonup\mathcal W\times X\times\mathbb N\times\mathit{View}$ | at most one right per executor |
+| $\mathrm{Right}:\mathit{Cre}\rightharpoonup\mathcal W\times X\times\mathbb N\times\mathit{View}\times\mathbb N$ | at most one right per executor |
 | $\mathrm{Issued}\subseteq X$ | right identities issued so far |
 
-$\mathrm{Right}(\mathrm{cre})=(w,x,n,\Lambda)$ means:
+$\mathrm{Right}(\mathrm{cre})=(w,x,n,\Lambda,j)$ means:
 
 - Worker $w$ holds the right $x$;
 - $n$ commits have been applied under it;
-- $\Lambda$ is the activation's current local view.
+- $\Lambda$ is the activation's current local view;
+- $j$ is the length of the journal when $\Lambda$ was observed. It is fixed for the whole activation, across its own commits.
 
 $\mathcal W$ (Workers) and $X$ (right identities) are sets; $X$ is infinite.
 
 - **Not endpoint ownership.** Ownership (Kernel) says what an executor may access. A right (Engine) says who may propose its executions. A holder can do nothing the executor itself could not.
 - **Not Kernel state.** Rights are never journaled or replayed, and no Kernel premise reads them.
+- **Why $j$.** The arrivals at a known endpoint since observation are determined by the journal (E4), but only from the observation onwards. The journal does not record acquires, and $n$ only locates the activation's own commits. Arrivals between an acquire and the first commit lie between the executor's previous record and its next one, with nothing marking the boundary. So $j$ cannot be derived, and it is the only state added for arrivals.
 
 ## E2. Local view
 
@@ -55,12 +57,12 @@ $$\Lambda=(d,\ O^\Lambda,\ h^\Lambda,\ \kappa)$$
 |---|---|---|
 | $d$ | $\Gamma(a)$ | private data |
 | $O^\Lambda$ | $O_a$ | the endpoints known to the activation, by channel name |
-| $h^\Lambda(p)$, $p\in O^\Lambda$ | $h(\bar p)$ | the incoming payload of $p$ |
-| $\kappa$ | $\operatorname{CId}_J$ | the allocation identity of the known channels (review 7.3) |
+| $h^\Lambda(p)$ | $h(\bar p)$ for $p\in O_a$, $0$ otherwise | the incoming payload of a known endpoint |
+| $\kappa(e)$ | $\operatorname{CId}_J(e)$ for a channel $e$ of $O_a$, $\bot$ otherwise | the allocation identity of the known channels |
 
-**Observe.** $\operatorname{Observe}(k,a)$ is the view built from $k$ by the second column.
+**Observe.** $\operatorname{Observe}(k,a)$ is the view built from $k$ by the second column, with $j=\lvert J\rvert$. Only the executor's own endpoints, their incoming payloads and their channels' identities are observed.
 
-**Only own changes.** During the activation, $\Lambda$ changes only by the activation's own commits (E5). Data and endpoints that other executors add stay outside $\Lambda$ until a later activation:
+**Only own changes.** During the activation, $\Lambda$ changes only by the activation's own commits (E5), and the update after a commit exposes no external arrival, no hidden endpoint and no other channel's identity. Data and endpoints that other executors add stay outside $\Lambda$ until a later activation:
 
 $$O_a(k)=O^\Lambda\sqcup O^{\mathrm{hidden}}_a.$$
 
@@ -94,113 +96,116 @@ $\operatorname{LExec}(\Lambda,\hat w,\Lambda')$: every step is legal in turn, an
 
 ## E4. Local-view relation
 
-$\operatorname{Rel}(\Lambda,k,\mathrm{cre})$, for $\Lambda\ne\bot$, holds when, with $a=\operatorname{Live}(k,\mathrm{cre})$:
+**Arrivals.** For a journal $J$, a position $j$, an identity $\mathrm{cre}$, identities $\kappa$ and an endpoint $p$:
+
+$$\operatorname{Arr}_J(j,\mathrm{cre},\kappa,p)=\sum_{\substack{i>\max(j,\ i_\kappa(p))\\ \mathrm{cre}_{j_i}\ne\mathrm{cre}}}\ \ \sum_{\mathsf{write}(\bar p,d,v)\in\varepsilon_{j_i}} v,$$
+
+where $i_\kappa(p)$ is the record index of $\kappa(p.\mathrm{chan})=\mathrm{at}(g,i,n)$, and $0$ for a genesis channel. It is the total that other executors wrote to $h(\bar p)$ in records after the observation and after the allocation of $p$'s channel. It is derived from the journal, and nothing accumulates it.
+
+- **Own writes excluded.** Records of $\mathrm{cre}$ are the activation's own: rights are exclusive, so after $j$ every record of $\mathrm{cre}$ is a commit of this activation.
+- **Allocation lifetime.** While $p\in O^\Lambda$, $p$ is $a$'s, so no other executor can close its channel (K-E1), and in every later record the name denotes that channel. Before the allocation the name may have denoted another channel, which is why counting starts after $i_\kappa(p)$.
+- **Scope.** Only endpoints of $O^\Lambda$ are concerned. An endpoint that leaves the view is no longer tracked.
+- **No cancellativity.** Nothing is subtracted, so $C$ needs no cancellation.
+
+$\operatorname{Rel}(\Lambda,j,k,\mathrm{cre})$, for $\Lambda\ne\bot$, holds when, with $a=\operatorname{Live}(k,\mathrm{cre})$:
 
 1. $a$ exists and $\Gamma_k(a)=d$;
 2. every $p\in O^\Lambda$ satisfies $o_k(p)=a$ and $\operatorname{CId}_J(p.\mathrm{chan})=\kappa(p.\mathrm{chan})$;
-3. for every $p\in O^\Lambda$, $h_k(\bar p)=h^\Lambda(p)+x_p$ for some $x_p$;
+3. for every $p\in O^\Lambda$, $h_k(\bar p)=h^\Lambda(p)+\operatorname{Arr}_J(j,\mathrm{cre},\kappa,p)$;
 4. if $p,\bar p\in O^\Lambda$, then $h_k(\bar p)=h^\Lambda(p)$.
 
-At Acquire, $\operatorname{Rel}(\operatorname{Observe}(k,a),k,\mathrm{cre})$ holds with every $x_p=0$.
+At Acquire, $\operatorname{Rel}(\operatorname{Observe}(k,a),\lvert J\rvert,k,\mathrm{cre})$ holds: no record follows $\lvert J\rvert$, so every $\operatorname{Arr}$ is $0$.
 
 **Why clause 4 holds.** When $a$ owns both ends of a channel, only $a$ can write to it, read from it, move either end or close it. This needs no mechanism.
 
-**E-V1 (external commits).** If $\operatorname{Rel}(\Lambda,k,\mathrm{cre})$ and $k\xrightarrow{c,\varepsilon}_K k'$ with $c\ne\operatorname{Live}(k,\mathrm{cre})$, then $\operatorname{Rel}(\Lambda,k',\mathrm{cre})$. This follows from K-E1 and K-T1.
+**E-V1 (external commits).** If $\operatorname{Rel}(\Lambda,j,k,\mathrm{cre})$, $j\le\lvert J\rvert$ and $k\xrightarrow{c,\varepsilon}_K k'$ with $c\ne\operatorname{Live}(k,\mathrm{cre})$, then $\operatorname{Rel}(\Lambda,j,k',\mathrm{cre})$, with the same view. What $c$ wrote to $h(\bar p)$ is exactly the new term of $\operatorname{Arr}$. This follows from K-E1, K-T1 and the steps of $\varepsilon$.
 
-**Absence carries no guarantee.** A Worker may compute from anything in $\Lambda$, including the absence of a message. Data may have arrived unobserved since. The realized commit leaves every local residual inside the actual one (E5).
+**Absence carries no guarantee.** A Worker may compute from anything in $\Lambda$, including the absence of a message. Data may have arrived unobserved since. The realized commit keeps them exactly (E5).
 
 ## E5. Realization
 
 A local execution names neither residuals of unobserved data, nor the child or the peer, nor actual fresh names. The commit realizes it as a Kernel execution.
 
-**Renaming.** $\theta:E\simeq E$ is a permutation of channel names that fixes every channel of $O^\Lambda$. It maps the local names of new channels to actual ones. $\theta p$ renames the channel of $p$.
+**The realization walk.** The local execution is walked step by step with two maps. They are a witness of the realization, not Engine state:
 
-**Correspondence.** A local step $\hat t$ corresponds to a concrete step $t$ of actor $a$ under $\theta$:
+- $\rho:E\to E$, from local channel names to actual ones. It starts as the identity, so every observed channel keeps its name. Each local allocation sets $\rho(e):=e'$, the actual fresh name of that allocation. A local name that is reused therefore denotes the new allocation. The correspondence of an allocation whose last known endpoint has left the view is simply no longer used.
+- $\alpha$, the recorded arrivals of each endpoint. It starts as $\alpha(p)=\operatorname{Arr}_J(j,\mathrm{cre},\kappa,p)$. On a local allocation of $e$ it becomes $0$ for $e^\pm$: a channel allocated in the execution being realized has no external arrivals.
 
-| $\hat t$ | $t$ |
-|---|---|
-| $\mathsf{comp}(d')$ | $\mathsf{comp}(a,d')$ |
-| $\mathsf{write}(p,d_0,v)$ | $\mathsf{write}(\theta p,d_0,v)$ |
-| $\mathsf{read}(p,u,v)$ | $\mathsf{read}(\overline{\theta p},\,u+x,\,v)$ for some $x$ |
-| $\mathsf{spawn}(v,e,\sigma)$ | $\mathsf{spawn}(a,c,v,\theta e,\sigma)$ for some $c$ |
-| $\mathsf{dup}(q,f,\sigma)$ | $\mathsf{dup}(a,c,\theta q,\theta f,\sigma)$ for some $c$ |
-| $\mathsf{xfer}(p,q)$ | $\mathsf{xfer}(\theta p,\theta q,c)$ for some $c$ |
-| $\mathsf{close}(e)$ | $\mathsf{redc}(\theta e)$ |
-| $\mathsf{term}$ | $\mathsf{rede}(a)$ |
+A local step $\hat t$ corresponds to a concrete step $t$ of actor $a$, with $\rho p=(\rho(p.\mathrm{chan}),p.\mathrm{sign})$:
 
-- **Read residual.** A read consumes exactly the value $v$ the Worker consumed locally. Its residual is the local residual $u$ plus some $x$ with actual payload $(u+x)+v$. If $C$ is cancellative, $x$ is unique and equals what arrived unobserved. In a non-cancellative $C$ it is not determined by $M$: with $\max$, a payload $1$ is the same $M$ whether or not a second $1$ arrived. It is determined by the journal, which records every write since the view was taken (defect 3 below).
-- **Free choices.** The child $c$ of a Spawn, and the peer $c$ of a Duplicate or Transfer, are fixed by the legality of $t$: a fresh label, or the current owner of $\overline{\theta q}$.
+| $\hat t$ | $t$ | maps after |
+|---|---|---|
+| $\mathsf{comp}(d')$ | $\mathsf{comp}(a,d')$ | — |
+| $\mathsf{write}(p,d_0,v)$ | $\mathsf{write}(\rho p,d_0,v)$ | — |
+| $\mathsf{read}(p,u,v)$ | $\mathsf{read}(\overline{\rho p},\,u+\alpha(p),\,v)$ | — |
+| $\mathsf{spawn}(v,e,\sigma)$ | $\mathsf{spawn}(a,c,v,e',\sigma)$ | $\rho(e):=e'$; $\alpha(e^\pm):=0$ |
+| $\mathsf{dup}(q,f,\sigma)$ | $\mathsf{dup}(a,c,\rho q,f',\sigma)$ | $\rho(f):=f'$; $\alpha(f^\pm):=0$ |
+| $\mathsf{xfer}(p,q)$ | $\mathsf{xfer}(\rho p,\rho q,c)$ | — |
+| $\mathsf{close}(e)$ | $\mathsf{redc}(\rho(e))$ | — |
+| $\mathsf{term}$ | $\mathsf{rede}(a)$ | — |
 
-**Realize.** $\operatorname{Realize}(k,a,\Lambda,\hat w,\theta,w)$ holds when:
+- **Read residual.** A read consumes exactly the value $v$ the Worker consumed locally. Its residual is the local residual $u$ plus the recorded arrivals $\alpha(p)$, not an arbitrary decomposition. Locally $u+v\to u$; actually $(u+v)+\operatorname{Arr}\to u+\operatorname{Arr}$.
+- **Free choices.** The child $c$ of a Spawn, the actual fresh names $e'$ and $f'$, and the peer $c$ of a Duplicate or Transfer are fixed by the legality of $t$: fresh labels, or the current owner of $\overline{\rho q}$.
+- **Private data are not interpreted.** Nothing in $d$ is substituted or read.
 
-1. $\theta$ fixes every channel of $O^\Lambda$;
-2. $\hat w$ and $w$ correspond step by step under $\theta$;
-3. $\operatorname{Exec}(M_k,a,w,M')$ for some $M'$.
+**Realize.** $\operatorname{Realize}(k,a,\mathrm{cre},j,\Lambda,\hat w,w,\rho)$ holds when the walk from the identity and the recorded arrivals corresponds $\hat w$ to $w$ step by step and ends with $\rho$, and $\operatorname{Exec}(M_k,a,w,M')$ for some $M'$.
 
-**Recipients.** A realized Send or Transfer goes to whoever owns the other end at commit, which may differ from the owner when the view was taken. The Engine guarantees legality and the read residual above, not the same recipient.
+**The view after the commit.** $\operatorname{Upd}^{\rho}_{k'}(\Lambda',\Lambda'')$ holds when $\Lambda''$ keeps $d'$, has the endpoints $\rho(O^{\Lambda'})$, the local payloads $h''(\rho p)=h'(p)$, and $\kappa''=\operatorname{CId}_{J'}$ on its own channels. It has $0$ and $\bot$ elsewhere. No external arrival, hidden endpoint or other identity enters it.
 
-**Transport, by operation.** The actual state differs from $\Lambda$ only by unobserved arrivals, hidden endpoints, and peers on channels whose other end is not in $O^\Lambda$.
+**Recipients.** A realized Send or Transfer goes to whoever owns the other end at commit, which may differ from the owner when the view was taken. The Engine guarantees legality and the exact read residual, not the same recipient.
+
+**Transport, by operation.** The actual state differs from $\Lambda$ only by recorded arrivals, hidden endpoints, and peers on channels whose other end is not in $O^\Lambda$.
 
 | Local step | Transports to the actual state? | Reason |
 |---|---|---|
 | $\mathsf{comp}$, $\mathsf{write}$, $\mathsf{spawn}$ (data) | yes | clause 1: the same private data, so the same $\ell$ and decompositions |
-| $\mathsf{read}$ | yes | clause 3: actual payload $(u+v)+x_p=(u+x_p)+v$ |
-| $\mathsf{spawn}$, $\mathsf{dup}$ (names) | yes, if $U$ and $E$ are infinite | fresh actual names exist; $\theta$ maps to them |
-| $\mathsf{xfer}(p,\cdot)$, the moved endpoint | yes | clause 2; unobserved data on $\bar p$ stay in place for the new owner |
+| $\mathsf{read}$ | yes | clause 3: actual payload $(u+v)+\alpha(p)=(u+\alpha(p))+v$ |
+| $\mathsf{spawn}$, $\mathsf{dup}$ (names) | yes, if $U$ and $E$ are infinite | fresh actual names exist, and $\rho$ maps the local name to them |
+| $\mathsf{xfer}(p,\cdot)$, the moved endpoint | yes | clause 2; recorded arrivals on $\bar p$ stay in place for the new owner |
 | $\mathsf{close}$ | yes | clause 4: payloads are exactly the local zeros |
-| $\mathsf{dup}(q,\cdot)$, $\mathsf{xfer}(\cdot,q)$ | only if $o_k(\bar q)\ne a$ | $\bar q$ may meanwhile have come to $a$ as a hidden endpoint |
+| $\mathsf{dup}(q,\cdot)$, $\mathsf{xfer}(\cdot,q)$ | yes, unless $\bar q$ is hidden | see the side conditions |
 | $\mathsf{term}$ | only if $O^{\mathrm{hidden}}_a=\varnothing$ | hidden endpoints make $O_a\ne\varnothing$ |
 
-**E-T (transport).** Let $U$ and $E$ be infinite, and $\ell$ arbitrary. Suppose:
+**Side conditions.** They are checked along $\hat w$. $N$ holds the local names allocated so far in $\hat w$, and starts empty:
 
-- $\operatorname{Valid}_K(k)$ and $\operatorname{Rel}(\Lambda,k,\mathrm{cre})$, with $a=\operatorname{Live}(k,\mathrm{cre})$;
-- $\operatorname{LExec}(\Lambda,\hat w,\Lambda')$;
-- the side conditions hold:
-  - every $\mathsf{dup}(q,\cdot)$ or $\mathsf{xfer}(\cdot,q)$ of $\hat w$ with $q\in O^\Lambda$ has $o_k(\bar q)\ne a$;
-  - if $\hat w$ contains $\mathsf{term}$, then $O_a(k)=O^\Lambda$.
+- a $\mathsf{dup}(q,\cdot)$ or $\mathsf{xfer}(\cdot,q)$ needs $q.\mathrm{chan}\in N$, or $\bar q\in O^\Lambda$, or $o_k(\bar q)\ne a$. The only obstacle is $\bar q\in O_a(k)\setminus O^\Lambda$: the peer of an observed connection is actually $a$'s, but hidden.
+  - A step on a channel allocated in $\hat w$ concerns a new allocation, whose peer is the child or an earlier peer, never $a$. An earlier allocation under the same local name does not matter.
+  - If $\bar q\in O^\Lambda$, the local premise $\bar q\notin O^\Lambda$ at that step means an earlier local step moved it to another executor, and the realization moves it too.
+- a $\mathsf{term}$ needs $O_a(k)=O^\Lambda$: no hidden endpoint.
+- $\mathsf{spawn}(\cdot,e,\cdot)$ and $\mathsf{dup}(\cdot,f,\cdot)$ add $e$ and $f$ to $N$.
 
-Then $\operatorname{Realize}(k,a,\Lambda,\hat w,\theta,w)$ for some $\theta$ and $w$.
+$\operatorname{SideOK}(k,a,\Lambda,\hat w)$ holds when every condition holds.
 
-**Defect: E-T as stated is false.** One permutation $\theta$ serves the whole local execution. A channel can leave the view without leaving the actual state: after $\mathsf{xfer}(p,q)$ with $\bar p\notin O^\Lambda$, the local name $p.\mathrm{chan}$ is unknown locally, so a later $\mathsf{spawn}(v,p.\mathrm{chan},\sigma)$ or $\mathsf{dup}(q',p.\mathrm{chan},\sigma)$ is locally legal. The actual channel $\theta(p.\mathrm{chan})$ is still live, so the concrete step is not fresh. This holds whether $p.\mathrm{chan}$ was in $O^\Lambda$, so fixed by $\theta$, or allocated earlier in $\hat w$. The side conditions do not exclude it, and the $\mathsf{spawn}$ and $\mathsf{dup}$ (names) row of the table is wrong for it. The fix belongs to the Engine and is to be decided after the Kernel proofs. The Kernel is not changed for it.
+**E-T (transport).** Let $U$ and $E$ be infinite, and $\ell$ arbitrary. If $\operatorname{Valid}_K(k)$, $j\le\lvert J\rvert$, $\operatorname{Rel}(\Lambda,j,k,\mathrm{cre})$ with $a=\operatorname{Live}(k,\mathrm{cre})$, $\operatorname{LExec}(\Lambda,\hat w,\Lambda')$ and $\operatorname{SideOK}(k,a,\Lambda,\hat w)$, then $\operatorname{Realize}(k,a,\mathrm{cre},j,\Lambda,\hat w,w,\rho)$ for some $w$ and $\rho$.
 
-**Defects to fix in the Engine phase, after the Kernel proofs.** Each is a gap between a stated guarantee and the definitions or statements. None needs a Kernel change, and each new definition is reported first (`CLAUDE.md` rule 2).
+**E-T exactness.** If $\operatorname{Realize}(k,a,\mathrm{cre},j,\Lambda,\hat w,w,\rho)$ also holds, under the same hypotheses without $\operatorname{SideOK}$, then $\operatorname{SideOK}$ holds. A realization fails only because of a hidden endpoint, an existing semantic condition, and never because of how names correspond. The Kernel gets no reservation, lock or mode to remove these cases: that would restrict the Kernel to solve an Engine problem.
 
-1. **Allocation correspondence.** The single permutation above. The correspondence should follow each allocation of the local execution, not each name.
-2. **Side conditions too strong.** `SideOK` checks the peer of $q$ at the start of the commit. Only a *hidden* endpoint is an obstacle, meaning $o_k(\bar q)=a$ with $\bar q\notin O^\Lambda$. With $\bar q\in O^\Lambda$, the local premise $\bar q\notin O^\Lambda$ at the step means an earlier local step moved it, and the concrete execution moves it too. Example: $\mathsf{xfer}(e^-,q);\mathsf{dup}(e^+,f)$ with $e^\pm\in O^\Lambda$ is realizable but not covered.
-3. **Arrivals.** `Rel` and `Realize` keep every local residual inside the actual one, but they do not tie the extra part to what other executors actually wrote. The journal records those writes, so the arrivals since the view was taken are determined by $k$ without new state. The intended result is: locally $(d,i)\to(d',r,z)$; actually $(d,i+y)\to(d',r+y,z)$, with $y$ the recorded arrivals.
-4. **Run-level right safety.** E-2 and E-3 are per transition. The guarantees are about runs: a right that has ended is never used again, and a commit of a right at number $n$ applies at most once along a run. They follow from the current definitions: $\mathrm{Issued}$ only grows, numbers increase, and an issued identity is not reissued. They should be stated and proved as such. E-5 is then a corollary.
-5. **View scope.** `observe` takes `inc` and `κ` from the whole state. No local step, nor `Rel` or `Realize`, uses them outside $O^\Lambda$. The definition should say that only owned endpoints are observed, so the view is local by construction.
-
-The side conditions are exactly the last two rows of the table. A peer that is a new channel of $\hat w$ is the child or an earlier peer, never $a$, so it needs no condition. The Kernel gets no reservation, lock or mode to remove these two cases: that would restrict the Kernel to solve an Engine problem.
-
-**E-V2 (own commits).** If $\operatorname{Rel}(\Lambda,k,\mathrm{cre})$, $\operatorname{LExec}(\Lambda,\hat w,\Lambda')$ with $\Lambda'\ne\bot$, $\operatorname{Realize}(k,a,\Lambda,\hat w,\theta,w)$ and $k\xrightarrow{a,w}_K k'$, then $\operatorname{Rel}(\operatorname{Upd}_{k'}^{\theta}(\Lambda'),k',\mathrm{cre})$.
-
-Here $\operatorname{Upd}_{k'}^{\theta}(\Lambda')$ renames the channels of $\Lambda'$ by $\theta$ and takes $\kappa$ from $\operatorname{CId}$ of $k'$.
+**E-V2 (own commits).** If $\operatorname{Rel}(\Lambda,j,k,\mathrm{cre})$, $j\le\lvert J\rvert$, $\operatorname{LExec}(\Lambda,\hat w,\Lambda')$ with $\Lambda'\ne\bot$, $\operatorname{Realize}(k,a,\mathrm{cre},j,\Lambda,\hat w,w,\rho)$, $k\xrightarrow{a,w}_K k'$ and $\operatorname{Upd}^{\rho}_{k'}(\Lambda',\Lambda'')$, then $\operatorname{Rel}(\Lambda'',j,k',\mathrm{cre})$, with the same $j$. The new record is the activation's own, so the recorded arrivals carry over unchanged. A channel allocated by the commit has $\kappa''$ at that record, so its arrivals start after it.
 
 ## E6. Engine transitions
 
 | Transition | Premise | Effect |
 |---|---|---|
-| $\mathsf{acquire}(\mathrm{cre},w,x)$ | $\mathrm{Right}(\mathrm{cre})=\bot$; $\operatorname{Live}(k,\mathrm{cre})=a$; $x\notin\mathrm{Issued}$ | $\mathrm{Right}(\mathrm{cre}):=(w,x,0,\operatorname{Observe}(k,a))$; $x$ is added to $\mathrm{Issued}$ |
-| $\mathsf{release}(\mathrm{cre},w,x)$ | $\mathrm{Right}(\mathrm{cre})=(w,x,\cdot,\cdot)$ | $\mathrm{Right}(\mathrm{cre}):=\bot$ |
+| $\mathsf{acquire}(\mathrm{cre},w,x)$ | $\mathrm{Right}(\mathrm{cre})=\bot$; $\operatorname{Live}(k,\mathrm{cre})=a$; $x\notin\mathrm{Issued}$ | $\mathrm{Right}(\mathrm{cre}):=(w,x,0,\operatorname{Observe}(k,a),\lvert J\rvert)$; $x$ is added to $\mathrm{Issued}$ |
+| $\mathsf{release}(\mathrm{cre},w,x)$ | $\mathrm{Right}(\mathrm{cre})=(w,x,\cdot,\cdot,\cdot)$ | $\mathrm{Right}(\mathrm{cre}):=\bot$ |
 | $\mathsf{revoke}(\mathrm{cre})$ | — | $\mathrm{Right}(\mathrm{cre}):=\bot$ |
 | $\mathsf{commit}(\mathrm{cre},w,x,n,\hat w,\mathit{rel})$ | see below | $k\xrightarrow{a,w}_K k'$; the right advances or ends |
 | $\mathsf{restore}(i)$ | $i\le\lvert J\rvert$ | $k\xrightarrow{\mathsf{restore}(i)}_K k'$; every right ends |
 
 **Commit.** The premises are:
 
-1. $\mathrm{Right}(\mathrm{cre})=(w,x,n,\Lambda)$: the holder, the right and the commit number all match;
+1. $\mathrm{Right}(\mathrm{cre})=(w,x,n,\Lambda,j)$: the holder, the right and the commit number all match;
 2. $a=\operatorname{Live}(k,\mathrm{cre})$;
 3. $\operatorname{LExec}(\Lambda,\hat w,\Lambda')$, which is local legality (review 7.1);
-4. $\operatorname{Realize}(k,a,\Lambda,\hat w,\theta,w)$. The Store chooses $\theta$ and $w$, and the record keeps $w$.
+4. $\operatorname{Realize}(k,a,\mathrm{cre},j,\Lambda,\hat w,w,\rho)$. The Store chooses $w$ and $\rho$, and the record keeps $w$.
 
 Then $k':=$ the Kernel commit of $w$ by $a$, and
 
-$$\mathrm{Right}(\mathrm{cre}):=\begin{cases}\bot&\text{if }\mathit{rel}\text{ or }\Lambda'=\bot,\\(w,x,n+1,\operatorname{Upd}_{k'}^{\theta}(\Lambda'))&\text{otherwise.}\end{cases}$$
+$$\mathrm{Right}(\mathrm{cre}):=\begin{cases}\bot&\text{if }\mathit{rel}\text{ or }\Lambda'=\bot,\\(w,x,n+1,\Lambda'',j)\ \text{with}\ \operatorname{Upd}^{\rho}_{k'}(\Lambda',\Lambda'')&\text{otherwise.}\end{cases}$$
 
 Otherwise nothing changes.
 
-An **activation** is $\mathsf{acquire};\mathsf{commit}_1;\cdots;\mathsf{commit}_n$, ended by a release, a releasing or terminating commit, a revoke or a restore, with $n\ge0$. Workers of different executors compute concurrently. Concurrency lies between commits, never inside one.
+An **activation** is $\mathsf{acquire};\mathsf{commit}_1;\cdots;\mathsf{commit}_n$, ended by a release, a releasing or terminating commit, a revoke or a restore, with $n\ge0$. Its observation position $j$ does not change. A restore ends it, so no observation position outlives a restore. Workers of different executors compute concurrently. Concurrency lies between commits, never inside one.
 
 $$e_0=(k_0,\ \bot,\ \varnothing),\qquad \operatorname{Reach}_E(e)\iff e_0\to_E^{*}e.$$
 
@@ -216,16 +221,21 @@ A concrete Store must make each transition atomic and durable. How it does so is
 
 ## E8. Guarantees
 
+The required results answer three questions: is execution exclusive, is local computation stable, is its realization sound.
+
 | ID | Statement |
 |---|---|
 | E-1 Soundness | Every transition leaves $k$ unchanged, or is a Kernel commit or a Kernel restore of it. Hence every reachable Engine state has a $\operatorname{Reach}$-able Kernel state, and K-S and K-D hold for it (K-P). |
-| E-2 Exclusive rights | At most one right per executor. After a release, a revoke, a terminating commit or a restore, no commit under that right is applied again: its identity $x$ is never issued again. |
-| E-3 At most once | Two applied commits under the same right have different commit numbers. A retried proposal after a lost reply is rejected. |
-| E-4 Simulation | In every reachable state, every right's view is related to the Kernel state: $\mathrm{Right}(\mathrm{cre})=(w,x,n,\Lambda)\Rightarrow\operatorname{Rel}(\Lambda,k,\mathrm{cre})$. Every applied commit realizes the Worker's local execution: the same Computes, the same consumed values, the same outputs and the same final data. Locally $(d,i)\to(d',r,z)$; actually $(d,i+y)\to(d',r+y,z)$ for some $y$. |
-| E-5 Restore | No commit uses a right or a view from before a restore. |
-| E-T Transport | As in E5: a locally legal execution is realizable, except in its two side conditions. |
+| E-2 Exclusive rights | In every reachable state, a held right was issued and belongs to one executor. Along any run, a right that is no longer held is never held again, and a right held at two states belongs to the same executor and holder. |
+| E-3 At most once | Along any run from a reachable state, a commit under right $x$ with number $n$ is applied at most once. A retried proposal after a lost reply is rejected. |
+| E-4 Simulation | In every reachable state, every held right $(w,x,n,\Lambda,j)$ has $j\le\lvert J\rvert$ and $\operatorname{Rel}(\Lambda,j,k,\mathrm{cre})$. |
+| E-5 Restore | A restore ends every right, and no right held before it is held after it. A corollary of the restore rule and E-2. |
+| E-V1, E-V2 | As in E4 and E5: other executors' commits leave the view unchanged and keep $\operatorname{Rel}$; the activation's own commits keep $\operatorname{Rel}$ for the updated view, with the exact recorded arrivals. |
+| E-T, E-T exactness | As in E5: a locally legal execution is realizable exactly when no hidden endpoint blocks it. |
 
-E-4 follows from the Acquire case, E-V1 and E-V2. E-4 does not say that re-running the program on the newer input $i+y$ gives the same result. It says that the execution built from $i$ is applied soundly to the extended state, so a Worker never restarts or rebuilds its result because other executors acted meanwhile.
+**Realizing the local computation.** By the correspondence, every applied commit has the Worker's Computes, written values and consumed values. Every read residual is the local residual plus the recorded arrivals, and the final data are the local ones (E-V2, clause 1). Locally $(d,i)\to(d',r,z)$; actually $(d,i+y)\to(d',r+y,z)$, where $y=\operatorname{Arr}$ is what other executors wrote. E-4 does not say that re-running the program on $i+y$ gives the same result. It says that the execution built from $i$ is applied soundly to the extended state and keeps $y$, so a Worker never restarts or rebuilds its result because other executors acted meanwhile.
+
+E-4 follows from the Acquire case, E-V1 and E-V2.
 
 ## E9. Sufficiency and minimality
 
@@ -233,23 +243,23 @@ E-4 follows from the Acquire case, E-V1 and E-V2. E-4 does not say that re-runni
 |---|---|---|
 | Right, holder, identity $x$ | exclusive rights (E-2) | Engine state |
 | Commit number $n$ | at most once (E-3) | one number per right |
+| Observation position $j$ | the exact recorded arrivals (E4) | one number per right; not derivable (E1) |
 | Local view $\Lambda$ | the local side of the simulation; local legality (E-4, review 7.1) | Engine state, with the right |
-| $\kappa$ | tying known endpoints to allocations (review 7.3) | a snapshot of the Kernel's $\operatorname{CId}$ |
+| $\kappa$ | tying known endpoints to allocations (review 7.3) | a snapshot of the Kernel's $\operatorname{CId}$ on the known channels |
+| $\operatorname{Arr}$ | what other executors wrote since observation | derived from the journal |
 | Local steps, $\operatorname{LExec}$ | what a Worker can compute from $\Lambda$ | the $\mathsf M_5$ premises seen from the executor |
-| $\theta$, correspondence, $\operatorname{Realize}$ | applying a local execution to the actual state | relations, not state |
+| $\rho$, $\alpha$, correspondence, $\operatorname{Realize}$, $\operatorname{Upd}$, $\operatorname{SideOK}$ | applying a local execution to the actual state | relations and witnesses, not state |
 | $\mathrm{Issued}$ | fresh right identities | Engine state |
 
-The Engine adds no Kernel restriction, no executor type and no program. It does not interpret data.
+The Engine adds no Kernel restriction, no executor type, no program, no arrival buffer and no event log. It does not interpret data, and it assumes no cancellativity of $C$.
 
 ## E10. Lean plan
 
 | Stage | Work |
 |---|---|
-| E-L1 | Definitions: views, local steps, `LExec`, `Observe`, `Rel`, renaming, correspondence, `Realize`, `Upd`, Engine state and transitions, `Reach_E`; statements of E-V1, E-V2, E-T, E-1–E-5 |
+| E-L1 | Definitions and statements (`lean/Entelia/Engine/`): views, local steps, `LExec`, `observe`, `Arr`, `Rel`, the realization walk, `Realize`, `UpdR`, `SideOK`, Engine state and transitions, `ReachE`; E-V1, E-V2, E-T, E-T exactness, E-1–E-5. Done. |
 | E-L2 | Per-operation transport lemmas (the table of E5), from $\mathsf M_5$ legality and the Kernel theorems |
-| E-L3 | E-V1, E-V2, E-T |
+| E-L3 | E-V1, E-V2, E-T, E-T exactness |
 | E-L4 | E-1–E-5 |
-| E-L5 | A concrete run: two executors computing concurrently; several commits under one right; an arrival kept unobserved; a revoked right and a stale proposal rejected; a retried proposal rejected; restore ending rights |
+| E-L5 | A concrete run: two executors computing concurrently; several commits under one right; an arrival kept exactly in a non-cancellative $C$; a revoked right and a stale proposal rejected; a retried proposal rejected; restore ending rights |
 | E-L6 | Axiom audit, `leanchecker`, README |
-
-E-L2 onward starts after the Kernel proofs.
