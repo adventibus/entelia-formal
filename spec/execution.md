@@ -360,10 +360,10 @@ The EM defines how a given legal execution is applied. It does not define the re
 | Execution | a finite legal sequence of one executor's operations | E2 |
 | Commit | the atomic application of an execution | E3 |
 | Context | $V_a(k)=(d_a,O_a,(h(\bar p))_{p\in O_a})$, what is observable of $a$ at $k$; $\sim$ is equality of contexts | D-O |
-| **Executable** | the executors that must be executed: live, with a context not yet processed | new (E12.3) |
+| **Executable** | the executors to be executed: live, and not declared done on their current context | new (E12.3) |
 
 There is no separate permission, obligation, completion, opportunity or activity concept.
-- **Permission** is the existing commit rule: any legal execution of a live executor may be committed.
+- **Permission** is the existing commit rule (any legal execution of a live executor), with, under decision (ii), the guard $a\in\operatorname{Executable}$ (E12.3).
 - **Opportunity** appears only as a physical word in the fairness contract.
 - **Activity** is the DEM's existing right.
 
@@ -397,38 +397,43 @@ The fairness contract (E12.5) is about offers. $\operatorname{Executable}$ reads
 
 ### E12.3 Executable
 
-**The processed context.** Let $a$'s last record in $J$ since its allocation be at position $i$. If that execution left $a$'s context unchanged, $V_a(\operatorname{Replay}(M_0,J_{\le i-1}))\sim V_a(\operatorname{Replay}(M_0,J_{\le i}))$, then $\overline V_a(k)$ is that context: $a$ executed on it, and its execution ended there. Otherwise, and when $a$ has no record since its allocation, $\overline V_a(k)$ is undefined.
+**The processed context.** Let $a$'s last record in $J$ since its allocation be at position $i$. If it is the empty execution $(a,())$, then $\overline V_a(k)=V_a(\operatorname{Replay}(M_0,J_{\le i}))$: $a$ declared that it had nothing to do on that context. Otherwise, and when $a$ has no record since its allocation, $\overline V_a(k)$ is undefined.
 
 $$\operatorname{Executable}_{\mathrm{EM}}(k)=\{a\in\operatorname{Live}(k)\mid \overline V_a(k)\ \text{undefined, or}\ V_a(k)\not\sim\overline V_a(k)\}.$$
 
-This is computed from $(M,J)$ alone: no new state. After a restore it is that of the kept prefix, with no special rule. A new executor has no record, so it is executable from its creation. Scheduling is the choice of an element of this set, and it is not modelled.
+This is computed from $(M,J)$ alone, so it adds no new state. After a restore it is that of the kept prefix, with no special rule. A new executor has no record, so it is executable from its creation. Scheduling is the choice of an element of this set, and it is not modelled.
 
-**The two tests.** The definition is chosen to pass both:
-- **T1, own change.** $a[s_0]\to a[s_1]\to a[s_2]$. The first execution changed $a$'s context, so $\overline V_a$ is undefined and $a$ stays executable on $s_1$.
-- **T2, a change and a change back.** $a$ computes on $V$, consumes a message $x$ and reaches $V'$. Before $a$ runs again, $b$ writes $x$ again, so the context is $V$ again. $a$'s last execution moved its context, so $\overline V_a$ is undefined and the new $x$ is not lost.
+**Candidates and commits are independent.**
+- A non-empty execution never removes its executor from $\operatorname{Executable}$, whatever it changed and whatever it was computed from.
+- Only the empty execution, the new outcome "nothing to do", does.
 
-The two simpler choices fail one test each:
-- **The context after the last execution** fails T1: $a$ would not be executed on $s_1$.
-- **The context the last execution was computed on** fails T2: the context equals it again, and the new $x$ would be lost.
+So defining $\operatorname{Executable}$ changes nothing about which non-empty executions can be committed, in the EM or in the DEM (D12).
+
+**The two tests.**
+- **T1, own change.** $a[s_0]\to a[s_1]\to a[s_2]$. After the first commit, $a$'s last record is non-empty, so $a$ is executable on $s_1$.
+- **T2, a change and a change back.** $a$ computes on $V$, consumes $x$ and reaches $V'$. Then $b$ writes $x$ again. $a$'s last record is non-empty, so $a$ is executable, and the new $x$ is not lost.
 
 **Others' executions, by values.** For $b\ne a$, an execution of $a$ adds no record of $b$, so $\overline V_b$ is unchanged, and $b$'s membership changes only through $V_b$. $V_b$ changes only by a write toward $b$, an endpoint transferred or duplicated to $b$, or $b$'s creation (E-E1, E-C).
 - A write that leaves $V_b$ unchanged does not make $b$ executable: in a non-cancellative $C$, $y+x=y$ with $x\ne0$ is possible.
-- $V_0\to V_1\to V_0$ by others leaves a processed $b$ at $V_0$ not executable. By D-O the program depends only on $V_b$.
+- $V_0\to V_1\to V_0$ by others leaves $b$, processed at $V_0$, not executable. By D-O the program depends only on $V_b$.
 
-**The empty execution, and when it is needed.** $(a,())$ is legal for every live $a$, applied as $M\to M$ with its record appended. It always leaves $a$'s context unchanged, so it sets $\overline V_a$ to the current context.
+**The empty execution.** $(a,())$ is legal for every live $a$, applied as $M\to M$ with its record appended. It is the $n=0$ case of a legal sequence of one actor's steps, told apart by $w=()$, not by a kind (rule 6). It means: on this context, $a$ has nothing to do until the context changes.
 
-It is needed exactly when a program has nothing to do on a context it has not processed: a new executor's first context, or the context its own last execution produced. Any execution that leaves its context unchanged sets $\overline V_a$, so a program that only sends does not need $()$ afterwards.
-
-$(a,())$ is the $n=0$ case of a legal sequence of one actor's steps, told apart by $w=()$, not by a kind (rule 6).
+An executor that does not declare it stays executable. A program that must run again without any change to its context does not declare $()$. Examples are an executor that waits on external input, or one whose work continues. A program whose context does not record what it has done can never truthfully declare $()$, and it keeps running: that is its semantics.
 
 **What an empty execution claims.** The EM accepts $()$ from any Worker. It cannot judge whether $a$'s program really had nothing to do.
 - **Safety:** structural safety holds regardless (E-SP).
 - **What is lost:** only the program's progress, until $V_a$ next changes.
 - **Whose obligation:** that a submitted execution, empty or not, is what the program would do is the Worker's conformance obligation, stated in the SEM.
 
-**External triggers are outside.** No context makes an executor that reacts to the external world executable. External input is nondeterminism of its program (SEM S6). By the commit rule such an executor may still execute at any time. Executing an executor that is not executable is permitted. Whether its program then repeats an effect on an already processed context is the program's semantics.
+**What $\operatorname{Executable}$ means: obligation, or also the only executions allowed.** This is a decision.
+- **(i) Obligation only.** The commit rule is unchanged: any live executor may execute. $\operatorname{Executable}$ is what must be executed, and $\operatorname{Executable}=\varnothing$ means that no execution is required. Executions are not forbidden.
+- **(ii) Guard (recommended).** A commit of $a$ requires $a\in\operatorname{Executable}_{\mathrm{EM}}(k)$. Then $\operatorname{Executable}=\varnothing$ is a stop: no commit is possible, only a restore.
+  - **Existing runs.** The guard excludes no existing run. Existing runs contain no empty records, so in them $\overline V_a$ is always undefined, and every live executor is executable at every state. E-SP holds exactly.
+  - **What it excludes.** It excludes only a commit by an executor that declared $()$ and whose context has not changed since. That executor said it had nothing to do there.
+  - **External input.** An executor that waits on external input never declares $()$, so it stays executable. A system with live external boundaries is never stopped, which is correct.
 
-**The alternative (A).** Instead of the fixpoint, only an empty execution sets $\overline V_a$. It passes both tests too. But a program whose execution leaves its context unchanged, for example one that only sends, stays executable. Run again on the same context, it repeats its execution until it returns $()$. Its only advantage is in the DEM (D12).
+**Considered and rejected: the fixpoint definition.** In it, any execution that left its context unchanged would set $\overline V_a$. In the DEM, a non-empty execution computed on a stale view would then remove its executor from $\operatorname{Executable}$ on a context it never saw. Preventing that requires rejecting existing legal non-empty commits, which is an exception to D-T's no-restart property. Candidate management must not restrict existing commits.
 
 ### E12.4 Robustness against the Worker
 
@@ -456,16 +461,22 @@ The position alone is not enough: after $\lvert J\rvert=5\xrightarrow{\text{comm
 - **What it excludes:** nothing. It is a set computed from $k$, and the commit rule is unchanged.
 
 **Rule 2, the empty execution.**
-- **Why necessary:** under the fixpoint definition, a program with nothing to do on an unprocessed context has no other way to have it processed. The executor would stay executable forever, and $\operatorname{Executable}=\varnothing$ could never hold.
+- **Why necessary:** without it, "nothing to do on this context" cannot be stated. Every executor would stay executable forever, and $\operatorname{Executable}=\varnothing$ could never hold.
 - **Why this model:** it is an outcome of the Worker's computation, independent of distribution.
 - **Why not derived:** the journal records only non-empty executions, and "nothing to do" changes no state.
 - **What it excludes:** nothing, by E-SP.
+
+**Rule 2, the guard (decision (ii)).**
+- **Why necessary:** without it, $\operatorname{Executable}=\varnothing$ does not mean that executions stop, and an executor that declared it had nothing to do may still be executed on the same context.
+- **Why this model:** it concerns which executions the machine admits, independent of distribution.
+- **Why not derived:** the commit rule admits every live executor.
+- **What it excludes:** only commits by an executor that declared $()$ on its unchanged current context. No existing run is excluded.
 
 ### E12.5 Results
 
 **Unconditional structural safety**, for every Worker behaviour:
 - **E-SP (semantic preservation).**
-  1. For $w\ne()$, a commit of $(a,w,\operatorname{Basis}(k))$ from $k$ to $k'$ exists exactly when the current commit of $(a,w)$ from $k$ to $k'$ exists.
+  1. For $w\ne()$, a commit of $(a,w,\operatorname{Basis}(k))$ from $k$ to $k'$ exists exactly when the current commit of $(a,w)$ from $k$ to $k'$ exists. Under the guard (ii) this holds for $a\in\operatorname{Executable}(k)$, which is every live executor in a run without empty records. So the runs without empty commits are exactly the existing runs.
   2. An empty commit changes only $J$, appending $(a,())$: $M$ and $\eta$ are unchanged, and so are replay, identities and $\operatorname{Valid}_E$.
   3. **Resource states are preserved:** the resource states of reachable states are the same as before.
   4. **Journal traces are not.** Positions, restore positions and the index component of references $\mathsf{at}(\eta,i,n)$ count empty records. The correspondence drops empty records, mapping $\mathsf{restore}(i)$ to the restore at the number of non-empty records in $J_{\le i}$. It preserves the resource state, the generation, the sequence of non-empty records, and which references resolve to what, up to that renumbering.
@@ -473,10 +484,11 @@ The position alone is not enough: after $\lvert J\rvert=5\xrightarrow{\text{comm
 
   The proofs are re-checked for $n\ge0$.
 - **E-X1 (commit).**
-  - After a commit of $a$, $a\notin\operatorname{Executable}$ iff the commit left $V_a$ unchanged.
-  - For $b\ne a$, $\overline V_b$ is unchanged, and $b\in\operatorname{Executable}$ after it iff $\overline V_b$ is undefined or $V_b\not\sim\overline V_b$ after it.
+  - After a non-empty commit of $a$, $a\in\operatorname{Executable}$ if it is live.
+  - After $(a,())$, $a\notin\operatorname{Executable}$.
+  - For $b\ne a$, $\overline V_b$ is unchanged, and $b\in\operatorname{Executable}$ after the commit iff $\overline V_b$ is undefined or $V_b\not\sim\overline V_b$ after it.
 - **E-X2 (no silent removal).** If $a\in\operatorname{Executable}(k)$ and $a\notin\operatorname{Executable}(k')$ after one transition, then one of the following holds:
-  - the transition is a commit of $a$ that left $V_a$ unchanged;
+  - the transition is $(a,())$;
   - $a$ is not live at $k'$;
   - $\overline V_a(k')$ is defined and $V_a(k')\sim\overline V_a(k')$, by others' commits or a restore.
 
@@ -485,12 +497,13 @@ The position alone is not enough: after $\lvert J\rvert=5\xrightarrow{\text{comm
 
 **Conditional progress.** These are statements under explicit contracts. No contract asks that a computation terminate or be correct.
 - **Opportunity fairness (contract):** an executor that is executable from some point on is eventually offered to a Worker. An offer whose Worker fails records nothing, and the executor stays executable, so it is offered again.
-- **E-F (progress).** Assume opportunity fairness, and that the Worker's computations for $a$ eventually end without failure, with a legal proposal on the current basis. Then an executor that stays executable eventually has a commit. A program that never reaches a processed context keeps being executed: that is its semantics.
-- **Quiescence.** $\operatorname{Executable}(k)=\varnothing$ means that no execution is required. Executions remain permitted, so external input can still cause them.
+- **E-F (progress).** Assume opportunity fairness, and that the Worker's computations for $a$ eventually end without failure, with a legal proposal on the current basis. Then an executor that stays executable eventually has a commit. A program that never declares $()$ keeps being executed: that is its semantics.
+- **Quiescence.** Under (ii), $\operatorname{Executable}(k)=\varnothing$ is a stop: only a restore can follow. Under (i), it means only that no execution is required.
 
 **Decisions needed.**
 1. Worker semantics as above, with $\operatorname{Executable}$ the only new concept.
-2. The processed context $\overline V_a$: the fixpoint definition (recommended), or the alternative (A).
-3. The empty execution, committed as the one record kind ($n\ge0$), with E-SP.
-4. The basis condition $(\eta,\lvert J\rvert)$.
-5. Opportunity fairness as an explicit contract.
+2. The processed context $\overline V_a$ is set only by the empty execution. Non-empty executions never affect $\operatorname{Executable}$.
+3. The meaning of $\operatorname{Executable}$: (ii) the guard (recommended), or (i) obligation only.
+4. The empty execution, committed as the one record kind ($n\ge0$), with E-SP.
+5. The basis condition $(\eta,\lvert J\rvert)$.
+6. Opportunity fairness as an explicit contract.
