@@ -310,13 +310,11 @@ $$\operatorname{Executable}_{\mathrm{DEM}}(e)=\{a\in\operatorname{Executable}_{\
 
 None of this changes. A non-empty commit never affects $\operatorname{Executable}$ (E12.3), so every DEM commit that is applicable today stays applicable, and none of them can remove an executor from $\operatorname{Executable}$, whatever view it was computed on.
 
-**The empty execution has no realization on a stale view.** The DEM realizes a local execution computed on a view as an EM commit on the actual state. That is sound because a non-empty execution's meaning is its steps, and the steps are realized with arrivals kept. The empty execution has no steps: its meaning is "nothing to do on this context". Realized on an actual context that differs from the view, it would claim that for a context $a$ never saw: a lost wakeup.
+**The empty commit is accepted like any other.** A Worker that finds nothing to do on its view commits $()$ under its right. The record is $(a,(),j)$, where $j$ is the right's observation position: the declaration is about the context the Worker observed, which is the context at $j$ together with $a$'s own commits under this right. The DEM checks nothing about the actual context.
 
-So $()$ is realized only when the activation's view agrees with $a$'s actual context, $\Lambda\sim\operatorname{observe}(k,a)$ (the agreement of D-O). On a stale view it is not realized. The Worker ends the activation, $a$ stays executable, and a later activation observes the current context.
-- **Why necessary:** without it, an empty execution computed on a stale view removes $a$ from $\operatorname{Executable}$ on a context it never observed.
-- **Why this model:** views and the arrivals hidden from them exist only in the DEM. In the EM an execution is always computed on the current context.
-- **Why not derived:** D-T realizes every locally legal execution meeting $\operatorname{SideOK}$, and it would realize $()$ trivially.
-- **What it excludes:** only empty executions on stale views, which do not exist in today's DEM. No existing commit is restricted, and the no-restart property is kept whole.
+Changes by others since $j$ are exactly the records of other executors after $j$, and they make $a$ executable again by the EM's definition (E12.3). No information is lost, and no condition the Worker cannot check is placed on its commit.
+
+Own commits after $j$ belong to the same right: rights are exclusive (D-2), and a restore ends every right (D-5). So the declaration covers what the Worker knew, and nothing else.
 
 **Starting and continuing are separate.** $\operatorname{Executable}$ governs starting; the right governs continuing.
 
@@ -324,7 +322,7 @@ So $()$ is realized only when the activation's view agrees with $a$'s actual con
 |---|---|
 | acquire (the DEM delegates a new execution) | as today, and $a\in\operatorname{Executable}_{\mathrm{DEM}}(e)$ |
 | non-empty commit | as today: the right, $\operatorname{LExec}$, $\operatorname{SideOK}$ (D-T) |
-| empty commit | as today, and $\Lambda\sim\operatorname{observe}(k,a)$ |
+| empty commit | as today: the right; the record carries the right's observation position $j$ |
 | release, revoke, restore | as today |
 
 A commit under a held right is never checked against $\operatorname{Executable}$. An execution started while $a$ was executable is committed even if others' commits have since made $a$ not executable (E12.3). The DEM's projection to EM commits is unchanged.
@@ -335,7 +333,7 @@ Rule 2 for the acquire premise:
 - **Why not derived:** acquire today requires only a live executor without a right.
 - **What it excludes:** only acquiring an executor that declared $()$ on its unchanged current context. No existing DEM run is excluded: without empty records every live executor is executable.
 
-**Boundaries correspond.** Only an accepted empty commit removes $a$ from $\operatorname{Executable}$. It projects (D-1) to the EM's $(a,())$.
+**Boundaries correspond.** Only an empty commit removes $a$ from $\operatorname{Executable}$. It projects (D-1) to the EM's $(a,(),j)$.
 - Release and revoke change no EM state. An activation that ends without $()$ leaves $a$ executable, which is the safe direction.
 - An activation with several commits projects to the same EM records, one by one.
 
@@ -346,12 +344,12 @@ Rule 2 for the acquire premise:
 | a failure does not change the committed state | a lost Worker's right is revoked; acquire, release and revoke project to no EM change (D-1) |
 | an illegal execution is not applied | commit requires the realization of a locally legal execution (D-T) |
 | atomic application | a DEM commit projects to one EM commit (D-1) |
-| no silent removal from $\operatorname{Executable}$ | release and revoke are not boundaries; $()$ only on a current view (D-W) |
+| no silent removal from $\operatorname{Executable}$ | release and revoke are not boundaries; an empty commit declares on its view, and others' records after $j$ count (D-W) |
 | resumption from the committed state | the journal is the authority; a new activation observes it, and rights are DEM metadata |
 | at most once (basis $(\eta,\lvert J\rvert)$) | a commit under right $x$ with number $n$ is applied at most once (D-3); the realized commit is an EM commit at the current basis |
 
 **Proposed results.**
-- **D-W (no lost wakeup).** In every reachable DEM state, if $a$ is live and not in $\operatorname{Executable}_{\mathrm{EM}}(k_e)$, then $a$'s actual context agrees with the view on which its last empty commit was accepted. This follows from the realization condition of $()$ and from $V_a\sim\overline V_a$ since.
+- **D-W (no lost wakeup).** In every reachable DEM state, if $a$ is live and not in $\operatorname{Executable}_{\mathrm{EM}}(k_e)$, then $a$'s actual context agrees with the view on which its last empty commit was declared. No record of another executor after $j$ changed $V_a$, and by D-4 the actual context is the view together with exactly those changes.
 - **D-E (a later observation).** Assume two contracts:
   - **Activation fairness:** an executor in $\operatorname{Executable}_{\mathrm{DEM}}$ from some point on is eventually activated.
   - **No right is held forever:** every right is eventually released or revoked. This does not require a program to terminate: a revoke needs no cooperation from the Worker.
@@ -364,4 +362,24 @@ Rule 2 for the acquire premise:
   It observes a context after the change, not every intermediate one: several changes may merge into one observation.
 - **Commit progress**, unchanged. D-T at the DEM gives an applicable commit for every non-empty locally legal execution meeting $\operatorname{SideOK}$, as today. Whether a commit is proposed is the Worker's choice.
 
-**Decisions needed.** (7) The empty execution is realized only on a current view. (8) Acquire requires $a\in\operatorname{Executable}_{\mathrm{DEM}}(e)$; commits are not checked against $\operatorname{Executable}$.
+**Core principle and its exact limit.** The principle is: a Worker's computation is checkable from what it observes, and a locally legal execution under a valid right is committable. Others' commits never cause a rejection.
+
+$$\operatorname{ValidRight}\wedge\operatorname{LExec}(\Lambda,\hat w,\Lambda')\ \Longrightarrow\ \exists\,\text{commit}.$$
+
+- $\operatorname{Executable}$ is the condition for delegation.
+- The right is the authority to execute.
+- The local view is the basis of checking.
+- Realization is the DEM's responsibility.
+
+After E12 and D12, the empty commit and every non-empty commit meet this, except for one condition already in the DEM, $\operatorname{SideOK}$ (D5). It is not checkable from the view. By D-T exactness it fails only for a hidden endpoint: an endpoint that became $a$'s after observation. It fails in two cases:
+
+- **$\mathsf{term}$ while $a$ actually owns an endpoint.** $\mathsf M_5$ reduces an executor only when it owns no endpoint. A realization would have to drop the endpoint, against linearity.
+- **$\mathsf{dup}$ or $\mathsf{xfer}$ along $q$ whose other end $\bar q$ became $a$'s.** The machine resolves the target to the complementary owner of $q$ (Rule 5.6), which is now $a$ itself, not the executor the Worker saw. The step would be legal with another meaning.
+
+The cause is in the Foundation, not the DEM. Rule 5.6 is a push: $o'=o[p\mapsto b]$, without $b$'s participation. So an executor's ownership changes by others' steps, and the legality of its own $\mathsf{term}$, and the meaning of its own $\mathsf{dup}$ and $\mathsf{xfer}$, depend on what it cannot observe. No DEM definition can remove this without breaking $\mathsf M_5$ legality or changing the meaning of a step.
+
+Two ways out, a decision for the user:
+1. **State the principle with its exact limit.** It holds except when a hidden endpoint makes the step illegal or changes its meaning in $\mathsf M_5$. The Worker then re-observes, and the endpoint is in its new view. This is the present DEM, unchanged.
+2. **Change the Foundation (rule 4).** An endpoint is transferred into the channel and becomes the receiver's only by a step of the receiver. Then an executor's ownership changes only by its own steps, $\operatorname{SideOK}$ always holds, and the principle holds without exception. This changes $\mathsf M_4$/$\mathsf M_5$ rules and proofs, and then the EM and the DEM. It needs a demonstrated deficiency, which this is relative to the principle, and the user's agreement.
+
+**Decisions needed.** (7) The empty commit is accepted under a valid right, with no condition on the actual context, and its record carries the right's observation position. (8) Acquire requires $a\in\operatorname{Executable}_{\mathrm{DEM}}(e)$. Commits are never checked against $\operatorname{Executable}$. (9) The core principle: with its exact limit (1), or a Foundation change (2).

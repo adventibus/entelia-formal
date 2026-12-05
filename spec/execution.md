@@ -397,11 +397,18 @@ The fairness contract (E12.5) is about offers. $\operatorname{Executable}$ reads
 
 ### E12.3 Executable
 
-**The processed context.** Let $a$'s last record in $J$ since its allocation be at position $i$. If it is the empty execution $(a,())$, then $\overline V_a(k)=V_a(\operatorname{Replay}(M_0,J_{\le i}))$: $a$ declared that it had nothing to do on that context. Otherwise, and when $a$ has no record since its allocation, $\overline V_a(k)$ is undefined.
+**The empty execution declares on an observed context.** A Worker that finds nothing to do declares it for the context it observed, not for whatever the context is when the declaration is applied. So the empty record names that context by its position: $(a,(),d)$ with $d\le\lvert J\rvert$. The context is the one at position $d$, together with $a$'s own records after $d$, which the declaring Worker produced and knows.
+- **In the EM's own runs,** the Worker computes on the current state, so $d=\lvert J\rvert$.
+- **In the DEM,** $d$ is the observation position of the right under which it is committed (D12).
+- **The proposal itself** obeys the basis condition like every proposal, so it is applied at most once. $d$ is content, not its basis.
 
-$$\operatorname{Executable}_{\mathrm{EM}}(k)=\{a\in\operatorname{Live}(k)\mid \overline V_a(k)\ \text{undefined, or}\ V_a(k)\not\sim\overline V_a(k)\}.$$
+**Executable.** $a$ is not executable when its last record since its allocation is an empty record $(a,(),d)$, and no record of another executor after position $d$ changes $V_a$. Each record is judged by values: whether $V_a$ differs before and after it.
 
-This is computed from $(M,J)$ alone, so it adds no new state. After a restore it is that of the kept prefix, with no special rule. A new executor has no record, so it is executable from its creation. Scheduling is the choice of an element of this set, and it is not modelled.
+$$\operatorname{Executable}_{\mathrm{EM}}(k)=\operatorname{Live}(k)\setminus\{a\mid \text{$a$'s last record is $(a,(),d)$, and no record of $c\ne a$ at a position $>d$ changes $V_a$}\}.$$
+
+This is computed from $J$ alone, so it adds no new state. After a restore it is that of the kept prefix, with no special rule. A new executor has no record, so it is executable from its creation.
+
+The comparison is per record, not between two contexts. Two records by others that change $V_a$ and change it back leave $a$ executable. That over-approximates, and it is harmless: $\operatorname{Executable}$ governs only which executions are started, and an extra start on a context the program has processed lets it declare $()$ again.
 
 **Candidates and commits are independent.**
 - A non-empty execution never removes its executor from $\operatorname{Executable}$, whatever it changed and whatever it was computed from.
@@ -413,11 +420,9 @@ So defining $\operatorname{Executable}$ changes nothing about which non-empty ex
 - **T1, own change.** $a[s_0]\to a[s_1]\to a[s_2]$. After the first commit, $a$'s last record is non-empty, so $a$ is executable on $s_1$.
 - **T2, a change and a change back.** $a$ computes on $V$, consumes $x$ and reaches $V'$. Then $b$ writes $x$ again. $a$'s last record is non-empty, so $a$ is executable, and the new $x$ is not lost.
 
-**Others' executions, by values.** For $b\ne a$, an execution of $a$ adds no record of $b$, so $\overline V_b$ is unchanged, and $b$'s membership changes only through $V_b$. $V_b$ changes only by a write toward $b$, an endpoint transferred or duplicated to $b$, or $b$'s creation (E-E1, E-C).
-- A write that leaves $V_b$ unchanged does not make $b$ executable: in a non-cancellative $C$, $y+x=y$ with $x\ne0$ is possible.
-- $V_0\to V_1\to V_0$ by others leaves $b$, processed at $V_0$, not executable. By D-O the program depends only on $V_b$.
+**Others' executions.** A record of $c\ne a$ changes $V_a$ only by a write toward $a$, an endpoint transferred or duplicated to $a$, or $a$'s creation (E-E1, E-C). A write that leaves $V_a$ unchanged does not count: in a non-cancellative $C$, $y+x=y$ with $x\ne0$ is possible, and by D-O the program depends only on $V_a$.
 
-**The empty execution.** $(a,())$ is legal for every live $a$, applied as $M\to M$ with its record appended. It is the $n=0$ case of a legal sequence of one actor's steps, told apart by $w=()$, not by a kind (rule 6). It means: on this context, $a$ has nothing to do until the context changes.
+**The empty execution.** $(a,(),d)$ is legal for every live $a$ and every $d\le\lvert J\rvert$ in the current generation, applied as $M\to M$ with its record appended. It is the $n=0$ case of a legal sequence of one actor's steps, told apart by $w=()$, not by a kind (rule 6). It means: on this context, $a$ has nothing to do until the context changes.
 
 An executor that does not declare it stays executable. A program that must run again without any change to its context does not declare $()$. Examples are an executor that waits on external input, or one whose work continues. A program whose context does not record what it has done can never truthfully declare $()$, and it keeps running: that is its semantics.
 
@@ -432,7 +437,9 @@ An executor that does not declare it stays executable. A program that must run a
 - **Why not a commit guard.** In the DEM, an execution started when $a$ was executable may be committed after others' commits made $a$ not executable. For example, $a$ declares $()$ at $V_0$; its context becomes $V_1$ and it is activated; others return its context to $V_0$; its Worker then submits a legal non-empty execution. A commit guard would reject that commit, against the existing realization guarantee. Starting is checked when the execution starts; an execution already started proceeds under the DEM's right (D12).
 - **External input.** An executor that waits on external input never declares $()$, so it stays executable, and executions for it may always be started.
 
-**Considered and rejected: the fixpoint definition.** In it, any execution that left its context unchanged would set $\overline V_a$. In the DEM, a non-empty execution computed on a stale view would then remove its executor from $\operatorname{Executable}$ on a context it never saw. Preventing that requires rejecting existing legal non-empty commits, which is an exception to D-T's no-restart property. Candidate management must not restrict existing commits.
+**Considered and rejected: comparing with the actual context at the declaration.** Without $d$, the declaration would be about the actual context when it is applied, and in the DEM that may contain changes the Worker never saw. Preventing that would need a condition on the empty commit that the Worker cannot check. $d$ makes the declaration exactly what the Worker knows, so the commit needs no condition.
+
+**Considered and rejected: the fixpoint definition.** In it, any execution that left its context unchanged would remove its executor from $\operatorname{Executable}$. In the DEM, a non-empty execution computed on a stale view would then remove its executor from $\operatorname{Executable}$ on a context it never saw. Preventing that requires rejecting existing legal non-empty commits, which is an exception to D-T's no-restart property. Candidate management must not restrict existing commits.
 
 ### E12.4 Robustness against the Worker
 
@@ -465,6 +472,12 @@ The position alone is not enough: after $\lvert J\rvert=5\xrightarrow{\text{comm
 - **Why not derived:** the journal records only non-empty executions, and "nothing to do" changes no state.
 - **What it excludes:** nothing, by E-SP.
 
+**Rule 2, the position $d$ in the empty record.**
+- **Why necessary:** a declaration is about the context the Worker observed. Without $d$ it would be read against the context when it is applied, which in the DEM may contain changes the Worker never saw. Preventing that would need a commit condition that the Worker cannot check.
+- **Why this model:** the empty record is the EM's.
+- **Why not derived:** nothing in the journal says on which context a Worker computed.
+- **What it excludes:** nothing. In the EM's own runs $d=\lvert J\rvert$. Honestly stated: $d$ carries information only in the DEM. It is part of the empty record, which E12 introduces, and it changes no existing record.
+
 **Rule 2, the selection contract.**
 - **Why necessary:** without it, an executor that declared it had nothing to do may be started again on the same context, and $\operatorname{Executable}=\varnothing$ would not mean that no new execution starts.
 - **Why this model:** it concerns which executions the one logical Worker starts, independent of distribution.
@@ -476,7 +489,7 @@ The position alone is not enough: after $\lvert J\rvert=5\xrightarrow{\text{comm
 **Unconditional structural safety**, for every Worker behaviour:
 - **E-SP (semantic preservation).**
   1. For $w\ne()$, a commit of $(a,w,\operatorname{Basis}(k))$ from $k$ to $k'$ exists exactly when the current commit of $(a,w)$ from $k$ to $k'$ exists. The commit relation is not guarded by $\operatorname{Executable}$, so the runs without empty commits are exactly the existing runs.
-  2. An empty commit changes only $J$, appending $(a,())$: $M$ and $\eta$ are unchanged, and so are replay, identities and $\operatorname{Valid}_E$.
+  2. An empty commit changes only $J$, appending $(a,(),d)$: $M$ and $\eta$ are unchanged, and so are replay, identities and $\operatorname{Valid}_E$.
   3. **Resource states are preserved:** the resource states of reachable states are the same as before.
   4. **Journal traces are not.** Positions, restore positions and the index component of references $\mathsf{at}(\eta,i,n)$ count empty records. The correspondence drops empty records, mapping $\mathsf{restore}(i)$ to the restore at the number of non-empty records in $J_{\le i}$. It preserves the resource state, the generation, the sequence of non-empty records, and which references resolve to what, up to that renumbering.
   5. Every theorem of E8 holds, with positions in the extended journal.
@@ -484,14 +497,9 @@ The position alone is not enough: after $\lvert J\rvert=5\xrightarrow{\text{comm
   The proofs are re-checked for $n\ge0$.
 - **E-X1 (commit).**
   - After a non-empty commit of $a$, $a\in\operatorname{Executable}$ if it is live.
-  - After $(a,())$, $a\notin\operatorname{Executable}$.
-  - For $b\ne a$, $\overline V_b$ is unchanged, and $b\in\operatorname{Executable}$ after the commit iff $\overline V_b$ is undefined or $V_b\not\sim\overline V_b$ after it.
-- **E-X2 (no silent removal).** If $a\in\operatorname{Executable}(k)$ and $a\notin\operatorname{Executable}(k')$ after one transition, then one of the following holds:
-  - the transition is $(a,())$;
-  - $a$ is not live at $k'$;
-  - $\overline V_a(k')$ is defined and $V_a(k')\sim\overline V_a(k')$, by others' commits or a restore.
-
-  Failures are not transitions, so they remove nothing.
+  - After $(a,(),d)$, $a\notin\operatorname{Executable}$ iff no record of another executor after $d$ changes $V_a$.
+  - For $b\ne a$, $b$ becomes executable after a commit of $a$ if the commit changes $V_b$; otherwise $b$'s membership is unchanged.
+- **E-X2 (no silent removal).** If $a\in\operatorname{Executable}(k)$ and $a\notin\operatorname{Executable}(k')$ after one transition, then the transition is an empty commit of $a$, or $a$ is not live at $k'$, or it is a restore that discarded records. Failures are not transitions, so they remove nothing.
 - **E-B (at most once).** Under the basis condition, along any run at most one commit is applied at a given basis, including across restores. A resubmitted proposal is rejected once anything has been committed or restored.
 
 **Conditional progress.** These are statements under explicit contracts. No contract asks that a computation terminate or be correct.
@@ -501,7 +509,7 @@ The position alone is not enough: after $\lvert J\rvert=5\xrightarrow{\text{comm
 
 **Decisions needed.**
 1. Worker semantics as above, with $\operatorname{Executable}$ the only new concept.
-2. The processed context $\overline V_a$ is set only by the empty execution. Non-empty executions never affect $\operatorname{Executable}$.
+2. Only the empty execution removes an executor from $\operatorname{Executable}$. It declares on an observed context named by its position $d$ in the record, and others' records after $d$ make the executor executable again.
 3. $\operatorname{Executable}$ governs the start of executions (the selection contract), never commit.
 4. The empty execution, committed as the one record kind ($n\ge0$), with E-SP.
 5. The basis condition $(\eta,\lvert J\rvert)$.
