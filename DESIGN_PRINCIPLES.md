@@ -43,7 +43,7 @@ When something can be expressed with existing definitions and relations, prefer 
 | Foundation | How is computation structured? | Resource, operation | Algebraic properties of the resource model |
 | Kernel | How is computation executed atomically, traced and restored? | Atomic single-executor commit, history, replay, restore | Atomicity, commit safety, replay, restore |
 | Engine | How are Kernel executions realized safely under concurrent and distributed computation? | Execution right, activation, local view, durability | Simulation of an activation's local execution against the changing authoritative Kernel state; exclusive rights; durability |
-| Core | How does the model become a useful system? | Designed when that layer is reached | — |
+| Core | How does the model become a useful system? | Executor types and their programs, dispatched by type; conformance of Workers to those programs | Interface semantics and their realization through the Engine, for conforming executors |
 
 Nothing beyond these purposes enters the current design without an established requirement. The aim is not a framework that anticipates everything; it is the smallest sufficient mathematical model.
 
@@ -351,7 +351,7 @@ Each layer answers one question:
 - **Foundation:** how computation is structured.
 - **Kernel:** how computation is executed atomically, traced and restored.
 - **Engine:** how it is executed safely when computation is concurrent and distributed, and how committed state survives failure.
-- **Core:** how the model becomes a useful system.
+- **Core:** how the model becomes a useful system: type-indexed specialized executor machines over the common executor machine, dispatched by each executor's type.
 
 Each layer adds only the minimum semantics its purpose needs.
 

@@ -10,6 +10,17 @@ Approved items are marked **(approved)**. Items still proposed carry the four an
 
 The Engine answers how a given local execution is applied safely while other executors commit. It leaves open what an executor is for. Core's question: **for which executor does which program run, which local executions does it produce, and how is that realized by the Engine?**
 
+**Core in one sentence.** Core defines type-indexed specialized executor machines over a common executor machine, by dispatching each executor's execution semantics according to its type.
+
+| Layer | Semantic extension |
+|---|---|
+| Foundation | the structure of the common executor machine |
+| Kernel | atomicity and history of its executions |
+| Engine | their concurrent and distributed realization |
+| Core | its specialization by type |
+
+Every layer below uses one common relation for all executors: $\chi$ in $\mathsf M_1$ and $\mathsf M_2$, and $\ell$ from $\mathsf M_3$ to the Engine ("common relations, not per-executor programs", Foundation Definition 2.2). Core keeps this. Its program relation $\mathcal B$ (C2.3) is again one relation for all executors. It selects a type's program from the executor's own data, and assigns no executor a program of its own.
+
 **Scope.** Core is a specification of interfaces and their semantics, not of concrete programs.
 
 | | Contains |
@@ -43,7 +54,7 @@ Core proves the properties needed to establish the interface semantics and their
 
 $$\mathcal I=(C,\ \ell,\ \mathcal T,\ X,\ \operatorname{dec}),\qquad \operatorname{dec}:C\rightharpoonup\textstyle\sum_{\tau\in\mathcal T}X\times S_\tau .$$
 
-Core fixes the parameters that the lower layers leave open. The Kernel and the Engine are instantiated with this $C$ and $\ell$, without change. $\operatorname{dec}(d)=(\tau,x,s)$ reads private data as a type, an authority (C2.3) and a state. Data that do not decode are untyped. They are allowed, and no Core guarantee speaks about them.
+Core fixes the parameters that the lower layers leave open. The Kernel and the Engine are instantiated with this $C$ and $\ell$, without change. $\operatorname{dec}(d)=(\tau,x,s)$ reads private data as a type, an authority (C2.4) and a state. Data that do not decode are untyped. They are allowed, and no Core guarantee speaks about them.
 
 **C2.2 Executor type (approved).**
 
@@ -58,9 +69,21 @@ $\mathcal B_\tau$ is the type's program: from the observed view, which local exe
 
 Type stability concerns the committed states of one executor, identified by its Kernel allocation identity $\mathrm{cre}$, not by its name: names are reused, identities are not.
 
+**C2.3 Dispatch (approved as the reading of C2.1–C2.2).** Write $\operatorname{type}(d)=\tau$ when $\operatorname{dec}(d)=(\tau,\cdot,\cdot)$. Core's common program relation is
+
+$$\mathcal B(\Lambda,\hat w)\iff\exists\tau\in\mathcal T.\ \operatorname{type}(d^\Lambda)=\tau\ \land\ \mathcal B_\tau(\Lambda,\hat w).$$
+
+$\tau$ is unique, because $\operatorname{dec}$ is a function. An untyped executor has no program, so it has no conforming execution. In an implementation this is a `match` on the executor's type that runs the type's program. Every branch yields an ordinary Engine local execution.
+
+The types partition the typed data:
+
+$$C_\tau=\{d\in C\mid\operatorname{type}(d)=\tau\},\qquad C_{\mathrm{typed}}=\bigsqcup_{\tau\in\mathcal T}C_\tau .$$
+
+What is partitioned is the logical execution semantics, not the Kernel state or the physical execution. Executors of different types share channels and interact through them. With this notation, clause 3 and C-1 say that a conforming commit by an executor that continues keeps it in its part: $d\in C_\tau$ and $a[d]\to a[d']$ by a conforming commit imply $d'\in C_\tau$.
+
 **No $\operatorname{Supports}(w,\tau)$, no Worker registry, no scheduling semantics (approved).** Which Worker runs which type is how an implementation meets the conformance contract (C3), not part of it.
 
-**C2.3 Authority (proposed).** $X$ is an abstract authority space. $x$ in $\operatorname{dec}(d)=(\tau,x,s)$ is the executor's authority: data a peer may use to verify and judge the executor's requests. Core prescribes no representation, credential format, verification algorithm, or issuance or delegation policy.
+**C2.4 Authority (proposed).** $X$ is an abstract authority space. $x$ in $\operatorname{dec}(d)=(\tau,x,s)$ is the executor's authority: data a peer may use to verify and judge the executor's requests. Core prescribes no representation, credential format, verification algorithm, or issuance or delegation policy.
 
 Proposed clause for $\mathcal B_\tau$, extending clause 3: **authority kept.** The authority at the end of $\hat w$ is the authority at its start. An executor's authority is then fixed at its creation, by its creator (C5.1) or by $M_0$.
 
@@ -70,20 +93,20 @@ Proposed clause for $\mathcal B_\tau$, extending clause 3: **authority kept.** T
 - **What it excludes.** Changing an executor's authority in place. That loses nothing: a party that gains authority (after authentication, for example) is given a new executor created with it (C5.1, C5.2). Data a program uses to change its behaviour can still live in $s$.
 - **Not implied.** Authority data do not establish authenticated identity (C1: copyable data). What a request's authority does establish is C-4, under its hypothesis.
 
-**C2.4 Request (proposed).** The Core instance also reads payload data as requests:
+**C2.5 Request (proposed).** The Core instance also reads payload data as requests:
 
 $$\operatorname{req}:C\rightharpoonup X\times Q,\qquad \operatorname{req}(m)=(x,q).$$
 
 Proposed clause for $\mathcal B_\tau$: **own authority.** Every summand that $\hat w$ writes and that $\operatorname{req}$ reads as a request carries the writer's own authority $x$. Whether to accept a request is the receiver's program, $\operatorname{Accept}_\tau(s,x,q)$ inside $\mathcal B_\tau$. There is no global verification function.
 
 - **Why necessary.** Without it, a request's authority is a bearer value: anyone who received it can copy and resend it, and nothing can be said about who wrote it. With it, C-4 holds.
-- **Why Core.** Same as C2.3.
+- **Why Core.** Same as C2.4.
 - **Why not derived.** No existing clause constrains what a program writes.
 - **What it excludes.** A conforming program cannot write a request in another executor's name: forwarding someone else's authority is not a request. Such data can still be sent inside $q$.
 
 ## C3. Conformance (approved)
 
-**C3.1 Conforming commit.** A commit $\mathsf{commit}(\mathrm{cre},w,x,n,\hat w)$ in a state where $\mathrm{Right}(\mathrm{cre})=(w,x,n,\Lambda,j)$ and $\operatorname{dec}(d^\Lambda)=(\tau,\cdot,\cdot)$ **conforms** when $(\Lambda,\hat w)\in\mathcal B_\tau$.
+**C3.1 Conforming commit.** A commit $\mathsf{commit}(\mathrm{cre},w,x,n,\hat w)$ in a state where $\mathrm{Right}(\mathrm{cre})=(w,x,n,\Lambda,j)$ **conforms** when $\mathcal B(\Lambda,\hat w)$, that is, $(\Lambda,\hat w)\in\mathcal B_\tau$ for $\tau=\operatorname{type}(d^\Lambda)$.
 
 **C3.2 Conforming run for $A$.** A run conforms for a set $A$ of executor identities when every commit of every executor of $A$ conforms, and every executor of $A$ starts typed: it is in $M_0$ with a typed initial state, or it was spawned by a conforming commit.
 
@@ -101,10 +124,10 @@ Every Core theorem names the set $A$ whose Workers it assumes conform. Nothing i
 
 | ID | Statement | Status |
 |---|---|---|
-| C-1 Type stability | In a run that conforms for $\{a\}$, every committed state in which $a$ exists decodes with the type of its creation (and, with C2.3, the authority of its creation). | approved |
+| C-1 Type stability | In a run that conforms for $\{a\}$, every committed state in which $a$ exists decodes with the type of its creation (and, with C2.4, the authority of its creation). | approved |
 | C-2 Typed creation | A child spawned by a conforming commit starts, in the actual Kernel state, with the data its creator's local execution gave it: a typed initial state of its decoded type. | approved |
 | C-3 Preservation | C-1 and C-2 for $a$ are not affected by the commits of other executors. | approved, with the scope below |
-| C-4 Request authority | For an endpoint $p$: if every executor that owns $\bar p$ while it writes to $h(\bar p)$ conforms, then every request that the owner of $p$ reads from $h(\bar p)$ carries the authority of the executor that owned $\bar p$ when the request was written. | proposed, with C2.4 |
+| C-4 Request authority | For an endpoint $p$: if every executor that owns $\bar p$ while it writes to $h(\bar p)$ conforms, then every request that the owner of $p$ reads from $h(\bar p)$ carries the authority of the executor that owned $\bar p$ when the request was written. | proposed, with C2.5 |
 
 **Scope of C-3.** C-3 covers only C-1 and C-2. It does not say that a program's behaviour is independent of other executors: incoming data and endpoints transferred to $a$ change its later observations and behaviour. The proof accounts for each kind of step:
 
@@ -147,7 +170,7 @@ Auth's program answers a request $(x,q)$ only with an $r$ such that $\mathcal A(
 |---|---|---|
 | Endpoint ownership | what can an executor access? | Foundation |
 | Execution right | who may propose an executor's executions? | Engine |
-| Authority | what may a peer use to judge an executor's requests? | Core, C2.3 |
+| Authority | what may a peer use to judge an executor's requests? | Core, C2.4 |
 | Authentication, authorization | does $\mathcal A$ hold for this request? | Core: an Auth type's relation |
 
 - **Initial trust** comes from $M_0$: its executors, their types, authorities and endpoints, and the conformance hypothesis of the theorem at hand.
@@ -190,10 +213,10 @@ With no established requirement: a Root executor, a central registry or authorit
 ## C9. Review notes on the authority proposal
 
 - **A common authority means one thing only if it is fixed.** If $x$ could change in place, it would be a field like any other in $s$, and the common component would add no type-independent statement. Fixed at creation, it is "the authority this executor was created with", set by its creator: a statement about provenance, through Kernel identities.
-- **A request's authority is a bearer value without C2.4.** By C1 any recipient can copy and resend it. The own-authority clause and C-4 give it a meaning: under conformance of the writing ends, it is the writer's. This is also how the endpoint/identity distinction becomes exact. The authority says which authority wrote, given conforming writers. The endpoint says only who can write now.
+- **A request's authority is a bearer value without C2.5.** By C1 any recipient can copy and resend it. The own-authority clause and C-4 give it a meaning: under conformance of the writing ends, it is the writer's. This is also how the endpoint/identity distinction becomes exact. The authority says which authority wrote, given conforming writers. The endpoint says only who can write now.
 - **Conformance is realistic for nondeterministic programs.** Clauses 2–4 and the own-authority clause are structural. An SDK can enforce them whatever an Agent's model chooses, so an LLM-driven Agent can still conform.
 
 ## C10. Decisions needed
 
-1. **Authority kept (C2.3):** fix an executor's authority at its creation, like its type.
-2. **Requests (C2.4) and C-4:** adopt the own-authority clause and C-4. Without them, keep Request as an SDK convention with no model guarantee.
+1. **Authority kept (C2.4):** fix an executor's authority at its creation, like its type.
+2. **Requests (C2.5) and C-4:** adopt the own-authority clause and C-4. Without them, keep Request as an SDK convention with no model guarantee.

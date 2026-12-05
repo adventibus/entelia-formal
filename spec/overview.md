@@ -11,7 +11,7 @@ Each layer extends the one below to solve one problem, and adds only what that p
 | Foundation | How is computation structured? | $\mathsf M_0$–$\mathsf M_5$: executors, private data, channels, ownership, operations | [`foundations.md`](foundations.md), mechanized |
 | Kernel | How is computation executed atomically, traced and restored? | Single-executor executions committed atomically; journal, replay, restore; identities derived from history | [`kernel.md`](kernel.md) |
 | Engine | How are Kernel executions realized safely under concurrent and distributed computation? | Execution rights; activations with a local view; realization of local executions on the actual state; durability | [`engine.md`](engine.md) |
-| Core | How does the model become a useful system? | Typed data and programs; conformance; Provider, Auth, Agent and Tool as ordinary types (draft) | [`core.md`](core.md) |
+| Core | How does the model become a useful system? | Type-indexed specialization of the common executor machine: programs dispatched by type; conformance; Provider, Auth, Agent and Tool as types (draft) | [`core.md`](core.md) |
 
 The reasons for the current Kernel and Engine are in [`redesign.md`](redesign.md).
 
