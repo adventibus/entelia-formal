@@ -9,3 +9,5 @@ import Entelia.Engine.View
 import Entelia.Engine.Realize
 import Entelia.Engine.Machine
 import Entelia.Engine.Statements
+import Entelia.Engine.Proofs.Rights
+import Entelia.Engine.Proofs.External

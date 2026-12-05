@@ -281,3 +281,12 @@ The theorems are stated as propositions in `Entelia.Kernel.Statements` and
 #print axioms Entelia.Kernel.Run.name_reuse
 #print axioms Entelia.Kernel.Run.discarded_unresolved
 #print axioms Entelia.Kernel.Run.final_ids
+
+/-! ## Engine proofs (`spec/engine.md` E10) -/
+
+#print axioms Entelia.Engine.e_1
+#print axioms Entelia.Engine.e_2
+#print axioms Entelia.Engine.e_3
+#print axioms Entelia.Engine.e_5
+#print axioms Entelia.Engine.e_V1
+#print axioms Entelia.Engine.rel_observe
