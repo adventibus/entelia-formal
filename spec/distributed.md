@@ -378,8 +378,42 @@ After E12 and D12, the empty commit and every non-empty commit meet this, except
 
 The cause is in the Foundation, not the DEM. Rule 5.6 is a push: $o'=o[p\mapsto b]$, without $b$'s participation. So an executor's ownership changes by others' steps, and the legality of its own $\mathsf{term}$, and the meaning of its own $\mathsf{dup}$ and $\mathsf{xfer}$, depend on what it cannot observe. No DEM definition can remove this without breaking $\mathsf M_5$ legality or changing the meaning of a step.
 
-Two ways out, a decision for the user:
+Three ways out, a decision for the user:
 1. **State the principle with its exact limit.** It holds except when a hidden endpoint makes the step illegal or changes its meaning in $\mathsf M_5$. The Worker then re-observes, and the endpoint is in its new view. This is the present DEM, unchanged.
-2. **Change the Foundation (rule 4).** An endpoint is transferred into the channel and becomes the receiver's only by a step of the receiver. Then an executor's ownership changes only by its own steps, $\operatorname{SideOK}$ always holds, and the principle holds without exception. This changes $\mathsf M_4$/$\mathsf M_5$ rules and proofs, and then the EM and the DEM. It needs a demonstrated deficiency, which this is relative to the principle, and the user's agreement.
+2. **Receiver-participating transfer (rule 4).** An endpoint is transferred into the channel and becomes the receiver's only by a step of the receiver. Then an executor's ownership changes only by its own steps, and $\operatorname{SideOK}$ always holds, $\mathsf{term}$ included. It adds an in-transit state to $\mathsf M_4$/$\mathsf M_5$ and changes their rules and proofs, then the EM and the DEM.
+3. **Self-transfer and self-duplication, and a local condition on $\mathsf{term}$ (rule 4, proposed in review).** Described below. It keeps the state space and changes only two premises of the Foundation.
 
-**Decisions needed.** (7) The empty commit is accepted under a valid right, with no condition on the actual context, and its record carries the right's observation position. (8) Acquire requires $a\in\operatorname{Executable}_{\mathrm{DEM}}(e)$. Commits are never checked against $\operatorname{Executable}$. (9) The core principle: with its exact limit (1), or a Foundation change (2).
+**Option 3 in detail.** Checked against the definitions in `Foundation/M5_CapabilityMachine.lean`, `Distributed/View.lean`, `Distributed/Realize.lean` and `Distributed/Proofs/Transport.lean`; not proved in Lean.
+
+*Foundation.* Rules 5.5 and 5.6 take the premise $o(q)=a$ instead of $a\sim_q b$, with $b:=o(\bar q)$ and $b=a$ allowed. Rule 4.12 drops "distinct", so that 5.5 stays an instance of it (Theorem 5.8). Nothing else changes: Definition 5.3 ($\sim$, with $a\ne b$) stays for Theorem 5.11 and Corollary 5.13, which are restated for $b=a$. The relation $\to_5$ only grows: every existing run stays a run. Co-located channels already exist in $\mathsf M_5$ (Rule 5.6 with $p=q$, Rule 4.14), so the new steps add no new kind of state: self-transfer leaves $o$ unchanged, self-duplication adds a channel with both ends at $a$.
+
+*Local steps.* $\mathsf{dup}(q,f,\sigma)$ and $\mathsf{xfer}(p,q)$ need only $q\in O^\Lambda$ (and $p\in O^\Lambda$, $f$ fresh in the view). Their local effect branches on the view:
+
+| Step | $\bar q\in O^\Lambda$ | $\bar q\notin O^\Lambda$ |
+|---|---|---|
+| $\mathsf{xfer}(p,q)$ | ownership unchanged | $p$ removed |
+| $\mathsf{dup}(q,f,\sigma)$ | both ends of $f$ added | $f^\sigma$ added |
+
+Since $O^\Lambda\subseteq O_a$ (D-4), $\bar q\in O^\Lambda$ means $\bar q$ is actually $a$'s, so the first column is exact. In the second column the actual result is whatever $o(\bar q)$ is, possibly $a$; the view has a subset, which `Rel` allows. The payload clause concerns only observed endpoints, and a new channel has payload $0$ and no arrivals. So the $\mathsf{dup}$ and $\mathsf{xfer}$ clauses of `SidePath` become true and are removed. `Rel` and `Arr` are unchanged. In the proof invariant `TInv` (not machine state), `peer` (a new channel's other end is not $a$) is removed, and `mine` gains the case of an unobserved end of a channel created in this execution.
+
+*Fresh names.* No change. `LView.names` and the injectivity of $\rho$ concern only the endpoints in the view.
+
+*$\mathsf{term}$.* Its condition cannot be removed by any change of meaning: reducing an executor that owns an endpoint drops the endpoint. The proposed local condition uses only the right and the view:
+
+$$\operatorname{LExec}_n(\Lambda,\hat w,\Lambda')\iff\operatorname{LExec}(\Lambda,\hat w,\Lambda')\wedge\bigl(\mathsf{term}\in\hat w\Rightarrow n=0\wedge\forall p\in O^\Lambda.\ \bar p\in O^\Lambda\bigr).$$
+
+Why it suffices: at $n=0$ the view is the observation at $j$, so $O^\Lambda=O_a(k_j)$. If every channel of $a$ has both ends at $a$, no other executor holds an end of a channel to $a$. Then no step of another executor after $j$ changes $d_a$, $O_a$ or $h(\bar p)$ for $p\in O_a$: a transfer or duplication towards $a$ needs such an end, and a write to $h(\bar p)$ needs $\bar p$. A restore ends the right. So at the commit the actual context of $a$ equals the view, every step is realized exactly, and $O^{\Lambda'}=\varnothing$ gives $O_a=\varnothing$. Channels with both ends at $a$ are allowed, so $(\mathsf{read},\mathsf{read},\mathsf{close},\mathsf{term})$ is allowed. There is no half-closed channel (Rule 4.14 removes both ends), so the condition needs no other case.
+
+*What it excludes.* A $\mathsf{term}$ at $n>0$, or from a view with a channel to another executor, is rejected even when the present DEM accepts it. This is forced, not a choice of this condition: two DEM states can give $a$ the same right and view and differ only in whether another executor transferred an endpoint to $a$ after $j$; $\operatorname{SideOK}$ accepts the $\mathsf{term}$ in one and rejects it in the other. So no condition checkable by the Worker accepts every $\mathsf{term}$ the present DEM accepts. Nothing becomes unreachable: an execution that gives away $a$'s outside endpoints is committed, the right is released, and a fresh right (Executable, since $a$'s last record is not empty) commits the $\mathsf{term}$ at $n=0$ if the new view is closed. If others keep giving $a$ endpoints, $a$ does not terminate, which is $\mathsf M_5$'s own rule.
+
+Rule 2 for the $\mathsf{term}$ condition:
+- **Why necessary.** Under the core principle, legality must be decided from the right and the view; $\mathsf{term}$ is the one step whose $\mathsf M_5$ legality depends on endpoints the view may lack.
+- **Why the DEM.** Stale views exist only in the DEM. In the EM the view is the actual context and $\mathsf{term}$ needs only $O_a=\varnothing$.
+- **Why not derived.** $\operatorname{LExec}$ checks $O^{\Lambda'}=\varnothing$, which is not $O_a=\varnothing$ once others may have acted.
+- **What it excludes.** The commits described above, and nothing without $\mathsf{term}$.
+
+*Consequence for E12.* With option 3, $a$'s own commit can give $a$ an endpoint its view lacks (the second column above). If the Worker then commits an empty execution under the same right, it declares done on a view without that endpoint, and no record of another executor follows. $\operatorname{Executable}$ would exclude $a$ although it holds an endpoint the Worker never saw. The fix is to count every record after $d$ that changes $V_a$, $a$'s own included, in the definition of $\operatorname{Executable}_{\mathrm{EM}}$. In the EM's own runs $d=\lvert J\rvert$, so nothing changes there. In the DEM an empty commit after own commits of the same right leaves $a$ executable; a fresh right with $n=0$ then settles it. This is a change to E12, recorded here because it comes from the DEM (rule 3); it is a candidate, not applied.
+
+*Rule 4.* Inside $\mathsf M_5$ alone, the restriction $a\ne b$ causes no problem: the view is exact, and the premise is checkable from it. The deficiency appears against the core principle: it makes the meaning of $\mathsf{dup}$ and $\mathsf{xfer}$ depend on whether $\bar q$ is $a$'s, which a stale view cannot show. That is the case for the change, for the user to accept or not.
+
+**Decisions needed.** (7) The empty commit is accepted under a valid right, with no condition on the actual context, and its record carries the right's observation position. (8) Acquire requires $a\in\operatorname{Executable}_{\mathrm{DEM}}(e)$. Commits are never checked against $\operatorname{Executable}$. (9) The core principle: with its exact limit (1), receiver-participating transfer (2), or self-transfer and self-duplication with the local $\mathsf{term}$ condition (3), with the E12 consequence.
