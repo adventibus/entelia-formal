@@ -353,7 +353,7 @@ The EM defines how a given legal execution is applied. It does not define the re
 
 ### E12.1 The Worker is not a definition
 
-A Worker observes an executor's committed state and produces an execution, or nothing, or fails. How it computes is not modelled. Its computation is arbitrary: it may be wrong, never terminate, or fail at any point. The program an executor is meant to run is the SEM's.
+A Worker observes an executor's committed state and produces an execution, or nothing, or fails. One computation produces one execution: many operations, all with the same actor (E2), committed atomically. One actor does not mean one affected executor: the execution may compute, write to several channels, spawn executors and transfer endpoints, and so change other executors' observable states, always under the actor's own endpoints (E-C). This is the existing EM; Worker semantics does not change it. How it computes is not modelled. Its computation is arbitrary: it may be wrong, never terminate, or fail at any point. The program an executor is meant to run is the SEM's.
 
 So the EM adds no Worker relation, registry or state. Its guarantees are quantified over every Worker behaviour: every sequence of proposals, empty or not, legal or not, and every failure.
 
@@ -414,11 +414,13 @@ These definitions are unchanged from the previous proposal.
 | A replacement Worker resumes from the committed state | Legality, $\operatorname{Pending}$ and the basis condition are functions of $k$ alone, and no Worker state is part of $k$. A replacement Worker therefore has exactly the opportunities and executions of the one it replaces. |
 | An execution is not applied twice in recovery | The basis condition below. |
 
-**The basis condition (proposed).** A proposal names the journal position at which it was computed, $(a,w,i)$, and it is applied only if $i=\lvert J\rvert$. This states what E0 already says: an execution is computed from and applied to the same committed state. Rule 2:
+**The basis condition (proposed).** The basis of $k=(M,J,\eta)$ is $\operatorname{Basis}(k)=(\eta,\lvert J\rvert)$, the restore generation (E3) and the journal length. A proposal names the basis on which it was computed, $(a,w,(g,i))$, and it is applied only if $(g,i)=(\eta,\lvert J\rvert)$. This states what E0 already says: an execution is computed from and applied to the same committed state.
+
+The position alone is not enough: after $\lvert J\rvert=5\xrightarrow{\text{commit}}6\xrightarrow{\mathsf{restore}(5)}5$, a proposal computed at position $5$ would be accepted again. The generation distinguishes the two: a commit keeps $\eta$ and extends $J$, and a restore sets $\eta+1$ (E6). So the basis strictly increases, lexicographically, along every run, and no new state or identity is needed. Rule 2:
 - **Why necessary:** after a Worker fails between commit and acknowledgement, a resubmission of the same $w$ is in general legal on the new state: a write applied twice doubles its effect. Today's commit, which applies any legal execution to the current state, admits this.
 - **Why this model:** it concerns the Worker and the committed state, with one logical Worker. No distribution is involved.
 - **Why not derived:** nothing in the commit rule relates an execution to the state it was computed from.
-- **What it excludes:** only proposals computed on an earlier state. As a relation on states, commit is unchanged: it is the old commit at $i=\lvert J\rvert$. A replacement Worker recomputes from the committed state. The DEM realizes the condition: it applies an execution computed on an earlier view only by realization, as an EM commit on the current state, and at most once (D-3).
+- **What it excludes:** only proposals computed on an earlier state. As a relation on states, commit is unchanged: it is the old commit at the current basis. The condition is about resubmission of the same proposal; it does not forbid a Worker from proposing the same steps again, computed on a new basis. A replacement Worker recomputes from the committed state. The DEM realizes the condition: it applies an execution computed on an earlier view only by realization, as an EM commit on the current state, and at most once (D-3).
 
 **Rule 2, the empty execution.**
 - **Why necessary:** without it, "nothing to do on this state" cannot be stated. An obligation would then never end, and it would not be derivable from the journal.
@@ -436,12 +438,13 @@ These definitions are unchanged from the previous proposal.
 
 **Unconditional structural safety**, for every Worker behaviour:
 - **E-SP (semantic preservation).**
-  1. For $w\ne()$, a commit of $(a,w,\lvert J\rvert)$ from $k$ to $k'$ exists exactly when the current commit of $(a,w)$ from $k$ to $k'$ exists.
+  1. For $w\ne()$, a commit of $(a,w,\operatorname{Basis}(k))$ from $k$ to $k'$ exists exactly when the current commit of $(a,w)$ from $k$ to $k'$ exists.
   2. An empty commit changes only $J$, appending $(a,())$: $M$ and $\eta$ are unchanged, and so are replay, identities and $\operatorname{Valid}_E$.
-  3. The resource states of reachable states are the same as before.
-  4. Every theorem of E8 holds unchanged.
+  3. **Resource states are preserved:** the resource states $M$ of reachable states are the same as before.
+  4. **Journal traces are not:** journals now contain empty records, so positions, restore positions and the index component of references $\mathsf{at}(\eta,i,n)$ count them. The correspondence is the map that drops empty records (and maps $\mathsf{restore}(i)$ to the restore at the number of non-empty records in $J_{\le i}$): it preserves the resource state, the generation, the sequence of non-empty records, and which references resolve to what, up to that renumbering.
+  5. Every theorem of E8 holds, with positions in the extended journal.
 
-  The proofs are re-checked for $n\ge0$. Positions now count empty records, and a restore position refers to the extended journal.
+  The proofs are re-checked for $n\ge0$.
 - **E-O1 (non-empty commit).** After $(a,w)$ with $w\ne()$, $a$ is pending if it is live. For $b\ne a$, $b$'s last record is unchanged. $b$ is settled after the commit iff that record is $(b,())$ at some $i$ and $V_b$ after the commit equals $V_b$ at $i$.
 - **E-O2 (empty commit).** After $(a,())$, $a$ is settled, and no other executor's $\operatorname{Settled}$ changes.
 - **E-O3 (no silent discharge).** If $a$ is pending at $k$ and not at $k'$ after one transition, then one of the following holds:
@@ -450,7 +453,7 @@ These definitions are unchanged from the previous proposal.
   - $a$'s last record at $k'$ is $(a,())$ at some $i$, and $V_a$ at $k'$ equals $V_a$ at $i$. This happens by others' commits or a restore.
 
   Failures are not transitions, so they discharge nothing.
-- **E-B (at most once).** Under the basis condition, a proposal $(a,w,i)$ is applied at most once along any run, and after a failure its resubmission is rejected once anything has been committed.
+- **E-B (at most once).** Under the basis condition, along any run a proposal with basis $(g,i)$ is applied at most once, and at most one commit at all is applied at a given basis, including across restores. After a failure, its resubmission is rejected once anything has been committed or restored. The proof is the strict increase of the basis.
 
 **Conditional progress.** These are not theorems about arbitrary Workers. They are statements under explicit contracts, and no contract asks that a computation terminate or be correct.
 - **Opportunity fairness (contract):** an executor that is pending and live from some point on is eventually handed to a Worker.

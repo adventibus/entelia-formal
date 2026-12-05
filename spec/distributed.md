@@ -339,6 +339,6 @@ The correspondence is therefore the existing projection, not a new relation.
 | atomic application | a DEM commit projects to one EM commit (D-1) |
 | no silent discharge | release and revoke are not boundaries; empty commits only on a current view (D-W) |
 | resumption from the committed state | the journal is the authority; a new activation observes it, and rights are DEM metadata |
-| at most once (basis condition) | a commit under right $x$ with number $n$ is applied at most once (D-3); the realized commit is an EM commit on the current state |
+| at most once (basis condition $(\eta,\lvert J\rvert)$) | a commit under right $x$ with number $n$ is applied at most once (D-3); the realized commit is an EM commit on the current state |
 
 **Decision needed.** (6) The restriction of empty commits to views that agree with the actual observable state.
