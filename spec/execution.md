@@ -399,7 +399,7 @@ The fairness contract (E12.5) is about offers. $\operatorname{Executable}$ reads
 
 **The empty execution declares on the context it processed.** A Worker that finds nothing to do declares it for the context it computed on, not for whatever the context is when the declaration is applied. So the empty record carries that context: $(a,(),\bar V)$, where $\bar V$ is a context of $a$ in the form of Definition 5.2, $(d,O,(i_p)_{p\in O})$, with the endpoints named as in the journal.
 - **In the EM's own runs,** the Worker computes on the current state, so $\bar V=V_a(k)$.
-- **In the DEM,** $\bar V$ is the local view the right holds when the empty commit is made, with its endpoints renamed by the realization's renaming to the journal's names (D12).
+- **In the DEM,** $\bar V$ is the local view the right holds when the empty commit is made, restricted to its endpoints (D-O). That view is already in the journal's names: at observation they coincide, and after each commit the right stores the renamed view $\operatorname{Upd}^\rho$ (D12).
 - **The proposal itself** obeys the basis condition like every proposal, so it is applied at most once. $\bar V$ is content, not its basis.
 
 **Executable.** Let $\bar V_a(k)$ be the context in $a$'s last record since its allocation if that record is empty, and $\bot$ otherwise (no record, or a non-empty last record).
@@ -501,7 +501,13 @@ The position alone is not enough: after $\lvert J\rvert=5\xrightarrow{\text{comm
   - After a non-empty commit of $a$, $a\in\operatorname{Executable}$ if it is live.
   - After $(a,(),\bar V)$, $a\notin\operatorname{Executable}$ iff $V_a=\bar V$.
   - For $b\ne a$, after a commit of $a$, $b\in\operatorname{Executable}$ iff $\bar V_b=\bot$ or $V_b\ne\bar V_b$ in the new state.
-- **E-X2 (no silent removal).** If $a\in\operatorname{Executable}(k)$ and $a\notin\operatorname{Executable}(k')$ after one transition, then the transition is an empty commit of $a$, or $a$ is not live at $k'$, or it is a restore that discarded records. Failures are not transitions, so they remove nothing.
+- **E-X2 (no silent removal).** If $a\in\operatorname{Executable}(k)$ and $a\notin\operatorname{Executable}(k')$ after one transition, then one of these holds:
+  - the transition is an empty commit of $a$;
+  - $a$ is not live at $k'$;
+  - it is a restore that discarded records;
+  - it is a commit of another executor that returns $V_a$ to the context $a$ last declared done on: $V_a(k')=\bar V_a(k')$. For example $V_0\to V_1\to V_0$ with $\bar V_a=V_0$: not executable, executable, not executable. That is the intended semantics.
+
+  Failures are not transitions, so they remove nothing.
 - **E-B (at most once).** Under the basis condition, along any run at most one commit is applied at a given basis, including across restores. A resubmitted proposal is rejected once anything has been committed or restored.
 
 **Conditional progress.** These are statements under explicit contracts. No contract asks that a computation terminate or be correct.

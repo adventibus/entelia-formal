@@ -310,9 +310,9 @@ $$\operatorname{Executable}_{\mathrm{DEM}}(e)=\{a\in\operatorname{Executable}_{\
 
 None of this changes. A non-empty commit never affects $\operatorname{Executable}$ (E12.3), so every DEM commit that is applicable today stays applicable, and none of them can remove an executor from $\operatorname{Executable}$, whatever view it was computed on.
 
-**The empty commit is accepted like any other.** A Worker that finds nothing to do on its view commits $()$ under its right. The record is $(a,(),\rho(\Lambda))$: the view $\Lambda$ the right holds, which is what the Worker processed, with its endpoints renamed by the right's renaming $\rho$ to the journal's names. The DEM checks nothing about the actual context.
+**The empty commit is accepted like any other.** A Worker that finds nothing to do on its view commits $()$ under its right. The record is $(a,(),\Lambda)$: the view $\Lambda$ the right holds, restricted to its endpoints, which is what the Worker processed. It is already in the journal's names: at observation they coincide, and after each commit `NextRight` stores the renamed view $\operatorname{Upd}^\rho(\Lambda',\Lambda'')$. No renaming is applied at the empty commit, and the right has no renaming component. The DEM checks nothing about the actual context.
 
-Whatever differs between the actual context and $\rho(\Lambda)$, arrivals or endpoints from others since observation, residuals left by the monoid (E12.3), or endpoints given to $a$ by its own commits under option 3 below, makes $a$ executable again by the EM's definition. No information is lost, and no condition the Worker cannot check is placed on its commit. The DEM already holds $\Lambda$ and $\rho$ in the right, so the record needs no new state.
+Whatever differs between the actual context and $\Lambda$, arrivals or endpoints from others since observation, residuals left by the monoid (E12.3), or endpoints given to $a$ by its own commits under option 3 below, makes $a$ executable again by the EM's definition. No information is lost, and no condition the Worker cannot check is placed on its commit. The right already holds $\Lambda$, so the record needs no new state.
 
 **Starting and continuing are separate.** $\operatorname{Executable}$ governs starting; the right governs continuing.
 
@@ -320,7 +320,7 @@ Whatever differs between the actual context and $\rho(\Lambda)$, arrivals or end
 |---|---|
 | acquire (the DEM delegates a new execution) | as today, and $a\in\operatorname{Executable}_{\mathrm{DEM}}(e)$ |
 | non-empty commit | as today: the right, $\operatorname{LExec}$, $\operatorname{SideOK}$ (D-T) |
-| empty commit | as today: the right; the record carries the right's view $\rho(\Lambda)$ |
+| empty commit | as today: the right; the record carries the right's view $\Lambda$ |
 | release, revoke, restore | as today |
 
 A commit under a held right is never checked against $\operatorname{Executable}$. An execution started while $a$ was executable is committed even if others' commits have since made $a$ not executable (E12.3). The DEM's projection to EM commits is unchanged.
@@ -331,7 +331,7 @@ Rule 2 for the acquire premise:
 - **Why not derived:** acquire today requires only a live executor without a right.
 - **What it excludes:** only acquiring an executor that declared $()$ on its unchanged current context. No existing DEM run is excluded: without empty records every live executor is executable.
 
-**Boundaries correspond.** Only an empty commit removes $a$ from $\operatorname{Executable}$. It projects (D-1) to the EM's $(a,(),\bar V)$ with $\bar V=\rho(\Lambda)$.
+**Boundaries correspond.** Only an empty commit removes $a$ from $\operatorname{Executable}$. It projects (D-1) to the EM's $(a,(),\bar V)$ with $\bar V=\Lambda$.
 - Release and revoke change no EM state. An activation that ends without $()$ leaves $a$ executable, which is the safe direction.
 - An activation with several commits projects to the same EM records, one by one.
 
@@ -347,7 +347,7 @@ Rule 2 for the acquire premise:
 | at most once (basis $(\eta,\lvert J\rvert)$) | a commit under right $x$ with number $n$ is applied at most once (D-3); the realized commit is an EM commit at the current basis |
 
 **Proposed results.**
-- **D-W (no lost wakeup).** In every reachable DEM state, if $a$ is live and not in $\operatorname{Executable}_{\mathrm{EM}}(k_e)$, then $a$'s actual context equals the view, renamed to the journal's names, on which its last empty commit was declared. This is immediate from E12.3; what is to be proved is that $\rho(\Lambda)$ is a context of $a$ in the journal's names, so that the comparison is meaningful (from D-4 and the injectivity of $\rho$ on the view).
+- **D-W (no lost wakeup).** In every reachable DEM state, if $a$ is live and not in $\operatorname{Executable}_{\mathrm{EM}}(k_e)$, then $a$'s actual context equals the view, renamed to the journal's names, on which its last empty commit was declared. This is immediate from E12.3; what is to be proved is that the right's view, restricted to its endpoints, is a context of $a$ in the journal's names, so that the comparison is meaningful (from D-4).
 - **D-E (a later observation).** Assume two contracts:
   - **Activation fairness:** an executor in $\operatorname{Executable}_{\mathrm{DEM}}$ from some point on is eventually activated.
   - **No right is held forever:** every right is eventually released or revoked. This does not require a program to terminate: a revoke needs no cooperation from the Worker.
@@ -410,8 +410,8 @@ Rule 2 for the $\mathsf{term}$ condition:
 - **Why not derived.** $\operatorname{LExec}$ checks $O^{\Lambda'}=\varnothing$, which is not $O_a=\varnothing$ once others may have acted.
 - **What it excludes.** The commits described above, and nothing without $\mathsf{term}$.
 
-*Consequence for E12.* With option 3, $a$'s own commit can give $a$ an endpoint its view lacks (the second column above). A position-based $\operatorname{Executable}$ would then miss it, and a review found a second counterexample independent of option 3 (residuals in a non-cancellative monoid). E12.3 now records the processed context in the empty record, which handles both: the endpoint is in the actual context and not in $\rho(\Lambda)$, so $a$ stays executable, and a fresh right observes it.
+*Consequence for E12.* With option 3, $a$'s own commit can give $a$ an endpoint its view lacks (the second column above). A position-based $\operatorname{Executable}$ would then miss it, and a review found a second counterexample independent of option 3 (residuals in a non-cancellative monoid). E12.3 now records the processed context in the empty record, which handles both: the endpoint is in the actual context and not in $\Lambda$, so $a$ stays executable, and a fresh right observes it.
 
 *Rule 4.* Inside $\mathsf M_5$ alone, the restriction $a\ne b$ causes no problem: the view is exact, and the premise is checkable from it. The deficiency appears against the core principle: it makes the meaning of $\mathsf{dup}$ and $\mathsf{xfer}$ depend on whether $\bar q$ is $a$'s, which a stale view cannot show. That is the case for the change, for the user to accept or not.
 
-**Decisions needed.** (7) The empty commit is accepted under a valid right, with no condition on the actual context, and its record carries the right's view $\rho(\Lambda)$. (8) Acquire requires $a\in\operatorname{Executable}_{\mathrm{DEM}}(e)$. Commits are never checked against $\operatorname{Executable}$. (9) The core principle: with its exact limit (1), receiver-participating transfer (2), or self-transfer and self-duplication with the local $\mathsf{term}$ condition (3), with the E12 consequence.
+**Decisions needed.** (7) The empty commit is accepted under a valid right, with no condition on the actual context, and its record carries the right's view $\Lambda$. (8) Acquire requires $a\in\operatorname{Executable}_{\mathrm{DEM}}(e)$. Commits are never checked against $\operatorname{Executable}$. (9) The core principle: with its exact limit (1), receiver-participating transfer (2), or self-transfer and self-duplication with the local $\mathsf{term}$ condition (3), with the E12 consequence.
