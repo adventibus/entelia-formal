@@ -358,3 +358,8 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Core.c_S3
 #print axioms Entelia.Core.coreInstance_dec
 #print axioms Entelia.Core.Msgs.count_add
+#print axioms Entelia.Core.pl_journal
+#print axioms Entelia.Core.d_accounting
+#print axioms Entelia.Core.c_provenance
+#print axioms Entelia.Core.c_read_written
+#print axioms Entelia.Core.c_payload

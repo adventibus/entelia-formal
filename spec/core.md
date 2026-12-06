@@ -255,7 +255,7 @@ These are ordinary types of $\mathcal T$, given as examples: they show that regi
 | Stage | Work |
 |---|---|
 | C-L1 | $C_{\mathrm{Core}}$, $\ell_{\mathrm{Core}}$, $E_{\mathrm{Core}}$, open types, $\operatorname{dec}_{\mathrm{Core}}$; Core initial configurations and Core runs; G2 (prescribed-name realizability for every $\operatorname{LExec}_n$), G3, G4; G6 (S-1 with clause 3 for the types of $A$ and typed spawns for the creation of $A$'s executors). **Done:** `Core/Names.lean`, `Core/Machine.lean`, `Core/Instance.lean`, `Core/Proofs/` |
-| C-L2 | G5: message provenance in the free payload monoid, over the replayed history (kept through restore) |
+| C-L2 | G5: message provenance in the free payload monoid, over the replayed history (kept through restore). **Done:** `Core/Proofs/Provenance.lean` |
 | C-L3 | The registry and provider programs of C9; the composition guarantees, including Worker faults and restore |
 | C-L4 | A concrete Core run from $M_0^{\mathrm{Core}}=\{u,r\}$ with $e_0$: initial validity and executability; external input committed by $u$; the request delivered to $r$ over $e_0$; a response from $r$; release and reacquisition by the User Worker to observe it; a revocation of $u$'s right and recovery by ordinary acquire; Root creates and registers a provider $P$ in one commit; $P$ creates $a$ and $b$ with access channels to Root; Root unregisters $P$; $P$ hands its endpoints back and ends in a new activation; $a$ and $b$ continue; a commit from $P$'s earlier Worker is refused; a new provider is created and registered; a Worker failure; a restore, after which executors, channels and registry agree. A non-conforming developer executor cannot break any guarantee |
 | C-L5 | Axiom audit, `leanchecker`, review |
@@ -268,6 +268,10 @@ These are ordinary types of $\mathcal T$, given as examples: they show that regi
 - *G3* (`c_fresh`): under a held right $(x,n)$ no name $(x,n,i)$ is live. This is the form G2 uses; the invariant behind it (`NInv`) says every allocated name $(y,m,i)$ has $m$ smaller than the number of any held right $y$, and it is kept by restore.
 - *G4* (`c_preserve`): for a non-empty Core commit with canonical names, the $m$-th local step and the $m$-th realized step allocate the same name, position by position.
 - *G6* (`c_S1`, `c_S2`, `c_S3`): S-1 with clause 3 only for a set $T$ of types (`KeptFor`), initial executors of $A$ typed in $T$ (`InitTypedIn`), and every commit, by any creator, that creates an executor of $A$ giving it a typed initial state of a type in $T$ (`TypedCreation`). `g_S1` is the same statement for any DEM run. S-2 assumes clause 4 only for $T$ (`ChildrenFor`), for a commit that conforms with a type of $T$. S-3 needs no conformance. The SEM is not changed: these are its statements, with weaker hypotheses.
+
+**Reading the Lean (C-L2).**
+- *The identity.* `pl M p` is the payload at $p$, or $0$ when $p$ is not live; `wrJ p J` and `rdJ p J` sum the values the records of $J$ write at $p$ and read from $p$. For every legal journal, in any commutative monoid, $\mathrm{pl}(\operatorname{Replay}(M,J),p)+\mathrm{reads}(p)=\mathrm{pl}(M,p)+\mathrm{writes}(p)$ (`pl_journal`). A channel is removed only with empty payloads (Rule 4.14) and created with empty payloads, so no hypothesis on names is needed. `d_accounting` states it for every DEM-reachable state at every prefix of its journal, so restores included.
+- *G5* (`c_provenance`, `c_read_written`, `c_payload`): in `Msgs` with empty payloads in $M_0$, for every message $m$, $\#_m h(p)+\#_m\mathrm{reads}(p)=\#_m\mathrm{writes}(p)$, at every journal prefix. So the occurrences of $m$ read from $p$ up to any record are at most those written at $p$ up to it. The writer of each occurrence is the owner of $p$ at that step: that is the legality of the write step (`LegalStep`), not a further statement.
 
 ## C11. Decisions (2026-12-06)
 
