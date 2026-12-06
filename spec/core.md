@@ -1,12 +1,12 @@
 # Entelia-Core
 
-**Scope fixed 2026-12-06 · specification not started** · An instantiation of the SEM ([`specialized.md`](specialized.md)), over the DEM ([`distributed.md`](distributed.md)) and the EM ([`execution.md`](execution.md)), all used unchanged. Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
+**Scope fixed 2026-12-06 · specification drafted 2026-12-06 (proposed; decisions in C11)** · An instantiation of the SEM ([`specialized.md`](specialized.md)), over the DEM ([`distributed.md`](distributed.md)) and the EM ([`execution.md`](execution.md)), all used unchanged. Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
 
-This document fixes what Entelia-Core is and what it must define and prove. Its definitions, the hypotheses of its theorems and the trust scope (C5) are decided in the Core specification. Every new definition there carries the four answers of the design rules.
+Items marked **(proposed)** carry the four answers of the design rules (why necessary, why this model, why not derived, what it excludes) and wait for a decision (C11). Items marked **(fixed)** were fixed with the scope.
 
-## C0. Purpose
+## C0. Purpose (fixed)
 
-The Foundations, the EM, the DEM and the SEM are general mathematical models: none of them assumes how a particular Entelia system is built. The SEM can run arbitrary programs safely. Entelia-Core is the first model that decides how the actual Entelia system is built and how it behaves: its data, its programs, its initial configuration, and how its Workers behave. It is a formal model and an object of verification of its own, not a standard library and not an implementation.
+The Foundations, the EM, the DEM and the SEM are general mathematical models: none of them assumes how a particular Entelia system is built. The SEM can run arbitrary programs safely. Entelia-Core is the first model that decides how the actual Entelia system is built and how it behaves: its data, its system programs, its initial configuration, and how its Workers behave. It is a formal model and an object of verification of its own, not a standard library and not an implementation.
 
 | Model | Purpose |
 |---|---|
@@ -18,35 +18,124 @@ The Foundations, the EM, the DEM and the SEM are general mathematical models: no
 
 $$\underbrace{\mathsf{Foundations},\ \mathsf{EM},\ \mathsf{DEM},\ \mathsf{SEM}}_{\text{general mathematical models}}\ \xrightarrow{\ \text{instantiation}\ }\ \underbrace{\mathsf{Entelia\text{-}Core}}_{\text{formal system model}}\ \xrightarrow{\ \text{implementation}\ }\ \text{Entelia runtime and SDK}$$
 
-## C1. Definition
-
-$$\mathsf{Core}=\mathsf{SEM}[\mathcal I_{\mathrm{Core}}],\qquad \mathcal I_{\mathrm{Core}}=(C_{\mathrm{Core}},\ \ell_{\mathrm{Core}},\ \mathcal T_{\mathrm{Core}},\ \operatorname{dec}_{\mathrm{Core}}).$$
-
-Core fixes the SEM's parameters, an initial state $M_0^{\mathrm{Core}}$, the programs $\mathcal B_\tau$ of its types, and the Core Worker contract (C3). It adds no primitive operation, no state and no transition: the system is built from the operations of the machines below and the program relation.
-
 Core exists to run and compose arbitrary executors safely, not to run Agents. Agent, Tool and the Agent's environment are standard executors of Entelia-SEL, built with the Core SDK without any special Core privilege or private operation ([`overview.md`](overview.md) §1.2).
 
-**To decide in the Core specification: open types.** An SEM instance fixes $\mathcal T$, but SEL and applications define new types on Core. So $\mathcal T_{\mathrm{Core}}$ must contain the Core types and leave room for any developer types, and Core's theorems must hold for every such extension, whether or not the added types' Workers conform. Whether this is a family of instances $\mathcal I_{\mathrm{Core}}\oplus\mathcal T'$ or one instance with a parameter is decided there.
+## C1. What the lower models already decide
 
-## C2. What Core defines
+These facts shape every Core definition. Core can use them; it cannot change them (the Foundation is fixed).
 
-Each item is to be defined formally, separately from how it is implemented.
+| Fact | Source | Consequence for Core |
+|---|---|---|
+| $h(p)$ is written only by the owner of $p$ and read only by the owner of $\bar p$ | Rules 4.9, 4.10 | Who can have written what an executor reads is a structural fact, not a claim in the data. |
+| An endpoint is moved only by its owner (transfer, Rule 5.6), never copied, never taken | Theorems 5.9, 5.11 | The holders of an endpoint over time form a chain, each chosen by the previous holder. |
+| A channel is closed only by an executor owning both ends (Rule 4.14) | Rule 4.14 | While an executor holds one end, the channel and its name stay; nobody else can cut it. |
+| An executor is ended only by itself, and only when it owns no endpoint (Rule 4.15) | Rule 4.15 | No executor can end another. Termination of an executor is its own program's decision. |
+| Private data change only by the executor's own steps | Theorem 5.10 | A system executor's tables (identities, bindings, policies) change only by its own commits. |
+| A read takes any decomposition $h(p)=u+v$ | Rule 4.10 | What is read is constrained by what was written only through the payload monoid (C2.1). |
+| The Worker observes $(d,O,h\vert_O)$; EM identities and generations are not observable | DEM D2, D-O | Programs cannot name an executor by its EM identity; Core identities are data (C3). |
+| Structural safety needs no conformance; SEM guarantees hold for the conforming set $A$ | DEM D6; SEM S3, S4 | Core guarantees are relative to the executors Core trusts (C7). |
+| Restore replays a journal prefix; external effects are not undone | EM, DEM D7 | Core state is restored with the journal; what left the model is not (C9). |
 
-| Item | Defines and guarantees |
-|---|---|
-| Data | the concrete payload monoid $C_{\mathrm{Core}}$ and the message structure |
-| Identity | exact identification of an executor |
-| Authentication | verification of a request's sender |
-| Authorization | the policy for handling requests by sender |
-| Root | the system's initial configuration and connection management |
-| Management | contracts for creating, connecting and terminating executors |
-| Discovery and binding | how a needed service is found, reached and bound |
-| Provider | creating and providing executors on request |
-| Worker | the basic behaviour contract of a Worker that runs programs (C3) |
+## C2. The instance
 
-## C3. The Core Worker
+$$\mathsf{Core}[\mathcal T_{\mathrm{dev}}]=\mathsf{SEM}[\mathcal I_{\mathrm{Core}}\oplus\mathcal T_{\mathrm{dev}}],\qquad \mathcal I_{\mathrm{Core}}=(C_{\mathrm{Core}},\ \ell_{\mathrm{Core}},\ \mathcal T_{\mathrm{sys}},\ \operatorname{dec}_{\mathrm{Core}}).$$
 
-The EM and the DEM assume nothing about Workers' behaviour, and their structural safety does not depend on it. Core defines how a Worker of a correctly built system behaves:
+Core fixes the SEM's parameters, its system types, an initial state $M_0^{\mathrm{Core}}$, and the Core Worker contract (C8). It adds no primitive operation, no state and no transition.
+
+**C2.1 Data: payloads are finite multisets of messages (proposed).**
+
+$$C_{\mathrm{Core}}=\mathbb N^{(\mathcal M)},\qquad d+d'=d\uplus d',\qquad 0=\varnothing,$$
+
+for a set $\mathcal M$ of messages, which contains the states $\langle\tau,s\rangle$ of every type (C2.3), principal identities (C3) and the requests and replies of the system programs (C5). Private data are multisets too: a state is the singleton $\{\langle\tau,s\rangle\}$, and an execution may hold other messages in its data between commits.
+
+- **Why necessary.** Authentication soundness (C4) needs that a value read is made of values that were written. A read takes any decomposition (Rule 4.10); in $(\mathbb N,\max,0)$ one write of $5$ lets the reader read $3$, never written (SEM S9, counterexample moved here). In a free commutative monoid every decomposition of a sum of written messages is a sub-multiset: each message read was written, once, by someone.
+- **Why Core.** The SEM leaves $C$ open on purpose (S2.1); fixing it is instantiation.
+- **Why not derived.** No lower model fixes $C$.
+- **What it excludes.** Payload monoids that are not free, such as $\max$ or numeric sums. Developer programs lose nothing: any data can be encoded as messages.
+
+**C2.2 Computation is unrestricted (proposed).** $\ell_{\mathrm{Core}}=C\times C$.
+
+- **Why necessary.** External input enters by Compute (SEM S6), and programs are restricted by $\mathcal B_\tau$, not by $\ell$.
+- **Why Core.** $\ell$ is an SEM parameter.
+- **Why not derived.** $\ell$ must be fixed for the instance.
+- **What it excludes.** Nothing. No Core guarantee depends on what an executor computes in its own data: they rest on channel ownership (C4) and on the conformance of trusted executors (C7).
+
+**C2.3 Types and decoding: open types (proposed).** $\mathcal T=\mathcal T_{\mathrm{sys}}\sqcup\mathcal T_{\mathrm{dev}}$. The system types $\mathcal T_{\mathrm{sys}}$ are Root and Provider (C5). $\mathcal T_{\mathrm{dev}}$, with its states, initial states and programs, is a parameter: the types of SEL and of applications. $\operatorname{dec}(d)=(\tau,s)$ exactly when $d=\{\langle\tau,s\rangle\}$. Every Core theorem holds for every $\mathcal T_{\mathrm{dev}}$, and assumes nothing of developer programs: not even SEM clauses 1–4.
+
+- **Why necessary.** The scope requires that SEL and applications add types without changing Core, and that Core's guarantees survive any of them (C1 of the scope, `overview.md` §1.2).
+- **Why Core.** Which types the system has is the instance.
+- **Why not derived.** An SEM instance fixes $\mathcal T$ (S2.1).
+- **What it excludes.** Core theorems that depend on what a developer type does.
+- **Consequence for the Lean.** The SEM's S-1 assumes clauses 1–4 for every type (`Instance.Programs`). Core needs S-1 with the clauses assumed only for the types of the trusted set. That is a stronger SEM statement with a weaker hypothesis, proved the same way; the SEM is not changed.
+
+## C3. Identity (proposed)
+
+A **principal identity** is a message $\iota\in\mathcal P\subseteq\mathcal M$, assigned to an executor by the trusted executor that creates it (C5.2), and recorded in the creator's state together with the creator's end of the executor's first channel. Identities are hierarchical, $\iota=\iota_{\mathrm{creator}}\cdot k$ with $k$ a counter in the creator's state, so no two trusted creators assign the same one. The executors of $M_0^{\mathrm{Core}}$ have identities fixed in $M_0$.
+
+- **Why necessary.** Programs must be able to say who a request comes from (Authorization, Provider policy, the Agent and Workspace contracts of SEL). EM identities are not observable (C1), so they cannot serve.
+- **Why Core.** Identity is the first system-specific notion; the general models have only EM identities.
+- **Why not derived.** No existing data carry an observable, unique name of an executor.
+- **What it excludes.** Identities chosen by the executor itself. An executor may be told its identity in its initial state, but that value is only as good as its creator: a developer executor can write any value in its own data (C2.2), so Core never takes an executor's own data as its identity. Authentication is by channel (C4).
+
+**Identity correctness, statement.** In every state of a Core run, the identities recorded by trusted creators are pairwise distinct, and each denotes the one EM identity it was assigned to. *Restore:* a restore rolls back creators' counters with the executors created after the prefix, so within the model identities stay unique; an identity that left the model before the restore (an external effect) may later denote another executor. This is the DEM's statement about external effects (D7), not a defect, and it is recorded, not hidden.
+
+## C4. Authentication by channel (proposed)
+
+Core authenticates senders by channel, with no Auth executor and no credential in the model.
+
+**Delegation chain.** For an endpoint $p$ handed by a trusted creator to an executor with identity $\iota$ (in a transfer, or at Spawn), the *holders of $p$ since the handover* are that executor and every executor $p$ was later transferred to (each by the previous holder, C1).
+
+**Authentication soundness, statement.** In a Core run, suppose a trusted creator handed $p$ to identity $\iota$ and that, from then on, $b$ holds $\bar p$. Every message $b$ reads from $p$ after the handover was written to $p$ either before the handover by the trusted creator, or by a holder of $p$ since the handover. In particular, if the executor named $\iota$ never transfers $p$, every such message was written by it.
+
+- **Why necessary.** The scope's authentication soundness (correct sender information) must hold whatever developer executors do. A sender field in a message is a claim anyone can write; the endpoint a message arrives on is not (C1).
+- **Why Core.** It is stated with Core's payload monoid (C2.1) and Core's trusted creators (C5).
+- **Why not derived.** For a general monoid it is false (C2.1). It is not yet stated in any model.
+- **What it excludes.** An "original requester only" guarantee: a holder may delegate by transferring $p$, and its delegate is then authenticated as acting for $\iota$. This answers the question left open in the SEM (S5.1, moved here): a Provider's reply over $p$ reaches the current holder, which is the principal or its delegate, exactly the party authenticated. Also excluded: a mandatory Auth intermediary, credentials and tokens in the model. Authenticating an external party at the boundary stays a hypothesis on the boundary executor's Worker (SEM S6).
+
+**How a receiver learns $\iota$.** The trusted creator that hands $p$ to $\iota$'s executor and gives $\bar p$ to $b$ writes $\mathsf{bound}(\bar p,\iota)$ to $b$ on $b$'s channel to the creator, in the same commit. That message is itself authenticated by the theorem, applied to $b$'s channel to the creator, whose far end a trusted creator never transfers. The channel name stays valid while $b$ holds $\bar p$ (C1: nobody else can close it). Trust is thus anchored in $M_0^{\mathrm{Core}}$.
+
+## C5. System programs (proposed)
+
+Two system types. Everything else (registries of developer services, policies, Workspaces, Agents) is a developer type.
+
+**C5.1 Root.** $M_0^{\mathrm{Core}}$ contains one Root executor with identity $\iota_{\mathrm{Root}}$ and every payload empty ($h=0$). Each executor of $M_0$ other than Root holds a channel to Root. Root's state holds a directory: names of services mapped to Root's endpoints to them. Root's program:
+
+1. *discovery and binding:* on a request $\mathsf{lookup}(n)$ read on a channel to identity $\iota$, if its policy allows $(\iota,n)$, duplicate Root's endpoint to the service named $n$ (Rule 5.5), transfer the new end over the requester's channel, and write $\mathsf{bound}$ to the service for the requester (C4);
+2. *registration:* on $\mathsf{register}(n)$ from a channel to $\iota$, if its policy allows, record the channel under $n$;
+3. *creation:* forwards creation requests to a Provider, or acts as one (C5.2).
+
+Root never transfers or closes its end of a channel to an executor it manages, except at that executor's request.
+
+**C5.2 Provider.** A Provider's state holds a provision policy $\operatorname{Prov}\subseteq S_{\mathrm{Prov}}\times\mathcal P\times Q\times\sum_{\tau'}\operatorname{Init}_{\tau'}$ and an identity counter. On a request $q$ read on a channel to $\iota$, in one conforming commit: choose $(\tau',s_0')$ with $\operatorname{Prov}(s,\iota,q,(\tau',s_0'))$; assign the child the identity $\iota_{\mathrm{Prov}}\cdot k$; spawn the child with $\{\langle\tau',s_0'\rangle\}$ (and, if the policy says so, its identity); keep one end of the new channel as its management channel; and give the requester an endpoint to the child by a duplication across the management channel transferred over $p$, with $\mathsf{bound}$ messages to both sides.
+
+- **Why necessary.** Root and Provider are the scope's creation, connection and discovery (C2 of the scope). Two types suffice: discovery and binding are Root's duplications and transfers, creation is a Provider's spawn; no new operation (rule 6, composition).
+- **Why Core.** They are the system's initial configuration and its trusted creators.
+- **Why not derived.** No SEM type has a program.
+- **What it excludes.** An Auth type (C4 makes it unnecessary), a central registry of every executor, and a control channel imposed on developer executors beyond the one their creator keeps.
+
+**Authorization (proposed).** A policy is part of the state of the executor that applies it, and its program answers a request on a channel to $\iota$ only as the policy allows for $\iota$. For Root and Providers this is part of their program; for developer services it is their own program (SEL contracts). No global policy language.
+
+## C6. Management (proposed, with a limit to decide)
+
+- **Creating:** by a Provider (C5.2), as its policy allows.
+- **Connecting:** by Root's or a Provider's duplication across a channel it holds (C5.1).
+- **Terminating:** only the executor itself can end itself (C1). Core's contract is a request $\mathsf{stop}$ on the management channel, which a conforming program honours: it gives its endpoints back or closes them and commits $\mathsf{term}$. A developer executor that does not conform cannot be forced to end. What Core does guarantee for it: its creator keeps its management end, so it can stop serving the executor and refuse every request from it; nothing it holds is taken.
+- **Why this limit is a fact, not a choice.** Rule 4.15 lets only the actor end itself; changing it would change the Foundation (rule 4), and nothing so far shows that a forced termination is required rather than refusal of service. Recorded for decision (C11).
+
+**Root connectivity, statement (as achievable).** For every executor created through Root or a Provider in a Core run, its creator holds an endpoint whose peer is held by that executor or one of its delegates (C4), until the creator itself closes it. It is stated from the creator's side: a developer executor can transfer its own end away (Rule 5.6), so "the executor can reach Root" holds only for conforming executors.
+
+## C7. Trust scope (proposed)
+
+The **trusted set** $A_{\mathrm{sys}}$ is the identities of the system executors of $M_0^{\mathrm{Core}}$ and of every system-typed executor created by a commit of a trusted executor. Every Core theorem assumes that the run conforms for $A_{\mathrm{sys}}$ (SEM S3.2) and nothing else. Developer executors may run any program, conforming or not, and their Workers may behave arbitrarily within the DEM.
+
+- **Why necessary.** The scope requires that the trusted Workers and the tolerated failures are fixed before the theorems (C5 of the scope).
+- **Why Core.** Which executors are the system is Core's decision.
+- **Why not derived.** The SEM takes $A$ as a parameter.
+- **What it excludes.** Trust in a system-typed executor created by a developer executor: anyone can spawn data that decode as a Root (C2.2), but such an executor is outside the trusted lineage, and the `bound` messages it writes are not authenticated as a trusted creator's (C4). Also excluded: guarantees when a Worker running a trusted executor does not conform (SEM S3.3: such a Worker voids them).
+
+**Tolerated failures.** Every Worker may stop at any point; rights may be revoked; restores may occur. None of these is a commit, so none can break a Core invariant (C9).
+
+## C8. The Core Worker (fixed; formal reading proposed)
 
 1. acquire the execution right of an executable executor (DEM acquire);
 2. observe the local view;
@@ -57,60 +146,43 @@ The EM and the DEM assume nothing about Workers' behaviour, and their structural
 7. continue or stop according to the commit's result;
 8. release the right when the activation ends.
 
-A Core Worker also follows Core's authentication data, message structure and management contracts.
+A Worker may fail at any time: during local computation, before proposing, before receiving a result, after its right is revoked (its result can no longer be applied); another Worker may resume from the last committed state. Core defines the normal behaviour of Workers but never assumes that a Worker completes it.
 
-**Failure semantics.** A Worker may fail at any time:
+**Formal reading (proposed).** For safety, the contract is exactly conformance for $A_{\mathrm{sys}}$ (C7): steps 1–3, 6–8 are DEM transitions and SEM dispatch, and step 5 is the hypothesis. Failure is the absence of a transition. Nothing else about Workers enters a safety theorem; progress needs E12's fairness contracts and is not claimed.
 
-- during local computation;
-- before proposing a commit;
-- before receiving a commit's result;
-- after its right is revoked, when its result can no longer be applied;
-- another Worker may resume from the last committed state.
+## C9. Validity and theorems
 
-Core defines the normal behaviour of Workers but never assumes that a Worker completes it.
+$\operatorname{Valid}_{\mathrm{Core}}(e)$: the trusted executors are typed with their system types (SEM S-1 for $A_{\mathrm{sys}}$); their recorded identities are distinct and each denotes the EM identity it was assigned to (C3); each recorded binding names a channel whose far end the trusted executor holds or handed to the bound identity (C4, C6). A **Core run** is a DEM run from $M_0^{\mathrm{Core}}$ that conforms for $A_{\mathrm{sys}}$.
 
-## C4. Validity and target theorems
+| Theorem | Statement | Hypotheses |
+|---|---|---|
+| Core-V Validity preservation | $\operatorname{Valid}_{\mathrm{Core}}$ holds in every state of a Core run | Core run |
+| Core-I Identity correctness | C3 | Core run |
+| Core-A Authentication soundness | C4 | Core run; $C_{\mathrm{Core}}$ free (C2.1); $h=0$ in $M_0$ |
+| Core-P Provisioning correctness | a Provider's child exists with exactly the data its policy chose (SEM S-2), and the endpoint to it is held by the requester or its delegate | Core run |
+| Core-M Management safety | every creation and connection by a trusted executor satisfies its policy | Core run |
+| Core-R Root connectivity | C6, from the creator's side | Core run |
+| Core-S Specialization preservation | SEM S-1–S-3 for $A_{\mathrm{sys}}$, with clauses only for system types (C2.3) | Core run |
+| Core-F Worker fault safety | acquire, release and revoke leave $\operatorname{Valid}_{\mathrm{Core}}$; a failed Worker makes no transition | none beyond Core run |
+| Core-D Restore safety | $\operatorname{Valid}_{\mathrm{Core}}$ holds after restore | Core run |
 
-Core defines a validity condition $\operatorname{Valid}_{\mathrm{Core}}(e)$ on DEM states, and Core runs: DEM runs in which the commits of the Core executors follow the Core programs and the Core Worker contract. The goal:
+Core-D is proved like SEM S-1: the invariant is kept for the replay of every journal prefix.
 
-$$\operatorname{Valid}_{\mathrm{Core}}(e_0)\ \land\ e_0\xrightarrow{*}_{\mathrm{Core}}e\ \Longrightarrow\ \operatorname{Valid}_{\mathrm{Core}}(e).$$
+## C10. Lean plan
 
-| Theorem | Guarantee |
+| Stage | Work |
 |---|---|
-| Core validity preservation | the system invariants hold in every Core run |
-| Root connectivity | every managed executor can reach the Root |
-| Identity correctness | executors are identified correctly |
-| Authentication soundness | authenticated sender information is correct |
-| Management safety | the allowed creation and connection policies are kept |
-| Provisioning correctness | the executor created matches the request, and is delivered |
-| Specialization preservation | program types and execution semantics are kept (SEM S-1–S-3 for $\mathcal I_{\mathrm{Core}}$) |
-| Worker fault safety | Worker failures do not break the Core invariants |
-| Restore safety | Core validity holds after restore |
+| C-L1 | $C_{\mathrm{Core}}$, $\ell_{\mathrm{Core}}$, open types, $\operatorname{dec}_{\mathrm{Core}}$; S-1 with clauses only for the trusted types |
+| C-L2 | Message provenance in a free payload monoid (each message read was written by a holder of the written endpoint); Core-A |
+| C-L3 | Root and Provider as programs; $A_{\mathrm{sys}}$; $\operatorname{Valid}_{\mathrm{Core}}$; Core-V, Core-I, Core-P, Core-M, Core-R, Core-F, Core-D |
+| C-L4 | A concrete Core run: Root, a Provider creating a developer executor, a lookup and binding, a delegated endpoint authenticated as its principal, a non-conforming developer executor that cannot break any Core guarantee, a restore |
+| C-L5 | Axiom audit, `leanchecker`, review |
 
-Their precise statements and hypotheses are fixed in the Core specification.
+## C11. Decisions needed
 
-## C5. Trust scope
+1. **Data (C2.1).** Payloads are finite multisets of messages.
+2. **Authentication by channel (C4).** No Auth executor; the sender is the holder of the bound endpoint or its delegate.
+3. **Trust scope (C7).** The trusted set is the lineage of system executors from $M_0$; developer executors are arbitrary.
+4. **Termination and connectivity (C6).** Accept that a non-conforming executor cannot be forced to end (Rule 4.15), with Root connectivity stated from the creator's side; or show a requirement for forced termination, which would reopen the Foundation.
 
-That the authentication and management policies stay safe even when Workers run arbitrary wrong programs is a separate guarantee from the ones above. Before its theorems are stated, the Core specification fixes which Workers Core trusts and which kinds of failure it tolerates. The SEM's conformance hypothesis (S3.3) is the starting point: a non-conforming Worker that holds a right of an executor voids every guarantee depending on that executor.
-
-## C6. Input from the SEM (not decisions)
-
-Taken out of the SEM on 2026-12-06 (S10). None is decided for Core; the Core specification decides each against Core's actual requirements.
-
-- **Authority.** A proposed authority component $x$ in $\operatorname{dec}(d)=(\tau,x,s)$, fixed at creation by the creator or by $M_0$, with a type-independent clause "the authority at the end of $\hat w$ is the one at its start". Rationale: a common authority means one thing only if it is fixed. It does not establish authenticated identity: data are copyable (Rule 5.4). Git: `feb99f7`, `spec/specialized.md` S2.4.
-- **Requests and who wrote them.** A read takes any decomposition $h(p)=u+v$ (Rule 4.10), so a value read need not be one anyone wrote, and a theorem "a request read carries its writer's authority" is false for a general payload monoid:
-  - in $(\mathbb N,\max,0)$, a single write of $5$ lets the reader read $3$, which was never written;
-  - in $(\mathbb N,+,0)$, writes $2$ and $3$ let the reader read $1$.
-
-  It holds when payloads are finite multisets of messages, $C=\mathbb N^{(\mathcal M)}$, and a request is read as one message: every message read was written by someone or was in $h$ at $M_0$, which then needs a hypothesis on $M_0$. The SEM could not fix $C$, so it dropped the theorem. Core fixes $C_{\mathrm{Core}}$ (C2, Data), so this choice is open to Core, and it bears on authentication soundness. Git: `feb99f7`, `spec/specialized.md` S9.
-- **Provider.** A provision relation $\operatorname{Prov}\subseteq S_{\mathrm{Prov}}\times X\times Q\times\sum_{\tau'}X\times\operatorname{Init}_{\tau'}$, realized in one conforming commit: read the request from $p$, compute the child's data, spawn it, transfer the Provider's endpoint of the new channel over $p$. The endpoint reaches the **current** owner of $\bar p$ at the commit (Rules 5.5, 5.6), not necessarily the requester. Whether it must reach only the original requester was left open for Provider's and Auth's actual requirements.
-- **Auth.** An abstract relation $\mathcal A\subseteq S_{\mathrm{Auth}}\times X\times Q\times R$ that Auth's answers satisfy. Notes kept with it: initial trust comes from $M_0$; external truth is a hypothesis on the boundary executor's Worker; a policy in its holder's private data changes only by the holder's commits; nobody can take an endpoint from its holder, so access is withdrawn by refusal; Auth was not a mandatory intermediary.
-Agent and Tool are SEL executors (C1); the next two items are input to SEL, after Core.
-
-- **Agent.** Its inputs, state and outputs as nondeterminism of $\mathcal B_{\mathrm{Agent}}$, using the existing operations. No task success, termination or quality is proved.
-- **Tool.** The external effect is performed by the Worker outside the model. Its result enters only through the Tool's commits. Restore does not undo it, and retries and compensation belong to the Tool's program and state.
-- **Users.** A user takes part through an executor already in the system, whose Worker is the external adapter.
-
-## C7. Order
-
-By the one-model-at-a-time rule: the SEM Lean (`specialized.md` S8, done 2026-12-06), then the Core specification, the Core Lean, and a concrete Core run.
+Also proposed, with no alternative put forward: unrestricted $\ell$ (C2.2), open types (C2.3), hierarchical identities (C3), Root and Provider as the only system types (C5), and the formal reading of the Worker contract (C8).

@@ -110,7 +110,7 @@ The relations differ in kind. Only the Foundations are a chain of one-step refin
 
 ## 3. Identifiers
 
-Statements and sections are labelled by model: E-… and E0–E12 for the EM, D-… and D0–D12 for the DEM, S-… and S0–S10 for the SEM, C0–C7 for Entelia-Core. The Lean names follow: for example `e_A2`, `d_4`, `EState`, `DState`, `ReachD`.
+Statements and sections are labelled by model: E-… and E0–E12 for the EM, D-… and D0–D12 for the DEM, S-… and S0–S10 for the SEM, C0–C11 for Entelia-Core. The Lean names follow: for example `e_A2`, `d_4`, `EState`, `DState`, `ReachD`.
 
 ## 4. Verification state
 
@@ -124,7 +124,7 @@ Statements and sections are labelled by model: E-… and E0–E12 for the EM, D-
 | 4a | DEM: preserving Executable; option 3 for `SideOK` | Approved 2026-12-06 ([`distributed.md`](distributed.md) D12). Done 2026-12-06: option 3 (Foundation, DEM: `SideOK` removed, D-I, every `LExecN` under a held right committable), acquire requires `Executable`, the empty commit under every held right, D-W |
 | 5 | SEM specification | Approved 2026-12-06; reduced the same day to specialization and conformance ([`specialized.md`](specialized.md) S10) |
 | 6 | SEM Lean, concrete run, review | Done 2026-12-06 ([`specialized.md`](specialized.md) S8) |
-| 7 | Entelia-Core specification | Scope fixed 2026-12-06 ([`core.md`](core.md)); next |
+| 7 | Entelia-Core specification | Drafted 2026-12-06, proposed ([`core.md`](core.md) C11) |
 | 8 | Entelia-Core Lean, concrete run, review | After the Core specification is approved |
 | 9 | Core API specification | After the Core formal specification |
 | 10 | Entelia-SEL formal contracts | After Core |
