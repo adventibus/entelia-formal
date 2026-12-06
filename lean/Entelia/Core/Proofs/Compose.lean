@@ -1,5 +1,5 @@
 /-
-  Entelia-Core — Proofs: the User–Root composition (`spec/core.md` C5, C6)
+  Entelia-Core — Proofs: the User–Root composition (`spec/core.md` C11.1, C11.2)
 
   For a CEM run in which the User `u₀` and Root `r₀` conform with canonical names
   (`AdminStep`), from `M₀` where `u₀` owns `e₀⁺` and Root `e₀⁻`, in every state, Worker
@@ -171,7 +171,7 @@ theorem lj_step (A : Admin N E K C) {τ : I.T} (hv : Valid4 M0) {u0 : U}
     rw [hids, path_ids_exec hw hd0 hd1]
     exact hfull.2
 
-/-- The User never ends and owns `e₀⁺` (C5): in every state of a CEM run in which the User
+/-- The User never ends and owns `e₀⁺` (C11.1): in every state of a CEM run in which the User
     conforms with canonical names, from `M₀` where it is live and owns `e₀⁺`. Worker faults
     and restores included. -/
 theorem sel_user_owner (A : Admin N E K C) {τ : I.T} (hv : Valid4 M0) {u0 : U}
@@ -207,7 +207,7 @@ theorem sel_user_owner (A : Admin N E K C) {τ : I.T} (hv : Valid4 M0) {u0 : U}
 
 /-! ## The configuration endpoint is never registered -/
 
-/-- C6, configuration endpoint: in every state of a run in which the User and Root conform,
+/-- C11.2, configuration endpoint: in every state of a run in which the User and Root conform,
     Root keeps `e₀⁻`, every entry is an endpoint Root owns, and `e₀⁻` is never an entry. -/
 theorem sel_config_endpoint (A : Admin N E K C) {τu τr : I.T} (hv : Valid4 M0)
     (hge : ∀ x, A.rget (A.renc x) = some x) {u0 r0 : U} (hne : u0 ≠ r0) (hu0 : u0 ∈ M0.2.dom)
@@ -480,7 +480,7 @@ theorem rdJ_ge {p : Ref E} {m : Msg} {u v : Msgs Msg} {rec : Record U E (Msgs Ms
 
 variable {Im : Instance (CName E0 X) (Msgs Msg)} {M0m : RawState4 U (CName E0 X) (Msgs Msg)}
 
-/-- Request provenance (C5, C6). In a CEM run in which the User and Root conform with
+/-- Request provenance (C11.1, C11.2). In a CEM run in which the User and Root conform with
     canonical names, from `M₀` with empty payloads where the User is live and owns `e₀⁺`: at
     every prefix of the history, every occurrence of a message in a read of `e₀⁺`'s payload
     (Root's reads through `e₀⁻`) was written at `e₀⁺` in that prefix, by a commit of the User
@@ -521,7 +521,7 @@ end Messages
 
 /-! ## Name uniqueness over a run -/
 
-/-- P-6 for Root (C6): in every state of a conforming run, Root's data decodes to entries with
+/-- P-6 for Root (C11.2): in every state of a conforming run, Root's data decodes to entries with
     distinct names. -/
 theorem sel_names (A : Admin N E K C) {τr : I.T} (hv : Valid4 M0)
     (hB : I.B τr = (A.rootP I τr).B) (hVal : (A.rootP I τr).Valid)

@@ -1,5 +1,5 @@
 /-
-  Entelia-Core — Proofs: the User (`spec/core.md` C5)
+  Entelia-Core — Proofs: the User (`spec/core.md` C11.1)
 
   * P-1 for the User: its program is a valid Standard Program (`userValid`).
   * Program-level provenance: channel events leave the User's state unchanged (`user_chan`),
@@ -135,7 +135,7 @@ theorem user_write {Λ : LView E C} {w : List (LStep E C)} (hB : (A.userP I τ).
       · simp at hw
       · exact absurd hw List.not_mem_nil
 
-/-- Program-level provenance (C5): every write of a User commit is on `e₀⁺` and is the request
+/-- Program-level provenance (C11.1): every write of a User commit is on `e₀⁺` and is the request
     of an item that was in the User's decoded state or came with an external event the commit
     took in; channel events contribute no item (`user_chan`). -/
 theorem user_provenance {Λ : LView E C} {w : List (LStep E C)} (hB : (A.userP I τ).B Λ w)
@@ -187,7 +187,7 @@ def ConfBy {τ : I.T} (P : SProg I τ) (c : Cre U) (s : DState W X U (CName E0 X
   ∀ w x n lw, l = .commit c w x n lw → ∀ r, s.right c = some r →
     (lw = [] ∨ P.B r.view lw) ∧ Canonical r.rid r.count 1 lw
 
-/-- Retention (C5): in every state of a CEM run in which the User `u₀` conforms with
+/-- Retention (C11.1): in every state of a CEM run in which the User `u₀` conforms with
     canonical names, from an initial state where it owns `e₀⁺`, the User owns `e₀⁺` while it
     is live. Worker faults and restores included; nothing is assumed of other executors. -/
 theorem sel_retention (A : Admin N (CName E0 X) K C) {τ : I.T} (hv : Valid4 M0) {u0 : U}

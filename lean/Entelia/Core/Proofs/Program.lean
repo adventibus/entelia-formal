@@ -1,5 +1,5 @@
 /-
-  Entelia-Core — Proofs: the Standard Program Model (`spec/core.md` C2.3, C2.4)
+  Entelia-Core — Proofs: the Standard Program Model (`spec/core.md` C9.3, C9.4)
 
   P-1: a valid Standard Program is an SEM program (clauses 1–4: `sprog_obs`, `sprog_legal`,
   `sprog_kept`, `sprog_children`; `programs_of` for an instance all of whose types are
@@ -188,7 +188,7 @@ theorem intake_chain :
   | Λ, _, _, _, _, _, .chan _ hh hi => .hedge Λ _ hh (intake_chain hi)
   | Λ, _, _, _, _, _, .ext _ hh hi => .hedge Λ _ hh (intake_chain hi)
 
-/-- C2.4: a conforming commit that leaves the executor live goes from the decoded state of
+/-- C9.4: a conforming commit that leaves the executor live goes from the decoded state of
     its view to the decoded state after it along its expansion: the handler edges of its
     intake, then at most one transition edge. -/
 theorem sprog_expansion (hV : P.Valid) {Λ Λ' : LView E C} {w : List (LStep E C)}

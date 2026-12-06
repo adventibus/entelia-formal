@@ -1,8 +1,8 @@
 /-
-  Entelia-Core — A concrete CEM run of User and Root (stage C-L7, `spec/core.md` C9)
+  Entelia-Core — A concrete CEM run of User and Root (stage C-L7, `spec/core.md` C12.1)
 
-  A witness for C5 and C6: the CEM instance with three types, all Standard Programs:
-  `user` (the User of C5), `root` (Root of C6) and `svc` (a service Root creates, which
+  A witness for C11.1 and C11.2: the CEM instance with three types, all Standard Programs:
+  `user` (the User of C11.1), `root` (Root of C11.2) and `svc` (a service Root creates, which
   sends one message on an endpoint it owns). The service exists only to exercise the run:
   it is not part of the User–Root semantics.
 
@@ -96,7 +96,7 @@ def Init : (τ : Ty) → St τ → Prop
 /-- The instance without programs, over which the Standard Programs are written. -/
 abbrev I0 : Instance E D := coreInstance E Msg Ty St Init (fun _ _ _ => False) decM
 
-/-! ## User and Root (C5, C6) and the service -/
+/-! ## User and Root (C11.1, C11.2) and the service -/
 
 /-- The parameters of User and Root: `e₀⁺`, requests as single messages, and the service as
     the only initial state Root creates. -/

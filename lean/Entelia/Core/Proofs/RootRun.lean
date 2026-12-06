@@ -1,5 +1,5 @@
 /-
-  Entelia-Core — Proofs: Root over a CEM run (`spec/core.md` C6)
+  Entelia-Core — Proofs: Root over a CEM run (`spec/core.md` C11.2)
 
   * `sel_registry`: in every state of a CEM run in which Root conforms with canonical names,
     restores included, Root owns every endpoint of `RReg` of its data: its entries
@@ -26,7 +26,7 @@ variable {I : Instance (CName E0 X) C} {M0 : RawState4 U (CName E0 X) C}
 
 local notation "E" => CName E0 X
 
-/-- Root over a run (C6): Root owns every endpoint of `RReg` of its data. -/
+/-- Root over a run (C11.2): Root owns every endpoint of `RReg` of its data. -/
 theorem sel_registry (A : Admin N E K C) {τ : I.T} (hv : Valid4 M0)
     (hge : ∀ x, A.rget (A.renc x) = some x) {r0 : U} {d0 : C}
     (hd0 : M0.2.lookup r0 = some d0) (hx0 : A.rget d0 = some ([], []))
@@ -151,7 +151,7 @@ theorem canonical_drop {x : X} {n : Nat} :
     have := canonical_drop (i := i + 1) (w1 := w1) (w2 := w2) h
     simpa [Nat.add_assoc, Nat.add_comm 1] using this
 
-/-- Discovery (C6): a CEM commit of Root's connect transition after an intake, with canonical
+/-- Discovery (C11.2): a CEM commit of Root's connect transition after an intake, with canonical
     names and a request endpoint `p` that exists before the commit, gives the requester (the
     owner of `p̄`) one end of a new channel `f`, and the owner of `q̄` the other. -/
 theorem root_discovery {s s' : DState W X U E C} {cre : Cre U} {w : W} {x : X} {n : Nat}

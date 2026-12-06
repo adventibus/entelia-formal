@@ -1,7 +1,7 @@
 /-
-  Entelia-Core — A concrete CEM run of Standard Programs (stage C-L3, `spec/core.md` C9)
+  Entelia-Core — A concrete CEM run of Standard Programs (stage C-L3, `spec/core.md` C12.1)
 
-  A witness for C2: the CEM instance (`spec/cem.md` K2) with two types, both given by
+  A witness for C9: the CEM instance (`spec/cem.md` K2) with two types, both given by
   Standard Programs, so that P-1 makes them SEM types and the history theorems apply.
 
   * `user`: state an outbox of signals. An external event `ext l` (input from outside) is
@@ -85,7 +85,7 @@ def Init : (τ : Ty) → St τ → Prop
 /-- The instance without programs, over which the two Standard Programs are written. -/
 abbrev I0 : Instance E D := coreInstance E Msg Ty St Init (fun _ _ _ => False) decM
 
-/-! ## The two Standard Programs (C2.2) -/
+/-! ## The two Standard Programs (C9.2) -/
 
 /-- The signals of an outbox, as a payload. -/
 def sigs (l : List Sig) : D := mk (l.map .sig)

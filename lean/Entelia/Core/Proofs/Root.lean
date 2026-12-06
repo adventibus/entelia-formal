@@ -1,5 +1,5 @@
 /-
-  Entelia-Core — Proofs: Root (`spec/core.md` C6)
+  Entelia-Core — Proofs: Root (`spec/core.md` C11.2)
 
   * P-1 for Root: a valid Standard Program (`rootValid`).
   * Admin-only configuration, program level: a handler changes the entries, or records

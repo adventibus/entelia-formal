@@ -13,3 +13,9 @@ import Entelia.Core.Proofs.Root
 import Entelia.Core.Proofs.RootRun
 import Entelia.Core.Proofs.Compose
 import Entelia.Core.AdminRun
+import Entelia.Core.Contract.Trace
+import Entelia.Core.Contract.Request
+import Entelia.Core.Contract.Environment
+import Entelia.Core.Contract.Provider
+import Entelia.Core.Contract.Registry
+import Entelia.Core.Contract.Statements

@@ -1,10 +1,10 @@
 /-
-  Entelia-Core — The Standard Program Model (`spec/core.md` C2)
+  Entelia-Core — The Standard Program Model (`spec/core.md` C9)
 
   A program `P = (S, D, Init, T, H)` for a type `τ` of an SEM instance: states `X` with a
   control part `ctl : X → Ctl`, events from channels (`read`) or from outside (Compute), an
   admission policy, handlers, normal transitions, and a rest policy. Its translation
-  `P.B` is an SEM program relation (C2.3):
+  `P.B` is an SEM program relation (C9.3):
 
   * rest: the empty execution, when `Rest` allows it;
   * step: intake fragments `[read p u m, comp (enc x₁)]` (channel event) or
@@ -25,12 +25,12 @@ set_option linter.unusedSectionVars false
 
 variable {E C : Type} [DecidableEq E] [CommMonoid C]
 
-/-- C2.2: an event, from a channel or from outside. -/
+/-- C9.2: an event, from a channel or from outside. -/
 inductive Ev (E C In : Type) where
   | chan (p : Ref E) (m : C)
   | ext (i : In)
 
-/-- C2.2: a Standard Program for type `τ` of instance `I`. -/
+/-- C9.2: a Standard Program for type `τ` of instance `I`. -/
 structure SProg (I : Instance E C) (τ : I.T) where
   X : Type
   Ctl : Type
@@ -52,7 +52,7 @@ namespace SProg
 
 variable (P : SProg I τ)
 
-/-- C2.3: the intake fragments, from view `Λ` and state `x`, reaching view `Λk` and state
+/-- C9.3: the intake fragments, from view `Λ` and state `x`, reaching view `Λk` and state
     `xk`, taking in the events `evs`. Each handler sees the view after the earlier reads. -/
 inductive Intake : LView E C → P.X → List (LStep E C) → LView E C → P.X → List (Ev E C P.In) →
     Prop
@@ -68,11 +68,11 @@ inductive Intake : LView E C → P.X → List (LStep E C) → LView E C → P.X 
       Intake { Λ with priv := P.enc x1 } x1 w Λk xk evs →
       Intake Λ x (.comp (P.enc x1) :: w) Λk xk (.ext i :: evs)
 
-/-- C2.3: the final fragment: the typed state, unless the transition ends the executor. -/
+/-- C9.3: the final fragment: the typed state, unless the transition ends the executor. -/
 def Fin (o : List (LStep E C)) (x' : P.X) (f : List (LStep E C)) : Prop :=
   (f = [.comp (P.enc x')] ∧ LStep.term ∉ o) ∨ (f = [] ∧ ∃ o', o = o' ++ [.term])
 
-/-- C2.3: the translation `B_τ[P]`. -/
+/-- C9.3: the translation `B_τ[P]`. -/
 def B (Λ : LView E C) (w : List (LStep E C)) : Prop :=
   ∃ x0, P.get Λ.priv = some x0 ∧
     ((w = [] ∧ P.Rest Λ x0) ∨
@@ -80,7 +80,7 @@ def B (Λ : LView E C) (w : List (LStep E C)) : Prop :=
        ((o = [] ∧ x' = xk ∧ evs ≠ []) ∨ P.T Λk xk o x') ∧ P.Fin o x' f ∧
        w = wi ++ o ++ f ∧ ∃ r, LExec I.ℓ Λ w r)
 
-/-- C2.3: the conditions under which `B_τ[P]` is an SEM program (clauses 1–4). -/
+/-- C9.3: the conditions under which `B_τ[P]` is an SEM program (clauses 1–4). -/
 structure Valid : Prop where
   get_enc : ∀ x, P.get (P.enc x) = some x
   typed : ∀ x, typeOf I (P.enc x) = some τ
@@ -91,12 +91,12 @@ structure Valid : Prop where
   children : ∀ Λ x o x' v e σ, P.T Λ x o x' → LStep.spawn v e σ ∈ o → TypedInit I v
   noRead : ∀ Λ x o x' p u v, P.T Λ x o x' → LStep.read p u v ∉ o
 
-/-- C2.2: every handler and transition follows the intended graph on the control part. -/
+/-- C9.2: every handler and transition follows the intended graph on the control part. -/
 structure Graph : Prop where
   h_graph : ∀ Λ x e x', P.H Λ x e x' → P.ctl x' = P.ctl x ∨ P.Rh (P.ctl x) (P.ctl x')
   t_graph : ∀ Λ x o x', P.T Λ x o x' → P.ctl x' = P.ctl x ∨ P.Rt (P.ctl x) (P.ctl x')
 
-/-- C2.4: the expansion of a commit: a path of handler and transition edges. -/
+/-- C9.4: the expansion of a commit: a path of handler and transition edges. -/
 inductive Chain : P.X → P.X → Prop
   | refl (x : P.X) : Chain x x
   | hedge {x x1 x' : P.X} (Λ : LView E C) (e : Ev E C P.In) :

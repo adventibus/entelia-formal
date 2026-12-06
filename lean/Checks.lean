@@ -434,7 +434,7 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.CEM.Run.runCS35
 #print axioms Entelia.CEM.Run.runR35
 
--- Entelia-Core: the Standard Program Model (C2), User and Root (C5, C6)
+-- Entelia-Core: the Standard Program Model (C9), User and Root (C11.1, C11.2)
 #print axioms Entelia.Core.sprog_obs
 #print axioms Entelia.Core.sprog_legal
 #print axioms Entelia.Core.sprog_kept
@@ -489,3 +489,11 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Core.AdminRun.refuse_e0
 #print axioms Entelia.Core.AdminRun.refuse_nonadmin
 #print axioms Entelia.Core.AdminRun.refusals_run
+
+-- Entelia-Core: contracts (C3.4–C3.6, C4.2, C5.2, C6.1–C6.2) and the C8.4 statements
+#print axioms Entelia.Core.cRun_reach
+#print axioms Entelia.Core.cRun_reachD
+#print axioms Entelia.Core.x1_of_noAnswer
+#print axioms Entelia.Core.release_step
+#print axioms Entelia.Core.r4
+#print axioms Entelia.Core.x4_persistent

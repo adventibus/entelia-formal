@@ -1,7 +1,7 @@
 /-
   Entelia-Core — Proofs: local paths of Standard Program commits
 
-  Facts about local executions used by the programs of C5–C6: a path splits at an
+  Facts about local executions used by the programs of C11.1–C11.2: a path splits at an
   append; reads and Computes keep the endpoints a view owns; an intake consists of reads and
   Computes; and a non-empty commit of `B_τ[P]` that does not end the executor is its intake,
   its transition's fragment and the final Compute, along one path.
