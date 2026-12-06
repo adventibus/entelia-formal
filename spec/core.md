@@ -773,6 +773,34 @@ Then the Core closing review and the four gates. SEL formalization starts only a
 - Core programs are the CEM programs satisfying its contracts.
 - Core adds no state, transition or primitive.
 
+**Top-level principles** (proposed 2026-12-07). Every Core definition and theorem is judged by them.
+
+1. **Independent development.**
+   - An executor can be written knowing only the shared contracts, never another executor's representation, algorithm or implementation.
+   - Theorems are parametric: they hold for every program satisfying the relevant contracts. So replacing a registry by a completely different program that satisfies the same contract, under the same composition conditions, keeps every guarantee derived from that contract.
+   - Restrictions are allowed where a guarantee needs them. Core does not allow every implementation, only every implementation of the contracts.
+2. **Distributed execution.**
+   - A program decides its executions from its own observation.
+   - A locally legal execution under a valid right stays committable (DEM D12).
+   - Core adds no commit-time check against hidden or global state, no synchronization requirement and no cross-executor dependency.
+3. **Atomic boundary.**
+   - A commit is the legal steps of one executor: Spawn + Write, Dup + Transfer + Write, Read + Compute + Write, and dropping data + Close are each one commit.
+   - A logical interaction among several executors, such as a request and the processing of its answer, or spawning a child and the child's first execution, is a composition of commits of different executors, never a new atomic operation.
+4. **Three levels, kept apart.**
+   - Structural legality: DEM, $\operatorname{LExec}_n$.
+   - Program conformance: SEM, $\mathcal B_	au$.
+   - Core contract conformance.
+
+   Core contracts restrict which executions a program chooses. They never change which executions the DEM accepts. A failed Core contract or composition hypothesis does not make a legal CEM execution illegal: the corresponding theorem simply does not apply.
+5. **Limits of local observation**, inherited and stated, not removed:
+   - a counterpart's ownership may change between observation and commit, so a write through $p$ reaches the owner of $ar p$ at the commit, which may not be the observed one;
+   - endpoints and messages may arrive after the observation, and not appear in the view;
+   - the view is a subset of the actual state, not equal to it.
+6. **Conditions where they belong.** When a stronger guarantee needs counterpart retention, stable bindings, message association or cooperation, the need is stated either as a local program contract (satisfiable from the program's own observation) or as an explicit composition hypothesis of that theorem. It is never assumed silently, and never enforced by the machine.
+   - Example: R-5 connects to the actual counterpart at the commit. R-5′, with the hypothesis that the peer keeps its end (R-6), connects to the intended service. No lookup commit is refused because the peer changed.
+7. **No theorem first.** Core does not state an impossible or overly strong theorem and then narrow definitions or legal executions to prove it.
+8. **Developer-facing limits.** The limits of 5 and 6 are part of the executor programming contract and the interfaces. The Standard Program Model preserves them: its handlers and transitions are relations on the view (C2), and its translation is an SEM program relation.
+
 **Properties Core preserves**, as fixed criteria. A contract that would weaken one of them is wrong:
 
 | Property | Meaning in Core |
@@ -905,6 +933,7 @@ Then the Core closing review and the four gates. SEL formalization starts only a
   - **R-4:** every entry added was requested through some $p$ and accepted by $\operatorname{Allow}$ at its read. With C5's provenance, this gives Root's admin-only configuration.
   - **R-5:** a lookup connects the requester to the owner of $\bar q$ at the commit (`c_discovery`, X-1). If that owner is the registry (a deliberate self-channel, or a returned service end), the statement is the same. Binding to the intended service is R-6's hypothesis, and cleanup policy is the registry's.
   - **R-6:** unchanged.
+  - **R-5′ (conditional composition theorem):** if $(n,q)$ is an entry, the service $P$ owns $\bar q$ from the registration until the lookup commit (PeerRetained, a hypothesis on $P$, for example given by R-6 when $P$ never transfers $\bar q$), and the registry executes the lookup, then the requester is connected to $P$. When the hypothesis fails, the lookup is still legal and R-5 still describes it.
   - **Retention, derived:** the registry keeps its entries and $\mathrm{Res}$ while they are designated. Every other endpoint it may return, close or transfer. Persistent access for its clients is a hypothesis on it (X4.2), satisfied by witnesses that keep environment far ends.
 - **Witness.** The C10.1 program, with answers and cleanup of returned entries. Root is an instance; its commits never give anything away, so the old R-2 statement holds for it.
 
@@ -963,6 +992,23 @@ Then the Core closing review and the four gates. SEL formalization starts only a
 | P "exactly" | V-2 equality | a child given capabilities the policy did not choose | inclusion only (the user required equality) | extra transfers to a child in its creating commit |
 
 Removed after the review: shared retention; the ending path and $\mathsf{xfer}\ e\ e$ as definitions; no provisioning or lookup while ending; the self-channel lookup exclusion; the environment use condition and the race repair; required decoders for accepted work, designations and ending; the stop acceptance obligation; Administration.
+
+### C11.6a Review against the top-level principles
+
+| Item | Locally satisfiable from own observation (2) | Within one executor's commit (3) | Parametric, no peer internals (1) | Role composition kept | Failure only disables a theorem (4) |
+|---|---|---|---|---|---|
+| X1 grounding | yes: own reads, own steps, own data | yes; the requester's handling is its own later commit | yes; $\operatorname{Ans}$ is a shared message relation | yes | yes |
+| X2 Stop | no obligation | — | yes | yes | yes |
+| R1 consistency | yes: $\operatorname{ent}$, $\mathrm{Res}$ and $O^\Lambda$ are observed | yes | yes | yes; other endpoints free | yes |
+| R2 additions | yes: $f\in O^\Lambda$, own table, own policy | yes | yes | yes | yes |
+| R3 lookup result | yes: dup across an observed owned entry; no check of who owns $ar q$ | yes | yes | yes; self-channels and own client use allowed | yes |
+| P exact capabilities | yes: only the commit's own steps toward its own spawn end | yes; the child's first execution is a later commit of the child | yes | yes; helper spawns free | yes |
+| R-5, R-5′, R-6 | — | — | yes | — | yes: PeerRetained is a hypothesis, never a commit condition |
+| X4.1–X4.4 | — | delivery and acceptance are separate commits | yes | framing kept | yes: the actual-state conditions are hypotheses; non-observation proves nothing |
+| X-1 | — | — | yes | — | yes: H1 and H-resp are hypotheses |
+| Inheritance, reconfiguration, dismantling | — | compositions of commits | yes | yes | yes |
+
+No contract refers to a counterpart's ownership, data or program. Every condition on another executor is a hypothesis of a theorem.
 
 ### C11.7 Not included (design rule 0)
 
