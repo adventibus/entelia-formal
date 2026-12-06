@@ -55,6 +55,55 @@ instance : CommMonoid (Msgs M) where
 
 variable [DecidableEq M]
 
+/-- Removing one occurrence. -/
+def eraseOne (a : M) : List M → List M
+  | [] => []
+  | b :: l => if b = a then l else b :: eraseOne a l
+
+theorem perm_eraseOne {a : M} : ∀ {l : List M}, a ∈ l → l.Perm (a :: eraseOne a l)
+  | [], h => absurd h List.not_mem_nil
+  | b :: l, h => by
+    unfold eraseOne
+    by_cases hb : b = a
+    · subst hb; rw [if_pos rfl]
+    · rw [if_neg hb]
+      have ha : a ∈ l := by
+        rcases List.mem_cons.1 h with h | h
+        · exact absurd h.symm hb
+        · exact h
+      exact ((perm_eraseOne ha).cons b).trans (List.Perm.swap a b _)
+
+def permB : List M → List M → Bool
+  | [], l' => l'.isEmpty
+  | a :: l, l' => if a ∈ l' then permB l (eraseOne a l') else false
+
+theorem permB_sound : ∀ {l l' : List M}, permB l l' = true → l.Perm l'
+  | [], l', h => by
+    cases l' with
+    | nil => exact List.Perm.refl _
+    | cons _ _ => simp [permB] at h
+  | a :: l, l', h => by
+    unfold permB at h
+    by_cases ha : a ∈ l'
+    · rw [if_pos ha] at h
+      exact ((permB_sound h).cons a).trans (perm_eraseOne ha).symm
+    · rw [if_neg ha] at h; cases h
+
+theorem permB_complete : ∀ {l l' : List M}, l.Perm l' → permB l l' = true
+  | [], l', h => by
+    rw [← List.Perm.nil_eq h]; rfl
+  | a :: l, l', h => by
+    unfold permB
+    have ha : a ∈ l' := h.subset List.mem_cons_self
+    rw [if_pos ha]
+    exact permB_complete ((h.trans (perm_eraseOne ha)).cons_inv)
+
+/-- Equality of multisets is decidable: lists up to permutation, checked without choice. -/
+instance : DecidableEq (Msgs M) := fun a b =>
+  Quotient.recOnSubsingleton₂ a b fun l l' =>
+    decidable_of_iff (permB l l' = true)
+      ⟨fun h => Quotient.sound (permB_sound h), fun h => permB_complete (Quotient.exact h)⟩
+
 /-- The number of occurrences of `m`. -/
 def count (m : M) (d : Msgs M) : Nat :=
   Quotient.lift (fun l : List M => l.count m) (fun _ _ h => List.Perm.count_eq h m) d

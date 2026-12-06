@@ -12,11 +12,13 @@
   2. register: on a request read through an endpoint `p` it owns, record `p`;
   3. lookup and connect: on a request read on `p`, if an entry names `q`, connect the
      requester to the current owner of `q̄` (`connectSteps`);
-  4. unregister: drop entries; the endpoints stay owned.
+  4. unregister: drop entries; the endpoints stay owned;
+  and it answers a request read on `p` with a message on `p` (reply).
 
   Provider. State with a provision policy `Prov` and its registry connection `regEnd`. On a
   request `v` read on `p`, provision a child with data `v0` allowed by `Prov`
-  (`provisionSteps`).
+  (`provisionSteps`). To end, hand every endpoint back over the registry connection, and
+  commit `term` in a new activation.
 -/
 
 import Entelia.Core.Proofs.Compose
@@ -49,6 +51,9 @@ inductive RegStep (Λ : LView (CName E0 X) C) : List (LStep (CName E0 X) C) → 
       (σ : Sign) :
       decR Λ.priv = some st → (nm, q) ∈ st →
       RegStep Λ (connectSteps p u v q f σ (encR st))
+  | reply (st : List (N × Ref (CName E0 X))) (p : Ref (CName E0 X)) (u v w : C) :
+      decR Λ.priv = some st →
+      RegStep Λ [.read p u v, .comp (encR st + w), .write p (encR st) w]
   | unregister (st st' : List (N × Ref (CName E0 X))) :
       decR Λ.priv = some st → (∀ x ∈ st', x ∈ st) →
       RegStep Λ [.comp (encR st')]
@@ -97,6 +102,12 @@ theorem regStep_keep {ℓ : C → C → Prop} (hdec : ∀ st, decR (encR st) = s
     refine ⟨Or.inl (Or.inl hown'), Or.inl fun h => hf ⟨σ, ?_⟩⟩
     subst h
     exact hown'
+  | reply st p u v w0 hd =>
+    simp only [LExecPath, lapply] at hpath
+    obtain ⟨_, _, _, hΛ⟩ := hpath
+    cases hΛ
+    obtain ⟨nm', hm⟩ := regOf_enc hdec hq
+    exact hst st hd _ _ hm
   | unregister st st' hd hsub =>
     simp only [LExecPath, lapply] at hpath
     obtain ⟨_, hΛ⟩ := hpath
@@ -148,6 +159,13 @@ inductive ProvStep (Prov : S → C → C → Prop) (regEnd : S → Ref (CName E0
       decP Λ.priv = some st → Prov st v v0 →
       ProvStep Prov regEnd Λ
         (provisionSteps p u v (encP st' + v0) (regEnd st) f σ1 v0 e σ g σ2 (encP st'))
+  /-- Hand every endpoint `ps` back over the registry connection, then that one. -/
+  | handback (st : S) (ps : List (Ref (CName E0 X))) :
+      decP Λ.priv = some st →
+      ProvStep Prov regEnd Λ
+        (ps.map (fun p => .xfer p (regEnd st)) ++ [.xfer (regEnd st) (regEnd st)])
+  /-- End, in a new activation from a closed view (DEM D3). -/
+  | stop (st : S) : decP Λ.priv = some st → ProvStep Prov regEnd Λ [.term]
 
 end Provider
 

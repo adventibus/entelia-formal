@@ -369,3 +369,7 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Core.c_provision
 #print axioms Entelia.Core.regStep_keep
 #print axioms Entelia.Core.c_registration_prog
+#print axioms Entelia.Core.Run.step22
+#print axioms Entelia.Core.Run.P_ended
+#print axioms Entelia.Core.Run.stale_P_refused
+#print axioms Entelia.Core.Run.provisioned_b
