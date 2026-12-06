@@ -6,11 +6,14 @@
 
 **Entelia's purpose.** Let developers define arbitrary programs and run them in a safe distributed execution environment. Entelia is not another programming language for writing programs. It is a general distributed execution system in which any program runs safely under one common execution contract.
 
-**Central guarantee.** Whatever program $\mathcal B_\tau$ a developer defines, if the executions committed for it conform to the common execution contract, the structural safety of the whole machine is kept:
+**Central guarantee.** It has two parts, with different hypotheses.
 
-$$\forall\mathcal B_\tau.\quad\operatorname{Conforms}(\mathcal B_\tau)\ \Longrightarrow\ \operatorname{Safe}(\mathsf M_{\mathcal B_\tau}).$$
+1. **Structural safety, unconditional.** Whatever programs run, conforming or not, every reachable state is valid (Foundations, EM, DEM). The DEM checks Foundation legality and $\ell$ on every commit, whoever proposes it, so no conformance hypothesis is needed:
+$$\forall\mathcal B.\quad\operatorname{Safe}(\mathsf M_{\mathcal B}).$$
+2. **Program guarantees, under conformance.** The guarantees the SEM adds about a set $A$ of executors (type stability, typed creation, their preservation: S-1–S-3), and those of Core and SEL built on them, hold in runs whose commits for $A$ conform:
+$$\operatorname{Conforms}_A(\rho)\ \Longrightarrow\ \operatorname{Guarantees}_A(\rho).$$
 
-A wrong program may compute wrong results. It can never change another executor's private state, use an endpoint it does not own, or break the atomicity of an execution. An implementation must enforce the same access limits: an arbitrary native program is not safe by itself.
+A wrong program may compute wrong results, and voids the program guarantees of its own executors. It can never change another executor's private state, use an endpoint it does not own, or break the atomicity of an execution. An implementation must enforce the same access limits: an arbitrary native program is not safe by itself.
 
 Entelia is specified as four general mathematical models, the formal model of the actual system that instantiates them (Entelia-Core, §1.1), and the formal contracts of its standard executors (Entelia-SEL, §1.2). Each general model solves one problem that the model below leaves open, and adds only the structure that problem needs. These are mathematical models, not software architecture layers: how an implementation is divided into components is decided separately and need not follow these boundaries.
 
@@ -42,7 +45,7 @@ Entelia is specified as four general mathematical models, the formal model of th
 | the actual system: identity, authentication, Root, management, discovery, Provider, Worker behaviour | Entelia-Core |
 | Agent, Tool and the Agent's environment | Entelia-SEL |
 
-Inside the Mathematical Foundations, $\mathsf M_0$ (State Machine), $\mathsf M_1$ (Executor), $\mathsf M_2$ (Concurrent Executor), $\mathsf M_3$ (Private Executor), $\mathsf M_4$ (Channel) and $\mathsf M_5$ (Capability Channel) are successive specializations. The EM, the DEM and the SEM are not further levels of that chain. Each is a model of its own, built on the one before it. Root, Provider and Auth are programs of Entelia-Core; Agent and Tool are standard executors of Entelia-SEL. None of them is a model.
+Inside the Mathematical Foundations, $\mathsf M_0$ (State Machine), $\mathsf M_1$ (Executor), $\mathsf M_2$ (Concurrent Executor), $\mathsf M_3$ (Private Executor), $\mathsf M_4$ (Channel) and $\mathsf M_5$ (Capability Channel) are successive specializations. The EM, the DEM and the SEM are not further levels of that chain. Each is a model of its own, built on the one before it. Root and Provider are programs of Entelia-Core. Authentication and authorization are Core responsibilities; whether they need an Auth executor of their own is decided in the Core specification. Agent and Tool are standard executors of Entelia-SEL. None of them is a model.
 
 ### 1.1 Entelia as a whole
 

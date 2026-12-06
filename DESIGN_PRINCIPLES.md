@@ -1,6 +1,6 @@
 # Entelia — Architectural and Formalization Principles
 
-**Entelia's purpose.** Let developers define arbitrary programs and run them in a safe distributed execution environment: $\forall\mathcal B_\tau.\ \operatorname{Conforms}(\mathcal B_\tau)\Rightarrow\operatorname{Safe}(\mathsf M_{\mathcal B_\tau})$ (`spec/overview.md` §1). Every model serves this purpose; the SEM is the last general model, and Entelia-Core is its instantiation as the actual system.
+**Entelia's purpose.** Let developers define arbitrary programs and run them in a safe distributed execution environment: structural safety for every program, $\forall\mathcal B.\ \operatorname{Safe}(\mathsf M_{\mathcal B})$, and program guarantees under conformance, $\operatorname{Conforms}_A\Rightarrow\operatorname{Guarantees}_A$ (`spec/overview.md` §1). Every model serves this purpose; the SEM is the last general model, and Entelia-Core is its instantiation as the actual system.
 
 ## 0. First Question: Is This an Actual Problem?
 

@@ -12,7 +12,7 @@ Approved items are marked **(approved)**. Items still proposed carry the four an
 
 - **Expressiveness.** A developer can define any program's execution relation using the operations of the common machine.
 - **Composability.** Executors running different programs are created and interact in the same machine.
-- **Safety preservation.** No choice or combination of programs breaks the guarantees of the models below: $\forall\mathcal B_\tau.\ \operatorname{Conforms}(\mathcal B_\tau)\Rightarrow\operatorname{Safe}(\mathsf M_{\mathcal B_\tau})$.
+- **Safety preservation.** No choice or combination of programs breaks the guarantees of the models below. These need no conformance: the DEM checks legality on every commit (S1). Only the guarantees the SEM adds (S-1–S-3) depend on conformance, for the executors they name: $\operatorname{Conforms}_A\Rightarrow\operatorname{Guarantees}_A$.
 
 The SEM holds whatever the programs are for. Root, authority, authentication, requests, Provider, Auth and the concrete behaviour of Workers are not SEM concepts: they are defined in Entelia-Core, an instance of the SEM. Agent and Tool are standard executors of Entelia-SEL, built on Core.
 
@@ -73,7 +73,7 @@ $$\tau=(S_\tau,\ \operatorname{Init}_\tau,\ \mathcal B_\tau),\qquad \mathcal B_\
 $\mathcal B_\tau$ is the type's program: from the observed view, which local executions it may commit. It is a relation, so nondeterminism and external input (S6) are part of it. It must satisfy four clauses:
 
 1. **Observable input only.** If $\Lambda_1\sim\Lambda_2$ (DEM D2), then $(\Lambda_1,\hat w)\in\mathcal B_\tau\iff(\Lambda_2,\hat w)\in\mathcal B_\tau$.
-2. **Locally legal.** $(\Lambda,\hat w)\in\mathcal B_\tau\Rightarrow\exists\Lambda'.\ \operatorname{LExec}(\Lambda,\hat w,\Lambda')$. The DEM's commit additionally requires $\operatorname{LExec}_n$: a $\mathsf{term}$ only at $n=0$ from a closed view (DEM D3). The Worker checks it from its right and view; a $\mathsf{term}$ that fails it is not committed under this right, and the program ends the executor under a fresh right instead.
+2. **Locally legal.** $(\Lambda,\hat w)\in\mathcal B_\tau\Rightarrow\exists\Lambda'.\ \operatorname{LExec}(\Lambda,\hat w,\Lambda')$. The DEM's commit additionally requires $\operatorname{LExec}_n$: a $\mathsf{term}$ only at $n=0$ from a closed view (DEM D3). The Worker checks it from its right and view. The executions committable for a program under a right $(w,x,n,\Lambda,j)$ are the intersection $\{\hat w\mid(\Lambda,\hat w)\in\mathcal B_\tau\land\exists\Lambda'.\ \operatorname{LExec}_n(\Lambda,\hat w,\Lambda')\}$, and the SEM assumes no progress beyond it. If the intersection is empty, no conforming non-empty commit exists under that right; nothing guarantees that the program splits its execution, or that a later activation offers a committable $\mathsf{term}$.
 3. **Type kept at commit boundaries.** Unless $\hat w$ ends with $\mathsf{term}$, the private data at the end of $\hat w$ decode with type $\tau$. Data in the middle of an execution are unrestricted: reads, computes and writes may pass through untyped temporary data.
 4. **Children typed.** Every $\mathsf{spawn}(v,\cdot,\cdot)$ in $\hat w$ has $\operatorname{dec}(v)=(\tau',s_0)$ with $s_0\in\operatorname{Init}_{\tau'}$.
 
@@ -104,7 +104,7 @@ What is partitioned is the logical execution semantics, not the EM state or the 
 
 ## S3. Conformance (approved)
 
-**S3.1 Conforming commit.** A commit $\mathsf{commit}(\mathrm{cre},w,x,n,\hat w)$ in a state where $\mathrm{Right}(\mathrm{cre})=(w,x,n,\Lambda,j)$ **conforms** when $\mathcal B(\Lambda,\hat w)$, that is, $(\Lambda,\hat w)\in\mathcal B_\tau$ for $\tau=\operatorname{type}(d^\Lambda)$. For the empty commit ($\hat w=()$), see S2.4.
+**S3.1 Conforming commit.** A commit $\mathsf{commit}(\mathrm{cre},w,x,n,\hat w)$ in a state where $\mathrm{Right}(\mathrm{cre})=(w,x,n,\Lambda,j)$ **conforms** when $\mathcal B(\Lambda,\hat w)$, that is, $(\Lambda,\hat w)\in\mathcal B_\tau$ for $\tau=\operatorname{type}(d^\Lambda)$. The DEM applies a commit only with $\operatorname{LExec}_n$, so an applied conforming commit lies in the intersection of clause 2. For the empty commit ($\hat w=()$), see S2.4.
 
 **S3.2 Conforming run for $A$.** A run conforms for a set $A$ of executor identities when every commit of every executor of $A$ conforms, and every executor of $A$ starts typed: it is in $M_0$ with a typed initial state, or it was spawned by a conforming commit.
 
@@ -139,7 +139,7 @@ Every SEM theorem names the set $A$ whose Workers it assumes conform. Nothing is
 
 ## S5. Programs of a particular system
 
-The SEM specifies no particular type. The types of the Entelia system (Root, Provider, Auth and the rest), the authority they use, their message structure and their guarantees are defined in Entelia-Core; Agent, Tool and the other standard executors in Entelia-SEL. Both are on the instance $\mathcal I_{\mathrm{Core}}$ ([`core.md`](core.md)). Every SEM result holds for that instance.
+The SEM specifies no particular type. The types of the Entelia system (Root, Provider and the rest), the authority they use, their message structure and their guarantees are defined in Entelia-Core; Agent, Tool and the other standard executors in Entelia-SEL. Both are on the instance $\mathcal I_{\mathrm{Core}}$ ([`core.md`](core.md)). Every SEM result holds for that instance.
 
 ## S6. External input and boundaries
 
@@ -164,6 +164,7 @@ External input is nondeterminism of a program: $\mathcal B_\tau$ allows several 
 
 - **Conformance is realistic for nondeterministic programs.** Clauses 2–4 are structural. An SDK can enforce them whatever a program's choices, so an LLM-driven program can still conform.
 - **The empty commit and conformance.** See S2.4.
+- **Review corrections (2026-12-06).** Clause 2 no longer says that a program ends its executor under a fresh right: committable executions are the intersection of $\mathcal B_\tau$ with $\operatorname{LExec}_n$, with no progress assumed beyond it. The safety-preservation criterion (S0) separates the unconditional structural safety of the models below from the SEM's guarantees, which alone depend on conformance.
 - **Moved to Entelia-Core.** The authority component and its clause (formerly S2.4), the request convention (formerly S2.5), the interfaces of Provider, Auth, Agent, Tool and users (formerly S5), and the S-4 counterexample. [`core.md`](core.md) C6 records them as input to the Core specification, not as decisions.
 
 ## S10. Decisions (2026-12-06)
