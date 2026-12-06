@@ -80,14 +80,15 @@ $$\operatorname{Auth}:\mathcal K\rightharpoonup\mathcal U\times\mathcal C,\qquad
 - **Later requests.** Any later request, including one from a Session over its spawn channel, is decided the same way, from a credential it carries. A request without a valid credential is refused.
 
 **Session.** An independent Generic Registry (RegistryRef $=\mathsf{Self}$) with user-specific state: the per-user environment.
+- **Creation.** By the Session Provider's external provisioning (`core.md` C10.1, the three request kinds), with environment E0. Its initial table satisfies `core.md` $\operatorname{RInit}$ as a non-empty table.
 - **State.** $(u,c)$, usage state, and its registry table, initially $\{(n,f_{D_{SP}(n)}):D_{SP}(n)\in G\}$: its own ends of the access channels, named under CanonicalNames. Its $\operatorname{Allow}$ accepts lookups from executors in its environment and configuration only from its user (by credential, SEL3.3).
 - **Protocol:**
-  - provision: ask a provider registered in its table, and deliver itself as the child's environment (`core.md` C10.3 E3, the Self case);
+  - provision: ask a provider registered in its table, and deliver itself as the child's environment (`core.md` C10.3 E3, inheritance from a Self registry);
   - interact with executors it holds endpoints to;
   - discover: lookups in its own table, and bind for executors in its environment;
   - stop: ask an executor to end;
   - external input from its user;
-  - end itself.
+  - end itself. This is a **lifecycle extension** of the Generic Registry contract: to end, a Session must first give away or close its endpoints, which `core.md` R-2 does not allow. R-1, R-3–R-6 hold for every Session commit. R-2 holds only for commits outside the ending path, which SEL defines with its formalization. Core is not changed for it.
 - **External input.** The Session's Worker accepts input only with a credential that verifies to $u$ (VerifiedAuth). It follows E12 and observes arrivals by release and acquire (`cem.md` K4). Exposing a Session is a configuration of the External API.
 
 **SEL3.2 Authorized provisioning (proposed).** Assume VerifiedAuth for the Session Provider's Worker and a conforming Session Provider. Then every Session $b$ it creates on a request with credential $k$, $\operatorname{Auth}(k)=(u,c)$, satisfies:
