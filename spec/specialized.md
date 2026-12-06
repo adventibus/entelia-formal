@@ -1,6 +1,6 @@
 # Entelia — Specialized Executor Machine (SEM)
 
-**Specification draft, started 2026-12-05 · partly approved (S10)** · Depends on the DEM ([`distributed.md`](distributed.md)) and the EM ([`execution.md`](execution.md)), used unchanged. Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
+**Specification draft, started 2026-12-05, revised 2026-12-06 for E12, D12 and option 3 · partly approved (S10)** · Depends on the DEM ([`distributed.md`](distributed.md)) and the EM ([`execution.md`](execution.md)), used unchanged. Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
 
 Approved items are marked **(approved)**. Items still proposed carry the four answers of the design rules (why necessary, why this model, why not derived, what it excludes) and are marked **(proposed)**. The earlier SEM draft (standard Providers on a Root and EM-level authorization) is in the Git history at `4ff51d2`. It depends on concepts that no longer exist and is not restored.
 
@@ -50,10 +50,11 @@ SEM proves the properties needed to establish the interface semantics and their 
 | Data are copyable: Spawn gives the child a copy of a summand of the parent's data, and $\ell$ may copy | M5, Rule 5.4 | A value carried in a message can be copied and resent by anyone who received it. Data-based authentication is not thereby impossible: private data are isolated (Theorem 5.10), so a value an executor never writes stays its own. |
 | An executor's private data change only by its own steps | M5, Theorem 5.10 | Its committed state depends only on its own commits. Its later behaviour still depends on what arrives and on endpoints transferred to it. |
 | Connected components never merge | M5, Theorem 5.12 | Executors that must ever interact are in one component, from $M_0$ or by creation inside it. A user arrives as input at an executor already in the system. |
-| A transfer $\mathsf{xfer}(p,q)$ reaches the owner of $\bar q$ at the commit | M5, Rule 5.6; DEM realization | A Provider that answers a request over $q$ reaches the current peer, which need not be the executor that wrote the request. |
+| A transfer $\mathsf{xfer}(p,q)$ or a duplication along $q$ reaches the owner of $\bar q$ at the commit, possibly the actor itself | M5, Rules 5.5, 5.6 (self-targets); DEM realization | A Provider that answers a request over $q$ reaches the current peer, which need not be the executor that wrote the request. |
 | The DEM checks Foundation legality and $\ell$ on every commit, whoever proposes it, and nothing else about which execution is chosen | DEM D6 | Which execution a program chooses is not enforced by the DEM. Program properties hold only for conforming commits (S3). |
 | The Worker observes exactly $(d,O^\Lambda,h^\Lambda\vert_{O^\Lambda})$ | DEM D2, D-O | A program is a function of that input. |
-| A commit meeting $\operatorname{SideOK}$ is applied soundly; its spawned data and final private data are the local ones | DEM D-T, D-V2 | Properties of a conforming local execution transfer to the actual EM state. |
+| Every local execution under a held right, $\operatorname{LExec}_n$, is committed in every reachable state, whatever others committed since observation; its spawned data and final private data are the local ones | DEM D-T at the DEM, D-I, D-V2 | Properties of a conforming local execution transfer to the actual EM state, and a conforming Worker is never forced to restart by others' commits. |
+| An executor declares that it has nothing to do by the empty commit $(a,(),\Lambda)$; it is not executable while its context is the one declared, and no new execution of it is delegated | EM E12, DEM D12 | Declaring $()$ is a program's decision (E12.3): a program that waits on external input never declares it (S6). See S2.6. |
 | Restore replays a prefix of the journal | EM | SEM keeps its state in executor data and channels, so restore needs nothing new. External effects are not undone (DEM D7, principles §9). |
 
 ## S2. Typed executors
@@ -71,7 +72,7 @@ $$\tau=(S_\tau,\ \operatorname{Init}_\tau,\ \mathcal B_\tau),\qquad \mathcal B_\
 $\mathcal B_\tau$ is the type's program: from the observed view, which local executions it may commit. It is a relation, so nondeterminism and external input (S6) are part of it. It must satisfy four clauses:
 
 1. **Observable input only.** If $\Lambda_1\sim\Lambda_2$ (DEM D2), then $(\Lambda_1,\hat w)\in\mathcal B_\tau\iff(\Lambda_2,\hat w)\in\mathcal B_\tau$.
-2. **Locally legal.** $(\Lambda,\hat w)\in\mathcal B_\tau\Rightarrow\exists\Lambda'.\ \operatorname{LExec}(\Lambda,\hat w,\Lambda')$.
+2. **Locally legal.** $(\Lambda,\hat w)\in\mathcal B_\tau\Rightarrow\exists\Lambda'.\ \operatorname{LExec}(\Lambda,\hat w,\Lambda')$. The DEM's commit additionally requires $\operatorname{LExec}_n$: a $\mathsf{term}$ only at $n=0$ from a closed view (DEM D3). The Worker checks it from its right and view; a $\mathsf{term}$ that fails it is not committed under this right, and the program ends the executor under a fresh right instead.
 3. **Type kept at commit boundaries.** Unless $\hat w$ ends with $\mathsf{term}$, the private data at the end of $\hat w$ decode with type $\tau$. Data in the middle of an execution are unrestricted: reads, computes and writes may pass through untyped temporary data.
 4. **Children typed.** Every $\mathsf{spawn}(v,\cdot,\cdot)$ in $\hat w$ has $\operatorname{dec}(v)=(\tau',x',s_0)$ with $s_0\in\operatorname{Init}_{\tau'}$.
 
@@ -112,9 +113,16 @@ Proposed clause for $\mathcal B_\tau$: **own authority.** Every summand that $\h
 - **Why not derived.** No existing clause constrains what a program writes.
 - **What it excludes.** A conforming program cannot write a request in another executor's name: forwarding someone else's authority is not a request. Such data can still be sent inside $q$.
 
+**S2.6 The empty execution (proposed).** E12 makes declaring $()$ the program's decision: a program that must run again without a change to its context does not declare it (E12.3, S6). $\mathcal B_\tau$ ranges only over non-empty local executions, so conformance (S3) says nothing about the empty commit. Proposed: $\mathcal B_\tau\subseteq\mathit{View}\times(\mathit{LocalExecution}\cup\{()\})$, and the empty commit $(a,(),\Lambda)$ under $\mathrm{Right}(\mathrm{cre})=(w,x,n,\Lambda,j)$ conforms when $(\Lambda,())\in\mathcal B_\tau$. Clauses 2–4 hold for $()$ trivially; clause 1 applies.
+
+- **Why necessary.** S3.2 requires every commit of $A$ to conform; for the empty commit that is undefined. And a Worker that declares $()$ for a conforming executor against its program makes it not executable on that context (E12.3): the program's "I must run again" is lost.
+- **Why SEM.** When to declare $()$ is program semantics; the EM and DEM only record it.
+- **Why not derived.** No existing clause speaks about the empty commit.
+- **What it excludes.** Nothing in the lower models. For executors of $A$, an empty commit the program does not allow. No safety guarantee (S-1–S-4) depends on it: the empty commit changes no data. It matters for liveness under E12's contracts.
+
 ## S3. Conformance (approved)
 
-**S3.1 Conforming commit.** A commit $\mathsf{commit}(\mathrm{cre},w,x,n,\hat w)$ in a state where $\mathrm{Right}(\mathrm{cre})=(w,x,n,\Lambda,j)$ **conforms** when $\mathcal B(\Lambda,\hat w)$, that is, $(\Lambda,\hat w)\in\mathcal B_\tau$ for $\tau=\operatorname{type}(d^\Lambda)$.
+**S3.1 Conforming commit.** A commit $\mathsf{commit}(\mathrm{cre},w,x,n,\hat w)$ in a state where $\mathrm{Right}(\mathrm{cre})=(w,x,n,\Lambda,j)$ **conforms** when $\mathcal B(\Lambda,\hat w)$, that is, $(\Lambda,\hat w)\in\mathcal B_\tau$ for $\tau=\operatorname{type}(d^\Lambda)$. For the empty commit ($\hat w=()$), see S2.6.
 
 **S3.2 Conforming run for $A$.** A run conforms for a set $A$ of executor identities when every commit of every executor of $A$ conforms, and every executor of $A$ starts typed: it is in $M_0$ with a typed initial state, or it was spawned by a conforming commit.
 
@@ -122,7 +130,7 @@ Proposed clause for $\mathcal B_\tau$: **own authority.** Every summand that $\h
 
 | Model | Requirement on a Worker |
 |---|---|
-| DEM | hold a valid right and propose a locally legal execution (checked) |
+| EM, DEM | start an execution only for an executable executor (selection contract, E12; acquire premise, D12); hold a valid right and propose an execution with $\operatorname{LExec}_n$ (checked) |
 | SEM | propose an execution of the executor's program, $(\Lambda,\hat w)\in\mathcal B_\tau$ (assumed, for the executors named) |
 | Implementation | select and run the right program correctly |
 
@@ -135,7 +143,7 @@ Every SEM theorem names the set $A$ whose Workers it assumes conform. Nothing is
 | S-1 Type stability | In a run that conforms for $\{a\}$, every committed state in which $a$ exists decodes with the type of its creation (and, with S2.4, the authority of its creation). | approved |
 | S-2 Typed creation | A child spawned by a conforming commit starts, in the actual EM state, with the data its creator's local execution gave it: a typed initial state of its decoded type. | approved |
 | S-3 Preservation | S-1 and S-2 for $a$ are not affected by the commits of other executors. | approved, with the scope below |
-| S-4 Request authority | For an endpoint $p$: if every executor that owns $\bar p$ while it writes to $h(\bar p)$ conforms, then every request that the owner of $p$ reads from $h(\bar p)$ carries the authority of the executor that owned $\bar p$ when the request was written. | proposed, with S2.5 |
+| S-4 Request authority | For an endpoint $p$: if every executor that owns $\bar p$ while it writes to $h(\bar p)$ conforms, then every request that the owner of $p$ reads from $h(\bar p)$ carries the authority of the executor that owned $\bar p$ when the request was written. | proposed, with S2.5; **false for a general payload monoid** (S9), needs a decision |
 
 **Scope of S-3.** S-3 covers only S-1 and S-2. It does not say that a program's behaviour is independent of other executors: incoming data and endpoints transferred to $a$ change its later observations and behaviour. The proof accounts for each kind of step:
 
@@ -224,7 +232,16 @@ With no established requirement: a Root executor, a central registry or authorit
 - **A request's authority is a bearer value without S2.5.** By S1 any recipient can copy and resend it. The own-authority clause and S-4 give it a meaning: under conformance of the writing ends, it is the writer's. This is also how the endpoint/identity distinction becomes exact. The authority says which authority wrote, given conforming writers. The endpoint says only who can write now.
 - **Conformance is realistic for nondeterministic programs.** Clauses 2–4 and the own-authority clause are structural. An SDK can enforce them whatever an Agent's model chooses, so an LLM-driven Agent can still conform.
 
+- **S-4 is false for a general payload monoid.** A read takes any decomposition $h(p)=u+v$ (Rule 4.10), so the value $v$ read need not be a value anyone wrote, and $\operatorname{req}(v)$ is unconstrained.
+  - In $(\mathbb N,\max,0)$: a conforming executor writes $m=5$ with $\operatorname{req}(5)=(x_w,q)$. Then $h(p)=5=\max(5,3)$, so the reader may read $v=3$ with $u=5$, although $3$ was never written; $\operatorname{req}(3)$ may carry any authority.
+  - In $(\mathbb N,+,0)$: writes $2$ and $3$ give $h(p)=5$, and $v=1$ with $u=4$ may be read.
+
+  S2.5 constrains only what is written. So S-4 needs a property of how payloads combine, which the approved S2.1 leaves open ($C$ arbitrary). The candidate: payloads are finite multisets of messages, $C=\mathbb N^{(\mathcal M)}$ with multiset union, and $\operatorname{req}$ reads one message. Then every decomposition of a sum of written messages is a sub-multiset, so every message read was written by someone or was already in $h$ at $M_0$, and S-4 holds for each message read that was written; the messages of $M_0$ need a hypothesis on $M_0$, like initial trust (S5.2). This is a hypothesis of S-4 only, not of the SEM: other instances keep their monoid, and S-4 says nothing for them. It is reported here, not adopted (rule 7).
+- **The empty commit and conformance.** See S2.6.
+
 ## S10. Decisions needed
 
 1. **Authority kept (S2.4):** fix an executor's authority at its creation, like its type.
 2. **Requests (S2.5) and S-4:** adopt the own-authority clause and S-4. Without them, keep Request as an SDK convention with no model guarantee.
+3. **The hypothesis of S-4 (S9):** S-4 as drafted is false for a general $C$. If S-4 is adopted, state it for instances whose payloads are multisets of messages, with $\operatorname{req}$ on one message; or drop S-4.
+4. **The empty execution (S2.6):** let $\mathcal B_\tau$ decide when a program declares $()$, so that conformance covers the empty commit.
