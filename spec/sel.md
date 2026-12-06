@@ -57,46 +57,63 @@ It is not an executor type, not a new execution model and not mandatory. It carr
 
 *SEL2.1 Requirement.* A developer specifies a business state machine. Messages arrive asynchronously, from other executors or from outside through the Worker: requests, results, interrupts, additional input. The developer needs these guarantees, and Core alone does not state them for a program:
 - graph conformance: every committed change of the business state follows the intended graph or an explicitly permitted handler edge;
-- refinement, where wanted: through a projection, every run is a run of the intended base machine up to stuttering;
+- refinement, where wanted: through a projection, every run, expanded into its handler and transition steps, is a run of the intended base machine up to stuttering;
 - invariants: a state invariant preserved by every transition and handler holds in every committed state;
-- atomic intake: an event's consumption and its handler's state change are committed together or not at all; each occurrence is taken in at most once in the history the journal replays;
-- deferral: an event not admitted now is not lost.
+- atomic intake: an event's consumption and its handler's state change are committed together or not at all; each channel-message occurrence is taken in at most once in the history the journal replays;
+- deferral: a channel event not admitted now is not lost.
 
 *SEL2.2 Specification.* A program $\mathsf P=(S,D,\operatorname{Init},T,H)$, optionally $\mathsf P[\mathcal F]$ when its transitions or handlers use external functionality (SEL4), consists of:
-- $X=S\times D$: control state $S$, durable data $D$, initial states $\operatorname{Init}\subseteq X$; encoded into private data as the executor's state, $\Gamma=\{\langle\tau,\operatorname{enc}(x)\rangle\}$;
-- $T\subseteq\mathrm{View}\times X\times X\times\mathrm{Ops}$, the **normal transitions**: from the local view and $x$, the next state $x'$ and the channel operations of the commit (writes, spawns, dups, transfers, closes), in order;
-- $R_t\subseteq S\times S$: the intended graph; each $T$-step has $s'=s$ or $R_t(s,s')$;
-- events $e=(p,m)$, a message $m$ read from an observed endpoint $p$;
-- $\operatorname{Admit}(\Lambda,x,e)$: whether the program takes $e$ in now;
-- $H\subseteq\mathrm{View}\times X\times E\times X$, the **handlers**, with $R_h\subseteq S\times S$; each handler step has $s'=s$ (state-preserving) or $R_h(s,s')$ (state-changing). Handlers perform no channel operation other than the read of their event. Effects belong to $T$, as in the earlier model.
-- Optional: an invariant $\operatorname{Inv}\subseteq X$; a projection $\pi:X\to X_{\mathrm{base}}$ to a base machine $(X_{\mathrm{base}},R_{\mathrm{base}})$.
+- $X=S\times D$: control state $S$, durable data $D$, initial states $\operatorname{Init}\subseteq X$. The executor's private data between commits is exactly $\{\langle\tau,\operatorname{enc}(x)\rangle\}$, and $x$ is decoded from it.
+- **Events**, from two sources:
+  - a *channel event* $(p,m)$: a message $m$ read from an observed endpoint $p$, by $\mathsf{read}$;
+  - an *external event* $\iota$: input that enters by Compute, as the program's nondeterminism (SEM S6, `core.md` C4).
+- $\operatorname{Admit}(\Lambda,x,e)$: whether the program takes event $e$ in now.
+- **Handlers** $H\subseteq\mathrm{View}\times X\times\mathrm{Event}\times X$, with $R_h\subseteq S\times S$:
+  - each handler step has $s'=s$ (state-preserving) or $R_h(s,s')$ (state-changing);
+  - handlers perform no channel operation other than the read of a channel event. Effects belong to $T$, as in the earlier model.
+- **Normal transitions** $T\subseteq\mathrm{View}\times X\times\mathrm{LStep}^*\times X$, with the intended graph $R_t\subseteq S\times S$:
+  - $(\Lambda,x,\hat o,x')\in T$ gives the next state $x'$ and the fragment $\hat o$ of the commit's channel operations: Compute, write, spawn, dup, xfer, close, possibly ending with $\mathsf{term}$;
+  - each step has $s'=s$ or $R_t(s,s')$;
+  - $\hat o$ contains no $\mathsf{read}$: input is taken in by handlers.
+  
+  The fragment prepares in private data what its writes consume and its spawns copy (Rules 5.4, 4.9: a write takes its payload out of private data; a spawn's data is part of it). It must be legal from the view reached.
+- **Rest policy** $\operatorname{Rest}\subseteq\mathrm{View}\times X$: when the program may declare the empty execution.
+- Optional: an invariant $\operatorname{Inv}\subseteq X$, and a projection $\pi:X\to X_{\mathrm{base}}$ to a base machine $(X_{\mathrm{base}},R_{\mathrm{base}})$.
 
-*SEL2.3 Translation into an SEM program (no new primitive).* $\mathcal B_\tau[\mathsf P](\Lambda,\hat w)$ holds iff $\hat w=[]$ (rest), or $\hat w$ is, in one local execution:
-1. reads $\mathsf{read}\ p_i\ m_i$ of admitted events $e_1,\ldots,e_k$ ($k\ge0$), each $\operatorname{Admit}$ at the state reached so far, with handler steps $x_{i-1}\xrightarrow{H,e_i}x_i$ from $x_0$, the decoded state;
-2. followed by at most one normal transition $(\Lambda,x_k,x',\mathit{ops})\in T$, or none ($x'=x_k$, $\mathit{ops}=[]$);
-3. a Compute writing $\operatorname{enc}(x')$, then $\mathit{ops}$;
+*SEL2.3 Translation into an SEM program (no new primitive).* $\mathcal B_\tau[\mathsf P](\Lambda_0,\hat w)$, with $x_0$ decoded from $\Lambda_0$'s private data, holds iff one of these holds:
 
-and $\hat w$ is a legal local execution (LExec). Handler steps and the normal transition are Compute in one local execution, and the reads and writes are channel operations. So intake and state change form one commit. Which events are admitted first, and whether a commit takes events in or advances $T$, is the program's scheduling policy, a parameter: no scheduling is imposed.
+**(rest)** $\hat w=[]$ and $\operatorname{Rest}(\Lambda_0,x_0)$.
 
-**Clauses.** $\mathcal B_\tau[\mathsf P]$ satisfies SEM clauses 1–4 when:
-- $T$, $H$ and $\operatorname{Admit}$ read only the view and the decoded state (clause 1);
-- legality is required (clause 2);
-- $\operatorname{enc}$ keeps the type (clause 3);
-- every spawn in $T$'s operations carries a typed initial state (clause 4).
+**(step)** $\hat w=\hat w_1\cdots\hat w_k\cdot\hat o\cdot\hat f$ is a legal local execution ($\operatorname{LExec}$), where:
+1. **intake**, for $i=1..k$ ($k\ge0$), from the view $\Lambda_{i-1}$ reached so far:
+   - for a channel event, $\hat w_i=[\mathsf{read}\ p_i\ u_i\ m_i,\ \mathsf{comp}\ \{\langle\tau,\operatorname{enc}(x_i)\rangle\}]$;
+   - for an external event, $\hat w_i=[\mathsf{comp}\ \{\langle\tau,\operatorname{enc}(x_i)\rangle\}]$;
+   
+   in both cases with $\operatorname{Admit}(\Lambda_{i-1},x_{i-1},e_i)$ and $(\Lambda_{i-1},x_{i-1},e_i,x_i)\in H$. Each handler sees the view after the previous reads: the events already consumed are gone from it. No message that arrived after the right was acquired is in it (DEM D-V2).
+2. **transition:** $(\Lambda_k,x_k,\hat o,x')\in T$; or none, with $\hat o=[]$ and $x'=x_k$;
+3. **final state:** $\hat f=[\mathsf{comp}\ \{\langle\tau,\operatorname{enc}(x')\rangle\}]$, unless $\hat o$ ends with $\mathsf{term}$; then $\hat f=[]$.
 
-*SEL2.4 Guarantees (to prove; for an executor $a$ conforming to $\mathcal B_\tau[\mathsf P]$ in a Core run, over the history the current journal replays):*
+So the private data of a live executor after every commit is exactly the typed state, whatever $\hat o$ did in between. Reads, handler state changes and the transition form one commit. The order of intake, and whether a commit takes events in or advances $T$, is the program's scheduling, a parameter.
+
+**Clauses** (P-1). $\mathcal B_\tau[\mathsf P]$ is an SEM program when:
+- $H$, $T$, $\operatorname{Admit}$ and $\operatorname{Rest}$ depend only on the view (clause 1; $x_0$ is decoded from it);
+- legality is required in (step) (clause 2);
+- clause 3 holds by the final Compute, given that $\operatorname{enc}$ encodes a state of type $\tau$;
+- every spawn in $\hat o$ copies a typed initial state, of any type (clause 4).
+
+*SEL2.4 Guarantees (to prove; for an executor $a$ conforming to $\mathcal B_\tau[\mathsf P]$ in a Core run, over the history the current journal replays).* The **expansion** of a commit (step) is its path $x_0\xrightarrow{H,e_1}x_1\cdots\xrightarrow{H,e_k}x_k\xrightarrow{T}x'$ (no $T$-edge when there is no transition). The expansion of $a$'s history is the concatenation of the expansions of its commits, in journal order, from its initial state.
 
 | | Guarantee | Statement | From |
 |---|---|---|---|
-| P-1 | Semantic refinement | $\mathcal B_\tau[\mathsf P]$ is an SEM program (clauses 1–4 under the conditions above), so every execution of $\mathsf P$ is a Core execution, with Core's and the SEM's guarantees | the translation |
-| P-2 | State transition integrity | between consecutive commits of $a$: $s'=s$, or a path of $R_h$-edges and at most one $R_t$-edge (`state_follows_graph`, per commit). With a projection $\pi$ such that every $T$- and $H$-step has $\pi(x')=\pi(x)$ or $R_{\mathrm{base}}(\pi(x),\pi(x'))$: the $\pi$-images of $a$'s committed states form a run of $(X_{\mathrm{base}},R_{\mathrm{base}})$ up to stuttering | conformance; Theorem 5.10 |
-| P-3 | Event handling | asynchronous input is taken in only by handlers, only when admitted; an event not admitted is not read and stays in $h(p)$, or is read and kept in $D$ by a state-preserving handler | the translation; G5 |
-| P-4 | State preservation | a state-preserving handler leaves $S$ unchanged (`Phi_restores`); what it may change in $D$, and which invariants it keeps, is the developer's contract (P-6) | the translation |
-| P-5 | Atomic event consumption | each event taken in is a message occurrence written to $p$, read once, in the same commit as its handler's state change | DEM commit atomicity; G5 |
-| P-6 | Invariant preservation | if $\operatorname{Inv}$ holds initially and every $T$- and $H$-step preserves it, it holds in every committed state of $a$ | as P-2, with S-1's restore argument |
-| P-7 | Recovery | after a Worker failure, revoke or restore, $a$ resumes from a committed state of $\mathsf P$; uncommitted handler or transition work is lost, and external effects follow SEL4 | C3, C4, DEM D7 |
+| P-1 | Semantic refinement | $\mathcal B_\tau[\mathsf P]$ is an SEM program (clauses above), so every execution of $\mathsf P$ is a Core execution, with Core's and the SEM's guarantees | the translation |
+| P-2 | State transition integrity | the expansion of $a$'s history is a path in which each edge has $s'=s$, $R_h(s,s')$ (handler) or $R_t(s,s')$ (transition): `state_follows_graph`, per edge. With a projection $\pi$ such that every $H$- and $T$-edge has $\pi(x')=\pi(x)$ or $R_{\mathrm{base}}(\pi(x),\pi(x'))$, the $\pi$-image of the expansion is a run of $(X_{\mathrm{base}},R_{\mathrm{base}})$ up to stuttering. Committed states alone are related only by the reflexive–transitive closure, since a commit may contain several edges | conformance; Theorem 5.10 |
+| P-3 | Event handling | input is taken in only by handlers, only when admitted. A channel event not admitted is not read and stays in $h(p)$, or is read and kept in $D$ by a state-preserving handler. An external event not taken in is outside the model (C4). Deferral keeps an event; it does not ensure it is ever handled | the translation; G5 |
+| P-4 | State preservation | a state-preserving handler leaves $S$ unchanged (`Phi_restores`); what it may change in $D$ is the developer's contract, through P-6 | the translation |
+| P-5 | Atomic event consumption | each **channel** event taken in is a message occurrence written to $p$ by its owner, read once, in the same commit as its handler's state change. For external events, duplicates are excluded only by an external contract (SEL4) | DEM commit atomicity; G5 |
+| P-6 | Invariant preservation | if $\operatorname{Inv}$ holds initially and every $H$- and $T$-edge preserves it, it holds at every state of the expansion, committed states included | as P-2; S-1's restore argument |
+| P-7 | Recovery | after a Worker failure, revoke or restore, $a$ can resume from a committed state of $\mathsf P$. Uncommitted intake and transition work is lost; external effects follow SEL4. That a Worker actually resumes it is E12's progress, not claimed | C3, C4, DEM D7 |
 
-*Waiting.* A rest ($\hat w=[]$) is the empty execution of E12. It declares the program done on its current context, and it becomes executable again when that context changes, for example when a message arrives (E12.3, `core.md` C4). A program waiting for **external** input must not rest; it stays executable (C4).
+*Rest and waiting.* A rest is E12's empty execution: it declares the program done on its current context, which becomes executable again when the context changes, for example when a message arrives (E12.3). $\operatorname{Rest}$ is the program's policy. A natural choice is that no admitted channel event is observable and no transition is enabled. A program waiting for **external** input must not rest (C4); for User, Session and Agent, $\operatorname{Rest}$ excludes states that wait for external input.
 
 *SEL2.5 Uses.* Any program may use it: User, Root, Providers, Session, Agent, Tool, and developer programs. The examples are illustrations, not definitions:
 - an Agent: $\mathsf{Idle}\to\mathsf{Reason}\to\mathsf{Invoke}\to\mathsf{Wait}\to\mathsf{Reason}$, with handlers for user messages (state-preserving, appended to pending input), tool results, and interrupt (state-changing, to a drain state); the reasoning itself is $\mathcal F_A$ (SEL9);
@@ -223,24 +240,24 @@ Root keeps no per-user state, roles or policies. A channel to Root is itself a c
 
 **Purpose.** Create executors of any type, with an initial environment, as a policy decides.
 
-- **Internal semantics.** State $S_P$. On a request $q$ read through $p\in O^\Lambda$, one commit with canonical names:
-  1. read, compute, spawn the child;
+- **Internal semantics.** State $S_P$. A request comes from one of two sources: read through a channel $p\in O^\Lambda$, or taken in as external input by Compute (SEM S6) when the provider is exposed through the External API (`core.md` C4). One commit with canonical names:
+  1. take the request in, compute, spawn the child;
   2. give access for each $k\in G$: dup across $k$, then xfer of the provider's new end to the child;
-  3. hand the child to the requester: dup across the kept spawn end, then xfer over $p$.
+  3. for a channel request only, hand the child to the requester: dup across the kept spawn end, then xfer over $p$.
   
-  The provider may write messages naming the new channels (SEL3.3).
+  An external requester owns no endpoint (C4), so nothing is handed over. The child is reached from outside through the External API, if the deployment exposes it: a configuration of the interface, not a step of the model. The provider may write messages naming the new channels (SEL3.3).
 - **External semantics.** The creation policy, a parameter:
 
-  $$\operatorname{Prov}(\Lambda,p,q,s',\langle\tau,s_0\rangle,G),\qquad s_0\in\operatorname{Init}_\tau,\ G\subseteq O^\Lambda,$$
+  $$\operatorname{Prov}(\Lambda,\rho,q,s',\langle\tau,s_0\rangle,G),\qquad \rho\in O^\Lambda\sqcup\{\mathsf{ext}\},\ s_0\in\operatorname{Init}_\tau,\ G\subseteq O^\Lambda,$$
 
   decided on the provider's local view. It may consult external systems (an IdP, a quota service) through Compute.
 - **Interface contract.** The provider handles every request it reads under its program, provisioning or not. Later requests that arrive through channels it gave a child, such as the spawn channel, are decided by the same policy. A channel to the provider carries no authority beyond what the policy grants on it.
 
-**Guarantee (provisioning;** from `c_provision` and SEM S-2, for a conforming provider). Let $a$ be the owner of $\bar p$ at the commit. Then:
+**Guarantee (provisioning;** from `c_provision` and SEM S-2, for a conforming provider). For a channel request through $p$, let $a$ be the owner of $\bar p$ at the commit. Then:
 
 $$b\in A',\qquad \Gamma'(b)=\{\langle\tau,s_0\rangle\},\qquad s_0\in\operatorname{Init}_\tau.$$
 
-The requester $a$ holds an endpoint whose dual $b$ owns. $a$ is the holder of the request channel at commit time, not necessarily the executor that wrote the request.
+For a channel request, the requester $a$ holds an endpoint whose dual $b$ owns; $a$ is the holder of the request channel at commit time, not necessarily the executor that wrote the request. For an external request, the first two hold and nothing is handed over.
 
 - **Independent lifecycle.** The child's lifecycle is independent of the provider (C7). Access channels go directly to their targets (C6, `c_owner_kept`).
 
@@ -262,7 +279,7 @@ and the far ends are owned as follows:
 - of $g_0$: $a$;
 - of $f_k$: $o(\bar k)$, the owner of the dual of $k$ at the commit.
 
-This generalizes `c_provision` from one access endpoint to a finite set $G$.
+For an external request, $O_{\mathrm{requester}}=\varnothing$. This generalizes `c_provision` from one access endpoint to a finite set $G$.
 
 - **Why necessary.** A Session's environment is what it holds at creation (SEL8). Sessions with different access come from one program with different $G$.
 - **Why SEL.** It is the Generic Provider's contract.
@@ -285,7 +302,8 @@ $$\operatorname{Auth}:\mathcal K\rightharpoonup\mathcal U\times\mathcal C,\qquad
 
 **Session Provider.** The Generic Provider with:
 - **State.** A service table $D_{SP}:\mathrm{Name}\rightharpoonup\mathrm{Endpoint}$ of endpoints it owns. It is filled by the administrator, for example by the User connecting it to services through Root, and the Session Provider recording what it receives.
-- **Policy.** $\operatorname{Prov}_{\mathrm{Session}}(\Lambda,p,(k,\ldots),s',\langle\mathrm{Session},s_0\rangle,G)$ holds iff:
+- **Entry.** External users own no endpoint (C4). A Session request enters the Session Provider as external input ($\rho=\mathsf{ext}$), on its External API, which the deployment exposes; it carries a credential $k$. The new Session is then exposed to its user through the External API, and holds no requester channel. A Session Provider may also take channel requests, for example from the User, under the same policy.
+- **Policy.** $\operatorname{Prov}_{\mathrm{Session}}(\Lambda,\rho,(k,\ldots),s',\langle\mathrm{Session},s_0\rangle,G)$ holds iff:
   1. $\operatorname{Auth}(k)=(u,c)$;
   2. $\operatorname{Allow}(u,c,\mathsf{createSession})$;
   3. $s_0=\operatorname{init}(u,c)$;
@@ -305,7 +323,7 @@ $$\operatorname{Auth}:\mathcal K\rightharpoonup\mathcal U\times\mathcal C,\qquad
 
 **SEL8.2 Authorized provisioning (proposed).** Assume VerifiedAuth for the Session Provider's Worker and a conforming Session Provider. Then every Session $b$ it creates on a request with credential $k$, $\operatorname{Auth}(k)=(u,c)$, satisfies:
 - $\operatorname{Allow}(u,c,\mathsf{createSession})$ and $\Gamma'(b)=\{\langle\mathrm{Session},\operatorname{init}(u,c)\rangle\}$;
-- $O'_b=O_{\mathrm{spawn}}\cup O_{\mathrm{requester}}\cup O_{\mathrm{access}}$, with access exactly through
+- $O'_b=O_{\mathrm{spawn}}\cup O_{\mathrm{requester}}\cup O_{\mathrm{access}}$ ($O_{\mathrm{requester}}=\varnothing$ for an external request), with access exactly through
   $$\{D_{SP}(n):\operatorname{Allow}(u,c,\mathsf{access}(n)),\ n\in\operatorname{dom}D_{SP},\ D_{SP}(n)\in O^\Lambda\}:$$
   what the external policy allows **and** the provider can actually give.
 
@@ -355,7 +373,7 @@ Changing the IdP removes no endpoint. A restore brings back an earlier Session s
 - **Guarantees** (Core's, applied):
   - atomic state changes;
   - recovery from committed state;
-  - continuation after Worker replacement;
+  - after Worker replacement, the Agent can resume from its last committed state. That it does needs a Worker to execute it (E12's progress conditions) and, for harness state, the implementation's recovery contract;
   - interaction only through channels it holds;
   - independence from other executors' failures.
 - **Limits.** Not guaranteed:
