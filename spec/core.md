@@ -716,7 +716,7 @@ The provider-mediated form remains expressible as an ordinary program, but it is
 - namespace identifiers;
 - a mandatory hierarchy;
 - an invariant that every live executor holds a registry endpoint;
-- registry termination;
+- registry termination (now proposed in C11);
 - hierarchical or delegated lookup. It would need program transitions and asynchronous interaction, not a different $\operatorname{Allow}$. It is expressible later as a Standard Program, without a mechanism.
 
 ### C10.10 Formalization plan (after approval; replaces C9 steps 3–6)
@@ -744,7 +744,106 @@ The provider-mediated form remains expressible as an ordinary program, but it is
 | restores to prefixes with $B$ pending, delivered (owning $d$) and ready | the four facts of C10.3 restored exactly |
 | $R_1$, a registry using $r_0$, frames its child in itself | framing |
 
+Additions to the plan (2026-12-07, no new definition):
+- **Step 0, Core runs on CEM.** A run conforming for Core's programs is a CEM run (the conformance only restricts commit labels of named executors). Every guarantee is stated for an arbitrary instance and set of types and assumes nothing of other executors, so adding developer programs keeps it (open extensibility).
+- **The composition unit as one theorem** (C10.5): after the bind, provisioning, handover, delivery and acceptance commits, under H1–H3 and the retention hypotheses, $B$ was created with its typed initial state, $A$ holds a channel to $B$, and $B$ has persistent access to $R$. "$B$ is live" needs the hypothesis that $B$ has not ended (K7).
+- **Recursive composition:** $\mathsf{reg}(A_i)=R$ along a finite chain of standard provisioning, by induction.
+- **If C11 is approved:** the ending path in both programs, L-1–L-8, and an ending scenario in the run (a provider and a run-time registry stop and end, with a client's environment dissolved and a child of the provider continuing).
+
 Then the Core closing review and the four gates. SEL formalization starts only after Core is approved and closed.
+
+## C11. Lifecycle of registries and providers (proposed 2026-12-07)
+
+**Status.** Proposed, not approved. C10 stays as approved; C11 adds an ending path to its two contracts and narrows the scope of R-2 and V-0 to service commits. Nothing below changes the Foundations, the EM, the DEM, the SEM, the CEM, C2, C4, C5 or the legacy C6.
+
+### C11.0 The problem
+
+- **Requirement** (stated by the user 2026-12-07): a composed system can be partly dismantled, not only built. A registry or provider created at run time must be able to end safely.
+- **Deficiency.** Under C10 a conforming Generic Registry or Generic Provider can never end:
+  - ending needs $O_a=\varnothing$ (Rule 4.15, `cem.md` K7);
+  - R-2 and V-0 make it keep every endpoint it owns, and it always owns some (its spawn end toward its creator, its request channels, its entries, $\mathrm{Res}$).
+
+  So every environment created at run time is permanent. C10.9 excluded registry termination, and SEL3 defined the Session's ending as an SEL extension outside Core.
+
+### C11.1 What CEM already gives (derived)
+
+No new mechanism is needed. These facts are CEM's, and C11 only uses them:
+
+| Fact | Source |
+|---|---|
+| An executor ends only by itself, owning no endpoint, in a fresh activation from a closed view; D-I hides no endpoint from that view | Rule 4.15, DEM D3, D-I, `cem.md` K7 |
+| Creation is not a lifecycle dependency: a creator's ending ends no child | `cem.md` K7 |
+| Unregistering is not ending: it stops new discoveries and closes no connection | `cem.md` K7 |
+| **Return:** $\mathsf{xfer}\ e\ e$ moves $e$ to $o(\bar e)$. The receiver already owns $\bar e$, so afterwards it holds both ends of a channel it was already party to | Rule 5.6 ($p=q$ allowed) |
+| A channel held at both ends with empty payloads can be closed; payloads are drained by reads | Rule 4.14 |
+| Termination is safety, not liveness: an executor that keeps receiving endpoints may never reach an empty view | `cem.md` K7 |
+
+### C11.2 The ending path (proposed)
+
+An extension of $\mathsf{Registry}[\operatorname{Allow},\operatorname{Prov},\mathrm{Res}]$ and of the Generic Provider. It is written in the Standard Program Model (C2): control state and edges, not a machine mode.
+
+1. **Stop request.** $\mathsf{stop}$ is a request like the others: a registry accepts it by $\operatorname{Allow}$, a provider by its policy. Accepting it sets the control state to *stopping*.
+   - Root's $\operatorname{Allow}_r$ (C6.1) accepts no $\mathsf{stop}$, so Root never ends, and C5, C6 and `AdminRun` keep their statements.
+2. **While stopping,** the program's edges are limited to the following:
+   - refusing or dropping requests: no create, register, lookup or provisioning is executed;
+   - removing entries (a registry);
+   - **returning** an endpoint $e\in O^\Lambda$ by $\mathsf{xfer}\ e\ e$, only once $e$ is not an entry;
+   - reading to drain a channel it holds at both ends, and closing it when both payloads are empty;
+   - ending by $\mathsf{term}$ once its view owns nothing (K7: a fresh activation from a closed view).
+3. **Transfers, extended.** Every xfer of a conforming registry or provider either moves an endpoint allocated earlier in the same commit (C10.1, C10.2) or, on the ending path, returns an endpoint over itself. No other transfer is allowed.
+
+**Return is unilateral.** A stopping registry need not wait for its clients:
+- Returning $\bar d$ to a client $B$ ends no executor (Rule 4.15).
+- $B$ can observe it: afterwards $\bar d\in O^\Lambda_B$, both ends of its environment channel are its own, and what it writes on $d$ arrives at itself.
+
+**Graceful shutdown is a policy, not a Core requirement.** A registry may wait before returning until its view is closed, that is, until every counterpart has returned its end ($\mathsf{xfer}\ d\ d$ by the client). That is "all clients have stopped using me", observed without a new concept: no other executor then holds a channel to it.
+- A registry cannot see which holders use it as their environment: it sees channels, not RegistryRefs. It can see whether anyone holds a channel to it at all.
+- Core cannot require graceful shutdown, because one client that never returns its end would make the registry unable to end.
+
+### C11.3 Scope of the C10 guarantees
+
+| Guarantee | With C11 |
+|---|---|
+| R-2, V-0 Retention | for **service commits**: commits before the stop request is accepted. Persistent access (C10.3) uses R-2 within this scope, as already stated. |
+| R-1 | kept on the ending path: an entry is removed before its endpoint is returned |
+| R-3 | kept: the ending path only removes entries and adds nothing to $\mathrm{Res}$ |
+| R-4 | kept: removing entries while stopping is the effect of the accepted $\mathsf{stop}$ request |
+| R-5, R-6 | unchanged: no lookup is executed while stopping, and R-6 already depends on the entry staying |
+| SEL3 Session ending | becomes an instance of C11.2 (to align in `sel.md` after approval) |
+
+### C11.4 Guarantees (to prove)
+
+- **L-1 Release safety (no third party).** On the ending path of a conforming registry or provider, every endpoint it gives away goes to the owner of its dual at that commit. So no executor gains, from another's ending, a channel to any executor it was not already connected to. This is the counterpart of the transfer property.
+- **L-2 Invariants through ending.** R-1 and R-3 hold in every state, over the whole lifecycle, restores included.
+- **L-3 Termination safety.** It ends only owning nothing. This is K7 (`term_refused`, `D_I`), reused.
+- **L-4 Registration removal (derived from R-5's condition).** After $n$ is removed, no lookup transition connects through the removed entry until $n$ is registered again. Unregistering changes only program state, so existing connections are unchanged.
+- **L-5 Independence of children (derived).** The ending of a provider ends none of its children. It leaves their persistent access unchanged, because the three conditions of persistent access (C10.3) mention only $B$ and $R$.
+- **L-6 Environment dissolution.** If $R$ returns $\bar d$, $B$'s persistent access ends, observably ($\bar d\in O_B$), and $B$ is not ended. With graceful shutdown, no client holds a channel to $R$ when it begins returning, so no client loses its environment by $R$'s ending.
+- **L-7 Stale entries (derived).** If the service returns $\bar q$, it goes to the registry, and the entry then leads to the registry itself. By R-5 a lookup then connects the requester to the registry, never to a third party and never to an ended executor (every endpoint of a valid state has a live owner). Whether the remaining owner is "the right provider" is $H_{\mathrm{admin}}$, outside the model.
+- **L-8 Recovery.** Each statement is judged on the retained journal prefix, as in C10.3. A restore to a prefix before an ending gives back the stopping or running executor that prefix contains.
+
+### C11.5 Four answers
+
+**The ending path (stop, removal, return, drain and close, term).**
+- **Why necessary.** It is the established requirement of C11.0: without it, no conforming registry or provider can end.
+- **Why Core.** It is part of the Generic Registry and Provider contracts. The mechanism is CEM's (K7), and only the contract is new.
+- **Why not derived.** K7 says how any executor can end, but C10's contracts (R-2, V-0) forbid exactly those steps.
+- **What it excludes.**
+  - Giving an endpoint to anyone other than the owner of its dual while ending. Handoff or migration to a successor is not included (no requirement).
+  - Executing work while stopping.
+  - Ending another executor.
+  - A machine-level shutdown mode or forced collection.
+
+**Return over itself, rather than any transfer.**
+- **Why necessary.** L-1. A stopping registry that could transfer freely could hand a client a private channel to a provider: a capability leak.
+- **Why Core, and why not derived.** Same as the ending path.
+- **What it excludes.** Successor handoff.
+
+**Not included (design rule 0).**
+- Re-delivery of an environment after dissolution. An $\mathsf{env}$ message never changes a set environment (C10.3), and no requirement for re-delivery is established.
+- A registry dropping lookups whose entry has come back to itself. It would conflict with deliberately registering a self-channel, which R-5 allows.
+- Liveness of ending.
+- Garbage collection.
 
 ## Renumbering (2026-12-07)
 
