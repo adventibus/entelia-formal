@@ -1,0 +1,434 @@
+/-
+  Entelia Machine Foundation — Verification Witnesses & Axiom Dependency Audit
+  1. Concrete Non-Vacuity Execution Suite exercising all rules of `M5` (and projections to `M0`)
+  2. Exhaustive `#print axioms` audit across every Validity, Refinement, Characteristic
+     Guarantee, and Derived Corollary theorem
+-/
+
+import Entelia
+
+namespace Entelia.Foundation.Checks
+
+/-! ## 1. Concrete Execution Witnesses (Non-Vacuity of All Rules) -/
+
+/-- Simple concrete private computation relation on `Nat`: increment by 1. -/
+def incRel (d d' : Nat) : Prop := d' = d + 1
+
+/-- Valid initial `M5` configuration with a single root occurrence `0` holding payload `10`
+    and no channels. -/
+def initSeed : State5 Nat Nat Nat :=
+  ⟨({ L := ∅,
+      o := fun ⟨_, hp⟩ => False.elim (FinSet.not_mem_empty _ hp),
+      h := fun ⟨_, hp⟩ => False.elim (FinSet.not_mem_empty _ hp) },
+    FinMap.single 0 10),
+   fun ⟨_, hp⟩ => False.elim (FinSet.not_mem_empty _ hp)⟩
+
+/-- Witness 1: Full lifecycle trace from `initSeed` to `emptyState5` exercising:
+    - Rule 5.4 (`Spawn`): `0[6 + 4]` spawns `1[4]` along channel `0` (`o(0⁺) = 0, o(0⁻) = 1`)
+    - Rule 4.8 (`Private computation`): `0` computes `10 ↦ 11`
+    - Rule 4.9 (`Write`): `0` writes `5` into `0⁺` (`11 = 6 + 5 ↦ 6`, `h(0⁺) = 5`)
+    - Rule 4.10 (`Read`): `1` reads all `5` from `0⁺` (`5 = 0 + 5 ↦ 0`, `d₁ = 4 + 5 = 9`)
+    - Rule 5.6 (`Endpoint transfer`, self-transfer `p = q`): `0` transfers `0⁺` across `0⁺` to `1`
+    - Rule 4.15 (`Executor reduction`): `0` has `O_0 = ∅` and is eliminated
+    - Rule 4.14 (`Empty channel reduction`): co-located empty channel `0` on `1` is reduced
+    - Rule 4.15 (`Executor reduction`): `1` now has `O_1 = ∅` and is eliminated, reaching `emptyState5`! -/
+theorem concrete_full_lifecycle_to_empty :
+    (machine5 Nat Nat incRel).Steps initSeed emptyState5 := by
+  -- Step 1: Spawn `1[4]` from `0[6 + 4]` along channel `0`
+  have hLook0 : initSeed.val.2.lookup 0 = some (6 + 4) := rfl
+  have hFresh1 : (1 : Nat) ∉ initSeed.val.2.dom := by decide
+  have hFreshE0 : (0 : Nat) ∉ initSeed.val.1.L := FinSet.not_mem_empty 0
+  have r1 : RawStep5 incRel initSeed.val
+      (initSeed.val.1.addChannelOrient .pos 0 0 1, initSeed.val.2.insert 1 4) :=
+    .spawn .pos hLook0 hFresh1 hFreshE0
+  let s1 : State5 Nat Nat Nat := ⟨_, step5_preserves_valid initSeed.property r1⟩
+
+  -- Step 2: Private computation at `0`: `10 ↦ 11`
+  have hLook0_s1 : s1.val.2.lookup 0 = some 10 := rfl
+  have r2 : RawStep5 incRel s1.val (s1.val.1, s1.val.2.insert 0 11) :=
+    .privComp hLook0_s1 rfl
+  let s2 : State5 Nat Nat Nat := ⟨_, step5_preserves_valid s1.property r2⟩
+
+  -- Step 3: Write `5` by `0` into `0⁺` (`11 = 6 + 5`)
+  have he0_s2 : (0 : Nat) ∈ s2.val.1.L := FinSet.mem_insert.mpr (Or.inl rfl)
+  let e0Pos_s2 : Endpoint s2.val.1.L := ⟨⟨0, .pos⟩, he0_s2⟩
+  have hOwn0Pos_s2 : s2.val.1.o e0Pos_s2 = 0 := rfl
+  have hLook0_s2 : s2.val.2.lookup 0 = some (6 + 5) := rfl
+  have r3 : RawStep5 incRel s2.val
+      (s2.val.1.updatePayload e0Pos_s2 (s2.val.1.h e0Pos_s2 + 5), s2.val.2.insert 0 6) :=
+    .write hOwn0Pos_s2 hLook0_s2
+  let s3 : State5 Nat Nat Nat := ⟨_, step5_preserves_valid s2.property r3⟩
+
+  -- Step 4: Read `5` by `1` from `0⁺` (`5 = 0 + 5`)
+  let e0Pos_s3 : Endpoint s3.val.1.L := ⟨⟨0, .pos⟩, he0_s2⟩
+  have hOwnDual_s3 : s3.val.1.o (Endpoint.dual e0Pos_s3) = 1 := rfl
+  have hh0Pos_s3 : s3.val.1.h e0Pos_s3 = 0 + 5 := rfl
+  have hLook1_s3 : s3.val.2.lookup 1 = some 4 := rfl
+  have r4 : RawStep5 incRel s3.val
+      (s3.val.1.updatePayload e0Pos_s3 0, s3.val.2.insert 1 (4 + 5)) :=
+    .read hOwnDual_s3 hh0Pos_s3 hLook1_s3
+  let s4 : State5 Nat Nat Nat := ⟨_, step5_preserves_valid s3.property r4⟩
+
+  -- Step 5: Self-transfer (`p = q = 0⁺`) from `0` to `1`
+  let e0Pos_s4 : Endpoint s4.val.1.L := ⟨⟨0, .pos⟩, he0_s2⟩
+  have hOwn0Pos_s4 : s4.val.1.o e0Pos_s4 = 0 := rfl
+  have hDual_s4 : s4.val.1.o (Endpoint.dual e0Pos_s4) = 1 := rfl
+  have r5 : RawStep5 incRel s4.val (s4.val.1.reassign e0Pos_s4 1, s4.val.2) :=
+    .transfer hOwn0Pos_s4 hOwn0Pos_s4 hDual_s4
+  let s5 : State5 Nat Nat Nat := ⟨_, step5_preserves_valid s4.property r5⟩
+
+  -- Step 6: Executor reduction of `0` (`O_0 = ∅`)
+  have h0InDom_s5 : (0 : Nat) ∈ s5.val.2.dom := by
+    rw [FinMap.mem_dom_iff_exists]; exact ⟨6, rfl⟩
+  have h0Empty_s5 : s5.val.1.ownedRefs 0 = ∅ := by
+    ext p
+    simp only [SharedState.mem_ownedRefs_iff, FinSet.not_mem_empty, iff_false]
+    rintro ⟨hp, hop⟩
+    have hp0 : p.chan = 0 := by
+      rcases FinSet.mem_insert.mp hp with h | h
+      · exact h
+      · exact False.elim (FinSet.not_mem_empty _ h)
+    cases p with | mk ch sg =>
+    subst hp0
+    cases sg
+    · change (1 : Nat) = 0 at hop; cases hop
+    · change (1 : Nat) = 0 at hop; cases hop
+  have r6 : RawStep5 incRel s5.val (s5.val.1, s5.val.2.erase 0) :=
+    .execReduce h0InDom_s5 h0Empty_s5
+  let s6 : State5 Nat Nat Nat := ⟨_, step5_preserves_valid s5.property r6⟩
+
+  -- Step 7: Empty channel reduction of co-located channel `0` on `1`
+  have he0_s6 : (0 : Nat) ∈ s6.val.1.L := he0_s2
+  have hoEq_s6 : s6.val.1.o ⟨⟨0, .pos⟩, he0_s6⟩ = s6.val.1.o ⟨⟨0, .neg⟩, he0_s6⟩ := rfl
+  have hhPos_s6 : s6.val.1.h ⟨⟨0, .pos⟩, he0_s6⟩ = 0 := rfl
+  have hhNeg_s6 : s6.val.1.h ⟨⟨0, .neg⟩, he0_s6⟩ = 0 := rfl
+  have r7 : RawStep5 incRel s6.val (s6.val.1.removeChannel 0, s6.val.2) :=
+    .chanReduce he0_s6 hoEq_s6 hhPos_s6 hhNeg_s6
+  let s7 : State5 Nat Nat Nat := ⟨_, step5_preserves_valid s6.property r7⟩
+
+  -- Step 8: Executor reduction of `1` (`O_1 = ∅` since `L = ∅`)
+  have h1InDom_s7 : (1 : Nat) ∈ s7.val.2.dom := by
+    rw [FinMap.mem_dom_iff_exists]; exact ⟨9, rfl⟩
+  have h1Empty_s7 : s7.val.1.ownedRefs 1 = ∅ := by
+    ext p
+    simp only [SharedState.mem_ownedRefs_iff, FinSet.not_mem_empty, iff_false]
+    rintro ⟨hp, _⟩
+    rcases FinSet.mem_erase.mp hp with ⟨hne, hp'⟩
+    rcases FinSet.mem_insert.mp hp' with hEq | hEmp
+    · exact hne hEq
+    · exact FinSet.not_mem_empty _ hEmp
+  have r8 : RawStep5 incRel s7.val (s7.val.1, s7.val.2.erase 1) :=
+    .execReduce h1InDom_s7 h1Empty_s7
+  let s8 : State5 Nat Nat Nat := ⟨_, step5_preserves_valid s7.property r8⟩
+
+  -- Verify `s8 = emptyState5` via `empty_state5_unique`
+  have hs8EmptyPriv : s8.val.2 = ∅ := by
+    ext x
+    by_cases hx1 : x = 1
+    · subst hx1; rfl
+    · by_cases hx0 : x = 0
+      · subst hx0; simp [s8, s7, s6, s5, s4, s3, s2, s1, initSeed, hx1]
+      · simp [s8, s7, s6, s5, s4, s3, s2, s1, initSeed, hx1, hx0]
+  have hs8Eq : s8 = emptyState5 := empty_state5_unique hs8EmptyPriv
+
+  have st1 : (machine5 Nat Nat incRel).Step initSeed s1 := r1
+  have st2 : (machine5 Nat Nat incRel).Step s1 s2 := r2
+  have st3 : (machine5 Nat Nat incRel).Step s2 s3 := r3
+  have st4 : (machine5 Nat Nat incRel).Step s3 s4 := r4
+  have st5 : (machine5 Nat Nat incRel).Step s4 s5 := r5
+  have st6 : (machine5 Nat Nat incRel).Step s5 s6 := r6
+  have st7 : (machine5 Nat Nat incRel).Step s6 s7 := r7
+  have st8 : (machine5 Nat Nat incRel).Step s7 s8 := r8
+  rw [← hs8Eq]
+  exact .step st1 (.step st2 (.step st3 (.step st4 (.step st5 (.step st6 (.step st7 (.single st8)))))))
+
+/-- Witness 2: Concrete projection of the entire 8-step `M5` run down to `M0` via `m5_refines_m0`,
+    and concrete witness of Duplication + Transfer (`derived_connection`, Corollary 5.13). -/
+theorem concrete_run_projects_to_m0 :
+    (machine0Of4 Nat Nat incRel).Steps
+      ((id ∘ (id ∘ (id ∘ embed5to3))) initSeed)
+      ((id ∘ (id ∘ (id ∘ embed5to3))) emptyState5) :=
+  (m5_refines_m0 Nat Nat incRel).steps concrete_full_lifecycle_to_empty
+
+theorem concrete_derived_connection_witness :
+    ∃ (t : State5 Nat Nat Nat) (f : Nat) (hf : f ∈ t.val.1.L),
+      Connected t.val.1 2 ⟨⟨f, .pos⟩, hf⟩ 1 ∧
+      Connected t.val.1 1 ⟨⟨f, .neg⟩, hf⟩ 2 := by
+  -- Spawn `1` along `e = 0` and `2` along `e = 1` from `initSeed`, then apply `derived_connection`
+  have r1 : RawStep5 incRel initSeed.val
+      (initSeed.val.1.addChannelOrient .pos 0 0 1, initSeed.val.2.insert 1 5) :=
+    .spawn .pos (d := 5) (v := 5) rfl (by decide) (FinSet.not_mem_empty 0)
+  let s1 : State5 Nat Nat Nat := ⟨_, step5_preserves_valid initSeed.property r1⟩
+  have r2 : RawStep5 incRel s1.val
+      (s1.val.1.addChannelOrient .pos 1 0 2, s1.val.2.insert 2 5) :=
+    .spawn .pos (a := 0) (d := 5) (v := 5) rfl
+      (by decide)
+      (by decide)
+  let s2 : State5 Nat Nat Nat := ⟨_, step5_preserves_valid s1.property r2⟩
+  have hp : (0 : Nat) ∈ s2.val.1.L := FinSet.mem_insert.mpr (Or.inr (FinSet.mem_insert.mpr (Or.inl rfl)))
+  have hq : (1 : Nat) ∈ s2.val.1.L := FinSet.mem_insert.mpr (Or.inl rfl)
+  have hConnP : Connected s2.val.1 0 ⟨⟨0, .pos⟩, hp⟩ 1 := ⟨rfl, rfl, by decide⟩
+  have hConnQ : Connected s2.val.1 0 ⟨⟨1, .pos⟩, hq⟩ 2 := ⟨rfl, rfl, by decide⟩
+  rcases derived_connection incRel s2 hConnP hConnQ (by decide) with
+    ⟨t, f, hf, _, _, _, hCB, hBC⟩
+  exact ⟨t, f, hf, hCB, hBC⟩
+
+/-! ## 2. Comprehensive Axiom Dependency Audit -/
+
+-- Supporting Resource Algebra
+#print axioms Res.single_zero_ne_empty
+#print axioms Res.disjoint_single_iff
+
+-- M0: Refinement Composition & Invariant Pullback
+#print axioms Refines.trans
+#print axioms Refines.pullback_invariant
+#print axioms SimulatesStar.pullback_invariant
+
+-- M1: Execution Decomposition & Realization
+#print axioms m1_realizes_m0
+#print axioms m1_refines_m0
+
+-- M2: Dispatcher Realization, Execution Frame & Coordinate Equivariance
+#print axioms m2_realizes_m1
+#print axioms m2_refines_m1
+#print axioms step2_frame_and_lifecycle
+#print axioms step2_equivariant
+
+-- M3: Concurrent Realization, Private Isolation & Execution Independence
+#print axioms m3_realizes_m2
+#print axioms m3_refines_m2
+#print axioms private_data_isolation
+#print axioms private_exec_independence
+#print axioms private_alloc_independence
+
+-- M4: Validity Preservation, M4 ≼ M3, Linear Ownership, Data-Space Decomposition & Directed Access
+#print axioms step4_preserves_valid
+#print axioms m4_refines_m3
+#print axioms m4_linear_ownership
+#print axioms m4_unique_live_owner
+#print axioms m4_paired_channel_endpoints
+#print axioms payload_decomp_equiv
+#print axioms in_inter_out_eq_private
+#print axioms write_uniform_in_outgoing_buffer
+#print axioms read_requires_complementary_ownership
+
+-- M5: Validity Preservation, M5 ≼ M4, Linear Ownership, Private Isolation, View Sufficiency,
+--     Structural Locality & Disjoint-Configuration Component Isolation
+#print axioms step5_preserves_valid
+#print axioms m5_refines_m4
+#print axioms m5_linear_ownership
+#print axioms m5_paired_endpoints
+#print axioms m5_private_isolation
+#print axioms local_view_sufficiency
+#print axioms structural_locality_new_channel
+#print axioms structural_locality_transfer
+#print axioms component_isolation
+
+-- M5 Derived Operations & Additional Corollaries
+#print axioms component_isolation_steps
+#print axioms derived_connection
+#print axioms empty_state5_unique
+#print axioms empty_terminal
+
+-- §6 Transitive One-Step Refinement Chain & EM Safety Inheritance Bridge
+#print axioms m5_refines_m3
+#print axioms m5_refines_m2
+#print axioms m5_refines_m1
+#print axioms m5_refines_m0
+#print axioms m0_invariant_to_m5
+#print axioms kernel_inherits_m5_inductive
+#print axioms kernel_inherits_m5_invariant
+#print axioms kernel_inherits_component_isolation
+
+-- Concrete End-to-End Execution Witnesses
+#print axioms concrete_full_lifecycle_to_empty
+#print axioms concrete_run_projects_to_m0
+#print axioms concrete_derived_connection_witness
+
+end Entelia.Foundation.Checks
+
+/-! ## EM definition checks (`spec/execution.md`)
+
+The theorems are stated as propositions in `Entelia.Execution.Statements` and
+`Entelia.Distributed.Statements`. Proved: every EM theorem of E8 except the optional E-A3, and
+every DEM theorem of D4, D5 and D8. -/
+
+#print axioms Entelia.Execution.legalStep_rawStep5
+#print axioms Entelia.Execution.legalPath_steps
+#print axioms Entelia.Execution.legalPath_valid
+
+-- E-L3
+#print axioms Entelia.Execution.e_T1
+#print axioms Entelia.Execution.e_T2
+#print axioms Entelia.Execution.e_T3
+#print axioms Entelia.Execution.e_T4
+#print axioms Entelia.Execution.e_C
+#print axioms Entelia.Execution.e_E1
+
+-- E-L4
+#print axioms Entelia.Execution.e_A1
+#print axioms Entelia.Execution.e_A2
+#print axioms Entelia.Execution.a_T3_prov
+#print axioms Entelia.Execution.e_S1
+#print axioms Entelia.Execution.e_S2
+#print axioms Entelia.Execution.e_D1
+#print axioms Entelia.Execution.e_D2
+#print axioms Entelia.Execution.e_D3
+#print axioms Entelia.Execution.e_P
+
+-- E-L5: concrete run
+#print axioms Entelia.Execution.Run.run
+#print axioms Entelia.Execution.Run.run_valid
+#print axioms Entelia.Execution.Run.name_reuse
+#print axioms Entelia.Execution.Run.discarded_unresolved
+#print axioms Entelia.Execution.Run.final_ids
+
+-- E12 (Worker semantics): E-SP, E-X1, E-X2, E-B, and the concrete run with an empty commit
+#print axioms Entelia.Execution.e_SP1
+#print axioms Entelia.Execution.e_SP2
+#print axioms Entelia.Execution.e_SP3
+#print axioms Entelia.Execution.e_X1_commit
+#print axioms Entelia.Execution.e_X1_empty
+#print axioms Entelia.Execution.e_X1_other
+#print axioms Entelia.Execution.e_X2
+#print axioms Entelia.Execution.e_B_step
+#print axioms Entelia.Execution.e_B
+#print axioms Entelia.Execution.e_B_proposal
+#print axioms Entelia.Execution.Run.run8_valid
+#print axioms Entelia.Execution.Run.executable6
+#print axioms Entelia.Execution.Run.not_executable7
+#print axioms Entelia.Execution.Run.executable8
+
+/-! ## DEM proofs (`spec/distributed.md` D10) -/
+
+#print axioms Entelia.Distributed.d_O
+#print axioms Entelia.Distributed.d_1
+#print axioms Entelia.Distributed.d_1_reach
+#print axioms Entelia.Distributed.d_2
+#print axioms Entelia.Distributed.d_3
+#print axioms Entelia.Distributed.d_5
+#print axioms Entelia.Distributed.d_V1
+#print axioms Entelia.Distributed.rel_observe
+#print axioms Entelia.Distributed.d_V2
+#print axioms Entelia.Distributed.d_4
+#print axioms Entelia.Distributed.d_T_exact
+#print axioms Entelia.Distributed.d_T
+#print axioms Entelia.Distributed.d_I
+#print axioms Entelia.Distributed.d_T_commit
+#print axioms Entelia.Distributed.d_T_empty
+#print axioms Entelia.Distributed.reachD_finInv
+#print axioms Entelia.Distributed.d_W
+#print axioms Entelia.Distributed.rep_observe
+#print axioms Entelia.Distributed.Run.run
+#print axioms Entelia.Distributed.Run.not_cancellative
+#print axioms Entelia.Distributed.Run.both_held
+#print axioms Entelia.Distributed.Run.arrival_hidden
+#print axioms Entelia.Distributed.Run.arrival_kept
+#print axioms Entelia.Distributed.Run.stale_rejected
+#print axioms Entelia.Distributed.Run.retried_rejected
+#print axioms Entelia.Distributed.Run.renamed
+#print axioms Entelia.Distributed.Run.term_ends
+#print axioms Entelia.Distributed.Run.restore_ends
+#print axioms Entelia.Distributed.Run.held_related
+#print axioms Entelia.Distributed.Run.term_refused
+#print axioms Entelia.Distributed.Run.term_refused1
+#print axioms Entelia.Distributed.Run.self_targets
+#print axioms Entelia.Distributed.Run.closed_exact
+#print axioms Entelia.Distributed.Run.step17
+#print axioms Entelia.Distributed.Run.not_executable3
+#print axioms Entelia.Distributed.Run.acquire_refused
+#print axioms Entelia.Specialized.s_1
+#print axioms Entelia.Specialized.s_2
+#print axioms Entelia.Specialized.s_3
+#print axioms Entelia.Specialized.Run.programs
+#print axioms Entelia.Specialized.Run.sem_run
+#print axioms Entelia.Specialized.Run.typed_run
+#print axioms Entelia.Specialized.Run.child_typed
+#print axioms Entelia.Specialized.Run.child_created
+#print axioms Entelia.Specialized.Run.others_kept
+#print axioms Entelia.Specialized.Run.not_conf5
+#print axioms Entelia.Specialized.Run.changed0
+#print axioms Entelia.Specialized.Run.conf17
+#print axioms Entelia.Core.c_fresh
+#print axioms Entelia.Core.c_T_commit
+#print axioms Entelia.Core.c_preserve
+#print axioms Entelia.Core.g_S1
+#print axioms Entelia.Core.c_S1
+#print axioms Entelia.Core.c_S2
+#print axioms Entelia.Core.c_S3
+#print axioms Entelia.Core.coreInstance_dec
+#print axioms Entelia.Core.Msgs.count_add
+#print axioms Entelia.Core.pl_journal
+#print axioms Entelia.Core.d_accounting
+#print axioms Entelia.Core.c_provenance
+#print axioms Entelia.Core.c_read_written
+#print axioms Entelia.Core.c_payload
+#print axioms Entelia.Core.rpath_id
+#print axioms Entelia.Core.c_registration
+#print axioms Entelia.Core.c_discovery
+#print axioms Entelia.Core.c_provision
+#print axioms Entelia.Core.regStep_keep
+#print axioms Entelia.Core.c_registration_prog
+#print axioms Entelia.Core.coreInstance_dec_iff
+#print axioms Entelia.Core.c_access
+#print axioms Entelia.Core.c_owner_step
+#print axioms Entelia.Core.c_owner_kept
+#print axioms Entelia.Core.c_alloc_once
+#print axioms Entelia.Core.c_new_names
+#print axioms Entelia.Core.c_alloc_unique
+#print axioms Entelia.Core.c_restore_replay
+#print axioms Entelia.Core.pNames_get
+#print axioms Entelia.Core.c_allocOcc_of_step
+#print axioms Entelia.Core.allocOcc_name
+#print axioms Entelia.Core.c_allocOcc_same_step
+#print axioms Entelia.Core.c_allocOcc_unique
+#print axioms Entelia.Core.lexec_priv
+#print axioms Entelia.Core.regStep_priv
+#print axioms Entelia.Core.regStep_spawn
+#print axioms Entelia.Core.provStep_priv
+#print axioms Entelia.Core.provStep_spawn
+#print axioms Entelia.Core.Run.dec_iff
+#print axioms Entelia.Core.Run.kept
+#print axioms Entelia.Core.Run.children
+#print axioms Entelia.Core.Run.initTyped
+#print axioms Entelia.Core.Run.pl_M0
+#print axioms Entelia.Core.Run.valid_M0
+#print axioms Entelia.Core.Run.initNames_M0
+#print axioms Entelia.Core.Run.executable_init
+#print axioms Entelia.Core.Run.interaction_req
+#print axioms Entelia.Core.Run.interaction_resp
+#print axioms Entelia.Core.Run.reply_hidden
+#print axioms Entelia.Core.Run.created_P
+#print axioms Entelia.Core.Run.discovered
+#print axioms Entelia.Core.Run.discovered_u_P
+#print axioms Entelia.Core.Run.provisioned_a
+#print axioms Entelia.Core.Run.provisioned_b
+#print axioms Entelia.Core.Run.run
+#print axioms Entelia.Core.Run.runCS
+#print axioms Entelia.Core.Run.typed_run
+#print axioms Entelia.Core.Run.a_typed
+#print axioms Entelia.Core.Run.b_typed
+#print axioms Entelia.Core.Run.b_violates
+#print axioms Entelia.Core.Run.runR
+#print axioms Entelia.Core.Run.registration_run
+#print axioms Entelia.Core.Run.registration_used
+#print axioms Entelia.Core.Run.registered
+#print axioms Entelia.Core.Run.provision_run
+#print axioms Entelia.Core.Run.requester_u
+#print axioms Entelia.Core.Run.access_run
+#print axioms Entelia.Core.Run.access_kept
+#print axioms Entelia.Core.Run.handed_back
+#print axioms Entelia.Core.Run.none_P
+#print axioms Entelia.Core.Run.P_ended
+#print axioms Entelia.Core.Run.stale_P_refused
+#print axioms Entelia.Core.Run.a_continues
+#print axioms Entelia.Core.Run.created_P2
+#print axioms Entelia.Core.Run.restored
+#print axioms Entelia.Core.Run.provenance_run
+#print axioms Entelia.Core.Run.restore_replays
+#print axioms Entelia.Core.regStep_congr
+#print axioms Entelia.Core.provStep_congr
+#print axioms Entelia.Core.Run.programs
+#print axioms Entelia.Core.Run.typed_despite_b
+#print axioms Entelia.Core.Run.runCS35
+#print axioms Entelia.Core.Run.runR35

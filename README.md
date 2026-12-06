@@ -1,0 +1,54 @@
+# Entelia — Formal Specification & Verification
+
+Mechanized formal specification and structural safety verification of Entelia in **Lean 4 (`v4.35.0`)** with zero external dependencies.
+
+Design and formalization rules: [`DESIGN_PRINCIPLES.md`](DESIGN_PRINCIPLES.md) (each model adds only what its own semantics needs; contracts before mechanisms; composition before kinds; proofs follow the specification). Agent rules: [`CLAUDE.md`](CLAUDE.md).
+
+The specification is a hierarchy of mathematical models: the **Mathematical Foundations** ($\mathsf M_0$–$\mathsf M_5$), the **Execution Machine** (EM), the **Distributed Execution Machine** (DEM) and the **Specialized Executor Machine** (SEM), instantiated as **Entelia-Core**, the formal model of the actual system. They are mathematical models, not software architecture layers; their purpose (let developers define arbitrary programs and run them in a safe distributed execution environment) and relations are described in [`spec/overview.md`](spec/overview.md).
+
+## Specifications (`spec/`)
+
+| Document | Scope | Status |
+|---|---|---|
+| [`spec/foundations.md`](spec/foundations.md) | **Mathematical Foundations ($\mathsf M_0$–$\mathsf M_5$):** State, Executor, Concurrent, Private, Channel, and Capability Channel Machines | Mechanized & proved in `lean/` |
+| [`spec/overview.md`](spec/overview.md) | Architecture and verification roadmap | Draft |
+| [`spec/execution.md`](spec/execution.md) | **Execution Machine (EM)** = $\mathsf M_5$ + atomic execution + history + Worker semantics: how a Worker realizes an executor's computation; the unit execution, applied atomically; journal, replay, restore, identities derived from history | Specification, rewritten 2026-12-05; Lean in `lean/Entelia/Execution/`: every theorem proved except the optional E-A3, a concrete run, reviewed (E11). Worker semantics (E12): approved 2026-12-06 and proved (E-SP, E-X1, E-X2, E-B), with an empty commit in the concrete run |
+| [`spec/distributed.md`](spec/distributed.md) | **Distributed Execution Machine (DEM)**: execution rights, activations with a local view, realization of local executions on the actual EM state (simulation), durability | Specification, rewritten 2026-12-05; Lean in `lean/Entelia/Distributed/`: every theorem proved, a concrete run, reviewed (D11). D12 done: option 3 (every local execution under a held right is committable: D-I, D-T at the DEM), acquire requires `Executable`, the empty commit, D-W |
+| [`spec/redesign.md`](spec/redesign.md) | Rationale for the current EM and DEM, audited against `DESIGN_PRINCIPLES.md` §0 | Rationale; `execution.md` and `distributed.md` hold |
+| [`spec/specialized.md`](spec/specialized.md) | **Specialized Executor Machine (SEM)**: typed executors, programs, dispatch and conformance | Specification approved 2026-12-06, reduced to specialization and conformance (S10); Lean in `lean/Entelia/Specialized/`: S-1–S-3 proved, a concrete run (S8) |
+| [`spec/core.md`](spec/core.md) | **Entelia-Core**: the SEM instantiated as the common execution environment of the actual system: data, open types, the uniform execution contract, interfaces, initial configuration; registration, discovery and provisioning as compositions of ordinary programs. Agent, Tool and other standard executors are Entelia-SEL ([`spec/overview.md`](spec/overview.md) §1.2) | Specification rewritten 2026-12-06 (C11); Lean next |
+
+## Lean 4 Verification (`lean/`)
+
+The Lean formalization establishes the complete transitive one-step refinement hierarchy
+
+$$\mathsf M_5 \preceq \mathsf M_4 \preceq \mathsf M_3 \preceq \mathsf M_2 \preceq \mathsf M_1 \preceq \mathsf M_0$$
+
+and organizes all theorems into **Validity Preservation**, **Refinement**, and **Characteristic Structural Guarantees** (reusable directly by upper models such as $\mathrm{EM} \preceq^* \mathsf M_5$), cleanly separated from derived corollaries and execution witnesses:
+
+| Module | Machine / Model | Key Verified Results |
+|---|---|---|
+| [`Preliminaries.lean`](lean/Entelia/Foundation/Preliminaries.lean) | Supporting Algebra | `CommMonoid`, `Infinite`, extensional `FinSet` / `FinMap`, resource algebra `Res` ($r[0_C] \ne 0$, disjoint union) |
+| [`M0_StateMachine.lean`](lean/Entelia/Foundation/M0_StateMachine.lean) | $\mathsf M_0$ — State Machine | `Refines` ($\preceq$), composition (`Refines.trans`), `SimulatesStar` ($\preceq^*$), invariant pullback |
+| [`M1_ExecutorMachine.lean`](lean/Entelia/Foundation/M1_ExecutorMachine.lean) | $\mathsf M_1$ — Executor Machine | Control/data execution decomposition, $\mathsf M_1 \preceq \mathsf M_0$ (`m1_refines_m0`) |
+| [`M2_ConcurrentMachine.lean`](lean/Entelia/Foundation/M2_ConcurrentMachine.lean) | $\mathsf M_2$ — Concurrent Executor | Dispatcher realization $\mathsf M_2 \preceq \mathsf M_1$, execution frame & lifecycle safety (`step2_frame_and_lifecycle`), coordinate equivariance (`step2_equivariant`) |
+| [`M3_PrivateMachine.lean`](lean/Entelia/Foundation/M3_PrivateMachine.lean) | $\mathsf M_3$ — Private Executor | $\mathsf M_3 \preceq \mathsf M_2$, private data isolation (`private_data_isolation`), execution & allocation independence |
+| [`M4_ChannelMachine.lean`](lean/Entelia/Foundation/M4_ChannelMachine.lean) | $\mathsf M_4$ — Channel Machine | Raw-state validity preservation (`step4_preserves_valid`), $\mathsf M_4 \preceq \mathsf M_3` (`m4_refines_m3`), linear ownership, payload decomposition $C^{R_M} \simeq \prod_{a,b} E_{ab}$ (`payload_decomp_equiv`), directed access safety ($I_a \cap W_a = \{a\}$, uniform write, complementary read) |
+| [`M5_CapabilityMachine.lean`](lean/Entelia/Foundation/M5_CapabilityMachine.lean) | $\mathsf M_5$ — Capability Channel | Raw-state validity (`step5_preserves_valid`), $\mathsf M_5 \preceq \mathsf M_4` (`m5_refines_m4`), linear ownership, private isolation, cross-state local-view sufficiency (`local_view_sufficiency`), structural locality (`structural_locality_new_channel`, `structural_locality_transfer`), disjoint-configuration component isolation (`component_isolation`: $A \perp B \land A + B \to_5 N$), plus corollaries (`derived_connection`, `empty_terminal`) |
+| [`Hierarchy.lean`](lean/Entelia/Foundation/Hierarchy.lean) | $\S 6$ Refinement Summary & EM Bridge | Transitive one-step chain `m5_refines_m0`, invariant transfer `m0_invariant_to_m5`, and EM inheritance theorems (`kernel_inherits_m5_invariant`, `kernel_inherits_component_isolation`) |
+| [`Execution/`](lean/Entelia/Execution/) | EM (`spec/execution.md`) | Concrete steps and their link to `RawStep5` (`Witness`: `legalStep_rawStep5`, `legalPath_steps`, `legalPath_valid`, proved), actor and execution (`Execution`), state, references, identity by replay, history legality (`History`), commit, restore, reachability, `Valid_E` (`Commit`), the theorems of E8 stated as propositions (`Statements`); Worker semantics (`Worker`: the empty commit, `Executable`, `Basis`, E-SP, E-X1, E-X2, E-B stated); proofs (`Proofs/`): every theorem of E8 and E12 proved except the optional E-A3; a concrete run (`Run`) |
+| [`Distributed/`](lean/Entelia/Distributed/) | DEM (`spec/distributed.md`) | Local views and local executions (`View`), arrivals from the journal, `Rel`, the realization walk, `Realize`, `UpdR`, `TermSide` (`Realize`), closed views, `LExecN` and `Rep` (`View`), DEM state and transitions (`Machine`), D-V1, D-V2, D-T, D-T exactness, D-I, the applicable commit and empty commit, D-W and D-1–D-5 stated as propositions (`Statements`); proofs (`Proofs/`): all proved; a concrete run in a non-cancellative payload monoid (`Run`) |
+| [`Specialized/`](lean/Entelia/Specialized/) | SEM (`spec/specialized.md`) | The instance, types, programs and their clauses, dispatch, conformance of commits and of runs for a set $A$, creation data (`Instance`); S-1, S-2, S-3 (`Statements`); proofs, S-1 by an invariant over journal prefixes that survives restore (`Proofs/`); a concrete run of the DEM run under a two-type instance, with a non-conforming executor outside $A$, an empty commit and a restore (`Run`) |
+| [`Checks.lean`](lean/Checks.lean) | Verification & Axiom Audit | End-to-end concrete execution witnesses firing all rules (`initSeed →₅* emptyState5`, derived connection, projection to $\mathsf M_0$) and exhaustive `#print axioms` audit |
+
+## Build & Replay Audit
+
+```bash
+export PATH="$HOME/.elan/bin:$PATH"
+cd lean
+lake build                     # Compiles Entelia library and Checks suite (0 sorry, 0 warnings)
+lake env leanchecker Entelia   # Replays Entelia Foundation proofs in standalone kernel checker
+lake env leanchecker Checks    # Replays concrete witnesses & checks in standalone kernel checker
+```
+
+All proofs are constructive: `#print axioms` across every theorem depends at most on Lean's built-in `[propext, Quot.sound]` (no `sorryAx`, no user-declared `axiom`s, and not even `Classical.choice`).

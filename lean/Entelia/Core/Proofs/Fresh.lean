@@ -1,0 +1,307 @@
+/-
+  Entelia-Core — Proofs: freshness of allocation names (G3, `spec/core.md` C3.1)
+
+  The invariant: every name allocated in the journal is `(y, m, i)` for an issued right `y`,
+  and a right with identity `y` that is still held has a number larger than `m`. It holds
+  along Core runs, restores included (a restore keeps `Issued` and ends every right). So
+  under a held right `(x, n)`, no name `(x, n, i)` is live.
+
+  Over the whole run (`c_alloc_once`, `c_new_names`, `c_alloc_unique`, `c_restore_replay`):
+  a commit under right `x` with number `n` happens at most once in the physical run,
+  abandoned branches included (DEM D-3); a step makes a name live that was not live only
+  as a new allocation `(x, n, i)` of a non-empty commit under `(x, n)` (the prescribed
+  names of C3.1), or as the replay of an allocation of the journal by a restore. So no name
+  is allocated twice: once a commit has allocated it, a later step makes it live again only
+  by restore, which replays an existing allocation and allocates nothing.
+-/
+
+import Entelia.Core.Machine
+
+namespace Entelia.Core
+
+open Entelia.Foundation Entelia.Execution Entelia.Distributed
+
+set_option linter.unusedSectionVars false
+
+variable {W X U E0 C : Type} [DecidableEq U] [DecidableEq E0] [DecidableEq X] [CommMonoid C]
+variable {ℓ : C → C → Prop} {M0 : RawState4 U (CName E0 X) C}
+
+/-- The freshness invariant. -/
+def NInv (s : DState W X U (CName E0 X) C) : Prop :=
+  ∀ j ∈ s.k.J, ∀ t ∈ j.steps, ∀ e, allocName t = some e →
+    ∃ y m i, e = .alloc y m i ∧ s.issued y ∧
+      ∀ cre r, s.right cre = some r → r.rid = y → m < r.count
+
+theorem nInv_init : NInv (W := W) (dinit M0) := by
+  intro j hj; simp [dinit, init] at hj
+
+theorem nInv_step {s s' : DState W X U (CName E0 X) C} {l : Label W X U (CName E0 X) C}
+    (hRI : RightsInv s) (h : CStepL ℓ M0 s l s') (hI : NInv s) : NInv s' := by
+  cases h with
+  | other h hne =>
+    cases h with
+    | @acquire cre w x a _ _ _ hx =>
+      intro j hj t ht e he
+      obtain ⟨y, m, i, rfl, hy, hr⟩ := hI j hj t ht e he
+      refine ⟨y, m, i, rfl, Or.inl hy, fun c r hc hrid => ?_⟩
+      dsimp only at hc
+      by_cases hcc : c = cre
+      · subst hcc
+        simp only [setAt_self, Option.some.injEq] at hc
+        subst hc
+        dsimp only at hrid
+        subst hrid
+        exact absurd hy hx
+      · rw [setAt_ne _ _ hcc] at hc; exact hr c r hc hrid
+    | @release cre =>
+      intro j hj t ht e he
+      obtain ⟨y, m, i, rfl, hy, hr⟩ := hI j hj t ht e he
+      refine ⟨y, m, i, rfl, hy, fun c r hc hrid => ?_⟩
+      dsimp only at hc
+      by_cases hcc : c = cre
+      · subst hcc; simp [setAt_self] at hc
+      · rw [setAt_ne _ _ hcc] at hc; exact hr c r hc hrid
+    | @revoke cre =>
+      intro j hj t ht e he
+      obtain ⟨y, m, i, rfl, hy, hr⟩ := hI j hj t ht e he
+      refine ⟨y, m, i, rfl, hy, fun c r hc hrid => ?_⟩
+      dsimp only at hc
+      by_cases hcc : c = cre
+      · subst hcc; simp [setAt_self] at hc
+      · rw [setAt_ne _ _ hcc] at hc; exact hr c r hc hrid
+    | commit _ _ hlx => exact absurd (hne _ _ _ _ _ rfl) hlx.1.1
+    | @commitEmpty cre w x n obs Λ a V k' hR _ _ hce =>
+      obtain ⟨cre', _, _, _, hJ, _⟩ := hce
+      intro j hj t ht e he
+      have hj' : j ∈ s.k.J ∨ j = ⟨s.k.η, cre', [], some V⟩ := by
+        change j ∈ k'.J at hj
+        rw [hJ] at hj
+        simpa only [List.mem_append, List.mem_singleton] using hj
+      rcases hj' with hj' | rfl
+      · obtain ⟨y, m, i, rfl, hy, hr⟩ := hI j hj' t ht e he
+        refine ⟨y, m, i, rfl, hy, fun c r hc hrid => ?_⟩
+        dsimp only at hc
+        by_cases hcc : c = cre
+        · subst hcc
+          simp only [setAt_self, Option.some.injEq] at hc
+          subst hc
+          exact Nat.lt_succ_of_lt (hr c _ hR hrid)
+        · rw [setAt_ne _ _ hcc] at hc; exact hr c r hc hrid
+      · exact absurd ht List.not_mem_nil
+    | @restore i k' hr =>
+      obtain ⟨_, rfl⟩ := hr
+      intro j hj t ht e he
+      obtain ⟨y, m, i', rfl, hy, _⟩ := hI j (List.mem_of_mem_take hj) t ht e he
+      exact ⟨y, m, i', rfl, hy, fun _ _ hc => by simp at hc⟩
+  | @commit cre w x n obs Λ lw a ρ t r k' r' hR _ _ _ hc hN hP =>
+    obtain ⟨cre', _, _, hJ, _⟩ := hc
+    obtain ⟨hiss, huniq⟩ := hRI
+    intro j hj t' ht' e he
+    have hj' : j ∈ s.k.J ∨ j = ⟨s.k.η, cre', t, none⟩ := by
+      change j ∈ k'.J at hj
+      rw [hJ] at hj
+      simpa only [List.mem_append, List.mem_singleton] using hj
+    have hnew : ∀ c r0, setAt s.right cre r' c = some r0 → r0.rid = x → c = cre ∧ n < r0.count :=
+      fun c r0 hc hrid => by
+        by_cases hcc : c = cre
+        · subst hcc
+          simp only [setAt_self] at hc
+          rcases nextRight_cases hN with h0 | ⟨Λ'', h1⟩
+          · rw [h0] at hc; cases hc
+          · rw [h1] at hc; cases hc; exact ⟨rfl, Nat.lt_succ_self n⟩
+        · rw [setAt_ne _ _ hcc] at hc
+          exact absurd (huniq c cre r0 _ hc hR hrid) hcc
+    rcases hj' with hj' | rfl
+    · obtain ⟨y, m, i, rfl, hy, hr⟩ := hI j hj' t' ht' e he
+      refine ⟨y, m, i, rfl, hy, fun c r0 hc hrid => ?_⟩
+      dsimp only at hc
+      by_cases hcc : c = cre
+      · subst hcc
+        rw [setAt_self] at hc
+        rcases nextRight_cases hN with h0 | ⟨Λ'', h1⟩
+        · rw [h0] at hc; cases hc
+        · rw [h1] at hc; cases hc
+          exact Nat.lt_succ_of_lt (hr c _ hR hrid)
+      · rw [setAt_ne _ _ hcc] at hc; exact hr c r0 hc hrid
+    · obtain ⟨i, rfl⟩ := pNames_alloc hP t' ht' e he
+      refine ⟨x, n, i, rfl, hiss cre _ hR, fun c r0 hc hrid => (hnew c r0 hc hrid).2⟩
+
+/-- The invariant holds along every Core run. -/
+theorem cReach_nInv {s : DState W X U (CName E0 X) C} (h : CReach ℓ M0 s) : NInv s := by
+  suffices hs : ∀ s1 s2 : DState W X U (CName E0 X) C, (core ℓ M0).Steps s1 s2 →
+      ReachD ℓ M0 s1 → NInv s1 → NInv s2 from hs _ _ h (.refl _) nInv_init
+  intro s1 s2 hs
+  induction hs with
+  | refl => exact fun _ => id
+  | step hst _ ih =>
+    obtain ⟨l, hst⟩ := hst
+    exact fun h1 hI => ih (reachD_step h1 ⟨l, hst.toD⟩) (nInv_step (reachD_inv h1) hst hI)
+
+/-- G3 (freshness): in every state of a Core run from an initial state with initial names,
+    under a held right `(x, n)`, no allocation name `(x, n, i)` is live. -/
+theorem c_fresh (hv : Valid4 M0) (hN : InitNames M0) {s : DState W X U (CName E0 X) C}
+    (h : CReach ℓ M0 s) {cre : Cre U} {r : Right W X (CName E0 X) C}
+    (hr : s.right cre = some r) (i : Nat) : CName.alloc r.rid r.count i ∉ s.k.M.1.L := by
+  intro hm
+  have hV : ValidE ℓ M0 s.k := e_S2 hv s.k (d_1_reach (W := W) (X := X) s h.toD)
+  rw [← hV.2.2.1] at hm
+  rcases mem_L_replay M0 s.k.J _ hm with h0 | ⟨j, hj, t, ht, he⟩
+  · obtain ⟨e0, he0⟩ := hN _ h0; cases he0
+  · obtain ⟨y, m, i', hy, _, hlt⟩ := cReach_nInv h j hj t ht _ he
+    cases hy
+    exact Nat.lt_irrefl _ (hlt cre r hr rfl)
+
+/-! ## Allocation names over the whole run -/
+
+/-- D-3 for Core runs: a commit under right `x` with number `n` happens at most once along
+    the run, restores and abandoned branches included. -/
+theorem c_alloc_once {s0 s1 s2 s3 : DState W X U (CName E0 X) C} {cre cre' : Cre U}
+    {w w' : W} {x : X} {n : Nat} {lw lw' : List (LStep (CName E0 X) C)}
+    (h0 : CReach ℓ M0 s0) (h1 : CStepL ℓ M0 s0 (.commit cre w x n lw) s1)
+    (hs : (core ℓ M0).Steps s1 s2) : ¬ CStepL ℓ M0 s2 (.commit cre' w' x n lw') s3 :=
+  fun h2 => d_3 s0 s1 s2 s3 cre cre' w w' x n lw lw' h0.toD h1.toD (core_steps_toD hs) h2.toD
+
+/-- The names a Core step makes live: a new allocation `(x, n, i)` of a non-empty commit
+    under `(x, n)`, or, by a restore, a name of the initial state or one allocated by a
+    record of the journal (a replay, not a new allocation). Other steps make no name live. -/
+theorem c_new_names {s s' : DState W X U (CName E0 X) C} {l : Label W X U (CName E0 X) C}
+    (h : CStepL ℓ M0 s l s') {e : CName E0 X} (he : e ∉ s.k.M.1.L) (he' : e ∈ s'.k.M.1.L) :
+    (∃ cre w x n lw i, l = .commit cre w x n lw ∧ lw ≠ [] ∧ e = .alloc x n i) ∨
+    (∃ i, l = .restore i ∧ (e ∈ M0.1.L ∨ ∃ j ∈ s.k.J, ∃ t ∈ j.steps, allocName t = some e)) := by
+  cases h with
+  | other h hne =>
+    cases h with
+    | acquire => exact absurd he' he
+    | release => exact absurd he' he
+    | revoke => exact absurd he' he
+    | commit _ _ hlx => exact absurd (hne _ _ _ _ _ rfl) hlx.1.1
+    | commitEmpty _ _ _ hce =>
+      obtain ⟨_, _, _, hM, _, _⟩ := hce
+      exact absurd (hM ▸ he') he
+    | @restore i k' hr =>
+      obtain ⟨_, rfl⟩ := hr
+      right
+      refine ⟨i, rfl, ?_⟩
+      rcases mem_L_replay M0 (s.k.J.take i) e he' with h1 | ⟨j, hj, t, ht, hte⟩
+      · exact Or.inl h1
+      · exact Or.inr ⟨j, List.mem_of_mem_take hj, t, ht, hte⟩
+  | @commit cre w x n obs Λ lw a ρ t r k' r' hR _ hlx _ hc hN hP =>
+    obtain ⟨_, ⟨_, _, hM⟩, _, _, _⟩ := hc
+    have he2 : e ∈ (applyPath s.k.M t).1.L := hM ▸ he'
+    rcases mem_L_applyPath s.k.M t e he2 with h1 | ⟨t', ht', hte⟩
+    · exact absurd h1 he
+    · obtain ⟨i, rfl⟩ := pNames_alloc hP t' ht' e hte
+      exact Or.inl ⟨cre, w, x, n, lw, i, rfl, hlx.1.1, rfl⟩
+
+/-- G3 over the whole run: a name newly made live by a non-empty commit is never newly
+    made live by a later commit, whatever happens in between (restores, abandoned branches,
+    other executors' commits). -/
+theorem c_alloc_unique {s0 s1 s2 s3 : DState W X U (CName E0 X) C} {cre cre' : Cre U}
+    {w w' : W} {x x' : X} {n n' : Nat} {lw lw' : List (LStep (CName E0 X) C)}
+    (h0 : CReach ℓ M0 s0) (h1 : CStepL ℓ M0 s0 (.commit cre w x n lw) s1)
+    (hs : (core ℓ M0).Steps s1 s2) (h2 : CStepL ℓ M0 s2 (.commit cre' w' x' n' lw') s3)
+    {e : CName E0 X} (he0 : e ∉ s0.k.M.1.L) (he1 : e ∈ s1.k.M.1.L) (he2 : e ∉ s2.k.M.1.L)
+    (he3 : e ∈ s3.k.M.1.L) : False := by
+  rcases c_new_names h1 he0 he1 with ⟨_, _, _, _, _, i, hl, _, rfl⟩ | ⟨_, hl, _⟩
+  · cases hl
+    rcases c_new_names h2 he2 he3 with ⟨_, _, _, _, _, i', hl', _, he⟩ | ⟨_, hl', _⟩
+    · cases hl'
+      cases he
+      exact c_alloc_once h0 h1 hs h2
+    · cases hl'
+  · cases hl
+
+/-- A restore allocates nothing: every name live after it is a name of the initial state
+    or the replay of an allocation `(y, m, i)` recorded in the journal, by an issued right. -/
+theorem c_restore_replay (hN : InitNames M0) {s s' : DState W X U (CName E0 X) C} {i : Nat}
+    (h0 : CReach ℓ M0 s) (h : CStepL ℓ M0 s (.restore i) s') {e : CName E0 X}
+    (he : e ∈ s'.k.M.1.L) :
+    (∃ e0, e = .init e0) ∨ ∃ j ∈ s.k.J, ∃ t ∈ j.steps, allocName t = some e ∧
+      ∃ y m i', e = .alloc y m i' ∧ s.issued y := by
+  have hk : s'.k = ⟨replay M0 (s.k.J.take i), s.k.J.take i, s.k.η + 1⟩ := by
+    cases h with
+    | other h _ => cases h with | restore hr => exact hr.2
+  rw [hk] at he
+  rcases mem_L_replay M0 (s.k.J.take i) e he with h1 | ⟨j, hj, t, ht, hte⟩
+  · exact Or.inl (hN e h1)
+  · have hj' := List.mem_of_mem_take hj
+    obtain ⟨y, m, i', rfl, hy, _⟩ := cReach_nInv h0 j hj' t ht _ hte
+    exact Or.inr ⟨j, hj', t, ht, hte, y, m, i', rfl, hy⟩
+
+
+/-! ## Allocation occurrences (G3)
+
+An allocation occurrence is a position of the realized execution of a Core commit that
+allocates a name, whether or not the channel is still live at the end of the commit (it may
+be closed by a later step of the same commit). Two occurrences with the same name are the
+same position of the same commit: within a commit the position fixes the name `(x, n, j+1)`,
+and across a run D-3 forbids a second commit under `(x, n)`. -/
+
+/-- A prescribed-name path allocates `(x, n, i + j)` at its index `j`. -/
+theorem pNames_get {x : X} {n : Nat} :
+    ∀ {i : Nat} {t : List (TStep U (CName E0 X) C)}, PNames x n i t →
+      ∀ {j : Nat} {st : TStep U (CName E0 X) C} {e : CName E0 X},
+        t[j]? = some st → allocName st = some e → e = .alloc x n (i + j)
+  | _, [], _, _, _, _, h, _ => by simp at h
+  | i, t0 :: t, ⟨h0, ht⟩, j, st, e, hj, he => by
+    cases j with
+    | zero =>
+      simp only [List.getElem?_cons_zero, Option.some.injEq] at hj
+      subst hj
+      simpa using h0 e he
+    | succ j =>
+      simp only [List.getElem?_cons_succ] at hj
+      have := pNames_get ht hj he
+      rw [this]; congr 1; omega
+
+/-- G3: the Core step `s —l→ s'` allocates `e` at index `j` of its realized execution. -/
+def AllocOcc (ℓ : C → C → Prop) (M0 : RawState4 U (CName E0 X) C)
+    (s : DState W X U (CName E0 X) C) (l : Label W X U (CName E0 X) C)
+    (s' : DState W X U (CName E0 X) C) (e : CName E0 X) (j : Nat) : Prop :=
+  ∃ cre w x n lw a obs ρ t, l = .commit cre w x n lw ∧
+    Realize ℓ M0 s.k a cre obs lw t ρ ∧ Commit ℓ M0 s.k a t s'.k ∧ PNames x n 1 t ∧
+    ∃ st, t[j]? = some st ∧ allocName st = some e
+
+/-- Every allocating position of a Core commit is an allocation occurrence. -/
+theorem c_allocOcc_of_step {s s' : DState W X U (CName E0 X) C} {cre : Cre U} {w : W}
+    {x : X} {n : Nat} {lw : List (LStep (CName E0 X) C)}
+    (h : CStepL ℓ M0 s (.commit cre w x n lw) s') (hne : lw ≠ []) :
+    ∃ a obs ρ t, Realize ℓ M0 s.k a cre obs lw t ρ ∧ Commit ℓ M0 s.k a t s'.k ∧
+      ∀ j st e, t[j]? = some st → allocName st = some e → AllocOcc ℓ M0 s (.commit cre w x n lw) s' e j := by
+  cases h with
+  | other _ h0 => exact absurd (h0 _ _ _ _ _ rfl) hne
+  | @commit _ _ _ _ obs _ _ a ρ t _ _ _ _ _ _ hreal hc _ hP =>
+    exact ⟨a, obs, ρ, t, hreal, hc, fun j st e hj he =>
+      ⟨cre, w, x, n, lw, a, obs, ρ, t, rfl, hreal, hc, hP, st, hj, he⟩⟩
+
+/-- The name of an allocation occurrence at index `j` of a commit under `(x, n)` is
+    `(x, n, j + 1)`. -/
+theorem allocOcc_name {s s' : DState W X U (CName E0 X) C} {l : Label W X U (CName E0 X) C}
+    {e : CName E0 X} {j : Nat} (h : AllocOcc ℓ M0 s l s' e j) :
+    ∃ cre w x n lw, l = .commit cre w x n lw ∧ e = .alloc x n (j + 1) := by
+  obtain ⟨cre, w, x, n, lw, _, _, _, _, rfl, _, _, hP, st, hj, he⟩ := h
+  exact ⟨cre, w, x, n, lw, rfl, by rw [pNames_get hP hj he]; congr 1; omega⟩
+
+/-- G3 within a commit: two allocation occurrences of the same name in one step are at the
+    same position. -/
+theorem c_allocOcc_same_step {s s' : DState W X U (CName E0 X) C}
+    {l : Label W X U (CName E0 X) C} {e : CName E0 X} {j j' : Nat}
+    (h : AllocOcc ℓ M0 s l s' e j) (h' : AllocOcc ℓ M0 s l s' e j') : j = j' := by
+  obtain ⟨_, _, x, n, _, rfl, rfl⟩ := allocOcc_name h
+  obtain ⟨_, _, _, _, _, hl, he⟩ := allocOcc_name h'
+  cases hl; cases he; rfl
+
+/-- G3 over the whole run: two allocation occurrences of the same name are never in two
+    different commits of a Core run, whatever lies between them (restores, abandoned
+    branches, other executors' commits), even if neither channel stays live. -/
+theorem c_allocOcc_unique {s0 s1 s2 s3 : DState W X U (CName E0 X) C}
+    {l1 l2 : Label W X U (CName E0 X) C} {e : CName E0 X} {j j' : Nat}
+    (h0 : CReach ℓ M0 s0) (h1 : CStepL ℓ M0 s0 l1 s1) (hs : (core ℓ M0).Steps s1 s2)
+    (h2 : CStepL ℓ M0 s2 l2 s3) (ho1 : AllocOcc ℓ M0 s0 l1 s1 e j)
+    (ho2 : AllocOcc ℓ M0 s2 l2 s3 e j') : False := by
+  obtain ⟨_, _, x, n, _, rfl, rfl⟩ := allocOcc_name ho1
+  obtain ⟨_, _, _, _, _, rfl, he⟩ := allocOcc_name ho2
+  cases he
+  exact c_alloc_once h0 h1 hs h2
+
+end Entelia.Core

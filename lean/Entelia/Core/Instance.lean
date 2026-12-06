@@ -1,0 +1,194 @@
+/-
+  Entelia-Core — The instance (`spec/core.md` C2)
+
+  `C_Core`: finite multisets of messages, as lists up to permutation (C2.1). `ℓ_Core = C × C`
+  (C2.2). Types are a parameter (C2.3): a state of type `τ` is the singleton
+  `{⟨τ, s⟩}`, through an encoding of states as messages. `dec_Core(d) = (τ, s)` exactly when
+  `d` is that singleton. Core fixes no type.
+-/
+
+import Entelia.Core.Names
+
+namespace Entelia.Core
+
+open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Specialized
+
+set_option linter.unusedSectionVars false
+
+/-- C2.1: finite multisets of messages, `ℕ^(M)`. -/
+def Msgs (M : Type) : Type := Quotient (List.isSetoid M)
+
+namespace Msgs
+
+variable {M : Type}
+
+/-- The multiset of a list. -/
+def mk (l : List M) : Msgs M := Quotient.mk (List.isSetoid M) l
+
+/-- `{m}`. -/
+def single (m : M) : Msgs M := mk [m]
+
+/-- `d ⊎ d'`. -/
+def add (d d' : Msgs M) : Msgs M :=
+  Quotient.lift₂ (fun l l' => mk (l ++ l'))
+    (fun _ _ _ _ h1 h2 => Quotient.sound (List.Perm.append h1 h2)) d d'
+
+instance : CommMonoid (Msgs M) where
+  zero := mk []
+  add := add
+  add_zero := by
+    intro d; induction d using Quotient.ind with
+    | _ l => show mk (l ++ []) = mk l; rw [List.append_nil]
+  zero_add := by
+    intro d; induction d using Quotient.ind with
+    | _ l => show mk ([] ++ l) = mk l; rw [List.nil_append]
+  add_comm := by
+    intro d d'; induction d using Quotient.ind with
+    | _ l => induction d' using Quotient.ind with
+      | _ l' => exact Quotient.sound (List.perm_append_comm (l₁ := l) (l₂ := l'))
+  add_assoc := by
+    intro a b c
+    induction a using Quotient.ind with
+    | _ la => induction b using Quotient.ind with
+      | _ lb => induction c using Quotient.ind with
+        | _ lc => show mk (la ++ lb ++ lc) = mk (la ++ (lb ++ lc)); rw [List.append_assoc]
+
+variable [DecidableEq M]
+
+/-- Removing one occurrence. -/
+def eraseOne (a : M) : List M → List M
+  | [] => []
+  | b :: l => if b = a then l else b :: eraseOne a l
+
+theorem perm_eraseOne {a : M} : ∀ {l : List M}, a ∈ l → l.Perm (a :: eraseOne a l)
+  | [], h => absurd h List.not_mem_nil
+  | b :: l, h => by
+    unfold eraseOne
+    by_cases hb : b = a
+    · subst hb; rw [if_pos rfl]
+    · rw [if_neg hb]
+      have ha : a ∈ l := by
+        rcases List.mem_cons.1 h with h | h
+        · exact absurd h.symm hb
+        · exact h
+      exact ((perm_eraseOne ha).cons b).trans (List.Perm.swap a b _)
+
+def permB : List M → List M → Bool
+  | [], l' => l'.isEmpty
+  | a :: l, l' => if a ∈ l' then permB l (eraseOne a l') else false
+
+theorem permB_sound : ∀ {l l' : List M}, permB l l' = true → l.Perm l'
+  | [], l', h => by
+    cases l' with
+    | nil => exact List.Perm.refl _
+    | cons _ _ => simp [permB] at h
+  | a :: l, l', h => by
+    unfold permB at h
+    by_cases ha : a ∈ l'
+    · rw [if_pos ha] at h
+      exact ((permB_sound h).cons a).trans (perm_eraseOne ha).symm
+    · rw [if_neg ha] at h; cases h
+
+theorem permB_complete : ∀ {l l' : List M}, l.Perm l' → permB l l' = true
+  | [], l', h => by
+    rw [← List.Perm.nil_eq h]; rfl
+  | a :: l, l', h => by
+    unfold permB
+    have ha : a ∈ l' := h.subset List.mem_cons_self
+    rw [if_pos ha]
+    exact permB_complete ((h.trans (perm_eraseOne ha)).cons_inv)
+
+/-- Equality of multisets is decidable: lists up to permutation, checked without choice. -/
+instance : DecidableEq (Msgs M) := fun a b =>
+  Quotient.recOnSubsingleton₂ a b fun l l' =>
+    decidable_of_iff (permB l l' = true)
+      ⟨fun h => Quotient.sound (permB_sound h), fun h => permB_complete (Quotient.exact h)⟩
+
+/-- The number of occurrences of `m`. -/
+def count (m : M) (d : Msgs M) : Nat :=
+  Quotient.lift (fun l : List M => l.count m) (fun _ _ h => List.Perm.count_eq h m) d
+
+theorem count_add (m : M) (d d' : Msgs M) : count m (d + d') = count m d + count m d' := by
+  induction d using Quotient.ind with
+  | _ l => induction d' using Quotient.ind with
+    | _ l' => exact List.count_append
+
+theorem count_zero (m : M) : count m (0 : Msgs M) = 0 := rfl
+
+/-- The only message of a singleton, if it is one. -/
+def only : List M → Option M
+  | [m] => some m
+  | _ => none
+
+theorem only_perm : ∀ {l l' : List M}, l.Perm l' → only l = only l'
+  | [], [], _ => rfl
+  | [], _ :: _, h => (Nat.succ_ne_zero _ h.length_eq.symm).elim
+  | _ :: _, [], h => (Nat.succ_ne_zero _ h.length_eq).elim
+  | [a], [b], h => by
+    show some a = some b
+    rw [List.mem_singleton.1 (h.subset (List.mem_singleton_self a))]
+  | [_], _ :: _ :: _, h =>
+    (Nat.succ_ne_zero _ (Nat.succ.inj h.length_eq).symm).elim
+  | _ :: _ :: _, [_], h =>
+    (Nat.succ_ne_zero _ (Nat.succ.inj h.length_eq)).elim
+  | _ :: _ :: _, _ :: _ :: _, _ => rfl
+
+/-- The message of a singleton multiset. -/
+def theOnly (d : Msgs M) : Option M :=
+  Quotient.lift only (fun _ _ h => only_perm h) d
+
+theorem theOnly_single (m : M) : theOnly (single m) = some m := rfl
+
+theorem only_eq_some : ∀ {l : List M} {m : M}, only l = some m → l = [m]
+  | [], _, h => by cases h
+  | [a], _, h => by cases h; rfl
+  | _ :: _ :: _, _, h => by cases h
+
+/-- A multiset whose only message is `m` is `{m}`. -/
+theorem theOnly_eq_some {d : Msgs M} {m : M} (h : theOnly d = some m) : d = single m := by
+  induction d using Quotient.ind with
+  | _ l => exact congrArg mk (only_eq_some h)
+
+end Msgs
+
+/-- The Core instance: data `C_Core`, unrestricted computation, the open types `T` with their
+    states, initial states and programs, and an encoding of states as messages with its
+    partial inverse. -/
+def coreInstance (E Msg : Type) [DecidableEq Msg] (T : Type) (S : T → Type)
+    (Init : (τ : T) → S τ → Prop) (B : T → LView E (Msgs Msg) → List (LStep E (Msgs Msg)) → Prop)
+    (decM : Msg → Option (Σ τ : T, S τ)) : Instance E (Msgs Msg) where
+  ℓ _ _ := True
+  T := T
+  S := S
+  dec d := (Msgs.theOnly d).bind decM
+  Init := Init
+  B := B
+
+/-- C2.3: `dec_Core(d) = (τ, s)` exactly on the singleton `{⟨τ, s⟩}`. -/
+theorem coreInstance_dec {E Msg : Type} [DecidableEq Msg] {T : Type} {S : T → Type}
+    {Init : (τ : T) → S τ → Prop} {B : T → LView E (Msgs Msg) → List (LStep E (Msgs Msg)) → Prop}
+    {decM : Msg → Option (Σ τ : T, S τ)} {enc : (Σ τ : T, S τ) → Msg}
+    (henc : ∀ x, decM (enc x) = some x) (x : Σ τ : T, S τ) :
+    (coreInstance E Msg T S Init B decM).dec (Msgs.single (enc x)) = some x :=
+  henc x
+
+/-- C2.3, both directions: when `decM` is the partial inverse of the encoding (it decodes
+    exactly the encoded states), `dec_Core(d) = (τ, s)` if and only if `d = {⟨τ, s⟩}`. -/
+theorem coreInstance_dec_iff {E Msg : Type} [DecidableEq Msg] {T : Type} {S : T → Type}
+    {Init : (τ : T) → S τ → Prop} {B : T → LView E (Msgs Msg) → List (LStep E (Msgs Msg)) → Prop}
+    {decM : Msg → Option (Σ τ : T, S τ)} {enc : (Σ τ : T, S τ) → Msg}
+    (henc : ∀ x, decM (enc x) = some x) (hdec : ∀ m x, decM m = some x → m = enc x)
+    (d : Msgs Msg) (x : Σ τ : T, S τ) :
+    (coreInstance E Msg T S Init B decM).dec d = some x ↔ d = Msgs.single (enc x) := by
+  constructor
+  · intro h
+    show d = Msgs.single (enc x)
+    have h' : (Msgs.theOnly d).bind decM = some x := h
+    cases hd : Msgs.theOnly d with
+    | none => rw [hd] at h'; cases h'
+    | some m =>
+      rw [hd] at h'
+      rw [Msgs.theOnly_eq_some hd, hdec m x h']
+  · rintro rfl; exact henc x
+
+end Entelia.Core
