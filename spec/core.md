@@ -1,6 +1,6 @@
 # Entelia-Core
 
-**Scope fixed 2026-12-06 · specification drafted and approved 2026-12-06 (C11), C4.1 added after review** · An instantiation of the SEM ([`specialized.md`](specialized.md)), over the DEM ([`distributed.md`](distributed.md)) and the EM ([`execution.md`](execution.md)), all used unchanged. Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
+**Scope fixed 2026-12-06 · specification drafted and approved 2026-12-06 (C11); C4.1 under review** · An instantiation of the SEM ([`specialized.md`](specialized.md)), over the DEM ([`distributed.md`](distributed.md)) and the EM ([`execution.md`](execution.md)), all used unchanged. Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
 
 Items marked **(approved)** carry the four answers of the design rules (why necessary, why this model, why not derived, what it excludes) and were decided on 2026-12-06 (C11). Items marked **(fixed)** were fixed with the scope.
 
@@ -71,14 +71,14 @@ for a set $\mathcal M$ of messages, which contains the states $\langle\tau,s\ran
 
 ## C3. Identity (approved)
 
-A **principal identity** is a message $\iota\in\mathcal P\subseteq\mathcal M$, assigned to an executor by the trusted executor that creates it (C5.2), and recorded in the creator's state together with the creator's end of the executor's first channel. Identities are hierarchical, $\iota=\iota_{\mathrm{creator}}\cdot k$ with $k$ a counter in the creator's state, so no two trusted creators assign the same one. The executors of $M_0^{\mathrm{Core}}$ have identities fixed in $M_0$.
+A **principal identity** is a message $\iota\in\mathcal P\subseteq\mathcal M$, assigned to an executor by the trusted executor that creates it (C5.2), and recorded in the creator's state together with the creator's end of the executor's first channel. **Proposed with C4.1:** the identity of a child is the name of the channel allocated with it at its spawn, $\iota=(x,n,i)\in E_{\mathrm{Core}}$, so identities are unique across the whole run, restores included, with no counter. The executors of $M_0^{\mathrm{Core}}$ have identities fixed in $M_0$, distinct from every $(x,n,i)$. (Before C4.1, identities were hierarchical, $\iota_{\mathrm{creator}}\cdot k$ with a counter in the creator's state.)
 
 - **Why necessary.** Programs must be able to say who a request comes from (Authorization, Provider policy, the Agent and Workspace contracts of SEL). EM identities are not observable (C1), so they cannot serve.
 - **Why Core.** Identity is the first system-specific notion; the general models have only EM identities.
 - **Why not derived.** No existing data carry an observable, unique name of an executor.
 - **What it excludes.** Identities chosen by the executor itself. An executor may be told its identity in its initial state, but that value is only as good as its creator: a developer executor can write any value in its own data (C2.2), so Core never takes an executor's own data as its identity. Authentication is by channel (C4).
 
-**Identity correctness, statement.** In every state of a Core run, the identities recorded by trusted creators are pairwise distinct, and each denotes the one EM identity it was assigned to. *Restore:* a restore rolls back creators' counters with the executors created after the prefix, so within the model identities stay unique; an identity that left the model before the restore (an external effect) may later denote another executor. This is the DEM's statement about external effects (D7), not a defect, and it is recorded, not hidden.
+**Identity correctness, statement.** In every state of a Core run, the identities recorded by trusted creators are pairwise distinct, and each denotes the one EM identity it was assigned to. *Restore:* with C4.1 an identity is never assigned twice along a run, restores included, so an identity that left the model before a restore never denotes another executor later. (With counters, a restore rolled them back and an identity seen outside could be reused; C4.1 removes that limit.)
 
 ## C4. Authentication by channel (approved)
 
@@ -100,20 +100,23 @@ Core authenticates principals. It does not claim to identify the writer.
 - **Why not derived.** For a general monoid it is false (C2.1). It is not yet stated in any model.
 - **What it excludes.** An "original requester only" guarantee: a holder may delegate by transferring $p$, and its delegate is then authenticated as acting for $\iota$. This answers the question left open in the SEM (S5.1, moved here): a Provider's reply over $p$ reaches the current holder, which is the principal or its delegate, exactly the party authenticated. Also excluded: a mandatory Auth intermediary, credentials and tokens in the model. Authenticating an external party at the boundary stays a hypothesis on the boundary executor's Worker (SEM S6).
 
-**How a receiver learns $\iota$.** The trusted creator writes $\mathsf{bound}(e,\iota)$ to $b$ on $b$'s channel to the creator, where $e$ is the channel of $\bar p$, and transfers $\bar p$ to $b$ in the same commit. The name $e$ is one the creator observed (C4.1), so it is the actual name. That message is itself authenticated by the theorem, applied to $b$'s channel to the creator, whose far end a trusted creator never transfers. The name stays valid while $b$ holds $\bar p$ (C1: nobody else can close the channel). Trust is thus anchored in $M_0^{\mathrm{Core}}$.
+**How a receiver learns $\iota$.** The trusted creator writes $\mathsf{bound}(e,\iota)$ to $b$ on $b$'s channel to the creator, where $e$ is the channel of $\bar p$, and transfers $\bar p$ to $b$ in the same commit. The name $e$ is the actual name: one in the creator's view, or one it allocated in this commit under C4.1. That message is itself authenticated by the theorem, applied to $b$'s channel to the creator, whose far end a trusted creator never transfers. The name stays valid while $b$ holds $\bar p$ (C1: nobody else can close the channel). Trust is thus anchored in $M_0^{\mathrm{Core}}$.
 
-**C4.1 Names in data, and creation in two commits (approved).** A trusted executor writes into data, its own or a message, only channel names that are in the view its local execution starts from. So creating a channel and binding it take two commits under one right:
+**C4.1 Allocation names from rights (proposed after a second review; replaces the two-commit rule).** The actual name of a channel allocated by a commit is determined by the commit itself:
 
-1. **allocate:** spawn or duplicate, keeping every new end; record in the creator's state the pending request (requester identity, request), with no channel name;
-2. **bind and hand over:** from the updated view, where the new ends have their actual names (DEM D5), write the $\mathsf{bound}$ messages, record the names in the creator's tables, and transfer the ends.
+$$E_{\mathrm{Core}}=E_0\ \sqcup\ (X\times\mathbb N\times\mathbb N),\qquad \text{the allocation at step } i \text{ of commit } \mathsf{commit}(\mathrm{cre},w,x,n,\hat w)\ \text{is realized as the channel } (x,n,i).$$
 
-If the activation ends between the two commits (Worker failure, revocation, restore), the allocation is **abandoned**: it is never bound, and the pending request is served again by a new allocation. The abandoned ends stay with the creator and the service or child, unused. A later activation cannot safely recognise them: an endpoint the creator holds but has not recorded may also have been transferred to it by anyone holding a channel to it (Rule 5.6), and a tag written on a channel can be forged by whoever held its other end.
+$E_0$ holds the channel names of $M_0^{\mathrm{Core}}$. A **Core run** is a DEM run whose every commit is realized with these names. This is a contract on the Core Runtime, which realizes commits (the Store), not on Workers: it applies to every commit, conforming or not. A Worker knows $x$ and $n$ from its right, so a trusted program uses $(x,n,i)$ as the local name of its $i$-th allocation, the realization renames nothing ($\rho$ is the identity on it), and the program can write that name into data in the same local execution. Creation, binding and handover are then one atomic commit (C5). The program relation does not need $x$ or $n$ (SEM clause 1: it depends on the view only): it relates the name written in the data to the local name of the allocation in $\hat w$, and the Worker chooses that local name.
 
-- **Why necessary.** Without it, a binding written in the allocating commit names a channel that may not be the one allocated (C1, last row). The binding would then authenticate the wrong channel, or no channel at all, which breaks authentication soundness and the tables of Root and the Providers.
-- **Why Core.** It is a rule of the system programs $\mathcal B_{\mathrm{Root}}$ and $\mathcal B_{\mathrm{Prov}}$. The DEM's renaming is correct for its purpose: a Worker cannot see hidden channels, so the DEM must choose fresh names.
-- **Why not derived.** No lower model relates names in data to structural names, and none should: data are opaque below Core.
-- **What it excludes.** Binding in the commit that allocates; Foundation and DEM are unchanged. The cost is one more commit per creation, and an unused channel or child when an activation fails between the two commits. Developer programs are not restricted. A developer service that keeps channel names in its data meets the same DEM fact and can use the same pattern (an SDK concern).
-- **Intermediate states.** Between the commits nothing is bound and nothing has been handed out, so every Core invariant holds (C9). An abandoned allocation is never bound, so it cannot affect authentication.
+- **Freshness.** $(x,n,i)$ is fresh in every state of a Core run. A right identity is never issued twice: acquire requires $\neg\mathrm{Issued}(x)$, and restore keeps $\mathrm{Issued}$ (DEM D6). The commit $(x,n)$ is applied at most once along any run, including restores (D-3), and step indices are distinct. Names are never reused, not even after a restore.
+- **Applicability.** D-T at the DEM (every local execution under a held right is committable) must still hold with prescribed names. By freshness they meet the only condition the realization places on allocated names. To prove in the Lean (C10).
+- **Why necessary.** A name written into data must be the channel's actual name (C1, last row), and Root, Provider and `bound` messages refer to channels they create. Without it, creation and binding cannot be one commit. The two-commit alternative (allocate, then bind from the updated view) adds pending requests and abandoned allocations when a Worker fails between the commits, a failure state that atomic commits exist to avoid.
+- **Why Core.** $E$ is a parameter of every lower model, and fixing it is instantiation. Which realization the Store chooses is left open by the DEM (any fresh names); Core needs a particular choice and states it as a contract on its runtime.
+- **Why not derived.** The DEM requires only that realized names are fresh (D5).
+- **What it excludes.** Realizations of Core commits under other fresh names. No Foundation, EM or DEM state, operation or transition changes. Core runs are DEM runs, so every DEM theorem holds for them. Developer programs are not restricted: they may use any local names, which are then renamed as before.
+- **Not a mechanism imposed on Workers.** The name is a function of $(x,n,i)$, and any injective encoding serves; $(x,n,i)$ is the canonical one.
+
+**Rejected alternative (recorded): creation in two commits.** Adopted earlier on 2026-12-06 and superseded. A trusted executor wrote only names already in its view, so it allocated in one commit and bound and handed over in the next, abandoning the allocation if the activation ended in between. Abandoned ends could not be recognised later: anyone holding a channel to the creator can transfer endpoints to it, and a tag on a channel can be forged by whoever held its other end.
 
 **C4.2 External authentication is not Core (scope note, no new definition).** Core fixes no external authentication scheme: OAuth, OIDC, API keys, JWT, mTLS, MCP authorization and the rest are programs of developer types (SEL, applications), using open types (C2.3), unrestricted compute (C2.2) and channels (C4). What Core states about them:
 
@@ -127,7 +130,7 @@ If the activation ends between the two commits (Worker failure, revocation, rest
 
 Two system types. Everything else (registries of developer services, policies, Workspaces, Agents) is a developer type.
 
-**C5.1 Root.** $M_0^{\mathrm{Core}}$ contains one Root executor with identity $\iota_{\mathrm{Root}}$ and every payload empty ($h=0$). Each executor of $M_0$ other than Root holds a channel to Root. Root's state holds a directory: names of services mapped to Root's endpoints to them. Root's program, with every creation or duplication in two commits (C4.1):
+**C5.1 Root.** $M_0^{\mathrm{Core}}$ contains one Root executor with identity $\iota_{\mathrm{Root}}$ and every payload empty ($h=0$). Each executor of $M_0$ other than Root holds a channel to Root. Root's state holds a directory: names of services mapped to Root's endpoints to them. Root's program, each step one commit with names from C4.1:
 
 1. *discovery and binding:* on a request $\mathsf{lookup}(n)$ read on a channel to identity $\iota$, if its policy allows $(\iota,n)$, duplicate Root's endpoint to the service named $n$ (Rule 5.5), transfer the new end over the requester's channel, and write $\mathsf{bound}$ to the service for the requester (C4);
 2. *registration:* on $\mathsf{register}(n)$ from a channel to $\iota$, if its policy allows, record the channel under $n$;
@@ -135,7 +138,7 @@ Two system types. Everything else (registries of developer services, policies, W
 
 Root never transfers or closes its end of a channel to an executor it manages, except at that executor's request.
 
-**C5.2 Provider.** A Provider's state holds a provision policy $\operatorname{Prov}\subseteq S_{\mathrm{Prov}}\times\mathcal P\times Q\times\sum_{\tau'}\operatorname{Init}_{\tau'}$ and an identity counter. On a request $q$ read on a channel to $\iota$, in two conforming commits under one right (C4.1): choose $(\tau',s_0')$ with $\operatorname{Prov}(s,\iota,q,(\tau',s_0'))$; assign the child the identity $\iota_{\mathrm{Prov}}\cdot k$; spawn the child with $\{\langle\tau',s_0'\rangle\}$ (and, if the policy says so, its identity); keep one end of the new channel as its management channel; and give the requester an endpoint to the child by a duplication across the management channel transferred over $p$, with $\mathsf{bound}$ messages to both sides.
+**C5.2 Provider.** A Provider's state holds a provision policy $\operatorname{Prov}\subseteq S_{\mathrm{Prov}}\times\mathcal P\times Q\times\sum_{\tau'}\operatorname{Init}_{\tau'}$. On a request $q$ read on a channel to $\iota$, in one conforming commit, with names from C4.1: choose $(\tau',s_0')$ with $\operatorname{Prov}(s,\iota,q,(\tau',s_0'))$; assign the child the identity $(x,n,i)$, the name of the channel allocated with it (C3); spawn the child with $\{\langle\tau',s_0'\rangle\}$ (and, if the policy says so, its identity); keep one end of the new channel as its management channel; and give the requester an endpoint to the child by a duplication across the management channel transferred over $p$, with $\mathsf{bound}$ messages to both sides.
 
 - **Why necessary.** Root and Provider are the scope's creation, connection and discovery (C2 of the scope). Two types suffice: discovery and binding are Root's duplications and transfers, creation is a Provider's spawn; no new operation (rule 6, composition).
 - **Why Core.** They are the system's initial configuration and its trusted creators.
@@ -184,7 +187,7 @@ A Worker may fail at any time: during local computation, before proposing, befor
 
 ## C9. Validity and theorems
 
-$\operatorname{Valid}_{\mathrm{Core}}(e)$: the trusted executors are typed with their system types (SEM S-1 for $A_{\mathrm{sys}}$); their recorded identities are distinct and each denotes the EM identity it was assigned to (C3); each recorded binding names a channel whose far end the trusted executor holds or handed to the bound identity (C4, C6); every channel name in a trusted executor's data was in a view it observed (C4.1); a pending request names no channel (C4.1). A **Core run** is a DEM run from $M_0^{\mathrm{Core}}$ that conforms for $A_{\mathrm{sys}}$.
+$\operatorname{Valid}_{\mathrm{Core}}(e)$: the trusted executors are typed with their system types (SEM S-1 for $A_{\mathrm{sys}}$); their recorded identities are distinct and each denotes the EM identity it was assigned to (C3); each recorded binding names a channel whose far end the trusted executor holds or handed to the bound identity (C4, C6); every channel name in a trusted executor's data is an initial name or an allocation name $(x,n,i)$ of an applied commit (C4.1). A **Core run** is a DEM run from $M_0^{\mathrm{Core}}$ that conforms for $A_{\mathrm{sys}}$.
 
 | Theorem | Statement | Hypotheses |
 |---|---|---|
@@ -204,7 +207,7 @@ Core-D is proved like SEM S-1: the invariant is kept for the replay of every jou
 
 | Stage | Work |
 |---|---|
-| C-L1 | $C_{\mathrm{Core}}$, $\ell_{\mathrm{Core}}$, open types, $\operatorname{dec}_{\mathrm{Core}}$; S-1 with clauses only for the trusted types |
+| C-L1 | $C_{\mathrm{Core}}$, $\ell_{\mathrm{Core}}$, $E_{\mathrm{Core}}$, open types, $\operatorname{dec}_{\mathrm{Core}}$; Core runs with allocation names $(x,n,i)$; their freshness, and D-T at the DEM with prescribed names; S-1 with clauses only for the trusted types |
 | C-L2 | Message provenance in a free payload monoid (each message read was written by a holder of the written endpoint); Core-A |
 | C-L3 | Root and Provider as programs; $A_{\mathrm{sys}}$; $\operatorname{Valid}_{\mathrm{Core}}$; Core-V, Core-I, Core-P, Core-M, Core-R, Core-F, Core-D |
 | C-L4 | A concrete Core run: Root, a Provider creating a developer executor, a lookup and binding, a delegated endpoint authenticated as its principal, a non-conforming developer executor that cannot break any Core guarantee, a restore |
@@ -217,6 +220,6 @@ Core-D is proved like SEM S-1: the invariant is kept for the replay of every jou
 3. **Trust scope (C7): adopted.** The trusted set is the lineage of system executors from $M_0$; developer executors and their Workers are arbitrary.
 4. **Termination and connectivity (C6): limit accepted.** A non-conforming executor cannot be forced to end (Rule 4.15); termination is by request to conforming executors, refusal of service otherwise; Root connectivity is stated from the creator's side. The Foundation is unchanged.
 
-5. **Names in data, creation in two commits (C4.1): adopted after review (2026-12-06).** A review found that a binding written in the allocating commit can name the wrong channel: the DEM chooses the actual name at the commit and does not rename data. Trusted executors write only names they observed; creation takes two commits under one right; an allocation interrupted between them is abandoned. Foundation and DEM unchanged.
+5. **Names in data (C4.1).** A review found that a binding written in the allocating commit can name the wrong channel: the DEM chooses the actual name at the commit and does not rename data. Creation in two commits was adopted, then questioned by a second review: it splits an atomic creation and leaves abandoned allocations. **Proposed instead:** allocation names from rights, $(x,n,i)$, as a contract on the Core Runtime, with creation one commit and identities never reused. Waiting for a decision.
 
-Adopted with these, proposed with no alternative: unrestricted $\ell$ (C2.2), open types (C2.3), hierarchical identities (C3), Root and Provider as the only system types (C5), and the formal reading of the Worker contract (C8). Next: the Core Lean (C10).
+Adopted with these, proposed with no alternative: unrestricted $\ell$ (C2.2), open types (C2.3), identities (C3), Root and Provider as the only system types (C5), and the formal reading of the Worker contract (C8). Next: the Core Lean (C10).
