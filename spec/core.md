@@ -113,4 +113,4 @@ Agent and Tool are SEL executors (C1); the next two items are input to SEL, afte
 
 ## C7. Order
 
-By the one-model-at-a-time rule: the SEM Lean (`specialized.md` S8) first, then the Core specification, the Core Lean, and a concrete Core run.
+By the one-model-at-a-time rule: the SEM Lean (`specialized.md` S8, done 2026-12-06), then the Core specification, the Core Lean, and a concrete Core run.

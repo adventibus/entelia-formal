@@ -1,7 +1,8 @@
 /-
   Entelia Formal Specification — Root Module
   Exports the 6-level Machine Foundation (`spec/foundations.md`: `M5 ≼ M4 ≼ M3 ≼ M2 ≼ M1 ≼ M0`)
-  the EM definitions (`spec/execution.md`) and the DEM specification (`spec/distributed.md`).
+  the EM definitions (`spec/execution.md`), the DEM specification (`spec/distributed.md`) and the
+  SEM (`spec/specialized.md`).
 -/
 
 import Entelia.Foundation.Preliminaries
@@ -14,4 +15,5 @@ import Entelia.Foundation.M5_CapabilityMachine
 import Entelia.Foundation.Hierarchy
 import Entelia.Execution
 import Entelia.Distributed
+import Entelia.Specialized
 

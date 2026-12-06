@@ -22,7 +22,7 @@ Entelia is specified as four general mathematical models, the formal model of th
 | **Mathematical Foundations** ($\mathsf M_0$–$\mathsf M_5$) | What is computation? | The structure of computation and resources that programs use: executors, private data, channels, linear ownership, local structural operations | [`foundations.md`](foundations.md) | `Entelia/Foundation/` |
 | **Execution Machine** (EM) | How is that computation executed? | How a Worker (physical, replaceable) realizes the computation of a logical executor: unit executions applied atomically, history, execution opportunities, robustness against the Worker's behaviour and failure (E12). | [`execution.md`](execution.md) | `Entelia/Execution/` |
 | **Distributed Execution Machine** (DEM) | How is that execution distributed? | The safe asynchronous, distributed realization of the EM by independent Workers, preserving its semantics and robustness | [`distributed.md`](distributed.md) | `Entelia/Distributed/` |
-| **Specialized Executor Machine** (SEM) | What does each executor compute? | The execution semantics of developer-defined programs, selected by the type carried in executor data: specialization and conformance only | [`specialized.md`](specialized.md) | not yet |
+| **Specialized Executor Machine** (SEM) | What does each executor compute? | The execution semantics of developer-defined programs, selected by the type carried in executor data: specialization and conformance only | [`specialized.md`](specialized.md) | `Entelia/Specialized/` |
 | **Entelia-Core** (formal specification) | How is the actual system built? | The SEM instantiated: data representation, identity, authentication and authorization, Root and management, discovery and binding, Provider, the Worker behaviour contract, and the system's safety | [`core.md`](core.md) | not yet |
 | **Entelia-SEL** (formal contracts) | Which standard executors does Entelia provide? | Contracts of the standard executors built with the Core SDK: Agent, Tool, Workspace, Model, MCP, Sandbox, human interaction | not yet | not yet |
 
@@ -106,7 +106,7 @@ The relations differ in kind. Only the Foundations are a chain of one-step refin
 | DEM $\to$ EM, transitions | stuttering projection | The projection $e\mapsto k_e$ maps every DEM transition to no change (acquire, release, revoke), an EM commit, an EM empty commit or an EM restore (D-1); every reachable DEM state has a reachable EM state (D-1 corollary). | yes |
 | DEM $\to$ EM, realization | realization | A local execution built on an activation's view is realized as an EM commit on the actual, later state, with the arrivals since observation kept exactly (D-T, D-T exactness, D-I, D-T at the DEM); every local execution under a held right is committable. Every held right stays related to the actual state (D-4, from D-V1 and D-V2). | yes |
 | Core $\to$ SEM | instantiation | Core fixes $\mathcal I_{\mathrm{Core}}$, $M_0$, its programs and its Worker contract; every SEM result holds for it. | specification not started |
-| SEM $\to$ DEM | program conformance | The SEM adds no state and no transition. Its program relation $\mathcal B$ selects, by type, which local executions an executor's program may commit, including the empty one; every program execution is locally legal. Its guarantees hold for DEM runs in which the commits of the named executors conform. | specification approved; Lean next |
+| SEM $\to$ DEM | program conformance | The SEM adds no state and no transition. Its program relation $\mathcal B$ selects, by type, which local executions an executor's program may commit, including the empty one; every program execution is locally legal. Its guarantees hold for DEM runs in which the commits of the named executors conform. | yes (`Specialized/`): S-1–S-3 |
 
 ## 3. Identifiers
 
@@ -123,8 +123,8 @@ Statements and sections are labelled by model: E-… and E0–E12 for the EM, D-
 | 4 | DEM specification, Lean, concrete run, review | Done ([`distributed.md`](distributed.md) D11) |
 | 4a | DEM: preserving Executable; option 3 for `SideOK` | Approved 2026-12-06 ([`distributed.md`](distributed.md) D12). Done 2026-12-06: option 3 (Foundation, DEM: `SideOK` removed, D-I, every `LExecN` under a held right committable), acquire requires `Executable`, the empty commit under every held right, D-W |
 | 5 | SEM specification | Approved 2026-12-06; reduced the same day to specialization and conformance ([`specialized.md`](specialized.md) S10) |
-| 6 | SEM Lean, concrete run, review | Next |
-| 7 | Entelia-Core specification | Scope fixed 2026-12-06 ([`core.md`](core.md)); after the SEM Lean |
+| 6 | SEM Lean, concrete run, review | Done 2026-12-06 ([`specialized.md`](specialized.md) S8) |
+| 7 | Entelia-Core specification | Scope fixed 2026-12-06 ([`core.md`](core.md)); next |
 | 8 | Entelia-Core Lean, concrete run, review | After the Core specification is approved |
 | 9 | Core API specification | After the Core formal specification |
 | 10 | Entelia-SEL formal contracts | After Core |

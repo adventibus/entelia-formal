@@ -337,3 +337,15 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Distributed.Run.step17
 #print axioms Entelia.Distributed.Run.not_executable3
 #print axioms Entelia.Distributed.Run.acquire_refused
+#print axioms Entelia.Specialized.s_1
+#print axioms Entelia.Specialized.s_2
+#print axioms Entelia.Specialized.s_3
+#print axioms Entelia.Specialized.Run.programs
+#print axioms Entelia.Specialized.Run.sem_run
+#print axioms Entelia.Specialized.Run.typed_run
+#print axioms Entelia.Specialized.Run.child_typed
+#print axioms Entelia.Specialized.Run.child_created
+#print axioms Entelia.Specialized.Run.others_kept
+#print axioms Entelia.Specialized.Run.not_conf5
+#print axioms Entelia.Specialized.Run.changed0
+#print axioms Entelia.Specialized.Run.conf17

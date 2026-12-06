@@ -123,9 +123,9 @@ Every SEM theorem names the set $A$ whose Workers it assumes conform. Nothing is
 
 | ID | Statement | Status |
 |---|---|---|
-| S-1 Type stability | In a run that conforms for $\{a\}$, every committed state in which $a$ exists decodes with the type of its creation. | approved |
-| S-2 Typed creation | A child spawned by a conforming commit starts, in the actual EM state, with the data its creator's local execution gave it: a typed initial state of its decoded type. | approved |
-| S-3 Preservation | S-1 and S-2 for $a$ are not affected by the commits of other executors. | approved, with the scope below |
+| S-1 Type stability | In a run that conforms for $\{a\}$, every committed state in which $a$ exists decodes with the type of its creation. | proved (`s_1`) |
+| S-2 Typed creation | A child spawned by a conforming commit starts, in the actual EM state, with the data its creator's local execution gave it: a typed initial state of its decoded type. | proved (`s_2`) |
+| S-3 Preservation | S-1 and S-2 for $a$ are not affected by the commits of other executors. | proved (`s_3`), with the scope below |
 
 **Scope of S-3.** S-3 covers only S-1 and S-2. It does not say that a program's behaviour is independent of other executors: incoming data and endpoints transferred to $a$ change its later observations and behaviour. The proof accounts for each kind of step:
 
@@ -155,10 +155,19 @@ External input is nondeterminism of a program: $\mathcal B_\tau$ allows several 
 
 | Stage | Work |
 |---|---|
-| S-L1 | SEM instance, types, dispatch, the empty execution, conformance (S2, S3); statements S-1–S-3 |
-| S-L2 | Proofs of S-1–S-3 from the DEM and EM theorems, including restore |
-| S-L3 | A concrete run: two types, a typed spawn, an empty commit, a non-conforming executor outside $A$ that cannot break $A$'s guarantees, a restore |
-| S-L4 | Axiom audit, `leanchecker`, review |
+| S-L1 | SEM instance, types, dispatch, the empty execution, conformance (S2, S3); statements S-1–S-3. Done: `Specialized/Instance.lean`, `Specialized/Statements.lean` |
+| S-L2 | Proofs of S-1–S-3 from the DEM and EM theorems, including restore. Done: `Specialized/Proofs/` |
+| S-L3 | A concrete run: two types, a typed spawn, an empty commit, a non-conforming executor outside $A$ that cannot break $A$'s guarantees, a restore. Done: `Specialized/Run.lean` |
+| S-L4 | Axiom audit, `leanchecker`, review. Done 2026-12-06: only `propext` and `Quot.sound`; `leanchecker` exits 0; no `sorry`, `admit` or `axiom` |
+
+**S8.1 How the Lean reads the specification.** No definition beyond the specification was needed. Four readings fix what the text leaves informal:
+
+- **Instance.** `Instance` holds $\ell$, $\mathcal T$, $S_\tau$, $\operatorname{dec}$, $\operatorname{Init}_\tau$ and $\mathcal B_\tau$; the empty execution $()$ is the empty list, which no non-empty local execution is (S2.4). `Instance.Programs` is clauses 1–4.
+- **Conforming run (S3.2).** `SStepL` is a DEM step in which every commit of an executor of $A$, and every commit that creates an executor of $A$ (`Creates`: a live executor gets an identity allocated by the appended record), conforms (`ConfCommit`). "Spawned by a conforming commit" is the second part; nothing is required of other commits. `InitTyped` is the condition on $M_0$.
+- **"The type of its creation" (S-1).** `creData` reads an executor's creation data from the current journal: its data in $M_0$ for $\mathrm{gen}(a)$, the data of the spawn step that allocated $\mathrm{at}(\eta,i,n)$ otherwise. S-1 states that this is a typed initial state of a type $\tau$ and that the current data have type $\tau$, in every state of a conforming run, including after restores. The proof keeps the statement for the replay of every journal prefix (`PInv`), so a restore, which replays a prefix, keeps it.
+- **S-3.** Stated as the fact behind it: a commit of one executor, empty or not, conforming or not, leaves every other live executor live with the same identity and data. It needs neither conformance nor reachability.
+
+The concrete run reads the DEM run (`Distributed/Run.lean`) under a parity instance: data $d\neq0$ have type even or odd, $0$ is untyped, initial states are $\le 9$, and each program allows $()$ and every execution that keeps its type and spawns typed initial states. $A=\{1,3,2\}$. Executor $0$ is outside $A$ and does not conform: its read and compute turn $5$ (odd) into $6$ (even) (`not_conf5`, `changed0`). Its commit that creates the child conforms. The run conforms for $A$ through the empty commit of $3$ and the restore (`sem_run`). S-1 holds after the restore (`typed_run`) and for the live child (`child_typed`); the child is created typed (`child_created`, S-2); and $0$'s non-conforming commit leaves $1$ unchanged (`others_kept`, S-3).
 
 ## S9. Review notes
 
