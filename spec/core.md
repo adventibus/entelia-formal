@@ -1,6 +1,6 @@
 # Entelia-Core
 
-**Scope fixed 2026-12-06 · specification drafted and approved 2026-12-06 (C11); C4.1 proposed after review** · An instantiation of the SEM ([`specialized.md`](specialized.md)), over the DEM ([`distributed.md`](distributed.md)) and the EM ([`execution.md`](execution.md)), all used unchanged. Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
+**Scope fixed 2026-12-06 · specification drafted and approved 2026-12-06 (C11), C4.1 added after review** · An instantiation of the SEM ([`specialized.md`](specialized.md)), over the DEM ([`distributed.md`](distributed.md)) and the EM ([`execution.md`](execution.md)), all used unchanged. Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
 
 Items marked **(approved)** carry the four answers of the design rules (why necessary, why this model, why not derived, what it excludes) and were decided on 2026-12-06 (C11). Items marked **(fixed)** were fixed with the scope.
 
@@ -102,7 +102,7 @@ Core authenticates principals. It does not claim to identify the writer.
 
 **How a receiver learns $\iota$.** The trusted creator writes $\mathsf{bound}(e,\iota)$ to $b$ on $b$'s channel to the creator, where $e$ is the channel of $\bar p$, and transfers $\bar p$ to $b$ in the same commit. The name $e$ is one the creator observed (C4.1), so it is the actual name. That message is itself authenticated by the theorem, applied to $b$'s channel to the creator, whose far end a trusted creator never transfers. The name stays valid while $b$ holds $\bar p$ (C1: nobody else can close the channel). Trust is thus anchored in $M_0^{\mathrm{Core}}$.
 
-**C4.1 Names in data, and creation in two commits (proposed).** A trusted executor writes into data, its own or a message, only channel names that are in the view its local execution starts from. So creating a channel and binding it take two commits under one right:
+**C4.1 Names in data, and creation in two commits (approved).** A trusted executor writes into data, its own or a message, only channel names that are in the view its local execution starts from. So creating a channel and binding it take two commits under one right:
 
 1. **allocate:** spawn or duplicate, keeping every new end; record in the creator's state the pending request (requester identity, request), with no channel name;
 2. **bind and hand over:** from the updated view, where the new ends have their actual names (DEM D5), write the $\mathsf{bound}$ messages, record the names in the creator's tables, and transfer the ends.
@@ -209,6 +209,6 @@ Core-D is proved like SEM S-1: the invariant is kept for the replay of every jou
 3. **Trust scope (C7): adopted.** The trusted set is the lineage of system executors from $M_0$; developer executors and their Workers are arbitrary.
 4. **Termination and connectivity (C6): limit accepted.** A non-conforming executor cannot be forced to end (Rule 4.15); termination is by request to conforming executors, refusal of service otherwise; Root connectivity is stated from the creator's side. The Foundation is unchanged.
 
-5. **Names in data, creation in two commits (C4.1): proposed after review (2026-12-06).** A review found that a binding written in the allocating commit can name the wrong channel: the DEM chooses the actual name at the commit and does not rename data. Waiting for a decision.
+5. **Names in data, creation in two commits (C4.1): adopted after review (2026-12-06).** A review found that a binding written in the allocating commit can name the wrong channel: the DEM chooses the actual name at the commit and does not rename data. Trusted executors write only names they observed; creation takes two commits under one right; an allocation interrupted between them is abandoned. Foundation and DEM unchanged.
 
 Adopted with these, proposed with no alternative: unrestricted $\ell$ (C2.2), open types (C2.3), hierarchical identities (C3), Root and Provider as the only system types (C5), and the formal reading of the Worker contract (C8). Next: the Core Lean (C10).
