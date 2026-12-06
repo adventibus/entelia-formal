@@ -457,3 +457,15 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.SEL.Run.r_inv
 #print axioms Entelia.SEL.sprog_read
 #print axioms Entelia.SEL.Run.r_reads
+#print axioms Entelia.SEL.Admin.userValid
+#print axioms Entelia.SEL.Admin.user_provenance
+#print axioms Entelia.SEL.Admin.user_keep
+#print axioms Entelia.SEL.sel_retention
+#print axioms Entelia.SEL.Admin.rootValid
+#print axioms Entelia.SEL.Admin.root_config
+#print axioms Entelia.SEL.Admin.root_T_entries
+#print axioms Entelia.SEL.Admin.root_keep
+#print axioms Entelia.SEL.Admin.root_nodup_H
+#print axioms Entelia.SEL.Admin.root_nodup_T
+#print axioms Entelia.SEL.sel_registry
+#print axioms Entelia.SEL.root_discovery

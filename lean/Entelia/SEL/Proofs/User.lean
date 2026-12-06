@@ -1,0 +1,229 @@
+/-
+  Entelia-SEL — Proofs: the User (`spec/sel.md` SEL5)
+
+  * P-1 for the User: its program is a valid Standard Program (`userValid`).
+  * Program-level provenance: channel events leave the User's state unchanged (`user_chan`),
+    external events append their items (`user_ext`); every item of the state an intake
+    reaches was in the decoded state or came with an external event of that intake
+    (`user_intake`); every write of a User commit is on `e₀⁺` and is the request of an item
+    of that state (`user_write`, `user_provenance`).
+  * Retention: the User's commits keep `e₀⁺` (`user_keep`), so in every state of a Core run in
+    which the User conforms with canonical names, restores included, the User owns `e₀⁺`
+    (`sel_retention`, from Core's `c_registration` with the constant entry `e₀⁺`).
+-/
+
+import Entelia.SEL.Admin
+import Entelia.SEL.Proofs.Paths
+
+namespace Entelia.SEL
+
+open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Specialized
+
+set_option linter.unusedSectionVars false
+
+variable {N E K C : Type} [DecidableEq N] [DecidableEq E] [CommMonoid C]
+
+namespace Admin
+
+variable (A : Admin N E K C)
+
+theorem mem_sendFrag {d : C} {s : LStep E C} :
+    ∀ {rs : List (RReq N E K)}, s ∈ A.sendFrag d rs →
+      ∃ r ∈ rs, s = .comp (d + A.msg r) ∨ s = .write A.e0 d (A.msg r)
+  | [], h => absurd h List.not_mem_nil
+  | r :: rs, h => by
+    simp only [sendFrag, List.mem_cons] at h
+    rcases h with h | h | h
+    · exact ⟨r, List.mem_cons_self, Or.inl h⟩
+    · exact ⟨r, List.mem_cons_self, Or.inr h⟩
+    · obtain ⟨r', hr, h'⟩ := mem_sendFrag h
+      exact ⟨r', List.mem_cons_of_mem _ hr, h'⟩
+
+/-- The request an item asks for. -/
+def ReqOf : Item N E K → C → Prop
+  | .send r, v => v = A.msg r
+  | .regVia n _, v => ∃ f, v = A.msg (.register n f)
+
+variable {I : Instance E C} {τ : I.T}
+
+/-- P-1 for the User: a valid Standard Program, when its states are typed `τ`. -/
+theorem userValid (hge : ∀ x, A.uget (A.uenc x) = some x)
+    (hty : ∀ x, typeOf I (A.uenc x) = some τ) : (A.userP I τ).Valid where
+  get_enc := hge
+  typed := hty
+  admit_agree _ _ _ _ _ h := h
+  h_agree _ _ _ _ _ _ h := h
+  t_agree _ _ _ _ _ _ h := h
+  rest_agree _ _ _ _ h := h
+  children := by
+    rintro _ x o _ v e σ (⟨rs, _, _, rfl⟩ | ⟨n, p, g, σ', _, rfl⟩) hs
+    · obtain ⟨r, _, h | h⟩ := A.mem_sendFrag hs <;> cases h
+    · simp [regFrag] at hs
+  noRead := by
+    rintro _ x o _ p u v (⟨rs, _, _, rfl⟩ | ⟨n, q, g, σ', _, rfl⟩) hs
+    · obtain ⟨r, _, h | h⟩ := A.mem_sendFrag hs <;> cases h
+    · simp [regFrag] at hs
+
+/-- Channel events leave the User's state unchanged. -/
+theorem user_chan {Λ : LView E C} {x x' : List (Item N E K)} {p : Ref E} {m : C}
+    (h : (A.userP I τ).H Λ x (.chan p m) x') : x' = x := h
+
+/-- External events append their items. -/
+theorem user_ext {Λ : LView E C} {x x' l : List (Item N E K)}
+    (h : (A.userP I τ).H Λ x (.ext l) x') : x' = x ++ l := h
+
+/-- Items enter the User's state only with external events: every item of the state an intake
+    reaches was in the state it started from, or came with an external event it took in. -/
+theorem user_intake :
+    ∀ {Λ : LView E C} {x : List (Item N E K)} {w : List (LStep E C)} {Λk : LView E C}
+      {xk : List (Item N E K)} {evs : List (Ev E C (List (Item N E K)))},
+      (A.userP I τ).Intake Λ x w Λk xk evs →
+      ∀ i ∈ xk, i ∈ x ∨ ∃ l, Ev.ext l ∈ evs ∧ i ∈ l
+  | _, _, _, _, _, _, .nil _ _, _, hi => Or.inl hi
+  | _, _, _, _, _, _, .chan (x1 := x1) _ hh hrest, i, hi => by
+    have hx : x1 = _ := hh
+    rw [hx] at hrest
+    rcases user_intake hrest i hi with h | ⟨l, hl, hil⟩
+    · exact Or.inl h
+    · exact Or.inr ⟨l, List.mem_cons_of_mem _ hl, hil⟩
+  | _, x, _, _, _, _, .ext (x1 := x1) (i := l) _ hh hrest, i, hi => by
+    let l' : List (Item N E K) := l
+    have hx : (x1 : List (Item N E K)) = x ++ l' := hh
+    rw [hx] at hrest
+    rcases user_intake hrest i hi with h | ⟨l', hl, hil⟩
+    · rcases List.mem_append.1 h with h | h
+      · exact Or.inl h
+      · exact Or.inr ⟨l', List.mem_cons_self, h⟩
+    · exact Or.inr ⟨l', List.mem_cons_of_mem _ hl, hil⟩
+
+/-- Every write of a User commit is on `e₀⁺`, and writes the request of an item of the state
+    the commit's intake reached. -/
+theorem user_write {Λ : LView E C} {w : List (LStep E C)} (hB : (A.userP I τ).B Λ w)
+    {p : Ref E} {d v : C} (hw : LStep.write p d v ∈ w) :
+    p = A.e0 ∧ ∃ (x0 : List (Item N E K)) (wi : List (LStep E C)) (Λk : LView E C)
+      (xk : List (Item N E K)) (evs : List (Ev E C (List (Item N E K)))),
+      A.uget Λ.priv = some x0 ∧ (A.userP I τ).Intake Λ x0 wi Λk xk evs ∧
+      ∃ i ∈ xk, A.ReqOf i v := by
+  obtain ⟨x0, h0, ⟨rfl, _⟩ | ⟨wi, Λk, xk, evs, o, x', f, hi, ht, hf, rfl, _⟩⟩ := hB
+  · exact absurd hw List.not_mem_nil
+  · rcases List.mem_append.1 hw with hw | hw
+    · rcases List.mem_append.1 hw with hw | hw
+      · exact (intake_rc hi _ hw).elim
+      · rcases ht with ⟨rfl, _⟩ | (⟨rs, _, hx, rfl⟩ | ⟨n, q, g, σ, hx, rfl⟩)
+        · exact absurd hw List.not_mem_nil
+        · obtain ⟨r, hr, h | h⟩ := A.mem_sendFrag hw
+          · cases h
+          · injection h with h1 h2 h3
+            subst h1 h3
+            refine ⟨rfl, x0, wi, Λk, xk, evs, h0, hi, .send r, ?_, rfl⟩
+            let y : List (Item N E K) := x'
+            have hx' : (xk : List (Item N E K)) = rs.map Item.send ++ y := hx
+            rw [hx']
+            exact List.mem_append_left _ (List.mem_map_of_mem hr)
+        · simp only [regFrag, List.mem_cons, List.not_mem_nil, or_false] at hw
+          rcases hw with h | h | h | h
+          · cases h
+          · cases h
+          · cases h
+          · injection h with h1 h2 h3
+            subst h1 h3
+            refine ⟨rfl, x0, wi, Λk, xk, evs, h0, hi, .regVia n q, ?_, _, rfl⟩
+            have hx' : (xk : List (Item N E K)) = Item.regVia n q :: (x' : List (Item N E K)) := hx
+            rw [hx']
+            exact List.mem_cons_self
+    · rcases hf with ⟨rfl, _⟩ | ⟨rfl, _⟩
+      · simp at hw
+      · exact absurd hw List.not_mem_nil
+
+/-- Program-level provenance (SEL5): every write of a User commit is on `e₀⁺` and is the request
+    of an item that was in the User's decoded state or came with an external event the commit
+    took in; channel events contribute no item (`user_chan`). -/
+theorem user_provenance {Λ : LView E C} {w : List (LStep E C)} (hB : (A.userP I τ).B Λ w)
+    {p : Ref E} {d v : C} (hw : LStep.write p d v ∈ w) :
+    p = A.e0 ∧ ∃ (x0 : List (Item N E K)) (evs : List (Ev E C (List (Item N E K))))
+      (i : Item N E K), A.uget Λ.priv = some x0 ∧
+      (∃ wi Λk xk, (A.userP I τ).Intake Λ x0 wi Λk xk evs) ∧
+      (i ∈ x0 ∨ ∃ l, Ev.ext l ∈ evs ∧ i ∈ l) ∧ A.ReqOf i v := by
+  obtain ⟨hp, x0, wi, Λk, xk, evs, h0, hi, i, hxi, hr⟩ := A.user_write hB hw
+  exact ⟨hp, x0, evs, i, h0, ⟨wi, Λk, xk, hi⟩, A.user_intake hi i hxi, hr⟩
+
+/-- The User's commits keep `e₀⁺`. -/
+theorem user_keep {Λ Λ' : LView E C} {lw : List (LStep E C)} (hB : (A.userP I τ).B Λ lw)
+    (hl : LExec I.ℓ Λ lw (some Λ')) (he : Λ.owned A.e0) : Λ'.owned A.e0 := by
+  obtain ⟨x0, wi, Λk, xk, evs, o, x', Λi, Λo, _, hi, ht, rfl, _, hio, ho, rfl⟩ := sprog_step hB hl
+  have hi' : Λi.owned A.e0 := by rw [hio]; exact he
+  show Λo.owned A.e0
+  rcases ht with ⟨rfl, _⟩ | (⟨rs, _, _, rfl⟩ | ⟨n, p, g, σ, _, rfl⟩)
+  · have h' : some Λo = some Λi := ho
+    cases h'; exact hi'
+  · have hrcw : ∀ s ∈ A.sendFrag (A.uenc xk) rs, RCW s := by
+      intro s hs
+      obtain ⟨r, _, h | h⟩ := A.mem_sendFrag hs <;> (subst h; trivial)
+    rw [lexecPath_rcw_owned ho hrcw]; exact hi'
+  · simp only [regFrag, LExecPath, lapply] at ho
+    obtain ⟨⟨_, hng⟩, _, _, _, hΛ⟩ := ho
+    have hΛ' := Option.some.inj hΛ
+    subst hΛ'
+    have hne : A.e0 ≠ ⟨g, σ⟩ := by
+      intro h
+      exact hng ⟨A.e0.sign, by rw [show (⟨g, A.e0.sign⟩ : Ref E) = A.e0 by rw [h]]; exact hi'⟩
+    exact ⟨Or.inl (Or.inl hi'), Or.inl hne⟩
+
+end Admin
+
+/-! ## Retention over a run -/
+
+section Retention
+
+open Entelia.Core
+
+variable {W X U E0 : Type} [DecidableEq U] [DecidableEq E0] [DecidableEq X]
+variable {I : Instance (CName E0 X) C} {M0 : RawState4 U (CName E0 X) C}
+
+/-- A step of a run in which the commits of the executor created `c` are empty or steps of
+    program `P`, with canonical names. -/
+def ConfBy {τ : I.T} (P : SProg I τ) (c : Cre U) (s : DState W X U (CName E0 X) C)
+    (l : Label W X U (CName E0 X) C) : Prop :=
+  ∀ w x n lw, l = .commit c w x n lw → ∀ r, s.right c = some r →
+    (lw = [] ∨ P.B r.view lw) ∧ Canonical r.rid r.count 1 lw
+
+/-- Retention (SEL5): in every state of a Core run in which the User `u₀` conforms with
+    canonical names, from an initial state where it owns `e₀⁺`, the User owns `e₀⁺` while it
+    is live. Worker faults and restores included; nothing is assumed of other executors. -/
+theorem sel_retention (A : Admin N (CName E0 X) K C) {τ : I.T} (hv : Valid4 M0) {u0 : U}
+    (h0 : ownerOf M0 A.e0 = some u0) {s : DState W X U (CName E0 X) C}
+    (hs : StateMachine.Steps ⟨fun s s' => ∃ l, CStepL I.ℓ M0 s l s' ∧
+      ConfBy (A.userP I τ) (.gen u0) s l⟩ (dinit M0) s) :
+    ∀ b d, (ids M0 s.k.J).exec b = some (.gen u0) → s.k.M.2.lookup b = some d →
+      ownerOf s.k.M A.e0 = some b := by
+  have hmap : ∀ s1 s2 : DState W X U (CName E0 X) C,
+      StateMachine.Steps ⟨fun s s' => ∃ l, CStepL I.ℓ M0 s l s' ∧
+        ConfBy (A.userP I τ) (.gen u0) s l⟩ s1 s2 →
+      StateMachine.Steps ⟨fun s s' => ∃ l,
+        Core.RStepL I.ℓ M0 (fun _ q => q = A.e0) (.gen u0) s l s'⟩ s1 s2 := by
+    intro s1 s2 h
+    induction h with
+    | refl => exact .refl _
+    | step hst _ ih =>
+      obtain ⟨l, h1, h2⟩ := hst
+      refine .step ⟨l, h1, fun w x n lw hl r hr => ?_⟩ ih
+      obtain ⟨hp, hc⟩ := h2 w x n lw hl r hr
+      refine ⟨?_, hc⟩
+      rcases hp with rfl | hp
+      · intro Λ' hlx; exact absurd rfl hlx.1
+      · intro Λ' hlx hown q hq
+        subst hq
+        exact A.user_keep hp hlx (hown _ rfl)
+  have hinit : Core.RegAt M0 (fun _ q => q = A.e0) (.gen u0) [] := by
+    intro b d q hb _ hq
+    subst hq
+    have hb' : (if b ∈ M0.2.dom then some (Cre.gen b) else none) = some (Cre.gen u0) := hb
+    split at hb'
+    · injection hb' with h; injection h with h; subst h; exact h0
+    · cases hb'
+  intro b d hb hd
+  exact Core.c_registration hv hinit (hmap _ _ hs) b d A.e0 hb hd rfl
+
+end Retention
+
+end Entelia.SEL

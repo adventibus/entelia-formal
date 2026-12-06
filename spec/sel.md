@@ -1,6 +1,6 @@
 # Entelia-SEL (Standard Executor Library)
 
-**Draft 2026-12-06, rewritten the same day after review; design accepted by review 2026-12-06. SEL2 (Standard Program Model) approved and closed 2026-12-06 after its closing review (formalized: SEL-L1–L3). SEL3–SEL13 · not approved** · Standard programs over Entelia-Core ([`core.md`](core.md)), used unchanged, and through it over the SEM, the DEM and the EM. Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
+**Draft 2026-12-06, rewritten the same day after review; design accepted by review 2026-12-06. SEL2 (Standard Program Model) approved and closed 2026-12-06 after its closing review (formalized: SEL-L1–L3). SEL5 and SEL6 approved 2026-12-07 with the register correction. SEL3, SEL4, SEL7–SEL13 · not approved** · Standard programs over Entelia-Core ([`core.md`](core.md)), used unchanged, and through it over the SEM, the DEM and the EM. Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
 
 Items marked **(derived)** add no definition: they say how Core semantics are used. Items marked **(proposed)** add a definition, a program contract or an assumption. Each carries the four answers of the design rules (why necessary, why SEL, why not derived, what it excludes) and waits for approval. SEL13 lists open points and the features removed under design rule 0.
 
@@ -185,57 +185,71 @@ The Worker's physical state (caches, connections, harness memory, process state)
 
 **Purpose.** The system's initial external entry point (`core.md` C4, C5), used by the system's administrator. Individual users act through Sessions (SEL8).
 
-- **Internal semantics.**
-  - State: administrative requests accepted and not yet answered.
-  - Initial state: $\Gamma_0(u)=\{\langle\mathrm{User},s_u^0\rangle\}$, $o_0(e_0^+)=u$.
-  - Protocol, one commit each: an administrative input becomes a configuration request to Root over $e_0^+$; a response is read and reported after its commit (C4); the User may also connect services to Root, or providers to services (SEL6.2).
+- **Internal semantics** (a Standard Program, SEL2; approved 2026-12-07).
+  - State: the administrative items accepted and not yet sent, a list. An item is a configuration request $\mathsf{send}(r)$ for Root, or $\mathsf{regVia}(n,p)$: register under name $n$ the service reached through $u$'s endpoint $p$.
+  - Initial state: $\Gamma_0(u)=\{\langle\mathrm{User},[\,]\rangle\}$, $o_0(e_0^+)=u$.
+  - External events: a list of items, appended to the state (the only way an item enters it). Channel events: read and kept in the state unchanged (a response is reported externally after its commit, C4).
+  - Transitions: write the requests of a non-empty prefix of $\mathsf{send}$ items on $e_0^+$, one write each, and drop them; or, for a first item $\mathsf{regVia}(n,p)$, the register path of SEL6.2: dup across $p$ (a new channel $g$, the service gets one end), transfer the other end $\langle g,\sigma\rangle$ to Root over $e_0^+$, write $\mathsf{register}(n,\langle g,\sigma\rangle)$ on $e_0^+$, and drop the item.
+  - Rest: never. The User waits for external input (C4, SEL2.4).
 - **External semantics.** Administrator authentication is external.
-- **Interface contract (proposed).**
-  - $H_{\mathrm{admin}}$: only the authorized administrator reaches $u$'s External API. This is a hypothesis on the deployment and on $u$'s Worker (S6), not a Core mechanism.
+- **Interface contract.**
+  - $H_{\mathrm{admin}}$: only the authorized administrator reaches $u$'s External API. This is a hypothesis on the deployment and on $u$'s Worker (S6), not a Core mechanism, and it stays explicit in every guarantee that uses it.
   - **Retention:** $\mathcal B_{\mathrm{User}}$ never transfers $e_0^+$. The administrative endpoint is never handed to a Session or any other executor.
-- **Guarantee (admin-only configuration).** Assume $H_{\mathrm{admin}}$ and $\operatorname{Conforms}_{\{u,r\}}$. Then every configuration request Root accepts was written by $u$, on an administrative input. It was read through $e_0^-$ (SEL6.1); by retention $u$ owns $e_0^+$ throughout; and by G5 every occurrence read from $e_0^-$ was written by the owner of $e_0^+$.
+- **Guarantees.**
+  - *Retention:* $u$ owns $e_0^+$ in every state of a run in which $u$ conforms, restores included.
+  - *Request provenance*, in two parts, neither of them an audit trail from each input to each request:
+    - *structural:* every message occurrence read from $e_0^-$ was written at $e_0^+$ by $u$, in a commit of $u$ that is a step of $\mathcal B_{\mathrm{User}}$. From retention and G5 (every occurrence read was written by the owner of the endpoint at the time);
+    - *program-level:* in a step of $\mathcal B_{\mathrm{User}}$, every write on $e_0^+$ is the request of an item of the state the commit reached by its intake; items enter that state only by external events, and channel events leave it unchanged.
+    
+    With $H_{\mathrm{admin}}$, the external events of $u$ are the administrator's inputs. No event log, identifier or other state is added to the User for this.
 - **Limits.** The superuser is a logical administrator, not a privileged executor. $u$ has an ordinary right, and no access to other executors' private data. It has no operation that takes endpoints and cannot end other executors. It is distinct from the Engine's physical control plane (`core.md` C4).
 
 - **Why necessary.** $u$ is exposed. Without $H_{\mathrm{admin}}$ and retention, anyone reaching the External API, or any executor $u$ handed $e_0^+$ to, could configure Root.
 - **Why SEL.** It is the User program's contract.
 - **Why not derived.** Core fixes $u$'s position, not its program or its users.
-- **What it excludes.** Configuration by ordinary users through $u$; delegation of the administrative channel.
+- **What it excludes.** Configuration by ordinary users through $u$; delegation of the administrative channel; configuration requests caused by channel input to $u$.
 
 ## SEL6. Root
 
 **Purpose.** The system's service registry: creation, registration, connection and discovery. It plays the registry role of `core.md` C9.
 
-- **Internal semantics.**
-  - State: $D_r:\mathrm{Name}\rightharpoonup\mathrm{Endpoint}$, endpoints Root owns.
-  - Initial state: $D_r^0=\varnothing$.
-  - Protocol: Create, Register, Unregister, Lookup.
+- **Internal semantics** (a Standard Program, SEL2; approved 2026-12-07).
+  - State: $D_r:\mathrm{Name}\rightharpoonup\mathrm{Endpoint}$, endpoints Root owns, kept as a list of entries with distinct names, and the accepted work not yet done (SEL2 P-3, deferred work).
+  - Initial state: $D_r^0=\varnothing$, no work.
+  - Protocol: Create, Register, Unregister, Lookup. Handlers change only the state; the effects of Create and Lookup are a transition (SEL2.2).
 - **External semantics.** The deployment's configuration decisions, made by the administrator through $u$. Root has no external interaction.
-- **Program.** An instance of Core's `Registry` role. The registry is Root's data, not the Engine's list of executors.
+- **Program.** It plays Core's registry role (`core.md` C9) with its own steps; Core's `Registry` program is not reused, since it registers the endpoint a request is read through and allows duplicate names. The registry is Root's data, not the Engine's list of executors.
 
-**SEL6.1 Configuration through the User channel (proposed).**
+**SEL6.1 Configuration through the User channel (approved).**
 
 $$\operatorname{Allow}_r(p,\mathsf{lookup}(n))\ \text{for every } p\in O_r;\qquad \operatorname{Allow}_r(p,\mathsf{req})\iff p=e_0^-\ \text{ for } \mathsf{req}\in\{\mathsf{create},\mathsf{register},\mathsf{unregister}\}.$$
 
-Root keeps no per-user state, roles or policies. A channel to Root is itself a capability: discovery of the whole registry. It is not access to any particular service.
+Root keeps no per-user state, roles or policies. A channel to Root is itself a capability: discovery of the whole registry. It is not access to any particular service. A request Root does not accept is read and dropped, leaving the state unchanged; Root may also drop a request it would accept (no progress is claimed).
 
-**SEL6.2 Execution paths (proposed).**
-- **Create** $\mathsf{create}(n,v_0)$, read through $e_0^-$: spawn the child with $v_0$ (C9 create), keep its spawn end $q$, and record $D_r(n)=q$.
-- **Register** $\mathsf{register}(n,f)$, read through $e_0^-$, naming an endpoint $f$. The User first holds an endpoint to the service. In one commit it connects: a dup across that endpoint gives the service a new end and $u$ the other. It transfers its new end $f$ to Root over $e_0^+$ and writes $\mathsf{register}(n,f)$, with $f$'s actual name under $\operatorname{CanonicalNames}$. Root records $D_r(n)=f$ only if $f$ is in its view. The request names an endpoint, so the registered endpoint is never $e_0^-$ itself.
+**SEL6.2 Execution paths (approved 2026-12-07, with the register correction).**
+- **Create** $\mathsf{create}(n,k)$, read through $e_0^-$: a handler records the work. A transition spawns the child with the initial data $\operatorname{init}(k)$ (a typed initial state, C9 create), keeps the spawn end $q$, and records $D_r(n)=q$, if $n\notin\operatorname{dom}D_r$; otherwise the work is dropped.
+- **Register** $\mathsf{register}(n,f)$, read through $e_0^-$, naming an endpoint $f$. The User first holds an endpoint to the service; its register path (SEL5) gives the service a new end and Root the other, $f$, with the request. Root records $D_r(n)=f$ exactly when
+  $$\operatorname{RegisterAllowed}(\Lambda,n,f)\iff f\in O^\Lambda\ \wedge\ f\neq e_0^-\ \wedge\ n\notin\operatorname{dom}D_r.$$
+  *Correction (2026-12-07).* The earlier text said the registered endpoint is never $e_0^-$ because the request names an endpoint. That is false: $e_0^-\in O^\Lambda$, so $\mathsf{register}(n,e_0^-)$ passed the check, and $\mathsf{lookup}(n)$ would then connect any requester to the owner of $e_0^+$, the User. The condition $f\neq e_0^-$ is a restriction of Root's program only.
 - **Unregister** $\mathsf{unregister}(n)$, read through $e_0^-$: remove the entry. The endpoint stays owned (C7).
-- **Lookup** $\mathsf{lookup}(n)$, read through any $p$: if $D_r(n)=q$, connect the owner of $\bar p$ to the current owner of $\bar q$ (C6).
-- **Names.** A create or register of a name already in $\operatorname{dom}D_r$ is refused, so $D_r$ stays a partial function.
+- **Lookup** $\mathsf{lookup}(n)$, read through any $p$: a handler records the work with $p$. A transition, if $D_r(n)=q$, connects the owner of $\bar p$ to the current owner of $\bar q$ (C6): dup across $q$, transfer the new end over $p$.
+- **Names.** A create or register of a name already in $\operatorname{dom}D_r$ is not recorded, so $D_r$ stays a partial function.
 
-**Guarantees.**
-- *Ownership consistency:* $\operatorname{ran}(D_r)\subseteq O_r$, with $D_r$ a partial function (`c_registration_prog`, extended to the paths above and to the conflict rule).
-- *Discovery:* connects the requester to the current owner of $\bar q$ (`c_discovery`).
+**Guarantees** (for a run in which $u$ and Root conform with canonical names; restores included).
+- *Ownership consistency:* $\operatorname{ran}(D_r)\subseteq O_r$ (Core's `c_registration`, with Root's own steps).
+- *Configuration endpoint:* Root keeps $e_0^-$, and $e_0^-\notin\operatorname{ran}(D_r)$. **Scope:** this says only that the administrative configuration endpoint itself is never registered. It does not exclude other channels to the User (for instance one the User registers itself); no requirement asks for that.
+- *Name uniqueness:* the names of $D_r$ are distinct.
+- *Admin-only configuration:* every change of $D_r$ by create, register or unregister comes from a request read through $e_0^-$; with SEL5's provenance, from a request $u$ wrote by its program, on items that entered it only by external events, which are the administrator's under $H_{\mathrm{admin}}$.
+- *Discovery:* a lookup transition connects the requester to the current owner of $\bar q$ (as `c_discovery`).
 - *Service binding:* $D_r(n)$ connects to the service the administrator registered. It holds at registration under $H_{\mathrm{admin}}$, and afterwards as long as that service keeps its end. A conforming service program keeps its end of every channel a registry holds to it, as part of its contract.
 
-- **Why necessary.** Configuration must be the administrator's alone (SEL5). Register needs an execution path that names a real endpoint. Lookup by name needs one entry per name.
+- **Why necessary.** Configuration must be the administrator's alone (SEL5). Register needs an execution path that names a real endpoint, which is not the configuration endpoint. Lookup by name needs one entry per name.
 - **Why SEL.** These are conditions and steps of one program.
 - **Why not derived.** Core's `Registry` registers the endpoint a request is read through, and allows duplicate names. Its policies take only the name.
 - **What it excludes.**
   - configuration by any executor other than $u$;
   - authority claimed in message content (`role=admin` grants nothing);
+  - registering $e_0^-$;
   - discovery restricted per name or per user at Root. If needed, a deployment runs separate ordinary registries, which is a composition.
 
 ## SEL7. Generic Provider
@@ -454,8 +468,8 @@ Every step is a Core run; no transition is added.
 | Phase | Order | Work |
 |---|---|---|
 | I | 1 | Standard Program Model (SEL2): $\mathsf P$, the translation $\mathcal B_\tau[\mathsf P]$ and its clauses, P-1–P-7, a concrete program with a state-preserving and a state-changing handler in a Core run. The executors below may use it, but need not.  **SEL-L1 done** (`lean/Entelia/SEL/`): `SProg`, `Intake`, the translation `SProg.B`, `Valid`, `Graph`; P-1 (`sprog_obs`, `sprog_legal`, `sprog_kept`, `sprog_children`, `programs_of`, `keptFor_of`); the expansion of a commit (`sprog_expansion`); P-2 and P-6 on expansions (`chain_graph`, `chain_refine`, `chain_inv`). **SEL-L2 done** (`Proofs/History.lean`): P-2 and P-6 over a run's history: every live executor of type $\tau$ in a conforming run (DEM `GStepL` or Core `CSStepL`) holds a state reached from an initial state by a chain of handler and transition edges, and keeps type $\tau$ (`sel_history`, `sel_history_core`), hence graph conformance (`sel_graph`), refinement (`sel_refine`) and invariant preservation (`sel_inv`); hypothesis: initial states of type $\tau$ decode to $\operatorname{Init}$ states (`InitAgree`). **SEL-L3 done** (`Run.lean`): a Core run of two Standard Programs from $M_0=\{u,r\}$: `user` handles an external input and writes it on $e_0^+$ by a transition; `sm`, a two-state machine, reads `tick` and `ping` in one commit, each handled on the view after the earlier read (`tick` changes the control state, `ping` keeps it and counts to a bound). Both types are SEM types by P-1 (`programs`); S-1 (`typed_run`); `r`'s history (`r_history`), graph conformance (`r_graph`) and invariant (`r_inv`) on the run. The instance's programs are the translations, through `reindex_B` (a translation depends on the instance only through $\ell$). Closing review: `sprog_read` (P-3, structural), applied on the run (`r_reads`); the sources of P-1–P-7 in SEL2.4. Phase I step 1 complete; SEL2 closed. |
-| | 2 | User: retention and admin-only configuration (SEL5) |
-| | 3 | Root: configuration through $e_0^-$, the register path, the name rule; ownership consistency (SEL6) |
+| | 2 | User as a Standard Program: retention, program-level provenance (SEL5). **SEL-L4 done** (`SEL/Admin.lean`, `Proofs/User.lean`): `userP`, `userValid` (P-1), `user_chan`, `user_ext`, `user_intake`, `user_write`, `user_provenance` (program-level provenance), `user_keep`, `sel_retention` (from `c_registration` with the constant entry $e_0^+$, restores included) |
+| | 3 | Root as a Standard Program: configuration through $e_0^-$, the register path with $\operatorname{RegisterAllowed}$, the name rule; ownership consistency, the configuration endpoint, discovery (SEL6). Then the User–Root composition (admin-only configuration, request provenance, recovery) and a concrete run with Create, Register and Lookup, including a configuration request through a non-administrative endpoint and $\mathsf{register}(n,e_0^-)$, both refused. **SEL-L5 done** (`Proofs/Root.lean`, `Proofs/RootRun.lean`): `rootP` with `RegisterAllowed`, `rootValid` (P-1), `root_config` and `root_T_entries` (admin-only configuration, program level), `root_keep`, `sel_registry` (ownership consistency and Root keeps $e_0^-$, from `c_registration` with the entry relation `RReg`), `root_nodup_H`, `root_nodup_T`, `root_discovery` (Core's `c_discovery` with an intake in front) |
 | | 4 | Generic Provider with $\operatorname{Prov}$ as a parameter (SEL7) |
 | | 5 | Creation endpoints; $O'_b$ for a finite $G$ (SEL7.1) |
 | | 6 | Registration consistency for registries created at run time ($D_{SP}$) |
