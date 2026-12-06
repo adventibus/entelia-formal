@@ -86,7 +86,7 @@ The initial User is the **bootstrap interface**. Individual users act through th
 
 **Purpose.** Registration and discovery at the start of the system. It plays the registry role of `core.md` C9.
 
-- **State.** $S_r=\mathrm{Registry}\times\Pi_r$: a registry $D_r:\mathrm{Name}\rightharpoonup\mathrm{Endpoint}$ and a policy $\Pi_r$.
+- **State.** $S_r=\mathrm{Registry}\times\Pi_r$: a registry $D_r:\mathrm{Name}\rightharpoonup\mathrm{Endpoint}$ and a policy $\Pi_r$. Core's witness registry is an entry relation with no unique names (`core.md` C9); Root's policy for name conflicts is open (SEL13).
 - **Initial state.** $D_r^0=\varnothing$.
 - **Protocol:** Create, Register, Discover, Unregister. Each is the corresponding step of C9 (create and register; register; lookup and connect; unregister), plus the reply step.
 - **Program.** An instance of Core's `Registry` role (`Core/Programs.lean`). The registry is Root's data, not the Engine's list of executors.
@@ -249,7 +249,9 @@ Lean work starts only after this specification is approved (design rule 3).
 **Open, to be made precise before approval:**
 1. **SEL5.1 initial capabilities.** The form of the provider's choice, and the exact statement of the child's endpoints after creation.
 2. **SEL6.2 Session authority.** What "the user's authority" is, as a set or a predicate over endpoints and requests. The statement at each conformance level.
-3. **SEL4.1.** Whether the configuration channels are fixed at $M_0$ ($e_0^-$) or can be extended by policy.
+3. **Root name conflicts.** Whether $D_r$ is a partial function (a register of a taken name is refused or replaces the entry), and what that guarantees.
+4. **Registries created at run time.** Core proves registration consistency for a registry of $M_0$ (`c_registration_prog`). A Session that records endpoints is created at run time. The theorem extends with the existing creation identities and ownership facts: the invariant at creation, kept by its own commits and by others', and its scope after a restore to before the creation. To prove when Phase I needs it.
+5. **SEL4.1.** Whether the configuration channels are fixed at $M_0$ ($e_0^-$) or can be extended by policy.
 
 **Removed under design rule 0** (no established requirement):
 - *Request–response correlation keys* $(k,q)$, $(k,v)$ as an SEL scheme. A program that needs them encodes them itself (SEL2.2).

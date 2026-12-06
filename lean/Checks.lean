@@ -377,6 +377,11 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Core.c_new_names
 #print axioms Entelia.Core.c_alloc_unique
 #print axioms Entelia.Core.c_restore_replay
+#print axioms Entelia.Core.pNames_get
+#print axioms Entelia.Core.c_allocOcc_of_step
+#print axioms Entelia.Core.allocOcc_name
+#print axioms Entelia.Core.c_allocOcc_same_step
+#print axioms Entelia.Core.c_allocOcc_unique
 #print axioms Entelia.Core.lexec_priv
 #print axioms Entelia.Core.regStep_priv
 #print axioms Entelia.Core.regStep_spawn

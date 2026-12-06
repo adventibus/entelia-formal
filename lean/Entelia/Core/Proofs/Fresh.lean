@@ -228,4 +228,80 @@ theorem c_restore_replay (hN : InitNames M0) {s s' : DState W X U (CName E0 X) C
     obtain ⟨y, m, i', rfl, hy, _⟩ := cReach_nInv h0 j hj' t ht _ hte
     exact Or.inr ⟨j, hj', t, ht, hte, y, m, i', rfl, hy⟩
 
+
+/-! ## Allocation occurrences (G3)
+
+An allocation occurrence is a position of the realized execution of a Core commit that
+allocates a name, whether or not the channel is still live at the end of the commit (it may
+be closed by a later step of the same commit). Two occurrences with the same name are the
+same position of the same commit: within a commit the position fixes the name `(x, n, j+1)`,
+and across a run D-3 forbids a second commit under `(x, n)`. -/
+
+/-- A prescribed-name path allocates `(x, n, i + j)` at its index `j`. -/
+theorem pNames_get {x : X} {n : Nat} :
+    ∀ {i : Nat} {t : List (TStep U (CName E0 X) C)}, PNames x n i t →
+      ∀ {j : Nat} {st : TStep U (CName E0 X) C} {e : CName E0 X},
+        t[j]? = some st → allocName st = some e → e = .alloc x n (i + j)
+  | _, [], _, _, _, _, h, _ => by simp at h
+  | i, t0 :: t, ⟨h0, ht⟩, j, st, e, hj, he => by
+    cases j with
+    | zero =>
+      simp only [List.getElem?_cons_zero, Option.some.injEq] at hj
+      subst hj
+      simpa using h0 e he
+    | succ j =>
+      simp only [List.getElem?_cons_succ] at hj
+      have := pNames_get ht hj he
+      rw [this]; congr 1; omega
+
+/-- G3: the Core step `s —l→ s'` allocates `e` at index `j` of its realized execution. -/
+def AllocOcc (ℓ : C → C → Prop) (M0 : RawState4 U (CName E0 X) C)
+    (s : DState W X U (CName E0 X) C) (l : Label W X U (CName E0 X) C)
+    (s' : DState W X U (CName E0 X) C) (e : CName E0 X) (j : Nat) : Prop :=
+  ∃ cre w x n lw a obs ρ t, l = .commit cre w x n lw ∧
+    Realize ℓ M0 s.k a cre obs lw t ρ ∧ Commit ℓ M0 s.k a t s'.k ∧ PNames x n 1 t ∧
+    ∃ st, t[j]? = some st ∧ allocName st = some e
+
+/-- Every allocating position of a Core commit is an allocation occurrence. -/
+theorem c_allocOcc_of_step {s s' : DState W X U (CName E0 X) C} {cre : Cre U} {w : W}
+    {x : X} {n : Nat} {lw : List (LStep (CName E0 X) C)}
+    (h : CStepL ℓ M0 s (.commit cre w x n lw) s') (hne : lw ≠ []) :
+    ∃ a obs ρ t, Realize ℓ M0 s.k a cre obs lw t ρ ∧ Commit ℓ M0 s.k a t s'.k ∧
+      ∀ j st e, t[j]? = some st → allocName st = some e → AllocOcc ℓ M0 s (.commit cre w x n lw) s' e j := by
+  cases h with
+  | other _ h0 => exact absurd (h0 _ _ _ _ _ rfl) hne
+  | @commit _ _ _ _ obs _ _ a ρ t _ _ _ _ _ _ hreal hc _ hP =>
+    exact ⟨a, obs, ρ, t, hreal, hc, fun j st e hj he =>
+      ⟨cre, w, x, n, lw, a, obs, ρ, t, rfl, hreal, hc, hP, st, hj, he⟩⟩
+
+/-- The name of an allocation occurrence at index `j` of a commit under `(x, n)` is
+    `(x, n, j + 1)`. -/
+theorem allocOcc_name {s s' : DState W X U (CName E0 X) C} {l : Label W X U (CName E0 X) C}
+    {e : CName E0 X} {j : Nat} (h : AllocOcc ℓ M0 s l s' e j) :
+    ∃ cre w x n lw, l = .commit cre w x n lw ∧ e = .alloc x n (j + 1) := by
+  obtain ⟨cre, w, x, n, lw, _, _, _, _, rfl, _, _, hP, st, hj, he⟩ := h
+  exact ⟨cre, w, x, n, lw, rfl, by rw [pNames_get hP hj he]; congr 1; omega⟩
+
+/-- G3 within a commit: two allocation occurrences of the same name in one step are at the
+    same position. -/
+theorem c_allocOcc_same_step {s s' : DState W X U (CName E0 X) C}
+    {l : Label W X U (CName E0 X) C} {e : CName E0 X} {j j' : Nat}
+    (h : AllocOcc ℓ M0 s l s' e j) (h' : AllocOcc ℓ M0 s l s' e j') : j = j' := by
+  obtain ⟨_, _, x, n, _, rfl, rfl⟩ := allocOcc_name h
+  obtain ⟨_, _, _, _, _, hl, he⟩ := allocOcc_name h'
+  cases hl; cases he; rfl
+
+/-- G3 over the whole run: two allocation occurrences of the same name are never in two
+    different commits of a Core run, whatever lies between them (restores, abandoned
+    branches, other executors' commits), even if neither channel stays live. -/
+theorem c_allocOcc_unique {s0 s1 s2 s3 : DState W X U (CName E0 X) C}
+    {l1 l2 : Label W X U (CName E0 X) C} {e : CName E0 X} {j j' : Nat}
+    (h0 : CReach ℓ M0 s0) (h1 : CStepL ℓ M0 s0 l1 s1) (hs : (core ℓ M0).Steps s1 s2)
+    (h2 : CStepL ℓ M0 s2 l2 s3) (ho1 : AllocOcc ℓ M0 s0 l1 s1 e j)
+    (ho2 : AllocOcc ℓ M0 s2 l2 s3 e j') : False := by
+  obtain ⟨_, _, x, n, _, rfl, rfl⟩ := allocOcc_name ho1
+  obtain ⟨_, _, _, _, _, rfl, he⟩ := allocOcc_name ho2
+  cases he
+  exact c_alloc_once h0 h1 hs h2
+
 end Entelia.Core
