@@ -793,7 +793,7 @@ Then the Core closing review and the four gates. SEL formalization starts only a
 
    Core contracts restrict which executions a program chooses. They never change which executions the DEM accepts. A failed Core contract or composition hypothesis does not make a legal CEM execution illegal: the corresponding theorem simply does not apply.
 5. **Limits of local observation**, inherited and stated, not removed:
-   - a counterpart's ownership may change between observation and commit, so a write through $p$ reaches the owner of $ar p$ at the commit, which may not be the observed one;
+   - a counterpart's ownership may change between observation and commit, so a write through $p$ reaches the owner of $\bar p$ at the commit, which may not be the observed one;
    - endpoints and messages may arrive after the observation, and not appear in the view;
    - the view is a subset of the actual state, not equal to it.
 6. **Conditions where they belong.** When a stronger guarantee needs counterpart retention, stable bindings, message association or cooperation, the need is stated either as a local program contract (satisfiable from the program's own observation) or as an explicit composition hypothesis of that theorem. It is never assumed silently, and never enforced by the machine.
@@ -1001,7 +1001,7 @@ Removed after the review: shared retention; the ending path and $\mathsf{xfer}\ 
 | X2 Stop | no obligation | — | yes | yes | yes |
 | R1 consistency | yes: $\operatorname{ent}$, $\mathrm{Res}$ and $O^\Lambda$ are observed | yes | yes | yes; other endpoints free | yes |
 | R2 additions | yes: $f\in O^\Lambda$, own table, own policy | yes | yes | yes | yes |
-| R3 lookup result | yes: dup across an observed owned entry; no check of who owns $ar q$ | yes | yes | yes; self-channels and own client use allowed | yes |
+| R3 lookup result | yes: dup across an observed owned entry; no check of who owns $\bar q$ | yes | yes | yes; self-channels and own client use allowed | yes |
 | P exact capabilities | yes: only the commit's own steps toward its own spawn end | yes; the child's first execution is a later commit of the child | yes | yes; helper spawns free | yes |
 | R-5, R-5′, R-6 | — | — | yes | — | yes: PeerRetained is a hypothesis, never a commit condition |
 | X4.1–X4.4 | — | delivery and acceptance are separate commits | yes | framing kept | yes: the actual-state conditions are hypotheses; non-observation proves nothing |
