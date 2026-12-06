@@ -22,8 +22,8 @@
      records `(10, g⁺)` (Register), and reads `create(8,1)` through `e₁⁺`, which is refused
      (negative case: a configuration request through a non-administrative endpoint).
   Along the run: P-1 (`programs`), S-1 (`typed_run`), retention (`user_owner_run`), the
-  configuration endpoint (`config_run`), registry consistency (`registry_run`), name
-  uniqueness (`names_run`), request provenance (`provenance_run`), discovery
+  configuration endpoint and registry consistency (`config_run`), name uniqueness
+  (`names_run`), request provenance (`provenance_run`), discovery
   (`discovery_run`), and the two refusals (`refuse_e0`, `refuse_nonadmin`, and their effect
   on the run: `final_root`).
 -/
@@ -784,12 +784,15 @@ theorem names_run : ∃ x, A.rget (A.renc x6) = some x ∧ (regNames x.1).Nodup 
 
 /-- Request provenance on the run (`sel_provenance`): `register(10, g⁺)`, which Root read
     from `e₀⁺`'s payload in its last commit, was written at `e₀⁺` by a commit of the User
-    that is a step of `B_User`, as the request of an item that was in the User's state or
-    came with an external event of that commit. -/
+    that is a step of `B_User` from a view whose data is the User's data just before that
+    commit in the history, realized by that record, as the request of an item that was in
+    the User's state or came with an external event of that commit. -/
 theorem provenance_run :
     ∃ rec' ∈ k6.J, rec'.cre = .gen 0 ∧
       ∃ (Λ : LView E D) (lw : List (LStep E D)) (d v' : D),
         (A.userP I Ty.user).B Λ lw ∧ LStep.write A.e0 d v' ∈ lw ∧ 0 < Msgs.count (.req r5) v' ∧
+        (∃ J0, (J0 ++ [rec']) <+: k6.J ∧ (replay M0 J0).2.lookup 0 = some Λ.priv ∧
+          ∃ (α : Ref E → D) (ρn : E → E), RPath 0 id α lw rec'.steps ρn) ∧
         ∃ (x0 : List It) (evs : List (Ev E D (List It))) (i : It), A.uget Λ.priv = some x0 ∧
           (∃ wi Λk xk, (A.userP I Ty.user).Intake Λ x0 wi Λk xk evs) ∧
           (i ∈ x0 ∨ ∃ l, Ev.ext l ∈ evs ∧ i ∈ l) ∧ A.ReqOf i v' := by
@@ -798,7 +801,9 @@ theorem provenance_run :
     (m := .req r5) (by rw [List.take_of_length_le (by decide : s13.k.J.length ≤ 6)]
                        exact List.mem_append_right k5.J (List.mem_singleton_self _))
     (by simp [tR3, A_e0]) (by decide)
-  exact ⟨rec', List.mem_of_mem_take hr', h⟩
+  have htk : s13.k.J.take 6 = k6.J := List.take_of_length_le (by decide)
+  rw [htk] at hr' h
+  exact ⟨rec', hr', h⟩
 
 /-- Discovery on the run (`root_discovery`): for `lookup(7)`, read through `e₀⁻`, the
     requester (the owner of `e₀⁺`) holds `f⁺` and the owner of `e₁⁻` (the service) `f⁻`. -/

@@ -12,7 +12,8 @@
   * request provenance (`sel_provenance`), in the free payload monoid: every message
     occurrence read from `e₀⁺`'s payload in the replayed history (Root's reads through `e₀⁻`
     are these) was written at `e₀⁺` by a commit of the User, earlier in that history, whose
-    local execution is a step of `B_User`; and in it, that write is the request of an item
+    local execution is a step of `B_User` from a view holding the User's data at that point of
+    the history, and which the record realizes; and in it, that write is the request of an item
     that was in the User's state or came with an external event of the commit
     (`user_provenance`). Structural part: retention and G5; program part: the User's
     handlers and transitions. `H_admin` (the External API of `u` is the administrator's)
@@ -237,11 +238,26 @@ theorem sel_config_endpoint (A : Admin N E K C) {τu τr : I.T} (hv : Valid4 M0)
 
 section Provenance
 
-/-- A record's writes at `e₀⁺` are by the User, in a step of its program. -/
-def WOk (A : Admin N E K C) (I : Instance E C) (τu : I.T) (u0 : U) (rec : Record U E C) : Prop :=
-  ∀ d v, TStep.write A.e0 d v ∈ rec.steps → rec.cre = .gen u0 ∧
-    ∃ (Λ : LView E C) (lw : List (LStep E C)), (A.userP I τu).B Λ lw ∧
-      LStep.write A.e0 d v ∈ lw
+/-- The last record of a journal `J₀ ++ [rec]`: each of its writes at `e₀⁺` is by the User,
+    in a local execution `lw` that is a step of `B_User` from a view `Λ` whose data is the
+    User's data after `J₀`, and `rec`'s steps realize `lw` (actor `u₀`, identity renaming). -/
+def WLast (A : Admin N E K C) (I : Instance E C) (τu : I.T) (M0 : RawState4 U E C) (u0 : U)
+    (J : List (Record U E C)) : Prop :=
+  ∀ J0 rec, J = J0 ++ [rec] → ∀ d v, TStep.write A.e0 d v ∈ rec.steps → rec.cre = .gen u0 ∧
+    ∃ (Λ : LView E C) (lw : List (LStep E C)) (α : Ref E → C) (ρn : E → E),
+      (A.userP I τu).B Λ lw ∧ LStep.write A.e0 d v ∈ lw ∧
+      (replay M0 J0).2.lookup u0 = some Λ.priv ∧ RPath u0 id α lw rec.steps ρn
+
+/-- A record of a journal satisfying a prefix invariant is the last record of a prefix that
+    satisfies it. -/
+theorem prefInv_mem {P : List (Record U E C) → Prop} {J : List (Record U E C)}
+    (h : PrefInv P J) {rec : Record U E C} (hm : rec ∈ J) :
+    ∃ J0, (J0 ++ [rec]) <+: J ∧ P (J0 ++ [rec]) := by
+  obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hm
+  have ht : J.take (i + 1) = J.take i ++ [J[i]] := by
+    rw [List.take_add_one, List.getElem?_eq_getElem hi]; rfl
+  refine ⟨J.take i, ht ▸ List.take_prefix _ _, ?_⟩
+  rw [← ht]; exact h (i + 1) hi
 
 /-- Under canonical names, a realized write is the local write. -/
 theorem rpath_write {a : U} {x : X} {n : Nat} {q : Ref E} {d v : C} :
@@ -324,11 +340,14 @@ theorem wj_step (A : Admin N E K C) {τu τr : I.T} (hv : Valid4 M0) {u0 r0 : U}
     {l : Label W X U E C}
     (hs : StateMachine.Steps ⟨fun s s' => ∃ l, AdminStep A I τu τr M0 u0 r0 s l s'⟩
       (dinit M0) s)
-    (hst : AdminStep A I τu τr M0 u0 r0 s l s') (hW : ∀ rec ∈ s.k.J, WOk A I τu u0 rec) :
-    ∀ rec ∈ s'.k.J, WOk A I τu u0 rec := by
+    (hst : AdminStep A I τu τr M0 u0 r0 s l s') (hW : PrefInv (WLast A I τu M0 u0) s.k.J) :
+    PrefInv (WLast A I τu M0 u0) s'.k.J := by
   obtain ⟨hst, hconf, _⟩ := hst
   obtain ⟨_, hex, hown⟩ := sel_user_owner A hv hu0 h0u
     (steps_mono (fun _ _ ⟨l, h1, h2, _⟩ => ⟨l, h1, h2⟩) hs)
+  have hreach : ReachD I.ℓ M0 s :=
+    CReach.toD (steps_mono (fun _ _ ⟨l, h, _⟩ => ⟨l, h⟩) hs : CReach I.ℓ M0 s)
+  have hV : ValidE I.ℓ M0 s.k := e_S2 hv s.k (d_1_reach (W := W) (X := X) s hreach)
   cases hst with
   | other h hne =>
     cases h with
@@ -338,49 +357,53 @@ theorem wj_step (A : Admin N E K C) {τu τr : I.T} (hv : Valid4 M0) {u0 r0 : U}
     | commit _ _ hlx => exact absurd (hne _ _ _ _ _ rfl) hlx.1.1
     | @commitEmpty cre w x n obs Λ a V k' hR hid hrep hce =>
       obtain ⟨cre', _, _, _, hJ, _⟩ := hce
-      intro rec hrec
-      have hrec' : rec ∈ k'.J := hrec
-      rw [hJ] at hrec'
-      rcases List.mem_append.1 hrec' with h | h
-      · exact hW rec h
-      · rw [List.mem_singleton.1 h]
-        intro d v hm; exact absurd hm List.not_mem_nil
+      show PrefInv _ k'.J
+      rw [hJ]
+      refine prefInv_append hW ?_
+      intro J0 rec he d v hm
+      obtain ⟨_, h2⟩ := List.append_inj' he rfl
+      rw [← List.singleton_inj.1 h2] at hm
+      exact absurd hm List.not_mem_nil
     | @restore i k' hr =>
       obtain ⟨_, rfl⟩ := hr
-      intro rec hrec
-      exact hW rec (List.mem_of_mem_take hrec)
+      exact prefInv_take hW i
   | @commit cre w x n obs Λ lw a ρ t r k' r' hR hid hlx hreal hcom hnext hPN =>
     obtain ⟨cre', ⟨_, hw, _⟩, hid', hJ, _⟩ := hcom
     have hcc : cre' = cre := Option.some.inj (hid'.symm.trans hid)
     subst hcc
-    intro rec hrec
-    have hrec' : rec ∈ k'.J := hrec
-    rw [hJ] at hrec'
-    rcases List.mem_append.1 hrec' with h | h
-    · exact hW rec h
-    · rw [List.mem_singleton.1 h]
-      intro d v hm
-      have hua : u0 = a := execPath_write_owner hw hown hm
-      subst hua
-      have hc : cre' = .gen u0 := Option.some.inj (hid.symm.trans hex)
-      subst hc
-      obtain ⟨hp, hcan⟩ := hconf w x n lw rfl _ hR
-      rcases hp with rfl | hp
-      · exact absurd rfl hlx.1.1
-      · have hρ : ρ = id := rpath_id hreal.1 hcan hPN
-        subst hρ
-        exact ⟨rfl, Λ, lw, hp, rpath_write hreal.1 hcan hPN hm⟩
+    show PrefInv _ k'.J
+    rw [hJ]
+    refine prefInv_append hW ?_
+    intro J0 rec he d v hm
+    obtain ⟨h1, h2⟩ := List.append_inj' he rfl
+    rw [← List.singleton_inj.1 h2] at hm ⊢
+    subst h1
+    have hua : u0 = a := execPath_write_owner hw hown hm
+    subst hua
+    have hc : cre' = .gen u0 := Option.some.inj (hid.symm.trans hex)
+    subst hc
+    obtain ⟨hp, hcan⟩ := hconf w x n lw rfl _ hR
+    obtain ⟨a', hea, hla, _⟩ := ((reachD_simInv hv hreach).2 _ _ hR).2
+    have ha' : a' = u0 := hV.2.2.2.2.2.1 a' u0 _ hea hex
+    subst ha'
+    rcases hp with rfl | hp
+    · exact absurd rfl hlx.1.1
+    · have hρ : ρ = id := rpath_id hreal.1 hcan hPN
+      subst hρ
+      refine ⟨rfl, Λ, lw, _, _, hp, rpath_write hreal.1 hcan hPN hm, ?_, hreal.1⟩
+      rw [hV.2.2.1]; exact hla
 
-/-- Every record of the history writes at `e₀⁺` only by the User, in a step of its program. -/
+/-- Every record of the history writes at `e₀⁺` only by the User, in a step of its program,
+    realized from a view whose data is the User's data after the records before it. -/
 theorem sel_writes (A : Admin N E K C) {τu τr : I.T} (hv : Valid4 M0) {u0 r0 : U}
     (hu0 : u0 ∈ M0.2.dom) (h0u : ownerOf M0 A.e0 = some u0) {s : DState W X U E C}
     (hs : StateMachine.Steps ⟨fun s s' => ∃ l, AdminStep A I τu τr M0 u0 r0 s l s'⟩
       (dinit M0) s) :
-    ∀ rec ∈ s.k.J, WOk A I τu u0 rec := by
+    PrefInv (WLast A I τu M0 u0) s.k.J := by
   have key : ∀ s1 s2 : DState W X U E C,
       StateMachine.Steps ⟨fun s s' => ∃ l, AdminStep A I τu τr M0 u0 r0 s l s'⟩ s1 s2 →
       StateMachine.Steps ⟨fun s s' => ∃ l, AdminStep A I τu τr M0 u0 r0 s l s'⟩ (dinit M0) s1 →
-      (∀ rec ∈ s1.k.J, WOk A I τu u0 rec) → ∀ rec ∈ s2.k.J, WOk A I τu u0 rec := by
+      PrefInv (WLast A I τu M0 u0) s1.k.J → PrefInv (WLast A I τu M0 u0) s2.k.J := by
     intro s1 s2 h
     induction h with
     | refl => exact fun _ hW => hW
@@ -388,7 +411,10 @@ theorem sel_writes (A : Admin N E K C) {τu τr : I.T} (hv : Valid4 M0) {u0 r0 :
       obtain ⟨l, hst⟩ := hst
       exact fun h0 hW => ih (StateMachine.Steps.trans h0 (.single ⟨l, hst⟩))
         (wj_step A hv hu0 h0u h0 hst hW)
-  exact key _ _ hs (.refl _) (fun rec h => by simp [dinit, init] at h)
+  refine key _ _ hs (.refl _) ?_
+  intro i _ J0 rec he
+  have : J0 ++ [rec] = [] := by simpa [dinit, init] using he.symm
+  simp at this
 
 end Provenance
 
@@ -458,7 +484,9 @@ variable {Im : Instance (CName E0 X) (Msgs Msg)} {M0m : RawState4 U (CName E0 X)
     canonical names, from `M₀` with empty payloads where the User is live and owns `e₀⁺`: at
     every prefix of the history, every occurrence of a message in a read of `e₀⁺`'s payload
     (Root's reads through `e₀⁻`) was written at `e₀⁺` in that prefix, by a commit of the User
-    whose local execution is a step of `B_User` (structural: retention and G5); and that write
+    whose local execution is a step of `B_User`: the record realizes it, and its view's data is
+    the User's data in the history just before that record (structural: retention, G5 and the
+    DEM simulation invariant for the right it was committed under); and that write
     is the request of an item that was in the User's state or came with an external event of
     the commit (program level). With `H_admin`, those external events are the administrator's
     inputs. -/
@@ -473,6 +501,8 @@ theorem sel_provenance (A : Admin N E K (Msgs Msg)) {τu τr : Im.T} (hv : Valid
     ∃ rec' ∈ s.k.J.take n, rec'.cre = .gen u0 ∧
       ∃ (Λ : LView E (Msgs Msg)) (lw : List (LStep E (Msgs Msg))) (d v' : Msgs Msg),
         (A.userP Im τu).B Λ lw ∧ LStep.write A.e0 d v' ∈ lw ∧ 0 < Msgs.count m v' ∧
+        (∃ J0, (J0 ++ [rec']) <+: s.k.J.take n ∧ (replay M0m J0).2.lookup u0 = some Λ.priv ∧
+          ∃ (α : Ref E → Msgs Msg) (ρn : E → E), RPath u0 id α lw rec'.steps ρn) ∧
         ∃ (x0 : List (Item N E K)) (evs : List (Ev E (Msgs Msg) (List (Item N E K))))
           (i : Item N E K), A.uget Λ.priv = some x0 ∧
           (∃ wi Λk xk, (A.userP Im τu).Intake Λ x0 wi Λk xk evs) ∧
@@ -481,9 +511,11 @@ theorem sel_provenance (A : Admin N E K (Msgs Msg)) {τu τr : Im.T} (hv : Valid
   have hg5 := c_read_written hv hpl hreach n A.e0 m
   have hrd := rdJ_ge (m := m) hr hrec
   obtain ⟨rec', hr', d, v', hw, hv'⟩ := wrJ_pos (p := A.e0) (m := m) (J := s.k.J.take n) (by omega)
-  obtain ⟨hcre, Λ, lw, hB, hwl⟩ := sel_writes A hv hu0 h0u hs rec' (List.mem_of_mem_take hr') d v' hw
+  obtain ⟨J0, hpre, hW⟩ := prefInv_mem (prefInv_take (sel_writes A hv hu0 h0u hs) n) hr'
+  obtain ⟨hcre, Λ, lw, α, ρn, hB, hwl, hlk, hrp⟩ := hW J0 rec' rfl d v' hw
   obtain ⟨_, x0, evs, i, h0, hi, hx, hReq⟩ := A.user_provenance hB hwl
-  exact ⟨rec', hr', hcre, Λ, lw, d, v', hB, hwl, hv', x0, evs, i, h0, hi, hx, hReq⟩
+  exact ⟨rec', hr', hcre, Λ, lw, d, v', hB, hwl, hv', ⟨J0, hpre, hlk, α, ρn, hrp⟩,
+    x0, evs, i, h0, hi, hx, hReq⟩
 
 end Messages
 
