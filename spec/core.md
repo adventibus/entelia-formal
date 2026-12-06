@@ -115,6 +115,14 @@ If the activation ends between the two commits (Worker failure, revocation, rest
 - **What it excludes.** Binding in the commit that allocates; Foundation and DEM are unchanged. The cost is one more commit per creation, and an unused channel or child when an activation fails between the two commits. Developer programs are not restricted. A developer service that keeps channel names in its data meets the same DEM fact and can use the same pattern (an SDK concern).
 - **Intermediate states.** Between the commits nothing is bound and nothing has been handed out, so every Core invariant holds (C9). An abandoned allocation is never bound, so it cannot affect authentication.
 
+**C4.2 External authentication is not Core (scope note, no new definition).** Core fixes no external authentication scheme: OAuth, OIDC, API keys, JWT, mTLS, MCP authorization and the rest are programs of developer types (SEL, applications), using open types (C2.3), unrestricted compute (C2.2) and channels (C4). What Core states about them:
+
+- **Expressible, not guaranteed.** Core guarantees the internal facts of C4 and C3. That an external credential is valid, unforged or still current is the program's concern and a hypothesis on its Worker (SEM S6).
+- **Delegation cannot be forbidden by the service.** A service never observes a transfer, so access bound to $\iota$ is always also access for $\iota$'s delegates (C4). "Do not pass this endpoint on" holds only for holders whose programs keep it.
+- **Credentials in private data are isolated, not secret.** Other executors cannot read them (Theorem 5.10), but the executor's Workers observe them and the journal records them. Keeping secrets from Workers, journals and backups is implementation (secret stores, encryption), not a model primitive.
+- **Credential changes are external effects.** For example, a refresh token rotated by the provider before the Worker commits the new token is lost to the next Worker, and restore brings back tokens the provider may have revoked (DEM D7). Reconciliation and re-authentication belong to the program.
+- **Waiting for a callback.** An executor waiting for external input either does not declare $()$ (E12.3), or receives the input as a channel message from a boundary executor, which changes its context and makes it executable again.
+
 ## C5. System programs (approved)
 
 Two system types. Everything else (registries of developer services, policies, Workspaces, Agents) is a developer type.

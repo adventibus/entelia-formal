@@ -92,6 +92,8 @@ Each standard executor can have a formal contract:
 
 Core's formal safety does not extend to external services or physical sandboxes: those need implementation contracts of their own.
 
+**What is an executor.** Not every computation or external interaction is an executor. An executor is for a logical subject that needs, on its own, some of: durable state, an independent lifecycle, distributed execution, recovery from Worker failure, interaction over channels, atomic history. Everything else is ordinary code the Worker runs within one local execution (Compute, unrestricted in Core): parsing, token validation, an OIDC login, a protocol client, library calls. An external call made inside a local execution is an external effect: whether it may be repeated after a Worker failure is the contract of the executor's type. SEL introduces no executor kind that this test does not require.
+
 The reasons for the current EM and DEM are in [`redesign.md`](redesign.md).
 
 ## 2. Relations between the models
