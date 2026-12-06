@@ -14,7 +14,7 @@ Approved items are marked **(approved)**. Items still proposed carry the four an
 - **Composability.** Executors running different programs are created and interact in the same machine.
 - **Safety preservation.** No choice or combination of programs breaks the guarantees of the models below. These need no conformance: the DEM checks legality on every commit (S1). Only the guarantees the SEM adds (S-1–S-3) depend on conformance, for the executors they name: $\operatorname{Conforms}_A\Rightarrow\operatorname{Guarantees}_A$.
 
-The SEM holds whatever the programs are for. Root, authority, authentication, requests, Provider, Auth and the concrete behaviour of Workers are not SEM concepts: they are defined in Entelia-Core, an instance of the SEM. Agent and Tool are standard executors of Entelia-SEL, built on Core.
+The SEM holds whatever the programs are for. Root, authority, authentication, requests, Provider, Auth and the concrete behaviour of Workers are not SEM concepts. Entelia-Core, an instance of the SEM, fixes the data, the execution contract, the interfaces and the initial configuration; it treats Root and Provider as ordinary executors and roles, and leaves authentication to programs ([`core.md`](core.md) C0, C11). Agent and Tool are standard executors of Entelia-SEL, built on Core.
 
 The DEM answers how a given local execution is applied safely while other executors commit. It leaves open what an executor is for. SEM's question: **for which executor does which program run, which local executions does it produce, and how is that realized by the DEM?**
 
@@ -139,7 +139,7 @@ Every SEM theorem names the set $A$ whose Workers it assumes conform. Nothing is
 
 ## S5. Programs of a particular system
 
-The SEM specifies no particular type. The types of the Entelia system (Root, Provider and the rest), the authority they use, their message structure and their guarantees are defined in Entelia-Core; Agent, Tool and the other standard executors in Entelia-SEL. Both are on the instance $\mathcal I_{\mathrm{Core}}$ ([`core.md`](core.md)). Every SEM result holds for that instance.
+The SEM specifies no particular type. Entelia-Core fixes no type either: its types are open, and its registry and provider programs are concrete examples (`core.md` C9). Agent, Tool and the other standard executors are in Entelia-SEL. Both are on the instance $\mathcal I_{\mathrm{Core}}$ ([`core.md`](core.md)). Every SEM result holds for that instance.
 
 ## S6. External input and boundaries
 
@@ -147,7 +147,7 @@ External input is nondeterminism of a program: $\mathcal B_\tau$ allows several 
 
 ## S7. Not in SEM
 
-- **In Entelia-Core** ([`core.md`](core.md)): Root, identity, authority, authentication and authorization, requests and message structure, management, discovery and binding, Provider, and the concrete behaviour of Workers.
+- **In Entelia-Core** ([`core.md`](core.md)): the data representation, the execution contract and the concrete behaviour of Workers, the interfaces, the initial configuration with Root, and composition (registration, discovery, provisioning) by ordinary programs. Identity, authority, authentication and authorization are left to programs.
 - **In Entelia-SEL** ([`overview.md`](overview.md) §1.2): Agent, Tool, Workspace, Model, MCP, Sandbox, human interaction.
 - **In no model:** EM-level or DEM-level authorization, a Worker registry, a global scheduler, and concrete credentials, tokens or policy languages (implementation).
 
@@ -174,7 +174,7 @@ The concrete run reads the DEM run (`Distributed/Run.lean`) under a parity insta
 - **Conformance is realistic for nondeterministic programs.** Clauses 2–4 are structural. An SDK can enforce them whatever a program's choices, so an LLM-driven program can still conform.
 - **The empty commit and conformance.** See S2.4.
 - **Review corrections (2026-12-06).** Clause 2 no longer says that a program ends its executor under a fresh right: committable executions are the intersection of $\mathcal B_\tau$ with $\operatorname{LExec}_n$, with no progress assumed beyond it. The safety-preservation criterion (S0) separates the unconditional structural safety of the models below from the SEM's guarantees, which alone depend on conformance.
-- **Moved to Entelia-Core.** The authority component and its clause (formerly S2.4), the request convention (formerly S2.5), the interfaces of Provider, Auth, Agent, Tool and users (formerly S5), and the S-4 counterexample. [`core.md`](core.md) C6 records them as input to the Core specification, not as decisions.
+- **Moved to Entelia-Core.** The authority component and its clause (formerly S2.4), the request convention (formerly S2.5), the interfaces of Provider, Auth, Agent, Tool and users (formerly S5), and the S-4 counterexample. They were input to the Core specification, not decisions; the Core rewrite of 2026-12-06 left authority, authentication and requests to programs ([`core.md`](core.md) C11).
 
 ## S10. Decisions (2026-12-06)
 
