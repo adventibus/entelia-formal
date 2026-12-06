@@ -18,7 +18,7 @@ The Foundations, the EM, the DEM and the SEM are general mathematical models. En
 
 $$\underbrace{\mathsf{Foundations},\ \mathsf{EM},\ \mathsf{DEM},\ \mathsf{SEM}}_{\text{general mathematical models}}\ \xrightarrow{\ \text{instantiation}\ }\ \underbrace{\mathsf{Entelia\text{-}Core}}_{\text{formal system model}}\ \xrightarrow{\ \text{implementation}\ }\ \text{Entelia runtime and SDK}$$
 
-**No special executors.** Core fixes no executor type and no system program. Root is an ordinary executor that the initial configuration designates as the external entry point (C5). "Provider" is a role, not a type: any executor whose program creates and hands out other executors. Registry, discovery and provisioning are compositions of ordinary programs (C6), shown by concrete programs (C9). No executor has a special execution mechanism, privilege, lifecycle or type classification.
+**No special executors.** Core fixes no executor type and no system program. The initial configuration has two ordinary executors: the user executor $u$, the only one exposed to the outside world, and Root, the executor $u$ can reach at the start (C5). "Provider" is a role, not a type: any executor whose program creates and hands out other executors. Registry, discovery and provisioning are compositions of ordinary programs (C6), shown by concrete programs (C9). No executor has a special execution mechanism, privilege, lifecycle or type classification.
 
 Core exists to run and compose arbitrary executors safely, not to run Agents. Agent, Tool and the Agent's environment are standard executors of Entelia-SEL, built with the Core SDK without any special Core privilege or private operation ([`overview.md`](overview.md) §1.2).
 
@@ -39,6 +39,7 @@ Core can use these facts; it cannot change them (the Foundation is fixed).
 | Structural safety needs no conformance; SEM guarantees hold for the conforming set $A$ | DEM D6; SEM S3, S4 | Each Core guarantee names the executors whose commits it assumes conform; nothing is assumed of the others. |
 | Restore replays a journal prefix; external effects are not undone | EM, DEM D7 | External input recorded in the journal is replayed; external output is not taken back (C4). |
 | A name allocated by a local execution (spawn, dup) is realized under an actual name chosen at the commit; data are not renamed (`write p d v` is realized as `write (rn ρ p) d v`) | DEM D5 (`RPath`, `UpdR`) | Without C3.1, a local execution cannot write into data the actual name of a channel it allocates. |
+| Commits under a held right keep the right's observation position and recorded arrivals; messages that arrive later are observed only from a new right | DEM D-V1, D-V2 | A Worker that must see new messages releases its right and acquires a new one (C4). |
 | An executor that declared $()$ on its context is not executable until that context changes; declaring it is the program's decision | EM E12.3, DEM D12 | An executor waiting for external input does not declare $()$ (C4). |
 
 ## C2. The instance
@@ -128,16 +129,18 @@ Worker placement is physical and changes; executors and channels persist. The Ex
 
 **The outside world owns no endpoint.** Every endpoint is owned by an executor (M4), so an external user is never the far end of a Foundation channel. It interacts with an executor through the External API:
 
-- **Ingress.** External input is the program's nondeterminism (SEM S6): the program allows several local executions for one view, and the input selects one. Its data enter private data by Compute ($\ell$ is unrestricted, C2.2). The journal records the committed execution, so replay and restore reproduce it without asking the outside again.
+- **Ingress.** External input is the program's nondeterminism (SEM S6): the program allows several local executions for one view, and the input selects one. Its data enter private data by Compute ($\ell$ is unrestricted, C2.2). Before the commit, the input is outside the model: if the Worker fails or loses its right, it is not in the system. After the commit, it is part of the journal. A restore reproduces it only if its commit belongs to the retained journal prefix; a restore to an earlier prefix removes it.
 - **Egress.** Output leaves either as an external effect the Worker performs during a local execution, or by the outside observing committed data (for example an outbox in the executor's data). An external effect is not part of the state: it may be repeated if the Worker fails before the commit, and restore does not undo it (DEM D7); whether repeating it is acceptable is the type's contract. Committed data observed outside can be rolled back by a later restore.
+- **Acknowledgement.** An acknowledgement to the outside is an external effect. It should be given only after the commit containing the input is applied. It confirms that the commit was applied, not that it is irreversible: a later restore to an earlier prefix removes the commit, and the acknowledgement is not taken back (DEM D7).
+- **Observing arrivals.** A view is fixed when the right is acquired: commits under a held right keep its observation position and its recorded arrivals (DEM D-V2; others' writes become arrivals, D-V1). D-T guarantees that an execution computed from that view stays committable; it does not make messages that arrived later visible. To observe new messages, the Worker releases its right and acquires a new one. A boundary Worker may run continuously as a process, but it does not hold one right continuously. No refresh operation and no special right are added.
 - **Executability.** An executor that waits for external input does not declare $()$ (E12.3), so it stays executable on its unchanged context. Alternatively, a boundary executor receives the input and passes it on as a channel message, which changes the waiting executor's context and makes it executable again.
 - **Hypotheses.** That an input came from the party it claims, or that an effect happened once, is a hypothesis on the boundary executor's Worker (S6), never a consequence of the model.
 
-**Exposure.** Which executors the External API exposes, at the start and later, is a configuration of the interface, not a model notion. Root is the executor exposed at the start (C5).
+**Exposure.** Which executors the External API exposes, at the start and later, is a configuration of the interface, not a model notion. In the actual system's configuration (C5) it exposes only the user executor $u$.
 
 **Logical duplicates.** D-3 prevents a commit $(x,n)$ from being applied twice. It does not prevent the same external request from being processed again under a new right after a Worker failure, creating a second executor. A program that must process a request once has to say so in its own request contract (for example, by recording handled requests in its data in the same commit).
 
-A user can also be represented inside the model by an ordinary executor holding channels, served by the External API like any other. Core does not require it.
+**The user executor.** The actual system represents the outside world inside the model by an ordinary executor $u$ (C5). Its Worker serves the External API: it turns external input into $u$'s local executions, commits them, and writes requests to channels. Every interaction after that commit is SEM: other executors see only channel messages. So the S6 hypotheses concern only $u$'s Worker, and no other program's guarantees depend on the outside world. $u$'s right is an ordinary right: acquired, released, revoked and lost on restore like any other, and acquired again by the ordinary DEM acquire. While held, no other Worker can execute $u$ (exclusive execution), and no other executor can change $u$'s private data (Theorem 5.10).
 
 ## C5. Initial configuration (approved)
 
@@ -148,16 +151,17 @@ A **Core initial configuration** is a state $M_0$ with:
 
 Initial payloads are not restricted; G5 assumes $h=0$ in $M_0$ as its own hypothesis. Which executors the External API exposes at the start is a configuration of that interface (C4), not part of the state.
 
-The minimal configuration is one executor, Root, exposed by the External API:
+**The actual system's initial configuration (approved).** Two ordinary executors, the user executor $u$ and Root $r$, connected by one initially empty channel $e_0$:
 
-$$M_0=\{r[\{\langle\tau_r,s_r\rangle\}]\},\qquad s_r\in\operatorname{Init}_{\tau_r},\ \tau_r\in\mathcal T.$$
+$$A_0=\{u,r\},\qquad L_0=\{e_0\},\qquad o_0(e_0^+)=u,\ o_0(e_0^-)=r,\qquad h_0(e_0^\pm)=0,$$
+$$\Gamma_0(u)=\{\langle\tau_u,s_u\rangle\},\ s_u\in\operatorname{Init}_{\tau_u};\qquad \Gamma_0(r)=\{\langle\tau_r,s_r\rangle\},\ s_r\in\operatorname{Init}_{\tau_r}.$$
 
-Root is special only in being there at the start and exposed. Its type and program are parameters. C9 gives one concrete Root program.
+The types and programs of $u$ and $r$ are parameters. The External API initially exposes only $u$ (C4). The DEM state is $\operatorname{dinit}(M_0)$: no right is issued, and the first acquire of $u$ by the User Worker is an ordinary acquire. System initialization is therefore not a transition: it is the choice of the SEM's initial state. Root is special only in being there at the start and reachable from $u$; C9 gives concrete programs for both.
 
-- **Why necessary.** With no channels and no exposed executor, nothing can start: the outside world owns no endpoint (C4).
+- **Why necessary.** The outside world owns no endpoint (C4), so something must be exposed. Exposing $u$ rather than Root keeps the boundary hypotheses (S6) off every program whose guarantees are proved, Root's included.
 - **Why Core.** The initial state of the actual system is Core's decision.
 - **Why not derived.** The SEM takes $M_0$ as given.
-- **What it excludes.** Initial channel names outside $E_0$. Untyped initial executors are excluded only for the conforming set of a guarantee.
+- **What it excludes.** A Root that handles external input itself, in the actual system's configuration. The general conditions above still allow other configurations, and G1–G6 hold for all of them.
 
 ## C6. Composition (derived)
 
@@ -201,6 +205,8 @@ Create, connect, register and hand over in one commit are one atomic step: the D
 
 | Guarantee | Statement |
 |---|---|
+| Initial validity and executability | $M_0^{\mathrm{Core}}$ is a valid SEM initial state, and $u$ and $r$ are executable in $\operatorname{dinit}(M_0^{\mathrm{Core}})$ |
+| Interaction | a request committed by $u$ on $e_0$ is readable by $r$ from a right acquired after that commit; a response committed by $r$ is readable by $u$ from a right acquired after that commit. No guarantee that a program answers: that needs its conformance and E12's progress conditions |
 | Registration consistency | every registry entry $D(n)=q$ is an endpoint the registry owns |
 | Discovery | a lookup that the registry answers gives the requester an endpoint of a new channel whose other end is owned by the executor that owns $\bar q$ at that commit, not necessarily the one first registered |
 | Provisioning | a child created by a conforming provisioning commit exists with exactly the typed initial state the program chose (S-2), and the requester holds an endpoint to it |
@@ -215,6 +221,8 @@ Create, connect, register and hand over in one commit are one atomic step: the D
 ## C9. Concrete programs
 
 These are ordinary types of $\mathcal T$, given as examples: they show that registration, discovery, provisioning and access are compositions of ordinary programs, and they make the composition guarantees non-vacuous (design rule 8). An implementation may supply them as reference programs; nothing in Core depends on them.
+
+**User.** State: external requests accepted but not yet answered. Program: on external input, write a request to Root over $e_0$ (or over a channel Root connected it to), and commit; acknowledge externally only after the commit is applied (C4). To observe a response, release the right and acquire a new one, then read it. Do not declare $()$ while external requests may still arrive (E12.3).
 
 **Registry (the role of Root).** State: a registry $D:\mathrm{Name}\rightharpoonup\mathrm{Endpoint}$ of endpoints it owns, initially empty, and a policy. Program, each step one commit with canonical names:
 1. *create and register:* spawn a provider with a typed initial state, keep its end $q$ of the new channel, give the provider access to itself through that channel, and record $D(n)=q$;
@@ -233,7 +241,7 @@ These are ordinary types of $\mathcal T$, given as examples: they show that regi
 | C-L1 | $C_{\mathrm{Core}}$, $\ell_{\mathrm{Core}}$, $E_{\mathrm{Core}}$, open types, $\operatorname{dec}_{\mathrm{Core}}$; Core initial configurations and Core runs; G2 (prescribed-name realizability for every $\operatorname{LExec}_n$), G3, G4; G6 (S-1 with clause 3 for the types of $A$ and typed spawns for the creation of $A$'s executors) |
 | C-L2 | G5: message provenance in the free payload monoid, over the replayed history (kept through restore) |
 | C-L3 | The registry and provider programs of C9; the composition guarantees, including Worker faults and restore |
-| C-L4 | A concrete Core run of the whole lifecycle: (1) Root creates and registers a provider $P$ in one commit; (2) $P$ creates $a$ and $b$; (3) $a$ and $b$ get access channels to Root; (4) Root unregisters $P$; (5) $P$ hands its endpoints back and ends in a new activation; (6) $a$ and $b$ continue and keep their Root channels; (7) a commit from $P$'s earlier Worker is refused; (8) a new provider is created and registered; (9) a restore, after which executors, channels and registry agree. With a Worker failure and a right revocation in between, and a non-conforming developer executor that cannot break any guarantee |
+| C-L4 | A concrete Core run from $M_0^{\mathrm{Core}}=\{u,r\}$ with $e_0$: initial validity and executability; external input committed by $u$; the request delivered to $r$ over $e_0$; a response from $r$; release and reacquisition by the User Worker to observe it; a revocation of $u$'s right and recovery by ordinary acquire; Root creates and registers a provider $P$ in one commit; $P$ creates $a$ and $b$ with access channels to Root; Root unregisters $P$; $P$ hands its endpoints back and ends in a new activation; $a$ and $b$ continue; a commit from $P$'s earlier Worker is refused; a new provider is created and registered; a Worker failure; a restore, after which executors, channels and registry agree. A non-conforming developer executor cannot break any guarantee |
 | C-L5 | Axiom audit, `leanchecker`, review |
 
 ## C11. Decisions (2026-12-06)
@@ -246,6 +254,8 @@ These are ordinary types of $\mathcal T$, given as examples: they show that regi
 6. **Rewrite (2026-12-06), from reviews.** Core is a common execution environment: data, open programs, a uniform execution contract, interfaces and an initial configuration. Registration, discovery, provisioning, connection and termination are compositions of ordinary programs (C6, C9).
 
 7. **Review of the rewrite (2026-12-06): corrections, no new concept.** G5 is stated over the replayed history and for occurrences (a restore can make a read occurrence readable again). G6 assumes typed creation only for spawns that create executors of $A$, whoever creates them. Termination follows DEM D3 ($n=0$, closed view) and D-I. The registry records endpoints, not channels, and discovery connects to the current owner of the dual. Initial empty payloads are a hypothesis of G5 only; exposure of entry executors is an External API configuration. Lifecycle limits (C7) are safety, not liveness. The C-L4 run covers the whole lifecycle.
+
+8. **Initial configuration $\{u,r\}$ (2026-12-06): adopted.** Two ordinary executors and one empty channel; only $u$ is exposed; types and programs are parameters. The User Worker's right is ordinary. Since commits under a held right do not observe new arrivals (DEM D-V2), a Worker that must see a response releases and reacquires its right; no refresh operation or special right. Committed external input survives a restore only within the retained journal prefix; an acknowledgement confirms that a commit was applied, not that it is irreversible.
 
 **Removed by the rewrite (design rule 0: no requirement established at the Core level):**
 - **Principal identity.** An observable identity assigned by a trusted creator, with C3.1 names as identities. A program that needs to identify peers keeps its own table (C9).
