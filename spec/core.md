@@ -72,7 +72,7 @@ for a set $\mathcal M$ of messages, which contains the states $\langle\tau,s\ran
 - **Why Core.** Which types an instance has is the instance.
 - **Why not derived.** An SEM instance fixes $\mathcal T$ (S2.1); Core fixes it only as a parameter.
 - **What it excludes.** System types, and Core guarantees that depend on what a type outside the conforming set does.
-- **Consequence for the Lean.** The SEM's S-1 assumes clauses 1–4 for every type (`Instance.Programs`). Core needs S-1 with the clauses assumed only for the types of the conforming set. That is a stronger SEM statement with a weaker hypothesis, proved the same way; the SEM is not changed.
+- **Consequence for the Lean.** The SEM's S-1 assumes clauses 1–4 for every type (`Instance.Programs`). Core needs S-1 with clause 3 assumed only for the types of the conforming set and clause 4 only for the spawns that create its executors (G6). That is a stronger SEM statement with a weaker hypothesis, proved the same way; the SEM is not changed.
 
 ## C3. The execution contract
 
@@ -195,7 +195,7 @@ Create, connect, register and hand over in one commit are one atomic step: the D
 | G3 | Freshness: allocated names are never reused, restores included | Core run |
 | G4 | Name preservation under $\operatorname{CanonicalNames}$ (C3.2) | Core run; the commit has canonical names |
 | G5 | Message provenance, over the history the current journal replays: in every state, $h(p)$ is the multiset of message occurrences written to $p$ minus those read from $p$; so every occurrence read was written to $p$ by the owner of $p$ at that time and had not been read before. Occurrences, not values: the same value may be written several times. After a restore, an occurrence read in an abandoned branch of the physical execution may be read again; the statement is about the replayed history, not the physical one | Core run; $C_{\mathrm{Core}}$ free; $h=0$ in $M_0$ |
-| G6 | SEM S-1–S-3 for a conforming set $A$, with the program clauses assumed only where the proof uses them: clauses 1–3 for the types of $A$, and for every commit that creates an executor of $A$ (whoever its creator is), that the spawn allocating it is a typed initial state (clause 4 for that spawn only) | Core run conforming for $A$ |
+| G6 | SEM S-1–S-3 for a conforming set $A$, with the program clauses assumed only where the proof uses them (in the SEM Lean, S-1 uses only `kept` and `children`): clause 3 for the types of $A$, and for every commit that creates an executor of $A$ (whoever its creator is), that the spawn allocating it is a typed initial state (clause 4 for that spawn only) | Core run conforming for $A$ |
 
 **Composition guarantees.** These are proved for the concrete programs of C9. Each names its conforming set $A$, and whether it assumes $\operatorname{CanonicalNames}$ for $A$:
 
@@ -230,7 +230,7 @@ These are ordinary types of $\mathcal T$, given as examples: they show that regi
 
 | Stage | Work |
 |---|---|
-| C-L1 | $C_{\mathrm{Core}}$, $\ell_{\mathrm{Core}}$, $E_{\mathrm{Core}}$, open types, $\operatorname{dec}_{\mathrm{Core}}$; Core initial configurations and Core runs; G2 (prescribed-name realizability for every $\operatorname{LExec}_n$), G3, G4; G6 (S-1 with clauses 1–3 for the types of $A$ and typed spawns for the creation of $A$'s executors) |
+| C-L1 | $C_{\mathrm{Core}}$, $\ell_{\mathrm{Core}}$, $E_{\mathrm{Core}}$, open types, $\operatorname{dec}_{\mathrm{Core}}$; Core initial configurations and Core runs; G2 (prescribed-name realizability for every $\operatorname{LExec}_n$), G3, G4; G6 (S-1 with clause 3 for the types of $A$ and typed spawns for the creation of $A$'s executors) |
 | C-L2 | G5: message provenance in the free payload monoid, over the replayed history (kept through restore) |
 | C-L3 | The registry and provider programs of C9; the composition guarantees, including Worker faults and restore |
 | C-L4 | A concrete Core run of the whole lifecycle: (1) Root creates and registers a provider $P$ in one commit; (2) $P$ creates $a$ and $b$; (3) $a$ and $b$ get access channels to Root; (4) Root unregisters $P$; (5) $P$ hands its endpoints back and ends in a new activation; (6) $a$ and $b$ continue and keep their Root channels; (7) a commit from $P$'s earlier Worker is refused; (8) a new provider is created and registered; (9) a restore, after which executors, channels and registry agree. With a Worker failure and a right revocation in between, and a non-conforming developer executor that cannot break any guarantee |
