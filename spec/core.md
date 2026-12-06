@@ -1,6 +1,6 @@
 # Entelia-Core
 
-**Scope fixed 2026-12-06 · specification drafted and approved 2026-12-06 (C11); C4.1 under review** · An instantiation of the SEM ([`specialized.md`](specialized.md)), over the DEM ([`distributed.md`](distributed.md)) and the EM ([`execution.md`](execution.md)), all used unchanged. Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
+**Scope fixed 2026-12-06 · specification drafted and approved 2026-12-06 (C11); C4.1 revised after a second review** · An instantiation of the SEM ([`specialized.md`](specialized.md)), over the DEM ([`distributed.md`](distributed.md)) and the EM ([`execution.md`](execution.md)), all used unchanged. Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
 
 Items marked **(approved)** carry the four answers of the design rules (why necessary, why this model, why not derived, what it excludes) and were decided on 2026-12-06 (C11). Items marked **(fixed)** were fixed with the scope.
 
@@ -71,7 +71,7 @@ for a set $\mathcal M$ of messages, which contains the states $\langle\tau,s\ran
 
 ## C3. Identity (approved)
 
-A **principal identity** is a message $\iota\in\mathcal P\subseteq\mathcal M$, assigned to an executor by the trusted executor that creates it (C5.2), and recorded in the creator's state together with the creator's end of the executor's first channel. **Proposed with C4.1:** the identity of a child is the name of the channel allocated with it at its spawn, $\iota=(x,n,i)\in E_{\mathrm{Core}}$, so identities are unique across the whole run, restores included, with no counter. The executors of $M_0^{\mathrm{Core}}$ have identities fixed in $M_0$, distinct from every $(x,n,i)$. (Before C4.1, identities were hierarchical, $\iota_{\mathrm{creator}}\cdot k$ with a counter in the creator's state.)
+A **principal identity** is a message $\iota\in\mathcal P\subseteq\mathcal M$, assigned to an executor by the trusted executor that creates it (C5.2), and recorded in the creator's state together with the creator's end of the executor's first channel. **With C4.1 (approved):** the identity of a child is the name of the channel allocated with it at its spawn, $\iota=(x,n,i)\in E_{\mathrm{Core}}$, so identities are unique across the whole run, restores included, with no counter. The executors of $M_0^{\mathrm{Core}}$ have identities fixed in $M_0$, distinct from every $(x,n,i)$. (Before C4.1, identities were hierarchical, $\iota_{\mathrm{creator}}\cdot k$ with a counter in the creator's state.)
 
 - **Why necessary.** Programs must be able to say who a request comes from (Authorization, Provider policy, the Agent and Workspace contracts of SEL). EM identities are not observable (C1), so they cannot serve.
 - **Why Core.** Identity is the first system-specific notion; the general models have only EM identities.
@@ -102,7 +102,7 @@ Core authenticates principals. It does not claim to identify the writer.
 
 **How a receiver learns $\iota$.** The trusted creator writes $\mathsf{bound}(e,\iota)$ to $b$ on $b$'s channel to the creator, where $e$ is the channel of $\bar p$, and transfers $\bar p$ to $b$ in the same commit. The name $e$ is the actual name: one in the creator's view, or one it allocated in this commit under C4.1. That message is itself authenticated by the theorem, applied to $b$'s channel to the creator, whose far end a trusted creator never transfers. The name stays valid while $b$ holds $\bar p$ (C1: nobody else can close the channel). Trust is thus anchored in $M_0^{\mathrm{Core}}$.
 
-**C4.1 Allocation names from rights (proposed after a second review; replaces the two-commit rule).** The actual name of a channel allocated by a commit is determined by the commit itself:
+**C4.1 Allocation names from rights (approved after a second review; replaces the two-commit rule).** The actual name of a channel allocated by a commit is determined by the commit itself:
 
 $$E_{\mathrm{Core}}=E_0\ \sqcup\ (X\times\mathbb N\times\mathbb N),\qquad \text{the allocation at step } i \text{ of commit } \mathsf{commit}(\mathrm{cre},w,x,n,\hat w)\ \text{is realized as the channel } (x,n,i).$$
 
@@ -220,6 +220,6 @@ Core-D is proved like SEM S-1: the invariant is kept for the replay of every jou
 3. **Trust scope (C7): adopted.** The trusted set is the lineage of system executors from $M_0$; developer executors and their Workers are arbitrary.
 4. **Termination and connectivity (C6): limit accepted.** A non-conforming executor cannot be forced to end (Rule 4.15); termination is by request to conforming executors, refusal of service otherwise; Root connectivity is stated from the creator's side. The Foundation is unchanged.
 
-5. **Names in data (C4.1).** A review found that a binding written in the allocating commit can name the wrong channel: the DEM chooses the actual name at the commit and does not rename data. Creation in two commits was adopted, then questioned by a second review: it splits an atomic creation and leaves abandoned allocations. **Proposed instead:** allocation names from rights, $(x,n,i)$, as a contract on the Core Runtime, with creation one commit and identities never reused. Waiting for a decision.
+5. **Names in data (C4.1).** A review found that a binding written in the allocating commit can name the wrong channel: the DEM chooses the actual name at the commit and does not rename data. Creation in two commits was adopted, then questioned by a second review: it splits an atomic creation and leaves abandoned allocations. **Adopted instead (2026-12-06):** allocation names from rights, $(x,n,i)$, as a contract on the Core Runtime, with creation one commit and identities never reused. To prove in the Lean: D-T at the DEM with prescribed names.
 
 Adopted with these, proposed with no alternative: unrestricted $\ell$ (C2.2), open types (C2.3), identities (C3), Root and Provider as the only system types (C5), and the formal reading of the Worker contract (C8). Next: the Core Lean (C10).
