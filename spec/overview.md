@@ -45,7 +45,7 @@ Entelia is specified as four general mathematical models, the formal model of th
 | the actual system: identity, authentication, Root, management, discovery, Provider, Worker behaviour | Entelia-Core |
 | Agent, Tool and the Agent's environment | Entelia-SEL |
 
-Inside the Mathematical Foundations, $\mathsf M_0$ (State Machine), $\mathsf M_1$ (Executor), $\mathsf M_2$ (Concurrent Executor), $\mathsf M_3$ (Private Executor), $\mathsf M_4$ (Channel) and $\mathsf M_5$ (Capability Channel) are successive specializations. The EM, the DEM and the SEM are not further levels of that chain. Each is a model of its own, built on the one before it. Root and Provider are programs of Entelia-Core. Authentication and authorization are Core responsibilities; whether they need an Auth executor of their own is decided in the Core specification. Agent and Tool are standard executors of Entelia-SEL. None of them is a model.
+Inside the Mathematical Foundations, $\mathsf M_0$ (State Machine), $\mathsf M_1$ (Executor), $\mathsf M_2$ (Concurrent Executor), $\mathsf M_3$ (Private Executor), $\mathsf M_4$ (Channel) and $\mathsf M_5$ (Capability Channel) are successive specializations. The EM, the DEM and the SEM are not further levels of that chain. Each is a model of its own, built on the one before it. Root and Provider are programs of Entelia-Core. Authentication is by channel and authorization is each executor's own policy; Core has no Auth executor (`core.md` C4, C5). Agent and Tool are standard executors of Entelia-SEL. None of them is a model.
 
 ### 1.1 Entelia as a whole
 
@@ -105,7 +105,7 @@ The relations differ in kind. Only the Foundations are a chain of one-step refin
 | EM $\to\mathsf M_5$, restore | restoration | A restore is not a forward execution. It yields $\operatorname{Replay}(M_0,J[{:}i])$, the state committed at that journal boundary, with a legal prefix and $\operatorname{Valid}_E$ (E-D1, E-D2). | yes |
 | DEM $\to$ EM, transitions | stuttering projection | The projection $e\mapsto k_e$ maps every DEM transition to no change (acquire, release, revoke), an EM commit, an EM empty commit or an EM restore (D-1); every reachable DEM state has a reachable EM state (D-1 corollary). | yes |
 | DEM $\to$ EM, realization | realization | A local execution built on an activation's view is realized as an EM commit on the actual, later state, with the arrivals since observation kept exactly (D-T, D-T exactness, D-I, D-T at the DEM); every local execution under a held right is committable. Every held right stays related to the actual state (D-4, from D-V1 and D-V2). | yes |
-| Core $\to$ SEM | instantiation | Core fixes $\mathcal I_{\mathrm{Core}}$, $M_0$, its programs and its Worker contract; every SEM result holds for it. | specification not started |
+| Core $\to$ SEM | instantiation | Core fixes $\mathcal I_{\mathrm{Core}}$, $M_0$, its programs and its Worker contract; every SEM result holds for it. | specification approved; Lean next |
 | SEM $\to$ DEM | program conformance | The SEM adds no state and no transition. Its program relation $\mathcal B$ selects, by type, which local executions an executor's program may commit, including the empty one; every program execution is locally legal. Its guarantees hold for DEM runs in which the commits of the named executors conform. | yes (`Specialized/`): S-1–S-3 |
 
 ## 3. Identifiers
@@ -124,8 +124,8 @@ Statements and sections are labelled by model: E-… and E0–E12 for the EM, D-
 | 4a | DEM: preserving Executable; option 3 for `SideOK` | Approved 2026-12-06 ([`distributed.md`](distributed.md) D12). Done 2026-12-06: option 3 (Foundation, DEM: `SideOK` removed, D-I, every `LExecN` under a held right committable), acquire requires `Executable`, the empty commit under every held right, D-W |
 | 5 | SEM specification | Approved 2026-12-06; reduced the same day to specialization and conformance ([`specialized.md`](specialized.md) S10) |
 | 6 | SEM Lean, concrete run, review | Done 2026-12-06 ([`specialized.md`](specialized.md) S8) |
-| 7 | Entelia-Core specification | Drafted 2026-12-06, proposed ([`core.md`](core.md) C11) |
-| 8 | Entelia-Core Lean, concrete run, review | After the Core specification is approved |
+| 7 | Entelia-Core specification | Approved 2026-12-06 ([`core.md`](core.md) C11) |
+| 8 | Entelia-Core Lean, concrete run, review | Next ([`core.md`](core.md) C10) |
 | 9 | Core API specification | After the Core formal specification |
 | 10 | Entelia-SEL formal contracts | After Core |
 
