@@ -46,23 +46,27 @@ def LLegal (ℓ : C → C → Prop) (Λ : LView E C) : LStep E C → Prop
   | .write p d v => Λ.owned p ∧ Λ.priv = d + v
   | .read p u v => Λ.owned p ∧ Λ.inc p = u + v
   | .spawn v e _ => (∃ d, Λ.priv = d + v) ∧ ¬ Λ.names e
-  | .dup q f _ => Λ.owned q ∧ ¬ Λ.owned q.dual ∧ ¬ Λ.names f
-  | .xfer p q => Λ.owned p ∧ Λ.owned q ∧ ¬ Λ.owned q.dual
+  | .dup q f _ => Λ.owned q ∧ ¬ Λ.names f
+  | .xfer p q => Λ.owned p ∧ Λ.owned q
   | .close e => Λ.owned ⟨e, .pos⟩ ∧ Λ.owned ⟨e, .neg⟩ ∧
       Λ.inc ⟨e, .pos⟩ = 0 ∧ Λ.inc ⟨e, .neg⟩ = 0
   | .term => ∀ r, ¬ Λ.owned r
 
 /-- D3: the effect of a local step; `none` after `term`. A write to `p` adds to `h(p)`, the
-    incoming payload of `p̄`, which the view uses only if `p̄` is known. -/
+    incoming payload of `p̄`, which the view uses only if `p̄` is known. A dup or xfer across
+    `q` has the owner of `q̄` as target (Rules 5.5, 5.6), which is the executor itself
+    exactly when `q̄` is in the view: then the new peer end stays (dup), or `p` stays
+    (xfer). -/
 def lapply (Λ : LView E C) : LStep E C → Option (LView E C)
   | .comp d' => some { Λ with priv := d' }
   | .write p d v => some { Λ with priv := d, inc := setAt Λ.inc p.dual (Λ.inc p.dual + v) }
   | .read p u v => some { Λ with priv := Λ.priv + v, inc := setAt Λ.inc p u }
   | .spawn _ e σ => some { Λ with owned := fun r => Λ.owned r ∨ r = ⟨e, σ⟩,
                                   inc := setAt Λ.inc ⟨e, σ⟩ 0 }
-  | .dup _ f σ => some { Λ with owned := fun r => Λ.owned r ∨ r = ⟨f, σ⟩,
-                                inc := setAt Λ.inc ⟨f, σ⟩ 0 }
-  | .xfer p _ => some { Λ with owned := fun r => Λ.owned r ∧ r ≠ p }
+  | .dup q f σ => some { Λ with
+      owned := fun r => (Λ.owned r ∨ r = ⟨f, σ⟩) ∨ (r = ⟨f, σ.flip⟩ ∧ Λ.owned q.dual),
+      inc := setAt (setAt Λ.inc ⟨f, σ⟩ 0) ⟨f, σ.flip⟩ 0 }
+  | .xfer p q => some { Λ with owned := fun r => Λ.owned r ∧ (r ≠ p ∨ Λ.owned q.dual) }
   | .close e => some { Λ with owned := fun r => Λ.owned r ∧ r.chan ≠ e }
   | .term => none
 
@@ -78,6 +82,18 @@ def LExecPath (ℓ : C → C → Prop) : LView E C → List (LStep E C) → Opti
 def LExec (ℓ : C → C → Prop) (Λ : LView E C) (w : List (LStep E C)) (r : Option (LView E C)) :
     Prop :=
   w ≠ [] ∧ LExecPath ℓ Λ w r
+
+/-- D3: every endpoint of the view has its peer in the view. -/
+def Closed (Λ : LView E C) : Prop := ∀ p, Λ.owned p → Λ.owned p.dual
+
+/-- D3: `LExec_n(Λ, ŵ, Λ')`: a local execution under a right with number `n` and view `Λ`.
+    It may end the executor only from the observed view (`n = 0`) when that view is
+    closed. Both are known to the Worker: `term` needs every endpoint of the executor in
+    the view, and only a closed observed view guarantees that against concurrent commits
+    (D-I). -/
+def LExecN (ℓ : C → C → Prop) (n : Nat) (Λ : LView E C) (w : List (LStep E C))
+    (r : Option (LView E C)) : Prop :=
+  LExec ℓ Λ w r ∧ (LStep.term ∈ w → n = 0 ∧ Closed Λ)
 
 /-- D2: two views agree on what a Worker observes, `(d, O, h|_O)`: the same data, the same
     endpoints, and the same payloads on those endpoints. -/

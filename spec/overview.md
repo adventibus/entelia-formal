@@ -58,7 +58,7 @@ The relations differ in kind. Only the Foundations are a chain of one-step refin
 | EM $\to\mathsf M_5$, commit | finite execution path | The projection $\pi(M,J,\eta)=M$ maps one commit to a finite legal $\mathsf M_5$ path of one executor: $k\to_E^{\mathrm{commit}}k'\Rightarrow\pi(k)\to_5^{*}\pi(k')$ (E-A2). Intermediate states of the path are not EM states. | yes |
 | EM $\to\mathsf M_5$, restore | restoration | A restore is not a forward execution. It yields $\operatorname{Replay}(M_0,J[{:}i])$, the state committed at that journal boundary, with a legal prefix and $\operatorname{Valid}_E$ (E-D1, E-D2). | yes |
 | DEM $\to$ EM, transitions | stuttering projection | The projection $e\mapsto k_e$ maps every DEM transition to no change (acquire, release, revoke), an EM commit or an EM restore (D-1); every reachable DEM state has a reachable EM state (D-1 corollary). | yes |
-| DEM $\to$ EM, realization | realization | A local execution built on an activation's view is realized as an EM commit on the actual, later state, with the arrivals since observation kept exactly (D-T, D-T exactness, D-T at the DEM). Every held right stays related to the actual state (D-4, from D-V1 and D-V2). | yes |
+| DEM $\to$ EM, realization | realization | A local execution built on an activation's view is realized as an EM commit on the actual, later state, with the arrivals since observation kept exactly (D-T, D-T exactness, D-I, D-T at the DEM); every local execution under a held right is committable. Every held right stays related to the actual state (D-4, from D-V1 and D-V2). | yes |
 | SEM $\to$ DEM | program conformance | The SEM adds no state and no transition. Its program relation $\mathcal B$ selects, by type, which local executions an executor's program may commit; every program execution is locally legal. Its guarantees hold for DEM runs in which the commits of the named executors conform. | specification draft |
 
 ## 3. Identifiers
@@ -74,7 +74,7 @@ Statements and sections are labelled by model: E-… and E0–E11 for the EM, D-
 | 3 | EM specification, Lean, concrete run, review | Done ([`execution.md`](execution.md) E11); E-A3 optional, not proved |
 | 3a | EM: Worker semantics (Executable, outcomes, robustness, conditional progress) | Done 2026-12-06 ([`execution.md`](execution.md) E12.6) |
 | 4 | DEM specification, Lean, concrete run, review | Done ([`distributed.md`](distributed.md) D11) |
-| 4a | DEM: preserving Executable; option 3 for `SideOK` | Approved 2026-12-06 ([`distributed.md`](distributed.md) D12); Foundation part done, DEM Lean pending |
+| 4a | DEM: preserving Executable; option 3 for `SideOK` | Approved 2026-12-06 ([`distributed.md`](distributed.md) D12). Option 3 done (Foundation, DEM spec and Lean: `SideOK` removed, D-I, every `LExecN` under a held right committable); the acquire premise, the empty commit and D-W pending |
 | 5 | SEM specification | Draft; common model approved, authority and requests awaiting decisions (S10) |
 | 6 | SEM Lean, concrete run, review | After the specification is approved |
 

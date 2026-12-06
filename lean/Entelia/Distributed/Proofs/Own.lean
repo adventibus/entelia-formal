@@ -21,6 +21,9 @@ variable {ℓ : C → C → Prop} {M0 : RawState4 U E C}
 theorem ref_eq {r p : Ref E} (h1 : r.chan = p.chan) (h2 : r.sign = p.sign) : r = p := by
   cases r; cases p; simp only at h1 h2; subst h1; subst h2; rfl
 
+theorem ownerOf_of_mem {g : SharedState U E C} {m : FinMap U C} {x : Ref E} (hx : x.chan ∈ g.L) :
+    ownerOf (g, m) x = some (g.o ⟨x, hx⟩) := by simp [ownerOf, hx]
+
 theorem rn_id (r : Ref E) : rn id r = r := by cases r; rfl
 
 theorem rn_dual (ρ : E → E) (r : Ref E) : (rn ρ r).dual = rn ρ r.dual := rfl
@@ -69,7 +72,114 @@ theorem WInv.mem_L {Λ : LView E C} {M : RawState4 U E C} {ρ : E → E} {α : R
     ρ r.chan ∈ M.1.L :=
   ownerOf_isSome.1 (by rw [h.own r hr]; rfl)
 
-/-- An allocation of local name `f` at actual name `f'`, owned by `a` at sign `σ`. -/
+/-- The actual peer of a connection `q` is `a` when `q̄` is in the view. -/
+theorem WInv.peer_self {Λ : LView E C} {g : SharedState U E C} {m : FinMap U C} {ρ : E → E}
+    {α : Ref E → C} {ι : Ids U E} (h : WInv Jf obs cre a Λ (g, m) ρ α ι) {q : Ref E} {c : U}
+    (hqL : (rn ρ q).chan ∈ g.L) (hc : g.o (Endpoint.dual ⟨rn ρ q, hqL⟩) = c) :
+    Λ.owned q.dual → c = a := fun hd => by
+  have h1 := h.own q.dual hd
+  rw [← rn_dual, ownerOf_of_mem (x := (rn ρ q).dual) hqL] at h1
+  exact hc.symm.trans (Option.some.inj h1)
+
+/-- The walk invariant depends on the view only through what agreement fixes. -/
+theorem WInv.agree {Λ Λ' : LView E C} {M : RawState4 U E C} {ρ : E → E} {α : Ref E → C}
+    {ι : Ids U E} (h : WInv Jf obs cre a Λ M ρ α ι) (hA : Λ.Agree Λ') :
+    WInv Jf obs cre a Λ' M ρ α ι := by
+  have ho : ∀ r, Λ'.owned r → Λ.owned r := fun r hr => (hA.owned r).2 hr
+  refine ⟨by rw [← hA.priv]; exact h.priv, fun r hr => h.own r (ho r hr), fun r hr => ?_,
+    fun r hr hd => h.both r (ho r hr) (ho _ hd), fun r hr => h.arr r (ho r hr),
+    fun r r' hr hr' => h.inj r r' (ho r hr) (ho r' hr')⟩
+  rw [← hA.inc r (ho r hr)]; exact h.pay r (ho r hr)
+
+/-- An allocation of local name `f` at actual name `f'`: the end of sign `σ` is `a`'s, and
+    the other end, owned by `c`, is in the view when `P`, which requires `c = a`. -/
+theorem WInv.allocD {Λ : LView E C} {g : SharedState U E C} {m m' : FinMap U C} {ρ : E → E}
+    {α : Ref E → C} {ι ι' : Ids U E} {f f' : E} {σ : Sign} {c : U} {gi i n : Nat} {P : Prop}
+    (h : WInv Jf obs cre a Λ (g, m) ρ α ι) (hf : ¬ Λ.names f) (hf' : f' ∉ g.L)
+    (hm : m'.lookup a = m.lookup a) (hi : Jf.length ≤ i)
+    (hι : ι'.chan = upd ι.chan f' (some (.alloc gi i n))) (hP : P → c = a) :
+    WInv Jf obs cre a
+      { Λ with owned := fun r => (Λ.owned r ∨ r = ⟨f, σ⟩) ∨ (r = ⟨f, σ.flip⟩ ∧ P),
+               inc := setAt (setAt Λ.inc ⟨f, σ⟩ 0) ⟨f, σ.flip⟩ 0 }
+      ((g.addChannelOrient σ f' a c : SharedState U E C), m') (setAt ρ f f') (zeroAt α f) ι' := by
+  have hold : ∀ r, Λ.owned r → r.chan ≠ f := fun r hr he => hf ⟨r.sign, by
+    have : r = ⟨f, r.sign⟩ := ref_eq he rfl
+    rw [← this]; exact hr⟩
+  have hρ : ∀ r, Λ.owned r → rn (setAt ρ f f') r = rn ρ r := fun r hr => by
+    simp [rn, setAt, hold r hr]
+  have hne' : ∀ r, Λ.owned r → ρ r.chan ≠ f' := fun r hr he => hf' (he ▸ h.mem_L hr)
+  have hnew : ∀ s, rn (setAt ρ f f') ⟨f, s⟩ = ⟨f', s⟩ := fun s => by simp [rn, setAt]
+  have hz : ∀ r, Λ.owned r → zeroAt α f r = α r := fun r hr => by
+    simp [zeroAt, hold r hr]
+  have hzn : ∀ s, zeroAt α f ⟨f, s⟩ = 0 := fun s => by simp [zeroAt]
+  have hsn : ∀ r s, Λ.owned r → r ≠ ⟨f, s⟩ := fun r s hr he => hold r hr (by rw [he])
+  have hxy : (⟨f, σ⟩ : Ref E) ≠ ⟨f, σ.flip⟩ := fun he =>
+    Sign.flip_ne_self σ (Ref.mk.inj he).2.symm
+  have hincx : setAt (setAt Λ.inc ⟨f, σ⟩ 0) ⟨f, σ.flip⟩ 0 ⟨f, σ⟩ = 0 := by
+    rw [setAt_ne _ _ hxy, setAt_self]
+  have hincy : setAt (setAt Λ.inc ⟨f, σ⟩ 0) ⟨f, σ.flip⟩ 0 ⟨f, σ.flip⟩ = 0 := setAt_self _ _ _
+  have hinc : ∀ r, Λ.owned r → setAt (setAt Λ.inc ⟨f, σ⟩ 0) ⟨f, σ.flip⟩ 0 r = Λ.inc r :=
+    fun r hr => by rw [setAt_ne _ _ (hsn r _ hr), setAt_ne _ _ (hsn r _ hr)]
+  have hnewL : ∀ s, ¬ (⟨f', s⟩ : Ref E).chan ∈ g.L := fun _ => hf'
+  have hnewArr : ∀ s, zeroAt α f ⟨f, s⟩ = Arr Jf obs cre ι'.chan (rn (setAt ρ f f') ⟨f, s⟩) :=
+    fun s => by
+      rw [hzn, hnew]
+      exact (Arr_late hi (by rw [hι]; exact upd_self _ _ _)).symm
+  have hnewPay : ∀ s, payloadOf ((g.addChannelOrient σ f' a c : SharedState U E C), m')
+      (rn (setAt ρ f f') ⟨f, s⟩).dual = some 0 := fun s => by
+    rw [hnew, payloadOf_addChannelOrient]
+    simp only [Ref.dual_chan, hf', ite_false, ite_true]
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
+  · show m'.lookup a = some Λ.priv; rw [hm]; exact h.priv
+  · rintro r ((hr | rfl) | ⟨rfl, hp⟩)
+    · rw [hρ r hr, ownerOf_addChannelOrient]
+      have hL := h.mem_L hr
+      simp only [rn] at hL ⊢; simp only [hL, ite_true]
+      exact (ownerOf_priv g m m' _).trans (h.own r hr)
+    · rw [hnew, ownerOf_addChannelOrient]; simp only [hf', ite_false, ite_true]
+      cases σ <;> rfl
+    · rw [hnew, ownerOf_addChannelOrient]; simp only [hf', ite_false, ite_true]
+      rw [hP hp]; cases σ <;> rfl
+  · rintro r ((hr | rfl) | ⟨rfl, _⟩)
+    · rw [hρ r hr, payloadOf_addChannelOrient]
+      have hL := h.mem_L hr
+      simp only [rn, Ref.dual_chan] at hL ⊢; simp only [hL, ite_true]
+      simp only [hinc r hr, hz r hr]
+      exact (payloadOf_priv g m m' _).trans (h.pay r hr)
+    · rw [hnewPay]; simp only [hincx, hzn, CommMonoid.add_zero]
+    · rw [hnewPay]; simp only [hincy, hzn, CommMonoid.add_zero]
+  · rintro r ((hr | rfl) | ⟨rfl, _⟩) hd
+    · rw [hz r hr]
+      rcases hd with (hd | hd) | ⟨hd, _⟩
+      · exact h.both r hr hd
+      · exact absurd (by rw [← Ref.dual_chan r, hd]) (hold r hr)
+      · exact absurd (by rw [← Ref.dual_chan r, hd]) (hold r hr)
+    · exact hzn _
+    · exact hzn _
+  · rintro r ((hr | rfl) | ⟨rfl, _⟩)
+    · rw [hz r hr, hρ r hr, h.arr r hr]
+      apply Arr_congr
+      show ι.chan (ρ r.chan) = ι'.chan (ρ r.chan)
+      rw [hι, upd_ne _ _ (hne' r hr)]
+    · exact hnewArr _
+    · exact hnewArr _
+  · have hcf : ∀ r, ((Λ.owned r ∨ r = ⟨f, σ⟩) ∨ (r = ⟨f, σ.flip⟩ ∧ P)) →
+        (Λ.owned r ∨ r.chan = f) := by
+      rintro r ((hr | rfl) | ⟨rfl, _⟩)
+      · exact Or.inl hr
+      · exact Or.inr rfl
+      · exact Or.inr rfl
+    intro r r' hr hr' he
+    rcases hcf r hr with hr | hrf <;> rcases hcf r' hr' with hr' | hrf'
+    · simp only [setAt, hold r hr, hold r' hr', ite_false] at he
+      exact h.inj r r' hr hr' he
+    · simp only [setAt, hold r hr, hrf', ite_false, ite_true] at he
+      exact absurd he (hne' r hr)
+    · simp only [setAt, hold r' hr', hrf, ite_false, ite_true] at he
+      exact absurd he.symm (hne' r' hr')
+    · rw [hrf, hrf']
+
+/-- An allocation whose other end is not in the view (spawn). -/
 theorem WInv.alloc {Λ : LView E C} {g : SharedState U E C} {m m' : FinMap U C} {ρ : E → E}
     {α : Ref E → C} {ι ι' : Ids U E} {f f' : E} {σ : Sign} {c : U} {gi i n : Nat}
     (h : WInv Jf obs cre a Λ (g, m) ρ α ι) (hf : ¬ Λ.names f) (hf' : f' ∉ g.L)
@@ -81,52 +191,17 @@ theorem WInv.alloc {Λ : LView E C} {g : SharedState U E C} {m m' : FinMap U C} 
   have hold : ∀ r, Λ.owned r → r.chan ≠ f := fun r hr he => hf ⟨r.sign, by
     have : r = ⟨f, r.sign⟩ := ref_eq he rfl
     rw [← this]; exact hr⟩
-  have hρ : ∀ r, Λ.owned r → rn (setAt ρ f f') r = rn ρ r := fun r hr => by
-    simp [rn, setAt, hold r hr]
-  have hne' : ∀ r, Λ.owned r → ρ r.chan ≠ f' := fun r hr he => hf' (he ▸ h.mem_L hr)
-  have hnew : rn (setAt ρ f f') ⟨f, σ⟩ = ⟨f', σ⟩ := by simp [rn, setAt]
-  have hz : ∀ r, Λ.owned r → zeroAt α f r = α r := fun r hr => by
-    simp [zeroAt, hold r hr]
-  have hzn : zeroAt α f ⟨f, σ⟩ = 0 := by simp [zeroAt]
-  have hsn : ∀ r, Λ.owned r → r ≠ ⟨f, σ⟩ := fun r hr he => hold r hr (by rw [he])
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
-  · show m'.lookup a = some Λ.priv; rw [hm]; exact h.priv
-  · rintro r (hr | rfl)
-    · rw [hρ r hr, ownerOf_addChannelOrient]
-      have hL := h.mem_L hr
-      simp only [rn] at hL ⊢; simp only [hL, ite_true]
-      exact (ownerOf_priv g m m' _).trans (h.own r hr)
-    · rw [hnew, ownerOf_addChannelOrient]; simp only [hf', ite_false, ite_true]
-      cases σ <;> rfl
-  · rintro r (hr | rfl)
-    · rw [hρ r hr, payloadOf_addChannelOrient]
-      have hL := h.mem_L hr
-      simp only [rn, Ref.dual_chan] at hL ⊢; simp only [hL, ite_true]
-      simp only [setAt_ne _ _ (hsn r hr), hz r hr]
-      exact (payloadOf_priv g m m' _).trans (h.pay r hr)
-    · rw [hnew, payloadOf_addChannelOrient]
-      simp only [Ref.dual_chan, hf', ite_false, ite_true, setAt_self, hzn, CommMonoid.add_zero]
-  · rintro r (hr | rfl) hd
-    · rw [hz r hr]
-      rcases hd with hd | hd
-      · exact h.both r hr hd
-      · exact absurd (by rw [← Ref.dual_chan r, hd]) (hold r hr)
-    · exact hzn
-  · rintro r (hr | rfl)
-    · rw [hz r hr, hρ r hr, h.arr r hr]
-      apply Arr_congr
-      show ι.chan (ρ r.chan) = ι'.chan (ρ r.chan)
-      rw [hι, upd_ne _ _ (hne' r hr)]
-    · rw [hzn, hnew]
-      exact (Arr_late hi (by rw [hι]; exact upd_self _ _ _)).symm
-  · rintro r r' (hr | rfl) (hr' | rfl) he
-    · simp only [setAt, hold r hr, hold r' hr', ite_false] at he
-      exact h.inj r r' hr hr' he
-    · simp only [setAt, hold r hr, ite_false, ite_true] at he
-      exact absurd he (hne' r hr)
-    · simp only [setAt, hold r' hr', ite_false, ite_true] at he
-      exact absurd he.symm (hne' r' hr')
-    · rfl
+  have hxy : (⟨f, σ⟩ : Ref E) ≠ ⟨f, σ.flip⟩ := fun he =>
+    Sign.flip_ne_self σ (Ref.mk.inj he).2.symm
+  refine (h.allocD (P := False) hf hf' hm hi hι (fun h' => h'.elim)).agree
+    ⟨rfl, fun r => ⟨fun h' => h'.elim id (fun h'' => h''.2.elim), Or.inl⟩, fun r hr => ?_⟩
+  have hry : r ≠ ⟨f, σ.flip⟩ := by
+    rcases hr with (hr | rfl) | ⟨_, h'⟩
+    · exact fun he => hold r hr (by rw [he])
+    · exact hxy
+    · exact h'.elim
+  show setAt (setAt Λ.inc ⟨f, σ⟩ 0) ⟨f, σ.flip⟩ 0 r = setAt Λ.inc ⟨f, σ⟩ 0 r
+  rw [setAt_ne _ _ hry]
 
 theorem rpath_term_none {Λ Λ' : LView E C} {lw : List (LStep E C)} :
     LExecPath ℓ Λ (.term :: lw) (some Λ') → False := by
@@ -243,22 +318,26 @@ theorem winv_step {gi i n : Nat} (hi : Jf.length ≤ i) {s : LStep E C} {t : TSt
   | dup q f σ =>
     obtain ⟨c, f', rfl, rfl, rfl⟩ := hs
     simp only [lapply, Option.some.injEq] at hap; subst hap
-    obtain ⟨_, _, hne⟩ := hll
-    obtain ⟨_, _, _, hf'⟩ := hlt
-    exact h.alloc (c := c) hne hf' rfl hi rfl
+    obtain ⟨_, hne⟩ := hll
+    obtain ⟨hqL, _, hoqd, hf'⟩ := hlt
+    exact h.allocD (c := c) hne hf' rfl hi rfl (h.peer_self hqL hoqd)
   | xfer p q =>
     obtain ⟨c, rfl, h1, h2⟩ := hs; subst ρ1 α1
     simp only [lapply, Option.some.injEq] at hap; subst hap
-    obtain ⟨hp, _, _⟩ := hll
-    obtain ⟨hpL, _, _, _⟩ := hlt
+    obtain ⟨hp, _⟩ := hll
+    obtain ⟨hpL, hqL, _, hoqd⟩ := hlt
     simp only [apply, hpL, ↓reduceDIte]
     refine ⟨h.priv, fun r ⟨hr, hrp⟩ => ?_, fun r ⟨hr, _⟩ => h.pay r hr,
       fun r ⟨hr, _⟩ ⟨hd, _⟩ => h.both r hr hd, fun r ⟨hr, _⟩ => h.arr r hr,
       fun r r' ⟨hr, _⟩ ⟨hr', _⟩ => h.inj r r' hr hr'⟩
     show ownerOf (g.reassign _ _, m) _ = _
     rw [ownerOf_reassign]
-    have : rn ρ r ≠ rn ρ p := fun he => hrp (h.rn_inj hr hp he)
-    simp only [this, ite_false]; exact h.own r hr
+    split
+    · next he =>
+      rcases hrp with h1 | h1
+      · exact absurd (h.rn_inj hr hp he) h1
+      · rw [h.peer_self hqL hoqd h1]
+    · exact h.own r hr
   | close e =>
     obtain ⟨rfl, h1, h2⟩ := hs; subst ρ1 α1
     simp only [lapply, Option.some.injEq] at hap; subst hap

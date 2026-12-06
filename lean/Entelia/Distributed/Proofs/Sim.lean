@@ -57,7 +57,7 @@ theorem simInv_step (hv : Valid4 M0) {s s' : DState W X U E C} {l : Label W X U 
         obtain ⟨Λ'', hupd, hN⟩ := hN
         cases hN
         exact ⟨Nat.le_trans hobs hlen,
-            d_V2 Λ Λ' Λ'' obs s.k k' c a lw t ρ hV hobs hrel ha hlx hreal hc hupd⟩
+            d_V2 Λ Λ' Λ'' obs s.k k' c a lw t ρ hV hobs hrel ha hlx.1 hreal hc hupd⟩
     · simp only [setAt_ne _ _ hcc] at hr
       obtain ⟨hobs', hrel'⟩ := hR c r hr
       refine ⟨Nat.le_trans hobs' hlen, d_V1 r.view r.obs s.k k' c a t hV hobs' hrel' ?_ hc⟩

@@ -20,9 +20,6 @@ set_option linter.unusedSectionVars false
 variable {U E C : Type} [DecidableEq U] [DecidableEq E] [CommMonoid C]
 variable {ℓ : C → C → Prop} {M0 : RawState4 U E C}
 
-theorem ownerOf_of_mem {g : SharedState U E C} {m : FinMap U C} {x : Ref E} (hx : x.chan ∈ g.L) :
-    ownerOf (g, m) x = some (g.o ⟨x, hx⟩) := by simp [ownerOf, hx]
-
 theorem mem_ownedRefs {M : RawState4 U E C} {p : Ref E} {a : U} (h : ownerOf M p = some a) :
     p ∈ M.1.ownedRefs a := by
   obtain ⟨hp, ho⟩ := ownerOf_eq_some.1 h
@@ -42,15 +39,17 @@ section
 variable {k : EState U E C} {a : U} {Λ : LView E C}
 
 theorem XInv.alloc {Λi : LView E C} {g : SharedState U E C} {m m' : FinMap U C} {ρ : E → E}
-    {N : E → Prop} {f f' : E} {σ : Sign} {c : U}
+    {N : E → Prop} {f f' : E} {σ : Sign} {c : U} {P : Prop}
     (h : XInv k a Λ Λi (g, m) ρ N) (hf : ¬ Λi.names f) (hf' : f' ∉ g.L) :
     XInv k a Λ
-      { Λi with owned := fun r => Λi.owned r ∨ r = ⟨f, σ⟩, inc := setAt Λi.inc ⟨f, σ⟩ 0 }
+      { Λi with owned := fun r => (Λi.owned r ∨ r = ⟨f, σ⟩) ∨ (r = ⟨f, σ.flip⟩ ∧ P),
+                inc := setAt (setAt Λi.inc ⟨f, σ⟩ 0) ⟨f, σ.flip⟩ 0 }
       ((g.addChannelOrient σ f' a c : SharedState U E C), m') (setAt ρ f f')
       (fun x => N x ∨ x = f) := by
   have hold : ∀ r, Λi.owned r → r.chan ≠ f := fun r hr he => hf ⟨r.sign, by
     have : r = ⟨f, r.sign⟩ := ref_eq he rfl
     rw [← this]; exact hr⟩
+  have hnew : ∀ s, rn (setAt ρ f f') ⟨f, s⟩ = ⟨f', s⟩ := fun s => by simp [rn, setAt]
   refine ⟨fun e he => ?_, fun p hp => ?_, ?_, fun p hp hL => ?_⟩
   · have hef : e ≠ f := fun h' => he (Or.inr h')
     simp only [setAt, hef, ite_false]; exact h.fix e (fun h' => he (Or.inl h'))
@@ -60,17 +59,24 @@ theorem XInv.alloc {Λi : LView E C} {g : SharedState U E C} {m m' : FinMap U C}
       rw [ownerOf_addChannelOrient]; simp only [hL, ite_true]
       exact (ownerOf_priv g m m' _).trans ho
     · exact Or.inr ho
-  · rintro r (hr | rfl) hk
+  · rintro r ((hr | rfl) | ⟨rfl, _⟩) hk
     · have : rn (setAt ρ f f') r = rn ρ r := by simp [rn, setAt, hold r hr]
       rw [this] at hk ⊢; exact h.loc r hr hk
-    · have : rn (setAt ρ f f') ⟨f, σ⟩ = ⟨f', σ⟩ := by simp [rn, setAt]
-      rw [this] at hk ⊢; exact h.gone _ hk hf'
+    · rw [hnew] at hk ⊢; exact h.gone _ hk hf'
+    · rw [hnew] at hk ⊢; exact h.gone _ hk hf'
   · exact h.gone p hp (fun h' => hL ((mem_addChannelOrient g σ f' a c _).2 (Or.inr h')))
 
-/-- A local name `q` not allocated so far is its own actual name. -/
-theorem XInv.rn_fix {Λi : LView E C} {M : RawState4 U E C} {ρ : E → E} {N : E → Prop}
-    (h : XInv k a Λ Λi M ρ N) {q : Ref E} (hq : ¬ N q.chan) : rn ρ q = q :=
-  ref_eq (h.fix _ hq) rfl
+/-- The same for an allocation whose other end is not in the view (spawn). -/
+theorem XInv.alloc1 {Λi : LView E C} {g : SharedState U E C} {m m' : FinMap U C} {ρ : E → E}
+    {N : E → Prop} {f f' : E} {σ : Sign} {c : U}
+    (h : XInv k a Λ Λi (g, m) ρ N) (hf : ¬ Λi.names f) (hf' : f' ∉ g.L) :
+    XInv k a Λ
+      { Λi with owned := fun r => Λi.owned r ∨ r = ⟨f, σ⟩, inc := setAt Λi.inc ⟨f, σ⟩ 0 }
+      ((g.addChannelOrient σ f' a c : SharedState U E C), m') (setAt ρ f f')
+      (fun x => N x ∨ x = f) := by
+  have h1 := XInv.alloc (m' := m') (σ := σ) (c := c) (P := False) h hf hf'
+  exact ⟨h1.fix, h1.keep, fun r hr hk => h1.loc r (Or.inl hr) hk,
+    fun p hp hL => h1.gone p hp hL⟩
 
 theorem side_exact :
     ∀ (lw : List (LStep E C)) (t : List (TStep U E C)) (Λi : LView E C) (M : RawState4 U E C)
@@ -107,17 +113,17 @@ theorem side_exact :
       simp only [lapply] at hrest
       obtain ⟨_, hne⟩ := hll
       obtain ⟨_, _, _, he'⟩ := hlt
-      exact side_exact lw w _ _ _ ρf _ _ r (h.alloc hne he') hrest hr hw
+      exact side_exact lw w _ _ _ ρf _ _ r (h.alloc1 hne he') hrest hr hw
     | dup q f σ =>
       obtain ⟨c, f', rfl, hr⟩ := hr
       simp only [lapply] at hrest
-      obtain ⟨_, _, hne⟩ := hll
+      obtain ⟨_, hne⟩ := hll
       obtain ⟨_, _, _, hf'⟩ := hlt
       exact side_exact lw w _ _ _ ρf _ _ r (h.alloc hne hf') hrest hr hw
     | xfer p q =>
       obtain ⟨c, rfl, hr⟩ := hr
       simp only [lapply] at hrest
-      obtain ⟨hp, _, _⟩ := hll
+      obtain ⟨hp, _⟩ := hll
       obtain ⟨hpL, _, _, _⟩ := hlt
       refine side_exact lw w _ _ ρ ρf α N r ?_ hrest hr hw
       simp only [apply, hpL, ↓reduceDIte]

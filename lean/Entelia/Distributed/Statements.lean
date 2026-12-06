@@ -38,31 +38,38 @@ def D_V2 : Prop :=
 
 /-- D-T (transport): for every `ℓ`, with infinitely many executor and channel names (fresh
     names for spawn and allocation), at a valid EM state with a related view, a locally
-    legal execution meeting the side conditions is realized by a commit of `a`, and if the
+    legal execution meeting the `term` condition is realized by a commit of `a`, and if the
     activation continues its updated view exists. -/
 def D_T [Infinite U] [Infinite E] : Prop :=
   ∀ (Λ : LView E C) obs (k : EState U E C) cre a (lw : List (LStep E C)) r,
     ValidE ℓ M0 k → obs ≤ k.J.length → Rel M0 Λ obs k cre → (ids M0 k.J).exec a = some cre →
-    LExec ℓ Λ lw r → SideOK k a Λ lw →
+    LExec ℓ Λ lw r → TermSide k a Λ lw →
     ∃ t ρ k', Realize ℓ M0 k a cre obs lw t ρ ∧ Commit ℓ M0 k a t k' ∧
       ∀ Λ', r = some Λ' → ∃ Λ'', UpdR ρ Λ' Λ''
 
-/-- D-T exactness: a realizable local execution meets the `term` clause of the side
-    conditions. With self-targets in the Foundation, the `dup` and `xfer` clauses of
-    `SideOK` are sufficient for D-T but no longer necessary. -/
+/-- D-T exactness: a realizable local execution meets the `term` condition, so D-T assumes
+    exactly what a realization needs. -/
 def D_T_exact : Prop :=
   ∀ (Λ : LView E C) obs (k : EState U E C) cre a (lw : List (LStep E C)) r t ρ,
     ValidE ℓ M0 k → Rel M0 Λ obs k cre → (ids M0 k.J).exec a = some cre →
     LExec ℓ Λ lw r → Realize ℓ M0 k a cre obs lw t ρ → TermSide k a Λ lw
 
+/-- D-I (closed observed views are exact): in a reachable state, a right with number `0`
+    whose observed view is closed holds every endpoint its executor has. -/
+def D_I : Prop :=
+  Valid4 M0 → ∀ s : DState W X U E C, ReachD ℓ M0 s →
+    ∀ cre w x (Λ : LView E C) obs a, s.right cre = some ⟨w, x, 0, Λ, obs⟩ → Closed Λ →
+      (ids M0 s.k.J).exec a = some cre → ∀ p, ownerOf s.k.M p = some a → Λ.owned p
+
 /-- D-T at the DEM (applicable commit): in a reachable state, with a valid initial state
-    and infinitely many names, a held right whose locally legal execution meets the side
-    conditions has an applicable DEM commit. -/
+    and infinitely many names, every local execution under a held right is committed: an
+    execution locally legal on the right's view, and ending the executor only from a
+    closed observed view, has an applicable DEM commit. -/
 def D_T_commit [Infinite U] [Infinite E] : Prop :=
   Valid4 M0 → ∀ s : DState W X U E C, ReachD ℓ M0 s →
     ∀ cre w x n (Λ : LView E C) obs a (lw : List (LStep E C)) r,
       s.right cre = some ⟨w, x, n, Λ, obs⟩ → (ids M0 s.k.J).exec a = some cre →
-      LExec ℓ Λ lw r → SideOK s.k a Λ lw → ∃ s', DStepL ℓ M0 s (.commit cre w x n lw) s'
+      LExecN ℓ n Λ lw r → ∃ s', DStepL ℓ M0 s (.commit cre w x n lw) s'
 
 /-- D-1 (soundness): every transition leaves `k`, commits to it or restores it. -/
 def D_1 : Prop :=

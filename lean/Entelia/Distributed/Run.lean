@@ -16,9 +16,14 @@
      named `1` locally. `1` is a channel of the actual state, hidden from `0`; the realization
      takes the fresh `2`, and the updated view knows the new channel as `2`. Its retried
      first proposal is rejected.
-  7. Right `0` is released. The child acquires, transfers its endpoint to `0` and
-     terminates; the terminating commit ends its right.
-  8. Workers `0` and `3` acquire; a restore ends both rights.
+  7. Right `0` is released. The child acquires; its view `{2⁻}` is not closed, so ending it
+     is not a local execution under the right. It transfers its endpoint to `0`.
+  8. Under the continued right no `term` is allowed. The child's right is released; a fresh
+     right observes the closed (empty) view, where D-I holds, and its terminating commit
+     ends the right.
+  9. Right `0`, owning both ends of channel `2`, duplicates `2⁺` (the new peer end is its
+     own) and transfers `0⁺` across `2⁺` to itself (`0⁺` stays): self-targets.
+  10. Worker `3` acquires; a restore ends both rights.
 -/
 
 import Entelia.Distributed.Proofs.Transport
@@ -103,7 +108,7 @@ theorem exec1a : Exec ℓ k0.M 1 t1a (applyPath k0.M t1a) :=
   ⟨by simp [t1a], ⟨⟨by decide, rfl⟩, rfl, trivial⟩, rfl⟩
 
 theorem step2 : DStepL ℓ M0 s1 (.commit cre1 1 1 0 lw1a) s2 :=
-  DStepL.commit (a := 1) (ρ := id) (t := t1a) (r := some Λ1a) rfl rfl lexec1a
+  DStepL.commit (a := 1) (ρ := id) (t := t1a) (r := some Λ1a) rfl rfl ⟨lexec1a, fun h => by simp [lw1a] at h⟩
     ⟨⟨rfl, rfl⟩, exec1a⟩ ⟨cre1, exec1a, rfl, rfl, rfl⟩ ⟨Λ1a, updR_id _, rfl⟩
 
 /-! ### 2. Right `0` is acquired at position `1` -/
@@ -137,7 +142,7 @@ theorem exec1b : Exec ℓ k1.M 1 t1b (applyPath k1.M t1b) :=
   ⟨by simp [t1b], ⟨⟨by decide, rfl⟩, rfl, trivial⟩, rfl⟩
 
 theorem step4 : DStepL ℓ M0 s3 (.commit cre1 1 1 1 lw1b) s4 :=
-  DStepL.commit (a := 1) (ρ := id) (t := t1b) (r := some Λ1b) rfl rfl lexec1b
+  DStepL.commit (a := 1) (ρ := id) (t := t1b) (r := some Λ1b) rfl rfl ⟨lexec1b, fun h => by simp [lw1b] at h⟩
     ⟨⟨rfl, rfl⟩, exec1b⟩ ⟨cre1, exec1b, by decide, rfl, rfl⟩ ⟨Λ1b, updR_id _, rfl⟩
 
 /-- The payload does not show the arrival: it is the `5` that right `0` saw, `5 + 0` as well
@@ -164,7 +169,7 @@ theorem exec0a : Exec ℓ k2.M 0 t0a (applyPath k2.M t0a) := by
   exact ⟨⟨5, rfl, rfl⟩, rfl, trivial⟩
 
 theorem step5 : DStepL ℓ M0 s4 (.commit cre0 0 0 0 lw0a) s5 :=
-  DStepL.commit (a := 0) (ρ := id) (t := t0a) (r := some Λ0') rfl (by decide) lexec0a
+  DStepL.commit (a := 0) (ρ := id) (t := t0a) (r := some Λ0') rfl (by decide) ⟨lexec0a, fun h => by simp [lw0a] at h⟩
     ⟨⟨by
         show TStep.read ⟨0, .neg⟩ 3 5 =
           TStep.read ⟨0, .neg⟩ (0 + Arr k2.J 1 cre0 (ids M0 k2.J).chan ⟨0, .pos⟩) 5
@@ -249,7 +254,7 @@ theorem updR_b : UpdR ρb Λ0b Λ0b'' := by
   · rfl
 
 theorem step7 : DStepL ℓ M0 s6 (.commit cre0 0 0 1 lw0b) s7 :=
-  DStepL.commit (a := 0) (ρ := ρb) (t := t0b) (r := some Λ0b) rfl (by decide) lexec0b
+  DStepL.commit (a := 0) (ρ := ρb) (t := t0b) (r := some Λ0b) rfl (by decide) ⟨lexec0b, fun h => by simp [lw0b] at h⟩
     ⟨⟨rfl, 2, 2, rfl, rfl⟩, exec0b⟩ ⟨cre0, exec0b, by decide, rfl, rfl⟩ ⟨Λ0b'', updR_b, rfl⟩
 
 /-- The renaming resolves a collision: the local name `1` is an actual channel hidden from
@@ -304,77 +309,180 @@ theorem own2 {r : Ref Nat} (h : ownerOf k4.M r = some 2) : r = ⟨2, .neg⟩ := 
   · exact absurd h (by decide)
   · rfl
 
-def lw2 : List (LStep Nat MaxNat) := [.xfer ⟨2, .neg⟩ ⟨2, .neg⟩, .term]
-def t2 : List (TStep Nat Nat MaxNat) := [.xfer ⟨2, .neg⟩ ⟨2, .neg⟩ 0, .rede 2]
-def k5 : EState Nat Nat MaxNat := ⟨applyPath k4.M t2, k4.J ++ [⟨0, cre2, t2, none⟩], 0⟩
-def s10 : S := { s9 with k := k5, right := setAt s9.right cre2 none }
+/-- Ending `2` from its observed view is not a local execution under the right: the view
+    `{2⁻}` is not closed (`0` owns `2⁺` and could give `2` a new endpoint concurrently). -/
+theorem term_refused (r : Option (LView Nat MaxNat)) :
+    ¬ LExecN ℓ 0 Λ2 [.xfer ⟨2, .neg⟩ ⟨2, .neg⟩, .term] r := by
+  rintro ⟨_, h⟩
+  have h2 := (h (by simp)).2 ⟨2, .neg⟩ (by decide : ownerOf k4.M ⟨2, .neg⟩ = some 2)
+  exact absurd h2 (by decide : ¬ ownerOf k4.M ⟨2, .pos⟩ = some 2)
 
-theorem lexec2 : LExec ℓ Λ2 lw2 none := by
-  refine ⟨by simp [lw2], ⟨(by decide : ownerOf k4.M ⟨2, .neg⟩ = some 2),
-    (by decide : ownerOf k4.M ⟨2, .neg⟩ = some 2), (by decide : ownerOf k4.M ⟨2, .pos⟩ ≠ some 2)⟩,
-    fun r ⟨hr, hne⟩ => hne (own2 hr), rfl, rfl⟩
+def lw2 : List (LStep Nat MaxNat) := [.xfer ⟨2, .neg⟩ ⟨2, .neg⟩]
+def Λ2x : LView Nat MaxNat :=
+  { Λ2 with owned := fun r => Λ2.owned r ∧ (r ≠ ⟨2, .neg⟩ ∨ Λ2.owned (⟨2, .neg⟩ : Ref Nat).dual) }
+def t2 : List (TStep Nat Nat MaxNat) := [.xfer ⟨2, .neg⟩ ⟨2, .neg⟩ 0]
+def k5 : EState Nat Nat MaxNat := ⟨applyPath k4.M t2, k4.J ++ [⟨0, cre2, t2, none⟩], 0⟩
+def s10 : S := { s9 with k := k5, right := setAt s9.right cre2 (some ⟨2, 2, 1, Λ2x, 4⟩) }
+
+theorem lexec2 : LExecN ℓ 0 Λ2 lw2 (some Λ2x) :=
+  ⟨⟨by simp [lw2], ⟨(by decide : ownerOf k4.M ⟨2, .neg⟩ = some 2),
+    (by decide : ownerOf k4.M ⟨2, .neg⟩ = some 2)⟩, rfl⟩, fun h => by simp [lw2] at h⟩
 
 /-- After the transfer, `2` owns nothing. -/
-theorem owns_none2 : (apply k4.M (.xfer ⟨2, .neg⟩ ⟨2, .neg⟩ 0)).1.ownedRefs 2 = ∅ := by
-  apply FinSet.ext
-  intro p
-  simp only [SharedState.mem_ownedRefs_iff, FinSet.not_mem_empty, iff_false]
-  rintro ⟨hp, ho⟩
-  have ho' : ownerOf (apply k4.M (.xfer ⟨2, .neg⟩ ⟨2, .neg⟩ 0)) p = some 2 := by
-    rw [ownerOf_eq_some]; exact ⟨hp, ho⟩
+theorem none2 (p : Ref Nat) : ownerOf k5.M p ≠ some 2 := by
+  intro ho'
   have hL : (2 : Nat) ∈ k4.M.1.L := by decide
-  have hk : apply k4.M (.xfer ⟨2, .neg⟩ ⟨2, .neg⟩ 0) =
-      (k4.M.1.reassign ⟨⟨2, .neg⟩, hL⟩ 0, k4.M.2) := by
+  have hk : k5.M = (k4.M.1.reassign ⟨⟨2, .neg⟩, hL⟩ 0, k4.M.2) := by
+    show apply k4.M (.xfer ⟨2, .neg⟩ ⟨2, .neg⟩ 0) = _
     simp only [apply, hL, ↓reduceDIte]
   rw [hk, ownerOf_reassign] at ho'
   split at ho'
   · cases ho'
   · next hne => exact hne (own2 ho')
 
-theorem exec2 : Exec ℓ k4.M 2 t2 (applyPath k4.M t2) := by
-  refine ⟨by simp [t2], ⟨⟨by decide, by decide, by decide, by decide⟩, by decide, ?_⟩, rfl⟩
-  exact ⟨⟨by decide, owns_none2⟩, rfl, trivial⟩
+theorem owns_none2 : k5.M.1.ownedRefs 2 = ∅ := by
+  apply FinSet.ext
+  intro p
+  simp only [SharedState.mem_ownedRefs_iff, FinSet.not_mem_empty, iff_false]
+  rintro ⟨hp, ho⟩
+  exact none2 p (by rw [ownerOf_eq_some]; exact ⟨hp, ho⟩)
+
+theorem exec2 : Exec ℓ k4.M 2 t2 (applyPath k4.M t2) :=
+  ⟨by simp [t2], ⟨⟨by decide, by decide, by decide, by decide⟩, by decide, trivial⟩, rfl⟩
+
+/-- The child transfers its endpoint to `0`; its right continues with number `1`. -/
+theorem step10 : DStepL ℓ M0 s9 (.commit cre2 2 2 0 lw2) s10 :=
+  DStepL.commit (a := 2) (ρ := id) (t := t2) (r := some Λ2x) rfl (by decide) lexec2
+    ⟨⟨0, rfl, rfl⟩, exec2⟩ ⟨cre2, exec2, by decide, rfl, rfl⟩ ⟨Λ2x, updR_id _, rfl⟩
+
+/-- Under the continued right (number `1`) no execution ends the executor. -/
+theorem term_refused1 (lw : List (LStep Nat MaxNat)) (r : Option (LView Nat MaxNat))
+    (h : LStep.term ∈ lw) : ¬ LExecN ℓ 1 Λ2x lw r :=
+  fun ⟨_, h'⟩ => absurd (h' h).1 (by decide)
+
+/-! ### 8. The child is acquired again, with a closed view, and ends -/
+
+def s11 : S := { s10 with right := setAt s10.right cre2 none }
+
+theorem step11 : DStepL ℓ M0 s10 (.release cre2 2 2) s11 := DStepL.release rfl
+
+def Λ2e : LView Nat MaxNat := observe k5 2
+def s12 : S :=
+  { s11 with right := setAt s11.right cre2 (some ⟨2, 5, 0, Λ2e, 5⟩),
+             issued := fun y => s11.issued y ∨ y = 5 }
+
+theorem step12 : DStepL ℓ M0 s11 (.acquire cre2 2 5) s12 :=
+  DStepL.acquire (a := 2) rfl (by decide) (by rintro (((h | h) | h) | h) <;> cases h)
+
+/-- The observed view is closed: it is empty. -/
+theorem closed2e : Closed Λ2e := fun p hp => absurd hp (none2 p)
+
+def lw2e : List (LStep Nat MaxNat) := [.term]
+def t2e : List (TStep Nat Nat MaxNat) := [.rede 2]
+def k6 : EState Nat Nat MaxNat := ⟨applyPath k5.M t2e, k5.J ++ [⟨0, cre2, t2e, none⟩], 0⟩
+def s13 : S := { s12 with k := k6, right := setAt s12.right cre2 none }
+
+theorem lexec2e : LExecN ℓ 0 Λ2e lw2e none :=
+  ⟨⟨by simp [lw2e], fun r hr => none2 r hr, rfl, rfl⟩, fun _ => ⟨rfl, closed2e⟩⟩
+
+theorem exec2e : Exec ℓ k5.M 2 t2e (applyPath k5.M t2e) :=
+  ⟨by simp [t2e], ⟨⟨by decide, owns_none2⟩, rfl, trivial⟩, rfl⟩
 
 /-- A terminating commit ends the right. -/
-theorem step10 : DStepL ℓ M0 s9 (.commit cre2 2 2 0 lw2) s10 :=
-  DStepL.commit (a := 2) (ρ := id) (t := t2) (r := none) rfl (by decide) lexec2
-    ⟨⟨0, rfl, rfl, rfl⟩, exec2⟩ ⟨cre2, exec2, by decide, rfl, rfl⟩ rfl
+theorem step13 : DStepL ℓ M0 s12 (.commit cre2 2 5 0 lw2e) s13 :=
+  DStepL.commit (a := 2) (ρ := id) (t := t2e) (r := none) rfl (by decide) lexec2e
+    ⟨⟨rfl, rfl⟩, exec2e⟩ ⟨cre2, exec2e, by decide, rfl, rfl⟩ rfl
 
-theorem term_ends : s10.right cre2 = none := rfl
+theorem term_ends : s13.right cre2 = none := rfl
 
-/-! ### 8. Two rights are acquired; a restore ends both -/
+/-! ### 9. Right `0` duplicates and transfers across its own connection -/
 
-def s11 : S :=
-  { s10 with right := setAt s10.right cre0 (some ⟨0, 3, 0, observe k5 0, 5⟩),
-             issued := fun y => s10.issued y ∨ y = 3 }
+/-- `0` owns both ends of channel `2`. It duplicates `2⁺` into the new channel `3`, whose
+    peer end is `0`'s own since `2⁻` is in the view; then it transfers `0⁺` across `2⁺`, to
+    the owner of `2⁻`, itself: `0⁺` stays. -/
+def Λ0c : LView Nat MaxNat := observe k6 0
+def s14 : S :=
+  { s13 with right := setAt s13.right cre0 (some ⟨0, 3, 0, Λ0c, 6⟩),
+             issued := fun y => s13.issued y ∨ y = 3 }
 
-theorem step11 : DStepL ℓ M0 s10 (.acquire cre0 0 3) s11 :=
-  DStepL.acquire (a := 0) rfl (by decide) (by rintro (((h | h) | h) | h) <;> cases h)
+theorem step14 : DStepL ℓ M0 s13 (.acquire cre0 0 3) s14 :=
+  DStepL.acquire (a := 0) rfl (by decide) (by rintro ((((h | h) | h) | h) | h) <;> cases h)
 
-def s12 : S :=
-  { s11 with right := setAt s11.right cre3 (some ⟨3, 4, 0, observe k5 3, 5⟩),
-             issued := fun y => s11.issued y ∨ y = 4 }
+def lw0c : List (LStep Nat MaxNat) := [.dup ⟨2, .pos⟩ 3 .pos, .xfer ⟨0, .pos⟩ ⟨2, .pos⟩]
+def Λ0d : LView Nat MaxNat :=
+  { Λ0c with
+    owned := fun r => (Λ0c.owned r ∨ r = ⟨3, .pos⟩) ∨
+      (r = ⟨3, Sign.pos.flip⟩ ∧ Λ0c.owned (⟨2, .pos⟩ : Ref Nat).dual),
+    inc := setAt (setAt Λ0c.inc ⟨3, .pos⟩ 0) ⟨3, Sign.pos.flip⟩ 0 }
+def Λ0x : LView Nat MaxNat :=
+  { Λ0d with owned := fun r =>
+      Λ0d.owned r ∧ (r ≠ ⟨0, .pos⟩ ∨ Λ0d.owned (⟨2, .pos⟩ : Ref Nat).dual) }
+def t0c : List (TStep Nat Nat MaxNat) := [.dup 0 0 ⟨2, .pos⟩ 3 .pos, .xfer ⟨0, .pos⟩ ⟨2, .pos⟩ 0]
+def ρc : Nat → Nat := setAt id 3 3
+def k7 : EState Nat Nat MaxNat := ⟨applyPath k6.M t0c, k6.J ++ [⟨0, cre0, t0c, none⟩], 0⟩
+def s15 : S := { s14 with k := k7, right := setAt s14.right cre0 (some ⟨0, 3, 1, Λ0x, 6⟩) }
 
-theorem step12 : DStepL ℓ M0 s11 (.acquire cre3 3 4) s12 :=
-  DStepL.acquire (a := 3) rfl (by decide) (by rintro ((((h | h) | h) | h) | h) <;> cases h)
+theorem ρc_id : ρc = id := funext fun x => by
+  by_cases h : x = 3
+  · subst h; rfl
+  · simp [ρc, setAt, h]
 
-def k6 : EState Nat Nat MaxNat := ⟨replay M0 (k5.J.take 1), k5.J.take 1, 1⟩
-def s13 : S := { k := k6, right := fun _ => none, issued := s12.issued }
+theorem lexec0c : LExecN ℓ 0 Λ0c lw0c (some Λ0x) := by
+  refine ⟨⟨by simp [lw0c], ⟨(by decide : ownerOf k6.M ⟨2, .pos⟩ = some 0), ?_⟩, ?_, rfl⟩,
+    fun h => by simp [lw0c] at h⟩
+  · rintro ⟨s, h⟩
+    cases s
+    · exact absurd h (by decide : ¬ ownerOf k6.M ⟨3, .pos⟩ = some 0)
+    · exact absurd h (by decide : ¬ ownerOf k6.M ⟨3, .neg⟩ = some 0)
+  · exact ⟨Or.inl (Or.inl (by decide : ownerOf k6.M ⟨0, .pos⟩ = some 0)),
+      Or.inl (Or.inl (by decide : ownerOf k6.M ⟨2, .pos⟩ = some 0))⟩
 
-theorem step13 : DStepL ℓ M0 s12 (.restore 1) s13 := DStepL.restore ⟨by decide, rfl⟩
+theorem exec0c : Exec ℓ k6.M 0 t0c (applyPath k6.M t0c) := by
+  refine ⟨by simp [t0c], ⟨⟨by decide, by decide, by decide, by decide⟩, rfl, ?_⟩, rfl⟩
+  exact ⟨⟨by decide, by decide, by decide, by decide⟩, by decide, trivial⟩
+
+theorem step15 : DStepL ℓ M0 s14 (.commit cre0 0 3 0 lw0c) s15 :=
+  DStepL.commit (a := 0) (ρ := ρc) (t := t0c) (r := some Λ0x) rfl (by decide) lexec0c
+    ⟨⟨0, 3, rfl, 0, rfl, rfl⟩, exec0c⟩ ⟨cre0, exec0c, by decide, rfl, rfl⟩
+    ⟨Λ0x, by rw [ρc_id]; exact updR_id _, rfl⟩
+
+/-- Self-targets: the new peer end `3⁻` and the transferred `0⁺` are `0`'s, in the view and
+    in the actual state. -/
+theorem self_targets :
+    Λ0x.owned ⟨3, .neg⟩ ∧ Λ0x.owned ⟨0, .pos⟩ ∧
+      ownerOf k7.M ⟨3, .neg⟩ = some 0 ∧ ownerOf k7.M ⟨0, .pos⟩ = some 0 := by
+  have h2 : Λ0c.owned ⟨2, .neg⟩ := (by decide : ownerOf k6.M ⟨2, .neg⟩ = some 0)
+  have h0 : Λ0c.owned ⟨0, .pos⟩ := (by decide : ownerOf k6.M ⟨0, .pos⟩ = some 0)
+  have hd : Λ0d.owned ⟨2, .neg⟩ := Or.inl (Or.inl h2)
+  exact ⟨⟨Or.inr ⟨rfl, h2⟩, Or.inr hd⟩, ⟨Or.inl (Or.inl h0), Or.inr hd⟩, by decide, by decide⟩
+
+/-! ### 10. Another right is acquired; a restore ends both -/
+
+def s16 : S :=
+  { s15 with right := setAt s15.right cre3 (some ⟨3, 4, 0, observe k7 3, 7⟩),
+             issued := fun y => s15.issued y ∨ y = 4 }
+
+theorem step16 : DStepL ℓ M0 s15 (.acquire cre3 3 4) s16 :=
+  DStepL.acquire (a := 3) rfl (by decide) (by rintro (((((h | h) | h) | h) | h) | h) <;> cases h)
+
+def k8 : EState Nat Nat MaxNat := ⟨replay M0 (k7.J.take 1), k7.J.take 1, 1⟩
+def s17 : S := { k := k8, right := fun _ => none, issued := s16.issued }
+
+theorem step17 : DStepL ℓ M0 s16 (.restore 1) s17 := DStepL.restore ⟨by decide, rfl⟩
 
 /-- The run. -/
-theorem run : ReachD ℓ M0 s13 :=
+theorem run : ReachD ℓ M0 s17 :=
   .step ⟨_, step1⟩ <| .step ⟨_, step2⟩ <| .step ⟨_, step3⟩ <| .step ⟨_, step4⟩ <|
   .step ⟨_, step5⟩ <| .step ⟨_, step6⟩ <| .step ⟨_, step7⟩ <| .step ⟨_, step8⟩ <|
   .step ⟨_, step9⟩ <| .step ⟨_, step10⟩ <| .step ⟨_, step11⟩ <| .step ⟨_, step12⟩ <|
-  .single ⟨_, step13⟩
+  .step ⟨_, step13⟩ <| .step ⟨_, step14⟩ <| .step ⟨_, step15⟩ <| .step ⟨_, step16⟩ <|
+  .single ⟨_, step17⟩
 
 /-- The restore ends rights that were held: two rights are held just before it, and none
     after it. -/
 theorem restore_ends :
-    s12.right cre0 = some ⟨0, 3, 0, observe k5 0, 5⟩ ∧
-      s12.right cre3 = some ⟨3, 4, 0, observe k5 3, 5⟩ ∧ ∀ cre, s13.right cre = none :=
+    s16.right cre0 = some ⟨0, 3, 1, Λ0x, 6⟩ ∧
+      s16.right cre3 = some ⟨3, 4, 0, observe k7 3, 7⟩ ∧ ∀ cre, s17.right cre = none :=
   ⟨rfl, rfl, fun _ => rfl⟩
 
 /-- Right `0`'s renamed view is related to the reachable state after its second commit, with
@@ -384,5 +492,15 @@ theorem held_related : Rel M0 Λ0b'' 1 k4 cre0 := by
     .step ⟨_, step1⟩ <| .step ⟨_, step2⟩ <| .step ⟨_, step3⟩ <| .step ⟨_, step4⟩ <|
     .step ⟨_, step5⟩ <| .step ⟨_, step6⟩ <| .single ⟨_, step7⟩
   exact (d_4 (ℓ := ℓ) (M0 := M0) valid_M0 s7 h7 cre0 ⟨0, 0, 2, Λ0b'', 1⟩ rfl).2
+
+/-- D-I on the run: the closed view of the child's second right holds all of its
+    endpoints. -/
+theorem closed_exact (p : Ref Nat) (hp : ownerOf k5.M p = some 2) : Λ2e.owned p := by
+  have h12 : ReachD ℓ M0 s12 :=
+    .step ⟨_, step1⟩ <| .step ⟨_, step2⟩ <| .step ⟨_, step3⟩ <| .step ⟨_, step4⟩ <|
+    .step ⟨_, step5⟩ <| .step ⟨_, step6⟩ <| .step ⟨_, step7⟩ <| .step ⟨_, step8⟩ <|
+    .step ⟨_, step9⟩ <| .step ⟨_, step10⟩ <| .step ⟨_, step11⟩ <| .single ⟨_, step12⟩
+  exact d_I (ℓ := ℓ) (M0 := M0) valid_M0 s12 h12 cre2 2 5 Λ2e 5 2 rfl closed2e
+    (by decide) p hp
 
 end Entelia.Distributed.Run

@@ -85,31 +85,12 @@ def UpdR (ρ : E → E) (Λ' Λ'' : LView E C) : Prop :=
   (∀ r, Λ''.owned r ↔ ∃ r0, Λ'.owned r0 ∧ rn ρ r0 = r) ∧
   (∀ r0, Λ'.owned r0 → Λ''.inc (rn ρ r0) = Λ'.inc r0)
 
-/-- D5: the side conditions along the local execution. `N` holds the local names allocated
-    so far in `ŵ`: a step on such a channel concerns a new allocation, whose peer is never
-    `a`. The obstacles are hidden endpoints: the peer `q̄` of an observed connection that
-    is actually `a`'s but not in the view, and any hidden endpoint at `term`. -/
-def SidePath (k : EState U E C) (a : U) (Λ : LView E C) : (E → Prop) → List (LStep E C) → Prop
-  | _, [] => True
-  | N, .spawn _ e _ :: lw => SidePath k a Λ (fun x => N x ∨ x = e) lw
-  | N, .dup q f _ :: lw =>
-      (N q.chan ∨ Λ.owned q.dual ∨ ownerOf k.M q.dual ≠ some a) ∧
-      SidePath k a Λ (fun x => N x ∨ x = f) lw
-  | N, .xfer _ q :: lw =>
-      (N q.chan ∨ Λ.owned q.dual ∨ ownerOf k.M q.dual ≠ some a) ∧ SidePath k a Λ N lw
-  | N, .term :: lw => (∀ p, ownerOf k.M p = some a → Λ.owned p) ∧ SidePath k a Λ N lw
-  | N, _ :: lw => SidePath k a Λ N lw
-
-/-- D5: the `term` clause of the side conditions alone: at a `term`, every endpoint of `a`
-    at `k` is in the view. Since the Foundation allows self-targets (Rules 5.5, 5.6), it is
-    the only clause that a realization forces (D-T exactness). -/
+/-- D5: the side condition of a realization: at a `term`, every endpoint of `a` at `k` is
+    in the view. It is the only condition a realization forces (D-T exactness), and under a
+    right it follows from `LExec_n` (D-I). -/
 def TermSide (k : EState U E C) (a : U) (Λ : LView E C) : List (LStep E C) → Prop
   | [] => True
   | .term :: lw => (∀ p, ownerOf k.M p = some a → Λ.owned p) ∧ TermSide k a Λ lw
   | _ :: lw => TermSide k a Λ lw
-
-/-- D5: `SideOK(k, a, Λ, ŵ)`. -/
-def SideOK (k : EState U E C) (a : U) (Λ : LView E C) (lw : List (LStep E C)) : Prop :=
-  SidePath k a Λ (fun _ => False) lw
 
 end Entelia.Distributed

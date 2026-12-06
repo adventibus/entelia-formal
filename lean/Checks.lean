@@ -313,6 +313,7 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Distributed.d_4
 #print axioms Entelia.Distributed.d_T_exact
 #print axioms Entelia.Distributed.d_T
+#print axioms Entelia.Distributed.d_I
 #print axioms Entelia.Distributed.d_T_commit
 #print axioms Entelia.Distributed.Run.run
 #print axioms Entelia.Distributed.Run.not_cancellative
@@ -325,3 +326,7 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Distributed.Run.term_ends
 #print axioms Entelia.Distributed.Run.restore_ends
 #print axioms Entelia.Distributed.Run.held_related
+#print axioms Entelia.Distributed.Run.term_refused
+#print axioms Entelia.Distributed.Run.term_refused1
+#print axioms Entelia.Distributed.Run.self_targets
+#print axioms Entelia.Distributed.Run.closed_exact

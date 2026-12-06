@@ -64,7 +64,7 @@ inductive DStepL (ℓ : C → C → Prop) (M0 : RawState4 U E C) :
       {r' : Option (Right W X E C)} :
       s.right cre = some ⟨w, x, n, Λ, obs⟩ →
       (ids M0 s.k.J).exec a = some cre →
-      LExec ℓ Λ lw r →
+      LExecN ℓ n Λ lw r →
       Realize ℓ M0 s.k a cre obs lw t ρ →
       Commit ℓ M0 s.k a t k' →
       NextRight w x n obs ρ r r' →
