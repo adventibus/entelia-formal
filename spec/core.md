@@ -32,6 +32,7 @@ Core can use these facts; it cannot change them (the Foundation is fixed).
 | An endpoint is moved only by its owner (transfer, Rule 5.6), never copied, never taken | Theorems 5.9, 5.11 | The holders of an endpoint over time form a chain, each chosen by the previous holder. |
 | A channel is closed only by an executor owning both ends (Rule 4.14) | Rule 4.14 | While an executor holds one end, the channel and its name stay; nobody else can cut it. |
 | An executor is ended only by itself, and only when it owns no endpoint (Rule 4.15) | Rule 4.15 | No executor can end another. Termination is the executor's own program's decision (C7). |
+| A local execution containing $\mathsf{term}$ is committable only as the first commit of an activation ($n=0$) from a closed view, $\operatorname{Closed}(\Lambda)$: every observed endpoint's dual is observed too | DEM D3, D-I | An executor ends in a fresh activation, after its endpoints were handed back or closed in earlier commits; D-I guarantees that no endpoint is hidden from that view (C7). |
 | Private data change only by the executor's own steps | Theorem 5.10 | An executor's tables (a registry, a policy) change only by its own commits. |
 | A read takes any decomposition $h(p)=u+v$ | Rule 4.10 | What is read is constrained by what was written only through the payload monoid (C2.1). |
 | The Worker observes $(d,O,h\vert_O)$; EM identities and generations are not observable | DEM D2, D-O | Programs name channels, never executors. |
@@ -52,7 +53,7 @@ $$C_{\mathrm{Core}}=\mathbb N^{(\mathcal M)},\qquad d+d'=d\uplus d',\qquad 0=\va
 
 for a set $\mathcal M$ of messages, which contains the states $\langle\tau,s\rangle$ of every type and every message programs exchange. Private data are multisets too: a state is the singleton $\{\langle\tau,s\rangle\}$, and an execution may hold other messages in its data during a local execution.
 
-- **Why necessary.** Programs act on messages they read: a request, a reply, a registration. A read takes any decomposition (Rule 4.10). In $(\mathbb N,\max,0)$, one write of $5$ lets the reader read $3$, which nobody wrote (SEM S9). In a free commutative monoid every decomposition of a sum of written messages is a sub-multiset, so each message read was written, once, to that endpoint (C8, G5).
+- **Why necessary.** Programs act on messages they read: a request, a reply, a registration. A read takes any decomposition (Rule 4.10). In $(\mathbb N,\max,0)$, one write of $5$ lets the reader read $3$, which nobody wrote (SEM S9). In a free commutative monoid every decomposition of a sum of written messages is a sub-multiset, so each message occurrence read was written to that endpoint and not read before, in the history the current journal replays (C8, G5).
 - **Why Core.** The SEM leaves $C$ open on purpose (S2.1); fixing it is instantiation.
 - **Why not derived.** No lower model fixes $C$.
 - **What it excludes.** Payload monoids that are not free, such as $\max$ or numeric sums. Developer programs lose nothing: any data can be encoded as messages.
@@ -132,6 +133,10 @@ Worker placement is physical and changes; executors and channels persist. The Ex
 - **Executability.** An executor that waits for external input does not declare $()$ (E12.3), so it stays executable on its unchanged context. Alternatively, a boundary executor receives the input and passes it on as a channel message, which changes the waiting executor's context and makes it executable again.
 - **Hypotheses.** That an input came from the party it claims, or that an effect happened once, is a hypothesis on the boundary executor's Worker (S6), never a consequence of the model.
 
+**Exposure.** Which executors the External API exposes, at the start and later, is a configuration of the interface, not a model notion. Root is the executor exposed at the start (C5).
+
+**Logical duplicates.** D-3 prevents a commit $(x,n)$ from being applied twice. It does not prevent the same external request from being processed again under a new right after a Worker failure, creating a second executor. A program that must process a request once has to say so in its own request contract (for example, by recording handled requests in its data in the same commit).
+
 A user can also be represented inside the model by an ordinary executor holding channels, served by the External API like any other. Core does not require it.
 
 ## C5. Initial configuration (approved)
@@ -139,11 +144,11 @@ A user can also be represented inside the model by an ordinary executor holding 
 A **Core initial configuration** is a state $M_0$ with:
 
 1. every executor typed with an initial state of its type (SEM `InitTyped`, for the conforming set of each guarantee);
-2. every payload empty ($h=0$), so every message ever read was written in the run (G5);
-3. channel names in $E_0$ (C3.1);
-4. a set of **entry executors**: those the External API exposes at the start.
+2. channel names in $E_0$ (C3.1).
 
-The minimal configuration is one executor, Root, exposed as the entry point:
+Initial payloads are not restricted; G5 assumes $h=0$ in $M_0$ as its own hypothesis. Which executors the External API exposes at the start is a configuration of that interface (C4), not part of the state.
+
+The minimal configuration is one executor, Root, exposed by the External API:
 
 $$M_0=\{r[\{\langle\tau_r,s_r\rangle\}]\},\qquad s_r\in\operatorname{Init}_{\tau_r},\ \tau_r\in\mathcal T.$$
 
@@ -152,7 +157,7 @@ Root is special only in being there at the start and exposed. Its type and progr
 - **Why necessary.** With no channels and no exposed executor, nothing can start: the outside world owns no endpoint (C4).
 - **Why Core.** The initial state of the actual system is Core's decision.
 - **Why not derived.** The SEM takes $M_0$ as given.
-- **What it excludes.** Initial messages in transit, and executors whose initial data are untyped.
+- **What it excludes.** Initial channel names outside $E_0$. Untyped initial executors are excluded only for the conforming set of a guarantee.
 
 ## C6. Composition (derived)
 
@@ -162,11 +167,11 @@ Every management action is a composition of M5 steps by one executor, committed 
 |---|---|---|
 | **Create** | $\mathsf{spawn}(v,e,\sigma)$: the child starts with data $v$ and holds one end of the new channel $e$; the creator keeps the other end | $v$ a typed initial state (SEM clause 4) |
 | **Connect** $a$ to $b$ | an executor $c$ holding channels to both: $\mathsf{dup}$ across its end to $b$ (Rule 5.5), giving $b$ one end of a new channel $f$ and $c$ the other, then $\mathsf{xfer}$ of that end to $a$ over $c$'s channel to $a$ | $c$ holds both channels |
-| **Register** | $c$ records in its data a name for a channel it holds | the actual name: one in the view, or one allocated in the same commit under $\operatorname{CanonicalNames}$ (C3.2) |
-| **Discover** | a request read on a channel to $c$; $c$ answers by Connect | the request was written to that channel (G5) |
-| **Give access to $c$** | a creator holding a channel to $c$ connects its new child to $c$ in the commit that creates it | — |
+| **Register** | $c$ records in its data a name for an endpoint $q=\langle e,\sigma\rangle$ it holds (an endpoint, not a channel: $c$ may hold both ends of $e$) | the actual channel name $e$: one in the view, or one allocated in the same commit under $\operatorname{CanonicalNames}$ (C3.2) |
+| **Discover** | a request read on a channel to $c$; $c$ answers by Connect, across the registered endpoint $q$, to the executor that currently owns $\bar q$ (Rule 5.5) | the request was written to that channel (G5) |
+| **Give access to $c$** | a creator holding an endpoint $q$ whose dual $c$ owns: $\mathsf{dup}$ across $q$ gives $c$ one end of a new channel and the creator the other, which it transfers to the new child over the spawn channel, in the commit that creates it. The child's channel then runs directly to $c$, not through the creator | — |
 | **Unregister** | $c$ removes the entry from its data | — |
-| **End** | the executor gives back or closes its endpoints and commits $\mathsf{term}$ (Rule 4.15) | the executor's own decision |
+| **End** | in earlier commits, the executor hands each endpoint to the owner of its dual (transfer over the channel itself, $p=q$ in Rule 5.6) or closes channels it owns at both ends; then, in a new activation with an empty, hence closed, view, it commits $\mathsf{term}$ ($n=0$, DEM D3) | the executor's own decision |
 
 Create, connect, register and hand over in one commit are one atomic step: the DEM commit is atomic, and C3.2 lets the record name the channel being allocated.
 
@@ -174,7 +179,9 @@ Create, connect, register and hand over in one commit are one atomic step: the D
 
 - **Independent lifecycles.** Creation is not a lifecycle dependency. A creator may end while its children run on, and a child may end while its creator runs on. Only the executor itself can end itself (Rule 4.15); a request to stop is a message, which a program may honour.
 - **Unregistering is not ending.** Removing a registry entry stops new discoveries. It closes no connection already made, and ends nothing.
-- **Ending needs no endpoint.** An executor ends only when it owns no endpoint, so it first transfers or closes its ends. A channel it shared survives at the other end until that end's holder closes it (Rule 4.14).
+- **Ending needs no endpoint, and a fresh activation.** An executor ends only when it owns no endpoint (Rule 4.15). So it first transfers each of its ends or closes channels it owns at both ends; a channel is never half-closed (Rule 4.14), so every channel it shared survives with both ends owned by other executors. Then it commits $\mathsf{term}$ as the first commit of a new activation, from a closed view ($n=0$, DEM D3). Usually the Worker releases its right after handing its endpoints back and acquires a new one. D-I guarantees that a closed view hides no endpoint, so concurrency cannot end an executor that still owns one (`D_I`, `term_refused`).
+- **After ending.** The right is removed with the executor (`term_ends`), and a commit proposed by its earlier Worker is refused. Its children are unaffected: their channels to others, including access channels given at creation (C6), do not run through it.
+- **Safety, not liveness.** Wrong termination is excluded. Termination itself is not guaranteed: an executor asked to stop may not, and one that keeps receiving endpoints from others may never reach a closed, empty view. Unused channels are not collected. No forced termination or garbage collection is added: no requirement for them is established.
 - **What remains for a non-conforming executor.** It cannot be forced to end. Whoever holds a channel to it can stop serving it and keep its own end; nothing it holds is taken.
 
 ## C8. Guarantees
@@ -187,35 +194,35 @@ Create, connect, register and hand over in one commit are one atomic step: the D
 | G2 | Prescribed-name realizability: every $\operatorname{LExec}_n$ under a held right is committable with the names of C3.1 | Core run |
 | G3 | Freshness: allocated names are never reused, restores included | Core run |
 | G4 | Name preservation under $\operatorname{CanonicalNames}$ (C3.2) | Core run; the commit has canonical names |
-| G5 | Message provenance: every message read from $p$ was written to $p$, once, by a holder of $p$ at that time, and is read at most once | Core run; $C_{\mathrm{Core}}$ free; $h=0$ in $M_0$ |
-| G6 | SEM S-1–S-3 for a conforming set $A$, with clauses 1–4 assumed only for the types of $A$ | Core run conforming for $A$ |
+| G5 | Message provenance, over the history the current journal replays: in every state, $h(p)$ is the multiset of message occurrences written to $p$ minus those read from $p$; so every occurrence read was written to $p$ by the owner of $p$ at that time and had not been read before. Occurrences, not values: the same value may be written several times. After a restore, an occurrence read in an abandoned branch of the physical execution may be read again; the statement is about the replayed history, not the physical one | Core run; $C_{\mathrm{Core}}$ free; $h=0$ in $M_0$ |
+| G6 | SEM S-1–S-3 for a conforming set $A$, with the program clauses assumed only where the proof uses them: clauses 1–3 for the types of $A$, and for every commit that creates an executor of $A$ (whoever its creator is), that the spawn allocating it is a typed initial state (clause 4 for that spawn only) | Core run conforming for $A$ |
 
 **Composition guarantees.** These are proved for the concrete programs of C9. Each names its conforming set $A$, and whether it assumes $\operatorname{CanonicalNames}$ for $A$:
 
 | Guarantee | Statement |
 |---|---|
-| Registration consistency | every registry entry $D(n)=e$ names a channel of which the registry holds an endpoint |
-| Discovery | a lookup that the registry answers gives the requester an endpoint of a new channel whose other end is held by the peer of the registered channel |
+| Registration consistency | every registry entry $D(n)=q$ is an endpoint the registry owns |
+| Discovery | a lookup that the registry answers gives the requester an endpoint of a new channel whose other end is owned by the executor that owns $\bar q$ at that commit, not necessarily the one first registered |
 | Provisioning | a child created by a conforming provisioning commit exists with exactly the typed initial state the program chose (S-2), and the requester holds an endpoint to it |
-| Access | a conforming provider gives each child an endpoint to the registry in the commit that creates it; the child keeps it only if its own program conforms |
+| Access | a conforming provider gives each child, in the commit that creates it, an endpoint of a channel whose other end the registry owns. This channel does not depend on the provider: it stays when the provider is unregistered or ends. The child keeps it only if its own program conforms |
 | Worker-fault safety | acquire, release, revoke and Worker failure keep each invariant; a failed Worker makes no transition |
 | Restore safety | each invariant holds after a restore: it is kept for the replay of every journal prefix, as SEM S-1 is |
 
 **Limits.**
-- *Registration consistency* says that the registry holds an endpoint. It does not say that the peer is live or still the executor registered: the peer can move its end away (Rule 5.6), and it must give up its endpoints before it can end (Rule 4.15). That the peer is the registered provider holds only while the provider conforms.
+- *Registration consistency* says that the registry owns the endpoint. It does not say that the owner of its dual is live or still the executor registered: the peer can move its end away (Rule 5.6), and it must give up its endpoints before it can end (Rule 4.15). That the peer is the registered provider holds only while the provider conforms.
 - *Atomicity* of create, register and hand over is not a separate guarantee. It is DEM commit atomicity together with G4.
 
 ## C9. Concrete programs
 
 These are ordinary types of $\mathcal T$, given as examples: they show that registration, discovery, provisioning and access are compositions of ordinary programs, and they make the composition guarantees non-vacuous (design rule 8). An implementation may supply them as reference programs; nothing in Core depends on them.
 
-**Registry (the role of Root).** State: a registry $D:\mathrm{Name}\rightharpoonup E$ of channels it holds, initially empty, and a policy. Program, each step one commit with canonical names:
-1. *create and register:* spawn a provider with a typed initial state, keep one end of the new channel $e$, and record $D(n)=e$;
-2. *register:* on a request $\mathsf{register}(n)$ read on a channel $e$, if the policy allows, record $D(n)=e$;
-3. *lookup and connect:* on $\mathsf{lookup}(n)$ read on a channel to a requester, if the policy allows and $D(n)=e$, connect the requester to the peer of $e$ (C6);
-4. *unregister:* remove an entry.
+**Registry (the role of Root).** State: a registry $D:\mathrm{Name}\rightharpoonup\mathrm{Endpoint}$ of endpoints it owns, initially empty, and a policy. Program, each step one commit with canonical names:
+1. *create and register:* spawn a provider with a typed initial state, keep its end $q$ of the new channel, give the provider access to itself through that channel, and record $D(n)=q$;
+2. *register:* on a request $\mathsf{register}(n)$ read through an endpoint $q$ it owns, if the policy allows, record $D(n)=q$;
+3. *lookup and connect:* on $\mathsf{lookup}(n)$ read on a channel to a requester, if the policy allows and $D(n)=q$, connect the requester to the current owner of $\bar q$ (C6);
+4. *unregister:* remove an entry; the endpoint stays owned, and a provider ending later hands its end back to the registry over that channel, which the registry may then close.
 
-**Provider.** State: a provision policy $\operatorname{Prov}\subseteq S\times Q\times\sum_{\tau'}\operatorname{Init}_{\tau'}$ and a channel to the registry. On a request $q$ read on a channel $p$, in one commit: choose $(\tau',s_0')$ with $\operatorname{Prov}(s,q,(\tau',s_0'))$; spawn the child with $\{\langle\tau',s_0'\rangle\}$; keep one end of its channel; give the child an endpoint to the registry; give the requester an endpoint to the child, by a dup across the kept end and a transfer over $p$.
+**Provider.** State: a provision policy $\operatorname{Prov}\subseteq S\times R\times\sum_{\tau'}\operatorname{Init}_{\tau'}$ (requests $R$) and a channel to the registry. On a request $r$ read on a channel $p$, in one commit: choose $(\tau',s_0')$ with $\operatorname{Prov}(s,r,(\tau',s_0'))$; spawn the child with $\{\langle\tau',s_0'\rangle\}$; keep one end of its channel; give the child access to the registry (a dup across the provider's registry endpoint, transferred to the child; C6); give the requester an endpoint to the child, by a dup across the kept end and a transfer over $p$. To end, the provider hands every endpoint back over its own channel and commits $\mathsf{term}$ in a new activation (C6, C7).
 
 **Policies and authentication.** A policy is part of the state of the executor that applies it. A program that must tell its peers apart can do it by channel, from C1 and G5, with no Core support: it records which channel it handed to whom, and the holder of the far end is that party or someone it passed the endpoint on to. Nothing like this is part of Core.
 
@@ -223,10 +230,10 @@ These are ordinary types of $\mathcal T$, given as examples: they show that regi
 
 | Stage | Work |
 |---|---|
-| C-L1 | $C_{\mathrm{Core}}$, $\ell_{\mathrm{Core}}$, $E_{\mathrm{Core}}$, open types, $\operatorname{dec}_{\mathrm{Core}}$; Core initial configurations and Core runs; G2 (prescribed-name realizability for every $\operatorname{LExec}_n$), G3, G4; G6 (S-1 with clauses only for the types of $A$) |
-| C-L2 | G5: message provenance in the free payload monoid |
+| C-L1 | $C_{\mathrm{Core}}$, $\ell_{\mathrm{Core}}$, $E_{\mathrm{Core}}$, open types, $\operatorname{dec}_{\mathrm{Core}}$; Core initial configurations and Core runs; G2 (prescribed-name realizability for every $\operatorname{LExec}_n$), G3, G4; G6 (S-1 with clauses 1–3 for the types of $A$ and typed spawns for the creation of $A$'s executors) |
+| C-L2 | G5: message provenance in the free payload monoid, over the replayed history (kept through restore) |
 | C-L3 | The registry and provider programs of C9; the composition guarantees, including Worker faults and restore |
-| C-L4 | A concrete Core run: Root as the registry, a provider created and registered in one commit, a lookup and connection, a provisioned child with access to the registry, a non-conforming developer executor that cannot break any guarantee, an unregistration, a restore |
+| C-L4 | A concrete Core run of the whole lifecycle: (1) Root creates and registers a provider $P$ in one commit; (2) $P$ creates $a$ and $b$; (3) $a$ and $b$ get access channels to Root; (4) Root unregisters $P$; (5) $P$ hands its endpoints back and ends in a new activation; (6) $a$ and $b$ continue and keep their Root channels; (7) a commit from $P$'s earlier Worker is refused; (8) a new provider is created and registered; (9) a restore, after which executors, channels and registry agree. With a Worker failure and a right revocation in between, and a non-conforming developer executor that cannot break any guarantee |
 | C-L5 | Axiom audit, `leanchecker`, review |
 
 ## C11. Decisions (2026-12-06)
@@ -237,6 +244,8 @@ These are ordinary types of $\mathcal T$, given as examples: they show that regi
 4. **Canonical names (C3.2): adopted** after a review found that conformance cannot fix local names (`ConfCommit` reads only the view). It is an SDK convention, assumed only by the guarantees that depend on name preservation. Prescribed-name realizability holds for every legal local execution.
 5. **Termination (C7): limit accepted.** A non-conforming executor cannot be forced to end (Rule 4.15). The Foundation is unchanged.
 6. **Rewrite (2026-12-06), from reviews.** Core is a common execution environment: data, open programs, a uniform execution contract, interfaces and an initial configuration. Registration, discovery, provisioning, connection and termination are compositions of ordinary programs (C6, C9).
+
+7. **Review of the rewrite (2026-12-06): corrections, no new concept.** G5 is stated over the replayed history and for occurrences (a restore can make a read occurrence readable again). G6 assumes typed creation only for spawns that create executors of $A$, whoever creates them. Termination follows DEM D3 ($n=0$, closed view) and D-I. The registry records endpoints, not channels, and discovery connects to the current owner of the dual. Initial empty payloads are a hypothesis of G5 only; exposure of entry executors is an External API configuration. Lifecycle limits (C7) are safety, not liveness. The C-L4 run covers the whole lifecycle.
 
 **Removed by the rewrite (design rule 0: no requirement established at the Core level):**
 - **Principal identity.** An observable identity assigned by a trusted creator, with C3.1 names as identities. A program that needs to identify peers keeps its own table (C9).
