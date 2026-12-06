@@ -1,6 +1,6 @@
 # Entelia-SEL (Standard Executor Library)
 
-**Draft 2026-12-06, rewritten the same day after review: the Standard Program Model (SEL2) and contracts with external implementations (SEL4) · not approved** · Standard programs over Entelia-Core ([`core.md`](core.md)), used unchanged, and through it over the SEM, the DEM and the EM. Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
+**Draft 2026-12-06, rewritten the same day after review; design accepted by review 2026-12-06 (SEL2 to be formalized first): the Standard Program Model (SEL2) and contracts with external implementations (SEL4) · not approved** · Standard programs over Entelia-Core ([`core.md`](core.md)), used unchanged, and through it over the SEM, the DEM and the EM. Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
 
 Items marked **(derived)** add no definition: they say how Core semantics are used. Items marked **(proposed)** add a definition, a program contract or an assumption. Each carries the four answers of the design rules (why necessary, why SEL, why not derived, what it excludes) and waits for approval. SEL13 lists open points and the features removed under design rule 0.
 
@@ -60,7 +60,7 @@ It is not an executor type, not a new execution model and not mandatory. It carr
 - refinement, where wanted: through a projection, every run, expanded into its handler and transition steps, is a run of the intended base machine up to stuttering;
 - invariants: a state invariant preserved by every transition and handler holds in every committed state;
 - atomic intake: an event's consumption and its handler's state change are committed together or not at all; each channel-message occurrence is taken in at most once in the history the journal replays;
-- deferral: a channel event not admitted now is not lost.
+- deferral: a channel event not admitted now, or admitted with its work postponed, is not lost.
 
 *SEL2.2 Specification.* A program $\mathsf P=(S,D,\operatorname{Init},T,H)$, optionally $\mathsf P[\mathcal F]$ when its transitions or handlers use external functionality (SEL4), consists of:
 - $X=S\times D$: control state $S$, durable data $D$, initial states $\operatorname{Init}\subseteq X$. The executor's private data between commits is exactly $\{\langle\tau,\operatorname{enc}(x)\rangle\}$, and $x$ is decoded from it.
@@ -84,7 +84,7 @@ It is not an executor type, not a new execution model and not mandatory. It carr
 
 **(rest)** $\hat w=[]$ and $\operatorname{Rest}(\Lambda_0,x_0)$.
 
-**(step)** $\hat w=\hat w_1\cdots\hat w_k\cdot\hat o\cdot\hat f$ is a legal local execution ($\operatorname{LExec}$), where:
+**(step)** $\hat w=\hat w_1\cdots\hat w_k\cdot\hat o\cdot\hat f$ is a legal local execution ($\operatorname{LExec}$), with at least one handler step ($k\ge1$) or a transition chosen (a transition may keep the state). A commit that does neither is not a step: the only way to commit nothing is a rest. Where:
 1. **intake**, for $i=1..k$ ($k\ge0$), from the view $\Lambda_{i-1}$ reached so far:
    - for a channel event, $\hat w_i=[\mathsf{read}\ p_i\ u_i\ m_i,\ \mathsf{comp}\ \{\langle\tau,\operatorname{enc}(x_i)\rangle\}]$;
    - for an external event, $\hat w_i=[\mathsf{comp}\ \{\langle\tau,\operatorname{enc}(x_i)\rangle\}]$;
@@ -96,7 +96,7 @@ It is not an executor type, not a new execution model and not mandatory. It carr
 So the private data of a live executor after every commit is exactly the typed state, whatever $\hat o$ did in between. Reads, handler state changes and the transition form one commit. The order of intake, and whether a commit takes events in or advances $T$, is the program's scheduling, a parameter.
 
 **Clauses** (P-1). $\mathcal B_\tau[\mathsf P]$ is an SEM program when:
-- $H$, $T$, $\operatorname{Admit}$ and $\operatorname{Rest}$ depend only on the view (clause 1; $x_0$ is decoded from it);
+- $H$, $T$, $\operatorname{Admit}$ and $\operatorname{Rest}$ are invariant under view agreement: $\Lambda_1\sim\Lambda_2$ (DEM D-O, `LView.Agree`) gives the same answers for the same arguments (clause 1). $\operatorname{LExec}$ and the step function are already invariant (DEM D-O), and $x_0$ is decoded from the private data, which agreeing views share;
 - legality is required in (step) (clause 2);
 - clause 3 holds by the final Compute, given that $\operatorname{enc}$ encodes a state of type $\tau$;
 - every spawn in $\hat o$ copies a typed initial state, of any type (clause 4).
@@ -107,7 +107,7 @@ So the private data of a live executor after every commit is exactly the typed s
 |---|---|---|---|
 | P-1 | Semantic refinement | $\mathcal B_\tau[\mathsf P]$ is an SEM program (clauses above), so every execution of $\mathsf P$ is a Core execution, with Core's and the SEM's guarantees | the translation |
 | P-2 | State transition integrity | the expansion of $a$'s history is a path in which each edge has $s'=s$, $R_h(s,s')$ (handler) or $R_t(s,s')$ (transition): `state_follows_graph`, per edge. With a projection $\pi$ such that every $H$- and $T$-edge has $\pi(x')=\pi(x)$ or $R_{\mathrm{base}}(\pi(x),\pi(x'))$, the $\pi$-image of the expansion is a run of $(X_{\mathrm{base}},R_{\mathrm{base}})$ up to stuttering. Committed states alone are related only by the reflexive–transitive closure, since a commit may contain several edges | conformance; Theorem 5.10 |
-| P-3 | Event handling | input is taken in only by handlers, only when admitted. A channel event not admitted is not read and stays in $h(p)$, or is read and kept in $D$ by a state-preserving handler. An external event not taken in is outside the model (C4). Deferral keeps an event; it does not ensure it is ever handled | the translation; G5 |
+| P-3 | Event handling | input is taken in only by handlers, only when admitted. Two kinds of deferral, with no new event state: *deferred admission*, where the channel event is not read and stays in $h(p)$; and *deferred work*, where the event is admitted and read, and a handler keeps it in $D$ for a later transition. An external event not taken in is outside the model (C4). Deferral keeps an event; it does not ensure it is ever handled | the translation; G5 |
 | P-4 | State preservation | a state-preserving handler leaves $S$ unchanged (`Phi_restores`); what it may change in $D$ is the developer's contract, through P-6 | the translation |
 | P-5 | Atomic event consumption | each **channel** event taken in is a message occurrence written to $p$ by its owner, read once, in the same commit as its handler's state change. For external events, duplicates are excluded only by an external contract (SEL4) | DEM commit atomicity; G5 |
 | P-6 | Invariant preservation | if $\operatorname{Inv}$ holds initially and every $H$- and $T$-edge preserves it, it holds at every state of the expansion, committed states included | as P-2; S-1's restore argument |
