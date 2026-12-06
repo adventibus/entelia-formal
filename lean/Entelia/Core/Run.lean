@@ -1,33 +1,41 @@
 /-
-  Entelia-Core — A concrete Core run (stage C-L4, `spec/core.md` C10)
+  Entelia-Core — A concrete typed Core run (stage C-L4, `spec/core.md` C10)
 
-  `U = X = W = ℕ`, `E₀ = ℕ`, channel names `CName ℕ ℕ`, data and payloads the free monoid
-  `Msgs Msg` (C2), `ℓ_Core` unrestricted. The initial configuration `M₀ = {u, r}` (C5): the
-  user executor `u = 0` with data `{user}`, Root `r = 1` with data `{root []}` (an empty
-  registry), and one channel `e₀ = init 0`, `e₀⁺` owned by `u` and `e₀⁻` by `r`.
+  The actual Core instance (C2) with four types: `user`, `root` (the registry program of
+  C9), `prov` (the provider program of C9) and `dev` (a developer program). Data and
+  payloads are the free monoid `Msgs Msg`; a state of type `τ` is the singleton
+  `{⟨τ, s⟩}`, and `dec_Core(d) = (τ, s)` exactly then (`dec_iff`). Every type keeps its
+  type (`kept`), and the registry and provider spawn only typed initial states (`children`).
+
+  `M₀ = {u, r}` (C5): `u = 0` with `{user}`, Root `r = 1` with `{root []}`, one channel
+  `e₀`, `e₀⁺` owned by `u` and `e₀⁻` by `r`. Both are typed initial states (`initTyped`).
 
   The run, every step a Core step:
-  1. Worker `0` acquires `u` and commits external input: a request `req` written on `e₀⁺`.
-  2. Worker `1` acquires `r`; its view holds `req` on `e₀⁻` (interaction). Root reads it and
-     replies `resp` on `e₀⁻`.
-  3. `u`'s right does not show the reply. Worker `0` releases it and acquires a new right,
-     whose view holds `resp`; `u` reads it.
-  4. `u`'s right is revoked (a Worker fault); a new right is acquired as usual.
-  5. Root creates and registers a provider `P` in one commit (`RegStep.create`): `P`'s data
-     names its registry connection `e₁⁻` by the canonical name, which is its actual name.
-  6. `P` provisions `a` (`provisionSteps`): Root gets an end of a channel to `a`, and `a` an
-     access channel to Root. `P` releases, acquires a new right, and provisions `b`.
-  7. Root unregisters `P`; Root still owns `e₁⁺`.
-  8. `P` hands its endpoints back over `e₁` (`ProvStep.handback`), releases, acquires a new
-     right whose view is closed (empty), and ends (`ProvStep.stop`). Its right ends with it;
-     a commit from its earlier Worker is refused. `a` and `b` continue.
-  9. `a` writes to Root over its access channel. `b` does not conform: it overwrites its
-     data with a message no type decodes.
-  10. Root creates and registers a new provider. Root's Worker fails (its right is revoked).
-  11. A restore to the journal prefix after both provisioning commits: executors, channels
-     and registry agree.
-  Registration consistency holds in every state of the run (`registration_run`), with
-  entries (`registration_end`); nothing is required of `u`, `P`, `a` or `b`.
+  1. `u` asks Root to create a provider: it writes `create(7)` and a status request
+     `data(0)` on `e₀⁺`. Root's new right sees them (interaction).
+  2. Root creates and registers the provider `P` in one commit (`RegStep.create`): it reads
+     `create(7)`, spawns `P` with the typed initial state `{prov e₁⁻}`, keeps `e₁⁺` and
+     records `(7, e₁⁺)`. It answers `data(0)` with `ok` (`RegStep.reply`).
+  3. `u` does not see `ok` in its held right; it releases, acquires a new right, reads `ok`,
+     and asks for `lookup(7)` (and `create(8)`, for later).
+  4. Root, in a new right, reads `lookup(7)` and connects `u` to `P` (`RegStep.connect`):
+     `u` owns `f⁺`, `P` owns `f⁻` (discovery).
+  5. `u`, in a new right, writes `make(1)` and `make(2)` on `f⁺`, to `P`.
+  6. `P` reads `make(1)` and provisions `a` with `{dev 1}`: `u` gets an end of a channel to
+     `a`, and `a` an access channel to Root (provisioning and access, for the actual
+     requester). In a new right, `P` provisions `b` with `{dev 2}` the same way.
+  7. `a` asks Root for `register(9)` over its access channel; Root records it
+     (`RegStep.register`), then unregisters `P` (`RegStep.unregister`).
+  8. `P` hands its endpoints back over `e₁`, and ends in a new activation from a closed view.
+     `a`'s access channel to Root is not affected (`access_kept`).
+  9. `a` writes to `u`. `b`, created typed, violates its program: it overwrites its data
+     with a message no type decodes.
+  10. Root creates a provider for `create(8)`; Root's Worker fails (revoke); a restore to the
+     journal prefix after both provisioning commits.
+  On the whole run: S-1 for the conforming executors (`typed_run`), S-2 for `a` and `b`
+  (`a_typed`, `b_typed`), registration consistency (`registration_run`), discovery,
+  provisioning, access (`c_discovery`, `c_provision`, `c_access`, `c_owner_kept`), G5
+  (`provenance_run`) and G3 (`restore_replays`).
 -/
 
 import Entelia.Core.Programs
@@ -37,24 +45,205 @@ namespace Entelia.Core.Run
 open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Specialized
 open Entelia.Core
 
-/-- Messages: the states of the programs, and the messages they exchange. -/
+/-! ## The instance -/
+
+/-- Messages: the states of the four types, and the messages programs exchange. -/
 inductive Msg where
   | user
-  | req
-  | resp
   | root (es : List (Nat × Ref (CName Nat Nat)))
   | prov (q : Ref (CName Nat Nat))
-  | child (k : Nat)
+  | dev (k : Nat)
+  | create (n : Nat)
+  | register (n : Nat)
+  | lookup (n : Nat)
+  | make (k : Nat)
+  | ok
+  | data (k : Nat)
   deriving DecidableEq
 
 abbrev E := CName Nat Nat
 abbrev D := Msgs Msg
 abbrev S := DState Nat Nat Nat E D
 
-/-- `ℓ_Core`: computation is unrestricted. -/
-def ℓ (_ _ : D) : Prop := True
-
 def mk (l : List Msg) : D := Msgs.mk l
+
+/-- The types. -/
+inductive Ty where
+  | user
+  | root
+  | prov
+  | dev
+  deriving DecidableEq
+
+/-- Their states. -/
+def St : Ty → Type
+  | .user => Unit
+  | .root => List (Nat × Ref E)
+  | .prov => Ref E
+  | .dev => Nat
+
+/-- A state as a message. -/
+def enc : (Σ τ : Ty, St τ) → Msg
+  | ⟨.user, _⟩ => .user
+  | ⟨.root, es⟩ => .root es
+  | ⟨.prov, q⟩ => .prov q
+  | ⟨.dev, k⟩ => .dev k
+
+/-- Its partial inverse. -/
+def decM : Msg → Option (Σ τ : Ty, St τ)
+  | .user => some ⟨.user, ()⟩
+  | .root es => some ⟨.root, es⟩
+  | .prov q => some ⟨.prov, q⟩
+  | .dev k => some ⟨.dev, k⟩
+  | _ => none
+
+theorem decM_enc : ∀ x, decM (enc x) = some x
+  | ⟨.user, ()⟩ => rfl
+  | ⟨.root, _⟩ => rfl
+  | ⟨.prov, _⟩ => rfl
+  | ⟨.dev, _⟩ => rfl
+
+theorem enc_of_decM (m : Msg) (x : Σ τ : Ty, St τ) (h : decM m = some x) : m = enc x := by
+  cases m <;> cases h <;> rfl
+
+/-- Initial states: Root starts with an empty registry. -/
+def Init : (τ : Ty) → St τ → Prop
+  | .root, es => es = []
+  | _, _ => True
+
+/-- Root's state. -/
+def decR (d : D) : Option (List (Nat × Ref E)) :=
+  match Msgs.theOnly d with
+  | some (.root es) => some es
+  | _ => none
+
+def encR (es : List (Nat × Ref E)) : D := mk [.root es]
+
+theorem decR_encR (es : List (Nat × Ref E)) : decR (encR es) = some es := rfl
+
+/-- The registry program of C9, with a minimal policy: providers named `7` and `8` may be
+    created and looked up, and the name `9` registered. -/
+def Rg : Registry Nat E D where
+  dec := decR
+  enc := encR
+  create n := mk [.create n]
+  register n := mk [.register n]
+  lookup n := mk [.lookup n]
+  allowCreate n := n = 7 ∨ n = 8
+  allowRegister n := n = 9
+  allowLookup n := n = 7 ∨ n = 8
+  child v := ∃ q, v = mk [.prov q]
+
+/-- The provider's state: its registry connection. -/
+def decP (d : D) : Option (Ref E) :=
+  match Msgs.theOnly d with
+  | some (.prov q) => some q
+  | _ => none
+
+def encP (q : Ref E) : D := mk [.prov q]
+
+/-- The provider's policy: on `make(k)`, a developer executor with state `k`. -/
+def Prov (_ : Ref E) (v v0 : D) : Prop := ∃ k, v = mk [.make k] ∧ v0 = mk [.dev k]
+
+/-- A developer executor's state. -/
+def decD (d : D) : Option Nat :=
+  match Msgs.theOnly d with
+  | some (.dev k) => some k
+  | _ => none
+
+/-- The user program (C9): write messages it takes as external input on an endpoint, or
+    read a message, keeping its state. -/
+inductive UserStep (Λ : LView E D) : List (LStep E D) → Prop
+  | send (p : Ref E) (m : D) : UserStep Λ [.comp (mk [.user] + m), .write p (mk [.user]) m]
+  | recv (p : Ref E) (u v : D) : UserStep Λ [.read p u v, .comp (mk [.user])]
+
+/-- A developer program: write a message on an endpoint, keeping its state. -/
+inductive DevStep (Λ : LView E D) : List (LStep E D) → Prop
+  | send (k : Nat) (p : Ref E) (m : D) :
+      decD Λ.priv = some k → DevStep Λ [.comp (mk [.dev k] + m), .write p (mk [.dev k]) m]
+
+/-- The programs, the empty execution included (S2.4). -/
+def B : Ty → LView E D → List (LStep E D) → Prop
+  | .user, Λ, lw => lw = [] ∨ UserStep Λ lw
+  | .root, Λ, lw => lw = [] ∨ RegStep Rg Λ lw
+  | .prov, Λ, lw => lw = [] ∨ ProvStep decP encP Prov id Λ lw
+  | .dev, Λ, lw => lw = [] ∨ DevStep Λ lw
+
+/-- The Core instance of this run. -/
+abbrev I : Instance E D := coreInstance E Msg Ty St Init B decM
+
+/-- `ℓ_Core`: computation is unrestricted. -/
+abbrev ℓ : D → D → Prop := I.ℓ
+
+/-- C2.3, both directions, for this instance. -/
+theorem dec_iff (d : D) (x : Σ τ : Ty, St τ) : I.dec d = some x ↔ d = Msgs.single (enc x) :=
+  coreInstance_dec_iff decM_enc enc_of_decM d x
+
+theorem typeOf_decP {d : D} {q : Ref E} (hd : decP d = some q) : typeOf I d = some .prov := by
+  unfold decP at hd
+  show Option.map Sigma.fst ((Msgs.theOnly d).bind decM) = _
+  cases h : Msgs.theOnly d with
+  | none => rw [h] at hd; cases hd
+  | some m => rw [h] at hd; cases m <;> (cases hd <;> rfl)
+
+/-- Clause 3 for every type. -/
+theorem kept : KeptFor I (fun _ => True) := by
+  intro τ _ Λ Λ' w hB hlx
+  have hp := lexec_priv hlx
+  cases τ with
+  | user =>
+    change w = [] ∨ UserStep Λ w at hB
+    rcases hB with rfl | h
+    · exact absurd rfl hlx.1
+    · cases h <;> (rw [hp]; rfl)
+  | root =>
+    change w = [] ∨ RegStep Rg Λ w at hB
+    rcases hB with rfl | h
+    · exact absurd rfl hlx.1
+    · obtain ⟨st, hs⟩ := regStep_priv h
+      rw [hp, hs]; rfl
+  | prov =>
+    change w = [] ∨ ProvStep decP encP Prov id Λ w at hB
+    rcases hB with rfl | h
+    · exact absurd rfl hlx.1
+    · cases h with
+      | provision => rw [hp]; rfl
+      | handback st ps hd => rw [hp, lpriv_xfers]; exact typeOf_decP hd
+      | stop st hd => rw [hp]; exact typeOf_decP hd
+  | dev =>
+    change w = [] ∨ DevStep Λ w at hB
+    rcases hB with rfl | h
+    · exact absurd rfl hlx.1
+    · cases h; rw [hp]; rfl
+
+/-- Clause 4 for every type: children are typed initial states. -/
+theorem children : ChildrenFor I (fun _ => True) := by
+  intro τ _ Λ w v e σ hB hs
+  cases τ with
+  | user =>
+    change w = [] ∨ UserStep Λ w at hB
+    rcases hB with rfl | h
+    · cases hs
+    · cases h <;> simp at hs
+  | root =>
+    change w = [] ∨ RegStep Rg Λ w at hB
+    rcases hB with rfl | h
+    · cases hs
+    · obtain ⟨q, rfl⟩ := regStep_spawn h hs
+      exact ⟨.prov, q, rfl, trivial⟩
+  | prov =>
+    change w = [] ∨ ProvStep decP encP Prov id Λ w at hB
+    rcases hB with rfl | h
+    · cases hs
+    · obtain ⟨_, _, k, _, rfl⟩ := provStep_spawn h hs
+      exact ⟨.dev, k, rfl, trivial⟩
+  | dev =>
+    change w = [] ∨ DevStep Λ w at hB
+    rcases hB with rfl | h
+    · cases hs
+    · cases h; simp at hs
+
+/-! ## The initial configuration -/
 
 def e0 : E := .init 0
 def e0p : Ref E := ⟨e0, .pos⟩
@@ -75,8 +264,6 @@ def creR : Cre Nat := .gen 1
 def k0 : EState Nat E D := init M0
 def s0 : S := dinit M0
 
-/-! ### Initial validity and executability -/
-
 theorem valid_M0 : Valid4 M0 := by
   rintro ⟨⟨c, s⟩, hp⟩
   have hc : c = e0 := by
@@ -91,6 +278,16 @@ theorem initNames_M0 : InitNames M0 := by
   have : e = e0 := by
     simpa [M0, SharedState.addChannelOrient, SharedState.addChannel, g0] using he
   exact ⟨0, this⟩
+
+/-- Payloads are empty in `M₀` (the hypothesis of G5). -/
+theorem pl_M0 (p : Ref E) : pl M0 p = 0 := by
+  obtain ⟨c, sg⟩ := p
+  unfold pl
+  by_cases hc : c = e0
+  · subst hc; cases sg <;> rfl
+  · rw [dite_eq_right]
+    intro h
+    exact hc (by simpa [M0, SharedState.addChannelOrient, SharedState.addChannel, g0] using h)
 
 /-- An executor with no empty record is executable. -/
 theorem exec_of {k : EState Nat E D} {a : Nat} {cre : Cre Nat} (hd : a ∈ k.M.2.dom)
@@ -108,7 +305,26 @@ theorem updR_id (Λ : LView E D) : UpdR id Λ Λ :=
   ⟨rfl, fun r => ⟨fun h => ⟨r, h, rn_id r⟩, fun ⟨r0, h, e⟩ => by rw [← e, rn_id]; exact h⟩,
     fun r0 _ => by rw [rn_id]⟩
 
-/-! ### 1. `u` commits external input: a request on `e₀⁺` -/
+/-- The executors of the conforming set: all but `b`. -/
+def creP : Cre Nat := .alloc 0 2 3
+def creA : Cre Nat := .alloc 0 8 4
+def creB : Cre Nat := .alloc 0 9 4
+def creP2 : Cre Nat := .alloc 0 17 3
+
+def A (c : Cre Nat) : Prop := c = creU ∨ c = creR ∨ c = creP ∨ c = creA ∨ c = creP2
+
+/-- Typed initialization: `u` and `r` start in typed initial states. -/
+theorem initTyped : InitTypedIn I (fun _ => True) M0 A := by
+  intro a d hd hA
+  rcases hA with h | h | h | h | h <;> cases h
+  · have h0 : M0.2.lookup 0 = some (mk [.user]) := by decide
+    rw [h0] at hd; cases hd
+    exact ⟨.user, (), rfl, trivial, trivial⟩
+  · have h1 : M0.2.lookup 1 = some (mk [.root []]) := by decide
+    rw [h1] at hd; cases hd
+    exact ⟨.root, [], rfl, trivial, rfl⟩
+
+/-! ## 1. `u` asks Root to create a provider -/
 
 def ΛU0 : LView E D := observe k0 0
 def s1 : S :=
@@ -119,13 +335,16 @@ theorem step1 : CStepL ℓ M0 s0 (.acquire creU 0 0) s1 :=
   .other (DStepL.acquire (a := 0) rfl (by decide) executable_init.1 (fun h => h))
     (fun _ _ _ _ _ h => by cases h)
 
-def lwU1 : List (LStep E D) := [.comp (mk [.user, .req]), .write e0p (mk [.user]) (mk [.req])]
-def ΛU1a : LView E D := { ΛU0 with priv := mk [.user, .req] }
+def mU1 : D := mk [.create 7, .data 0]
+def lwU1 : List (LStep E D) := [.comp (mk [.user] + mU1), .write e0p (mk [.user]) mU1]
+def ΛU1a : LView E D := { ΛU0 with priv := mk [.user] + mU1 }
 def ΛU1 : LView E D :=
-  { ΛU1a with priv := mk [.user], inc := setAt ΛU1a.inc e0p.dual (ΛU1a.inc e0p.dual + mk [.req]) }
-def tU1 : List (TStep Nat E D) := [.comp 0 (mk [.user, .req]), .write e0p (mk [.user]) (mk [.req])]
+  { ΛU1a with priv := mk [.user], inc := setAt ΛU1a.inc e0p.dual (ΛU1a.inc e0p.dual + mU1) }
+def tU1 : List (TStep Nat E D) := [.comp 0 (mk [.user] + mU1), .write e0p (mk [.user]) mU1]
 def k1 : EState Nat E D := ⟨applyPath k0.M tU1, k0.J ++ [⟨k0.η, creU, tU1, none⟩], k0.η⟩
 def s2 : S := { s1 with k := k1, right := setAt s1.right creU (some ⟨0, 0, 1, ΛU1, 0⟩) }
+
+theorem userU1 : UserStep ΛU0 lwU1 := UserStep.send e0p mU1
 
 theorem lexecU1 : LExecN ℓ 0 ΛU0 lwU1 (some ΛU1) :=
   ⟨⟨by simp [lwU1], trivial, ⟨(by decide : ownerOf k0.M e0p = some 0), rfl⟩, rfl⟩,
@@ -140,7 +359,7 @@ theorem step2 : CStepL ℓ M0 s1 (.commit creU 0 0 0 lwU1) s2 :=
     ⟨⟨rfl, rfl, rfl⟩, execU1⟩ ⟨creU, execU1, by decide, rfl, rfl⟩ ⟨ΛU1, updR_id _, rfl⟩
     (by simp [tU1, PNames, allocName])
 
-/-! ### 2. Root sees the request and replies -/
+/-! ## 2. Root creates and registers `P`, and answers -/
 
 def ΛR0 : LView E D := observe k1 1
 def s3 : S :=
@@ -151,188 +370,302 @@ theorem step3 : CStepL ℓ M0 s2 (.acquire creR 1 1) s3 :=
   .other (DStepL.acquire (a := 1) rfl (by decide) (exec_of (cre := creR) (by decide) (by decide) rfl)
     (by rintro (h | h) <;> cases h)) (fun _ _ _ _ _ h => by cases h)
 
-/-- Interaction: a request committed by `u` on `e₀` is in the view of a right of `r`
+/-- Interaction: the request committed by `u` on `e₀` is in the view of a right of `r`
     acquired after that commit. -/
-theorem interaction_req : ΛR0.inc e0n = mk [.req] := by decide
+theorem interaction_req : ΛR0.inc e0n = mU1 := by decide
 
-/-- Root's state: the registry, empty. -/
-def decR (d : D) : Option (List (Nat × Ref E)) :=
-  match Msgs.theOnly d with
-  | some (.root es) => some es
-  | _ => none
-
-def encR (es : List (Nat × Ref E)) : D := mk [.root es]
-
-theorem decR_encR (es : List (Nat × Ref E)) : decR (encR es) = some es := rfl
+/-- The new channel to `P`: canonical name `(1, 0, 3)`, which is its actual name. -/
+def e1 : E := .alloc 1 0 3
+def e1p : Ref E := ⟨e1, .pos⟩
+def e1n : Ref E := ⟨e1, .neg⟩
 
 def lwR1 : List (LStep E D) :=
-  [.read e0n 0 (mk [.req]), .comp (encR [] + mk [.resp]), .write e0n (encR []) (mk [.resp])]
-def ΛR1a : LView E D := { ΛR0 with priv := ΛR0.priv + mk [.req], inc := setAt ΛR0.inc e0n 0 }
-def ΛR1b : LView E D := { ΛR1a with priv := encR [] + mk [.resp] }
-def ΛR1 : LView E D :=
-  { ΛR1b with priv := encR [], inc := setAt ΛR1b.inc e0n.dual (ΛR1b.inc e0n.dual + mk [.resp]) }
+  [.read e0n (mk [.data 0]) (mk [.create 7]), .comp (encR [] + mk [.prov e1n]),
+    .spawn (mk [.prov e1n]) e1 .pos, .comp (encR [(7, e1p)])]
+def ΛR1a : LView E D :=
+  { ΛR0 with priv := ΛR0.priv + mk [.create 7], inc := setAt ΛR0.inc e0n (mk [.data 0]) }
+def ΛR1b : LView E D := { ΛR1a with priv := encR [] + mk [.prov e1n] }
+def ΛR1c : LView E D :=
+  { ΛR1b with owned := fun r => ΛR1b.owned r ∨ r = e1p, inc := setAt ΛR1b.inc e1p 0 }
+def ΛR1 : LView E D := { ΛR1c with priv := encR [(7, e1p)] }
 def tR1 : List (TStep Nat E D) :=
-  [.read e0p 0 (mk [.req]), .comp 1 (encR [] + mk [.resp]), .write e0n (encR []) (mk [.resp])]
+  [.read e0p (mk [.data 0]) (mk [.create 7]), .comp 1 (encR [] + mk [.prov e1n]),
+    .spawn 1 2 (mk [.prov e1n]) e1 .pos, .comp 1 (encR [(7, e1p)])]
 def k2 : EState Nat E D := ⟨applyPath k1.M tR1, k1.J ++ [⟨k1.η, creR, tR1, none⟩], k1.η⟩
 def s4 : S := { s3 with k := k2, right := setAt s3.right creR (some ⟨1, 1, 1, ΛR1, 1⟩) }
 
-theorem regR1 : RegStep decR encR ΛR0 lwR1 :=
-  RegStep.reply [] e0n 0 (mk [.req]) (mk [.resp]) (by decide)
+theorem regR1 : RegStep Rg ΛR0 lwR1 :=
+  RegStep.create [] 7 e0n (mk [.data 0]) _ (mk [.prov e1n]) e1 .pos (by decide) (Or.inl rfl)
+    ⟨e1n, rfl⟩
 
-theorem lexecR1 : LExecN ℓ 0 ΛR0 lwR1 (some ΛR1) :=
-  ⟨⟨by simp [lwR1], ⟨(by decide : ownerOf k1.M e0n = some 1), by decide⟩, trivial,
-    ⟨(by decide : ownerOf k1.M e0n = some 1), rfl⟩, rfl⟩, fun h => by simp [lwR1] at h⟩
-
-theorem execR1 : Exec ℓ k1.M 1 tR1 (applyPath k1.M tR1) :=
-  ⟨by simp [tR1], ⟨⟨by decide, by decide, mk [.root []], by decide⟩, by decide,
-    ⟨mk [.root [], .req], by decide, trivial⟩, rfl, ⟨by decide, by decide⟩, by decide, trivial⟩, rfl⟩
-
-theorem step4 : CStepL ℓ M0 s3 (.commit creR 1 1 0 lwR1) s4 :=
-  CStepL.commit (a := 1) (ρ := id) (t := tR1) (r := some ΛR1) rfl (by decide) lexecR1
-    ⟨⟨rfl, rfl, rfl, rfl⟩, execR1⟩ ⟨creR, execR1, by decide, rfl, rfl⟩ ⟨ΛR1, updR_id _, rfl⟩
-    (by simp [tR1, PNames, allocName])
-
-/-! ### 3. `u` releases and reacquires to see the reply -/
-
-/-- The reply is on `e₀⁻`, and `u`'s held right does not show it (D-V2). -/
-theorem reply_hidden :
-    payloadOf k2.M e0n = some (mk [.resp]) ∧ ΛU1.inc e0p = 0 := ⟨by decide, by decide⟩
-
-def s5 : S := { s4 with right := setAt s4.right creU none }
-
-theorem step5 : CStepL ℓ M0 s4 (.release creU 0 0) s5 :=
-  .other (DStepL.release rfl) (fun _ _ _ _ _ h => by cases h)
-
-def ΛU2 : LView E D := observe k2 0
-def s6 : S :=
-  { s5 with right := setAt s5.right creU (some ⟨0, 2, 0, ΛU2, 2⟩),
-            issued := fun y => s5.issued y ∨ y = 2 }
-
-theorem step6 : CStepL ℓ M0 s5 (.acquire creU 0 2) s6 :=
-  .other (DStepL.acquire (a := 0) rfl (by decide) (exec_of (cre := creU) (by decide) (by decide) rfl)
-    (by rintro ((h | h) | h) <;> cases h)) (fun _ _ _ _ _ h => by cases h)
-
-/-- Interaction: the reply committed by `r` is in the view of a right of `u` acquired after
-    that commit. -/
-theorem interaction_resp : ΛU2.inc e0p = mk [.resp] := by decide
-
-def lwU2 : List (LStep E D) := [.read e0p 0 (mk [.resp]), .comp (mk [.user])]
-def ΛU2a : LView E D := { ΛU2 with priv := ΛU2.priv + mk [.resp], inc := setAt ΛU2.inc e0p 0 }
-def ΛU3 : LView E D := { ΛU2a with priv := mk [.user] }
-def tU2 : List (TStep Nat E D) := [.read e0n 0 (mk [.resp]), .comp 0 (mk [.user])]
-def k3 : EState Nat E D := ⟨applyPath k2.M tU2, k2.J ++ [⟨k2.η, creU, tU2, none⟩], k2.η⟩
-def s7 : S := { s6 with k := k3, right := setAt s6.right creU (some ⟨0, 2, 1, ΛU3, 2⟩) }
-
-theorem lexecU2 : LExecN ℓ 0 ΛU2 lwU2 (some ΛU3) :=
-  ⟨⟨by simp [lwU2], ⟨(by decide : ownerOf k2.M e0p = some 0), by decide⟩, trivial, rfl⟩,
-    fun h => by simp [lwU2] at h⟩
-
-theorem execU2 : Exec ℓ k2.M 0 tU2 (applyPath k2.M tU2) :=
-  ⟨by simp [tU2], ⟨⟨by decide, by decide, mk [.user], by decide⟩, by decide,
-    ⟨mk [.user, .resp], by decide, trivial⟩, rfl, trivial⟩, rfl⟩
-
-theorem step7 : CStepL ℓ M0 s6 (.commit creU 0 2 0 lwU2) s7 :=
-  CStepL.commit (a := 0) (ρ := id) (t := tU2) (r := some ΛU3) rfl (by decide) lexecU2
-    ⟨⟨rfl, rfl, rfl⟩, execU2⟩ ⟨creU, execU2, by decide, rfl, rfl⟩ ⟨ΛU3, updR_id _, rfl⟩
-    (by simp [tU2, PNames, allocName])
-
-/-! ### 4. A Worker fault: `u`'s right is revoked, and a new one acquired -/
-
-def s8 : S := { s7 with right := setAt s7.right creU none }
-
-theorem step8 : CStepL ℓ M0 s7 (.revoke creU) s8 :=
-  .other DStepL.revoke (fun _ _ _ _ _ h => by cases h)
-
-def s9 : S :=
-  { s8 with right := setAt s8.right creU (some ⟨0, 3, 0, observe k3 0, 3⟩),
-            issued := fun y => s8.issued y ∨ y = 3 }
-
-theorem step9 : CStepL ℓ M0 s8 (.acquire creU 0 3) s9 :=
-  .other (DStepL.acquire (a := 0) rfl (by decide) (exec_of (cre := creU) (by decide) (by decide) rfl)
-    (by rintro (((h | h) | h) | h) <;> cases h)) (fun _ _ _ _ _ h => by cases h)
-
-/-! ### 5. Root creates and registers a provider `P` in one commit -/
-
-/-- The new channel: its local name is the canonical `(1, 1, 2)` (right `1`, number `1`,
-    step `2`), and so is its actual name (C3.1, G4). -/
-def e1 : E := .alloc 1 1 2
-def e1p : Ref E := ⟨e1, .pos⟩
-def e1n : Ref E := ⟨e1, .neg⟩
-def nP : Nat := 7
-
-def lwR2 : List (LStep E D) :=
-  [.comp (encR [] + mk [.prov e1n]), .spawn (mk [.prov e1n]) e1 .pos, .comp (encR [(nP, e1p)])]
-def ΛR2a : LView E D := { ΛR1 with priv := encR [] + mk [.prov e1n] }
-def ΛR2b : LView E D :=
-  { ΛR2a with owned := fun r => ΛR2a.owned r ∨ r = e1p, inc := setAt ΛR2a.inc e1p 0 }
-def ΛR2 : LView E D := { ΛR2b with priv := encR [(nP, e1p)] }
-def tR2 : List (TStep Nat E D) :=
-  [.comp 1 (encR [] + mk [.prov e1n]), .spawn 1 2 (mk [.prov e1n]) e1 .pos,
-    .comp 1 (encR [(nP, e1p)])]
-def k4 : EState Nat E D := ⟨applyPath k3.M tR2, k3.J ++ [⟨k3.η, creR, tR2, none⟩], k3.η⟩
-def s10 : S := { s9 with k := k4, right := setAt s9.right creR (some ⟨1, 1, 2, ΛR2, 1⟩) }
-
-theorem regR2 : RegStep decR encR ΛR1 lwR2 :=
-  RegStep.create [] nP _ (mk [.prov e1n]) e1 .pos rfl
-
-theorem fresh_e1 : ¬ ΛR2a.names e1 := by
+theorem fresh_e1 : ¬ ΛR1b.names e1 := by
   rintro ⟨s, h⟩
   cases s
   · exact absurd h (by decide : ¬ ownerOf k1.M e1p = some 1)
   · exact absurd h (by decide : ¬ ownerOf k1.M e1n = some 1)
 
-theorem lexecR2 : LExecN ℓ 1 ΛR1 lwR2 (some ΛR2) :=
-  ⟨⟨by simp [lwR2], trivial, ⟨⟨encR [], rfl⟩, fresh_e1⟩, trivial, rfl⟩,
-    fun h => by simp [lwR2] at h⟩
+theorem lexecR1 : LExecN ℓ 0 ΛR0 lwR1 (some ΛR1) :=
+  ⟨⟨by simp [lwR1], ⟨(by decide : ownerOf k1.M e0n = some 1), by decide⟩, trivial,
+    ⟨⟨encR [], rfl⟩, fresh_e1⟩, trivial, rfl⟩, fun h => by simp [lwR1] at h⟩
 
-theorem execR2 : Exec ℓ k3.M 1 tR2 (applyPath k3.M tR2) :=
-  ⟨by simp [tR2], ⟨⟨encR [], by decide, trivial⟩, rfl,
+theorem execR1 : Exec ℓ k1.M 1 tR1 (applyPath k1.M tR1) :=
+  ⟨by simp [tR1], ⟨⟨by decide, by decide, mk [.root []], by decide⟩, by decide,
+    ⟨mk [.root [], .create 7], by decide, trivial⟩, rfl,
     ⟨encR [], by decide, by decide, by decide⟩, rfl,
     ⟨encR [] + mk [.prov e1n], by decide, trivial⟩, rfl, trivial⟩, rfl⟩
 
-theorem step10 : CStepL ℓ M0 s9 (.commit creR 1 1 1 lwR2) s10 :=
-  CStepL.commit (a := 1) (ρ := id) (t := tR2) (r := some ΛR2) rfl (by decide) lexecR2
-    ⟨⟨rfl, 2, e1, rfl, rfl, (setAt_id_self e1).symm⟩, execR2⟩ ⟨creR, execR2, by decide, rfl, rfl⟩
-    ⟨ΛR2, updR_id _, rfl⟩ (by simp [tR2, PNames, allocName, e1])
+theorem step4 : CStepL ℓ M0 s3 (.commit creR 1 1 0 lwR1) s4 :=
+  CStepL.commit (a := 1) (ρ := id) (t := tR1) (r := some ΛR1) rfl (by decide) lexecR1
+    ⟨⟨rfl, rfl, 2, e1, rfl, rfl, (setAt_id_self e1).symm⟩, execR1⟩
+    ⟨creR, execR1, by decide, rfl, rfl⟩ ⟨ΛR1, updR_id _, rfl⟩ (by simp [tR1, PNames, allocName, e1])
 
-/-- `P`, the executor `2`, created by Root's record `4` at step `2`. -/
-def creP : Cre Nat := .alloc 0 4 2
-
-/-- `P` exists with the data Root chose, which names its registry connection `e₁⁻` by its
-    actual name; Root owns `e₁⁺` and has registered it. -/
+/-- `P`, the executor `2`, created by Root's record `2` at step `3`, with the typed initial
+    state Root chose, naming its registry connection `e₁⁻`; Root owns `e₁⁺` and has
+    registered it. -/
 theorem created_P :
-    (ids M0 k4.J).exec 2 = some creP ∧ k4.M.2.lookup 2 = some (mk [.prov e1n]) ∧
-      ownerOf k4.M e1p = some 1 ∧ ownerOf k4.M e1n = some 2 ∧
-      k4.M.2.lookup 1 = some (encR [(nP, e1p)]) := by decide
+    (ids M0 k2.J).exec 2 = some creP ∧ k2.M.2.lookup 2 = some (mk [.prov e1n]) ∧
+      ownerOf k2.M e1p = some 1 ∧ ownerOf k2.M e1n = some 2 ∧
+      k2.M.2.lookup 1 = some (encR [(7, e1p)]) := by decide
 
-/-! ### 6. `P` provisions a child `a` with an access channel to Root -/
+def lwR2 : List (LStep E D) :=
+  [.read e0n 0 (mk [.data 0]), .comp (encR [(7, e1p)] + mk [.ok]),
+    .write e0n (encR [(7, e1p)]) (mk [.ok])]
+def ΛR2a : LView E D :=
+  { ΛR1 with priv := ΛR1.priv + mk [.data 0], inc := setAt ΛR1.inc e0n 0 }
+def ΛR2b : LView E D := { ΛR2a with priv := encR [(7, e1p)] + mk [.ok] }
+def ΛR2 : LView E D :=
+  { ΛR2b with priv := encR [(7, e1p)],
+              inc := setAt ΛR2b.inc e0n.dual (ΛR2b.inc e0n.dual + mk [.ok]) }
+def tR2 : List (TStep Nat E D) :=
+  [.read e0p 0 (mk [.data 0]), .comp 1 (encR [(7, e1p)] + mk [.ok]),
+    .write e0n (encR [(7, e1p)]) (mk [.ok])]
+def k3 : EState Nat E D := ⟨applyPath k2.M tR2, k2.J ++ [⟨k2.η, creR, tR2, none⟩], k2.η⟩
+def s5 : S := { s4 with k := k3, right := setAt s4.right creR (some ⟨1, 1, 2, ΛR2, 1⟩) }
 
-def ΛP0 : LView E D := observe k4 2
+theorem regR2 : RegStep Rg ΛR1 lwR2 :=
+  RegStep.reply [(7, e1p)] e0n 0 (mk [.data 0]) (mk [.ok]) rfl
+
+theorem lexecR2 : LExecN ℓ 1 ΛR1 lwR2 (some ΛR2) :=
+  ⟨⟨by simp [lwR2], ⟨Or.inl (by decide : ownerOf k1.M e0n = some 1), by decide⟩, trivial,
+    ⟨Or.inl (by decide : ownerOf k1.M e0n = some 1), rfl⟩, rfl⟩, fun h => by simp [lwR2] at h⟩
+
+theorem execR2 : Exec ℓ k2.M 1 tR2 (applyPath k2.M tR2) :=
+  ⟨by simp [tR2], ⟨⟨by decide, by decide, encR [(7, e1p)], by decide⟩, by decide,
+    ⟨encR [(7, e1p)] + mk [.data 0], by decide, trivial⟩, rfl,
+    ⟨by decide, by decide⟩, by decide, trivial⟩, rfl⟩
+
+theorem step5 : CStepL ℓ M0 s4 (.commit creR 1 1 1 lwR2) s5 :=
+  CStepL.commit (a := 1) (ρ := id) (t := tR2) (r := some ΛR2) rfl (by decide) lexecR2
+    ⟨⟨rfl, rfl, rfl, rfl⟩, execR2⟩ ⟨creR, execR2, by decide, rfl, rfl⟩ ⟨ΛR2, updR_id _, rfl⟩
+    (by simp [tR2, PNames, allocName])
+
+/-! ## 3. `u` observes the answer and asks for a lookup -/
+
+/-- The answer is on `e₀⁻`, and `u`'s held right does not show it (D-V2). -/
+theorem reply_hidden :
+    payloadOf k3.M e0n = some (mk [.ok]) ∧ ΛU1.inc e0p = 0 := ⟨by decide, by decide⟩
+
+def s6 : S := { s5 with right := setAt s5.right creU none }
+
+theorem step6 : CStepL ℓ M0 s5 (.release creU 0 0) s6 :=
+  .other (DStepL.release rfl) (fun _ _ _ _ _ h => by cases h)
+
+def ΛU2 : LView E D := observe k3 0
+def s7 : S :=
+  { s6 with right := setAt s6.right creU (some ⟨0, 2, 0, ΛU2, 3⟩),
+            issued := fun y => s6.issued y ∨ y = 2 }
+
+theorem step7 : CStepL ℓ M0 s6 (.acquire creU 0 2) s7 :=
+  .other (DStepL.acquire (a := 0) rfl (by decide) (exec_of (cre := creU) (by decide) (by decide) rfl)
+    (by rintro ((h | h) | h) <;> cases h)) (fun _ _ _ _ _ h => by cases h)
+
+/-- Interaction: the answer committed by `r` is in the view of a right of `u` acquired
+    after that commit. -/
+theorem interaction_resp : ΛU2.inc e0p = mk [.ok] := by decide
+
+def lwU2 : List (LStep E D) := [.read e0p 0 (mk [.ok]), .comp (mk [.user])]
+def ΛU2a : LView E D := { ΛU2 with priv := ΛU2.priv + mk [.ok], inc := setAt ΛU2.inc e0p 0 }
+def ΛU3 : LView E D := { ΛU2a with priv := mk [.user] }
+def tU2 : List (TStep Nat E D) := [.read e0n 0 (mk [.ok]), .comp 0 (mk [.user])]
+def k4 : EState Nat E D := ⟨applyPath k3.M tU2, k3.J ++ [⟨k3.η, creU, tU2, none⟩], k3.η⟩
+def s8 : S := { s7 with k := k4, right := setAt s7.right creU (some ⟨0, 2, 1, ΛU3, 3⟩) }
+
+theorem userU2 : UserStep ΛU2 lwU2 := UserStep.recv e0p 0 (mk [.ok])
+
+theorem lexecU2 : LExecN ℓ 0 ΛU2 lwU2 (some ΛU3) :=
+  ⟨⟨by simp [lwU2], ⟨(by decide : ownerOf k3.M e0p = some 0), by decide⟩, trivial, rfl⟩,
+    fun h => by simp [lwU2] at h⟩
+
+theorem execU2 : Exec ℓ k3.M 0 tU2 (applyPath k3.M tU2) :=
+  ⟨by simp [tU2], ⟨⟨by decide, by decide, mk [.user], by decide⟩, by decide,
+    ⟨mk [.user, .ok], by decide, trivial⟩, rfl, trivial⟩, rfl⟩
+
+theorem step8 : CStepL ℓ M0 s7 (.commit creU 0 2 0 lwU2) s8 :=
+  CStepL.commit (a := 0) (ρ := id) (t := tU2) (r := some ΛU3) rfl (by decide) lexecU2
+    ⟨⟨rfl, rfl, rfl⟩, execU2⟩ ⟨creU, execU2, by decide, rfl, rfl⟩ ⟨ΛU3, updR_id _, rfl⟩
+    (by simp [tU2, PNames, allocName])
+
+def mU2 : D := mk [.lookup 7, .create 8]
+def lwU3 : List (LStep E D) := [.comp (mk [.user] + mU2), .write e0p (mk [.user]) mU2]
+def ΛU4a : LView E D := { ΛU3 with priv := mk [.user] + mU2 }
+def ΛU4 : LView E D :=
+  { ΛU4a with priv := mk [.user], inc := setAt ΛU4a.inc e0p.dual (ΛU4a.inc e0p.dual + mU2) }
+def tU3 : List (TStep Nat E D) := [.comp 0 (mk [.user] + mU2), .write e0p (mk [.user]) mU2]
+def k5 : EState Nat E D := ⟨applyPath k4.M tU3, k4.J ++ [⟨k4.η, creU, tU3, none⟩], k4.η⟩
+def s9 : S := { s8 with k := k5, right := setAt s8.right creU (some ⟨0, 2, 2, ΛU4, 3⟩) }
+
+theorem userU3 : UserStep ΛU3 lwU3 := UserStep.send e0p mU2
+
+theorem lexecU3 : LExecN ℓ 1 ΛU3 lwU3 (some ΛU4) :=
+  ⟨⟨by simp [lwU3], trivial, ⟨(by decide : ownerOf k3.M e0p = some 0), rfl⟩, rfl⟩,
+    fun h => by simp [lwU3] at h⟩
+
+theorem execU3 : Exec ℓ k4.M 0 tU3 (applyPath k4.M tU3) :=
+  ⟨by simp [tU3], ⟨⟨mk [.user], by decide, trivial⟩, rfl, ⟨by decide, by decide⟩, by decide, trivial⟩,
+    rfl⟩
+
+theorem step9 : CStepL ℓ M0 s8 (.commit creU 0 2 1 lwU3) s9 :=
+  CStepL.commit (a := 0) (ρ := id) (t := tU3) (r := some ΛU4) rfl (by decide) lexecU3
+    ⟨⟨rfl, rfl, rfl⟩, execU3⟩ ⟨creU, execU3, by decide, rfl, rfl⟩ ⟨ΛU4, updR_id _, rfl⟩
+    (by simp [tU3, PNames, allocName])
+
+/-! ## 4. Root connects `u` to `P` (discovery) -/
+
+def s10 : S := { s9 with right := setAt s9.right creR none }
+
+theorem step10 : CStepL ℓ M0 s9 (.release creR 1 1) s10 :=
+  .other (DStepL.release rfl) (fun _ _ _ _ _ h => by cases h)
+
+def ΛR3 : LView E D := observe k5 1
 def s11 : S :=
-  { s10 with right := setAt s10.right creP (some ⟨4, 4, 0, ΛP0, 4⟩),
-             issued := fun y => s10.issued y ∨ y = 4 }
+  { s10 with right := setAt s10.right creR (some ⟨1, 3, 0, ΛR3, 5⟩),
+             issued := fun y => s10.issued y ∨ y = 3 }
 
-theorem step11 : CStepL ℓ M0 s10 (.acquire creP 4 4) s11 :=
-  .other (DStepL.acquire (a := 2) rfl (by decide) (exec_of (cre := creP) (by decide) (by decide) rfl)
+theorem step11 : CStepL ℓ M0 s10 (.acquire creR 1 3) s11 :=
+  .other (DStepL.acquire (a := 1) rfl (by decide) (exec_of (cre := creR) (by decide) (by decide) rfl)
+    (by rintro (((h | h) | h) | h) <;> cases h)) (fun _ _ _ _ _ h => by cases h)
+
+/-- The new channel between `u` and `P`: canonical name `(3, 0, 2)`. -/
+def f : E := .alloc 3 0 2
+def fp : Ref E := ⟨f, .pos⟩
+def fn : Ref E := ⟨f, .neg⟩
+
+def lwR3 : List (LStep E D) :=
+  connectSteps e0n (mk [.create 8]) (mk [.lookup 7]) e1p f .pos (encR [(7, e1p)])
+def ΛR4a : LView E D :=
+  { ΛR3 with priv := ΛR3.priv + mk [.lookup 7], inc := setAt ΛR3.inc e0n (mk [.create 8]) }
+def ΛR4b : LView E D :=
+  { ΛR4a with
+    owned := fun r => (ΛR4a.owned r ∨ r = ⟨f, .pos⟩) ∨ (r = ⟨f, Sign.pos.flip⟩ ∧ ΛR4a.owned e1p.dual),
+    inc := setAt (setAt ΛR4a.inc ⟨f, .pos⟩ 0) ⟨f, Sign.pos.flip⟩ 0 }
+def ΛR4c : LView E D :=
+  { ΛR4b with owned := fun r => ΛR4b.owned r ∧ (r ≠ ⟨f, .pos⟩ ∨ ΛR4b.owned e0n.dual) }
+def ΛR4 : LView E D := { ΛR4c with priv := encR [(7, e1p)] }
+def tR3 : List (TStep Nat E D) :=
+  [.read e0p (mk [.create 8]) (mk [.lookup 7]), .dup 1 2 e1p f .pos, .xfer ⟨f, .pos⟩ e0n 0,
+    .comp 1 (encR [(7, e1p)])]
+def k6 : EState Nat E D := ⟨applyPath k5.M tR3, k5.J ++ [⟨k5.η, creR, tR3, none⟩], k5.η⟩
+def s12 : S := { s11 with k := k6, right := setAt s11.right creR (some ⟨1, 3, 1, ΛR4, 5⟩) }
+
+theorem regR3 : RegStep Rg ΛR3 lwR3 :=
+  RegStep.connect [(7, e1p)] 7 e0n (mk [.create 8]) e1p f .pos (by decide) (Or.inl rfl)
+    List.mem_cons_self
+
+theorem fresh_f : ¬ ΛR4a.names f := by
+  rintro ⟨s, h⟩
+  cases s
+  · exact absurd h (by decide : ¬ ownerOf k5.M fp = some 1)
+  · exact absurd h (by decide : ¬ ownerOf k5.M fn = some 1)
+
+theorem lexecR3 : LExecN ℓ 0 ΛR3 lwR3 (some ΛR4) :=
+  ⟨⟨by simp [lwR3, connectSteps], ⟨(by decide : ownerOf k5.M e0n = some 1), by decide⟩,
+    ⟨(by decide : ownerOf k5.M e1p = some 1), fresh_f⟩,
+    ⟨Or.inl (Or.inr rfl), Or.inl (Or.inl (by decide : ownerOf k5.M e0n = some 1))⟩, trivial, rfl⟩,
+    fun h => by simp [lwR3, connectSteps] at h⟩
+
+theorem execR3 : Exec ℓ k5.M 1 tR3 (applyPath k5.M tR3) :=
+  ⟨by simp [tR3], ⟨⟨by decide, by decide, encR [(7, e1p)], by decide⟩, by decide,
+    ⟨by decide, by decide, by decide, by decide⟩, rfl,
+    ⟨by decide, by decide, by decide, by decide⟩, by decide,
+    ⟨encR [(7, e1p)] + mk [.lookup 7], by decide, trivial⟩, rfl, trivial⟩, rfl⟩
+
+theorem step12 : CStepL ℓ M0 s11 (.commit creR 1 3 0 lwR3) s12 :=
+  CStepL.commit (a := 1) (ρ := id) (t := tR3) (r := some ΛR4) rfl (by decide) lexecR3
+    ⟨⟨rfl, 2, f, rfl, 0, rfl, rfl, (setAt_id_self f).symm⟩, execR3⟩
+    ⟨creR, execR3, by decide, rfl, rfl⟩ ⟨ΛR4, updR_id _, rfl⟩ (by simp [tR3, PNames, allocName, f])
+
+/-- Discovery on the run (C9): the requester `u` (the owner of `e₀⁺`) holds one end of the
+    new channel, and `P` (the owner of `e₁⁻`) the other. -/
+theorem discovered :
+    ∃ creq cq, ownerOf k5.M e0n.dual = some creq ∧ ownerOf k5.M e1p.dual = some cq ∧
+      f ∉ k5.M.1.L ∧ ownerOf k6.M fp = some creq ∧ ownerOf k6.M fn = some cq :=
+  c_discovery step12 (by simp [connectSteps, Canonical, lallocName, f])
+
+theorem discovered_u_P : ownerOf k6.M fp = some 0 ∧ ownerOf k6.M fn = some 2 := by decide
+
+/-! ## 5. `u` asks `P` for two executors -/
+
+def s13 : S := { s12 with right := setAt s12.right creU none }
+
+theorem step13 : CStepL ℓ M0 s12 (.release creU 0 2) s13 :=
+  .other (DStepL.release rfl) (fun _ _ _ _ _ h => by cases h)
+
+def ΛU5 : LView E D := observe k6 0
+def s14 : S :=
+  { s13 with right := setAt s13.right creU (some ⟨0, 4, 0, ΛU5, 6⟩),
+             issued := fun y => s13.issued y ∨ y = 4 }
+
+theorem step14 : CStepL ℓ M0 s13 (.acquire creU 0 4) s14 :=
+  .other (DStepL.acquire (a := 0) rfl (by decide) (exec_of (cre := creU) (by decide) (by decide) rfl)
     (by rintro ((((h | h) | h) | h) | h) <;> cases h)) (fun _ _ _ _ _ h => by cases h)
 
-/-- The provider's state: its registry connection. -/
-def decP (d : D) : Option (Ref E) :=
-  match Msgs.theOnly d with
-  | some (.prov q) => some q
-  | _ => none
+def mU3 : D := mk [.make 1, .make 2]
+def lwU4 : List (LStep E D) := [.comp (mk [.user] + mU3), .write fp (mk [.user]) mU3]
+def ΛU6a : LView E D := { ΛU5 with priv := mk [.user] + mU3 }
+def ΛU6 : LView E D :=
+  { ΛU6a with priv := mk [.user], inc := setAt ΛU6a.inc fp.dual (ΛU6a.inc fp.dual + mU3) }
+def tU4 : List (TStep Nat E D) := [.comp 0 (mk [.user] + mU3), .write fp (mk [.user]) mU3]
+def k7 : EState Nat E D := ⟨applyPath k6.M tU4, k6.J ++ [⟨k6.η, creU, tU4, none⟩], k6.η⟩
+def s15 : S := { s14 with k := k7, right := setAt s14.right creU (some ⟨0, 4, 1, ΛU6, 6⟩) }
 
-def encP (q : Ref E) : D := mk [.prov q]
+theorem userU4 : UserStep ΛU5 lwU4 := UserStep.send fp mU3
 
-/-- The names of `P`'s first provisioning commit, canonical for right `4`, number `0`. -/
-def fA : E := .alloc 4 0 3
-def eA : E := .alloc 4 0 4
-def gA : E := .alloc 4 0 6
-def va : D := mk [.child 1]
+theorem lexecU4 : LExecN ℓ 0 ΛU5 lwU4 (some ΛU6) :=
+  ⟨⟨by simp [lwU4], trivial, ⟨(by decide : ownerOf k6.M fp = some 0), rfl⟩, rfl⟩,
+    fun h => by simp [lwU4] at h⟩
 
-def lwPa : List (LStep E D) := provisionSteps e1n 0 0 (encP e1n + va) e1n fA .pos va eA .pos gA .pos (encP e1n)
+theorem execU4 : Exec ℓ k6.M 0 tU4 (applyPath k6.M tU4) :=
+  ⟨by simp [tU4], ⟨⟨mk [.user], by decide, trivial⟩, rfl, ⟨by decide, by decide⟩, by decide, trivial⟩,
+    rfl⟩
 
-abbrev Λa1 : LView E D := { ΛP0 with priv := ΛP0.priv + 0, inc := setAt ΛP0.inc e1n 0 }
+theorem step15 : CStepL ℓ M0 s14 (.commit creU 0 4 0 lwU4) s15 :=
+  CStepL.commit (a := 0) (ρ := id) (t := tU4) (r := some ΛU6) rfl (by decide) lexecU4
+    ⟨⟨rfl, rfl, rfl⟩, execU4⟩ ⟨creU, execU4, by decide, rfl, rfl⟩ ⟨ΛU6, updR_id _, rfl⟩
+    (by simp [tU4, PNames, allocName])
+
+/-! ## 6. `P` provisions `a` and `b` for `u` -/
+
+def ΛP0 : LView E D := observe k7 2
+def s16 : S :=
+  { s15 with right := setAt s15.right creP (some ⟨2, 5, 0, ΛP0, 7⟩),
+             issued := fun y => s15.issued y ∨ y = 5 }
+
+theorem step16 : CStepL ℓ M0 s15 (.acquire creP 2 5) s16 :=
+  .other (DStepL.acquire (a := 2) rfl (by decide) (exec_of (cre := creP) (by decide) (by decide) rfl)
+    (by rintro (((((h | h) | h) | h) | h) | h) <;> cases h)) (fun _ _ _ _ _ h => by cases h)
+
+/-- The names of `P`'s first provisioning commit, canonical for right `5`, number `0`. -/
+def fA : E := .alloc 5 0 3
+def eA : E := .alloc 5 0 4
+def gA : E := .alloc 5 0 6
+def va : D := mk [.dev 1]
+
+def lwPa : List (LStep E D) :=
+  provisionSteps fn (mk [.make 2]) (mk [.make 1]) (encP e1n + va) e1n fA .pos va eA .pos gA .pos
+    (encP e1n)
+
+abbrev Λa1 : LView E D :=
+  { ΛP0 with priv := ΛP0.priv + mk [.make 1], inc := setAt ΛP0.inc fn (mk [.make 2]) }
 abbrev Λa2 : LView E D := { Λa1 with priv := encP e1n + va }
 abbrev Λa3 : LView E D :=
   { Λa2 with
@@ -349,33 +682,34 @@ abbrev Λa6 : LView E D :=
       (r = ⟨gA, Sign.pos.flip⟩ ∧ Λa5.owned (⟨eA, .pos⟩ : Ref E).dual),
     inc := setAt (setAt Λa5.inc ⟨gA, .pos⟩ 0) ⟨gA, Sign.pos.flip⟩ 0 }
 abbrev Λa7 : LView E D :=
-  { Λa6 with owned := fun r => Λa6.owned r ∧ (r ≠ ⟨gA, .pos⟩ ∨ Λa6.owned e1n.dual) }
+  { Λa6 with owned := fun r => Λa6.owned r ∧ (r ≠ ⟨gA, .pos⟩ ∨ Λa6.owned fn.dual) }
 abbrev Λa8 : LView E D := { Λa7 with priv := encP e1n }
 
 def tPa : List (TStep Nat E D) :=
-  [.read e1p 0 0, .comp 2 (encP e1n + va), .dup 2 1 e1n fA .pos, .spawn 2 3 va eA .pos,
-    .xfer ⟨fA, .pos⟩ ⟨eA, .pos⟩ 3, .dup 2 3 ⟨eA, .pos⟩ gA .pos, .xfer ⟨gA, .pos⟩ e1n 1,
-    .comp 2 (encP e1n)]
-def k5 : EState Nat E D := ⟨applyPath k4.M tPa, k4.J ++ [⟨k4.η, creP, tPa, none⟩], k4.η⟩
-def s12 : S := { s11 with k := k5, right := setAt s11.right creP (some ⟨4, 4, 1, Λa8, 4⟩) }
+  [.read fp (mk [.make 2]) (mk [.make 1]), .comp 2 (encP e1n + va), .dup 2 1 e1n fA .pos,
+    .spawn 2 3 va eA .pos, .xfer ⟨fA, .pos⟩ ⟨eA, .pos⟩ 3, .dup 2 3 ⟨eA, .pos⟩ gA .pos,
+    .xfer ⟨gA, .pos⟩ fn 0, .comp 2 (encP e1n)]
+def k8 : EState Nat E D := ⟨applyPath k7.M tPa, k7.J ++ [⟨k7.η, creP, tPa, none⟩], k7.η⟩
+def s17 : S := { s16 with k := k8, right := setAt s16.right creP (some ⟨2, 5, 1, Λa8, 7⟩) }
 
-theorem provPa : ProvStep decP encP (fun _ _ _ => True) id ΛP0 lwPa :=
-  ProvStep.provision e1n e1n e1n 0 0 va fA eA gA .pos .pos .pos (by decide) trivial
+theorem provPa : ProvStep decP encP Prov id ΛP0 lwPa :=
+  ProvStep.provision e1n e1n fn (mk [.make 2]) (mk [.make 1]) va fA eA gA .pos .pos .pos
+    (by decide) ⟨1, rfl, rfl⟩
 
 theorem lexecPa : LExecN ℓ 0 ΛP0 lwPa (some Λa8) := by
-  refine ⟨⟨by simp [lwPa, provisionSteps], ⟨(by decide : ownerOf k4.M e1n = some 2), by decide⟩,
-    trivial, ⟨(by decide : ownerOf k4.M e1n = some 2), ?_⟩, ⟨⟨encP e1n, rfl⟩, ?_⟩,
+  refine ⟨⟨by simp [lwPa, provisionSteps], ⟨(by decide : ownerOf k7.M fn = some 2), by decide⟩,
+    trivial, ⟨(by decide : ownerOf k7.M e1n = some 2), ?_⟩, ⟨⟨encP e1n, rfl⟩, ?_⟩,
     ⟨Or.inl (Or.inl (Or.inr rfl)), Or.inr rfl⟩, ⟨⟨Or.inr rfl, Or.inl (by decide)⟩, ?_⟩,
     ⟨Or.inl (Or.inr rfl), Or.inl (Or.inl ⟨Or.inl (Or.inl (Or.inl
-      (by decide : ownerOf k4.M e1n = some 2))), Or.inl (by decide)⟩)⟩,
+      (by decide : ownerOf k7.M fn = some 2))), Or.inl (by decide)⟩)⟩,
     trivial, rfl⟩, fun h => by simp [lwPa, provisionSteps] at h⟩
   all_goals
     rintro ⟨s, h⟩
     cases s <;> simp only [ΛP0, observe] at h <;> revert h <;> decide
 
-theorem execPa : Exec ℓ k4.M 2 tPa (applyPath k4.M tPa) :=
+theorem execPa : Exec ℓ k7.M 2 tPa (applyPath k7.M tPa) :=
   ⟨by simp [tPa], ⟨⟨by decide, by decide, mk [.prov e1n], by decide⟩, by decide,
-    ⟨mk [.prov e1n] + 0, by decide, trivial⟩, rfl,
+    ⟨mk [.prov e1n, .make 1], by decide, trivial⟩, rfl,
     ⟨by decide, by decide, by decide, by decide⟩, rfl,
     ⟨encP e1n, by decide, by decide, by decide⟩, rfl,
     ⟨by decide, by decide, by decide, by decide⟩, by decide,
@@ -386,49 +720,46 @@ theorem execPa : Exec ℓ k4.M 2 tPa (applyPath k4.M tPa) :=
 theorem setAt3 : setAt (setAt (setAt id fA fA) eA eA) gA gA = id := by
   rw [setAt_id_self, setAt_id_self, setAt_id_self]
 
-theorem step12 : CStepL ℓ M0 s11 (.commit creP 4 4 0 lwPa) s12 :=
+theorem step17 : CStepL ℓ M0 s16 (.commit creP 2 5 0 lwPa) s17 :=
   CStepL.commit (a := 2) (ρ := id) (t := tPa) (r := some Λa8) rfl (by decide) lexecPa
-    ⟨⟨rfl, rfl, 1, fA, rfl, 3, eA, rfl, 3, rfl, 3, gA, rfl, 1, rfl, rfl, setAt3.symm⟩, execPa⟩
+    ⟨⟨rfl, rfl, 1, fA, rfl, 3, eA, rfl, 3, rfl, 3, gA, rfl, 0, rfl, rfl, setAt3.symm⟩, execPa⟩
     ⟨creP, execPa, by decide, rfl, rfl⟩ ⟨Λa8, updR_id _, rfl⟩
     (by simp [tPa, PNames, allocName, fA, eA, gA])
 
-/-- `a`, the executor `3`, created by `P`'s record `5` at step `4`. -/
-def creA : Cre Nat := .alloc 0 5 4
-
-/-- Provisioning and access on the run (C9): `a` exists with the data `P` chose; Root holds
-    an end of a new channel to `a`; `a` holds an end of a new channel whose other end Root
-    owns; `P` keeps its end of `a`'s channel. -/
+/-- Provisioning and access on the run, for the actual requester `u`: `a` exists with the
+    data `P` chose; `u` holds an end of a new channel to `a`; `a` holds an end of a new
+    channel whose other end Root owns; `P` keeps its end of `a`'s channel. -/
 theorem provisioned_a :
-    (ids M0 k5.J).exec 3 = some creA ∧ k5.M.2.lookup 3 = some va ∧
-      ownerOf k5.M ⟨gA, .pos⟩ = some 1 ∧ ownerOf k5.M ⟨gA, .neg⟩ = some 3 ∧
-      ownerOf k5.M ⟨fA, .pos⟩ = some 3 ∧ ownerOf k5.M ⟨fA, .neg⟩ = some 1 ∧
-      ownerOf k5.M ⟨eA, .pos⟩ = some 2 ∧ ownerOf k5.M ⟨eA, .neg⟩ = some 3 := by decide
+    (ids M0 k8.J).exec 3 = some creA ∧ k8.M.2.lookup 3 = some va ∧
+      ownerOf k8.M ⟨gA, .pos⟩ = some 0 ∧ ownerOf k8.M ⟨gA, .neg⟩ = some 3 ∧
+      ownerOf k8.M ⟨fA, .pos⟩ = some 3 ∧ ownerOf k8.M ⟨fA, .neg⟩ = some 1 ∧
+      ownerOf k8.M ⟨eA, .pos⟩ = some 2 ∧ ownerOf k8.M ⟨eA, .neg⟩ = some 3 := by decide
 
-/-! ### 7. `P` releases, acquires a new right, and provisions `b` -/
+def s18 : S := { s17 with right := setAt s17.right creP none }
 
-def s13 : S := { s12 with right := setAt s12.right creP none }
-
-theorem step13 : CStepL ℓ M0 s12 (.release creP 4 4) s13 :=
+theorem step18 : CStepL ℓ M0 s17 (.release creP 2 5) s18 :=
   .other (DStepL.release rfl) (fun _ _ _ _ _ h => by cases h)
 
-def ΛP1 : LView E D := observe k5 2
-def s14 : S :=
-  { s13 with right := setAt s13.right creP (some ⟨5, 5, 0, ΛP1, 5⟩),
-             issued := fun y => s13.issued y ∨ y = 5 }
+def ΛP1 : LView E D := observe k8 2
+def s19 : S :=
+  { s18 with right := setAt s18.right creP (some ⟨2, 6, 0, ΛP1, 8⟩),
+             issued := fun y => s18.issued y ∨ y = 6 }
 
-theorem step14 : CStepL ℓ M0 s13 (.acquire creP 5 5) s14 :=
+theorem step19 : CStepL ℓ M0 s18 (.acquire creP 2 6) s19 :=
   .other (DStepL.acquire (a := 2) rfl (by decide) (exec_of (cre := creP) (by decide) (by decide) rfl)
-    (by rintro (((((h | h) | h) | h) | h) | h) <;> cases h)) (fun _ _ _ _ _ h => by cases h)
+    (by rintro ((((((h | h) | h) | h) | h) | h) | h) <;> cases h)) (fun _ _ _ _ _ h => by cases h)
 
-/-- The names of `P`'s second provisioning commit, canonical for right `5`, number `0`. -/
-def fB : E := .alloc 5 0 3
-def eB : E := .alloc 5 0 4
-def gB : E := .alloc 5 0 6
-def vb : D := mk [.child 2]
+/-- The names of `P`'s second provisioning commit, canonical for right `6`, number `0`. -/
+def fB : E := .alloc 6 0 3
+def eB : E := .alloc 6 0 4
+def gB : E := .alloc 6 0 6
+def vb : D := mk [.dev 2]
 
-def lwPb : List (LStep E D) := provisionSteps e1n 0 0 (encP e1n + vb) e1n fB .pos vb eB .pos gB .pos (encP e1n)
+def lwPb : List (LStep E D) :=
+  provisionSteps fn 0 (mk [.make 2]) (encP e1n + vb) e1n fB .pos vb eB .pos gB .pos (encP e1n)
 
-abbrev Λb1 : LView E D := { ΛP1 with priv := ΛP1.priv + 0, inc := setAt ΛP1.inc e1n 0 }
+abbrev Λb1 : LView E D :=
+  { ΛP1 with priv := ΛP1.priv + mk [.make 2], inc := setAt ΛP1.inc fn 0 }
 abbrev Λb2 : LView E D := { Λb1 with priv := encP e1n + vb }
 abbrev Λb3 : LView E D :=
   { Λb2 with
@@ -445,33 +776,34 @@ abbrev Λb6 : LView E D :=
       (r = ⟨gB, Sign.pos.flip⟩ ∧ Λb5.owned (⟨eB, .pos⟩ : Ref E).dual),
     inc := setAt (setAt Λb5.inc ⟨gB, .pos⟩ 0) ⟨gB, Sign.pos.flip⟩ 0 }
 abbrev Λb7 : LView E D :=
-  { Λb6 with owned := fun r => Λb6.owned r ∧ (r ≠ ⟨gB, .pos⟩ ∨ Λb6.owned e1n.dual) }
+  { Λb6 with owned := fun r => Λb6.owned r ∧ (r ≠ ⟨gB, .pos⟩ ∨ Λb6.owned fn.dual) }
 abbrev Λb8 : LView E D := { Λb7 with priv := encP e1n }
 
 def tPb : List (TStep Nat E D) :=
-  [.read e1p 0 0, .comp 2 (encP e1n + vb), .dup 2 1 e1n fB .pos, .spawn 2 4 vb eB .pos,
-    .xfer ⟨fB, .pos⟩ ⟨eB, .pos⟩ 4, .dup 2 4 ⟨eB, .pos⟩ gB .pos, .xfer ⟨gB, .pos⟩ e1n 1,
-    .comp 2 (encP e1n)]
-def k6 : EState Nat E D := ⟨applyPath k5.M tPb, k5.J ++ [⟨k5.η, creP, tPb, none⟩], k5.η⟩
-def s15 : S := { s14 with k := k6, right := setAt s14.right creP (some ⟨5, 5, 1, Λb8, 5⟩) }
+  [.read fp 0 (mk [.make 2]), .comp 2 (encP e1n + vb), .dup 2 1 e1n fB .pos,
+    .spawn 2 4 vb eB .pos, .xfer ⟨fB, .pos⟩ ⟨eB, .pos⟩ 4, .dup 2 4 ⟨eB, .pos⟩ gB .pos,
+    .xfer ⟨gB, .pos⟩ fn 0, .comp 2 (encP e1n)]
+def k9 : EState Nat E D := ⟨applyPath k8.M tPb, k8.J ++ [⟨k8.η, creP, tPb, none⟩], k8.η⟩
+def s20 : S := { s19 with k := k9, right := setAt s19.right creP (some ⟨2, 6, 1, Λb8, 8⟩) }
 
-theorem provPb : ProvStep decP encP (fun _ _ _ => True) id ΛP1 lwPb :=
-  ProvStep.provision e1n e1n e1n 0 0 vb fB eB gB .pos .pos .pos (by decide) trivial
+theorem provPb : ProvStep decP encP Prov id ΛP1 lwPb :=
+  ProvStep.provision e1n e1n fn 0 (mk [.make 2]) vb fB eB gB .pos .pos .pos (by decide)
+    ⟨2, rfl, rfl⟩
 
 theorem lexecPb : LExecN ℓ 0 ΛP1 lwPb (some Λb8) := by
-  refine ⟨⟨by simp [lwPb, provisionSteps], ⟨(by decide : ownerOf k5.M e1n = some 2), by decide⟩,
-    trivial, ⟨(by decide : ownerOf k5.M e1n = some 2), ?_⟩, ⟨⟨encP e1n, rfl⟩, ?_⟩,
+  refine ⟨⟨by simp [lwPb, provisionSteps], ⟨(by decide : ownerOf k8.M fn = some 2), by decide⟩,
+    trivial, ⟨(by decide : ownerOf k8.M e1n = some 2), ?_⟩, ⟨⟨encP e1n, rfl⟩, ?_⟩,
     ⟨Or.inl (Or.inl (Or.inr rfl)), Or.inr rfl⟩, ⟨⟨Or.inr rfl, Or.inl (by decide)⟩, ?_⟩,
     ⟨Or.inl (Or.inr rfl), Or.inl (Or.inl ⟨Or.inl (Or.inl (Or.inl
-      (by decide : ownerOf k5.M e1n = some 2))), Or.inl (by decide)⟩)⟩,
+      (by decide : ownerOf k8.M fn = some 2))), Or.inl (by decide)⟩)⟩,
     trivial, rfl⟩, fun h => by simp [lwPb, provisionSteps] at h⟩
   all_goals
     rintro ⟨s, h⟩
     cases s <;> simp only [ΛP1, observe] at h <;> revert h <;> decide
 
-theorem execPb : Exec ℓ k5.M 2 tPb (applyPath k5.M tPb) :=
+theorem execPb : Exec ℓ k8.M 2 tPb (applyPath k8.M tPb) :=
   ⟨by simp [tPb], ⟨⟨by decide, by decide, mk [.prov e1n], by decide⟩, by decide,
-    ⟨mk [.prov e1n] + 0, by decide, trivial⟩, rfl,
+    ⟨mk [.prov e1n, .make 2], by decide, trivial⟩, rfl,
     ⟨by decide, by decide, by decide, by decide⟩, rfl,
     ⟨encP e1n, by decide, by decide, by decide⟩, rfl,
     ⟨by decide, by decide, by decide, by decide⟩, by decide,
@@ -482,412 +814,15 @@ theorem execPb : Exec ℓ k5.M 2 tPb (applyPath k5.M tPb) :=
 theorem setAt3b : setAt (setAt (setAt id fB fB) eB eB) gB gB = id := by
   rw [setAt_id_self, setAt_id_self, setAt_id_self]
 
-theorem step15 : CStepL ℓ M0 s14 (.commit creP 5 5 0 lwPb) s15 :=
+theorem step20 : CStepL ℓ M0 s19 (.commit creP 2 6 0 lwPb) s20 :=
   CStepL.commit (a := 2) (ρ := id) (t := tPb) (r := some Λb8) rfl (by decide) lexecPb
-    ⟨⟨rfl, rfl, 1, fB, rfl, 4, eB, rfl, 4, rfl, 4, gB, rfl, 1, rfl, rfl, setAt3b.symm⟩, execPb⟩
+    ⟨⟨rfl, rfl, 1, fB, rfl, 4, eB, rfl, 4, rfl, 4, gB, rfl, 0, rfl, rfl, setAt3b.symm⟩, execPb⟩
     ⟨creP, execPb, by decide, rfl, rfl⟩ ⟨Λb8, updR_id _, rfl⟩
     (by simp [tPb, PNames, allocName, fB, eB, gB])
 
-/-- `b`, the executor `4`, created by `P`'s record `6` at step `4`. -/
-def creB : Cre Nat := .alloc 0 6 4
-
 theorem provisioned_b :
-    (ids M0 k6.J).exec 4 = some creB ∧ k6.M.2.lookup 4 = some vb ∧
-      ownerOf k6.M ⟨gB, .pos⟩ = some 1 ∧ ownerOf k6.M ⟨gB, .neg⟩ = some 4 ∧
-      ownerOf k6.M ⟨fB, .pos⟩ = some 4 ∧ ownerOf k6.M ⟨fB, .neg⟩ = some 1 := by decide
-
-/-! ### 8. Root unregisters `P`; the endpoint stays Root's -/
-
-def lwR3 : List (LStep E D) := [.comp (encR [])]
-def ΛR3 : LView E D := { ΛR2 with priv := encR [] }
-def tR3 : List (TStep Nat E D) := [.comp 1 (encR [])]
-def k7 : EState Nat E D := ⟨applyPath k6.M tR3, k6.J ++ [⟨k6.η, creR, tR3, none⟩], k6.η⟩
-def s16 : S := { s15 with k := k7, right := setAt s15.right creR (some ⟨1, 1, 3, ΛR3, 1⟩) }
-
-theorem regR3 : RegStep decR encR ΛR2 lwR3 :=
-  RegStep.unregister [(nP, e1p)] [] rfl (fun _ h => absurd h List.not_mem_nil)
-
-theorem lexecR3 : LExecN ℓ 2 ΛR2 lwR3 (some ΛR3) :=
-  ⟨⟨by simp [lwR3], trivial, rfl⟩, fun h => by simp [lwR3] at h⟩
-
-theorem execR3 : Exec ℓ k6.M 1 tR3 (applyPath k6.M tR3) :=
-  ⟨by simp [tR3], ⟨⟨encR [(nP, e1p)], by decide, trivial⟩, rfl, trivial⟩, rfl⟩
-
-theorem step16 : CStepL ℓ M0 s15 (.commit creR 1 1 2 lwR3) s16 :=
-  CStepL.commit (a := 1) (ρ := id) (t := tR3) (r := some ΛR3) rfl (by decide) lexecR3
-    ⟨⟨rfl, rfl⟩, execR3⟩ ⟨creR, execR3, by decide, rfl, rfl⟩ ⟨ΛR3, updR_id _, rfl⟩
-    (by simp [tR3, PNames, allocName])
-
-/-- Unregistering is not ending: the registry is empty, and Root still owns `e₁⁺`. -/
-theorem unregistered : k7.M.2.lookup 1 = some (encR []) ∧ ownerOf k7.M e1p = some 1 ∧
-    ownerOf k7.M e1n = some 2 := by decide
-
-/-! ### 9. `P` hands its endpoints back over its registry connection -/
-
-def s17 : S := { s16 with right := setAt s16.right creP none }
-
-theorem step17 : CStepL ℓ M0 s16 (.release creP 5 5) s17 :=
-  .other (DStepL.release rfl) (fun _ _ _ _ _ h => by cases h)
-
-def ΛP2 : LView E D := observe k7 2
-def s18 : S :=
-  { s17 with right := setAt s17.right creP (some ⟨6, 6, 0, ΛP2, 7⟩),
-             issued := fun y => s17.issued y ∨ y = 6 }
-
-theorem step18 : CStepL ℓ M0 s17 (.acquire creP 6 6) s18 :=
-  .other (DStepL.acquire (a := 2) rfl (by decide) (exec_of (cre := creP) (by decide) (by decide) rfl)
-    (by rintro ((((((h | h) | h) | h) | h) | h) | h) <;> cases h)) (fun _ _ _ _ _ h => by cases h)
-
-def lwP3 : List (LStep E D) := [.xfer ⟨eA, .pos⟩ e1n, .xfer ⟨eB, .pos⟩ e1n, .xfer e1n e1n]
-abbrev Λh1 : LView E D :=
-  { ΛP2 with owned := fun r => ΛP2.owned r ∧ (r ≠ ⟨eA, .pos⟩ ∨ ΛP2.owned e1n.dual) }
-abbrev Λh2 : LView E D :=
-  { Λh1 with owned := fun r => Λh1.owned r ∧ (r ≠ ⟨eB, .pos⟩ ∨ Λh1.owned e1n.dual) }
-abbrev Λh3 : LView E D :=
-  { Λh2 with owned := fun r => Λh2.owned r ∧ (r ≠ e1n ∨ Λh2.owned e1n.dual) }
-def tP3 : List (TStep Nat E D) := [.xfer ⟨eA, .pos⟩ e1n 1, .xfer ⟨eB, .pos⟩ e1n 1, .xfer e1n e1n 1]
-def k8 : EState Nat E D := ⟨applyPath k7.M tP3, k7.J ++ [⟨k7.η, creP, tP3, none⟩], k7.η⟩
-def s19 : S := { s18 with k := k8, right := setAt s18.right creP (some ⟨6, 6, 1, Λh3, 7⟩) }
-
-theorem provP3 : ProvStep decP encP (fun _ _ _ => True) id ΛP2 lwP3 :=
-  ProvStep.handback e1n [⟨eA, .pos⟩, ⟨eB, .pos⟩] (by decide)
-
-theorem lexecP3 : LExecN ℓ 0 ΛP2 lwP3 (some Λh3) := by
-  have hA : ΛP2.owned ⟨eA, .pos⟩ := (by decide : ownerOf k7.M ⟨eA, .pos⟩ = some 2)
-  have hB : ΛP2.owned ⟨eB, .pos⟩ := (by decide : ownerOf k7.M ⟨eB, .pos⟩ = some 2)
-  have h1 : ΛP2.owned e1n := (by decide : ownerOf k7.M e1n = some 2)
-  exact ⟨⟨by simp [lwP3], ⟨hA, h1⟩, ⟨⟨hB, Or.inl (by decide)⟩, ⟨h1, Or.inl (by decide)⟩⟩,
-    ⟨⟨⟨h1, Or.inl (by decide)⟩, Or.inl (by decide)⟩, ⟨⟨h1, Or.inl (by decide)⟩, Or.inl (by decide)⟩⟩,
-    rfl⟩, fun h => by simp [lwP3] at h⟩
-
-theorem execP3 : Exec ℓ k7.M 2 tP3 (applyPath k7.M tP3) :=
-  ⟨by simp [tP3], ⟨⟨by decide, by decide, by decide, by decide⟩, by decide,
-    ⟨by decide, by decide, by decide, by decide⟩, by decide,
-    ⟨by decide, by decide, by decide, by decide⟩, by decide, trivial⟩, rfl⟩
-
-theorem step19 : CStepL ℓ M0 s18 (.commit creP 6 6 0 lwP3) s19 :=
-  CStepL.commit (a := 2) (ρ := id) (t := tP3) (r := some Λh3) rfl (by decide) lexecP3
-    ⟨⟨1, rfl, 1, rfl, 1, rfl, rfl⟩, execP3⟩ ⟨creP, execP3, by decide, rfl, rfl⟩
-    ⟨Λh3, updR_id _, rfl⟩ (by simp [tP3, PNames, allocName])
-
-/-- The channels at `k₈`. -/
-theorem chan_k8 {c : E} (h : c ∈ k8.M.1.L) :
-    c = e0 ∨ c = e1 ∨ c = fA ∨ c = eA ∨ c = gA ∨ c = fB ∨ c = eB ∨ c = gB := by
-  have hk : k8.M = applyPath (applyPath (applyPath (applyPath (applyPath (applyPath (applyPath
-      (applyPath k0.M tU1) tR1) tU2) tR2) tPa) tPb) tR3) tP3 := rfl
-  rw [hk] at h
-  simp only [tU1, tR1, tU2, tR2, tPa, tPb, tR3, tP3, applyPath, mem_L_apply] at h
-  have h0 : c ∈ k0.M.1.L → c = e0 := fun h => by
-    simpa [k0, init, M0, SharedState.addChannelOrient, SharedState.addChannel, g0] using h
-  rcases h with h | h | h | h | h | h | h
-  · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr h))))))
-  · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl h))))))
-  · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl h)))))
-  · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl h))))
-  · exact Or.inr (Or.inr (Or.inr (Or.inl h)))
-  · exact Or.inr (Or.inr (Or.inl h))
-  · rcases h with h | h
-    · exact Or.inr (Or.inl h)
-    · exact Or.inl (h0 h)
-
-/-- After the handback, `P` owns no endpoint. -/
-theorem none_P (r : Ref E) : ownerOf k8.M r ≠ some 2 := by
-  intro h
-  obtain ⟨c, sg⟩ := r
-  have hc := chan_k8 (ownerOf_isSome.1 (by rw [h]; rfl))
-  rcases hc with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> cases sg <;> revert h <;> decide
-
-/-- What `P` handed back is Root's; `a` and `b` keep their ends. -/
-theorem handed_back :
-    ownerOf k8.M e1n = some 1 ∧ ownerOf k8.M ⟨eA, .pos⟩ = some 1 ∧ ownerOf k8.M ⟨eB, .pos⟩ = some 1 ∧
-      ownerOf k8.M ⟨eA, .neg⟩ = some 3 ∧ ownerOf k8.M ⟨eB, .neg⟩ = some 4 := by decide
-
-/-! ### 10. `P` ends in a new activation, from a closed view -/
-
-def s20 : S := { s19 with right := setAt s19.right creP none }
-
-theorem step20 : CStepL ℓ M0 s19 (.release creP 6 6) s20 :=
-  .other (DStepL.release rfl) (fun _ _ _ _ _ h => by cases h)
-
-def ΛP3 : LView E D := observe k8 2
-def s21 : S :=
-  { s20 with right := setAt s20.right creP (some ⟨7, 7, 0, ΛP3, 8⟩),
-             issued := fun y => s20.issued y ∨ y = 7 }
-
-theorem step21 : CStepL ℓ M0 s20 (.acquire creP 7 7) s21 :=
-  .other (DStepL.acquire (a := 2) rfl (by decide) (exec_of (cre := creP) (by decide) (by decide) rfl)
-    (by rintro (((((((h | h) | h) | h) | h) | h) | h) | h) <;> cases h)) (fun _ _ _ _ _ h => by cases h)
-
-theorem closedP3 : Closed ΛP3 := fun p hp => absurd hp (none_P p)
-
-def lwP4 : List (LStep E D) := [.term]
-def tP4 : List (TStep Nat E D) := [.rede 2]
-def k9 : EState Nat E D := ⟨applyPath k8.M tP4, k8.J ++ [⟨k8.η, creP, tP4, none⟩], k8.η⟩
-def s22 : S := { s21 with k := k9, right := setAt s21.right creP none }
-
-theorem provP4 : ProvStep decP encP (fun _ _ _ => True) id ΛP3 lwP4 :=
-  ProvStep.stop e1n (by decide)
-
-theorem lexecP4 : LExecN ℓ 0 ΛP3 lwP4 none :=
-  ⟨⟨by simp [lwP4], fun r hr => none_P r hr, rfl, rfl⟩, fun _ => ⟨rfl, closedP3⟩⟩
-
-theorem owns_none_P : k8.M.1.ownedRefs 2 = ∅ := by
-  apply FinSet.ext
-  intro p
-  simp only [SharedState.mem_ownedRefs_iff, FinSet.not_mem_empty, iff_false]
-  rintro ⟨hp, ho⟩
-  exact none_P p (by rw [ownerOf_eq_some]; exact ⟨hp, ho⟩)
-
-theorem execP4 : Exec ℓ k8.M 2 tP4 (applyPath k8.M tP4) :=
-  ⟨by simp [tP4], ⟨⟨by decide, owns_none_P⟩, rfl, trivial⟩, rfl⟩
-
-theorem step22 : CStepL ℓ M0 s21 (.commit creP 7 7 0 lwP4) s22 :=
-  CStepL.commit (a := 2) (ρ := id) (t := tP4) (r := none) rfl (by decide) lexecP4
-    ⟨⟨rfl, rfl⟩, execP4⟩ ⟨creP, execP4, by decide, rfl, rfl⟩ rfl
-    (by simp [tP4, PNames, allocName])
-
-/-- `P` has ended and its right with it; `a` and `b` continue, each with its access channel
-    to Root. -/
-theorem P_ended :
-    k9.M.2.lookup 2 = none ∧ s22.right creP = none ∧
-      k9.M.2.lookup 3 = some va ∧ k9.M.2.lookup 4 = some vb ∧
-      ownerOf k9.M ⟨fA, .pos⟩ = some 3 ∧ ownerOf k9.M ⟨fA, .neg⟩ = some 1 ∧
-      ownerOf k9.M ⟨fB, .pos⟩ = some 4 ∧ ownerOf k9.M ⟨fB, .neg⟩ = some 1 := by
-  refine ⟨by decide, rfl, by decide, by decide, by decide, by decide, by decide, by decide⟩
-
-/-- A commit from `P`'s earlier Worker is refused: no right of `P` is held. -/
-theorem stale_P_refused (w x n : Nat) (lw : List (LStep E D)) (s' : S) :
-    ¬ CStepL ℓ M0 s22 (.commit creP w x n lw) s' := by
-  intro h
-  have hn : s22.right creP = none := rfl
-  cases h with
-  | other h _ =>
-    cases h with
-    | commit hR => rw [hn] at hR; cases hR
-    | commitEmpty hR => rw [hn] at hR; cases hR
-  | commit hR => rw [hn] at hR; cases hR
-
-/-! ### 11. `a` and `b` continue; `b` does not conform -/
-
-def ΛA0 : LView E D := observe k9 3
-def s23 : S :=
-  { s22 with right := setAt s22.right creA (some ⟨8, 8, 0, ΛA0, 9⟩),
-             issued := fun y => s22.issued y ∨ y = 8 }
-
-theorem step23 : CStepL ℓ M0 s22 (.acquire creA 8 8) s23 :=
-  .other (DStepL.acquire (a := 3) rfl (by decide) (exec_of (cre := creA) (by decide) (by decide) rfl)
-    (by rintro ((((((((h | h) | h) | h) | h) | h) | h) | h) | h) <;> cases h)) (fun _ _ _ _ _ h => by cases h)
-
-/-- `a` writes to Root over its access channel, after `P` has ended. -/
-def lwA : List (LStep E D) := [.comp (va + mk [.req]), .write ⟨fA, .pos⟩ va (mk [.req])]
-def ΛA1a : LView E D := { ΛA0 with priv := va + mk [.req] }
-def ΛA1 : LView E D :=
-  { ΛA1a with
-    priv := va,
-    inc := setAt ΛA1a.inc (⟨fA, .pos⟩ : Ref E).dual (ΛA1a.inc (⟨fA, .pos⟩ : Ref E).dual + mk [.req]) }
-def tA : List (TStep Nat E D) := [.comp 3 (va + mk [.req]), .write ⟨fA, .pos⟩ va (mk [.req])]
-def k10 : EState Nat E D := ⟨applyPath k9.M tA, k9.J ++ [⟨k9.η, creA, tA, none⟩], k9.η⟩
-def s24 : S := { s23 with k := k10, right := setAt s23.right creA (some ⟨8, 8, 1, ΛA1, 9⟩) }
-
-theorem lexecA : LExecN ℓ 0 ΛA0 lwA (some ΛA1) :=
-  ⟨⟨by simp [lwA], trivial, ⟨(by decide : ownerOf k9.M ⟨fA, .pos⟩ = some 3), rfl⟩, rfl⟩,
-    fun h => by simp [lwA] at h⟩
-
-theorem execA : Exec ℓ k9.M 3 tA (applyPath k9.M tA) :=
-  ⟨by simp [tA], ⟨⟨va, by decide, trivial⟩, rfl, ⟨by decide, by decide⟩, by decide, trivial⟩, rfl⟩
-
-theorem step24 : CStepL ℓ M0 s23 (.commit creA 8 8 0 lwA) s24 :=
-  CStepL.commit (a := 3) (ρ := id) (t := tA) (r := some ΛA1) rfl (by decide) lexecA
-    ⟨⟨rfl, rfl, rfl⟩, execA⟩ ⟨creA, execA, by decide, rfl, rfl⟩ ⟨ΛA1, updR_id _, rfl⟩
-    (by simp [tA, PNames, allocName])
-
-/-- The message is on `a`'s access channel, for Root. -/
-theorem access_used : payloadOf k10.M ⟨fA, .pos⟩ = some (mk [.req]) ∧
-    ownerOf k10.M ⟨fA, .neg⟩ = some 1 := by decide
-
-def s25 : S :=
-  { s24 with right := setAt s24.right creB (some ⟨9, 9, 0, observe k10 4, 10⟩),
-             issued := fun y => s24.issued y ∨ y = 9 }
-
-theorem step25 : CStepL ℓ M0 s24 (.acquire creB 9 9) s25 :=
-  .other (DStepL.acquire (a := 4) rfl (by decide) (exec_of (cre := creB) (by decide) (by decide) rfl)
-    (by rintro (((((((((h | h) | h) | h) | h) | h) | h) | h) | h) | h) <;> cases h)) (fun _ _ _ _ _ h => by cases h)
-
-/-- `b` does not conform: it overwrites its data with a message no type decodes. -/
-def lwB : List (LStep E D) := [.comp (mk [.resp])]
-def ΛB1 : LView E D := { observe k10 4 with priv := mk [.resp] }
-def tB : List (TStep Nat E D) := [.comp 4 (mk [.resp])]
-def k11 : EState Nat E D := ⟨applyPath k10.M tB, k10.J ++ [⟨k10.η, creB, tB, none⟩], k10.η⟩
-def s26 : S := { s25 with k := k11, right := setAt s25.right creB (some ⟨9, 9, 1, ΛB1, 10⟩) }
-
-theorem execB : Exec ℓ k10.M 4 tB (applyPath k10.M tB) :=
-  ⟨by simp [tB], ⟨⟨vb, by decide, trivial⟩, rfl, trivial⟩, rfl⟩
-
-theorem step26 : CStepL ℓ M0 s25 (.commit creB 9 9 0 lwB) s26 :=
-  CStepL.commit (a := 4) (ρ := id) (t := tB) (r := some ΛB1) rfl (by decide)
-    ⟨⟨by simp [lwB], trivial, rfl⟩, fun h => by simp [lwB] at h⟩
-    ⟨⟨rfl, rfl⟩, execB⟩ ⟨creB, execB, by decide, rfl, rfl⟩ ⟨ΛB1, updR_id _, rfl⟩
-    (by simp [tB, PNames, allocName])
-
-theorem b_nonconforming : k11.M.2.lookup 4 = some (mk [.resp]) ∧
-    decR (mk [.resp]) = none ∧ decP (mk [.resp]) = none := ⟨by decide, rfl, rfl⟩
-
-/-! ### 12. Root creates and registers a new provider -/
-
-def e2 : E := .alloc 1 3 2
-def e2p : Ref E := ⟨e2, .pos⟩
-def e2n : Ref E := ⟨e2, .neg⟩
-
-def lwR4 : List (LStep E D) :=
-  [.comp (encR [] + mk [.prov e2n]), .spawn (mk [.prov e2n]) e2 .pos, .comp (encR [(8, e2p)])]
-def ΛR4a : LView E D := { ΛR3 with priv := encR [] + mk [.prov e2n] }
-def ΛR4b : LView E D :=
-  { ΛR4a with owned := fun r => ΛR4a.owned r ∨ r = e2p, inc := setAt ΛR4a.inc e2p 0 }
-def ΛR4 : LView E D := { ΛR4b with priv := encR [(8, e2p)] }
-def tR4 : List (TStep Nat E D) :=
-  [.comp 1 (encR [] + mk [.prov e2n]), .spawn 1 5 (mk [.prov e2n]) e2 .pos,
-    .comp 1 (encR [(8, e2p)])]
-def k12 : EState Nat E D := ⟨applyPath k11.M tR4, k11.J ++ [⟨k11.η, creR, tR4, none⟩], k11.η⟩
-def s27 : S := { s26 with k := k12, right := setAt s26.right creR (some ⟨1, 1, 4, ΛR4, 1⟩) }
-
-theorem regR4 : RegStep decR encR ΛR3 lwR4 :=
-  RegStep.create [] 8 _ (mk [.prov e2n]) e2 .pos rfl
-
-theorem fresh_e2 : ¬ ΛR4a.names e2 := by
-  rintro ⟨s, h⟩
-  cases s <;>
-    simp only [ΛR4a, ΛR3, ΛR2, ΛR2b, ΛR2a, ΛR1, ΛR1b, ΛR1a, ΛR0, observe] at h <;>
-    revert h <;> decide
-
-theorem lexecR4 : LExecN ℓ 3 ΛR3 lwR4 (some ΛR4) :=
-  ⟨⟨by simp [lwR4], trivial, ⟨⟨encR [], rfl⟩, fresh_e2⟩, trivial, rfl⟩,
-    fun h => by simp [lwR4] at h⟩
-
-theorem execR4 : Exec ℓ k11.M 1 tR4 (applyPath k11.M tR4) :=
-  ⟨by simp [tR4], ⟨⟨encR [], by decide, trivial⟩, rfl,
-    ⟨encR [], by decide, by decide, by decide⟩, rfl,
-    ⟨encR [] + mk [.prov e2n], by decide, trivial⟩, rfl, trivial⟩, rfl⟩
-
-theorem step27 : CStepL ℓ M0 s26 (.commit creR 1 1 3 lwR4) s27 :=
-  CStepL.commit (a := 1) (ρ := id) (t := tR4) (r := some ΛR4) rfl (by decide) lexecR4
-    ⟨⟨rfl, 5, e2, rfl, rfl, (setAt_id_self e2).symm⟩, execR4⟩ ⟨creR, execR4, by decide, rfl, rfl⟩
-    ⟨ΛR4, updR_id _, rfl⟩ (by simp [tR4, PNames, allocName, e2])
-
-def creP2 : Cre Nat := .alloc 0 12 2
-
-theorem created_P2 :
-    (ids M0 k12.J).exec 5 = some creP2 ∧ k12.M.2.lookup 5 = some (mk [.prov e2n]) ∧
-      ownerOf k12.M e2p = some 1 ∧ ownerOf k12.M e2n = some 5 ∧
-      k12.M.2.lookup 1 = some (encR [(8, e2p)]) := by decide
-
-/-! ### 13. A Worker failure, and a restore -/
-
-/-- Root's Worker fails: its right is revoked; the failed Worker makes no transition. -/
-def s28 : S := { s27 with right := setAt s27.right creR none }
-
-theorem step28 : CStepL ℓ M0 s27 (.revoke creR) s28 :=
-  .other DStepL.revoke (fun _ _ _ _ _ h => by cases h)
-
-/-- A restore to the journal prefix of length `6`, after both provisioning commits. -/
-def k13 : EState Nat E D := ⟨replay M0 (k12.J.take 6), k12.J.take 6, k12.η + 1⟩
-def s29 : S := { k := k13, right := fun _ => none, issued := s28.issued }
-
-theorem step29 : CStepL ℓ M0 s28 (.restore 6) s29 :=
-  .other (DStepL.restore ⟨by decide, rfl⟩) (fun _ _ _ _ _ h => by cases h)
-
-/-- After the restore, executors, channels and registry agree: the registry has the entry
-    for `P`, whose endpoint Root owns; `P`, `a` and `b` are live with their data; the later
-    provider does not exist; no right is held. -/
-theorem restored :
-    k13.M.2.lookup 1 = some (encR [(nP, e1p)]) ∧ ownerOf k13.M e1p = some 1 ∧
-      ownerOf k13.M e1n = some 2 ∧ k13.M.2.lookup 2 = some (encP e1n) ∧
-      k13.M.2.lookup 3 = some va ∧ k13.M.2.lookup 4 = some vb ∧ k13.M.2.lookup 5 = none ∧
-      ∀ cre, s29.right cre = none :=
-  ⟨by decide, by decide, by decide, by decide, by decide, by decide, by decide, fun _ => rfl⟩
-
-/-! ### The run -/
-
-theorem run : CReach ℓ M0 s29 :=
-  .step ⟨_, step1⟩ <| .step ⟨_, step2⟩ <| .step ⟨_, step3⟩ <| .step ⟨_, step4⟩ <|
-  .step ⟨_, step5⟩ <| .step ⟨_, step6⟩ <| .step ⟨_, step7⟩ <| .step ⟨_, step8⟩ <|
-  .step ⟨_, step9⟩ <| .step ⟨_, step10⟩ <| .step ⟨_, step11⟩ <| .step ⟨_, step12⟩ <|
-  .step ⟨_, step13⟩ <| .step ⟨_, step14⟩ <| .step ⟨_, step15⟩ <| .step ⟨_, step16⟩ <|
-  .step ⟨_, step17⟩ <| .step ⟨_, step18⟩ <| .step ⟨_, step19⟩ <| .step ⟨_, step20⟩ <|
-  .step ⟨_, step21⟩ <| .step ⟨_, step22⟩ <| .step ⟨_, step23⟩ <| .step ⟨_, step24⟩ <|
-  .step ⟨_, step25⟩ <| .step ⟨_, step26⟩ <| .step ⟨_, step27⟩ <| .step ⟨_, step28⟩ <|
-  .single ⟨_, step29⟩
-
-/-! ### Registration consistency on the run -/
-
-/-- A Core step in which every commit of Root is empty or a step of the registry program,
-    with canonical names. Nothing is required of any other executor. -/
-def RStep (s s' : S) : Prop :=
-  ∃ l, CStepL ℓ M0 s l s' ∧
-    ∀ w x n lw, l = .commit (.gen 1) w x n lw → ∀ r, s.right (.gen 1) = some r →
-      (lw = [] ∨ RegStep decR encR r.view lw) ∧ Canonical r.rid r.count 1 lw
-
-theorem other_step {s s' : S} {l : Label Nat Nat Nat E D} (h : CStepL ℓ M0 s l s')
-    (hl : ∀ w x n lw, l ≠ .commit (.gen 1) w x n lw) : RStep s s' :=
-  ⟨l, h, fun w x n lw he => absurd he (hl w x n lw)⟩
-
-theorem root_step {s s' : S} {w x n : Nat} {lw : List (LStep E D)} {r0 : Right Nat Nat E D}
-    (h : CStepL ℓ M0 s (.commit creR w x n lw) s') (hr : s.right creR = some r0)
-    (hreg : RegStep decR encR r0.view lw) (hc : Canonical r0.rid r0.count 1 lw) : RStep s s' := by
-  refine ⟨_, h, fun w' x' n' lw' he r hr' => ?_⟩
-  injection he with _ h2 h3 h4 h5
-  subst h2 h3 h4 h5
-  have : r = r0 := by
-    have hr0 : s.right (.gen 1) = some r0 := hr
-    rw [hr0] at hr'; exact (Option.some.inj hr').symm
-  subst this
-  exact ⟨Or.inr hreg, hc⟩
-
-macro "nr" : term =>
-  `(fun _ _ _ _ he => by simp [creU, creR, creP, creA, creB] at he)
-
-theorem runR : StateMachine.Steps ⟨RStep⟩ s0 s29 :=
-  .step (other_step step1 nr) <| .step (other_step step2 nr) <| .step (other_step step3 nr) <|
-  .step (root_step step4 rfl regR1 (by simp [lwR1, Canonical, lallocName])) <|
-  .step (other_step step5 nr) <| .step (other_step step6 nr) <| .step (other_step step7 nr) <|
-  .step (other_step step8 nr) <| .step (other_step step9 nr) <|
-  .step (root_step step10 rfl regR2 (by simp [lwR2, Canonical, lallocName, e1])) <|
-  .step (other_step step11 nr) <| .step (other_step step12 nr) <|
-  .step (other_step step13 nr) <| .step (other_step step14 nr) <| .step (other_step step15 nr) <|
-  .step (root_step step16 rfl regR3 (by simp [lwR3, Canonical, lallocName])) <|
-  .step (other_step step17 nr) <| .step (other_step step18 nr) <| .step (other_step step19 nr) <|
-  .step (other_step step20 nr) <| .step (other_step step21 nr) <| .step (other_step step22 nr) <|
-  .step (other_step step23 nr) <| .step (other_step step24 nr) <| .step (other_step step25 nr) <|
-  .step (other_step step26 nr) <|
-  .step (root_step step27 rfl regR4 (by simp [lwR4, Canonical, lallocName, e2])) <|
-  .step (other_step step28 nr) <| .single (other_step step29 nr)
-
-/-- In `M₀`, Root's registry is empty. -/
-theorem regAt_init : RegAt M0 (RegOf decR) (.gen 1) [] := by
-  intro b d q hb hd hq
-  have hb' : (if b ∈ M0.2.dom then some (Cre.gen b) else none) = some (Cre.gen 1) := hb
-  split at hb'
-  · cases hb'
-    have h1 : (replay M0 []).2.lookup 1 = some (encR []) := by decide
-    rw [h1] at hd; cases hd
-    obtain ⟨st, hst, nm, hm⟩ := hq
-    cases hst
-    exact absurd hm List.not_mem_nil
-  · cases hb'
-
-/-- Registration consistency, non-vacuously, on a run with a non-conforming executor `b`, a
-    Worker failure and a restore: in every state, every entry of Root's registry is an
-    endpoint Root owns. -/
-theorem registration_run (s : S) (hs : StateMachine.Steps ⟨RStep⟩ s0 s) :
-    ∀ b d q, (ids M0 s.k.J).exec b = some creR → s.k.M.2.lookup b = some d → RegOf decR d q →
-      ownerOf s.k.M q = some b :=
-  c_registration_prog valid_M0 decR_encR regAt_init hs
-
-/-- At the end of the run, the restored registry has an entry, and the theorem applies to
-    it. -/
-theorem registration_end :
-    RegOf decR (encR [(nP, e1p)]) e1p ∧ k13.M.2.lookup 1 = some (encR [(nP, e1p)]) ∧
-      ownerOf k13.M e1p = some 1 :=
-  ⟨⟨_, rfl, nP, List.mem_cons_self⟩, restored.1, registration_run s29 runR 1 _ e1p (by decide)
-    restored.1 ⟨_, rfl, nP, List.mem_cons_self⟩⟩
+    (ids M0 k9.J).exec 4 = some creB ∧ k9.M.2.lookup 4 = some vb ∧
+      ownerOf k9.M ⟨gB, .pos⟩ = some 0 ∧ ownerOf k9.M ⟨gB, .neg⟩ = some 4 ∧
+      ownerOf k9.M ⟨fB, .pos⟩ = some 4 ∧ ownerOf k9.M ⟨fB, .neg⟩ = some 1 := by decide
 
 end Entelia.Core.Run

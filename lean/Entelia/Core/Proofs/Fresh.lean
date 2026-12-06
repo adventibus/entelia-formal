@@ -5,6 +5,14 @@
   and a right with identity `y` that is still held has a number larger than `m`. It holds
   along Core runs, restores included (a restore keeps `Issued` and ends every right). So
   under a held right `(x, n)`, no name `(x, n, i)` is live.
+
+  Over the whole run (`c_alloc_once`, `c_new_names`, `c_alloc_unique`, `c_restore_replay`):
+  a commit under right `x` with number `n` happens at most once in the physical run,
+  abandoned branches included (DEM D-3); a step makes a name live that was not live only
+  as a new allocation `(x, n, i)` of a non-empty commit under `(x, n)` (the prescribed
+  names of C3.1), or as the replay of an allocation of the journal by a restore. So no name
+  is allocated twice: once a commit has allocated it, a later step makes it live again only
+  by restore, which replays an existing allocation and allocates nothing.
 -/
 
 import Entelia.Core.Machine
@@ -142,5 +150,82 @@ theorem c_fresh (hv : Valid4 M0) (hN : InitNames M0) {s : DState W X U (CName E0
   · obtain ⟨y, m, i', hy, _, hlt⟩ := cReach_nInv h j hj t ht _ he
     cases hy
     exact Nat.lt_irrefl _ (hlt cre r hr rfl)
+
+/-! ## Allocation names over the whole run -/
+
+/-- D-3 for Core runs: a commit under right `x` with number `n` happens at most once along
+    the run, restores and abandoned branches included. -/
+theorem c_alloc_once {s0 s1 s2 s3 : DState W X U (CName E0 X) C} {cre cre' : Cre U}
+    {w w' : W} {x : X} {n : Nat} {lw lw' : List (LStep (CName E0 X) C)}
+    (h0 : CReach ℓ M0 s0) (h1 : CStepL ℓ M0 s0 (.commit cre w x n lw) s1)
+    (hs : (core ℓ M0).Steps s1 s2) : ¬ CStepL ℓ M0 s2 (.commit cre' w' x n lw') s3 :=
+  fun h2 => d_3 s0 s1 s2 s3 cre cre' w w' x n lw lw' h0.toD h1.toD (core_steps_toD hs) h2.toD
+
+/-- The names a Core step makes live: a new allocation `(x, n, i)` of a non-empty commit
+    under `(x, n)`, or, by a restore, a name of the initial state or one allocated by a
+    record of the journal (a replay, not a new allocation). Other steps make no name live. -/
+theorem c_new_names {s s' : DState W X U (CName E0 X) C} {l : Label W X U (CName E0 X) C}
+    (h : CStepL ℓ M0 s l s') {e : CName E0 X} (he : e ∉ s.k.M.1.L) (he' : e ∈ s'.k.M.1.L) :
+    (∃ cre w x n lw i, l = .commit cre w x n lw ∧ lw ≠ [] ∧ e = .alloc x n i) ∨
+    (∃ i, l = .restore i ∧ (e ∈ M0.1.L ∨ ∃ j ∈ s.k.J, ∃ t ∈ j.steps, allocName t = some e)) := by
+  cases h with
+  | other h hne =>
+    cases h with
+    | acquire => exact absurd he' he
+    | release => exact absurd he' he
+    | revoke => exact absurd he' he
+    | commit _ _ hlx => exact absurd (hne _ _ _ _ _ rfl) hlx.1.1
+    | commitEmpty _ _ _ hce =>
+      obtain ⟨_, _, _, hM, _, _⟩ := hce
+      exact absurd (hM ▸ he') he
+    | @restore i k' hr =>
+      obtain ⟨_, rfl⟩ := hr
+      right
+      refine ⟨i, rfl, ?_⟩
+      rcases mem_L_replay M0 (s.k.J.take i) e he' with h1 | ⟨j, hj, t, ht, hte⟩
+      · exact Or.inl h1
+      · exact Or.inr ⟨j, List.mem_of_mem_take hj, t, ht, hte⟩
+  | @commit cre w x n obs Λ lw a ρ t r k' r' hR _ hlx _ hc hN hP =>
+    obtain ⟨_, ⟨_, _, hM⟩, _, _, _⟩ := hc
+    have he2 : e ∈ (applyPath s.k.M t).1.L := hM ▸ he'
+    rcases mem_L_applyPath s.k.M t e he2 with h1 | ⟨t', ht', hte⟩
+    · exact absurd h1 he
+    · obtain ⟨i, rfl⟩ := pNames_alloc hP t' ht' e hte
+      exact Or.inl ⟨cre, w, x, n, lw, i, rfl, hlx.1.1, rfl⟩
+
+/-- G3 over the whole run: a name newly made live by a non-empty commit is never newly
+    made live by a later commit, whatever happens in between (restores, abandoned branches,
+    other executors' commits). -/
+theorem c_alloc_unique {s0 s1 s2 s3 : DState W X U (CName E0 X) C} {cre cre' : Cre U}
+    {w w' : W} {x x' : X} {n n' : Nat} {lw lw' : List (LStep (CName E0 X) C)}
+    (h0 : CReach ℓ M0 s0) (h1 : CStepL ℓ M0 s0 (.commit cre w x n lw) s1)
+    (hs : (core ℓ M0).Steps s1 s2) (h2 : CStepL ℓ M0 s2 (.commit cre' w' x' n' lw') s3)
+    {e : CName E0 X} (he0 : e ∉ s0.k.M.1.L) (he1 : e ∈ s1.k.M.1.L) (he2 : e ∉ s2.k.M.1.L)
+    (he3 : e ∈ s3.k.M.1.L) : False := by
+  rcases c_new_names h1 he0 he1 with ⟨_, _, _, _, _, i, hl, _, rfl⟩ | ⟨_, hl, _⟩
+  · cases hl
+    rcases c_new_names h2 he2 he3 with ⟨_, _, _, _, _, i', hl', _, he⟩ | ⟨_, hl', _⟩
+    · cases hl'
+      cases he
+      exact c_alloc_once h0 h1 hs h2
+    · cases hl'
+  · cases hl
+
+/-- A restore allocates nothing: every name live after it is a name of the initial state
+    or the replay of an allocation `(y, m, i)` recorded in the journal, by an issued right. -/
+theorem c_restore_replay (hN : InitNames M0) {s s' : DState W X U (CName E0 X) C} {i : Nat}
+    (h0 : CReach ℓ M0 s) (h : CStepL ℓ M0 s (.restore i) s') {e : CName E0 X}
+    (he : e ∈ s'.k.M.1.L) :
+    (∃ e0, e = .init e0) ∨ ∃ j ∈ s.k.J, ∃ t ∈ j.steps, allocName t = some e ∧
+      ∃ y m i', e = .alloc y m i' ∧ s.issued y := by
+  have hk : s'.k = ⟨replay M0 (s.k.J.take i), s.k.J.take i, s.k.η + 1⟩ := by
+    cases h with
+    | other h _ => cases h with | restore hr => exact hr.2
+  rw [hk] at he
+  rcases mem_L_replay M0 (s.k.J.take i) e he with h1 | ⟨j, hj, t, ht, hte⟩
+  · exact Or.inl (hN e h1)
+  · have hj' := List.mem_of_mem_take hj
+    obtain ⟨y, m, i', rfl, hy, _⟩ := cReach_nInv h0 j hj' t ht _ hte
+    exact Or.inr ⟨j, hj', t, ht, hte, y, m, i', rfl, hy⟩
 
 end Entelia.Core

@@ -139,6 +139,16 @@ def theOnly (d : Msgs M) : Option M :=
 
 theorem theOnly_single (m : M) : theOnly (single m) = some m := rfl
 
+theorem only_eq_some : ∀ {l : List M} {m : M}, only l = some m → l = [m]
+  | [], _, h => by cases h
+  | [a], _, h => by cases h; rfl
+  | _ :: _ :: _, _, h => by cases h
+
+/-- A multiset whose only message is `m` is `{m}`. -/
+theorem theOnly_eq_some {d : Msgs M} {m : M} (h : theOnly d = some m) : d = single m := by
+  induction d using Quotient.ind with
+  | _ l => exact congrArg mk (only_eq_some h)
+
 end Msgs
 
 /-- The Core instance: data `C_Core`, unrestricted computation, the open types `T` with their
@@ -161,5 +171,24 @@ theorem coreInstance_dec {E Msg : Type} [DecidableEq Msg] {T : Type} {S : T → 
     (henc : ∀ x, decM (enc x) = some x) (x : Σ τ : T, S τ) :
     (coreInstance E Msg T S Init B decM).dec (Msgs.single (enc x)) = some x :=
   henc x
+
+/-- C2.3, both directions: when `decM` is the partial inverse of the encoding (it decodes
+    exactly the encoded states), `dec_Core(d) = (τ, s)` if and only if `d = {⟨τ, s⟩}`. -/
+theorem coreInstance_dec_iff {E Msg : Type} [DecidableEq Msg] {T : Type} {S : T → Type}
+    {Init : (τ : T) → S τ → Prop} {B : T → LView E (Msgs Msg) → List (LStep E (Msgs Msg)) → Prop}
+    {decM : Msg → Option (Σ τ : T, S τ)} {enc : (Σ τ : T, S τ) → Msg}
+    (henc : ∀ x, decM (enc x) = some x) (hdec : ∀ m x, decM m = some x → m = enc x)
+    (d : Msgs Msg) (x : Σ τ : T, S τ) :
+    (coreInstance E Msg T S Init B decM).dec d = some x ↔ d = Msgs.single (enc x) := by
+  constructor
+  · intro h
+    show d = Msgs.single (enc x)
+    have h' : (Msgs.theOnly d).bind decM = some x := h
+    cases hd : Msgs.theOnly d with
+    | none => rw [hd] at h'; cases h'
+    | some m =>
+      rw [hd] at h'
+      rw [Msgs.theOnly_eq_some hd, hdec m x h']
+  · rintro rfl; exact henc x
 
 end Entelia.Core

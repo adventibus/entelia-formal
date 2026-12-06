@@ -312,6 +312,114 @@ theorem c_provision {s s' : DState W X U E C} {cre : Cre U} {w : W} {x : X} {n :
       own_xfer hfL4, if_neg (ref_ne_chan hfe.symm), own_spawn, if_neg heL3, if_pos rfl,
       newOwner_flip]
 
+/-- Access: when the far end `q̄R` of the provider's registry connection is owned by `rR`
+    (the actual registry, in the use of C9) at the commit, the new child owns an end of the
+    new channel `f` whose other end `rR` owns. That `q̄R` is not the provider's is not
+    enough: access to the registry needs its owner to be the registry. -/
+theorem c_access {s s' : DState W X U E C} {cre : Cre U} {w : W} {x : X} {n : Nat}
+    {p qR : Ref E} {u v d1 v0 d2 : C} {f e g : E} {σ1 σ σ2 : Sign} {rR : U}
+    (h : CStepL ℓ M0 s (.commit cre w x n (provisionSteps p u v d1 qR f σ1 v0 e σ g σ2 d2)) s')
+    (hc : Canonical x n 1 (provisionSteps p u v d1 qR f σ1 v0 e σ g σ2 d2))
+    (hreg : ownerOf s.k.M qR.dual = some rR) :
+    ∃ ch, ch ∉ s.k.M.2.dom ∧ s'.k.M.2.lookup ch = some v0 ∧
+      ownerOf s'.k.M ⟨f, σ1⟩ = some ch ∧ ownerOf s'.k.M ⟨f, σ1.flip⟩ = some rR := by
+  obtain ⟨_, ch, _, cR, _, hch, hv0, _, hq, _, _, hf1, hf2, _, _⟩ := c_provision h hc
+  rw [hreg] at hq
+  cases hq
+  exact ⟨ch, hch, hv0, hf1, hf2⟩
+
 end Commits
+
+/-! ## Endpoints kept along a run
+
+Only its owner gives an endpoint away (or ends its channel, or ends), and only a restore
+rolls the state back: a commit of any other executor, a right transition and an empty
+commit leave it where it is (`path_owner_keep`, Rule 4.12). So once the child and the
+registry share a channel, the provider's later steps, its hand-back and its `term`
+included, do not remove it; it stays as long as the child and the registry keep their ends
+and no restore rolls the state back before it. -/
+
+section Kept
+
+variable {W X U E0 C : Type} [DecidableEq U] [DecidableEq E0] [DecidableEq X] [CommMonoid C]
+
+local notation "E" => CName E0 X
+
+variable {ℓ : C → C → Prop} {M0 : RawState4 U (CName E0 X) C}
+
+theorem owner_dom {M : RawState4 U E C} (hv : Valid4 M) {p : Ref E} {c : U}
+    (h : ownerOf M p = some c) : c ∈ M.2.dom := by
+  obtain ⟨hp, ho⟩ := ownerOf_eq_some.1 h
+  rw [← ho]; exact hv ⟨p, hp⟩
+
+theorem commit_owner_keep {k k' : EState U E C} {a c : U} {t : List (TStep U E C)}
+    {cre crc : Cre U} {p : Ref E} (hV : ValidE ℓ M0 k) (hV' : ValidE ℓ M0 k')
+    (ha : (ids M0 k.J).exec a = some cre) (hcom : Commit ℓ M0 k a t k')
+    (hc : (ids M0 k.J).exec c = some crc) (hown : cre = crc → ownerOf k'.M p = some c)
+    (hp : ownerOf k.M p = some c) :
+    ownerOf k'.M p = some c ∧ (ids M0 k'.J).exec c = some crc := by
+  have hcd : c ∈ k.M.2.dom := (hV.2.2.2.2.1 c).1 (by rw [hc]; rfl)
+  obtain ⟨_, ⟨_, hw, hM⟩, _, hJ, _⟩ := hcom
+  by_cases hca : c = a
+  · subst hca
+    rw [hc] at ha
+    cases ha
+    have ho := hown rfl
+    refine ⟨ho, ?_⟩
+    have hcd' : c ∈ (applyPath k.M t).2.dom := by
+      rw [← hM]; exact owner_dom hV'.1 ho
+    rw [ids_commit hJ, path_ids_exec hw hcd hcd', hc]
+  · refine ⟨?_, ?_⟩
+    · rw [hM]; exact path_owner_keep hw hca hp
+    · have hcd' : c ∈ (applyPath k.M t).2.dom :=
+        Decidable.byContradiction fun h' => hca (path_dom_removed hw hcd h')
+      rw [ids_commit hJ, path_ids_exec hw hcd hcd', hc]
+
+/-- One Core step that is not a restore keeps an endpoint `p` with its owner `c` and `c`
+    with its creation `crc`, when every commit of `crc` it is keeps `p` with `c` (the owner
+    retains its endpoint). Nothing is assumed of the other executors. -/
+theorem c_owner_step {s s' : DState W X U E C} {l : Label W X U E C}
+    (hV : ValidE ℓ M0 s.k) (hV' : ValidE ℓ M0 s'.k) (h : CStepL ℓ M0 s l s')
+    (hnr : ∀ i, l ≠ .restore i) {c : U} {crc : Cre U} {p : Ref E}
+    (hc : (ids M0 s.k.J).exec c = some crc)
+    (hown : ∀ w x n lw, l = .commit crc w x n lw → ownerOf s'.k.M p = some c)
+    (hp : ownerOf s.k.M p = some c) :
+    ownerOf s'.k.M p = some c ∧ (ids M0 s'.k.J).exec c = some crc := by
+  cases h.toD with
+  | acquire => exact ⟨hp, hc⟩
+  | release => exact ⟨hp, hc⟩
+  | revoke => exact ⟨hp, hc⟩
+  | restore => exact absurd rfl (hnr _)
+  | commitEmpty _ _ _ hce =>
+    obtain ⟨_, _, _, hM, hJ, _⟩ := id hce
+    exact ⟨hM ▸ hp, (ids_empty hce).symm ▸ hc⟩
+  | commit _ ha _ _ hcom _ =>
+    exact commit_owner_keep hV hV' ha hcom hc (fun he => by subst he; exact hown _ _ _ _ rfl) hp
+
+/-- The Core steps of a segment in which the owner `c` (of creation `crc`) of `p` retains
+    it and no restore happens. -/
+def KeepStep (ℓ : C → C → Prop) (M0 : RawState4 U E C) (crc : Cre U) (c : U) (p : Ref E)
+    (s s' : DState W X U E C) : Prop :=
+  ∃ l, CStepL ℓ M0 s l s' ∧ (∀ i, l ≠ .restore i) ∧
+    ∀ w x n lw, l = .commit crc w x n lw → ownerOf s'.k.M p = some c
+
+/-- An endpoint stays with its owner along a segment of a Core run in which the owner
+    retains it and no restore happens, whatever the other executors do. -/
+theorem c_owner_kept (hv : Valid4 M0) {s1 s2 : DState W X U E C} (h0 : CReach ℓ M0 s1)
+    {crc : Cre U} {c : U} {p : Ref E}
+    (hs : StateMachine.Steps ⟨KeepStep ℓ M0 crc c p⟩ s1 s2)
+    (hc : (ids M0 s1.k.J).exec c = some crc) (hp : ownerOf s1.k.M p = some c) :
+    ownerOf s2.k.M p = some c ∧ (ids M0 s2.k.J).exec c = some crc := by
+  induction hs with
+  | refl => exact ⟨hp, hc⟩
+  | step hst _ ih =>
+    obtain ⟨l, h1, hnr, hown⟩ := hst
+    have h0' : CReach ℓ M0 _ := StateMachine.Steps.trans h0 (.single ⟨l, h1⟩)
+    have hV := e_S2 hv _ (d_1_reach (W := W) (X := X) _ h0.toD)
+    have hV' := e_S2 hv _ (d_1_reach (W := W) (X := X) _ h0'.toD)
+    obtain ⟨hp', hc'⟩ := c_owner_step hV hV' h1 hnr hc hown hp
+    exact ih h0' hc' hp'
+
+end Kept
 
 end Entelia.Core
