@@ -6,7 +6,21 @@ Items marked **(derived)** add no definition: they say how CEM semantics are use
 
 ## C0. Purpose and scope
 
-The Foundations, the EM, the DEM and the SEM are general mathematical models; CEM is their concrete instance, on which any program runs. **Entelia-Core is the general system composition model:** how an actual Entelia system is composed from ordinary programs on CEM. It contains
+The Foundations, the EM, the DEM and the SEM are general mathematical models; CEM is their concrete instance, on which any program runs. **Entelia-Core is the general system composition model:** a general-purpose composable execution system in which arbitrary programs discover their execution environments, request and receive new executors, interact directly, and construct new execution environments, all by ordinary program execution under CEM's execution contract (purpose stated 2026-12-07). Executors and execution environments alike are built by programs.
+
+**Completion criterion.** Core is complete when, starting from the bootstrap (C4) and using only the programs of Core, a run can create providers and registries, register and share providers, provision arbitrary programs in an environment the requester chooses, keep several independent environments, and recover from Worker failure and restore, with the guarantees of C10.6 under their stated hypotheses. None of this needs Session, Agent, Tool, an LLM or user authentication: Core is useful and complete without SEL.
+
+| In Core | Not in Core |
+|---|---|
+| program execution contracts (C2, C3) | agent algorithms |
+| bootstrap and User (C4, C5) | user authentication, roles |
+| Generic Registry, Generic Provider (C10) | Session policies (SEL) |
+| initial environment assignment and delivery (C10.3) | tool protocols, sandbox implementations |
+| dynamic construction of environments, composition, recovery | an exactly-once guarantee for external effects |
+| local name resolution in each registry | a global namespace |
+| conditional ownership and access guarantees | enforced isolation of all programs |
+
+It contains
 
 - the **Standard Program Model** (C2): a general, optional way of writing an executor program, translated into an SEM program; not an executor type;
 - **standard interaction contracts** and the general form of **external implementation contracts** (C3), used by every program of Core and SEL;
@@ -359,147 +373,297 @@ Lean work starts only after this specification is approved (design rule 3).
 - *List* in Root's protocol.
 - *A non-transferability guarantee for endpoints.*
 
-## C10. Proposed revision: Generic Registry and Generic Provider (stage 3, not approved)
+## C10. Proposed revision: Generic Registry, Generic Provider and environments (stage 3, not approved)
 
-**Status: proposed 2026-12-07, awaiting approval. Nothing here is formalized.** On approval, C10.1 replaces C6 (Root becomes its initial instance, with the approved C6.1 and C6.2 as Root's parameters) and C10.2 replaces C7; C8 and C9 follow. Nothing below changes the Foundations, the EM, the DEM, the SEM, the CEM, C2 or C4. It adds no machine state, operation, transition, type hierarchy, global registry table, namespace identifier or every-executor invariant. Registry, Provider and Leaf are roles of ordinary programs: a program may play several roles, and no role is a type.
+**Status.**
+- Proposed 2026-12-07. Revised the same day after review: environment delegation now happens after handover (C10.3, C10.8), and ownership conditions are made exact (V-2).
+- Awaiting approval. Nothing here is formalized.
+- On approval: C10.1 replaces C6, with Root as its initial instance and the approved C6.1 and C6.2 as Root's parameters. C10.2 and C10.3 replace C7. C10.6 and C10.10 replace C8 and C9.
+- Nothing below changes the Foundations, the EM, the DEM, the SEM, the CEM, C2 or C4.
+- It adds none of the following: machine state, operations, transitions, a type hierarchy, a global registry table, namespace identifiers, or an every-executor invariant.
+- Registry, Provider and Leaf are roles of ordinary programs. A program may play several roles, and no role is a type.
 
-**C10.0 Roles and environments (derived).**
-- *Registry:* a program that keeps a table of entries $D:\mathrm{Name}\rightharpoonup\mathrm{Endpoint}$ (endpoints it owns) and connects requesters to them (C10.1).
-- *Provider:* a program that creates executors with an initial environment (C10.2). A registry's Create is provisioning, so a registry also plays the provider role, for providers it creates; it may also register providers it obtained from other registries, through the register path.
-- *Leaf:* any other program. Core gives it no contract beyond the initial environment it receives (C10.3).
-- *Environment of a program:* the registry it uses, recorded in its own private data as
-  $$\mathrm{RegistryRef}=\mathsf{Self}\ \mid\ \mathsf{Endpoint}(e),$$
-  a representation in program data (C2: part of $S$), not a machine relation. $\mathsf{Endpoint}(e)$ means "send lookups through my endpoint $e$". $\mathsf{Self}$, for a registry, means "look up in my own table": no channel to itself is needed, and no lookup message is sent.
-- *Notation only.* $\mathsf{reg}(a)$, the registry that $a$'s RegistryRef designates, is used below to explain. It is not a definition, an invariant or an Engine relation. A registry with $\mathsf{reg}(r)=r$ is **independent**, and any registry may be independent. Root is the independent registry of the initial configuration (C4). Three relations are kept apart and none implies another: the environment ($\mathsf{reg}$), registration in some registry (an entry), and an optional upstream registry for delegated lookup (not now, C10.6).
+### C10.0 Roles, environments and four independent relations (derived)
 
-**C10.1 Generic Registry (proposed).** $\mathsf{Registry}[\operatorname{Allow},\operatorname{Prov},\mathrm{Res}]$, a Standard Program (C2).
-- **State.** The entries $D$ (a list with distinct names, endpoints the registry owns), the accepted work not yet done (C2 P-3, deferred work), and the provider part's state (C10.2).
-- **Protocol.** Create, Register, Unregister, Lookup, read through any $p\in O^\Lambda$:
-  - $\mathsf{create}(n,k)$: provisioning by the registry's own provider part (C10.2 steps 1–2) with $\operatorname{Prov}$; instead of handing the child to the requester (C10.2 step 3), the registry keeps the spawn end $q$ and records $D(n)=q$;
-  - $\mathsf{register}(n,f)$: record $D(n)=f$;
-  - $\mathsf{unregister}(n)$: remove the entry; the endpoint stays owned (`cem.md` K7);
-  - $\mathsf{lookup}(n)$: if $D(n)=q$, connect the owner of $\bar p$ to the current owner of $\bar q$ (`cem.md` K6): dup across $q$, then xfer of the new end over $p$.
-- **Parameters.**
-  - $\operatorname{Allow}(\Lambda,x,p,\mathit{req})$: which requests the registry accepts, through which endpoint, on its view and state.
-  - $\operatorname{Prov}$: the creation policy of its provider part (C10.2).
-  - $\mathrm{Res}(x)\subseteq O^\Lambda$: the endpoints the registry reserves and never registers or hands over: its configuration endpoints and its own environment endpoint.
-- **When conditions are evaluated.**
-  - $\operatorname{Allow}$ is evaluated once, when the handler takes the request in; the accepted request is recorded as work.
-  - The conditions an effect needs are evaluated when the transition executes it, on the transition's view:
-    - Create: $n\notin\operatorname{dom}D$;
-    - Register: $f\in O^\Lambda$, $f\notin\mathrm{Res}(x)$, $n\notin\operatorname{dom}D$;
-    - Lookup: $D(n)=q$, $q\in O^\Lambda$, $p\in O^\Lambda$.
-  - Work whose conditions fail at that point is dropped, and the state is otherwise unchanged.
-  - A registry may re-check $\operatorname{Allow}$ at the transition; Core does not require it.
-- **Root** $=\mathsf{Registry}[\operatorname{Allow}_r,\operatorname{Prov}_r,\{e_0^-\}]$ with RegistryRef $=\mathsf{Self}$:
-  - $\operatorname{Allow}_r$ is C6.1;
-  - $\operatorname{Prov}_r(\mathsf{create}(n,k))=\langle\tau_k,\operatorname{init}(k)\rangle$ with no access endpoints;
-  - $\mathrm{Res}=\{e_0^-\}$ is the register correction ($f\neq e_0^-$).
+**Roles.**
+- **Registry:** a program that keeps a table of entries $D:\mathrm{Name}\rightharpoonup\mathrm{Endpoint}$, endpoints it owns. It connects requesters to them (C10.1).
+- **Provider:** a program that creates executors and hands them to their requesters (C10.2).
+  - A registry's Create is provisioning, so a registry also plays the provider role, for the executors it creates.
+  - A registry may also register providers it obtained elsewhere, through the register path.
+- **Leaf:** any other program. Core gives it no contract beyond its initial environment (C10.3).
 
-  C6.2 is exactly this instance: in Root, Register is done by the handler, so its conditions are evaluated at intake, which is also the execution.
-- **Guarantees** (to prove, for any registry executor $r$ that conforms in a CEM run with canonical names, from the commit that creates it, or from $M_0$; restores included):
-  - **R-1 Ownership consistency, also for registries created at run time:** $\operatorname{ran}(D_r)\subseteq O_r$. Before $r$ exists it holds vacuously. At its creation it holds because $D=\varnothing$ in every initial state. It is kept by $r$'s commits and by others' (they cannot take $r$'s endpoints, Theorem 5.10). A restore to a prefix before the creation removes $r$. This extends CEM's `c_registration` (stated for an executor of $M_0$) through the creation identities.
-  - **R-2 Reserved endpoints:** no endpoint of $\mathrm{Res}$ is ever an entry; $r$ keeps $\mathrm{Res}$ as long as its program never transfers a reserved endpoint (a program clause). For Root: `sel_config_endpoint`.
-  - **R-3 Name uniqueness:** the names of $D_r$ are distinct (`sel_names`, generalized).
-  - **R-4 Accepted-only** (review finding 2): over $r$'s history, every change of $D_r$ is made by a transition or handler edge for a request that a handler took in through some $p$ with $\operatorname{Allow}$ true at that point. This is a property of the chain of edges (C2 P-2), not of one edge. *Root:* with $p=e_0^-$ and C5's provenance (`sel_provenance`), this gives admin-only configuration.
-  - **R-5 Discovery, tied to the lookup transition** (review finding 4): if a commit of $r$ executes the lookup transition for work $(n,p)$ with $D_r(n)=q$, then after the commit the owner of $\bar p$ at the commit holds an endpoint whose dual is owned by the owner of $\bar q$ at the commit. The premise is the edge of $r$'s program that executes the work, not just any dup/xfer pair.
-  - **R-6 Binding retention, conditional** (review finding 3): if $b$ owns $\bar f$ when $D_r(n)=f$ is recorded, and $b$'s program never transfers $\bar f$ (its contract), then $\bar f$ stays $b$'s for as long as the entry stays. This uses `c_owner_kept`: ownership of an endpoint changes only by its owner's xfer, and an executor ends only when it owns no endpoint. That $b$ is the service the administrator meant is outside the model ($H_{admin}$). The unconditional "service binding" of C6 is withdrawn.
+**Environment of a program.** The registry it uses, recorded in its own private data:
+$$\mathrm{RegistryRef}=\mathsf{Self}\ \mid\ \mathsf{Endpoint}(e)\ \mid\ \mathsf{Pending}(h).$$
+This is a representation in program data (part of $S$, C2), not a machine relation.
+- $\mathsf{Endpoint}(e)$: "send lookups through my endpoint $e$".
+- $\mathsf{Self}$, for a registry only: "look up in my own table". No channel to itself is needed, and no lookup message is sent.
+- $\mathsf{Pending}(h)$: "my environment is the endpoint my requester delivers over my endpoint $h$" (C10.3).
 
-**C10.2 Generic Provider with environment delegation (proposed).**
-- **Policy.**
-  $$\operatorname{Prov}(\Lambda,x,\rho,\mathit{req},s',\langle\tau,s_0\rangle,G_{\mathrm{dup}},G_{\mathrm{xfer}}),\qquad G_{\mathrm{dup}},G_{\mathrm{xfer}}\subseteq O^\Lambda,\quad G_{\mathrm{dup}}\cap G_{\mathrm{xfer}}=\varnothing.$$
-  - $G_{\mathrm{dup}}$: endpoints the provider keeps and gives access to by a new channel, as in C7.
-  - $G_{\mathrm{xfer}}$: endpoints the request delegates, handed over to the child unchanged.
-  - $G_{\mathrm{xfer}}\subseteq\operatorname{Deleg}(\Lambda,x,\rho,\mathit{req})$: the endpoints the request names, that the provider owns, and that are neither $\rho$ nor in $\mathrm{Res}(x)$ (the provider's own service, request and environment endpoints, recorded in its state).
-  - The provider's own environment, and the registry through which it was discovered, appear nowhere in $\operatorname{Prov}$'s parameters.
-- **Provisioning commit** (one commit, canonical names):
-  1. take the request in, compute, spawn the child with $s_0$; the provider keeps the spawn end $q$;
-  2. for each $k\in G_{\mathrm{dup}}$: dup across $k$, then xfer of the provider's new end over $q$; for each $g\in G_{\mathrm{xfer}}$: xfer $g$ over $q$;
-  3. for a channel request only, hand the child to the requester: dup across $q$, then xfer of the new end over $\rho$.
-- **Refusal.** If $\operatorname{Prov}$ refuses a channel request, or a condition fails at the transition, the provider transfers every endpoint of $\operatorname{Deleg}$ back over $\rho$, in the commit that drops the request. Each goes to the owner of $\bar\rho$ at that commit; that this is the original requester needs the requester to keep its end (a program contract).
-  - An external request delegates nothing: the outside world owns no endpoint.
-  - A request not yet handled is work in the provider's state, and its delegated endpoints stay the provider's.
-  - A restore follows the journal: ownership is what the retained prefix replays.
-  - No liveness: Core does not promise that a request is ever handled or refused.
-- **Guarantees** (to prove, for a conforming provider):
-  - **V-1 Provisioning:** `c_provision` and S-2, generalized to $G_{\mathrm{dup}}$, $G_{\mathrm{xfer}}$ and $\rho$.
-  - **V-2 Initial capabilities:** $O'_b=O_{\mathrm{spawn}}\cup O_{\mathrm{requester}}\cup O_{\mathrm{dup}}\cup G_{\mathrm{xfer}}$, with the far ends owned as follows:
-    - of the spawn channel: the provider;
-    - of the requester channel: the owner of $\bar\rho$;
-    - of $f_k$: $o(\bar k)$;
-    - of $g\in G_{\mathrm{xfer}}$: $o(\bar g)$, unchanged by the commit.
+**Notation only.** $\mathsf{reg}(a)$ is the registry that $a$'s RegistryRef designates. It is used below to explain, and is not a definition, an invariant or an Engine relation.
+- A registry with $\mathsf{reg}(r)=r$ is **independent**, and any registry may be independent.
+- Root is the independent registry of the initial configuration (C4).
 
-    This extends C7.1. Its structural half (creation endpoints) needs no conformance.
-  - **V-3 Refusal:** after a refusing commit, the provider owns no endpoint of $\operatorname{Deleg}$, and the owner of $\bar\rho$ at the commit owns them all.
+**Four independent relations.** Each can be chosen without the others:
 
-**C10.3 EnvironmentAccess (proposed).** A provisioning commit designates the environment endpoint $d$ of the child: either $d\in G_{\mathrm{xfer}}$ (delegated), or $d=$ the child's spawn end when the provider is a registry creating the child for itself. EnvironmentAccess is three statements, each with its own hypotheses:
-1. **Structural access** (no conformance beyond the provider's): after the commit, the child owns $d$ (V-2).
-2. **Program initialization** (a clause of $\operatorname{Prov}$ and of the target type): if $\tau$ uses a registry, $s_0$ records RegistryRef $=\mathsf{Endpoint}(d)$.
-   - For a delegated $d$, its name is fixed before the commit, so no CanonicalNames is needed.
-   - For a channel allocated in the same commit (the spawn channel, or a dup's new end), the name in $s_0$ is actual only under CanonicalNames (`cem.md` K3.2, G4).
-3. **Environment correctness** (composition): suppose the requester produced $d$ by dup across its own environment endpoint $r_A$ with $o(\bar r_A)=R$. Then the new far end $\bar d$ is $R$'s at that commit. Suppose further that $R$ keeps the far ends of its client channels (the registry's retention clause: it transfers only reserved-free entries and lookup ends, never a client's far end). Then after the provisioning commit $o(\bar d)=R$, and it stays $R$'s while $R$ keeps it.
+| Relation | Question | Set by |
+|---|---|---|
+| creation | who spawned $b$ | the provider's commit |
+| registration | in which registries $b$ is reachable by name | entries of registries |
+| provisioning | who received a channel to $b$ | the handover (C10.2 step 3) |
+| environment | which registry $b$ uses | $b$'s RegistryRef (C10.3) |
 
-None of the three mentions the provider's own environment: the same provider gives children in different registries' environments, according to the requests.
+An optional upstream registry for delegated lookup is a fifth, and is not included now (C10.9).
 
-**C10.4 Fixed point: a registry using itself (derived).** A registry $R$ with RegistryRef $=\mathsf{Self}$ asks a provider $P$, through its endpoint $p$ with $o(\bar p)=P$, for a child $B$ whose environment is $R$:
-1. $R$ dups across $p$: a new channel $d$, one end $R$'s, the other $P$'s (Rule 5.5: the second new end goes to the owner of $\bar p$);
-2. $R$ writes the request naming $P$'s new end, in the same commit; the name is actual under CanonicalNames (new in the commit);
-3. $P$ provisions with that end in $G_{\mathrm{xfer}}$ and $s_0$ referring to it (C10.2, C10.3), so $B$ owns it and its far end is $R$'s.
+### C10.1 Generic Registry (proposed)
 
-So $\mathsf{reg}(B)=R$ with no channel from $R$ to itself and no new primitive. When $R$ creates $B$ itself (Create), the spawn channel already connects them: $R$ keeps $q$ and $B$'s $s_0$ may refer to its own spawn end. A registry created at run time may be independent ($\mathsf{reg}(r)=r$), use another registry, and be registered or not in any registry, in any combination.
+$\mathsf{Registry}[\operatorname{Allow},\operatorname{Prov},\mathrm{Res}]$, a Standard Program (C2).
 
-**C10.5 Four answers.**
+**State.**
+- The entries $D$: a list with distinct names, of endpoints the registry owns.
+- The accepted work not yet done (C2 P-3, deferred work).
+- Its RegistryRef.
+- The state of its provider part (C10.2).
 
-*RegistryRef.*
-- **Why necessary.** The standard provisioning must give a new executor its environment (approved requirement), and a program must know which endpoint to use for lookups.
-- **Why Core.** It is part of the standard program contract of C10.3.
+**Protocol.** Requests are read through any $p\in O^\Lambda$:
+- $\mathsf{create}(n,k)$: provisioning by the registry's own provider part, with $\operatorname{Prov}$ (C10.2, steps 1–2). Instead of handing the child to the requester, the registry keeps the spawn end $q$ and records $D(n)=q$. The child's environment is set as C10.3 E1 describes.
+- $\mathsf{register}(n,f)$: record $D(n)=f$.
+- $\mathsf{unregister}(n)$: remove the entry. The endpoint stays owned (`cem.md` K7).
+- $\mathsf{lookup}(n)$, which is discover and bind in one: if $D(n)=q$, connect the owner of $\bar p$ to the current owner of $\bar q$ (`cem.md` K6). This is a dup across $q$, then an xfer of the registry's new end over $p$.
+
+**Parameters.**
+- $\operatorname{Allow}(\Lambda,x,p,\mathit{req})$: which requests the registry accepts, through which endpoint, on its view and state.
+- $\operatorname{Prov}$: the creation policy of its provider part.
+- $\mathrm{Res}(x)$: endpoints never registered. These are its configuration endpoints and its environment endpoint.
+
+**When conditions are evaluated.**
+- $\operatorname{Allow}$ is evaluated once, when the handler takes the request in. The accepted request is recorded as work.
+- The conditions an effect needs are evaluated when the transition executes it, on the transition's view:
+  - Create: $n\notin\operatorname{dom}D$.
+  - Register: $f\in O^\Lambda$, $f\notin\mathrm{Res}(x)$, $n\notin\operatorname{dom}D$.
+  - Lookup: $D(n)=q$ with $q\in O^\Lambda$, and $p\in O^\Lambda$.
+- Work whose conditions fail is dropped, and the state is otherwise unchanged.
+- A registry may re-check $\operatorname{Allow}$ at the transition; Core does not require it.
+
+**Transfers.** Every xfer in a registry's commit moves an endpoint allocated earlier in the same commit: the new end of a lookup or provisioning dup. This holds because of the protocol above. It is a property of the program, not an extra rule.
+
+**Root** is $\mathsf{Registry}[\operatorname{Allow}_r,\operatorname{Prov}_r,\{e_0^-\}]$ with RegistryRef $=\mathsf{Self}$:
+- $\operatorname{Allow}_r$ is C6.1.
+- $\operatorname{Prov}_r(\mathsf{create}(n,k))=\langle\tau_k,\operatorname{init}(k)\rangle$, with no access endpoints.
+- $\mathrm{Res}=\{e_0^-\}$ is the register correction.
+- C6.2 is exactly this instance. In Root, Register is done by the handler, so its conditions are evaluated at intake, which is also when it executes.
+- **Legacy and revised.** The approved C6 does not ask $\operatorname{init}(k)$ to record a RegistryRef. Its theorems and the concrete run `AdminRun` keep their statements and stay valid as they are. The *revised* Root instance adds the C10.3 clause for E1: when $\tau_k$ uses a registry, $\operatorname{init}(k)$ records $\mathsf{Endpoint}$ of the child's spawn end. No theorem about the old `rootP` is read as establishing this clause.
+
+**Guarantees.** To prove for a registry executor $r$ that conforms in a CEM run with canonical names, from the commit that creates it or from $M_0$. Restores are included.
+- **R-1 Ownership consistency, also for registries created at run time:** $\operatorname{ran}(D_r)\subseteq O_r$.
+  - Before $r$ exists, it holds vacuously.
+  - At creation, it holds because $D=\varnothing$ in every initial state.
+  - It is kept by $r$'s commits, and by others' commits, which cannot take $r$'s endpoints (Theorem 5.10).
+  - A restore to a prefix before the creation removes $r$.
+  - This extends CEM's `c_registration` (stated for an executor of $M_0$) through the creation identities.
+- **R-2 Retention:** $r$ owns, after each of its commits, every endpoint it owned before that commit. It follows from the transfer property and Theorem 5.10.
+  - In particular, $r$ keeps $\mathrm{Res}$, its entries and the far ends of all its client channels, and no endpoint of $\mathrm{Res}$ is ever an entry.
+  - For Root this is `sel_config_endpoint`.
+  - A consequence: a conforming registry never ends while it owns an endpoint (`cem.md` K7). Ending a registry needs a program extended for that, which is not included now.
+- **R-3 Name uniqueness:** the names of $D_r$ are distinct. This generalizes `sel_names`. Different registries are separate tables, so the same name in two registries is unrelated (local names).
+- **R-4 Accepted only** (review finding 2): over $r$'s history, every change of $D_r$ is made by an edge for a request that a handler took in through some $p$, with $\operatorname{Allow}$ true at that point. This is a property of the chain of edges (C2 P-2), not of one edge.
+  - For Root, with $p=e_0^-$ and C5's provenance (`sel_provenance`), it gives admin-only configuration.
+- **R-5 Discovery, tied to the lookup transition** (review finding 4): suppose a commit of $r$ executes the lookup transition for work $(n,p)$ with $D_r(n)=q$. Then after the commit, the owner of $\bar p$ at the commit holds an endpoint whose dual is owned by the owner of $\bar q$ at the commit.
+  - If either owner is $r$ itself, the statement still holds as written: a self-target is allowed (Rules 5.5, 5.6).
+- **R-6 Binding retention, conditional** (review finding 3): suppose $b$ owns $\bar f$ when $D_r(n)=f$ is recorded, and $b$'s program never transfers $\bar f$. Then $\bar f$ stays $b$'s for as long as the entry stays (`c_owner_kept`).
+  - That $b$ is the service the administrator meant is outside the model ($H_{admin}$).
+  - The unconditional "service binding" of C6 is withdrawn.
+
+### C10.2 Generic Provider (proposed)
+
+**Policy.** As in C7, with $G\subseteq O^\Lambda$ the provider's own endpoints that it gives access to:
+$$\operatorname{Prov}(\Lambda,x,\rho,\mathit{req},s',\langle\tau,s_0\rangle,G),\qquad \rho\in O^\Lambda\sqcup\{\mathsf{ext}\},$$
+together with the environment clause of C10.3. The provider's own environment, and the registry through which it was discovered, appear nowhere in its parameters.
+
+**Provisioning commit.** One commit, with canonical names:
+1. Take the request in, compute, and spawn the child with $s_0$. The provider keeps the spawn end $q$.
+2. For each $k\in G$: dup across $k$, then xfer of the provider's new end over $q$.
+3. For a channel request only, hand the child to the requester: dup across $q$, then xfer of the provider's new end over $\rho$. The child holds the other end, $h$.
+
+**Transfers.** As for a registry, every xfer in a provider's commit moves an endpoint allocated earlier in the same commit. So a conforming provider never hands over its service, request or environment endpoints, and it keeps every endpoint it owned before a commit (V-0).
+
+**Refusal.** A request the policy refuses, or whose conditions fail at the transition, is dropped by a commit that reads, computes and writes but transfers nothing.
+- No ownership changes. Nothing is returned, because the requester delegated nothing to the provider (C10.3).
+- A request not yet handled is work in the provider's state.
+- A restore follows the journal.
+- No liveness is claimed.
+
+**Guarantees.** To prove, for a conforming provider.
+- **V-0 Retention:** as R-2.
+- **V-1 Provisioning:** `c_provision` and S-2, generalized to a finite $G$ and to $\rho$. The child $b$ is new, $\Gamma'(b)=\{\langle\tau,s_0\rangle\}$, and $s_0\in\operatorname{Init}_\tau$.
+- **V-2 Initial capabilities.** With $e$ the spawn channel, $h$ the child's end of the handover channel and $f_k$ the child's end of the access channel for $k\in G$:
+  $$O'_b=\{\bar e\}\cup\{h:\rho\neq\mathsf{ext}\}\cup\{f_k:k\in G\}.$$
+  The far ends are owned, at the end of the commit, as follows:
+  - of $\bar e$: the provider;
+  - of $h$: $o(\bar\rho)$ at the start of the commit. This is the provider itself if it owns $\bar\rho$ (a self-request; Rule 5.6 allows the self-target).
+  - of $f_k$: $o(\bar k)$ at the start of the commit, possibly the provider.
+
+  These owners do not change within the commit. The only endpoints transferred are new ones, and $\bar\rho$ and $\bar k$ existed before the commit, so neither is new. The child takes no step in the commit. The structural half, which endpoints a commit can give a new executor, needs no conformance (C7.1). This extends C7.1 from one access endpoint to $G$ and states the self-target cases; C7.1's $a$ is $o(\bar\rho)$.
+
+### C10.3 Initial environment: the standard provisioning contract (proposed)
+
+**Environment clause.** Standard provisioning, whether by a provider or by a registry's Create, assigns the child a valid RegistryRef in $s_0$, one of the following:
+
+| Case | RegistryRef in $s_0$ | Environment endpoint | Available |
+|---|---|---|---|
+| E0 | $\mathsf{Self}$ | none | at creation; only if $\tau$ is a registry program |
+| E1, registry Create | $\mathsf{Endpoint}(\bar e)$, the child's spawn end | the creating registry holds $e$ and registers it | at creation |
+| E2, provider access | $\mathsf{Endpoint}(f_k)$ for some $k\in G$ | the dup across $k$; its far end is $o(\bar k)$ | at creation |
+| E3, requester's choice | $\mathsf{Pending}(h)$, $h$ the child's handover end | the endpoint the requester delivers over $h$ | after the requester's delivery commit; channel requests only |
+
+- If the type uses no registry, the clause is void for it.
+- An external request has no requester to deliver an environment, so it uses E0, E1 or E2, as the provider's policy decides.
+- Names of channels allocated in the creating commit ($\bar e$, $h$, $f_k$) are actual in $s_0$ only under CanonicalNames (`cem.md` K3.2, G4).
+
+**E3 delivery** (one commit of the requester $A$, which holds the handover end $g=\bar h$). $A$ gives $B$ an endpoint into $A$'s own environment:
+- If $A$ has $\mathsf{Endpoint}(r_A)$: dup across $r_A$. The second new end goes to $o(\bar r_A)$ (Rule 5.5). $A$ then transfers its new end $d$ over $g$ and writes $\mathsf{env}(d)$ on $g$.
+- If $A$ has $\mathsf{Self}$ ($A$ is a registry): dup across $g$. This gives $B$ the new end $d$ directly and leaves the other end with $A$. $A$ writes $\mathsf{env}(d)$ on $g$.
+- Under CanonicalNames, the name $d$ in the message is actual.
+
+**The child's side** (a clause of every type that uses a registry).
+- While $\mathsf{Pending}(h)$, a handler that reads $\mathsf{env}(d)$ through $h$ with $d\in O^\Lambda$ sets RegistryRef $=\mathsf{Endpoint}(d)$.
+- Other $\mathsf{env}$ messages are ignored, and once set, the environment is not changed by $\mathsf{env}$ messages.
+- The child does not use its environment while pending; it may rest (E12.3: the delivery changes its context).
+
+**EnvironmentAccess.** Three statements, each with its own hypotheses.
+1. **Structural access.** For E1 and E2, the child owns its environment endpoint after the creating commit (V-2). For E3, it owns $d$ after the delivery commit, by Rule 5.6, or by Rule 5.5 in the Self case. Only the conformance of the committing executor is needed.
+2. **Program initialization and provenance.**
+   - For E0, E1 and E2, $s_0$ records RegistryRef (the environment clause of $\operatorname{Prov}$).
+   - For E3, the child records $\mathsf{Endpoint}(d)$ when it handles $\mathsf{env}(d)$.
+   - That message was written at $h$'s dual by its owner at the time (G5, with the child keeping $h$). So the child's environment is chosen by the holder of its handover channel, its requester, and by nobody else. In particular, the provider has no part in it.
+3. **Environment correctness, inherited.** Suppose that at the delivery commit $A$'s environment is correct, $o(\bar r_A)=R$, that $A$ conforms, and that $R$ conforms to C10.1. Then $o(\bar d)=R$ from that commit on: the far end is created as $R$'s, and $R$ keeps it by R-2. For Self, $A=R$ keeps its end by R-2.
+   - E1: the creating registry keeps $e$ (R-2).
+   - E2: $o(\bar k)=R$, with $R$ a conforming registry.
+   - By induction along provisioning, every executor obtained by standard provisioning from correctly placed requesters has a correct environment. The base cases are independent registries (E0), E1, and E2 with a correct provider access.
+   - None of the hypotheses mentions the provider's environment: the same provider serves children in different registries' environments.
+
+### C10.4 Fixed point: a registry using itself (derived)
+
+A registry $R$ with RegistryRef $=\mathsf{Self}$ obtains $B$ from a provider $P$ with environment $R$:
+1. Lookup at itself is a read of its own table: no message.
+2. $R$ requests $B$ from $P$ over its channel $p$, with $o(\bar p)=P$; $P$ provisions with $\mathsf{Pending}(h)$ and hands $B$ to $R$.
+3. $R$ dups across its handover end $g$, so $B$ receives a channel to $R$ directly, and $R$ writes $\mathsf{env}(d)$.
+
+There is no channel from $R$ to itself and no new primitive.
+- When $R$ creates $B$ itself (Create, E1), the spawn channel already connects them.
+- A registry created at run time may be independent ($\mathsf{reg}(r)=r$) or use another registry.
+- It may be registered in any registry, or in none, in any combination. Not being registered anywhere does not by itself make it unreachable: reachability is who holds channels to it.
+
+### C10.5 The composition unit (derived)
+
+An executor $A$ with environment $R$ obtains $B$ in environment $R$:
+
+| Step | Executor | What happens | Basis |
+|---|---|---|---|
+| 1. discover and bind | $A\to R$ | lookup of a provider's name; $R$ connects $A$ to $P$ | R-5 |
+| 2. provision | $A\to P\to B$ | request; $P$ spawns $B$ with $\mathsf{Pending}(h)$ | V-1, V-2 |
+| 3. handover | $P\to A$ | $A$ receives $g$, with $o(\bar g)=B$ | V-2 |
+| 4. deliver | $A\to B$ | $A$ gives $B$ an endpoint into $R$ | C10.3 E3 |
+| 5. execute | $B\leftrightarrow R$, $A\leftrightarrow B$ | $B$ looks up through $d$; $A$ and $B$ interact | EnvironmentAccess, `cem.md` K7 |
+
+Each step is a commit of one executor. The steps of different executors are separated by release and acquire (`cem.md` K4). $B$ may itself be a registry or a provider, so the unit applies recursively.
+
+### C10.6 Guarantees of the completed Core
+
+| Guarantee | Meaning | Theorem | Hypotheses |
+|---|---|---|---|
+| Program correctness | transitions and invariants of a program | P-1–P-7 (C2), closed | conformance; `InitAgree` |
+| Bootstrap validity | valid, executable initial system | C-1 (`cem.md` K8) | — |
+| Registry consistency | entries are the registry's endpoints | R-1 | the registry conforms; canonical names |
+| Retention | registries and providers keep what they own | R-2, V-0 | conformance |
+| Name uniqueness | one entry per name, per registry | R-3 | conformance |
+| Policy conformance | changes only from accepted requests | R-4 (Root: with C5, admin-only) | conformance; for Root, $H_{admin}$ |
+| Discovery correctness | bind connects to the entry's actual far end | R-5 | conformance |
+| Binding retention | an entry keeps leading to its service | R-6 | the service keeps its end |
+| Typed provisioning | the child has the policy's type and initial state | V-1, S-2 | provider conforms |
+| Initial capabilities | the child's endpoints are exactly the contract's | V-2 | provider conforms (the structural half: none) |
+| Handover | the requester holds a channel to the child | V-2 | provider conforms |
+| Environment correctness | the child uses the intended registry | EnvironmentAccess 1–3 | provider, requester and registry conform; CanonicalNames |
+| Lifecycle independence | creators do not end children | `cem.md` K7 | — |
+| Recovery | the above are kept by restore | the R and V theorems include restore; S-1 | as above |
+| Recursive composition | a child may be a registry or a provider | V-1 with $\tau$ a registry or provider type; R-1 from creation | as above |
+
+No guarantee holds merely because programs run: each states its conformance, retention and naming hypotheses.
+
+### C10.7 Four answers
+
+**RegistryRef, including $\mathsf{Pending}$.**
+- **Why necessary.** Standard provisioning must give a new executor its environment (approved requirement), and a program must know which endpoint to use for lookups.
+- **Why Core.** It is the standard provisioning contract.
 - **Why not derived.** The CEM has no notion of a program's environment.
-- **What it excludes.** A machine-level registry relation; implicit environments.
+- **What it excludes.** A machine-level registry relation, implicit environments, and an environment chosen by anyone other than the creator's policy or the requester.
 
-*$\mathsf{Registry}[\operatorname{Allow},\operatorname{Prov},\mathrm{Res}]$.*
-- **Why necessary.** Root's policy and the registry semantics are mixed in C6, and registries created at run time are required (the Session Provider's $D_{SP}$, independent environments).
+**$\mathsf{Registry}[\operatorname{Allow},\operatorname{Prov},\mathrm{Res}]$.**
+- **Why necessary.** C6 mixes Root's policy with the registry semantics, and registries created at run time are required (independent environments; the Session Provider's table).
 - **Why Core.** It is a program contract.
-- **Why not derived.** C6 is one instance; CEM's witness `Registry` registers the endpoint a request is read through and allows duplicate names.
-- **What it excludes.** Registry kinds, a privileged Root, and a registry handing out its reserved endpoints.
+- **Why not derived.** C6 is one instance. CEM's witness `Registry` registers the endpoint a request is read through and allows duplicate names.
+- **What it excludes.** Registry kinds, a privileged Root, and registering reserved endpoints.
 
-*$G_{\mathrm{xfer}}$, $\operatorname{Deleg}$ and refusal.*
-- **Why necessary.** The requester's environment must reach the child independently of the provider's environment. Without refusal handling, delegated endpoints would stay with a provider that refused.
-- **Why Core.** It is the Generic Provider's contract.
-- **Why not derived.** C7 only dups the provider's own endpoints.
-- **What it excludes.** A provider transferring its own service or request endpoints; any eventual-handling guarantee.
+**The environment clause and E3 delivery.**
+- **Why necessary.** The requester's environment must reach the child independently of the provider's.
+- **Why Core.** It is the provisioning contract of C10.2 and the contract of programs that use a registry.
+- **Why not derived.** C7 gives no environment.
+- **What it excludes.** A provider handling the requester's capabilities (C10.8), and an every-executor registry invariant.
 
-*EnvironmentAccess.*
-- **Why necessary.** It is the approved requirement that standard provisioning gives registry access.
-- **Why Core.** It is the contract of standard provisioning.
-- **Why not derived.** Its first part is derived; the second is a program clause; the third is a composition theorem under stated hypotheses.
-- **What it excludes.** An every-executor registry invariant; termination and retention beyond program contracts.
+**R-2 and V-0** are derived from the protocols. They add no definition.
 
-**C10.6 Not included** (design rule 0):
+### C10.8 Decision record: why delegation is after handover, not through the provider
+
+The first C10 draft had the requester transfer an environment endpoint $d$ to the provider with the request, and the provider pass it on ($G_{\mathrm{xfer}}$).
+
+**Its defect.** A provider cannot observe which endpoints arrived with which message. "Named in the request, owned, not reserved" is only an eligible reference, not delegation provenance. A non-conforming requester could therefore name an endpoint of the provider's other clients, for example the new end of a lookup connection not yet read, and have it handed to a child. That is a safety problem for third parties, and conditional guarantees cannot remove it.
+
+**Its costs.** The draft needed:
+- a definition of $\operatorname{Deleg}$;
+- the residual case;
+- disposition of unused delegated endpoints on success;
+- returning endpoints on refusal, with its self-target conditions.
+
+**Delivery after handover** removes all of these:
+- The provider transfers only endpoints it allocates in the same commit (V-0). It cannot be made to give away anything.
+- A requester can only give away its own endpoints.
+- The provider is structurally irrelevant to the environment.
+
+**The price.** For a requester-chosen environment (E3), the environment is available one delivery commit after creation, not at creation, and nothing guarantees that the requester delivers it (no liveness). A child pending its environment rests. E1 and E2 still give an environment at creation.
+
+The provider-mediated form remains expressible as an ordinary program, but it is not the standard contract.
+
+### C10.9 Not included (design rule 0)
+
 - a global $\mathsf{RegistryOf}$;
 - namespace identifiers;
 - a mandatory hierarchy;
 - an invariant that every live executor holds a registry endpoint;
-- hierarchical or delegated lookup. It would need program transitions and asynchronous interaction (send, wait, receive, transfer), not a different $\operatorname{Allow}$. It is expressible later as a Standard Program, without a mechanism.
+- registry termination;
+- hierarchical or delegated lookup. It would need program transitions and asynchronous interaction, not a different $\operatorname{Allow}$. It is expressible later as a Standard Program, without a mechanism.
 
-**C10.7 Open point for approval: identifying delegated endpoints.** A provider cannot observe which endpoints arrived with which message. $\operatorname{Deleg}$ is therefore "named by the request, owned, not $\rho$, not in $\mathrm{Res}(x)$".
-- **Residual case.** Suppose the provider owns an endpoint it has not yet recorded in $\mathrm{Res}(x)$, such as the new end of a lookup connection whose client has not written yet. A request naming that endpoint could have it handed to a child.
-- **Proposal: keep the definition and state the residual.** EnvironmentAccess 3 holds under its hypotheses whatever else is delegated. A provider that must exclude the residual records every endpoint it uses as a service endpoint in $\mathrm{Res}$ when it first reads through it. Its unread new ends remain the residual.
-- **Alternative: add no structure, but restrict $G_{\mathrm{xfer}}$ to endpoints whose names the provider has not seen before.** This is equivalent in strength, since it cannot be observed either.
+### C10.10 Formalization plan (after approval; replaces C9 steps 3–6)
 
-  Neither needs a machine change.
-- **The same holds for a registry's provider part.** The retention clause in EnvironmentAccess 3 (the registry never transfers a client's far end) needs that registry's $\operatorname{Deleg}$ to exclude its client ends. Under the proposal, those ends are in $\mathrm{Res}(x)$ once the registry has read through them.
+1. $\mathsf{Registry}[\operatorname{Allow},\operatorname{Prov},\mathrm{Res}]$ as a Standard Program, with the revised Root as its instance. Every existing Root, User–Root and `AdminRun` theorem is kept with its statement (the legacy instance).
+2. R-1 for registries created at run time; R-2 and R-3.
+3. R-4 and R-5; then R-6.
+4. The Generic Provider with finite $G$, handover and refusal; V-0–V-2.
+5. The environment clause, E3 delivery and the child's handler; EnvironmentAccess 1–3 with inheritance.
+6. A concrete Core run without SEL, from the bootstrap $\{u,r_0\}$:
 
-**C10.8 Formalization plan (after approval; replaces C9 steps 3–6).**
-1. $\mathsf{Registry}[\operatorname{Allow},\operatorname{Prov},\mathrm{Res}]$ as a Standard Program; `rootP` as its instance, with every existing Root, User–Root and AdminRun theorem kept with its statement.
-2. R-1 for registries created at run time.
-3. R-4 and R-5.
-4. R-6.
-5. The Generic Provider with $G_{\mathrm{dup}}$, $G_{\mathrm{xfer}}$ and refusal; V-1–V-3.
-6. EnvironmentAccess 1–3.
-7. A concrete run with Root, a provider $P$ registered at Root, and a registry $S$ created at run time with RegistryRef $=\mathsf{Self}$. In the run:
-   - a client of Root gets a child $B$ from $P$ with Root as its environment;
-   - $S$ gets a child $B'$ from the same $P$ with $S$ as its environment (C10.4);
-   - $P$ refuses one request and returns its delegated endpoint.
+| Scenario | Shows |
+|---|---|
+| $u$ has $r_0$ create a provider $P$ | bootstrap, E1 |
+| $r_0$ creates a registry $R_1$ with RegistryRef $\mathsf{Self}$ | dynamic, independent environment (E0) |
+| $R_1$ registers $P$, obtained through $r_0$ | provider sharing |
+| a client $A$ of $r_0$ obtains $B_0$ from $P$ in environment $r_0$ | ordinary provisioning, E3 |
+| $R_1$ obtains $B$ from $P$ in environment $R_1$ | fixed point (C10.4) |
+| $B$, a non-registry executor, obtains $C$ from $P$ and delivers its own environment | recursive E3; $C$ uses $R_1$ |
+| $P$ refuses one request | refusal, no ownership change |
+| the same name registered in $r_0$ and $R_1$ | local names |
+| a Worker is replaced | state is kept |
+| restores to prefixes before and after $R_1$'s creation | recovery of dynamic registries and environments |
+
+Then the Core closing review and the four gates. SEL formalization starts only after Core is approved and closed.
 
 ## Renumbering (2026-12-07)
 

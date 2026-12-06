@@ -36,6 +36,7 @@ SEL can use these facts; it cannot change them. The CEM facts Core relies on are
 | Request and response are messages, with no order; endpoints change holder only by $\mathsf{xfer}$ | `core.md` C3.1–C3.3 | SEL protocols encode their own pairing. |
 | Programs with external functionality take the form $\mathcal B_\tau[\mathcal F]$, guarantees $H_{\mathcal F}\wedge\operatorname{Conforms}_A\Rightarrow G$ | `core.md` C3.4 | SEL's contracts are instances (SEL2). |
 | The actual initial configuration, User, Root and the Generic Provider | `core.md` C4–C7 | Session Providers and services are created through Root and providers. |
+| Generic Registry, Generic Provider, environments (proposed) | `core.md` C10 | A Session Provider and a Session are registry instances; executors a Session provisions receive it as their environment (E3). |
 | An executor ends only by itself; external ingress and egress; arrivals observed by release and acquire | `cem.md` K4, K7 | No SEL executor can end another; Session and Agent stay executable while they wait. |
 
 ## SEL2. External implementation contracts: program specification (proposed)
@@ -67,22 +68,23 @@ $$\operatorname{Auth}:\mathcal K\rightharpoonup\mathcal U\times\mathcal C,\qquad
 - $\mathcal Q$: the requests programs decide on, including $\mathsf{createSession}$ and $\mathsf{access}(n)$. RBAC, ABAC or a policy engine all fit.
 - **VerifiedAuth** is a hypothesis on a Worker (S6): when it accepts a credential $k$ in a local execution, the $(u,c)$ it uses is $\operatorname{Auth}(k)$, and its $\operatorname{Allow}$ answers are the external policy's. Token checks are Compute and external interaction. There is no Auth executor.
 
-**Session Provider.** The Generic Provider with:
-- **State.** A service table $D_{SP}:\mathrm{Name}\rightharpoonup\mathrm{Endpoint}$ of endpoints it owns. It is filled by the administrator, for example by the User connecting it to services through Root, and the Session Provider recording what it receives.
+**Session Provider.** A Generic Registry (`core.md` C10.1) whose provider part has the Session policy below (revised 2026-12-07 with `core.md` C10; proposed):
+- **State.** Its registry table is the service table $D_{SP}:\mathrm{Name}\rightharpoonup\mathrm{Endpoint}$ of endpoints it owns. It is filled through its register path, accepted ($\operatorname{Allow}_{SP}$) only through a configuration endpoint the administrator holds, for example one the User obtains through Root. Ownership consistency is `core.md` R-1 for a registry created at run time.
 - **Entry.** External users own no endpoint (`cem.md` K4). A Session request enters the Session Provider as external input ($\rho=\mathsf{ext}$), on its External API, which the deployment exposes; it carries a credential $k$. The new Session is then exposed to its user through the External API, and holds no requester channel. A Session Provider may also take channel requests, for example from the User, under the same policy.
 - **Policy.** $\operatorname{Prov}_{\mathrm{Session}}(\Lambda,\rho,(k,\ldots),s',\langle\mathrm{Session},s_0\rangle,G)$ holds iff:
   1. $\operatorname{Auth}(k)=(u,c)$;
   2. $\operatorname{Allow}(u,c,\mathsf{createSession})$;
   3. $s_0=\operatorname{init}(u,c)$;
-  4. $G=\{D_{SP}(n):\operatorname{Allow}(u,c,\mathsf{access}(n)),\ n\in\operatorname{dom}D_{SP},\ D_{SP}(n)\in O^\Lambda\}$.
+  4. $G=\{D_{SP}(n):\operatorname{Allow}(u,c,\mathsf{access}(n)),\ n\in\operatorname{dom}D_{SP},\ D_{SP}(n)\in O^\Lambda\}$;
+  5. the environment clause (`core.md` C10.3) is E0: the Session is an independent registry.
 - **Later requests.** Any later request, including one from a Session over its spawn channel, is decided the same way, from a credential it carries. A request without a valid credential is refused.
 
-**Session.**
-- **State.** $(u,c)$, endpoint references, usage state.
+**Session.** An independent Generic Registry (RegistryRef $=\mathsf{Self}$) with user-specific state: the per-user environment.
+- **State.** $(u,c)$, usage state, and its registry table, initially $\{(n,f_{D_{SP}(n)}):D_{SP}(n)\in G\}$: its own ends of the access channels, named under CanonicalNames. Its $\operatorname{Allow}$ accepts lookups from executors in its environment and configuration only from its user (by credential, SEL3.3).
 - **Protocol:**
-  - provision: ask a provider it holds a channel to;
+  - provision: ask a provider registered in its table, and deliver itself as the child's environment (`core.md` C10.3 E3, the Self case);
   - interact with executors it holds endpoints to;
-  - discover, if it was given a registry;
+  - discover: lookups in its own table, and bind for executors in its environment;
   - stop: ask an executor to end;
   - external input from its user;
   - end itself.
@@ -90,11 +92,13 @@ $$\operatorname{Auth}:\mathcal K\rightharpoonup\mathcal U\times\mathcal C,\qquad
 
 **SEL3.2 Authorized provisioning (proposed).** Assume VerifiedAuth for the Session Provider's Worker and a conforming Session Provider. Then every Session $b$ it creates on a request with credential $k$, $\operatorname{Auth}(k)=(u,c)$, satisfies:
 - $\operatorname{Allow}(u,c,\mathsf{createSession})$ and $\Gamma'(b)=\{\langle\mathrm{Session},\operatorname{init}(u,c)\rangle\}$;
-- $O'_b=O_{\mathrm{spawn}}\cup O_{\mathrm{requester}}\cup O_{\mathrm{access}}$ ($O_{\mathrm{requester}}=\varnothing$ for an external request), with access exactly through
+- $O'_b$ is as in `core.md` V-2 (no handover end for an external request), with access exactly through
   $$\{D_{SP}(n):\operatorname{Allow}(u,c,\mathsf{access}(n)),\ n\in\operatorname{dom}D_{SP},\ D_{SP}(n)\in O^\Lambda\}:$$
   what the external policy allows **and** the provider can actually give.
 
-That each $D_{SP}(n)$ is owned by the Session Provider is ownership consistency for a registry created at run time (SEL8). That it leads to service $n$ is service binding (`core.md` C6), a contract of the configuration and of the services.
+- its registry table is exactly its ends of those access channels, so its environment offers exactly the allowed and available services.
+
+That each $D_{SP}(n)$ is owned by the Session Provider is `core.md` R-1. That it leads to service $n$ is binding retention (`core.md` R-6), conditional on the service keeping its end. Every executor a Session provisions and delivers itself to uses the Session as its environment (`core.md` EnvironmentAccess, inherited).
 
 **SEL3.3 Protected services (proposed).** A service program that must authorize requests per user decides each one from a credential it carries, under VerifiedAuth for its own Worker:
 
@@ -188,10 +192,10 @@ $$A_0=\{u,r\},\quad L_0=\{e_0\},\quad \tau_u=\mathrm{User},\quad \tau_r=\mathrm{
 |---|---|---|
 | 1. init | $\operatorname{dinit}(M_0)$; no transition | `core.md` C4 |
 | 2. administration | the superuser, through $u$, has Root create a Session Provider and service providers | `core.md` C5, `core.md` C6 |
-| 3. configuration | $u$ connects the Session Provider to the services it may give access to; it records them in $D_{SP}$ | `core.md` C6.2, SEL3.1 |
+| 3. configuration | $u$ connects the Session Provider to the services it may give access to; they are registered in $D_{SP}$ through its register path | `core.md` C6.2, C10.1, SEL3.1 |
 | 4. session creation | an external user authenticates with the IdP; the Session Provider verifies the credential and checks $\mathsf{createSession}$ | SEL3.1 |
-| 5. capability provisioning | the Session receives the access its user is allowed and the provider can give | `core.md` C7.1, SEL3.2 |
-| 6. use | the Session has executors provisioned through its access and interacts with them | `core.md` C7, SEL3 |
+| 5. capability provisioning | the Session receives the access its user is allowed and the provider can give | `core.md` C7.1 (C10.2 V-2 when approved), SEL3.2 |
+| 6. use | the Session has executors provisioned through providers in its table, delivers itself as their environment, and interacts with them | `core.md` C10.2, C10.3, SEL3 |
 | 7. task execution (Phase II) | Agents and Tools run with external implementations | SEL4, SEL5 |
 | 8. lifecycle | Stop requests; executors end by their own programs | `cem.md` K7 |
 | 9. recovery | Worker failure, revoke, restore | `cem.md` K4, DEM D7, G3 |
@@ -224,8 +228,9 @@ Lean work starts only after this specification is approved (design rule 3).
 **Open points and removed features.**
 
 **Open:**
-1. **Registries created at run time:** Core's open point (`core.md` C9); $D_{SP}$ needs it.
-2. **How $D_{SP}$ is filled.** By the User through Root (SEL6 step 3) is the proposal; its protocol is fixed with the concrete run.
+1. **Registries created at run time:** proposed in `core.md` C10.1 (R-1); $D_{SP}$ and the Session's table rely on it.
+2. **How $D_{SP}$ is filled.** Through the Session Provider's register path from an administrator-held configuration endpoint (SEL3); its protocol is fixed with the concrete run.
+3. **Order.** SEL formalization starts only after Core is approved and closed (`core.md` C10.10).
 
 **Removed under design rule 0** (no established requirement; those concerning Root, registries and endpoints are listed in `core.md` C9):
 - *Entelia's own authentication, roles, policy language and Auth executor.*
