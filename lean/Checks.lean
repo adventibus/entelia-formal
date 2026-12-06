@@ -316,6 +316,7 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Distributed.d_I
 #print axioms Entelia.Distributed.d_T_commit
 #print axioms Entelia.Distributed.d_T_empty
+#print axioms Entelia.Distributed.reachD_finInv
 #print axioms Entelia.Distributed.d_W
 #print axioms Entelia.Distributed.rep_observe
 #print axioms Entelia.Distributed.Run.run

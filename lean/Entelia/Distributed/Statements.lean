@@ -71,12 +71,12 @@ def D_T_commit [Infinite U] [Infinite E] : Prop :=
       s.right cre = some ⟨w, x, n, Λ, obs⟩ → (ids M0 s.k.J).exec a = some cre →
       LExecN ℓ n Λ lw r → ∃ s', DStepL ℓ M0 s (.commit cre w x n lw) s'
 
-/-- D12 (the empty commit is accepted): in a reachable state, a held right commits `()`
-    with its view, whatever the actual context is. -/
+/-- D12 (the empty commit is accepted): in a reachable state, every held right commits
+    `()` with its view, whatever the actual context is. -/
 def D_T_empty : Prop :=
   Valid4 M0 → ∀ s : DState W X U E C, ReachD ℓ M0 s →
-    ∀ cre w x n (Λ : LView E C) obs a (V : LocalView E C),
-      s.right cre = some ⟨w, x, n, Λ, obs⟩ → (ids M0 s.k.J).exec a = some cre → Λ.Rep V →
+    ∀ cre w x n (Λ : LView E C) obs a,
+      s.right cre = some ⟨w, x, n, Λ, obs⟩ → (ids M0 s.k.J).exec a = some cre →
       ∃ s', DStepL ℓ M0 s (.commit cre w x n []) s'
 
 /-- D-W (the declared view is a context of the executor): in a reachable state, the view of
