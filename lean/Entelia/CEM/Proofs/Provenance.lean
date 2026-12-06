@@ -1,5 +1,5 @@
 /-
-  Entelia-Core — Proofs: message provenance (G5, `spec/core.md` C8)
+  CEM — Proofs: message provenance (G5, `spec/cem.md` K8)
 
   The accounting identity over the history the journal replays: for every endpoint `p`,
   `h(p) + reads(p) = h₀(p) + writes(p)`, where `writes(p)` is the sum of the values the
@@ -15,10 +15,10 @@
   owner of `p` at that step (`LegalStep`).
 -/
 
-import Entelia.Core.Proofs.Stability
-import Entelia.Core.Instance
+import Entelia.CEM.Proofs.Stability
+import Entelia.CEM.Instance
 
-namespace Entelia.Core
+namespace Entelia.CEM
 
 open Entelia.Foundation Entelia.Execution Entelia.Distributed
 
@@ -209,7 +209,7 @@ variable {W X U E0 Msg : Type} [DecidableEq U] [DecidableEq E0] [DecidableEq X]
 variable [DecidableEq Msg]
 variable {ℓ : Msgs Msg → Msgs Msg → Prop} {M0 : RawState4 U (CName E0 X) (Msgs Msg)}
 
-/-- G5 (message provenance): in every state of a Core run from an initial state with empty
+/-- G5 (message provenance): in every state of a CEM run from an initial state with empty
     payloads, and at every prefix of its journal, the payload at `p` and the occurrences read
     from `p` together are exactly the occurrences written at `p`: for every message `m`,
     `count m (h(p)) + count m (reads(p)) = count m (writes(p))`. -/
@@ -245,4 +245,4 @@ theorem c_payload (hv : Valid4 M0) (h0 : ∀ p, pl M0 p = 0)
 
 end Provenance
 
-end Entelia.Core
+end Entelia.CEM

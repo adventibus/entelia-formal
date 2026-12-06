@@ -1,13 +1,13 @@
 /-
-  Entelia-SEL — A concrete Core run of User and Root (stage SEL-L7, `spec/sel.md` SEL13)
+  Entelia-Core — A concrete CEM run of User and Root (stage C-L7, `spec/core.md` C9)
 
-  A witness for SEL5 and SEL6: the Core instance with three types, all Standard Programs:
-  `user` (the User of SEL5), `root` (Root of SEL6) and `svc` (a service Root creates, which
+  A witness for C5 and C6: the CEM instance with three types, all Standard Programs:
+  `user` (the User of C5), `root` (Root of C6) and `svc` (a service Root creates, which
   sends one message on an endpoint it owns). The service exists only to exercise the run:
   it is not part of the User–Root semantics.
 
   `M₀ = {u, r}`: `u = 0` with `{user []}`, `r = 1` with `{root [] []}`, one channel `e₀`,
-  `e₀⁺` owned by `u` and `e₀⁻` by `r`. The run, every step a Core step:
+  `e₀⁺` owned by `u` and `e₀⁻` by `r`. The run, every step a CEM step:
   1. `u` takes in the administrator's input `[send create(7,1), send lookup(7),
      send register(9, e₀⁻)]` and writes the three requests on `e₀⁺`.
   2. Root reads the three requests through `e₀⁻`: `create(7,1)` and `lookup(7)` become jobs;
@@ -28,13 +28,13 @@
   on the run: `final_root`).
 -/
 
-import Entelia.SEL.Proofs.Compose
-import Entelia.SEL.Proofs.History
+import Entelia.Core.Proofs.Compose
+import Entelia.Core.Proofs.History
 
-namespace Entelia.SEL.AdminRun
+namespace Entelia.Core.AdminRun
 
 open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Specialized
-open Entelia.Core Entelia.SEL
+open Entelia.CEM Entelia.Core
 
 /-! ## The instance -/
 
@@ -96,7 +96,7 @@ def Init : (τ : Ty) → St τ → Prop
 /-- The instance without programs, over which the Standard Programs are written. -/
 abbrev I0 : Instance E D := coreInstance E Msg Ty St Init (fun _ _ _ => False) decM
 
-/-! ## User and Root (SEL5, SEL6) and the service -/
+/-! ## User and Root (C5, C6) and the service -/
 
 /-- The parameters of User and Root: `e₀⁺`, requests as single messages, and the service as
     the only initial state Root creates. -/
@@ -143,7 +143,7 @@ def B : Ty → LView E D → List (LStep E D) → Prop
   | .root => (A.rootP I0 Ty.root).B
   | .svc => svcP.B
 
-/-- The Core instance of this run. -/
+/-- The CEM instance of this run. -/
 abbrev I : Instance E D := coreInstance E Msg Ty St Init B decM
 
 abbrev ℓ : D → D → Prop := I.ℓ
@@ -655,7 +655,7 @@ theorem step13 : CStepL ℓ M0 s12 (.commit creR 1 4 0 lwR3) s13 :=
     `create(8,1)` had an effect. -/
 theorem final_root : k6.M.2.lookup 1 = some (A.renc x6) := by decide
 
-/-! ## The run conforms: as a typed Core run (S-1), and with User and Root (`AdminStep`) -/
+/-! ## The run conforms: as a typed CEM run (S-1), and with User and Root (`AdminStep`) -/
 
 def CS (s s' : S) : Prop := ∃ l, CSStepL I M0 Aset (fun _ => True) s l s'
 
@@ -848,4 +848,4 @@ theorem refusals_run :
       k6.M.2.lookup 1 = some (A.renc x6) ∧ (∀ n, (n, A.e0.dual) ∉ x6.1) ∧ x6.2 = [] :=
   ⟨by simp [lwR1], rfl, by simp [lwR3], rfl, by decide, final_root, config_run.2.2, rfl⟩
 
-end Entelia.SEL.AdminRun
+end Entelia.Core.AdminRun

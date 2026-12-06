@@ -1,5 +1,5 @@
 /-
-  Entelia-SEL — Proofs: the User (`spec/sel.md` SEL5)
+  Entelia-Core — Proofs: the User (`spec/core.md` C5)
 
   * P-1 for the User: its program is a valid Standard Program (`userValid`).
   * Program-level provenance: channel events leave the User's state unchanged (`user_chan`),
@@ -7,15 +7,15 @@
     reaches was in the decoded state or came with an external event of that intake
     (`user_intake`); every write of a User commit is on `e₀⁺` and is the request of an item
     of that state (`user_write`, `user_provenance`).
-  * Retention: the User's commits keep `e₀⁺` (`user_keep`), so in every state of a Core run in
+  * Retention: the User's commits keep `e₀⁺` (`user_keep`), so in every state of a CEM run in
     which the User conforms with canonical names, restores included, the User owns `e₀⁺`
-    (`sel_retention`, from Core's `c_registration` with the constant entry `e₀⁺`).
+    (`sel_retention`, from CEM's `c_registration` with the constant entry `e₀⁺`).
 -/
 
-import Entelia.SEL.Admin
-import Entelia.SEL.Proofs.Paths
+import Entelia.Core.Admin
+import Entelia.Core.Proofs.Paths
 
-namespace Entelia.SEL
+namespace Entelia.Core
 
 open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Specialized
 
@@ -135,7 +135,7 @@ theorem user_write {Λ : LView E C} {w : List (LStep E C)} (hB : (A.userP I τ).
       · simp at hw
       · exact absurd hw List.not_mem_nil
 
-/-- Program-level provenance (SEL5): every write of a User commit is on `e₀⁺` and is the request
+/-- Program-level provenance (C5): every write of a User commit is on `e₀⁺` and is the request
     of an item that was in the User's decoded state or came with an external event the commit
     took in; channel events contribute no item (`user_chan`). -/
 theorem user_provenance {Λ : LView E C} {w : List (LStep E C)} (hB : (A.userP I τ).B Λ w)
@@ -175,7 +175,7 @@ end Admin
 
 section Retention
 
-open Entelia.Core
+open Entelia.CEM
 
 variable {W X U E0 : Type} [DecidableEq U] [DecidableEq E0] [DecidableEq X]
 variable {I : Instance (CName E0 X) C} {M0 : RawState4 U (CName E0 X) C}
@@ -187,7 +187,7 @@ def ConfBy {τ : I.T} (P : SProg I τ) (c : Cre U) (s : DState W X U (CName E0 X
   ∀ w x n lw, l = .commit c w x n lw → ∀ r, s.right c = some r →
     (lw = [] ∨ P.B r.view lw) ∧ Canonical r.rid r.count 1 lw
 
-/-- Retention (SEL5): in every state of a Core run in which the User `u₀` conforms with
+/-- Retention (C5): in every state of a CEM run in which the User `u₀` conforms with
     canonical names, from an initial state where it owns `e₀⁺`, the User owns `e₀⁺` while it
     is live. Worker faults and restores included; nothing is assumed of other executors. -/
 theorem sel_retention (A : Admin N (CName E0 X) K C) {τ : I.T} (hv : Valid4 M0) {u0 : U}
@@ -200,7 +200,7 @@ theorem sel_retention (A : Admin N (CName E0 X) K C) {τ : I.T} (hv : Valid4 M0)
       StateMachine.Steps ⟨fun s s' => ∃ l, CStepL I.ℓ M0 s l s' ∧
         ConfBy (A.userP I τ) (.gen u0) s l⟩ s1 s2 →
       StateMachine.Steps ⟨fun s s' => ∃ l,
-        Core.RStepL I.ℓ M0 (fun _ q => q = A.e0) (.gen u0) s l s'⟩ s1 s2 := by
+        CEM.RStepL I.ℓ M0 (fun _ q => q = A.e0) (.gen u0) s l s'⟩ s1 s2 := by
     intro s1 s2 h
     induction h with
     | refl => exact .refl _
@@ -214,7 +214,7 @@ theorem sel_retention (A : Admin N (CName E0 X) K C) {τ : I.T} (hv : Valid4 M0)
       · intro Λ' hlx hown q hq
         subst hq
         exact A.user_keep hp hlx (hown _ rfl)
-  have hinit : Core.RegAt M0 (fun _ q => q = A.e0) (.gen u0) [] := by
+  have hinit : CEM.RegAt M0 (fun _ q => q = A.e0) (.gen u0) [] := by
     intro b d q hb _ hq
     subst hq
     have hb' : (if b ∈ M0.2.dom then some (Cre.gen b) else none) = some (Cre.gen u0) := hb
@@ -222,8 +222,8 @@ theorem sel_retention (A : Admin N (CName E0 X) K C) {τ : I.T} (hv : Valid4 M0)
     · injection hb' with h; injection h with h; subst h; exact h0
     · cases hb'
   intro b d hb hd
-  exact Core.c_registration hv hinit (hmap _ _ hs) b d A.e0 hb hd rfl
+  exact CEM.c_registration hv hinit (hmap _ _ hs) b d A.e0 hb hd rfl
 
 end Retention
 
-end Entelia.SEL
+end Entelia.Core

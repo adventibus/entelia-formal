@@ -1,20 +1,20 @@
 /-
-  Entelia-Core — Core runs (`spec/core.md` C3.1)
+  CEM — CEM runs (`spec/cem.md` K3.1)
 
-  A Core run is a DEM run whose every commit is realized with the allocation names of its
-  right. Nothing else changes: every other transition is a DEM transition, and every Core
-  step is a DEM step (`CStepL.toD`), so every DEM theorem holds for Core runs.
+  A CEM run is a DEM run whose every commit is realized with the allocation names of its
+  right. Nothing else changes: every other transition is a DEM transition, and every CEM
+  step is a DEM step (`CStepL.toD`), so every DEM theorem holds for CEM runs.
 -/
 
-import Entelia.Core.Names
+import Entelia.CEM.Names
 
-namespace Entelia.Core
+namespace Entelia.CEM
 
 open Entelia.Foundation Entelia.Execution Entelia.Distributed
 
 variable {W X U E0 C : Type} [DecidableEq U] [DecidableEq E0] [DecidableEq X] [CommMonoid C]
 
-/-- C3.1: the Core transitions: a DEM transition that is not a non-empty commit, or a
+/-- K3.1: the CEM transitions: a DEM transition that is not a non-empty commit, or a
     DEM commit whose realization allocates `(x, n, i)` at step `i`. -/
 inductive CStepL (ℓ : C → C → Prop) (M0 : RawState4 U (CName E0 X) C) :
     DState W X U (CName E0 X) C → Label W X U (CName E0 X) C → DState W X U (CName E0 X) C →
@@ -36,7 +36,7 @@ inductive CStepL (ℓ : C → C → Prop) (M0 : RawState4 U (CName E0 X) C) :
       PNames x n 1 t →
       CStepL ℓ M0 s (.commit cre w x n lw) { s with k := k', right := setAt s.right cre r' }
 
-/-- Every Core transition is a DEM transition. -/
+/-- Every CEM transition is a DEM transition. -/
 theorem CStepL.toD {ℓ : C → C → Prop} {M0 : RawState4 U (CName E0 X) C}
     {s s' : DState W X U (CName E0 X) C} {l : Label W X U (CName E0 X) C}
     (h : CStepL ℓ M0 s l s') : DStepL ℓ M0 s l s' := by
@@ -44,12 +44,12 @@ theorem CStepL.toD {ℓ : C → C → Prop} {M0 : RawState4 U (CName E0 X) C}
   | other h _ => exact h
   | commit hR ha hlx hreal hc hn _ => exact DStepL.commit hR ha hlx hreal hc hn
 
-/-- Core runs, as a state machine. -/
+/-- CEM runs, as a state machine. -/
 def core (ℓ : C → C → Prop) (M0 : RawState4 U (CName E0 X) C) :
     StateMachine (DState W X U (CName E0 X) C) where
   δ s s' := ∃ l, CStepL ℓ M0 s l s'
 
-/-- `s` is reached by a Core run. -/
+/-- `s` is reached by a CEM run. -/
 def CReach (ℓ : C → C → Prop) (M0 : RawState4 U (CName E0 X) C)
     (s : DState W X U (CName E0 X) C) : Prop :=
   (core ℓ M0).Steps (dinit M0) s
@@ -61,9 +61,9 @@ theorem core_steps_toD {ℓ : C → C → Prop} {M0 : RawState4 U (CName E0 X) C
   | refl => exact .refl _
   | step hst _ ih => obtain ⟨l, hst⟩ := hst; exact .step ⟨l, hst.toD⟩ ih
 
-/-- Core runs are DEM runs. -/
+/-- CEM runs are DEM runs. -/
 theorem CReach.toD {ℓ : C → C → Prop} {M0 : RawState4 U (CName E0 X) C}
     {s : DState W X U (CName E0 X) C} (h : CReach ℓ M0 s) : ReachD ℓ M0 s :=
   core_steps_toD h
 
-end Entelia.Core
+end Entelia.CEM

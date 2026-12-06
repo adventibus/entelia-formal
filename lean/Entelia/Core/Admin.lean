@@ -1,19 +1,19 @@
 /-
-  Entelia-SEL — User and Root as Standard Programs (`spec/sel.md` SEL5, SEL6)
+  Entelia-Core — User and Root as Standard Programs (`spec/core.md` C5, C6)
 
   The administrative interface `u` and the registry Root, written with the Standard Program
-  Model (SEL2) over shared parameters (`Admin`): `u`'s administrative endpoint `e₀⁺`
+  Model (C2) over shared parameters (`Admin`): `u`'s administrative endpoint `e₀⁺`
   (Root reads configuration through its peer `e₀⁻`), the encoding of Root's requests as
   messages and its partial inverse, the initial data of the children Root creates, and the
   encodings of both programs' states.
 
-  * User (SEL5): state, the administrative items not yet sent. External events append items
+  * User (C5): state, the administrative items not yet sent. External events append items
     (the only way an item enters the state); channel events leave the state unchanged.
     Transitions write the requests of a non-empty prefix of `send` items on `e₀⁺`, or take
     the register path for a first `regVia n p` item: dup across `p`, transfer the new end to
     Root over `e₀⁺`, write `register(n, ⟨g, σ⟩)` on `e₀⁺`. No rest: the User waits for
     external input.
-  * Root (SEL6): state, its entries `D_r` and the accepted work. Handlers read a request
+  * Root (C6): state, its entries `D_r` and the accepted work. Handlers read a request
     through an endpoint `p` and change only the state: from `e₀⁻`, `create` and `lookup`
     record work, `register(n, f)` records `(n, f)` when `RegisterAllowed` (`f` in the view,
     `f ≠ e₀⁻`, `n` unused), `unregister(n)` removes `n`; from any `p`, `lookup` records work;
@@ -25,15 +25,15 @@
   valid (P-1).
 -/
 
-import Entelia.SEL.Proofs.History
+import Entelia.Core.Proofs.History
 
-namespace Entelia.SEL
+namespace Entelia.Core
 
 open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Specialized
 
 set_option linter.unusedSectionVars false
 
-/-- Root's requests (SEL6.2). -/
+/-- Root's requests (C6.2). -/
 inductive RReq (N E K : Type) where
   | create (n : N) (k : K)
   | register (n : N) (f : Ref E)
@@ -41,13 +41,13 @@ inductive RReq (N E K : Type) where
   | lookup (n : N)
   deriving DecidableEq
 
-/-- The User's administrative items (SEL5). -/
+/-- The User's administrative items (C5). -/
 inductive Item (N E K : Type) where
   | send (r : RReq N E K)
   | regVia (n : N) (p : Ref E)
   deriving DecidableEq
 
-/-- Root's accepted work (SEL6.2). -/
+/-- Root's accepted work (C6.2). -/
 inductive Job (N E K : Type) where
   | create (n : N) (k : K)
   | connect (n : N) (p : Ref E)
@@ -80,12 +80,12 @@ def sendFrag (d : C) : List (RReq N E K) → List (LStep E C)
   | [] => []
   | r :: rs => .comp (d + A.msg r) :: .write A.e0 d (A.msg r) :: sendFrag d rs
 
-/-- The register path's fragment (SEL5, SEL6.2). -/
+/-- The register path's fragment (C5, C6.2). -/
 def regFrag (d : C) (n : N) (p : Ref E) (g : E) (σ : Sign) : List (LStep E C) :=
   [.dup p g σ, .xfer ⟨g, σ⟩ A.e0, .comp (d + A.msg (.register n ⟨g, σ⟩)),
     .write A.e0 d (A.msg (.register n ⟨g, σ⟩))]
 
-/-- SEL5: the User program. -/
+/-- C5: the User program. -/
 def userP (I : Instance E C) (τ : I.T) : SProg I τ where
   X := List (Item N E K)
   Ctl := Unit
@@ -105,11 +105,11 @@ def userP (I : Instance E C) (τ : I.T) : SProg I τ where
   Rt _ _ := True
   Rh _ _ := True
 
-/-- SEL6.2: `RegisterAllowed(Λ, n, f)`. -/
+/-- C6.2: `RegisterAllowed(Λ, n, f)`. -/
 def RegisterAllowed (Λ : LView E C) (D : List (N × Ref E)) (n : N) (f : Ref E) : Prop :=
   Λ.owned f ∧ f ≠ A.e0.dual ∧ n ∉ regNames D
 
-/-- SEL6: Root's handlers, for a message `m` read through `p`. -/
+/-- C6: Root's handlers, for a message `m` read through `p`. -/
 def RootH (Λ : LView E C) (x : List (N × Ref E) × List (Job N E K)) (p : Ref E) (m : C)
     (x' : List (N × Ref E) × List (Job N E K)) : Prop :=
   x' = x ∨
@@ -120,7 +120,7 @@ def RootH (Λ : LView E C) (x : List (N × Ref E) × List (Job N E K)) (p : Ref 
     x' = (x.1.filter (fun e => decide (e.1 ≠ n)), x.2)) ∨
   (∃ n, A.req m = some (.lookup n) ∧ x' = (x.1, x.2 ++ [.connect n p]))
 
-/-- SEL6: Root's transitions. -/
+/-- C6: Root's transitions. -/
 def RootT (x : List (N × Ref E) × List (Job N E K)) (o : List (LStep E C))
     (x' : List (N × Ref E) × List (Job N E K)) : Prop :=
   (∃ j js, x.2 = j :: js ∧ o = [] ∧ x' = (x.1, js)) ∨
@@ -129,7 +129,7 @@ def RootT (x : List (N × Ref E) × List (Job N E K)) (o : List (LStep E C))
   (∃ n p js q f σ, x.2 = .connect n p :: js ∧ (n, q) ∈ x.1 ∧
     o = [.dup q f σ, .xfer ⟨f, σ⟩ p] ∧ x' = (x.1, js))
 
-/-- SEL6: the Root program. -/
+/-- C6: the Root program. -/
 def rootP (I : Instance E C) (τ : I.T) : SProg I τ where
   X := List (N × Ref E) × List (Job N E K)
   Ctl := Unit
@@ -147,4 +147,4 @@ def rootP (I : Instance E C) (τ : I.T) : SProg I τ where
 
 end Admin
 
-end Entelia.SEL
+end Entelia.Core

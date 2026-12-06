@@ -1,21 +1,21 @@
 /-
-  Entelia-Core — The instance (`spec/core.md` C2)
+  CEM — The instance (`spec/cem.md` K2)
 
-  `C_Core`: finite multisets of messages, as lists up to permutation (C2.1). `ℓ_Core = C × C`
-  (C2.2). Types are a parameter (C2.3): a state of type `τ` is the singleton
+  `C_Core`: finite multisets of messages, as lists up to permutation (K2.1). `ℓ_Core = C × C`
+  (K2.2). Types are a parameter (K2.3): a state of type `τ` is the singleton
   `{⟨τ, s⟩}`, through an encoding of states as messages. `dec_Core(d) = (τ, s)` exactly when
-  `d` is that singleton. Core fixes no type.
+  `d` is that singleton. CEM fixes no type.
 -/
 
-import Entelia.Core.Names
+import Entelia.CEM.Names
 
-namespace Entelia.Core
+namespace Entelia.CEM
 
 open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Specialized
 
 set_option linter.unusedSectionVars false
 
-/-- C2.1: finite multisets of messages, `ℕ^(M)`. -/
+/-- K2.1: finite multisets of messages, `ℕ^(M)`. -/
 def Msgs (M : Type) : Type := Quotient (List.isSetoid M)
 
 namespace Msgs
@@ -151,7 +151,7 @@ theorem theOnly_eq_some {d : Msgs M} {m : M} (h : theOnly d = some m) : d = sing
 
 end Msgs
 
-/-- The Core instance: data `C_Core`, unrestricted computation, the open types `T` with their
+/-- The CEM instance: data `C_Core`, unrestricted computation, the open types `T` with their
     states, initial states and programs, and an encoding of states as messages with its
     partial inverse. -/
 def coreInstance (E Msg : Type) [DecidableEq Msg] (T : Type) (S : T → Type)
@@ -164,7 +164,7 @@ def coreInstance (E Msg : Type) [DecidableEq Msg] (T : Type) (S : T → Type)
   Init := Init
   B := B
 
-/-- C2.3: `dec_Core(d) = (τ, s)` exactly on the singleton `{⟨τ, s⟩}`. -/
+/-- K2.3: `dec_Core(d) = (τ, s)` exactly on the singleton `{⟨τ, s⟩}`. -/
 theorem coreInstance_dec {E Msg : Type} [DecidableEq Msg] {T : Type} {S : T → Type}
     {Init : (τ : T) → S τ → Prop} {B : T → LView E (Msgs Msg) → List (LStep E (Msgs Msg)) → Prop}
     {decM : Msg → Option (Σ τ : T, S τ)} {enc : (Σ τ : T, S τ) → Msg}
@@ -172,7 +172,7 @@ theorem coreInstance_dec {E Msg : Type} [DecidableEq Msg] {T : Type} {S : T → 
     (coreInstance E Msg T S Init B decM).dec (Msgs.single (enc x)) = some x :=
   henc x
 
-/-- C2.3, both directions: when `decM` is the partial inverse of the encoding (it decodes
+/-- K2.3, both directions: when `decM` is the partial inverse of the encoding (it decodes
     exactly the encoded states), `dec_Core(d) = (τ, s)` if and only if `d = {⟨τ, s⟩}`. -/
 theorem coreInstance_dec_iff {E Msg : Type} [DecidableEq Msg] {T : Type} {S : T → Type}
     {Init : (τ : T) → S τ → Prop} {B : T → LView E (Msgs Msg) → List (LStep E (Msgs Msg)) → Prop}
@@ -191,4 +191,4 @@ theorem coreInstance_dec_iff {E Msg : Type} [DecidableEq Msg] {T : Type} {S : T 
       rw [Msgs.theOnly_eq_some hd, hdec m x h']
   · rintro rfl; exact henc x
 
-end Entelia.Core
+end Entelia.CEM

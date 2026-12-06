@@ -1,23 +1,23 @@
 /-
-  Entelia-Core — Proofs: freshness of allocation names (G3, `spec/core.md` C3.1)
+  CEM — Proofs: freshness of allocation names (G3, `spec/cem.md` K3.1)
 
   The invariant: every name allocated in the journal is `(y, m, i)` for an issued right `y`,
   and a right with identity `y` that is still held has a number larger than `m`. It holds
-  along Core runs, restores included (a restore keeps `Issued` and ends every right). So
+  along CEM runs, restores included (a restore keeps `Issued` and ends every right). So
   under a held right `(x, n)`, no name `(x, n, i)` is live.
 
   Over the whole run (`c_alloc_once`, `c_new_names`, `c_alloc_unique`, `c_restore_replay`):
   a commit under right `x` with number `n` happens at most once in the physical run,
   abandoned branches included (DEM D-3); a step makes a name live that was not live only
   as a new allocation `(x, n, i)` of a non-empty commit under `(x, n)` (the prescribed
-  names of C3.1), or as the replay of an allocation of the journal by a restore. So no name
+  names of K3.1), or as the replay of an allocation of the journal by a restore. So no name
   is allocated twice: once a commit has allocated it, a later step makes it live again only
   by restore, which replays an existing allocation and allocates nothing.
 -/
 
-import Entelia.Core.Machine
+import Entelia.CEM.Machine
 
-namespace Entelia.Core
+namespace Entelia.CEM
 
 open Entelia.Foundation Entelia.Execution Entelia.Distributed
 
@@ -126,7 +126,7 @@ theorem nInv_step {s s' : DState W X U (CName E0 X) C} {l : Label W X U (CName E
     · obtain ⟨i, rfl⟩ := pNames_alloc hP t' ht' e he
       refine ⟨x, n, i, rfl, hiss cre _ hR, fun c r0 hc hrid => (hnew c r0 hc hrid).2⟩
 
-/-- The invariant holds along every Core run. -/
+/-- The invariant holds along every CEM run. -/
 theorem cReach_nInv {s : DState W X U (CName E0 X) C} (h : CReach ℓ M0 s) : NInv s := by
   suffices hs : ∀ s1 s2 : DState W X U (CName E0 X) C, (core ℓ M0).Steps s1 s2 →
       ReachD ℓ M0 s1 → NInv s1 → NInv s2 from hs _ _ h (.refl _) nInv_init
@@ -137,7 +137,7 @@ theorem cReach_nInv {s : DState W X U (CName E0 X) C} (h : CReach ℓ M0 s) : NI
     obtain ⟨l, hst⟩ := hst
     exact fun h1 hI => ih (reachD_step h1 ⟨l, hst.toD⟩) (nInv_step (reachD_inv h1) hst hI)
 
-/-- G3 (freshness): in every state of a Core run from an initial state with initial names,
+/-- G3 (freshness): in every state of a CEM run from an initial state with initial names,
     under a held right `(x, n)`, no allocation name `(x, n, i)` is live. -/
 theorem c_fresh (hv : Valid4 M0) (hN : InitNames M0) {s : DState W X U (CName E0 X) C}
     (h : CReach ℓ M0 s) {cre : Cre U} {r : Right W X (CName E0 X) C}
@@ -153,7 +153,7 @@ theorem c_fresh (hv : Valid4 M0) (hN : InitNames M0) {s : DState W X U (CName E0
 
 /-! ## Allocation names over the whole run -/
 
-/-- D-3 for Core runs: a commit under right `x` with number `n` happens at most once along
+/-- D-3 for CEM runs: a commit under right `x` with number `n` happens at most once along
     the run, restores and abandoned branches included. -/
 theorem c_alloc_once {s0 s1 s2 s3 : DState W X U (CName E0 X) C} {cre cre' : Cre U}
     {w w' : W} {x : X} {n : Nat} {lw lw' : List (LStep (CName E0 X) C)}
@@ -161,7 +161,7 @@ theorem c_alloc_once {s0 s1 s2 s3 : DState W X U (CName E0 X) C} {cre cre' : Cre
     (hs : (core ℓ M0).Steps s1 s2) : ¬ CStepL ℓ M0 s2 (.commit cre' w' x n lw') s3 :=
   fun h2 => d_3 s0 s1 s2 s3 cre cre' w w' x n lw lw' h0.toD h1.toD (core_steps_toD hs) h2.toD
 
-/-- The names a Core step makes live: a new allocation `(x, n, i)` of a non-empty commit
+/-- The names a CEM step makes live: a new allocation `(x, n, i)` of a non-empty commit
     under `(x, n)`, or, by a restore, a name of the initial state or one allocated by a
     record of the journal (a replay, not a new allocation). Other steps make no name live. -/
 theorem c_new_names {s s' : DState W X U (CName E0 X) C} {l : Label W X U (CName E0 X) C}
@@ -231,7 +231,7 @@ theorem c_restore_replay (hN : InitNames M0) {s s' : DState W X U (CName E0 X) C
 
 /-! ## Allocation occurrences (G3)
 
-An allocation occurrence is a position of the realized execution of a Core commit that
+An allocation occurrence is a position of the realized execution of a CEM commit that
 allocates a name, whether or not the channel is still live at the end of the commit (it may
 be closed by a later step of the same commit). Two occurrences with the same name are the
 same position of the same commit: within a commit the position fixes the name `(x, n, j+1)`,
@@ -254,7 +254,7 @@ theorem pNames_get {x : X} {n : Nat} :
       have := pNames_get ht hj he
       rw [this]; congr 1; omega
 
-/-- G3: the Core step `s —l→ s'` allocates `e` at index `j` of its realized execution. -/
+/-- G3: the CEM step `s —l→ s'` allocates `e` at index `j` of its realized execution. -/
 def AllocOcc (ℓ : C → C → Prop) (M0 : RawState4 U (CName E0 X) C)
     (s : DState W X U (CName E0 X) C) (l : Label W X U (CName E0 X) C)
     (s' : DState W X U (CName E0 X) C) (e : CName E0 X) (j : Nat) : Prop :=
@@ -262,7 +262,7 @@ def AllocOcc (ℓ : C → C → Prop) (M0 : RawState4 U (CName E0 X) C)
     Realize ℓ M0 s.k a cre obs lw t ρ ∧ Commit ℓ M0 s.k a t s'.k ∧ PNames x n 1 t ∧
     ∃ st, t[j]? = some st ∧ allocName st = some e
 
-/-- Every allocating position of a Core commit is an allocation occurrence. -/
+/-- Every allocating position of a CEM commit is an allocation occurrence. -/
 theorem c_allocOcc_of_step {s s' : DState W X U (CName E0 X) C} {cre : Cre U} {w : W}
     {x : X} {n : Nat} {lw : List (LStep (CName E0 X) C)}
     (h : CStepL ℓ M0 s (.commit cre w x n lw) s') (hne : lw ≠ []) :
@@ -292,7 +292,7 @@ theorem c_allocOcc_same_step {s s' : DState W X U (CName E0 X) C}
   cases hl; cases he; rfl
 
 /-- G3 over the whole run: two allocation occurrences of the same name are never in two
-    different commits of a Core run, whatever lies between them (restores, abandoned
+    different commits of a CEM run, whatever lies between them (restores, abandoned
     branches, other executors' commits), even if neither channel stays live. -/
 theorem c_allocOcc_unique {s0 s1 s2 s3 : DState W X U (CName E0 X) C}
     {l1 l2 : Label W X U (CName E0 X) C} {e : CName E0 X} {j j' : Nat}
@@ -304,4 +304,4 @@ theorem c_allocOcc_unique {s0 s1 s2 s3 : DState W X U (CName E0 X) C}
   cases he
   exact c_alloc_once h0 h1 hs h2
 
-end Entelia.Core
+end Entelia.CEM

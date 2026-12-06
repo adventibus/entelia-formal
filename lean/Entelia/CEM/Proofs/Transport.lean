@@ -1,16 +1,16 @@
 /-
-  Entelia-Core — Proofs: prescribed-name realizability (G2, `spec/core.md` C3.1)
+  CEM — Proofs: prescribed-name realizability (G2, `spec/cem.md` K3.1)
 
   The DEM's realization (`Distributed/Proofs/Transport.lean`, `build`) chooses any fresh
   name for each allocation. Here the allocation at step `i` of a commit under the right
   `(x, n)` is named `(x, n, i)`; by G3 these names are fresh, and each step keeps the later
   ones fresh (`fresh_step`). The walk is otherwise the DEM's, unchanged. So every local
-  execution under a held right is committed by a Core transition, canonical or not.
+  execution under a held right is committed by a CEM transition, canonical or not.
 -/
 
-import Entelia.Core.Proofs.Fresh
+import Entelia.CEM.Proofs.Fresh
 
-namespace Entelia.Core
+namespace Entelia.CEM
 
 open Entelia.Foundation Entelia.Execution Entelia.Distributed
 
@@ -222,10 +222,10 @@ theorem buildP [Infinite U] {a : U} {x : X} {cn : Nat}
 
 variable {M0 : RawState4 U (CName E0 X) C}
 
-/-- G2 (prescribed-name realizability): in every state of a Core run from a valid initial
+/-- G2 (prescribed-name realizability): in every state of a CEM run from a valid initial
     state with initial names, every local execution under a held right (locally legal on
     its view, and ending the executor only from a closed observed view) is committed by a
-    Core transition, realized with the names `(x, n, i)`. Canonical or not: its local names
+    CEM transition, realized with the names `(x, n, i)`. Canonical or not: its local names
     are renamed as in the DEM. -/
 theorem c_T_commit [Infinite U] (hv : Valid4 M0) (hN : InitNames M0)
     {s : DState W X U E C} (hs : CReach ℓ M0 s) {cre : Cre U} {w : W} {x : X} {n obs : Nat}
@@ -268,4 +268,4 @@ theorem c_T_commit [Infinite U] (hv : Valid4 M0) (hN : InitNames M0)
     exact ⟨_, CStepL.commit (r' := some ⟨w, x, n + 1, Λ'', obs⟩) hR ha hlx hreal hc
       ⟨Λ'', hupd, rfl⟩ hpn⟩
 
-end Entelia.Core
+end Entelia.CEM

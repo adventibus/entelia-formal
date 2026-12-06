@@ -1,5 +1,5 @@
 /-
-  Entelia-Core — Proofs: name preservation (G4, `spec/core.md` C3.2)
+  CEM — Proofs: name preservation (G4, `spec/cem.md` K3.2)
 
   Under `CanonicalNames`, the realization keeps the program's allocation names: the `m`-th
   realized step allocates exactly the name the `m`-th local step allocates. Data are never
@@ -7,9 +7,9 @@
   into data in the allocating commit is the actual name of the channel.
 -/
 
-import Entelia.Core.Proofs.Transport
+import Entelia.CEM.Proofs.Transport
 
-namespace Entelia.Core
+namespace Entelia.CEM
 
 open Entelia.Foundation Entelia.Execution Entelia.Distributed
 
@@ -76,7 +76,7 @@ theorem rpath_preserve {a : U} {x : X} {n : Nat} :
 
 variable {ℓ : C → C → Prop} {M0 : RawState4 U (CName E0 X) C}
 
-/-- G4 (name preservation): a non-empty Core commit whose local execution has canonical
+/-- G4 (name preservation): a non-empty CEM commit whose local execution has canonical
     names appends a record whose `m`-th step allocates exactly the name the `m`-th local
     step allocates. -/
 theorem c_preserve {s s' : DState W X U E C} {cre : Cre U} {w : W} {x : X} {n : Nat}
@@ -91,4 +91,4 @@ theorem c_preserve {s s' : DState W X U E C} {cre : Cre U} {w : W} {x : X} {n : 
     obtain ⟨cre', _, _, hJ, _⟩ := hcom
     exact ⟨cre', _, hJ, rpath_preserve hreal.1 hc hp⟩
 
-end Entelia.Core
+end Entelia.CEM

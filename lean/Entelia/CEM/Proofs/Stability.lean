@@ -1,18 +1,18 @@
 /-
-  Entelia-Core — Proofs: S-1 with the program clauses only where used (G6, `spec/core.md` C8)
+  CEM — Proofs: S-1 with the program clauses only where used (G6, `spec/cem.md` K8)
 
   The SEM's S-1 assumes clauses 1–4 for every type (`Instance.Programs`). Its proof uses
   only clause 3 (the type is kept) for the executors of `A`, and clause 4 (children are
   typed) for the spawns that create executors of `A`. Here clause 3 is assumed for a set `T`
   of types, the types of `A`, and the creation of an executor of `A`, by whatever creator,
   is required to give a typed initial state of a type in `T`. Nothing is assumed of other
-  types: Core's types are open. The proof is the SEM's, with these hypotheses. A stronger
+  types: CEM's types are open. The proof is the SEM's, with these hypotheses. A stronger
   SEM statement with a weaker hypothesis; the SEM is not changed.
 -/
 
-import Entelia.Core.Proofs.Preserve
+import Entelia.CEM.Proofs.Preserve
 
-namespace Entelia.Core
+namespace Entelia.CEM
 
 open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Specialized
 
@@ -268,7 +268,7 @@ section CoreRun
 variable {E0 X : Type} [DecidableEq E0] [DecidableEq X]
 variable {I : Instance (CName E0 X) C} {M0 : RawState4 U (CName E0 X) C} {T : I.T → Prop}
 
-/-- A Core step conforming for `A` with typed creation in `T`. -/
+/-- A CEM step conforming for `A` with typed creation in `T`. -/
 def CSStepL (I : Instance (CName E0 X) C) (M0 : RawState4 U (CName E0 X) C) (A : Cre U → Prop)
     (T : I.T → Prop) (s : DState W X U (CName E0 X) C) (l : Label W X U (CName E0 X) C)
     (s' : DState W X U (CName E0 X) C) : Prop :=
@@ -276,7 +276,7 @@ def CSStepL (I : Instance (CName E0 X) C) (M0 : RawState4 U (CName E0 X) C) (A :
     ∀ cre w x n lw, l = .commit cre w x n lw →
       (A cre → ConfCommit I s cre lw) ∧ TypedCreation I T M0 A s lw s'
 
-/-- G6 for Core runs: an executor of `A` decodes, in every state of a Core run that conforms
+/-- G6 for CEM runs: an executor of `A` decodes, in every state of a CEM run that conforms
     for `A` with typed creation in `T`, restores included, with the type of its creation, a
     type of `T`. Clause 3 is assumed only for `T`; nothing of other types. -/
 theorem c_S1 (hv : Valid4 M0) {A : Cre U → Prop} (hk : KeptFor I T) (hinit : InitTypedIn I T M0 A)
@@ -304,7 +304,7 @@ def ConfCommitIn (I : Instance (CName E0 X) C) (T : I.T → Prop)
     (s : DState W X U (CName E0 X) C) (cre : Cre U) (lw : List (LStep (CName E0 X) C)) : Prop :=
   ∀ r, s.right cre = some r → ∃ τ st, I.dec r.view.priv = some ⟨τ, st⟩ ∧ T τ ∧ I.B τ r.view lw
 
-/-- G6, S-2 for Core steps: a child spawned by a commit that conforms with a type of `T`
+/-- G6, S-2 for CEM steps: a child spawned by a commit that conforms with a type of `T`
     starts with the data its creator's local execution gave it, a typed initial state.
     Clause 4 is assumed only for `T`. -/
 theorem c_S2 (hch : ChildrenFor I T) {s s' : DState W X U (CName E0 X) C} {cre : Cre U} {w : W}
@@ -326,7 +326,7 @@ theorem c_S2 (hch : ChildrenFor I T) {s s' : DState W X U (CName E0 X) C} {cre :
     obtain ⟨_, _, _, hM, _, _⟩ := hce
     exact absurd (by rw [← hM]; exact hb') hb
 
-/-- G6, S-3 for Core steps: a commit of one executor leaves every other live executor live,
+/-- G6, S-3 for CEM steps: a commit of one executor leaves every other live executor live,
     with the same identity and data. No conformance. -/
 theorem c_S3 {s s' : DState W X U (CName E0 X) C} {cre : Cre U} {w : W} {x : X} {n : Nat}
     {lw : List (LStep (CName E0 X) C)} (hst : CStepL I.ℓ M0 s (.commit cre w x n lw) s') :
@@ -336,4 +336,4 @@ theorem c_S3 {s s' : DState W X U (CName E0 X) C} {cre : Cre U} {w : W} {x : X} 
 
 end CoreRun
 
-end Entelia.Core
+end Entelia.CEM

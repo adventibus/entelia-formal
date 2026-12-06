@@ -1,22 +1,22 @@
 /-
-  Entelia-SEL — Proofs: Root over a Core run (`spec/sel.md` SEL6)
+  Entelia-Core — Proofs: Root over a CEM run (`spec/core.md` C6)
 
-  * `sel_registry`: in every state of a Core run in which Root conforms with canonical names,
+  * `sel_registry`: in every state of a CEM run in which Root conforms with canonical names,
     restores included, Root owns every endpoint of `RReg` of its data: its entries
     (ownership consistency), `e₀⁻` (Root keeps its configuration endpoint), and `e₀⁺`
-    whenever `e₀⁻` is an entry. From Core's `c_registration` with `root_keep`.
-  * `root_discovery`: a Core commit whose local execution is an intake of reads and Computes,
+    whenever `e₀⁻` is an entry. From CEM's `c_registration` with `root_keep`.
+  * `root_discovery`: a CEM commit whose local execution is an intake of reads and Computes,
     then `dup q f σ`, `xfer ⟨f, σ⟩ p` and a Compute, with canonical names, gives the requester
     (the owner of `p̄`) the end `⟨f, σ⟩` of a new channel and the owner of `q̄` the other end:
-    Core's `c_discovery` with an intake in front, the shape of Root's connect transition.
+    CEM's `c_discovery` with an intake in front, the shape of Root's connect transition.
 -/
 
-import Entelia.SEL.Proofs.Root
+import Entelia.Core.Proofs.Root
 
-namespace Entelia.SEL
+namespace Entelia.Core
 
 open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Specialized
-open Entelia.Core
+open Entelia.CEM
 
 set_option linter.unusedSectionVars false
 
@@ -26,7 +26,7 @@ variable {I : Instance (CName E0 X) C} {M0 : RawState4 U (CName E0 X) C}
 
 local notation "E" => CName E0 X
 
-/-- Root over a run (SEL6): Root owns every endpoint of `RReg` of its data. -/
+/-- Root over a run (C6): Root owns every endpoint of `RReg` of its data. -/
 theorem sel_registry (A : Admin N E K C) {τ : I.T} (hv : Valid4 M0)
     (hge : ∀ x, A.rget (A.renc x) = some x) {r0 : U} {d0 : C}
     (hd0 : M0.2.lookup r0 = some d0) (hx0 : A.rget d0 = some ([], []))
@@ -151,7 +151,7 @@ theorem canonical_drop {x : X} {n : Nat} :
     have := canonical_drop (i := i + 1) (w1 := w1) (w2 := w2) h
     simpa [Nat.add_assoc, Nat.add_comm 1] using this
 
-/-- Discovery (SEL6): a Core commit of Root's connect transition after an intake, with canonical
+/-- Discovery (C6): a CEM commit of Root's connect transition after an intake, with canonical
     names and a request endpoint `p` that exists before the commit, gives the requester (the
     owner of `p̄`) one end of a new channel `f`, and the owner of `q̄` the other. -/
 theorem root_discovery {s s' : DState W X U E C} {cre : Cre U} {w : W} {x : X} {n : Nat}
@@ -201,8 +201,8 @@ theorem root_discovery {s s' : DState W X U E C} {cre : Cre U} {w : W} {x : X} {
     by rw [← hL1]; exact hfL, ?_, ?_⟩
   · rw [hM', own_comp, own_xfer hfL2, if_pos rfl]
   · rw [hM', own_comp, own_xfer hfL2, if_neg (ref_ne_flip f σ), own_dup, if_neg hfL, if_pos rfl,
-      Core.newOwner_flip]
+      CEM.newOwner_flip]
 
 end Discovery
 
-end Entelia.SEL
+end Entelia.Core

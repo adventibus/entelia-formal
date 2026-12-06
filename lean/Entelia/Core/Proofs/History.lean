@@ -1,20 +1,20 @@
 /-
-  Entelia-SEL — Proofs: the Standard Program Model over a run's history (`spec/sel.md` SEL2.4)
+  Entelia-Core — Proofs: the Standard Program Model over a run's history (`spec/core.md` C2.4)
 
   For an executor of the conforming set `A` created with a state of the Standard Program's
   type `τ`: in every state of a run, restores included, its data decodes to a state reached
   from its initial state by the expansion of its history, a path of handler and transition
   edges (`sel_history`). P-2 over the run (`sel_graph`, `sel_refine`) and P-6 (`sel_inv`)
-  follow. The proof is G6's (`Core/Proofs/Stability.lean`), with the expansion of each
+  follow. The proof is G6's (`CEM/Proofs/Stability.lean`), with the expansion of each
   commit (`sprog_expansion`) in place of clause 3, and the right's view holding the
   executor's data (DEM `Rel`).
 -/
 
-import Entelia.SEL.Proofs.Program
+import Entelia.Core.Proofs.Program
 
-namespace Entelia.SEL
+namespace Entelia.Core
 
-open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Specialized Entelia.Core
+open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Specialized Entelia.CEM
 
 set_option linter.unusedSectionVars false
 
@@ -186,7 +186,7 @@ theorem hInv_step (hv : Valid4 M0) (hB : I.B τ = P.B) (hVal : P.Valid) (hIA : I
       obtain ⟨x0, hx0, hI0⟩ := init_of hIA hTI hty
       exact ⟨x0, x0, hx0, hI0, hx0, .refl x0, hty⟩
 
-/-- SEL2.4 over a run: in every state of a DEM run conforming for `A` with typed creation in
+/-- C2.4 over a run: in every state of a DEM run conforming for `A` with typed creation in
     `T`, restores included, every live executor of `A` created with a state of type `τ` has a
     state reached from its initial state by its expansion, and keeps type `τ`. -/
 theorem sel_history (hv : Valid4 M0) (hB : I.B τ = P.B) (hVal : P.Valid) (hIA : InitAgree I τ P)
@@ -264,7 +264,7 @@ variable {E0 X' : Type} [DecidableEq E0] [DecidableEq X']
 variable {I : Instance (CName E0 X') C} {M0 : RawState4 U (CName E0 X') C} {T : I.T → Prop}
 variable {τ : I.T} {P : SProg I τ}
 
-/-- SEL2.4 over a Core run (`spec/core.md` C8): the history theorem for every Core run that
+/-- C2.4 over a CEM run (`spec/cem.md` K8): the history theorem for every CEM run that
     conforms for `A` with typed creation in `T`. -/
 theorem sel_history_core (hv : Valid4 M0) (hB : I.B τ = P.B) (hVal : P.Valid)
     (hIA : InitAgree I τ P) {A : Cre U → Prop} (hinit : InitTypedIn I T M0 A)
@@ -285,4 +285,4 @@ theorem sel_history_core (hv : Valid4 M0) (hB : I.B τ = P.B) (hVal : P.Valid)
 
 end CoreRun
 
-end Entelia.SEL
+end Entelia.Core

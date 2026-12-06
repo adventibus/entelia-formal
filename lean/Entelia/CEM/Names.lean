@@ -1,5 +1,5 @@
 /-
-  Entelia-Core — Channel names from rights (`spec/core.md` C3.1, C3.2)
+  CEM — Channel names from rights (`spec/cem.md` K3.1, K3.2)
 
   `E_Core = E₀ ⊔ (X × ℕ × ℕ)`: the initial names, and the allocation names `(x, n, i)`. A
   realized execution has prescribed names under the right `(x, n)` when its `i`-th step,
@@ -10,11 +10,11 @@
 
 import Entelia.Specialized
 
-namespace Entelia.Core
+namespace Entelia.CEM
 
 open Entelia.Foundation Entelia.Execution Entelia.Distributed
 
-/-- C3.1: `E_Core = E₀ ⊔ (X × ℕ × ℕ)`. -/
+/-- K3.1: `E_Core = E₀ ⊔ (X × ℕ × ℕ)`. -/
 inductive CName (E0 X : Type) where
   | init (e : E0)
   | alloc (x : X) (n i : Nat)
@@ -34,19 +34,19 @@ def lallocName : LStep (CName E0 X) C → Option (CName E0 X)
   | .dup _ f _ => some f
   | _ => none
 
-/-- C3.1: the realized execution allocates `(x, n, i)` at its step `i`, counting from
+/-- K3.1: the realized execution allocates `(x, n, i)` at its step `i`, counting from
     `i`. -/
 def PNames (x : X) (n : Nat) : Nat → List (TStep U (CName E0 X) C) → Prop
   | _, [] => True
   | i, t :: w => (∀ e, allocName t = some e → e = .alloc x n i) ∧ PNames x n (i + 1) w
 
-/-- C3.2: `CanonicalNames(x, n, ŵ)`: the local execution uses the local name `(x, n, i)`
+/-- K3.2: `CanonicalNames(x, n, ŵ)`: the local execution uses the local name `(x, n, i)`
     at its step `i`, counting from `i`. -/
 def Canonical (x : X) (n : Nat) : Nat → List (LStep (CName E0 X) C) → Prop
   | _, [] => True
   | i, s :: w => (∀ e, lallocName s = some e → e = .alloc x n i) ∧ Canonical x n (i + 1) w
 
-/-- C5: the channel names of an initial state are initial names. -/
+/-- K5: the channel names of an initial state are initial names. -/
 def InitNames (M0 : RawState4 U (CName E0 X) C) : Prop :=
   ∀ e, e ∈ M0.1.L → ∃ e0, e = .init e0
 
@@ -125,4 +125,4 @@ theorem fresh_step {x : X} {n i : Nat} {M : RawState4 U (CName E0 X) C}
   | xfer => exact hF j (by omega) hm'
   | rede => exact hF j (by omega) hm'
 
-end Entelia.Core
+end Entelia.CEM
