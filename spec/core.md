@@ -223,3 +223,58 @@ Core-D is proved like SEM S-1: the invariant is kept for the replay of every jou
 5. **Names in data (C4.1).** A review found that a binding written in the allocating commit can name the wrong channel: the DEM chooses the actual name at the commit and does not rename data. Creation in two commits was adopted, then questioned by a second review: it splits an atomic creation and leaves abandoned allocations. **Adopted instead (2026-12-06):** allocation names from rights, $(x,n,i)$, as a contract on the Core Runtime, with creation one commit and identities never reused. To prove in the Lean: D-T at the DEM with prescribed names.
 
 Adopted with these, proposed with no alternative: unrestricted $\ell$ (C2.2), open types (C2.3), identities (C3), Root and Provider as the only system types (C5), and the formal reading of the Worker contract (C8). Next: the Core Lean (C10).
+
+## C12. Proposed restructure (2026-12-06, pending approval)
+
+Not adopted. Recorded so that it can be reviewed; C0–C11 stay in force until it is approved.
+
+**C12.1 A gap in C4.1 and C8 (found by review).** C4.1 says that "the Worker chooses" the local name $(x,n,i)$, and C8 says that the safety contract is "exactly conformance". Conformance cannot express that choice. $\mathcal B_\tau(\Lambda,\hat w)$ depends on the view only (SEM clause 1), and $x$ and $n$ are not in the view; in the Lean, `ConfCommit` reads only `r.view`. Data are not renamed, since `write p d v` is realized as `write (rn ρ p) d v`. So a conforming program that allocates under a local name $f\neq(x,n,i)$ and writes $f$ into data names a channel that does not exist. Proposed fix: a Worker contract
+$$\operatorname{CanonicalNames}(x,n,\hat w)\iff \text{every allocation step at position } i \text{ of } \hat w\ (\mathsf{spawn}\ v\ e\ \sigma,\ \mathsf{dup}\ q\ f\ \sigma)\ \text{has local name } (x,n,i).$$
+- **Why necessary.** Without it, a name written into data in the allocating commit can be wrong.
+- **Why Core.** $E_{\mathrm{Core}}$ and the naming $(x,n,i)$ exist only in Core.
+- **Why not derived.** $\mathcal B_\tau$ cannot see $(x,n)$, and the DEM accepts any fresh local names.
+- **What it excludes.** Other local names for the allocations of Workers that take on the contract. Nothing else.
+- **Two properties, kept apart.** *Prescribed-name realizability:* every legal local execution, canonical or not, can be realized with the names $(x,n,i)$, renaming its local names as before. This keeps the DEM's applicability (D-T) for all of them. *Name preservation:* under $\operatorname{CanonicalNames}$, the realization keeps the program's allocation names ($\rho$ is the identity on them).
+- **Scope of each contract.** The Runtime naming is universal: it applies to every commit. $\operatorname{CanonicalNames}$ is proposed as a contract on every Core Worker (the SDK allocates $(x,n,i)$ for every program), not one specific to system types; theorems assume it only for their set $A$.
+- **What it does not give.** Matching names do not make a registration or a connection correct; that must follow from the programs and their invariants.
+
+**C12.2 Reduction of Core's scope (from reviews).** Core is the system building itself from Root, not an authentication system. Root and Provider are ordinary executors: they differ from developer executors only by their programs. Their special role comes from the initial state and from the channels they hold, never from an operation or a privilege.
+
+Removed, by design rule 0 (no requirement established at the Core level):
+- principal identity (C3);
+- authentication by channel, `bound` messages and Core-A (C4);
+- the trusted lineage $A_{\mathrm{sys}}$ (C7): each theorem names its conforming set $A$, as in the SEM;
+- authorization as a Core concept: it is a policy in a program.
+
+A program that needs authentication can build it from the Foundation facts of C1 (only the owner of an endpoint writes to it; endpoints move only by their owner), as C4.2 already says for external authentication.
+
+Kept, with new reasons:
+- **The free payload monoid (C2.1).** Root and Providers act on requests they read; in a non-free monoid a read can return a value nobody wrote. Core must fix $C$ in any case.
+- **Allocation names from rights (C4.1), with C12.1.** Root registers a Provider in the same commit that spawns it, and its data can refer to an endpoint only by the channel's name. Registration is then atomic.
+
+No new definition:
+- **Engine API.** It is exactly the DEM transitions (acquire, commit, release, revoke, restore). It knows no executor type.
+- **Boundary.** External input picks one of the executions $\mathcal B_\tau$ allows and enters by Compute (SEM S6). No boundary contract, executor or primitive is added. A user-proxy executor holding a Foundation channel to Root remains possible, but is not required.
+
+**C12.3 Proposed layout.**
+
+| Section | Content |
+|---|---|
+| C0 Purpose | bootstrap, registration, composition and execution: the system builds itself from Root |
+| C1 Lower-model facts | kept |
+| C2 Instance | multisets, unrestricted $\ell$, open types; Root and Provider as ordinary types whose programs Core supplies; $M_0=\{\mathrm{Root}\}$, empty registry $D_0=\varnothing$ |
+| C3 Execution contract | Engine API = DEM; Runtime naming $(x,n,i)$ for every commit; Worker contract: conformance and $\operatorname{CanonicalNames}$, the same for every executor |
+| C4 Boundary | external input through the program relation; no new definition |
+| C5 Root | create and register a Provider (one commit); look up and connect (duplication and transfer); unregister. Registry $D_t:\mathrm{Name}\rightharpoonup E$, changing over the run |
+| C6 Provider | provide: spawn a typed child, give it an endpoint to Root, give the requester an endpoint to the child |
+| C7 Lifecycle | each executor ends only itself (Rule 4.15); unregistering is not terminating and closes no connection already made; children are independent of their Provider |
+| C8 Theorems | bootstrap; registration consistency; discovery; provisioning (S-2); Root accessibility; Worker-fault safety; restore safety |
+| C9 Lean plan | C-L1: $E_{\mathrm{Core}}$, prescribed-name realizability for every $\mathrm{LExec}$, name preservation under $\operatorname{CanonicalNames}$, S-1 with clauses only for the types of $A$. Then Root and Provider as programs, the theorems, and a concrete run |
+| Rejected (recorded) | authentication, principal identity, trusted lineage, `bound`, creation in two commits |
+
+**Limits to state:**
+- **Registry consistency.** $D(n)=e$ guarantees only that Root holds an endpoint of $e$. That the peer is a live Provider is not guaranteed: the peer can move its end away (Rule 5.6), and it must give up its endpoints before it can end (Rule 4.15). The peer is a Provider only if the Provider conforms.
+- **Root accessibility has two sides.** A conforming Provider gives each child an endpoint to Root. The child keeps that endpoint only if its own program conforms.
+- **Atomicity is not a theorem of its own.** It is DEM commit atomicity together with $\operatorname{CanonicalNames}$.
+
+**Unchanged.** Foundation, EM, DEM and SEM. If approved, `CLAUDE.md`, `README.md` and `overview.md` are updated to the new scope.
