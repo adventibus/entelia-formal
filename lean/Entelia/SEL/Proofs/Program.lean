@@ -168,6 +168,38 @@ theorem sprog_expansion (hV : P.Valid) {Λ Λ' : LView E C} {w : List (LStep E C
 
 /-! ## P-2 and P-6 on expansions -/
 
+theorem intake_of_reindex {P : SProg I τ} {I' : Instance E C} {τ' : I'.T} {Λ : LView E C}
+    {x : (P.reindex I' τ').X} {w : List (LStep E C)} {Λk : LView E C} {xk : (P.reindex I' τ').X}
+    {evs : List (Ev E C (P.reindex I' τ').In)}
+    (h : (P.reindex I' τ').Intake Λ x w Λk xk evs) : P.Intake Λ x w Λk xk evs := by
+  induction h with
+  | nil => exact .nil _ _
+  | chan h1 h2 _ ih => exact .chan h1 h2 ih
+  | ext h1 h2 _ ih => exact .ext h1 h2 ih
+
+theorem reindex_of_intake {P : SProg I τ} {I' : Instance E C} {τ' : I'.T} {Λ : LView E C}
+    {x : P.X} {w : List (LStep E C)} {Λk : LView E C} {xk : P.X} {evs : List (Ev E C P.In)}
+    (h : P.Intake Λ x w Λk xk evs) : (P.reindex I' τ').Intake Λ x w Λk xk evs := by
+  induction h with
+  | nil => exact .nil _ _
+  | chan h1 h2 _ ih => exact .chan (P := P.reindex I' τ') h1 h2 ih
+  | ext h1 h2 _ ih => exact .ext (P := P.reindex I' τ') h1 h2 ih
+
+/-- The translation depends on the instance only through `ℓ`. -/
+theorem reindex_B {P : SProg I τ} {I' : Instance E C} {τ' : I'.T} (hℓ : I'.ℓ = I.ℓ) :
+    (P.reindex I' τ').B = P.B := by
+  funext Λ w
+  apply propext
+  unfold SProg.B
+  rw [hℓ]
+  constructor
+  · rintro ⟨x0, h0, h | ⟨wi, Λk, xk, evs, o, x', f, hi, ho, hf, hw, hl⟩⟩
+    · exact ⟨x0, h0, Or.inl h⟩
+    · exact ⟨x0, h0, Or.inr ⟨wi, Λk, xk, evs, o, x', f, intake_of_reindex hi, ho, hf, hw, hl⟩⟩
+  · rintro ⟨x0, h0, h | ⟨wi, Λk, xk, evs, o, x', f, hi, ho, hf, hw, hl⟩⟩
+    · exact ⟨x0, h0, Or.inl h⟩
+    · exact ⟨x0, h0, Or.inr ⟨wi, Λk, xk, evs, o, x', f, reindex_of_intake hi, ho, hf, hw, hl⟩⟩
+
 /-- Reflexive–transitive closure. -/
 inductive Star {α : Type} (R : α → α → Prop) : α → α → Prop
   | refl (a : α) : Star R a a

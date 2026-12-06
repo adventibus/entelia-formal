@@ -104,6 +104,12 @@ inductive Chain : P.X → P.X → Prop
   | tedge {x x1 x' : P.X} (Λ : LView E C) (o : List (LStep E C)) :
       P.T Λ x o x1 → Chain x1 x' → Chain x x'
 
+/-- The same program over another instance of the same data: a Standard Program refers to
+    its instance only through `ℓ` (in `B`) and `dec` (in `Valid`). Used to give an instance
+    whose programs are Standard Programs. -/
+def reindex (I' : Instance E C) (τ' : I'.T) : SProg I' τ' :=
+  ⟨P.X, P.Ctl, P.ctl, P.In, P.get, P.enc, P.Init, P.Admit, P.H, P.T, P.Rest, P.Rt, P.Rh⟩
+
 end SProg
 
 /-- The views agree after the same read. -/
