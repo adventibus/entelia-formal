@@ -11,3 +11,4 @@ import Entelia.SEL.Proofs.Paths
 import Entelia.SEL.Proofs.User
 import Entelia.SEL.Proofs.Root
 import Entelia.SEL.Proofs.RootRun
+import Entelia.SEL.Proofs.Compose
