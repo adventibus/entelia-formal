@@ -349,3 +349,12 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Specialized.Run.not_conf5
 #print axioms Entelia.Specialized.Run.changed0
 #print axioms Entelia.Specialized.Run.conf17
+#print axioms Entelia.Core.c_fresh
+#print axioms Entelia.Core.c_T_commit
+#print axioms Entelia.Core.c_preserve
+#print axioms Entelia.Core.g_S1
+#print axioms Entelia.Core.c_S1
+#print axioms Entelia.Core.c_S2
+#print axioms Entelia.Core.c_S3
+#print axioms Entelia.Core.coreInstance_dec
+#print axioms Entelia.Core.Msgs.count_add

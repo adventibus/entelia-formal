@@ -1,0 +1,116 @@
+/-
+  Entelia-Core — The instance (`spec/core.md` C2)
+
+  `C_Core`: finite multisets of messages, as lists up to permutation (C2.1). `ℓ_Core = C × C`
+  (C2.2). Types are a parameter (C2.3): a state of type `τ` is the singleton
+  `{⟨τ, s⟩}`, through an encoding of states as messages. `dec_Core(d) = (τ, s)` exactly when
+  `d` is that singleton. Core fixes no type.
+-/
+
+import Entelia.Core.Names
+
+namespace Entelia.Core
+
+open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Specialized
+
+set_option linter.unusedSectionVars false
+
+/-- C2.1: finite multisets of messages, `ℕ^(M)`. -/
+def Msgs (M : Type) : Type := Quotient (List.isSetoid M)
+
+namespace Msgs
+
+variable {M : Type}
+
+/-- The multiset of a list. -/
+def mk (l : List M) : Msgs M := Quotient.mk (List.isSetoid M) l
+
+/-- `{m}`. -/
+def single (m : M) : Msgs M := mk [m]
+
+/-- `d ⊎ d'`. -/
+def add (d d' : Msgs M) : Msgs M :=
+  Quotient.lift₂ (fun l l' => mk (l ++ l'))
+    (fun _ _ _ _ h1 h2 => Quotient.sound (List.Perm.append h1 h2)) d d'
+
+instance : CommMonoid (Msgs M) where
+  zero := mk []
+  add := add
+  add_zero := by
+    intro d; induction d using Quotient.ind with
+    | _ l => show mk (l ++ []) = mk l; rw [List.append_nil]
+  zero_add := by
+    intro d; induction d using Quotient.ind with
+    | _ l => show mk ([] ++ l) = mk l; rw [List.nil_append]
+  add_comm := by
+    intro d d'; induction d using Quotient.ind with
+    | _ l => induction d' using Quotient.ind with
+      | _ l' => exact Quotient.sound (List.perm_append_comm (l₁ := l) (l₂ := l'))
+  add_assoc := by
+    intro a b c
+    induction a using Quotient.ind with
+    | _ la => induction b using Quotient.ind with
+      | _ lb => induction c using Quotient.ind with
+        | _ lc => show mk (la ++ lb ++ lc) = mk (la ++ (lb ++ lc)); rw [List.append_assoc]
+
+variable [DecidableEq M]
+
+/-- The number of occurrences of `m`. -/
+def count (m : M) (d : Msgs M) : Nat :=
+  Quotient.lift (fun l : List M => l.count m) (fun _ _ h => List.Perm.count_eq h m) d
+
+theorem count_add (m : M) (d d' : Msgs M) : count m (d + d') = count m d + count m d' := by
+  induction d using Quotient.ind with
+  | _ l => induction d' using Quotient.ind with
+    | _ l' => exact List.count_append
+
+theorem count_zero (m : M) : count m (0 : Msgs M) = 0 := rfl
+
+/-- The only message of a singleton, if it is one. -/
+def only : List M → Option M
+  | [m] => some m
+  | _ => none
+
+theorem only_perm : ∀ {l l' : List M}, l.Perm l' → only l = only l'
+  | [], [], _ => rfl
+  | [], _ :: _, h => (Nat.succ_ne_zero _ h.length_eq.symm).elim
+  | _ :: _, [], h => (Nat.succ_ne_zero _ h.length_eq).elim
+  | [a], [b], h => by
+    show some a = some b
+    rw [List.mem_singleton.1 (h.subset (List.mem_singleton_self a))]
+  | [_], _ :: _ :: _, h =>
+    (Nat.succ_ne_zero _ (Nat.succ.inj h.length_eq).symm).elim
+  | _ :: _ :: _, [_], h =>
+    (Nat.succ_ne_zero _ (Nat.succ.inj h.length_eq)).elim
+  | _ :: _ :: _, _ :: _ :: _, _ => rfl
+
+/-- The message of a singleton multiset. -/
+def theOnly (d : Msgs M) : Option M :=
+  Quotient.lift only (fun _ _ h => only_perm h) d
+
+theorem theOnly_single (m : M) : theOnly (single m) = some m := rfl
+
+end Msgs
+
+/-- The Core instance: data `C_Core`, unrestricted computation, the open types `T` with their
+    states, initial states and programs, and an encoding of states as messages with its
+    partial inverse. -/
+def coreInstance (E Msg : Type) [DecidableEq Msg] (T : Type) (S : T → Type)
+    (Init : (τ : T) → S τ → Prop) (B : T → LView E (Msgs Msg) → List (LStep E (Msgs Msg)) → Prop)
+    (decM : Msg → Option (Σ τ : T, S τ)) : Instance E (Msgs Msg) where
+  ℓ _ _ := True
+  T := T
+  S := S
+  dec d := (Msgs.theOnly d).bind decM
+  Init := Init
+  B := B
+
+/-- C2.3: `dec_Core(d) = (τ, s)` exactly on the singleton `{⟨τ, s⟩}`. -/
+theorem coreInstance_dec {E Msg : Type} [DecidableEq Msg] {T : Type} {S : T → Type}
+    {Init : (τ : T) → S τ → Prop} {B : T → LView E (Msgs Msg) → List (LStep E (Msgs Msg)) → Prop}
+    {decM : Msg → Option (Σ τ : T, S τ)} {enc : (Σ τ : T, S τ) → Msg}
+    (henc : ∀ x, decM (enc x) = some x) (x : Σ τ : T, S τ) :
+    (coreInstance E Msg T S Init B decM).dec (Msgs.single (enc x)) = some x :=
+  henc x
+
+end Entelia.Core

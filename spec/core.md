@@ -254,11 +254,20 @@ These are ordinary types of $\mathcal T$, given as examples: they show that regi
 
 | Stage | Work |
 |---|---|
-| C-L1 | $C_{\mathrm{Core}}$, $\ell_{\mathrm{Core}}$, $E_{\mathrm{Core}}$, open types, $\operatorname{dec}_{\mathrm{Core}}$; Core initial configurations and Core runs; G2 (prescribed-name realizability for every $\operatorname{LExec}_n$), G3, G4; G6 (S-1 with clause 3 for the types of $A$ and typed spawns for the creation of $A$'s executors) |
+| C-L1 | $C_{\mathrm{Core}}$, $\ell_{\mathrm{Core}}$, $E_{\mathrm{Core}}$, open types, $\operatorname{dec}_{\mathrm{Core}}$; Core initial configurations and Core runs; G2 (prescribed-name realizability for every $\operatorname{LExec}_n$), G3, G4; G6 (S-1 with clause 3 for the types of $A$ and typed spawns for the creation of $A$'s executors). **Done:** `Core/Names.lean`, `Core/Machine.lean`, `Core/Instance.lean`, `Core/Proofs/` |
 | C-L2 | G5: message provenance in the free payload monoid, over the replayed history (kept through restore) |
 | C-L3 | The registry and provider programs of C9; the composition guarantees, including Worker faults and restore |
 | C-L4 | A concrete Core run from $M_0^{\mathrm{Core}}=\{u,r\}$ with $e_0$: initial validity and executability; external input committed by $u$; the request delivered to $r$ over $e_0$; a response from $r$; release and reacquisition by the User Worker to observe it; a revocation of $u$'s right and recovery by ordinary acquire; Root creates and registers a provider $P$ in one commit; $P$ creates $a$ and $b$ with access channels to Root; Root unregisters $P$; $P$ hands its endpoints back and ends in a new activation; $a$ and $b$ continue; a commit from $P$'s earlier Worker is refused; a new provider is created and registered; a Worker failure; a restore, after which executors, channels and registry agree. A non-conforming developer executor cannot break any guarantee |
 | C-L5 | Axiom audit, `leanchecker`, review |
+
+**Reading the Lean (C-L1).**
+- *Core runs.* `CStepL` is a DEM transition that is not a non-empty commit, or a DEM commit whose realization $t$ satisfies `PNames x n 1 t`: its step $i$, if it allocates, allocates $(x,n,i)$ (C3.1). `CStepL.toD` makes every Core step a DEM step, so every DEM theorem holds for Core runs (G1); `CReach` is reachability by Core steps.
+- *Names.* `CName E0 X` is $E_0\sqcup(X\times\mathbb N\times\mathbb N)$; `InitNames` states that $M_0$ has only initial names (C5).
+- *Payloads.* `Msgs M` is the free commutative monoid on $M$, finite multisets as lists up to permutation, with `count`. `coreInstance` is the instance $(C_{\mathrm{Core}},\ell_{\mathrm{Core}}=\top,\mathcal T,\operatorname{dec}_{\mathrm{Core}})$: an executor's data decodes when it is a single message that the open decoder accepts (`coreInstance_dec`).
+- *G2* (`c_T_commit`): in a Core-reachable state, every $\operatorname{LExec}_n$ under a held right $(x,n)$ is committable by a Core commit. The realization is the DEM one with the names $(x,n,i)$ prescribed (`buildP`); they are fresh by G3.
+- *G3* (`c_fresh`): under a held right $(x,n)$ no name $(x,n,i)$ is live. This is the form G2 uses; the invariant behind it (`NInv`) says every allocated name $(y,m,i)$ has $m$ smaller than the number of any held right $y$, and it is kept by restore.
+- *G4* (`c_preserve`): for a non-empty Core commit with canonical names, the $m$-th local step and the $m$-th realized step allocate the same name, position by position.
+- *G6* (`c_S1`, `c_S2`, `c_S3`): S-1 with clause 3 only for a set $T$ of types (`KeptFor`), initial executors of $A$ typed in $T$ (`InitTypedIn`), and every commit, by any creator, that creates an executor of $A$ giving it a typed initial state of a type in $T$ (`TypedCreation`). `g_S1` is the same statement for any DEM run. S-2 assumes clause 4 only for $T$ (`ChildrenFor`), for a commit that conforms with a type of $T$. S-3 needs no conformance. The SEM is not changed: these are its statements, with weaker hypotheses.
 
 ## C11. Decisions (2026-12-06)
 

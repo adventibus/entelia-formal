@@ -17,3 +17,4 @@ import Entelia.Execution
 import Entelia.Distributed
 import Entelia.Specialized
 
+import Entelia.Core
