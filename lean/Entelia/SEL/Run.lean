@@ -20,7 +20,8 @@
      far and handles it (`n := 1`), then writes its final typed state.
   Along the run: both types are SEM types (`programs`, P-1); S-1 (`typed_run`); `r`'s
   state is reached from its initial state by the two handler edges (`r_history`), along the
-  graph (`r_graph`), within the bound (`r_inv`), and it is `(true, 1)` (`r_final`).
+  graph (`r_graph`), within the bound (`r_inv`), and it is `(true, 1)` (`r_final`); each of its reads takes in
+  an admitted, handled event (`r_reads`).
 -/
 
 import Entelia.SEL.Proofs.History
@@ -446,5 +447,12 @@ theorem r_inv : ∃ x, (Pf .sm).get (mk [.sm true 1]) = some x ∧ x.2 ≤ 3 := 
     · exact h
     · show (if x.2 < 3 then x.2 + 1 else x.2) ≤ 3
       split <;> omega
+
+/-- P-3 on `r`'s commit (`sprog_read`): each of its reads takes in an admitted, handled
+    channel event. -/
+theorem r_reads {p : Ref E} {u m : D} (hr : LStep.read p u m ∈ lwR) :
+    ∃ (Λ' : LView E D) (x x' : (Pf .sm).X), (Pf .sm).Admit Λ' x (.chan p m) ∧
+      (Pf .sm).H Λ' x (.chan p m) x' :=
+  sprog_read (Λ := ΛR0) smValid ((congrFun (congrFun (hB .sm) ΛR0) lwR) ▸ smB) hr
 
 end Entelia.SEL.Run

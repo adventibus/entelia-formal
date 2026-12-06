@@ -7,7 +7,8 @@
 
   The expansion of a commit (`sprog_expansion`): from the decoded state before to the state
   after, a path of handler and transition edges. P-2 (`chain_graph`, `chain_refine`) and P-6
-  (`chain_inv`) follow on every expansion.
+  (`chain_inv`) follow on every expansion. P-3, structural part (`sprog_read`): every read of
+  a commit takes in an admitted, handled channel event.
 -/
 
 import Entelia.SEL.Program
@@ -103,6 +104,43 @@ theorem intake_no_spawn :
     simp only [List.mem_cons, reduceCtorEq, false_or]; exact intake_no_spawn hi v e σ
   | _, _, _, _, _, _, .ext _ _ hi, v, e, σ => by
     simp only [List.mem_cons, reduceCtorEq, false_or]; exact intake_no_spawn hi v e σ
+
+/-- Every read of an intake takes in a channel event that is admitted and handled on the view
+    reached so far. -/
+theorem intake_read :
+    ∀ {Λ : LView E C} {x : P.X} {w : List (LStep E C)} {Λk : LView E C} {xk : P.X}
+      {evs : List (Ev E C P.In)}, P.Intake Λ x w Λk xk evs → ∀ {p u m},
+      LStep.read p u m ∈ w →
+      ∃ (Λ' : LView E C) (x x' : P.X), P.Admit Λ' x (.chan p m) ∧ P.H Λ' x (.chan p m) x'
+  | _, _, _, _, _, _, .nil _ _, _, _, _, hr => absurd hr List.not_mem_nil
+  | Λ, x, _, _, _, _, .chan (x1 := x1) ha hh hi, p, u, m, hr => by
+    rcases List.mem_cons.1 hr with he | hr
+    · injection he with h1 h2 h3; subst h1 h3; exact ⟨Λ, x, x1, ha, hh⟩
+    · rcases List.mem_cons.1 hr with he | hr
+      · cases he
+      · exact intake_read hi hr
+  | _, _, _, _, _, _, .ext _ _ hi, _, _, _, hr => by
+    rcases List.mem_cons.1 hr with he | hr
+    · cases he
+    · exact intake_read hi hr
+
+/-- P-3 (structural part): input from channels is taken in only by handlers, only when
+    admitted: every read of a commit of `B_τ[P]` reads a channel event that `Admit` admits and a
+    handler handles, on the view reached so far. -/
+theorem sprog_read (hV : P.Valid) {Λ : LView E C} {w : List (LStep E C)} (hB : P.B Λ w)
+    {p : Ref E} {u m : C} (hr : LStep.read p u m ∈ w) :
+    ∃ (Λ' : LView E C) (x x' : P.X), P.Admit Λ' x (.chan p m) ∧ P.H Λ' x (.chan p m) x' := by
+  obtain ⟨_, _, ⟨rfl, _⟩ | ⟨wi, _, _, _, o, x', f, hi, ht, hf, rfl, _⟩⟩ := hB
+  · exact absurd hr List.not_mem_nil
+  · rcases List.mem_append.1 hr with hr | hr
+    · rcases List.mem_append.1 hr with hr | hr
+      · exact intake_read hi hr
+      · rcases ht with ⟨rfl, _⟩ | ht
+        · exact absurd hr List.not_mem_nil
+        · exact absurd hr (hV.noRead _ _ _ _ p u m ht)
+    · rcases hf with ⟨rfl, _⟩ | ⟨rfl, _⟩
+      · simp at hr
+      · exact absurd hr List.not_mem_nil
 
 /-- Clause 4: only the transition's fragment spawns, and its children are typed. -/
 theorem sprog_children (hV : P.Valid) {Λ : LView E C} {w : List (LStep E C)} {v : C} {e : E}

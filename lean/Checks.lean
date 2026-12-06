@@ -455,3 +455,5 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.SEL.Run.r_history
 #print axioms Entelia.SEL.Run.r_graph
 #print axioms Entelia.SEL.Run.r_inv
+#print axioms Entelia.SEL.sprog_read
+#print axioms Entelia.SEL.Run.r_reads
