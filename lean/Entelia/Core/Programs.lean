@@ -12,8 +12,10 @@
 
   Registry (the role of Root, `Registry`). State: a list of entries `(name, endpoint)`.
   1. create and register: on a request `create(n)` read on `p`, if the policy allows `n`,
-     spawn a provider with a provider initial state, keep the end `⟨e, σ⟩` of the new
-     channel (the provider's end gives it access to the registry), record `(n, ⟨e, σ⟩)`;
+     spawn a provider with initial data `child` allows, keep the end `⟨e, σ⟩` of the new
+     channel (the provider owns the other end, a channel to the registry; that its state
+     names that end is the choice of the data, as in the run of `Run.lean`), record
+     `(n, ⟨e, σ⟩)`;
   2. register: on a request `register(n)` read through an endpoint `p` it owns, if the
      policy allows `n`, record `(n, p)`;
   3. lookup and connect: on a request `lookup(n)` read on `p`, if the policy allows `n` and
@@ -125,6 +127,16 @@ theorem regOf_enc (hdec : ∀ st, R.dec (R.enc st) = some st) {st : List (N × R
   rw [hdec] at h0
   cases h0
   exact hq
+
+/-- The registry's steps read the view only through its data (SEM clause 1). -/
+theorem regStep_congr {Λ1 Λ2 : LView (CName E0 X) C} {lw : List (LStep (CName E0 X) C)}
+    (h : RegStep R Λ1 lw) (hp : Λ1.priv = Λ2.priv) : RegStep R Λ2 lw := by
+  cases h with
+  | create st nm p u d1 v0 e σ hd ha hc => exact .create st nm p u d1 v0 e σ (hp ▸ hd) ha hc
+  | register st nm p u hd ha => exact .register st nm p u (hp ▸ hd) ha
+  | connect st nm p u q f σ hd ha hq => exact .connect st nm p u q f σ (hp ▸ hd) ha hq
+  | reply st p u v w hd => exact .reply st p u v w (hp ▸ hd)
+  | unregister st st' hd hs => exact .unregister st st' (hp ▸ hd) hs
 
 /-- Every non-empty commit of the registry ends with a registry state as its data. -/
 theorem regStep_priv {Λ : LView (CName E0 X) C} {lw : List (LStep (CName E0 X) C)}
@@ -251,6 +263,17 @@ inductive ProvStep (Prov : S → C → C → Prop) (regEnd : S → Ref (CName E0
   | stop (st : S) : decP Λ.priv = some st → ProvStep Prov regEnd Λ [.term]
 
 variable {decP encP}
+
+/-- The provider's steps read the view only through its data (SEM clause 1). -/
+theorem provStep_congr {Prov : S → C → C → Prop} {regEnd : S → Ref (CName E0 X)}
+    {Λ1 Λ2 : LView (CName E0 X) C} {lw : List (LStep (CName E0 X) C)}
+    (h : ProvStep decP encP Prov regEnd Λ1 lw) (hp : Λ1.priv = Λ2.priv) :
+    ProvStep decP encP Prov regEnd Λ2 lw := by
+  cases h with
+  | provision st st' p u v v0 f e g σ1 σ σ2 hd hP =>
+    exact .provision st st' p u v v0 f e g σ1 σ σ2 (hp ▸ hd) hP
+  | handback st ps hd => exact .handback st ps (hp ▸ hd)
+  | stop st hd => exact .stop st (hp ▸ hd)
 
 theorem lpriv_xfers (ps : List (Ref (CName E0 X))) (q : Ref (CName E0 X)) (d : C) :
     lpriv d (ps.map (fun p => LStep.xfer p q) ++ [.xfer q q]) = d := by

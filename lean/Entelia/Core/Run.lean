@@ -37,9 +37,10 @@
      with a message no type decodes.
   10. Root creates a provider for `create(8)`; Root's Worker fails (revoke); a restore to the
      journal prefix after both provisioning commits.
-  On the whole run: S-1 for the conforming executors (`typed_run`), S-2 for `a` and `b`
-  (`a_typed`, `b_typed`), registration consistency (`registration_run`), discovery,
-  provisioning, access (`c_discovery`, `c_provision`, `c_access`, `c_owner_kept`), G5
+  Along the run: the witness types are SEM types (`programs`, clauses 1–4); S-1 for the
+  conforming executors right after `b`'s violation (`typed_despite_b`) and after the restore
+  (`typed_run`), S-2 for `a` and `b` (`a_typed`, `b_typed`), `b`'s violation
+  (`b_violates`), registration consistency (`registration_run`), discovery, provisioning, access (`c_discovery`, `c_provision`, `c_access`, `c_owner_kept`), G5
   (`provenance_run`) and G3 (`restore_replays`).
 -/
 
@@ -167,12 +168,14 @@ inductive DevStep (Λ : LView E D) : List (LStep E D) → Prop
   | send (k : Nat) (p : Ref E) (m : D) :
       decD Λ.priv = some k → DevStep Λ [.comp (mk [.dev k] + m), .write p (mk [.dev k]) m]
 
-/-- The programs, the empty execution included (S2.4). -/
+/-- The programs, the empty execution included (S2.4): a step of the type's program that is
+    locally legal on the view (SEM clause 2). -/
 def B : Ty → LView E D → List (LStep E D) → Prop
-  | .user, Λ, lw => lw = [] ∨ UserStep Λ lw
-  | .root, Λ, lw => lw = [] ∨ RegStep Rg Λ lw
-  | .prov, Λ, lw => lw = [] ∨ ProvStep decP encP Prov id Λ lw
-  | .dev, Λ, lw => lw = [] ∨ DevStep Λ lw
+  | .user, Λ, lw => lw = [] ∨ (UserStep Λ lw ∧ ∃ r, LExec (fun _ _ => True) Λ lw r)
+  | .root, Λ, lw => lw = [] ∨ (RegStep Rg Λ lw ∧ ∃ r, LExec (fun _ _ => True) Λ lw r)
+  | .prov, Λ, lw => lw = [] ∨
+      (ProvStep decP encP Prov id Λ lw ∧ ∃ r, LExec (fun _ _ => True) Λ lw r)
+  | .dev, Λ, lw => lw = [] ∨ (DevStep Λ lw ∧ ∃ r, LExec (fun _ _ => True) Λ lw r)
 
 /-- The Core instance of this run. -/
 abbrev I : Instance E D := coreInstance E Msg Ty St Init B decM
@@ -197,27 +200,27 @@ theorem kept : KeptFor I (fun _ => True) := by
   have hp := lexec_priv hlx
   cases τ with
   | user =>
-    change w = [] ∨ UserStep Λ w at hB
-    rcases hB with rfl | h
+    change w = [] ∨ (UserStep Λ w ∧ ∃ r, LExec (fun _ _ => True) Λ w r) at hB
+    rcases hB with rfl | ⟨h, _⟩
     · exact absurd rfl hlx.1
     · cases h <;> (rw [hp]; rfl)
   | root =>
-    change w = [] ∨ RegStep Rg Λ w at hB
-    rcases hB with rfl | h
+    change w = [] ∨ (RegStep Rg Λ w ∧ ∃ r, LExec (fun _ _ => True) Λ w r) at hB
+    rcases hB with rfl | ⟨h, _⟩
     · exact absurd rfl hlx.1
     · obtain ⟨st, hs⟩ := regStep_priv h
       rw [hp, hs]; rfl
   | prov =>
-    change w = [] ∨ ProvStep decP encP Prov id Λ w at hB
-    rcases hB with rfl | h
+    change w = [] ∨ (ProvStep decP encP Prov id Λ w ∧ ∃ r, LExec (fun _ _ => True) Λ w r) at hB
+    rcases hB with rfl | ⟨h, _⟩
     · exact absurd rfl hlx.1
     · cases h with
       | provision => rw [hp]; rfl
       | handback st ps hd => rw [hp, lpriv_xfers]; exact typeOf_decP hd
       | stop st hd => rw [hp]; exact typeOf_decP hd
   | dev =>
-    change w = [] ∨ DevStep Λ w at hB
-    rcases hB with rfl | h
+    change w = [] ∨ (DevStep Λ w ∧ ∃ r, LExec (fun _ _ => True) Λ w r) at hB
+    rcases hB with rfl | ⟨h, _⟩
     · exact absurd rfl hlx.1
     · cases h; rw [hp]; rfl
 
@@ -226,27 +229,71 @@ theorem children : ChildrenFor I (fun _ => True) := by
   intro τ _ Λ w v e σ hB hs
   cases τ with
   | user =>
-    change w = [] ∨ UserStep Λ w at hB
-    rcases hB with rfl | h
+    change w = [] ∨ (UserStep Λ w ∧ ∃ r, LExec (fun _ _ => True) Λ w r) at hB
+    rcases hB with rfl | ⟨h, _⟩
     · cases hs
     · cases h <;> simp at hs
   | root =>
-    change w = [] ∨ RegStep Rg Λ w at hB
-    rcases hB with rfl | h
+    change w = [] ∨ (RegStep Rg Λ w ∧ ∃ r, LExec (fun _ _ => True) Λ w r) at hB
+    rcases hB with rfl | ⟨h, _⟩
     · cases hs
     · obtain ⟨q, rfl⟩ := regStep_spawn h hs
       exact ⟨.prov, q, rfl, trivial⟩
   | prov =>
-    change w = [] ∨ ProvStep decP encP Prov id Λ w at hB
-    rcases hB with rfl | h
+    change w = [] ∨ (ProvStep decP encP Prov id Λ w ∧ ∃ r, LExec (fun _ _ => True) Λ w r) at hB
+    rcases hB with rfl | ⟨h, _⟩
     · cases hs
     · obtain ⟨_, _, k, _, rfl⟩ := provStep_spawn h hs
       exact ⟨.dev, k, rfl, trivial⟩
   | dev =>
-    change w = [] ∨ DevStep Λ w at hB
-    rcases hB with rfl | h
+    change w = [] ∨ (DevStep Λ w ∧ ∃ r, LExec (fun _ _ => True) Λ w r) at hB
+    rcases hB with rfl | ⟨h, _⟩
     · cases hs
     · cases h; simp at hs
+
+theorem userStep_congr {Λ1 Λ2 : LView E D} {lw : List (LStep E D)} (h : UserStep Λ1 lw) :
+    UserStep Λ2 lw := by
+  cases h with
+  | send p m => exact .send p m
+  | recv p u v => exact .recv p u v
+
+theorem devStep_congr {Λ1 Λ2 : LView E D} {lw : List (LStep E D)} (h : DevStep Λ1 lw)
+    (hp : Λ1.priv = Λ2.priv) : DevStep Λ2 lw := by
+  cases h with
+  | send k p m hd => exact .send k p m (hp ▸ hd)
+
+theorem lexec_congr {Λ1 Λ2 : LView E D} {lw : List (LStep E D)} (h : Λ1.Agree Λ2)
+    (hl : ∃ r, LExec (fun _ _ => True) Λ1 lw r) : ∃ r, LExec (fun _ _ => True) Λ2 lw r := by
+  obtain ⟨r, hne, hp⟩ := hl
+  obtain ⟨r2, h2, _⟩ := lExecPath_agree lw Λ1 Λ2 r h hp
+  exact ⟨r2, hne, h2⟩
+
+theorem agree_symm' {Λ1 Λ2 : LView E D} (h : Λ1.Agree Λ2) : Λ2.Agree Λ1 :=
+  ⟨h.priv.symm, fun r => (h.owned r).symm, fun r hr => (h.inc r ((h.owned r).2 hr)).symm⟩
+
+theorem b_congr {τ : Ty} {Λ1 Λ2 : LView E D} {lw : List (LStep E D)} (h : Λ1.Agree Λ2)
+    (hB : B τ Λ1 lw) : B τ Λ2 lw := by
+  cases τ with
+  | user => rcases hB with h0 | ⟨hs, hl⟩
+            · exact Or.inl h0
+            · exact Or.inr ⟨userStep_congr hs, lexec_congr h hl⟩
+  | root => rcases hB with h0 | ⟨hs, hl⟩
+            · exact Or.inl h0
+            · exact Or.inr ⟨regStep_congr hs h.priv, lexec_congr h hl⟩
+  | prov => rcases hB with h0 | ⟨hs, hl⟩
+            · exact Or.inl h0
+            · exact Or.inr ⟨provStep_congr hs h.priv, lexec_congr h hl⟩
+  | dev => rcases hB with h0 | ⟨hs, hl⟩
+           · exact Or.inl h0
+           · exact Or.inr ⟨devStep_congr hs h.priv, lexec_congr h hl⟩
+
+/-- The witness types are SEM types (S2.2): all four clauses hold. -/
+theorem programs : I.Programs where
+  obs τ _ _ _ h := ⟨b_congr h, b_congr (agree_symm' h)⟩
+  legal τ Λ w hB hw := by
+    cases τ <;> (rcases hB with h0 | ⟨_, hl⟩; exact absurd h0 hw; exact hl)
+  kept τ Λ Λ' w hB hl := kept τ trivial Λ Λ' w hB hl
+  children τ Λ w v e σ hB hs := children τ trivial Λ w v e σ hB hs
 
 /-! ## The initial configuration -/
 
@@ -1308,45 +1355,48 @@ theorem cs_conf {s s' : S} {cre : Cre Nat} {w x n : Nat} {lw : List (LStep E D)}
       obtain ⟨τ', s0, h1, h2⟩ := children τ trivial _ lw v e σ hB (List.mem_of_getElem? hm)
       exact ⟨τ', s0, h1, trivial, h2⟩)
 
-theorem runCS : StateMachine.Steps ⟨CS⟩ s0 s38 :=
+theorem runCS35 : StateMachine.Steps ⟨CS⟩ s0 s35 :=
   .step (cs_other step1 (fun _ _ _ _ _ h => by cases h)) <|
-  .step (cs_conf step2 rfl (τ := .user) (st := ()) (by rw [show ΛU0.priv = mk [.user] by decide]; rfl) (Or.inr userU1)) <|
+  .step (cs_conf step2 rfl (τ := .user) (st := ()) (by rw [show ΛU0.priv = mk [.user] by decide]; rfl) (Or.inr ⟨userU1, _, lexecU1.1⟩)) <|
   .step (cs_other step3 (fun _ _ _ _ _ h => by cases h)) <|
-  .step (cs_conf step4 rfl (τ := .root) (st := []) (by rw [show ΛR0.priv = mk [.root []] by decide]; rfl) (Or.inr regR1)) <|
-  .step (cs_conf step5 rfl (τ := .root) (st := [(7, e1p)]) rfl (Or.inr regR2)) <|
+  .step (cs_conf step4 rfl (τ := .root) (st := []) (by rw [show ΛR0.priv = mk [.root []] by decide]; rfl) (Or.inr ⟨regR1, _, lexecR1.1⟩)) <|
+  .step (cs_conf step5 rfl (τ := .root) (st := [(7, e1p)]) rfl (Or.inr ⟨regR2, _, lexecR2.1⟩)) <|
   .step (cs_other step6 (fun _ _ _ _ _ h => by cases h)) <|
   .step (cs_other step7 (fun _ _ _ _ _ h => by cases h)) <|
-  .step (cs_conf step8 rfl (τ := .user) (st := ()) (by rw [show ΛU2.priv = mk [.user] by decide]; rfl) (Or.inr userU2)) <|
-  .step (cs_conf step9 rfl (τ := .user) (st := ()) rfl (Or.inr userU3)) <|
+  .step (cs_conf step8 rfl (τ := .user) (st := ()) (by rw [show ΛU2.priv = mk [.user] by decide]; rfl) (Or.inr ⟨userU2, _, lexecU2.1⟩)) <|
+  .step (cs_conf step9 rfl (τ := .user) (st := ()) rfl (Or.inr ⟨userU3, _, lexecU3.1⟩)) <|
   .step (cs_other step10 (fun _ _ _ _ _ h => by cases h)) <|
   .step (cs_other step11 (fun _ _ _ _ _ h => by cases h)) <|
-  .step (cs_conf step12 rfl (τ := .root) (st := [(7, e1p)]) (by rw [show ΛR3.priv = mk [.root [(7, e1p)]] by decide]; rfl) (Or.inr regR3)) <|
+  .step (cs_conf step12 rfl (τ := .root) (st := [(7, e1p)]) (by rw [show ΛR3.priv = mk [.root [(7, e1p)]] by decide]; rfl) (Or.inr ⟨regR3, _, lexecR3.1⟩)) <|
   .step (cs_other step13 (fun _ _ _ _ _ h => by cases h)) <|
   .step (cs_other step14 (fun _ _ _ _ _ h => by cases h)) <|
-  .step (cs_conf step15 rfl (τ := .user) (st := ()) (by rw [show ΛU5.priv = mk [.user] by decide]; rfl) (Or.inr userU4)) <|
+  .step (cs_conf step15 rfl (τ := .user) (st := ()) (by rw [show ΛU5.priv = mk [.user] by decide]; rfl) (Or.inr ⟨userU4, _, lexecU4.1⟩)) <|
   .step (cs_other step16 (fun _ _ _ _ _ h => by cases h)) <|
-  .step (cs_conf step17 rfl (τ := .prov) (st := e1n) (by rw [show ΛP0.priv = mk [.prov e1n] by decide]; rfl) (Or.inr provPa)) <|
+  .step (cs_conf step17 rfl (τ := .prov) (st := e1n) (by rw [show ΛP0.priv = mk [.prov e1n] by decide]; rfl) (Or.inr ⟨provPa, _, lexecPa.1⟩)) <|
   .step (cs_other step18 (fun _ _ _ _ _ h => by cases h)) <|
   .step (cs_other step19 (fun _ _ _ _ _ h => by cases h)) <|
-  .step (cs_conf step20 rfl (τ := .prov) (st := e1n) (by rw [show ΛP1.priv = mk [.prov e1n] by decide]; rfl) (Or.inr provPb)) <|
+  .step (cs_conf step20 rfl (τ := .prov) (st := e1n) (by rw [show ΛP1.priv = mk [.prov e1n] by decide]; rfl) (Or.inr ⟨provPb, _, lexecPb.1⟩)) <|
   .step (cs_other step21 (fun _ _ _ _ _ h => by cases h)) <|
-  .step (cs_conf step22 rfl (τ := .dev) (st := (1 : Nat)) (by rw [show ΛA0.priv = mk [.dev 1] by decide]; rfl) (Or.inr devA1)) <|
+  .step (cs_conf step22 rfl (τ := .dev) (st := (1 : Nat)) (by rw [show ΛA0.priv = mk [.dev 1] by decide]; rfl) (Or.inr ⟨devA1, _, lexecA1.1⟩)) <|
   .step (cs_other step23 (fun _ _ _ _ _ h => by cases h)) <|
   .step (cs_other step24 (fun _ _ _ _ _ h => by cases h)) <|
-  .step (cs_conf step25 rfl (τ := .root) (st := [(7, e1p)]) (by rw [show ΛR5.priv = mk [.root [(7, e1p)]] by decide]; rfl) (Or.inr regR4)) <|
-  .step (cs_conf step26 rfl (τ := .root) (st := [(9, fAn), (7, e1p)]) rfl (Or.inr regR5)) <|
+  .step (cs_conf step25 rfl (τ := .root) (st := [(7, e1p)]) (by rw [show ΛR5.priv = mk [.root [(7, e1p)]] by decide]; rfl) (Or.inr ⟨regR4, _, lexecR4.1⟩)) <|
+  .step (cs_conf step26 rfl (τ := .root) (st := [(9, fAn), (7, e1p)]) rfl (Or.inr ⟨regR5, _, lexecR5.1⟩)) <|
   .step (cs_other step27 (fun _ _ _ _ _ h => by cases h)) <|
   .step (cs_other step28 (fun _ _ _ _ _ h => by cases h)) <|
-  .step (cs_conf step29 rfl (τ := .prov) (st := e1n) (by rw [show ΛP2.priv = mk [.prov e1n] by decide]; rfl) (Or.inr provP3)) <|
+  .step (cs_conf step29 rfl (τ := .prov) (st := e1n) (by rw [show ΛP2.priv = mk [.prov e1n] by decide]; rfl) (Or.inr ⟨provP3, _, lexecP3.1⟩)) <|
   .step (cs_other step30 (fun _ _ _ _ _ h => by cases h)) <|
   .step (cs_other step31 (fun _ _ _ _ _ h => by cases h)) <|
-  .step (cs_conf step32 rfl (τ := .prov) (st := e1n) (by rw [show ΛP3.priv = mk [.prov e1n] by decide]; rfl) (Or.inr provP4)) <|
-  .step (cs_conf step33 rfl (τ := .dev) (st := (1 : Nat)) rfl (Or.inr devA2)) <|
+  .step (cs_conf step32 rfl (τ := .prov) (st := e1n) (by rw [show ΛP3.priv = mk [.prov e1n] by decide]; rfl) (Or.inr ⟨provP4, _, lexecP4.1⟩)) <|
+  .step (cs_conf step33 rfl (τ := .dev) (st := (1 : Nat)) rfl (Or.inr ⟨devA2, _, lexecA2.1⟩)) <|
   .step (cs_other step34 (fun _ _ _ _ _ h => by cases h)) <|
-  .step (cs_commit step35 (fun h => by simp [A, creB, creU, creR, creP, creA, creP2] at h) (tc_none (by intro v e σ h; simp [lwB] at h))) <|
-  .step (cs_conf step36 rfl (τ := .root) (st := [(9, fAn)]) rfl (Or.inr regR6)) <|
+  .single (cs_commit step35 (fun h => by simp [A, creB, creU, creR, creP, creA, creP2] at h) (tc_none (by intro v e σ h; simp [lwB] at h)))
+
+theorem runCS : StateMachine.Steps ⟨CS⟩ s0 s38 :=
+  StateMachine.Steps.trans runCS35 (
+  .step (cs_conf step36 rfl (τ := .root) (st := [(9, fAn)]) rfl (Or.inr ⟨regR6, _, lexecR6.1⟩)) <|
   .step (cs_other step37 (fun _ _ _ _ _ h => by cases h)) <|
-  .single (cs_other step38 (fun _ _ _ _ _ h => by cases h))
+  .single (cs_other step38 (fun _ _ _ _ _ h => by cases h)))
 
 /-- S-1 on the run: every executor of the conforming set (all but `b`) decodes, in the final
     state after the restore, with the type of its creation; `b`'s violation does not affect
@@ -1356,13 +1406,23 @@ theorem typed_run : ∀ b c d, (ids M0 k18.J).exec b = some c → A c → k18.M.
       I.Init τ st ∧ typeOf I d = some τ :=
   c_S1 valid_M0 kept initTyped runCS
 
+/-- S-1 where `b` is broken: right after `b`'s violating commit, `b`'s data decodes as no
+    type, and every executor of the conforming set still decodes with the type of its
+    creation. -/
+theorem typed_despite_b :
+    (∀ b c d, (ids M0 k16.J).exec b = some c → A c → k16.M.2.lookup b = some d →
+      ∃ d0 τ st, creData M0 k16.J c = some d0 ∧ I.dec d0 = some ⟨τ, st⟩ ∧ True ∧
+        I.Init τ st ∧ typeOf I d = some τ) ∧
+      k16.M.2.lookup 4 = some (mk [.ok]) ∧ typeOf I (mk [.ok]) = none :=
+  ⟨c_S1 valid_M0 kept initTyped runCS35, by decide, rfl⟩
+
 /-- S-2 for `a`: `P`'s provisioning commit conforms, so `a` starts typed. -/
 theorem a_typed : TypedInit I va := by
   obtain ⟨v, _, _, _, hv, ht⟩ := c_S2 children step17
     (fun r hr => by
       cases hr
       exact ⟨.prov, e1n, by rw [show ΛP0.priv = mk [.prov e1n] by decide]; rfl, trivial,
-        Or.inr provPa⟩)
+        Or.inr ⟨provPa, _, lexecPa.1⟩⟩)
     3 (by decide) (by decide)
   change k8.M.2.lookup 3 = some v at hv
   rw [show k8.M.2.lookup 3 = some va by decide] at hv
@@ -1375,7 +1435,7 @@ theorem b_typed : TypedInit I vb := by
     (fun r hr => by
       cases hr
       exact ⟨.prov, e1n, by rw [show ΛP1.priv = mk [.prov e1n] by decide]; rfl, trivial,
-        Or.inr provPb⟩)
+        Or.inr ⟨provPb, _, lexecPb.1⟩⟩)
     4 (by decide) (by decide)
   change k9.M.2.lookup 4 = some v at hv
   rw [show k9.M.2.lookup 4 = some vb by decide] at hv
@@ -1390,8 +1450,8 @@ theorem b_violates : typeOf I ΛB0.priv = some .dev ∧ ¬ ConfCommit I s34 creB
   change I.dec ΛB0.priv = _ at hd
   rw [hp] at hd
   cases hd
-  change lwB = [] ∨ DevStep ΛB0 lwB at hB
-  rcases hB with h | h
+  change lwB = [] ∨ (DevStep ΛB0 lwB ∧ ∃ r, LExec (fun _ _ => True) ΛB0 lwB r) at hB
+  rcases hB with h | ⟨h, _⟩
   · cases h
   · revert h
     generalize hl : lwB = l
@@ -1455,7 +1515,7 @@ theorem runR26 : StateMachine.Steps ⟨RStep⟩ s0 s26 :=
   .step (root_step step25 rfl regR4 (by simp [lwR4, Canonical, lallocName])) <|
   .single (root_step step26 rfl regR5 (by simp [lwR5, Canonical, lallocName]))
 
-theorem runR : StateMachine.Steps ⟨RStep⟩ s0 s38 :=
+theorem runR35 : StateMachine.Steps ⟨RStep⟩ s0 s35 :=
   StateMachine.Steps.trans runR26 (
   .step (other_step step27 nr) <|
   .step (other_step step28 nr) <|
@@ -1465,7 +1525,10 @@ theorem runR : StateMachine.Steps ⟨RStep⟩ s0 s38 :=
   .step (other_step step32 nr) <|
   .step (other_step step33 nr) <|
   .step (other_step step34 nr) <|
-  .step (other_step step35 nr) <|
+  .single (other_step step35 nr))
+
+theorem runR : StateMachine.Steps ⟨RStep⟩ s0 s38 :=
+  StateMachine.Steps.trans runR35 (
   .step (root_step step36 rfl regR6 (by simp [lwR6, Canonical, lallocName, e2])) <|
   .step (other_step step37 nr) <|
   .single (other_step step38 nr))
@@ -1490,10 +1553,13 @@ theorem registration_run (s : S) (hs : StateMachine.Steps ⟨RStep⟩ s0 s) :
       ownerOf s.k.M q = some b :=
   c_registration_prog valid_M0 decR_encR regAt_init hs
 
-/-- Applied where the registry has `a`'s registration, and after the restore. -/
+/-- Applied where the registry has `a`'s registration, after `b`'s violation, and after the
+    restore. -/
 theorem registration_used :
-    ownerOf k12.M fAn = some 1 ∧ ownerOf k18.M e1p = some 1 :=
+    ownerOf k12.M fAn = some 1 ∧ ownerOf k16.M fAn = some 1 ∧ ownerOf k18.M e1p = some 1 :=
   ⟨registration_run s26 runR26 1 _ fAn (by decide) registered.1 ⟨_, rfl, 9, List.mem_cons_self⟩,
+    registration_run s35 runR35 1 (encR [(9, fAn)]) fAn (by decide) (by decide)
+      ⟨_, rfl, 9, List.mem_cons_self⟩,
     registration_run s38 runR 1 _ e1p (by decide) restored.1 ⟨_, rfl, 7, List.mem_cons_self⟩⟩
 
 /-! ## Provisioning and access for the actual requester -/
@@ -1582,8 +1648,9 @@ theorem access_kept :
 
 /-! ## G5 and G3 on the run -/
 
-/-- G5 in every state of the run, at every journal prefix: message occurrences at `p` are
-    those written there minus those read. -/
+/-- G5 in the final state, at every prefix of its journal (the replayed history): message
+    occurrences at `p` are those written there minus those read. `c_provenance` gives the
+    same for every state of the run. -/
 theorem provenance_run (n : Nat) (p : Ref E) (m : Msg) :
     Msgs.count m (pl (replay M0 (k18.J.take n)) p) + Msgs.count m (rdJ p (k18.J.take n)) =
       Msgs.count m (wrJ p (k18.J.take n)) :=

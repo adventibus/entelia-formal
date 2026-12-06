@@ -421,3 +421,9 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Core.Run.restored
 #print axioms Entelia.Core.Run.provenance_run
 #print axioms Entelia.Core.Run.restore_replays
+#print axioms Entelia.Core.regStep_congr
+#print axioms Entelia.Core.provStep_congr
+#print axioms Entelia.Core.Run.programs
+#print axioms Entelia.Core.Run.typed_despite_b
+#print axioms Entelia.Core.Run.runCS35
+#print axioms Entelia.Core.Run.runR35
