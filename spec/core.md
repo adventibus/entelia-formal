@@ -752,115 +752,173 @@ Additions to the plan (2026-12-07, no new definition):
 
 Then the Core closing review and the four gates. SEL formalization starts only after Core is approved and closed.
 
-## C11. Core as a semantic model: contracts, operation and decomposition (proposed 2026-12-07, consolidated)
+## C11. Core as a semantic model: contracts, operation and decomposition (approved 2026-12-07 with corrections)
 
-**Status.** Proposed, not approved. This consolidates and replaces the drafts of c6e70fe and 483b51d, after the user's whole-system review and statement of method (2026-12-07). The following are unchanged:
-- the Foundations, the EM, the DEM, the SEM, the CEM, C2, C4;
-- the approved C5, C6 and C10 texts, which are kept and read as witnesses (C11.1);
-- every Lean proof.
+**Status.**
+- Consolidated 2026-12-07.
+- **Approved 2026-12-07:**
+  - the method and architecture (C11.1);
+  - the purpose statement, now in C0;
+  - reordering `core.md` into System Model, Programming Model and Interfaces, with a renumbering map.
+- The individual contracts were approved subject to six corrections, which are applied below:
+  - X1 is tied to accepted requests and their execution;
+  - X2 allows voluntary ending, distinguishes the capability to send a stop from the authority to accept it, and corrects provenance;
+  - X3 separates data consistency, capability preservation and cleanup, with release safety stated semantically;
+  - X4 separates the four environment statements and drops the race repair;
+  - the registry and provider contracts relate requests, executions, children, capabilities and table changes;
+  - Administration is removed: it is a composition of existing semantics (minimality).
+- Unchanged:
+  - the Foundations, the EM, the DEM, the SEM, the CEM, C2 and C4;
+  - the approved texts of C5, C6 and C10, now witnesses (C11.1). A witness's satisfaction of the new contracts is proved separately; approved proofs are not read as proofs of new contracts.
+  - every Lean proof.
 
 ### C11.1 Method
 
-**Purpose (proposed restatement of C0).** *Entelia-Core defines the common semantic contracts that make arbitrary CEM executors interoperable and composable into a coherent execution system.*
-- The CEM guarantees that executors can run and exchange messages over channels. It does not guarantee that they understand each other.
-- Core closes that gap with common meanings for requests, answers, signals, environments, provisioning, registration and ending.
-- Core programs are the CEM programs satisfying its contracts, $\mathcal P_{\mathrm{Core}}=\{\mathcal B\in\mathcal P_{\mathrm{CEM}}\mid\operatorname{CoreConforms}(\mathcal B)\}$. Core adds no state or transition.
-- **The test for a new definition:** is it a common contract needed for interoperability or composition, or only one program's way of doing something?
+**Purpose.** As in C0, Core defines the common semantic contracts that make arbitrary CEM executors interoperable and composable.
+- The CEM guarantees that executors can run and exchange messages. It does not guarantee that they understand each other.
+- Core programs are the CEM programs that satisfy its contracts, $\mathcal P_{\mathrm{Core}}=\{\mathcal B\in\mathcal P_{\mathrm{CEM}}\mid\operatorname{CoreConforms}(\mathcal B)\}$. Core adds no state or transition.
+
+**Minimality.** A concept that can be expressed as a composition of existing semantics is derived, not defined.
+- The test for a new definition: is it a common contract needed for interoperability or composition, or only one system's feature?
+- Examples of features that stay out: administration, administrability, a superuser, relaying.
 
 **Two kinds of condition.**
-- *Program contracts* are local, on one $\mathcal B_	au$.
-- *Composition conditions* are on a run and the programs in it: which executors conform, policies, H1–H3, retention of ends, initial and creating-commit conditions.
-- Theorems have the form: CEM run ∧ conformance of a set $A$ ∧ composition conditions ⟹ system property. No liveness is claimed: no request is guaranteed to succeed, and no executor is guaranteed to end.
+- *Program contracts* are local, on one program relation $\mathcal B_\tau$ (SEM S2): a condition on every commit, on its view $\Lambda$ and local execution $\hat w$, or, where stated, on the realized commit.
+- *Composition conditions* are on a run and the programs in it: which executors conform, policies, H1–H3, retention of ends, and initial and creating-commit conditions.
 
-**Core is a semantic model, not an implementation.** It defines what a conforming executor, registry, provider and environment are, as **local contracts** on SEM program relations $\mathcal B_\tau$ (SEM S2). It then proves **system properties for every program satisfying them**, in every CEM run, restores included.
-- A contract reads program data only through **decoders**, which are its parameters. Examples: the entries $\operatorname{ent}(d)$, the environment reference $\operatorname{env}(d)$, "has accepted a stop" $\operatorname{ending}(d)$, the accepted work $\operatorname{acc}(d)$, and the answer relation on messages. Any representation that supplies them qualifies: a list or a map, a request identifier or a dedicated channel, any state-machine layout.
-- A contract is local: one condition per commit, on its view $\Lambda$ and local execution $\hat w$. Global statements are theorems. They are derived from the local contracts, the initial conditions and the CEM: Theorem 5.10, G3–G5, D-I, S-1 and restore over journal prefixes. No contract contains the theorem it is meant to give.
-- **Witnesses.** The Standard Programs of C5, C6 and C10, and the concrete runs, show that the contracts can be satisfied together. They are one implementation each, never the only permitted one. The Standard Program Model is an independent, optional programming and verification model (C2).
-- **Restrictions.** A contract restricts an implementation only where the restriction is mathematically necessary for an established requirement. C11.3 says so where it happens.
-- **Review order for every item:** requirement, definition, assumption, theorem, witness.
+**Theorems** have the form
+$$\operatorname{CEMRun}(\rho)\wedge\operatorname{ProgramConformance}_A(\rho)\wedge\operatorname{CompositionConditions}(\rho)\Longrightarrow\operatorname{SystemProperties}_A(\rho).$$
+- No liveness is claimed: no request is guaranteed to succeed, and no executor is guaranteed to end.
+- No contract contains the theorem it is meant to give. Global statements are derived from local contracts, initial conditions and the CEM: Theorem 5.10, G3–G5, D-I, S-1, and restore over journal prefixes.
 
-**Structure.**
+**Decoders.** A contract reads program data only through decoders, which are its parameters:
+- the active designations $\operatorname{des}(d)$, entries $\operatorname{ent}(d)$, environment reference $\operatorname{env}(d)$, ending flag $\operatorname{ending}(d)$, accepted requests $\operatorname{acc}(d)$, and recorded results $\operatorname{res}(d)$;
+- the answer and stop relations on messages.
 
-| Part | Contents |
-|---|---|
-| System Model | the common executor contracts (answers, stop, data consistency, environment use); Provider; Registry; composition and decomposition; bootstrap and administration; guarantees |
-| Programming Model | the Standard Program Model (C2), its translation and P-1–P-7: an optional way to build witnesses |
-| Interfaces | the CEM Engine API and SDK (`cem.md` K4); the Core protocols as message relations; a programming SDK based on C2. An SDK call such as `provision()` is a composition of existing steps, and the software architecture is decided at implementation |
+Any representation that supplies them qualifies.
 
-After approval, `core.md` is reordered in this structure, with a renumbering map and no change to any definition.
+**Witnesses.** The Standard Programs (C5, C6, C10) and the concrete runs show that the contracts can be satisfied together. They are one implementation each, never the only permitted one. The Standard Program Model is an independent, optional programming and verification model (C2).
+
+**Restrictions.** A contract restricts an implementation only where the restriction is mathematically necessary for an established requirement.
+
+**Review order** for every item: requirement, definition, assumption, theorem, witness.
 
 ### C11.2 Findings of the whole-system review
 
 | # | Finding | Established deficiency | Resolution |
 |---|---|---|---|
-| 1 | Common executor contracts | Yes. Asking an executor to stop has no common meaning (K7: "a request to stop is a message"), so a composer cannot stop the parts it built without knowing each part's protocol | X2 |
-| 2 | Request/answer association | Yes. Counterexample: $A$ sends $\mathsf{lookup}(n_1)$ and $\mathsf{lookup}(n_2)$ through one $p$. Two endpoints arrive, payloads are unordered (C3.2), and nothing says which is which. $A$ may send work for $n_1$'s service to $n_2$'s | X1 |
-| 3 | Channel cleanup during service | Yes. C10's R-2 and V-0 forbid every close, so channels returned to a running registry or provider accumulate | X3 |
-| 4 | Returned registrations | Yes. When the service returns $\bar q$, the entry leads to the registry itself, and C10 still allows lookups through it | R-contract (2) |
-| 5 | Environment dissolution | Yes. After $\bar d$ is returned to $B$, nothing stops $B$ from using $d$: lookups would arrive at $B$ itself. Also a race: if $A$'s environment is returned during $A$'s delivery commit, $B$'s environment leads to $A$, and $B$ cannot see this | X4 |
-| 6 | Administration | Yes. C5's User writes only on $e_0^+$. It can obtain a channel to a created executor (lookup through $e_0^-$) but cannot write on it, so dynamically created executors cannot be administered | U |
-| 7 | Authorization scope | Partly. C10.1 already fixes intake against execution. Missing: $\operatorname{AllowStop}$, and the fact that authority is the holding of a channel and moves with it | X2, U |
-| 8 | Reconfiguration | No deficiency. It is derived from unregister, register and K7, and the theorems are to be stated | C11.4 |
-| 9 | Corrections to the draft | R-4 must allow cleanup removals. The old L-5 is false when the provider is also the child's registry (counterexample: $P$ creates $B$ by Create with E1, then ends). Creation independence and environment retention are separate statements | R-contract (4), C11.4 |
+| 1 | Common stop | Yes. A stop request has no common meaning (K7), so a composer cannot stop the parts it built without knowing each part's protocol | X2 |
+| 2 | Request–result association | Yes. Counterexamples: (a) $A$ sends $\mathsf{lookup}(n_1)$ and $\mathsf{lookup}(n_2)$ through one channel, and two endpoints arrive unordered (C3.2); (b) an answer that names an endpoint transferred for another request | X1 |
+| 3 | Cleanup in service | Yes. C10's R-2 and V-0 forbid every close | X3 |
+| 4 | Returned registrations | Yes. After the service returns $\bar q$, C10 still allows lookups through $q$ | R |
+| 5 | Environment dissolution | Yes. Nothing stops $B$ from using $d$ after $\bar d$ came back to it | X4 |
+| 6 | Administration | Not a Core requirement. It is channel holding, messages and receiver policies; the User–Root configuration remains a witness | removed |
+| 7 | Authorization scope | Partly. C10.1 fixes intake against execution. Missing: $\operatorname{AllowStop}$, and the distinction between being able to send and being allowed | X2 |
+| 8 | Reconfiguration | No deficiency; derived | C11.4 |
+| 9 | Draft errors | R-4 must allow cleanup. The old L-5 is false when the provider is also the child's registry. Creation independence and environment retention are separate | R, C11.4 |
 
 ### C11.3 Contracts
 
-#### X1 Answers
+**Provenance (G5), used throughout.** An occurrence read through an endpoint $c$ was written through $\bar c$, by the owner of $\bar c$ at the time of writing.
 
-- **Requirement.** A requester can tell, from what it observes, which delivered endpoint answers which of its requests, and a refusal from no answer yet. No order, no global identifier and no eventual answer are required.
+#### X1 Requests and results
+
+- **Requirement.** From what it observes, a requester can tell which delivered endpoints are the result of which of its requests, and a refusal from no answer yet. No order, no global identifier and no eventual answer are required.
 - **Definition.**
-  - The protocol fixes an answer relation $\operatorname{Ans}(v,m,\mathit{out})$ on messages, where $\mathit{out}$ is $\mathsf{ok}(N)$ for a finite set $N$ of endpoint names, or $\mathsf{refused}$.
-  - **Contract:** a commit that writes $v$ on $p$ with $\operatorname{Ans}(v,m,\mathsf{ok}(N))$ has read $m$ through $p$, in this or an earlier commit, and has transferred, in this or an earlier commit, every endpoint named in $N$ over $p$.
-  - How $m$ is identified is free: an echo of the request, a requester-chosen tag, or one channel per request.
-- **Assumption.** The responder conforms. The names in $N$ are actual under CanonicalNames (G4).
-- **Theorem X-1.** If an executor reads an occurrence $v$ with $\operatorname{Ans}(v,m,\mathsf{ok}(N))$ through $\bar p$, then by G5 it was written at $p$ by $p$'s owner at that time. If that writer conforms, every endpoint in $N$ was transferred over $p$, to the owner of $\bar p$ at that commit. With H1 (the requester held $\bar p$ throughout), that owner is the requester.
-- **Restriction, and why it is necessary.** The answer must name endpoints already transferred. Otherwise the requester could act on an endpoint not yet its own.
-- **Witness.** The standard implementation writes $\mathsf{ok}$ in the commit of the transfer and echoes the request. It applies to lookup, provisioning handover, Create and Register (empty $N$), and refusals.
+  - The protocol fixes an answer relation $\operatorname{Ans}(v,m,\mathit{out})$, with $\mathit{out}=\mathsf{ok}(N)$ for a finite set of endpoint names, or $\mathsf{refused}$. The role fixes a result relation $\operatorname{ResultOf}$: what an execution of request $m$ received through $c$ produces (R and P below).
+  - Decoders, multisets over the responder's data:
+    - $\operatorname{acc}(d)$, the accepted requests $(m,c)$;
+    - $\operatorname{res}(d)$, executed requests with their outcome, $(m,c,\mathit{out})$.
+  - **Contract**, per commit:
+    1. $\operatorname{acc}$ grows only by reading $m$ through $c$ and accepting it by the role's policy on the view at that read.
+    2. An *execution* removes one $(m,c)$ from $\operatorname{acc}$. Its outcome is $\mathsf{ok}(N)$ only if $\operatorname{ResultOf}(m,c,N)$ holds of the steps of this commit, and $\mathsf{refused}$ otherwise. The outcome is either recorded, adding $(m,c,\mathit{out})$ to $\operatorname{res}$, or answered in the same commit.
+    3. Writing $v$ with $\operatorname{Ans}(v,m,\mathit{out})$ through $\bar c$ consumes one $(m,c,\mathit{out})$: from this commit's execution, or from $\operatorname{res}$.
+  - How $m$ is made recognizable (an echo, a tag inside $m$, one channel per request) is the protocol's choice. Requests equal as messages are interchangeable.
+- **Assumption.**
+  - The responder conforms.
+  - It holds $\bar c$ from the read of $m$ to the answer (H-resp).
+  - CanonicalNames, so that the names in $N$ are actual (G4).
+- **Theorem X-1.** Suppose the requester holds $c$ from writing $m$ to reading $v$ (H1), and reads $v$ through $c$ with $\operatorname{Ans}(v,m,\mathsf{ok}(N))$. Then:
+  - $v$ was written by the responder (G5, H-resp);
+  - an occurrence of $m$ written by the requester was accepted;
+  - its execution produced $N$, transferred over $\bar c$ to the requester.
+
+  Uniqueness: each accepted occurrence is answered at most once.
 
 #### X2 Stop
 
-- **Requirement.** Any executor can ask a part of a composition to begin ending. The receiver decides by its own policy, and acceptance never ends it by force.
+- **Requirement.** Any executor can ask a part of a composition to begin ending, with one meaning shared by every type that claims it. The receiver decides by its policy; acceptance never ends it by force; it may also end on its own decision.
 - **Definition.**
-  - A message class $\mathsf{Stop}(v)$, the same for every type that claims X2; its encoding is free.
-  - A decoder $\operatorname{ending}(d)$, and the receiver's policy $\operatorname{AllowStop}(\Lambda,p)$.
-  - **Contract:** if $\neg\operatorname{ending}(\Lambda.\mathrm{priv})$ and $\operatorname{ending}(\Lambda'.\mathrm{priv})$, the commit read a $\mathsf{Stop}$ occurrence through some $p$ with $\operatorname{AllowStop}$ true on the view at that read.
-  - Nothing else is common. A program's states, its ordering of cleanup, and whether ending can be cancelled are its own. Role contracts add what ending means for their role.
-  - A type may claim X2 or not. It is not an every-executor obligation.
-- **Assumption.** The receiver conforms.
+  - A message class $\mathsf{Stop}(v)$, with a free encoding.
+  - A decoder $\operatorname{ending}(d)$.
+  - A policy $\operatorname{AllowStop}(\Lambda,c)$ on the view at the read and the endpoint read through.
+  - **Contract (obligation of acceptance):** if a commit reads a $\mathsf{Stop}$ occurrence through $c$ with $\operatorname{AllowStop}$ true at that read, then $\operatorname{ending}$ holds after the commit, unless the commit ends the executor.
+  - **Voluntary ending** is allowed: $\operatorname{ending}$ may also become true in commits that read no allowed $\mathsf{Stop}$.
+  - **Cancellation** is allowed: $\operatorname{ending}$ may become false again. What the roles forbid while ending (P, R) applies exactly to commits that start with $\operatorname{ending}$.
+  - $\operatorname{AllowStop}\equiv\mathsf{false}$ is a valid policy.
+  - X2 is a contract of the types that claim it, not of every CEM program.
+- **Sending against accepting.**
+  - Holding a channel to $X$ is the capability to *send* $X$ a $\mathsf{Stop}$.
+  - Whether it is *accepted* is $\operatorname{AllowStop}$.
+  - If the policy depends on the endpoint $c$, then getting a $\mathsf{Stop}$ accepted depends on holding $\bar c$, and that moves with transfers (Rule 5.6). It is never an identity.
 - **Theorems.**
-  - X-2: an executor enters ending only by an allowed $\mathsf{Stop}$ read through some $p$. By G5 that message was written by $p$'s owner at the time. So the authority to stop is the holding of a channel, and it moves with that channel (Rule 5.6). It is not an identity.
-  - Termination safety: the executor ends only by itself, owning nothing (K7, `term_refused`, `D_I`).
+  - **X-2:** if $X$ conforms and reads an allowed $\mathsf{Stop}$ through $c$, the message was written by the owner of $\bar c$ at the time (G5), and $X$ is ending after that commit.
+  - **Termination safety:** an executor ends only by itself, owning nothing (K7, `term_refused`, `D_I`).
 
-#### X3 Data consistency and channel cleanup
+#### X3 Designations, capability preservation, cleanup and release
 
 - **Requirement.**
-  - Program data never designates an endpoint the program has given away or closed.
-  - A registry or provider in service keeps the endpoints it shares with others.
-  - Channels returned to it can be cleaned up without ending it.
+  - Active resource designations name endpoints the program owns.
+  - A registry or provider in service does not give away the capabilities it shares with others.
+  - Finished channels can be cleaned up.
+  - Ending never hands a third party a capability it did not have.
 - **Definition.**
-  - A decoder $\operatorname{des}(d)$ of designated endpoints. **Contract (consistency):** if $\operatorname{des}(\Lambda.\mathrm{priv})\subseteq O^\Lambda$, then $\operatorname{des}(\Lambda'.\mathrm{priv})\subseteq O^{\Lambda'}$. `RegKeep` has this form.
-  - **Contract (shared retention)**, for the provider and registry roles in commits with $\neg\operatorname{ending}$: if $r\in O^\Lambda$ and $\bar r\notin O^\Lambda$, then $r\in O^{\Lambda'}$.
-  - Losing endpoints whose channel the view holds at both ends (returning or closing them) is allowed in any phase. Rule 4.14 applies.
+  1. **Data consistency.** The decoder $\operatorname{des}(d)$ gives the *active* designations: the endpoints the program treats as usable resources (entries, environment endpoint, configuration endpoints). Records of past requests or returned channels are not designations.
+     - **Contract:** if $\operatorname{des}(\Lambda.\mathrm{priv})\subseteq O^\Lambda$, then $\operatorname{des}(\Lambda'.\mathrm{priv})\subseteq O^{\Lambda'}$.
+  2. **Capability preservation**, for the registry and provider roles, in commits that start with $\neg\operatorname{ending}$: if $r\in O^\Lambda$ and $\bar r\notin O^\Lambda$, then $r\in O^{\Lambda'}$.
+  3. **Cleanup safety.** Losing an endpoint whose channel the view holds at both ends is allowed in any commit, under data consistency. The machine requires empty payloads for a close (Rule 4.14).
+  4. **Release safety** is a condition on the *realized* commit: every endpoint owned at the start that another executor owns at the end was owned, at the end, by an executor that owned its dual at the start.
+     - It is required of the roles in commits that start with $\operatorname{ending}$.
+     - **Sufficient strategy (witness):** $\mathsf{xfer}\ e\ e$ satisfies it from any view (Rule 5.6). Other strategies qualify if they ensure the condition.
 - **Assumption.** Conformance, and the initial or creating-commit condition for $\operatorname{des}$.
 - **Theorems.**
-  - Consistency in every state, restores included: the `c_registration` argument, extended to executors created at run time.
-  - **R-2/V-0, revised:** in service, the role keeps every endpoint whose dual another executor holds, from Theorem 5.10 and shared retention. In particular, persistent access (C10.3) is unaffected by cleanup.
-  - For Root, whose commits never close, this is the old statement.
-- **Restriction.** C10's transfer property (every xfer moves an endpoint allocated in the same commit) becomes a *sufficient* witness for shared retention, not the definition.
-- **Witness.** The standard implementations: cleanup removes the designation, drains, and closes once both payloads are empty.
+  - Consistency in every state, restores included (the `c_registration` argument, for executors created at run time).
+  - **R-2/V-0, revised:** in service, the role keeps every endpoint whose dual another executor holds (Theorem 5.10 and preservation). Persistent access (C10.3) is unaffected by cleanup.
+  - **L-1:** while ending, no executor gains a channel to an executor it was not already connected to.
+  - For Root, whose commits never close, the old statement holds.
+
+#### X4 Environment
+
+Four statements, kept apart.
+1. **Historical delivery correctness** (C10.3 EnvironmentAccess 3). Under H1–H3, and if at $A$'s delivery commit $o(\bar r_A)=R$ (or $o(\bar r')=R'$; $A$ itself for framing), then right after that commit $o(\bar d)$ is that registry. The hypothesis is on the actual state at the delivery commit; $A$'s view does not establish it.
+2. **Persistent access** (C10.3): $B$'s reference is $\mathsf{Endpoint}(d)$, $d\in O_B$ and $o(\bar d)=R$. It holds while $B$ keeps $d$ and its reference and $R$ keeps $\bar d$.
+3. **Local usability.** $\operatorname{Usable}(\Lambda)$ holds when $\operatorname{env}=\mathsf{Endpoint}(d)$, $d\in O^\Lambda$ and $\bar d\notin O^\Lambda$.
+   - **Contract:** a commit writes lookups on $d$, or delivers by inheritance across $d$, only if $\operatorname{Usable}(\Lambda)$.
+   - Usability is an observation. It does not establish correctness: if hypothesis 1 failed (for example $R$ returned $\bar r_A$ to $A$ concurrently with the delivery, so that $\bar d$ is $A$'s), $B$'s environment is incorrect while it looks usable to $B$.
+4. **Dissolution observation.** If $\bar d$ comes to $B$ (for example $R$ ends and returns it), $B$'s views from then on contain $\bar d$. By the contract, $B$ then makes no lookup and no inheritance through $d$, and it is not ended. Whether it continues, waits, closes the channel or stops is its own policy.
+
+- No immediate detection and no eventual cleanup are claimed.
+- The race in 3 has no Core repair. A requester that observes $\bar d$ may return it, which makes the dissolution observable to $B$. That is a program's option, and it may be impossible for a role under capability preservation.
+- **Inheritance theorem:** its hypotheses are statement 1's at every delivery in the chain, plus retention of every link: each child keeps its end and reference, and each registry keeps the far ends.
 
 #### P Provider
 
-- **Requirement.** Typed provisioning, exact initial capabilities, handover, safe refusal, no new provisioning once ending, and independence from the provider's own environment for E3.
+- **Requirement.** Typed provisioning, exact initial capabilities, handover, safe refusal, no provisioning while ending, and independence from the provider's own environment for E3.
 - **Definition.**
-  - C10.2 and C10.3, read as conditions on $\mathcal B_\tau$: each spawn has an initial state allowed by $\operatorname{Prov}$, with the environment clause.
-  - X1 for answers, X3.
-  - In commits with $\operatorname{ending}$: no spawn.
-  - **While ending, no third party:** every endpoint given away while ending that was owned at the start of the commit is given by $\mathsf{xfer}\ e\ e$.
-    - Why necessary: the target of $\mathsf{xfer}\ e\ q$ is $o(\bar q)$, which a view cannot know. $\mathsf{xfer}\ e\ e$ is the only local step whose target is guaranteed to already hold the dual of what it receives.
-    - This is needed for release safety, L-1.
-- **Theorems.** V-1 and V-2 (exact equality), refusal safety (no transfer), L-1 release safety, and no provisioning in ending.
-- **Witness.** The C10.2 Standard Program with a $\mathsf{Stop}$ handler.
+  - X1, with $\operatorname{acc}$ accepted by $\operatorname{Prov}$'s acceptance part.
+  - $\operatorname{ResultOf}(\mathit{req},\rho,\{g\})$ holds of a commit when:
+    - the commit spawns exactly one child, with $\langle\tau,s_0\rangle$ allowed by $\operatorname{Prov}$ for $(\mathit{req},\rho)$ and with the environment clause (C10.3), keeping the spawn end $q$;
+    - for each $k\in G$ chosen by $\operatorname{Prov}$, the commit dups across $k$ and transfers the new end over $q$;
+    - if $\rho\neq\mathsf{ext}$, it makes one dup across $q$ and transfers that new end, $g$, over $\rho$;
+    - **in this commit, no other step transfers over $q$ or dups across $q$, and no other spawn is attributed to this request.**
+  - Every spawn of a commit belongs to the execution of exactly one accepted request.
+  - A refusal or failed condition transfers nothing.
+  - X3: preservation in service; release safety while ending.
+  - In commits that start with $\operatorname{ending}$: no spawn.
+- **Theorems.**
+  - V-1: the child is new, $\Gamma'(b)=\{\langle\tau,s_0\rangle\}$, and $s_0\in\operatorname{Init}_\tau$ (`c_provision`, S-2).
+  - V-2, as an exact equality: $O'_b=\{\bar e\}\cup\{h:\rho\neq\mathsf{ext}\}\cup\{f_k:k\in G\}$. It is derived from the contract's "no other step" and Rules 5.5 and 5.6: a new executor receives endpoints only over or across its spawn channel, in its creating commit.
+  - Handover by X-1. Refusal safety. L-1. No provisioning while ending.
 
 #### R Registry
 
@@ -868,51 +926,31 @@ After approval, `core.md` is reordered in this structure, with a renumbering map
   - Entries are the registry's endpoints.
   - Names are local and unique.
   - Changes come from accepted requests or cleanup.
-  - Lookups connect correctly, and never through a registration known to be returned.
+  - Lookups connect correctly, and never through a registration observed as returned.
   - The registry can be cleaned up and dismantled.
-- **Definition** (decoders $\operatorname{ent}$, $\mathrm{Res}$, $\operatorname{acc}$; the representation is free):
-  1. X3 consistency with $\operatorname{des}\supseteq\operatorname{ran}(\operatorname{ent})$, in every commit, ending included. Distinct names, and $\operatorname{ran}(\operatorname{ent})\cap\mathrm{Res}=\varnothing$, kept per commit. $\operatorname{RInit}$ on the initial state.
-  2. **Returned registrations:** a commit connects through entry $q$ (dup across $q$) only if $q\in O^\Lambda$ and $\bar q\notin O^\Lambda$.
-     - Register need not be restricted: an entry whose dual the registry owns is just never looked up.
-     - A registry's own functions are reached through $\mathsf{Self}$, not through a self-channel entry.
-  3. Lookup answer: X1, delivering the end of a dup across $D(n)$. This is the only CEM way to give someone a channel to $o(\bar q)$ (Rule 5.5).
-  4. **Accepted only:** $\operatorname{acc}$ grows only by reading a request through some $p$ with $\operatorname{Allow}$ true at that read. $\operatorname{ent}$ changes only by executing an element of $\operatorname{acc}$, or by removing an entry $q$ with $\bar q\in O^\Lambda$ (cleanup). An accepted $\mathsf{Stop}$ counts as accepted work that removes entries.
-  5. X3 shared retention in service; in ending, no third party, as for P.
+- **Definition** (decoders $\operatorname{ent}$, $\mathrm{Res}$, $\operatorname{acc}$, $\operatorname{res}$):
+  1. X3 consistency with $\operatorname{des}\supseteq\operatorname{ran}(\operatorname{ent})\cup\mathrm{Res}$, in every commit. Distinct names, and $\operatorname{ran}(\operatorname{ent})\cap\mathrm{Res}=\varnothing$, kept per commit. $\operatorname{RInit}$ on the initial state.
+  2. **Table changes are executions.** Each change of $\operatorname{ent}$ in a commit is one of the following:
+     - (a) the execution of an accepted $(\mathsf{create}(n,k),c)$: the commit spawns one child allowed by $\operatorname{Prov}$, with E0 or E1, and adds $(n,q)$ for its spawn end $q$, if $n\notin\operatorname{dom}$;
+     - (b) the execution of an accepted $(\mathsf{register}(n,f),c)$: adds $(n,f)$, if $f\in O^\Lambda$, $f\notin\mathrm{Res}$ and $n\notin\operatorname{dom}$;
+     - (c) the execution of an accepted $(\mathsf{unregister}(n),c)$: removes $n$;
+     - (d) **cleanup:** removes an entry $q$ with $\bar q\in O^\Lambda$;
+     - (e) in a commit that starts with $\operatorname{ending}$: removes entries.
+
+     Acceptance is by $\operatorname{Allow}$ on the view at the read (X1.1).
+  3. **Lookup.** The execution of an accepted $(\mathsf{lookup}(n),c)$ either:
+     - transfers over $\bar c$ the new end of a dup across $q=\operatorname{ent}(n)$, if $q\in O^\Lambda$, $\bar q\notin O^\Lambda$ and $\bar c\in O^\Lambda$. Then $\operatorname{ResultOf}(\mathsf{lookup}(n),c,\{\text{that end}\})$. This is the only CEM way to give someone a channel to $o(\bar q)$ (Rule 5.5);
+     - or transfers nothing, with outcome $\mathsf{refused}$.
+
+     No other step dups across an entry.
+  4. X3: preservation in service; release safety while ending. In commits that start with $\operatorname{ending}$: no create and no lookup.
 - **Theorems.**
-  - R-1 over the whole lifecycle, for registries created at run time.
-  - R-2 (revised), R-3, R-4, R-6 (unchanged).
-  - R-5: a lookup connects to the owner of $\bar q$ at the commit.
-  - **R-7, returned registrations:** after a commit whose view contains $\bar q$, no lookup by the registry connects through $q$.
-    - Before such a view, a lookup from a stale view may connect the requester to the registry itself. R-5 still describes it exactly: structural correctness, not binding to the intended provider.
-    - Excluding even that requires the service and registry to agree on unregistering before the return. That is a stronger protocol, expressible but not required.
-- **Witness.** The C10.1 Standard Program with these effect conditions, cleanup, $\mathsf{Stop}$, and the relay of U. Root is an instance.
-
-#### X4 Environment use
-
-- **Requirement.** An executor does not treat an environment endpoint known to be returned as a registry connection, and it can observe that its environment is gone, including when this happens before acceptance or races with delivery.
-- **Definition.**
-  - Usability is a condition on data and view, not new state: $\operatorname{Usable}(\Lambda)$ holds when $\operatorname{env}=\mathsf{Endpoint}(d)$, $d\in O^\Lambda$ and $\bar d\notin O^\Lambda$.
-  - **Contract:** a commit writes lookups on $d$, or delivers by inheritance across $d$, only if $\operatorname{Usable}(\Lambda)$.
-  - After a view with $\bar d\in O^\Lambda$, the program's policy decides whether to continue without an environment, wait, or stop, and it may close the channel.
-  - Acceptance of $\mathsf{env}(d)$ is unchanged (C10.3). Usability decides afterwards.
-  - **Requester's delivery race:** a requester that observes the dual $\bar d$ of an environment endpoint $d$ it delivered returns it ($\mathsf{xfer}\ \bar d\ \bar d$, the only local step that sends it to $o(d)$). $B$ then observes its environment as returned.
-- **Theorems.**
-  - EnvironmentAccess 1–3 unchanged.
-  - **Dissolution:** if $R$ returns $\bar d$, $B$ is not ended, and from its next view $B$ makes no lookup and no inheritance through $d$.
-  - The race is made observable to $B$.
-- **Witness.** The C10.3 child clause and requester protocol, with these conditions.
-
-#### U Administration
-
-- **Requirement.** An authorized administrator can interact with dynamically created executors and ask them to stop, through channels, with no privileged operation and no forced termination.
-- **Definition.**
-  - **User, revised** (the legacy C5 `userP` and its theorems are kept). A new item, $\mathsf{sendVia}(e,v)$, writes $v$ on an endpoint $e\in O^\Lambda$, $e\neq e_0^+$; answers $u$ reads are reported externally (K4 egress). Retention of $e_0^+$ and both parts of request provenance on $e_0^+$ are unchanged.
-  - The system property **Administrability** of a composition: for each executor $X$ it created, some chain of channels from $u$ lets a $\mathsf{Stop}$ reach $X$ through an endpoint on which $X$'s $\operatorname{AllowStop}$ accepts it.
-- **Witness.** Either suffices, and Core does not choose:
-  - the creating registry *relays*: a request $\mathsf{relay}(n,v)$, accepted by $\operatorname{Allow}$, writes $v$ on $D(n)$;
-  - Create hands the requester a channel.
-  - The standard Root (revised instance) relays on administrative requests through $e_0^-$. A child created by a registry accepts $\mathsf{Stop}$ through its spawn end, so the authority is the holder of the creator's end. Nested registries relay in turn.
-- **Theorem U-1.** In the concrete system, under $H_{\mathrm{admin}}$ and conformance, the administrator's $\mathsf{Stop}$ reaches every created executor, and is accepted or refused only by that executor's policy.
+  - R-1 over the whole lifecycle, for registries created at run time: from RInit established by the creating commit, the contract, and others' inability to take its endpoints (Theorem 5.10).
+  - R-2 (revised); R-3.
+  - R-4: every change of $\operatorname{ent}$ is the execution of an accepted request, or cleanup, or a removal while ending.
+  - R-5: a lookup connects the requester to the owner of $\bar q$ at the commit (`c_discovery`, X-1).
+  - R-6 (unchanged).
+  - **R-7:** after a commit whose view contains $\bar q$, no lookup by the registry connects through $q$ while that holds. Before such a view, a lookup from a stale view may connect the requester to the registry itself. R-5 still describes this exactly (structural correctness, not binding to the intended provider). Excluding it needs the service and the registry to agree on unregistering before the return: expressible, not required.
 
 ### C11.4 Derived system properties
 
@@ -920,67 +958,71 @@ After approval, `core.md` is reordered in this structure, with a renumbering map
   - changes no existing connection (K7);
   - later lookups of $n$ connect to $o(\bar q_2)$ (R-5);
   - the old service runs or ends independently;
-  - executor names are never reused (G3), so old and new executors stay distinct.
+  - executor names are never reused (G3).
   - No atomic replacement is claimed.
-- **Creation independence** (unconditional, K7): an executor's ending ends none of the executors it created.
-- **Environment retention** (conditional, separate): $B$ keeps persistent access while $B$ keeps $d$ and its reference, and $\operatorname{reg}(B)$ keeps $\bar d$.
-  - If the ending executor is $\operatorname{reg}(B)$, for example $P$ is also $B$'s registry (E1 from $P$'s Create, or framing by $P$), $B$'s access ends: dissolution, X4.
-- **Graceful dismantling.** If every counterpart returns its end, the registry holds every channel at both ends. It closes them (X3) and can end without returning anything. This is safety only, with no liveness.
+- **Creation independence** (unconditional, K7): ending ends none of the executors one created.
+- **Environment retention** (conditional): as X4.2.
+  - If the ending executor is $\operatorname{reg}(B)$, for example $P$ is also $B$'s registry (E1 from $P$'s Create, or framing by $P$), then $B$'s access ends and X4.4 applies.
+- **Graceful dismantling.** If every counterpart returns its end, the registry holds every channel at both ends; it closes them (X3.3) and can end without giving anything away.
+- **Administration** (not a contract). An executor holding a channel to $X$ can send it requests and $\mathsf{Stop}$, and $X$'s policies decide.
+  - Whether a particular system is administrable is a property of that composition, provable for it under its channel paths, relay policies and executions.
+  - The User–Root configuration (C5, C6) is one such composition, kept as a witness with its proofs.
+  - A Root relay would be one witness for nested systems. It is not required.
 
 ### C11.5 Guarantee map
 
 | Guarantee | From | Hypotheses | Lower results used |
 |---|---|---|---|
 | Core runs on CEM; open extensibility | definitions | — | CEM, `programs_of` |
-| X-1 answers | X1 | responder conforms; H1; CanonicalNames | G4, G5 |
-| X-2 stop by policy, channel authority | X2 | receiver conforms | G5, Rule 5.6 |
+| X-1 request–result | X1 | responder conforms; H-resp; H1; CanonicalNames | G4, G5 |
+| X-2 acceptance obligation; send versus accept | X2 | receiver conforms | G5, Rule 5.6 |
 | Termination safety | — | — | K7, D-I |
-| Consistency of designations | X3 | conformance; initial condition | Theorem 5.10, restore over prefixes |
-| R-2/V-0 revised; cleanup | X3 | conformance in service | Theorem 5.10 |
-| R-1 over the lifecycle, run-time registries | R(1) | RInit established by the creating commit | as consistency, with creation identities |
-| R-3, R-4 (with cleanup) | R(1), R(4) | conformance | P-6 for witnesses |
-| R-5, R-7 | R(2), R(3) | conformance; CanonicalNames | `c_discovery` |
+| Consistency of designations | X3.1 | conformance; initial condition | Theorem 5.10, restore over prefixes |
+| R-2/V-0 revised; cleanup | X3.2–3 | conformance in service | Theorem 5.10 |
+| L-1 release safety | X3.4 | conformance while ending | Rule 5.6 |
+| R-1 over the lifecycle; run-time registries | R1 | RInit established by the creating commit | as consistency, with creation identities |
+| R-3, R-4 | R1, R2 | conformance | — |
+| R-5, R-7 | R3 | conformance; CanonicalNames | `c_discovery` |
 | R-6 | — | the service keeps its end | `c_owner_kept` |
-| V-1, V-2, refusal, no provisioning in ending | P | provider conforms | `c_provision`, S-2 |
-| L-1 release safety | P, R(5) | conformance | Rule 5.6 |
-| EnvironmentAccess 1–3, inheritance, framing, provider independence (E3) | C10.3 | H1–H3; retention | G5, Rule 5.5 |
-| Dissolution, race observability | X4 | conformance of the client and requester | Rule 5.6 |
-| Administrability U-1 | U | $H_{\mathrm{admin}}$; conformance; policies | X-1, X-2 |
-| Reconfiguration, creation independence, environment retention | derived | as stated | K7, G3, R-5 |
+| V-1, V-2 (exact), handover, refusal, none while ending | P | provider conforms | `c_provision`, S-2, Rules 5.5, 5.6 |
+| EnvironmentAccess 1–3, inheritance, framing, provider independence (E3) | C10.3, X4 | H1–H3; delivery-state hypothesis; retention of every link | G5, Rule 5.5 |
+| Dissolution observation | X4.3–4 | client conforms | Rule 5.6 |
+| Reconfiguration; creation independence; environment retention | derived | as stated | K7, G3, R-5 |
 | Recovery | all | as above | restore over prefixes, S-1 |
 
 ### C11.6 Four answers
 
 | Item | Why necessary | Why Core | Why not derived | What it excludes |
 |---|---|---|---|---|
-| Contracts on $\mathcal B_\tau$, witnesses | C10 defines a registry as one Standard Program | system contracts | C10.1 states one program | a mandatory representation |
-| X1 | C11.2 #2 | interaction contract (C3) | C3.2 says only that order is absent | answers naming endpoints not transferred |
-| X2 | #1, #7 | common contract | K7 fixes no meaning | forced ending; global authorization; an every-executor obligation |
-| X3 | #3 | role contracts | C10's R-2 forbids closing | losing shared endpoints in service; stale designations |
-| R(2), R(4) | #4, #9 | registry contract | C10 allows lookups through returned entries | lookup through an entry known to be returned |
-| X4 | #5 | environment contract (C10.3) | C10.3 has no use condition | use of a known-returned environment; a silently mis-delivered environment |
-| U | #6 | bootstrap and administration | C5 writes only on $e_0^+$ | privileged operations; administration without channels |
-| Ending, no third party | L-1 | role contracts | — | handoff to a successor while ending |
+| Contracts on $\mathcal B_\tau$; witnesses | C10 defines a registry as one Standard Program | system contracts | C10.1 states one program | a mandatory representation |
+| X1 | #2 | common interaction meaning (C3) | C3.2 only says order is absent | answers not grounded in an accepted request and its execution |
+| X2 | #1, #7 | common signal meaning | K7 fixes no meaning | forced ending; global authorization; an obligation on every CEM program |
+| X3 | #3 and safe ending | role contracts | C10's R-2 forbids closing; nothing bounds release | losing shared capabilities in service; stale active designations; third-party capabilities from ending |
+| R2(d), R3 | #4, #9 | registry contract | C10 allows lookups through returned entries | lookup through an entry observed as returned |
+| X4.3 | #5 | environment contract (C10.3) | C10.3 has no use condition | use of an environment observed as returned |
+| P and R as executions | precision | role contracts | the abstract text did not tie changes to requests | spawns, table changes or answers not attributable to an accepted request |
 
 ### C11.7 Not included (design rule 0)
 
+- Administration, administrability, a superuser, relaying.
 - Forced termination; a global executor table; parent–child lifecycle coupling; garbage collection.
 - Changing program code at run time; environment migration or re-delivery; hierarchical lookup.
 - A global authorization model; FIFO; global exactly-once requests; re-execution after recovery (`cem.md` K4).
 - A common state machine for ending; signals other than $\mathsf{Stop}$; atomic replacement of a registration.
+- Immediate detection or eventual cleanup of dissolved or mis-delivered environments.
 
-### C11.8 Formalization plan (after approval)
+### C11.8 Formalization plan
 
 1. Core runs on CEM; open extensibility.
-2. The contracts as predicates on local executions: X1–X4, P, R, U. Each run theorem is stated for **every** executor whose commits satisfy them, generalizing `c_registration` to executors created at run time.
-3. The witnesses, standard implementations as Standard Programs (`sprog_step`, P-1–P-7), proved to satisfy the contracts. The legacy `rootP`, `userP` and `AdminRun` are unchanged.
+2. The contracts as predicates on local executions and realized commits: X1–X4, P, R. The run theorems are stated for **every** executor whose commits satisfy them, generalizing `c_registration` to executors created at run time.
+3. **Witnesses:** revised standard implementations as Standard Programs, with answers, $\mathsf{Stop}$ and cleanup, proved to satisfy the contracts by `sprog_step` and P-1–P-7. The legacy `rootP`, `userP` and `AdminRun` are unchanged.
 4. Environment and composition theorems, inheritance by induction; decomposition and reconfiguration.
 5. **Acceptance runs**, possibly several:
-   - bootstrap and construction (P, $R_1$, a non-empty initial table);
-   - composition: sharing, inheritance, framing, fixed point, the same name in two registries;
-   - operation with answers, including two concurrent requests and a refusal;
+   - construction: $P$, $R_1$, a non-empty initial table;
+   - composition: sharing, inheritance, framing, the fixed point, the same name in two registries;
+   - operation with answers: two concurrent requests and a refusal;
    - release and cleanup by a running registry and provider;
-   - reconfiguration (replacing a provider under a name);
+   - reconfiguration;
    - an allowed and a refused $\mathsf{Stop}$;
    - decomposition: a provider ends while its child continues; a registry stops; dissolution is observed;
    - Worker replacement and restores around each phase.
