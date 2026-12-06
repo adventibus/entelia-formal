@@ -1,7 +1,11 @@
 /-
   Entelia-Core — The registry and provider programs (`spec/core.md` C9)
 
-  Ordinary programs, given by the commits they allow; nothing in Core depends on them. A
+  Ordinary programs, given by the commits they allow; nothing in Core depends on them.
+  Registry and provider are roles of programs, not types Core or the Engine recognizes: the
+  registry spawns whatever initial data its parameter `child` allows, and a provider
+  whatever typed initial state its policy `Prov` allows, of any type. The composition
+  theorems (`Compose.lean`) mention no type at all. A
   program reads its state from its data through a decoding of its own, and every non-empty
   commit ends with its new state as its data. A policy is part of the program: here a
   predicate on request names, the minimal one C9 needs; no authorization framework.
