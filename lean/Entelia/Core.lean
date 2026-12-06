@@ -14,3 +14,6 @@ import Entelia.Core.Proofs.Transport
 import Entelia.Core.Proofs.Preserve
 import Entelia.Core.Proofs.Stability
 import Entelia.Core.Proofs.Provenance
+import Entelia.Core.Proofs.Registry
+import Entelia.Core.Proofs.Compose
+import Entelia.Core.Programs
