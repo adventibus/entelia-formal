@@ -64,7 +64,7 @@ theorem closedInv_step (hv : Valid4 M0) {s s' : DState W X U E C} {l : Label W X
     (h : DStepL ℓ M0 s l s') (hI : SimInv ℓ M0 s) (hC : ClosedInv M0 s) : ClosedInv M0 s' := by
   obtain ⟨hV, hR⟩ := hI
   cases h with
-  | @acquire cre w x a hnone ha _ =>
+  | @acquire cre w x a hnone ha _ _ =>
     intro c w' x' Λ obs b hr hcl hb p hp
     by_cases hc : c = cre
     · subst hc; simp only [setAt_self, Option.some.injEq] at hr
@@ -107,6 +107,17 @@ theorem closedInv_step (hv : Valid4 M0) {s s' : DState W X U E C} {l : Label W X
         (hrel q.dual (hcl q (hC c w' x' Λc obsc b hr hcl ha1 q hq))).1
       rw [hM] at hp
       exact hC c w' x' Λc obsc b hr hcl ha1 p (path_owner_closed ha1a hw hdom hcl0 p hp)
+  | @commitEmpty cre w x n obs Λ a V k' hown ha hrep hce =>
+    intro c w' x' Λc obsc b hr hcl hb p hp
+    have hids := ids_empty hce
+    obtain ⟨_, _, _, hM, _, _⟩ := hce
+    by_cases hcc : c = cre
+    · subst hcc
+      simp only [setAt_self, Option.some.injEq] at hr
+      exact absurd (congrArg Right.count hr) (Nat.succ_ne_zero n)
+    · simp only [setAt_ne _ _ hcc] at hr
+      rw [hids] at hb; rw [hM] at hp
+      exact hC c w' x' Λc obsc b hr hcl hb p hp
   | @restore i k' hres =>
     intro c w' x' Λ obs b hr; simp at hr
 

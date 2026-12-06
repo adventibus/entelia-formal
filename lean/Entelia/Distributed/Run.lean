@@ -23,10 +23,12 @@
      ends the right.
   9. Right `0`, owning both ends of channel `2`, duplicates `2⁺` (the new peer end is its
      own) and transfers `0⁺` across `2⁺` to itself (`0⁺` stays): self-targets.
-  10. Worker `3` acquires; a restore ends both rights.
+  10. Worker `3` acquires `3` and commits `()` with its view: `3` is no longer executable,
+     and after the release no new execution of it is delegated.
+  11. Worker `1` acquires; a restore ends both rights.
 -/
 
-import Entelia.Distributed.Proofs.Transport
+import Entelia.Distributed.Proofs.Empty
 
 namespace Entelia.Distributed.Run
 
@@ -85,6 +87,12 @@ theorem updR_id (Λ : LView Nat MaxNat) : UpdR id Λ Λ :=
   ⟨rfl, fun r => ⟨fun h => ⟨r, h, rn_id r⟩, fun ⟨r0, h, e⟩ => by rw [← e, rn_id]; exact h⟩,
     fun r0 _ => by rw [rn_id]⟩
 
+/-- An executor with no empty record is executable. -/
+theorem exec_of {k : EState Nat Nat MaxNat} {a : Nat} {cre : Cre Nat} (hd : a ∈ k.M.2.dom)
+    (hi : (ids M0 k.J).exec a = some cre) (hl : lastDecl cre k.J = none) :
+    Executable M0 k a :=
+  ⟨cre, hd, hi, fun V h => by rw [hl] at h; cases h⟩
+
 /-! ### 1. Right `1` writes `5` on `0⁻` -/
 
 def Λ1 : LView Nat MaxNat := observe k0 1
@@ -93,7 +101,7 @@ def s1 : S :=
             issued := fun y => s0.issued y ∨ y = 1 }
 
 theorem step1 : DStepL ℓ M0 s0 (.acquire cre1 1 1) s1 :=
-  DStepL.acquire (a := 1) rfl rfl (fun h => h)
+  DStepL.acquire (a := 1) rfl rfl (exec_of (by decide) rfl rfl) (fun h => h)
 
 def lw1a : List (LStep Nat MaxNat) := [.write ⟨0, .neg⟩ 7 5]
 def Λ1a : LView Nat MaxNat :=
@@ -119,7 +127,8 @@ def s3 : S :=
             issued := fun y => s2.issued y ∨ y = 0 }
 
 theorem step3 : DStepL ℓ M0 s2 (.acquire cre0 0 0) s3 :=
-  DStepL.acquire (a := 0) rfl (by decide) (by rintro (h | h) <;> cases h)
+  DStepL.acquire (a := 0) rfl (by decide) (exec_of (cre := cre0) (by decide) (by decide) rfl)
+    (by rintro (h | h) <;> cases h)
 
 /-- Both rights are held at once; right `0` sees `5` on `0⁺`. -/
 theorem both_held :
@@ -193,6 +202,9 @@ theorem stale_rejected (lw : List (LStep Nat MaxNat)) (s' : S) :
     ¬ DStepL ℓ M0 s6 (.commit cre1 1 1 2 lw) s' := by
   intro h; cases h with
   | commit hR =>
+    have : s6.right cre1 = none := rfl
+    rw [this] at hR; cases hR
+  | commitEmpty hR =>
     have : s6.right cre1 = none := rfl
     rw [this] at hR; cases hR
 
@@ -284,7 +296,8 @@ def s9 : S :=
             issued := fun y => s8.issued y ∨ y = 2 }
 
 theorem step9 : DStepL ℓ M0 s8 (.acquire cre2 2 2) s9 :=
-  DStepL.acquire (a := 2) rfl (by decide) (by rintro ((h | h) | h) <;> cases h)
+  DStepL.acquire (a := 2) rfl (by decide) (exec_of (cre := cre2) (by decide) (by decide) rfl)
+    (by rintro ((h | h) | h) <;> cases h)
 
 /-- The channels after the spawn are `0`, `1` and `2`. -/
 theorem chan_k4 {c : Nat} (h : c ∈ k4.M.1.L) : c = 0 ∨ c = 1 ∨ c = 2 := by
@@ -372,7 +385,8 @@ def s12 : S :=
              issued := fun y => s11.issued y ∨ y = 5 }
 
 theorem step12 : DStepL ℓ M0 s11 (.acquire cre2 2 5) s12 :=
-  DStepL.acquire (a := 2) rfl (by decide) (by rintro (((h | h) | h) | h) <;> cases h)
+  DStepL.acquire (a := 2) rfl (by decide) (exec_of (cre := cre2) (by decide) (by decide) rfl)
+    (by rintro (((h | h) | h) | h) <;> cases h)
 
 /-- The observed view is closed: it is empty. -/
 theorem closed2e : Closed Λ2e := fun p hp => absurd hp (none2 p)
@@ -406,7 +420,8 @@ def s14 : S :=
              issued := fun y => s13.issued y ∨ y = 3 }
 
 theorem step14 : DStepL ℓ M0 s13 (.acquire cre0 0 3) s14 :=
-  DStepL.acquire (a := 0) rfl (by decide) (by rintro ((((h | h) | h) | h) | h) <;> cases h)
+  DStepL.acquire (a := 0) rfl (by decide) (exec_of (cre := cre0) (by decide) (by decide) rfl)
+    (by rintro ((((h | h) | h) | h) | h) <;> cases h)
 
 def lw0c : List (LStep Nat MaxNat) := [.dup ⟨2, .pos⟩ 3 .pos, .xfer ⟨0, .pos⟩ ⟨2, .pos⟩]
 def Λ0d : LView Nat MaxNat :=
@@ -456,33 +471,78 @@ theorem self_targets :
   have hd : Λ0d.owned ⟨2, .neg⟩ := Or.inl (Or.inl h2)
   exact ⟨⟨Or.inr ⟨rfl, h2⟩, Or.inr hd⟩, ⟨Or.inl (Or.inl h0), Or.inr hd⟩, by decide, by decide⟩
 
-/-! ### 10. Another right is acquired; a restore ends both -/
+/-! ### 10. Executor `3` declares it has nothing to do -/
 
 def s16 : S :=
   { s15 with right := setAt s15.right cre3 (some ⟨3, 4, 0, observe k7 3, 7⟩),
              issued := fun y => s15.issued y ∨ y = 4 }
 
 theorem step16 : DStepL ℓ M0 s15 (.acquire cre3 3 4) s16 :=
-  DStepL.acquire (a := 3) rfl (by decide) (by rintro (((((h | h) | h) | h) | h) | h) <;> cases h)
+  DStepL.acquire (a := 3) rfl (by decide) (exec_of (cre := cre3) (by decide) (by decide) rfl)
+    (by rintro (((((h | h) | h) | h) | h) | h) <;> cases h)
 
-def k8 : EState Nat Nat MaxNat := ⟨replay M0 (k7.J.take 1), k7.J.take 1, 1⟩
-def s17 : S := { k := k8, right := fun _ => none, issued := s16.issued }
+theorem lookup3 : k7.M.2.lookup 3 = some 9 := by decide
 
-theorem step17 : DStepL ℓ M0 s16 (.restore 1) s17 := DStepL.restore ⟨by decide, rfl⟩
+/-- The right's view as an EM context. -/
+def V3 : LocalView Nat MaxNat := ⟨9, k7.M.1.ownedRefs 3, incomingRefs k7.M.1 3⟩
+def k8 : EState Nat Nat MaxNat := ⟨k7.M, k7.J ++ [⟨k7.η, cre3, [], some V3⟩], k7.η⟩
+def s17 : S := { s16 with k := k8, right := setAt s16.right cre3 (some ⟨3, 4, 1, observe k7 3, 7⟩) }
 
-/-- The run. -/
-theorem run : ReachD ℓ M0 s17 :=
+theorem empty3 : CommitEmpty M0 k7 3 V3 k8 := ⟨cre3, by decide, by decide, rfl, rfl, rfl⟩
+
+/-- The empty commit `(3, (), Λ)`, accepted under the right. -/
+theorem step17 : DStepL ℓ M0 s16 (.commit cre3 3 4 0 []) s17 :=
+  DStepL.commitEmpty rfl (by decide) (rep_observe lookup3) empty3
+
+def s18 : S := { s17 with right := setAt s17.right cre3 none }
+
+theorem step18 : DStepL ℓ M0 s17 (.release cre3 3 4) s18 := DStepL.release rfl
+
+/-- `3` is no longer executable: its context is the one it declared done. -/
+theorem not_executable3 : ¬ Executable M0 k8 3 := fun h =>
+  (e_X1_empty (M0 := M0) k7 k8 3 V3 empty3).1 h (by rw [ctx, lookup3]; rfl)
+
+theorem reach18 : ReachD ℓ M0 s18 :=
   .step ⟨_, step1⟩ <| .step ⟨_, step2⟩ <| .step ⟨_, step3⟩ <| .step ⟨_, step4⟩ <|
   .step ⟨_, step5⟩ <| .step ⟨_, step6⟩ <| .step ⟨_, step7⟩ <| .step ⟨_, step8⟩ <|
   .step ⟨_, step9⟩ <| .step ⟨_, step10⟩ <| .step ⟨_, step11⟩ <| .step ⟨_, step12⟩ <|
   .step ⟨_, step13⟩ <| .step ⟨_, step14⟩ <| .step ⟨_, step15⟩ <| .step ⟨_, step16⟩ <|
-  .single ⟨_, step17⟩
+  .step ⟨_, step17⟩ <| .single ⟨_, step18⟩
+
+/-- No new execution of `3` is delegated: acquire requires `Executable`. -/
+theorem acquire_refused (w x : Nat) (s' : S) : ¬ DStepL ℓ M0 s18 (.acquire cre3 w x) s' := by
+  intro h
+  cases h with
+  | @acquire _ _ _ a _ ha hex _ =>
+    have hV := (reachD_simInv (ℓ := ℓ) valid_M0 reach18).1
+    have h3 : a = 3 := hV.2.2.2.2.2.1 a 3 cre3 ha (by decide)
+    subst h3
+    exact not_executable3 hex
+
+/-! ### 11. Another right is acquired; a restore ends both -/
+
+def s19 : S :=
+  { s18 with right := setAt s18.right cre1 (some ⟨1, 6, 0, observe k8 1, 8⟩),
+             issued := fun y => s18.issued y ∨ y = 6 }
+
+theorem step19 : DStepL ℓ M0 s18 (.acquire cre1 1 6) s19 :=
+  DStepL.acquire (a := 1) rfl (by decide) (exec_of (cre := cre1) (by decide) (by decide) rfl)
+    (by rintro ((((((h | h) | h) | h) | h) | h) | h) <;> cases h)
+
+def k9 : EState Nat Nat MaxNat := ⟨replay M0 (k8.J.take 1), k8.J.take 1, 1⟩
+def s20 : S := { k := k9, right := fun _ => none, issued := s19.issued }
+
+theorem step20 : DStepL ℓ M0 s19 (.restore 1) s20 := DStepL.restore ⟨by decide, rfl⟩
+
+/-- The run. -/
+theorem run : ReachD ℓ M0 s20 :=
+  StateMachine.Steps.trans reach18 (.step ⟨_, step19⟩ <| .single ⟨_, step20⟩)
 
 /-- The restore ends rights that were held: two rights are held just before it, and none
     after it. -/
 theorem restore_ends :
-    s16.right cre0 = some ⟨0, 3, 1, Λ0x, 6⟩ ∧
-      s16.right cre3 = some ⟨3, 4, 0, observe k7 3, 7⟩ ∧ ∀ cre, s17.right cre = none :=
+    s19.right cre0 = some ⟨0, 3, 1, Λ0x, 6⟩ ∧
+      s19.right cre1 = some ⟨1, 6, 0, observe k8 1, 8⟩ ∧ ∀ cre, s20.right cre = none :=
   ⟨rfl, rfl, fun _ => rfl⟩
 
 /-- Right `0`'s renamed view is related to the reachable state after its second commit, with

@@ -26,7 +26,7 @@ theorem simInv_step (hv : Valid4 M0) {s s' : DState W X U E C} {l : Label W X U 
     (h : DStepL ℓ M0 s l s') (hI : SimInv ℓ M0 s) : SimInv ℓ M0 s' := by
   obtain ⟨hV, hR⟩ := hI
   cases h with
-  | @acquire cre w x a hnone ha _ =>
+  | @acquire cre w x a hnone ha _ _ =>
     refine ⟨hV, fun c r hr => ?_⟩
     by_cases hc : c = cre
     · subst hc; simp only [setAt_self, Option.some.injEq] at hr; subst hr
@@ -62,6 +62,19 @@ theorem simInv_step (hv : Valid4 M0) {s s' : DState W X U E C} {l : Label W X U 
       obtain ⟨hobs', hrel'⟩ := hR c r hr
       refine ⟨Nat.le_trans hobs' hlen, d_V1 r.view r.obs s.k k' c a t hV hobs' hrel' ?_ hc⟩
       rw [ha]; exact fun he => hcc (Option.some.inj he).symm
+  | @commitEmpty cre w x n obs Λ a V k' hown ha hrep hce =>
+    have hV' : ValidE ℓ M0 k' := e_S1 hv s.k k' hV (Or.inr (Or.inl ⟨a, V, hce⟩))
+    have hlen : s.k.J.length ≤ k'.J.length := by
+      obtain ⟨_, _, _, _, hJ, _⟩ := hce; rw [hJ]; simp
+    refine ⟨hV', fun c r hr => ?_⟩
+    by_cases hcc : c = cre
+    · subst hcc
+      simp only [setAt_self, Option.some.injEq] at hr; subst hr
+      obtain ⟨hobs, hrel⟩ := hR c _ hown
+      exact ⟨Nat.le_trans hobs hlen, rel_commitEmpty hobs hrel hce⟩
+    · simp only [setAt_ne _ _ hcc] at hr
+      obtain ⟨hobs, hrel⟩ := hR c r hr
+      exact ⟨Nat.le_trans hobs hlen, rel_commitEmpty hobs hrel hce⟩
   | @restore i k' hres =>
     exact ⟨e_S1 hv s.k k' hV (Or.inr (Or.inr ⟨i, hres⟩)), fun _ _ hr => by simp at hr⟩
 

@@ -17,5 +17,7 @@ import Entelia.Distributed.Proofs.External
 import Entelia.Distributed.Proofs.Own
 import Entelia.Distributed.Proofs.Sim
 import Entelia.Distributed.Proofs.Exact
+import Entelia.Distributed.Proofs.Closed
 import Entelia.Distributed.Proofs.Transport
+import Entelia.Distributed.Proofs.Empty
 import Entelia.Distributed.Run

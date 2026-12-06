@@ -195,10 +195,11 @@ A local step $\hat t$ corresponds to a concrete step $t$ of actor $a$, with $\rh
 
 | Transition | Premise | Effect |
 |---|---|---|
-| $\mathsf{acquire}(\mathrm{cre},w,x)$ | $\mathrm{Right}(\mathrm{cre})=\bot$; $\operatorname{Live}(k,\mathrm{cre})=a$; $x\notin\mathrm{Issued}$ | $\mathrm{Right}(\mathrm{cre}):=(w,x,0,\operatorname{Observe}(k,a),\lvert J\rvert)$; $x$ is added to $\mathrm{Issued}$ |
+| $\mathsf{acquire}(\mathrm{cre},w,x)$ | $\mathrm{Right}(\mathrm{cre})=\bot$; $\operatorname{Live}(k,\mathrm{cre})=a$; $a\in\operatorname{Executable}_{\mathrm{EM}}(k)$ (D12); $x\notin\mathrm{Issued}$ | $\mathrm{Right}(\mathrm{cre}):=(w,x,0,\operatorname{Observe}(k,a),\lvert J\rvert)$; $x$ is added to $\mathrm{Issued}$ |
 | $\mathsf{release}(\mathrm{cre},w,x)$ | $\mathrm{Right}(\mathrm{cre})=(w,x,\cdot,\cdot,\cdot)$ | $\mathrm{Right}(\mathrm{cre}):=\bot$ |
 | $\mathsf{revoke}(\mathrm{cre})$ | — | $\mathrm{Right}(\mathrm{cre}):=\bot$ |
 | $\mathsf{commit}(\mathrm{cre},w,x,n,\hat w)$ | see below | $k\xrightarrow{a,w}_E k'$; the right advances, or ends with the executor |
+| $\mathsf{commit}(\mathrm{cre},w,x,n,())$, the empty commit (D12) | $\mathrm{Right}(\mathrm{cre})=(w,x,n,\Lambda,j)$; $\operatorname{Live}(k,\mathrm{cre})=a$; $V$ is $\Lambda$ restricted to its endpoints, $\operatorname{Rep}(\Lambda,V)$ | the EM empty commit $(a,(),V)$; $\mathrm{Right}(\mathrm{cre}):=(w,x,n+1,\Lambda,j)$ |
 | $\mathsf{restore}(i)$ | $i\le\lvert J\rvert$ | $k\xrightarrow{\mathsf{restore}(i)}_E k'$; every right ends |
 
 **Commit.** The premises are:
@@ -236,7 +237,7 @@ The required results answer three questions: is execution exclusive, is local co
 
 | ID | Statement |
 |---|---|
-| D-1 Soundness | Every transition leaves $k$ unchanged, or is an EM commit or an EM restore of it. Hence every reachable DEM state has a $\operatorname{Reach}$-able EM state (stated and proved as its corollary), and E-S and E-D hold for it (E-P). |
+| D-1 Soundness | Every transition leaves $k$ unchanged, or is an EM transition of it: a commit, an empty commit or a restore. Hence every reachable DEM state has a $\operatorname{Reach}$-able EM state (stated and proved as its corollary), and E-S and E-D hold for it (E-P). |
 | D-2 Exclusive rights | In every reachable state, a held right was issued and belongs to one executor. Along any run, a right that is no longer held is never held again, and a right held at two states belongs to the same executor and holder. |
 | D-3 At most once | Along any run from a reachable state, a commit under right $x$ with number $n$ is applied at most once. A retried proposal after a lost reply is rejected. |
 | D-4 Simulation | For a valid $M_0$, in every reachable state, every held right $(w,x,n,\Lambda,j)$ has $j\le\lvert J\rvert$ and $\operatorname{Rel}(\Lambda,j,k,\mathrm{cre})$. |
@@ -246,6 +247,8 @@ The required results answer three questions: is execution exclusive, is local co
 | D-T, D-T exactness | As in D5: a locally legal execution meeting $\operatorname{TermSide}$ is realizable, and a realizable one meets it; a commit applies it, with an updated view if the activation continues. |
 | D-I | As in D5: a right with number $0$ and a closed view holds every endpoint of its executor. |
 | D-T at the DEM | As in D5: in every reachable state, every $\operatorname{LExec}_n$ under a held right has an applicable commit. |
+| Empty commit | In every reachable state, a held right commits $()$ with its view, whatever the actual context (D12, `d_T_empty`). |
+| D-W | In every reachable state, a held right's view, as an EM context, has the executor's data, endpoints it owns, and their actual payloads up to the recorded arrivals (D12). |
 
 **Realizing the local computation.** By the correspondence, every applied commit has the Worker's Computes, written values and consumed values. Every read residual is the local residual plus the recorded arrivals, and the final data are the local ones (D-V2, clause 1). Locally $(d,i)\to(d',r,z)$; actually $(d,i+y)\to(d',r+y,z)$, where $y=\operatorname{Arr}$ is what other executors wrote. D-4 does not say that re-running the program on $i+y$ gives the same result. It says that a local execution built from $i$ under the right, $\operatorname{LExec}_n$, is applied soundly to the extended state and keeps $y$ (D-T at the DEM). Other executors' commits since the observation never force the Worker to restart or rebuild its result.
 
@@ -261,6 +264,7 @@ D-4 follows from the Acquire case, D-V1 and D-V2.
 | Local view $\Lambda$ | the local side of the simulation; local legality (D-4, review 7.1) | DEM state, with the right |
 | $\operatorname{Arr}$ | what other executors wrote since observation | derived from the journal |
 | Local steps, $\operatorname{LExec}$ | what a Worker can compute from $\Lambda$ | the $\mathsf M_5$ premises seen from the executor |
+| $\operatorname{Rep}(\Lambda,V)$ | the empty commit's record: the right's view as an EM context (D12) | a relation, not state |
 | Closed views, $\operatorname{LExec}_n$ | a $\mathsf{term}$ the Worker can check, committable against concurrent commits (D-I) | derived from the right's number and view |
 | $\rho$, $\alpha$, correspondence, $\operatorname{Realize}$, $\operatorname{Upd}$, $\operatorname{TermSide}$ | applying a local execution to the actual state | relations and witnesses, not state |
 | Channel identities of known channels | the start of arrivals (D4) | derived: $\operatorname{CId}_J$ of the current journal (D2) |
@@ -274,8 +278,8 @@ The DEM adds no EM restriction, no executor type, no program, no arrival buffer 
 |---|---|
 | D-L1 | Definitions and statements (`lean/Entelia/Distributed/`): views, local steps, `LExec`, `observe`, `Arr`, `Rel`, the realization walk, `Realize`, `UpdR`, `TermSide`, `Closed`, `LExecN`, DEM state and transitions, `ReachD`; D-V1, D-V2, D-T, D-T exactness, D-I, D-T at the DEM, D-1–D-5 and the D-1 corollary; agreement of views and D-O. Done. |
 | D-L2 | D-1, D-2, D-3, D-5 (`Proofs/Rights`), D-V1 and the Acquire case (`Proofs/External`). Done. |
-| D-L3 | D-V2 (`Proofs/Own`: a walk invariant), D-4 (`Proofs/Sim`), D-T exactness (`Proofs/Exact`), D-I (`Proofs/Closed`), D-T and the applicable commit (`Proofs/Transport`), D-O (`Proofs/Observe`). Done. |
-| D-L5 | A concrete run (`Run`), with $C=(\mathbb N,\max,0)$, which is not cancellative: two executors holding rights at once; several commits under one right; a right acquired at a position $j>0$ that sees $5$, then an arrival of $3$ that leaves the payload at $5+3=5$, so the payload does not show it, and a read of $5$ whose realization leaves the recorded arrival $3$ where the local residual is $0$; a revoked right and its stale proposal rejected; a commit that allocates under a local name that is an actual channel hidden from the executor, so that $\rho$ renames it to a fresh name and the updated view is the renamed one (D-4 at that state); a retried proposal rejected; a release; an acquire of a spawned executor whose view $\{2^-\}$ is not closed, so ending it is not a local execution under the right (`term_refused`), and a commit that transfers its endpoint to its parent; under the continued right no $\mathsf{term}$ is allowed (`term_refused1`); after a release, a fresh right with the closed (empty) view, where D-I holds (`closed_exact`), commits $\mathsf{term}$ and ends the right; a self-duplication and a self-transfer across a channel whose two ends are the executor's, with the new peer end and the transferred endpoint kept, in the view and actually (`self_targets`); a restore that ends two held rights. Done. |
+| D-L3 | D-V2 (`Proofs/Own`: a walk invariant), D-4 (`Proofs/Sim`), D-T exactness (`Proofs/Exact`), D-I (`Proofs/Closed`), D-T and the applicable commit (`Proofs/Transport`), the empty commit and D-W (`Proofs/Empty`), D-O (`Proofs/Observe`). Done. |
+| D-L5 | A concrete run (`Run`), with $C=(\mathbb N,\max,0)$, which is not cancellative: two executors holding rights at once; several commits under one right; a right acquired at a position $j>0$ that sees $5$, then an arrival of $3$ that leaves the payload at $5+3=5$, so the payload does not show it, and a read of $5$ whose realization leaves the recorded arrival $3$ where the local residual is $0$; a revoked right and its stale proposal rejected; a commit that allocates under a local name that is an actual channel hidden from the executor, so that $\rho$ renames it to a fresh name and the updated view is the renamed one (D-4 at that state); a retried proposal rejected; a release; an acquire of a spawned executor whose view $\{2^-\}$ is not closed, so ending it is not a local execution under the right (`term_refused`), and a commit that transfers its endpoint to its parent; under the continued right no $\mathsf{term}$ is allowed (`term_refused1`); after a release, a fresh right with the closed (empty) view, where D-I holds (`closed_exact`), commits $\mathsf{term}$ and ends the right; a self-duplication and a self-transfer across a channel whose two ends are the executor's, with the new peer end and the transferred endpoint kept, in the view and actually (`self_targets`); an acquire of an executable executor, an empty commit $(3,(),\Lambda)$ after which $3$ is not executable, and an acquire of $3$ refused (`not_executable3`, `acquire_refused`); a restore that ends two held rights. Done. |
 | D-L6 | Axiom audit (`Checks.lean`: only `propext` and `Quot.sound`), `leanchecker`, README. Done. |
 
 ## D11. Review
@@ -301,7 +305,7 @@ Statement corrections made while proving, all approved:
 
 The DEM is complete. SEM is the next model.
 
-## D12. Preserving Executable (approved; option 3 done, the rest next)
+## D12. Preserving Executable (approved, done)
 
 If E12 is adopted, the DEM preserves $\operatorname{Executable}$ and adds only its existing right:
 
@@ -315,7 +319,7 @@ $$\operatorname{Executable}_{\mathrm{DEM}}(e)=\{a\in\operatorname{Executable}_{\
 
 None of this changes. A non-empty commit never affects $\operatorname{Executable}$ (E12.3), so every DEM commit that is applicable today stays applicable, and none of them can remove an executor from $\operatorname{Executable}$, whatever view it was computed on.
 
-**The empty commit is accepted like any other.** A Worker that finds nothing to do on its view commits $()$ under its right. The record is $(a,(),\Lambda)$: the view $\Lambda$ the right holds, restricted to its endpoints, which is what the Worker processed. It is already in the journal's names: at observation they coincide, and after each commit `NextRight` stores the renamed view $\operatorname{Upd}^\rho(\Lambda',\Lambda'')$. No renaming is applied at the empty commit, and the right has no renaming component. The DEM checks nothing about the actual context.
+**The empty commit is accepted like any other.** A Worker that finds nothing to do on its view commits $()$ under its right. The record is $(a,(),\Lambda)$: the view $\Lambda$ the right holds, restricted to its endpoints, which is what the Worker processed. It is already in the journal's names: at observation they coincide, and after each commit `NextRight` stores the renamed view $\operatorname{Upd}^\rho(\Lambda',\Lambda'')$. No renaming is applied at the empty commit, and the right has no renaming component. The DEM checks nothing about the actual context. As an EM context (Definition 5.2), the record is $V$ with $\operatorname{Rep}(\Lambda,V)$: $V$ has the data of $\Lambda$, the endpoints $O^\Lambda$, and $h^\Lambda$ on them. The view observed at acquisition gives exactly the executor's context (`rep_observe`).
 
 Whatever differs between the actual context and $\Lambda$, arrivals or endpoints from others since observation, residuals left by the monoid (E12.3), or endpoints given to $a$ by its own commits under option 3 below, makes $a$ executable again by the EM's definition. No information is lost, and no condition the Worker cannot check is placed on its commit. The right already holds $\Lambda$, so the record needs no new state.
 
@@ -324,8 +328,8 @@ Whatever differs between the actual context and $\Lambda$, arrivals or endpoints
 | Transition | Condition |
 |---|---|
 | acquire (the DEM delegates a new execution) | as today, and $a\in\operatorname{Executable}_{\mathrm{DEM}}(e)$ |
-| non-empty commit | as today: the right, $\operatorname{LExec}_n$ (D-T at the DEM) |
-| empty commit | as today: the right; the record carries the right's view $\Lambda$ |
+| non-empty commit | the right, $\operatorname{LExec}_n$ (D-T at the DEM) |
+| empty commit | the right; the record carries the right's view $\Lambda$ as an EM context, $\operatorname{Rep}(\Lambda,V)$ (`d_T_empty`) |
 | release, revoke, restore | as today |
 
 A commit under a held right is never checked against $\operatorname{Executable}$. An execution started while $a$ was executable is committed even if others' commits have since made $a$ not executable (E12.3). The DEM's projection to EM commits is unchanged.
@@ -351,8 +355,8 @@ Rule 2 for the acquire premise:
 | resumption from the committed state | the journal is the authority; a new activation observes it, and rights are DEM metadata |
 | at most once (basis $(\eta,\lvert J\rvert)$) | a commit under right $x$ with number $n$ is applied at most once (D-3); the realized commit is an EM commit at the current basis |
 
-**Proposed results.**
-- **D-W (no lost wakeup).** In every reachable DEM state, if $a$ is live and not in $\operatorname{Executable}_{\mathrm{EM}}(k_e)$, then $a$'s actual context equals the view, renamed to the journal's names, on which its last empty commit was declared. This is immediate from E12.3; what is to be proved is that the right's view, restricted to its endpoints, is a context of $a$ in the journal's names, so that the comparison is meaningful (from D-4).
+**Results.**
+- **D-W (no lost wakeup).** In every reachable DEM state, if $a$ is live and not in $\operatorname{Executable}_{\mathrm{EM}}(k_e)$, then $a$'s actual context equals the view, renamed to the journal's names, on which its last empty commit was declared. This is immediate from E12.3; what is proved (`d_W`) is that the right's view, restricted to its endpoints, is a context of $a$ in the journal's names, so that the comparison is meaningful (from D-4): the same data, endpoints $a$ owns, and their actual payloads up to the recorded arrivals.
 - **D-E (a later observation).** Assume two contracts:
   - **Activation fairness:** an executor in $\operatorname{Executable}_{\mathrm{DEM}}$ from some point on is eventually activated.
   - **No right is held forever:** every right is eventually released or revoked. This does not require a program to terminate: a revoke needs no cooperation from the Worker.
@@ -362,14 +366,14 @@ Rule 2 for the acquire premise:
   - an activation of $a$ observes a journal of which $J_e$ is a prefix;
   - the journal no longer extends $J_e$, because a restore discarded a record of $J_e$. D-E then applies again from the restored state.
 
-  It observes a context after the change, not every intermediate one: several changes may merge into one observation.
+  It observes a context after the change, not every intermediate one: several changes may merge into one observation. D-E is a contract-conditional liveness statement; like E-F, it has no Lean statement, since Workers and their fairness are not modelled.
 - **Commit progress.** D-T at the DEM gives an applicable commit for every non-empty $\operatorname{LExec}_n$ under a held right. Whether a commit is proposed is the Worker's choice.
 
 **Core principle and its exact limit.** The principle is: a Worker's computation is checkable from what it observes, and a locally legal execution under a valid right is committable. Others' commits never cause a rejection.
 
 $$\operatorname{ValidRight}\wedge\operatorname{LExec}_n(\Lambda,\hat w,\Lambda')\ \Longrightarrow\ \exists\,\text{commit}.$$
 
-For non-empty commits this is proved (D-T at the DEM, with option 3). The paragraphs below record why option 3 was needed.
+It is proved: D-T at the DEM for non-empty commits (with option 3), `d_T_empty` for the empty commit. The paragraphs below record why option 3 was needed.
 
 - $\operatorname{Executable}$ is the condition for delegation.
 - The right is the authority to execute.
@@ -421,4 +425,4 @@ Rule 2 for the $\mathsf{term}$ condition:
 
 *Rule 4.* Inside $\mathsf M_5$ alone, the restriction $a\ne b$ causes no problem: the view is exact, and the premise is checkable from it. The deficiency appears against the core principle: it makes the meaning of $\mathsf{dup}$ and $\mathsf{xfer}$ depend on whether $\bar q$ is $a$'s, which a stale view cannot show. That is the case for the change, for the user to accept or not.
 
-**Decisions (approved 2026-12-06).** (7) The empty commit is accepted under a valid right, with no condition on the actual context, and its record carries the right's view $\Lambda$. (8) Acquire requires $a\in\operatorname{Executable}_{\mathrm{DEM}}(e)$. Commits are never checked against $\operatorname{Executable}$. (9) Option 3: self-transfer and self-duplication in the Foundation, the local $\mathsf{term}$ condition, and the empty record carrying the processed context (E12.3). The Foundation part and the DEM part are done (`foundations.md` Rules 4.12, 5.5, 5.6; D3, D5, D6; Lean). The acquire premise and the empty commit of the DEM (decisions 7, 8), with D-W, are next.
+**Decisions (approved 2026-12-06).** (7) The empty commit is accepted under a valid right, with no condition on the actual context, and its record carries the right's view $\Lambda$. (8) Acquire requires $a\in\operatorname{Executable}_{\mathrm{DEM}}(e)$. Commits are never checked against $\operatorname{Executable}$. (9) Option 3: self-transfer and self-duplication in the Foundation, the local $\mathsf{term}$ condition, and the empty record carrying the processed context (E12.3). All done: the Foundation part (`foundations.md` Rules 4.12, 5.5, 5.6), the DEM part of option 3 (D3, D5, D6, D-I), the acquire premise and the empty commit (D6), D-W, in specification and Lean.

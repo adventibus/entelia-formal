@@ -27,7 +27,8 @@ theorem d_1 : D_1 (W := W) (X := X) ℓ M0 := by
   | release => exact Or.inl rfl
   | revoke => exact Or.inl rfl
   | commit _ _ _ _ hc _ => exact Or.inr (Or.inl ⟨_, _, hc⟩)
-  | restore hr => exact Or.inr (Or.inr ⟨_, hr⟩)
+  | commitEmpty _ _ _ hc => exact Or.inr (Or.inr (Or.inl ⟨_, _, hc⟩))
+  | restore hr => exact Or.inr (Or.inr (Or.inr ⟨_, hr⟩))
 
 /-- D-1, corollary. -/
 theorem d_1_reach : D_1_reach (W := W) (X := X) ℓ M0 := by
@@ -40,10 +41,9 @@ theorem d_1_reach : D_1_reach (W := W) (X := X) ℓ M0 := by
   | step hst _ ih =>
     intro hk
     refine ih ?_
-    rcases d_1 _ _ hst with he | hc | hr
+    rcases d_1 _ _ hst with he | he
     · rw [he]; exact hk
-    · exact hk.trans (.single (Or.inl hc))
-    · exact hk.trans (.single (Or.inr (Or.inr hr)))
+    · exact hk.trans (.single he)
 
 theorem nextRight_cases {w : W} {x : X} {n obs : Nat} {ρ : E → E}
     {r : Option (LView E C)} {r' : Option (Right W X E C)}
@@ -63,6 +63,7 @@ theorem step_issued {s s' : DState W X U E C} {l : Label W X U E C}
   | release => exact hy
   | revoke => exact hy
   | commit => exact hy
+  | commitEmpty => exact hy
   | restore => exact hy
 
 theorem steps_issued {s s' : DState W X U E C} (h : (distributed ℓ M0).Steps s s') (y : X)
@@ -78,7 +79,7 @@ theorem step_held {s s' : DState W X U E C} {l : Label W X U E C}
     (hr' : s'.right c = some r') (hi : s.issued r'.rid) :
     ∃ r, s.right c = some r ∧ r.rid = r'.rid ∧ r.holder = r'.holder ∧ r.count ≤ r'.count := by
   cases h with
-  | @acquire cre w x a _ _ hx =>
+  | @acquire cre w x a _ _ _ hx =>
     by_cases hc : c = cre
     · subst hc; simp only [setAt_self, Option.some.injEq] at hr'; subst hr'; exact absurd hi hx
     · simp only [setAt_ne _ _ hc] at hr'; exact ⟨r', hr', rfl, rfl, Nat.le_refl _⟩
@@ -98,6 +99,11 @@ theorem step_held {s s' : DState W X U E C} {l : Label W X U E C}
       · rw [h1] at hr'; cases hr'
         exact ⟨_, hR, rfl, rfl, Nat.le_succ _⟩
     · simp only [setAt_ne _ _ hc] at hr'; exact ⟨r', hr', rfl, rfl, Nat.le_refl _⟩
+  | @commitEmpty cre w x n obs Λ _ _ _ hR _ _ _ =>
+    by_cases hc : c = cre
+    · subst hc; simp only [setAt_self, Option.some.injEq] at hr'; subst hr'
+      exact ⟨_, hR, rfl, rfl, Nat.le_succ _⟩
+    · simp only [setAt_ne _ _ hc] at hr'; exact ⟨r', hr', rfl, rfl, Nat.le_refl _⟩
   | restore => simp at hr'
 
 /-- The per-state invariant of rights. -/
@@ -109,7 +115,7 @@ theorem rightsInv_step {s s' : DState W X U E C} {l : Label W X U E C}
     (h : DStepL ℓ M0 s l s') (hI : RightsInv s) : RightsInv s' := by
   obtain ⟨hiss, huniq⟩ := hI
   cases h with
-  | @acquire cre w x a _ _ hx =>
+  | @acquire cre w x a _ _ _ hx =>
     refine ⟨fun c r hr => ?_, fun c c' r r' hr hr' hrid => ?_⟩
     · by_cases hc : c = cre
       · subst hc; simp only [setAt_self, Option.some.injEq] at hr; subst hr; exact Or.inr rfl
@@ -155,6 +161,18 @@ theorem rightsInv_step {s s' : DState W X U E C} {l : Label W X U E C}
         rcases nextRight_cases hN with h0 | ⟨Λ'', h1⟩
         · rw [h0] at hr; cases hr
         · rw [h1] at hr; cases hr; exact ⟨_, hR, rfl⟩
+      · simp only [setAt_ne _ _ hc] at hr; exact ⟨r, hr, rfl⟩
+    refine ⟨fun c r hr => ?_, fun c c' r r' hr hr' hrid => ?_⟩
+    · obtain ⟨r0, h0, he⟩ := hold c r hr; rw [← he]; exact hiss c r0 h0
+    · obtain ⟨r0, h0, he⟩ := hold c r hr
+      obtain ⟨r0', h0', he'⟩ := hold c' r' hr'
+      exact huniq c c' r0 r0' h0 h0' (by rw [he, he', hrid])
+  | @commitEmpty cre w x n obs Λ _ _ _ hR _ _ _ =>
+    have hold : ∀ c r, (setAt s.right cre (some ⟨w, x, n + 1, Λ, obs⟩) :
+        Cre U → Option (Right W X E C)) c = some r → ∃ r0, s.right c = some r0 ∧ r0.rid = r.rid := by
+      intro c r hr
+      by_cases hc : c = cre
+      · subst hc; simp only [setAt_self, Option.some.injEq] at hr; subst hr; exact ⟨_, hR, rfl⟩
       · simp only [setAt_ne _ _ hc] at hr; exact ⟨r, hr, rfl⟩
     refine ⟨fun c r hr => ?_, fun c c' r r' hr hr' hrid => ?_⟩
     · obtain ⟨r0, h0, he⟩ := hold c r hr; rw [← he]; exact hiss c r0 h0
@@ -230,6 +248,7 @@ theorem d_3 : D_3 (W := W) (X := X) ℓ M0 := by
   have hR0 : ∃ Λ obs, s0.right cre = some ⟨w, x, n, Λ, obs⟩ := by
     cases hc01 with
     | commit hR => exact ⟨_, _, hR⟩
+    | commitEmpty hR => exact ⟨_, _, hR⟩
   obtain ⟨Λ0, obs0, hR0⟩ := hR0
   have hix : s0.issued x := hI.1 cre _ hR0
   -- at `s1`, the right `x`, if held, has number `n + 1`, at `cre`
@@ -245,10 +264,19 @@ theorem d_3 : D_3 (W := W) (X := X) ℓ M0 := by
         · rw [h1'] at hr'; cases hr'; exact ⟨rfl, rfl, Nat.le_refl _⟩
       · simp only [setAt_ne _ _ hc] at hr'
         exact absurd (hI.2 c cre r' _ hr' hR0 hrid) hc
+    | commitEmpty hR =>
+      by_cases hc : c = cre
+      · subst hc; simp only [setAt_self, Option.some.injEq] at hr'
+        rw [hR0] at hR; cases hR; subst hr'; exact ⟨rfl, rfl, Nat.le_refl _⟩
+      · simp only [setAt_ne _ _ hc] at hr'
+        exact absurd (hI.2 c cre r' _ hr' hR0 hrid) hc
   have hi1 : s1.issued x := step_issued hc01 x hix
   have h2 := held_same (r := ⟨w, x, n + 1, Λ0, obs0⟩) h12 hi1 (fun c r' hr' hrid => h1 c r' hr' hrid)
   cases hc23 with
   | commit hR =>
+    have := (h2 _ _ hR rfl).2.2
+    exact absurd this (Nat.not_succ_le_self n)
+  | commitEmpty hR =>
     have := (h2 _ _ hR rfl).2.2
     exact absurd this (Nat.not_succ_le_self n)
 

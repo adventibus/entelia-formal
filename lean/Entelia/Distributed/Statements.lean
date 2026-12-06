@@ -71,10 +71,31 @@ def D_T_commit [Infinite U] [Infinite E] : Prop :=
       s.right cre = some ⟨w, x, n, Λ, obs⟩ → (ids M0 s.k.J).exec a = some cre →
       LExecN ℓ n Λ lw r → ∃ s', DStepL ℓ M0 s (.commit cre w x n lw) s'
 
-/-- D-1 (soundness): every transition leaves `k`, commits to it or restores it. -/
+/-- D12 (the empty commit is accepted): in a reachable state, a held right commits `()`
+    with its view, whatever the actual context is. -/
+def D_T_empty : Prop :=
+  Valid4 M0 → ∀ s : DState W X U E C, ReachD ℓ M0 s →
+    ∀ cre w x n (Λ : LView E C) obs a (V : LocalView E C),
+      s.right cre = some ⟨w, x, n, Λ, obs⟩ → (ids M0 s.k.J).exec a = some cre → Λ.Rep V →
+      ∃ s', DStepL ℓ M0 s (.commit cre w x n []) s'
+
+/-- D-W (the declared view is a context of the executor): in a reachable state, the view of
+    a held right, as an EM context, has the executor's data, endpoints it owns, and their
+    actual payloads up to the recorded arrivals. So an empty commit's record is compared
+    with the actual context in the same names, and any difference makes the executor
+    executable again (E12.3). -/
+def D_W : Prop :=
+  Valid4 M0 → ∀ s : DState W X U E C, ReachD ℓ M0 s →
+    ∀ cre r a (V : LocalView E C), s.right cre = some r → (ids M0 s.k.J).exec a = some cre →
+      r.view.Rep V →
+      s.k.M.2.lookup a = some V.priv ∧
+      ∀ p, p ∈ V.owned → ownerOf s.k.M p = some a ∧ ∃ u, V.incoming.lookup p = some u ∧
+        payloadOf s.k.M p.dual = some (u + Arr s.k.J r.obs cre (ids M0 s.k.J).chan p)
+
+/-- D-1 (soundness): every transition leaves `k`, or is an EM transition of it: a commit,
+    an empty commit or a restore. -/
 def D_1 : Prop :=
-  ∀ s s' : DState W X U E C, DStep ℓ M0 s s' →
-    s'.k = s.k ∨ (∃ a t, Commit ℓ M0 s.k a t s'.k) ∨ (∃ i, Restore M0 s.k i s'.k)
+  ∀ s s' : DState W X U E C, DStep ℓ M0 s s' → s'.k = s.k ∨ EStep ℓ M0 s.k s'.k
 
 /-- D-1, corollary: the EM state of a reachable DEM state is a reachable EM state. -/
 def D_1_reach : Prop :=

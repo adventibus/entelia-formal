@@ -102,6 +102,13 @@ structure LView.Agree (Λ1 Λ2 : LView E C) : Prop where
   owned : ∀ r, Λ1.owned r ↔ Λ2.owned r
   inc : ∀ r, Λ1.owned r → Λ1.inc r = Λ2.inc r
 
+/-- D12: `V` is the view `Λ` restricted to its endpoints, as an EM context
+    (Definition 5.2): the same data, the same endpoints, and their payloads. -/
+def LView.Rep (Λ : LView E C) (V : LocalView E C) : Prop :=
+  V.priv = Λ.priv ∧ (∀ r, r ∈ V.owned ↔ Λ.owned r) ∧
+    ∀ r, (Λ.owned r → V.incoming.lookup r = some (Λ.inc r)) ∧
+      (¬ Λ.owned r → V.incoming.lookup r = none)
+
 /-- D2: `Observe(k, a)`: the executor's data, its own endpoints and their incoming
     payloads. -/
 def observe (k : EState U E C) (a : U) : LView E C where
