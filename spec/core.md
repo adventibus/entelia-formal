@@ -24,6 +24,10 @@ $$\mathsf{Core}=\mathsf{SEM}[\mathcal I_{\mathrm{Core}}],\qquad \mathcal I_{\mat
 
 Core fixes the SEM's parameters, an initial state $M_0^{\mathrm{Core}}$, the programs $\mathcal B_\tau$ of its types, and the Core Worker contract (C3). It adds no primitive operation, no state and no transition: the system is built from the operations of the machines below and the program relation.
 
+Core exists to run and compose arbitrary executors safely, not to run Agents. Agent, Tool and the Agent's environment are standard executors of Entelia-SEL, built with the Core SDK without any special Core privilege or private operation ([`overview.md`](overview.md) §1.2).
+
+**To decide in the Core specification: open types.** An SEM instance fixes $\mathcal T$, but SEL and applications define new types on Core. So $\mathcal T_{\mathrm{Core}}$ must contain the Core types and leave room for any developer types, and Core's theorems must hold for every such extension, whether or not the added types' Workers conform. Whether this is a family of instances $\mathcal I_{\mathrm{Core}}\oplus\mathcal T'$ or one instance with a parameter is decided there.
+
 ## C2. What Core defines
 
 Each item is to be defined formally, separately from how it is implemented.
@@ -36,10 +40,8 @@ Each item is to be defined formally, separately from how it is implemented.
 | Authorization | the policy for handling requests by sender |
 | Root | the system's initial configuration and connection management |
 | Management | contracts for creating, connecting and terminating executors |
-| Discovery | how a needed service is found and reached |
+| Discovery and binding | how a needed service is found, reached and bound |
 | Provider | creating and providing executors on request |
-| Agent | the semantics of using programs and services |
-| Tool | the semantics of external execution and of bringing its result in |
 | Worker | the basic behaviour contract of a Worker that runs programs (C3) |
 
 ## C3. The Core Worker
@@ -103,6 +105,8 @@ Taken out of the SEM on 2026-12-06 (S10). None is decided for Core; the Core spe
   It holds when payloads are finite multisets of messages, $C=\mathbb N^{(\mathcal M)}$, and a request is read as one message: every message read was written by someone or was in $h$ at $M_0$, which then needs a hypothesis on $M_0$. The SEM could not fix $C$, so it dropped the theorem. Core fixes $C_{\mathrm{Core}}$ (C2, Data), so this choice is open to Core, and it bears on authentication soundness. Git: `feb99f7`, `spec/specialized.md` S9.
 - **Provider.** A provision relation $\operatorname{Prov}\subseteq S_{\mathrm{Prov}}\times X\times Q\times\sum_{\tau'}X\times\operatorname{Init}_{\tau'}$, realized in one conforming commit: read the request from $p$, compute the child's data, spawn it, transfer the Provider's endpoint of the new channel over $p$. The endpoint reaches the **current** owner of $\bar p$ at the commit (Rules 5.5, 5.6), not necessarily the requester. Whether it must reach only the original requester was left open for Provider's and Auth's actual requirements.
 - **Auth.** An abstract relation $\mathcal A\subseteq S_{\mathrm{Auth}}\times X\times Q\times R$ that Auth's answers satisfy. Notes kept with it: initial trust comes from $M_0$; external truth is a hypothesis on the boundary executor's Worker; a policy in its holder's private data changes only by the holder's commits; nobody can take an endpoint from its holder, so access is withdrawn by refusal; Auth was not a mandatory intermediary.
+Agent and Tool are SEL executors (C1); the next two items are input to SEL, after Core.
+
 - **Agent.** Its inputs, state and outputs as nondeterminism of $\mathcal B_{\mathrm{Agent}}$, using the existing operations. No task success, termination or quality is proved.
 - **Tool.** The external effect is performed by the Worker outside the model. Its result enters only through the Tool's commits. Restore does not undo it, and retries and compensation belong to the Tool's program and state.
 - **Users.** A user takes part through an executor already in the system, whose Worker is the external adapter.

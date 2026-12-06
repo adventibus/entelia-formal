@@ -14,7 +14,7 @@ Approved items are marked **(approved)**. Items still proposed carry the four an
 - **Composability.** Executors running different programs are created and interact in the same machine.
 - **Safety preservation.** No choice or combination of programs breaks the guarantees of the models below: $\forall\mathcal B_\tau.\ \operatorname{Conforms}(\mathcal B_\tau)\Rightarrow\operatorname{Safe}(\mathsf M_{\mathcal B_\tau})$.
 
-The SEM holds whatever the programs are for. Root, authority, authentication, requests, Provider, Auth, Agent, Tool and the concrete behaviour of Workers are not SEM concepts: they are defined in Entelia-Core, an instance of the SEM.
+The SEM holds whatever the programs are for. Root, authority, authentication, requests, Provider, Auth and the concrete behaviour of Workers are not SEM concepts: they are defined in Entelia-Core, an instance of the SEM. Agent and Tool are standard executors of Entelia-SEL, built on Core.
 
 The DEM answers how a given local execution is applied safely while other executors commit. It leaves open what an executor is for. SEM's question: **for which executor does which program run, which local executions does it produce, and how is that realized by the DEM?**
 
@@ -139,7 +139,7 @@ Every SEM theorem names the set $A$ whose Workers it assumes conform. Nothing is
 
 ## S5. Programs of a particular system
 
-The SEM specifies no particular type. The types of the Entelia system (Root, Provider, Auth, Agent, Tool and the rest), the authority they use, their message structure and their guarantees are defined in Entelia-Core as the instance $\mathcal I_{\mathrm{Core}}$ ([`core.md`](core.md)). Every SEM result holds for that instance.
+The SEM specifies no particular type. The types of the Entelia system (Root, Provider, Auth and the rest), the authority they use, their message structure and their guarantees are defined in Entelia-Core; Agent, Tool and the other standard executors in Entelia-SEL. Both are on the instance $\mathcal I_{\mathrm{Core}}$ ([`core.md`](core.md)). Every SEM result holds for that instance.
 
 ## S6. External input and boundaries
 
@@ -147,7 +147,8 @@ External input is nondeterminism of a program: $\mathcal B_\tau$ allows several 
 
 ## S7. Not in SEM
 
-- **In Entelia-Core** ([`core.md`](core.md)): Root, identity, authority, authentication and authorization, requests and message structure, management, discovery, Provider, Agent, Tool, users, and the concrete behaviour of Workers.
+- **In Entelia-Core** ([`core.md`](core.md)): Root, identity, authority, authentication and authorization, requests and message structure, management, discovery and binding, Provider, and the concrete behaviour of Workers.
+- **In Entelia-SEL** ([`overview.md`](overview.md) §1.2): Agent, Tool, Workspace, Model, MCP, Sandbox, human interaction.
 - **In no model:** EM-level or DEM-level authorization, a Worker registry, a global scheduler, and concrete credentials, tokens or policy languages (implementation).
 
 ## S8. Lean plan
