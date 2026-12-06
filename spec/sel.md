@@ -1,10 +1,10 @@
 # Entelia-SEL (Standard Executor Library)
 
-**Draft 2026-12-06, rewritten the same day after review: SEL standardizes contracts with external implementations (SEL0) · not approved** · Standard programs over Entelia-Core ([`core.md`](core.md)), used unchanged, and through it over the SEM, the DEM and the EM. Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
+**Draft 2026-12-06, rewritten the same day after review: the Standard Program Model (SEL2) and contracts with external implementations (SEL4) · not approved** · Standard programs over Entelia-Core ([`core.md`](core.md)), used unchanged, and through it over the SEM, the DEM and the EM. Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
 
 Items marked **(derived)** add no definition: they say how Core semantics are used. Items marked **(proposed)** add a definition, a program contract or an assumption. Each carries the four answers of the design rules (why necessary, why SEL, why not derived, what it excludes) and waits for approval. SEL13 lists open points and the features removed under design rule 0.
 
-## SEL0. Purpose and principle
+## SEL0. Purpose and scope
 
 Entelia does not implement intelligence, tool functionality or authentication. It makes such functionality, supplied from outside, execute, compose, interact and recover safely. **SEL standardizes how external functionality becomes part of an Entelia system, not how it is implemented.**
 
@@ -14,7 +14,123 @@ $$\mathcal T=\mathcal T_{\mathrm{SEL}}\ \sqcup\ \mathcal T_{\mathrm{dev}},\qquad
 
 The split records where a type comes from, not a privilege. Core's guarantees G1–G6 hold for every $\mathcal T$ (`core.md` C2.3).
 
-**Programs parameterized by external functionality (proposed).** An SEL type's program is an SEM program relation with a parameter $\mathcal F$: the contract of the external functionality it uses.
+**Structure.** SEL is a library for defining and composing standard executor programs:
+- the **Standard Program Model** (SEL2): a general, optional way of writing an executor program, translated into an SEM program; not an executor type;
+- **standard interaction contracts** (SEL3) and **external implementation contracts** (SEL4), used by every program below;
+- the **standard executors** (SEL5–SEL10): User, Root, Generic Provider, Session Provider and Session, Agent, Tool.
+
+Any SEL executor, and any developer program, may be written with the Standard Program Model or directly as an SEM program. The SEM says what a program is, Core where it runs, and the Standard Program Model how to write one systematically.
+
+**Three responsibilities** of the executor contracts.
+
+| Level | Programs | Concern |
+|---|---|---|
+| System | User, Root, Generic Provider | administration, registration, discovery, creation |
+| User | Session Provider, Session | per-user environments from external authorization |
+| Task | Agent, Tool; Workspace, Sandbox, Model where needed | work and external effects |
+
+The first goal is a dynamically composable executor system with per-user environments (Phase I, SEL13). It needs no Agent.
+
+## SEL1. What Core already decides
+
+SEL can use these facts; it cannot change them.
+
+| Fact | Source | Consequence for SEL |
+|---|---|---|
+| Payloads are finite multisets; every message occurrence read was written to that endpoint by its owner at the time | `core.md` C2.1, G5 | Request and response are messages. There is no FIFO order (SEL3.2). Who can have written a message is structural. |
+| Allocation names $(x,n,i)$; $\operatorname{CanonicalNames}$ keeps them | C3.1, C3.2, G4 | A program can name a channel it allocates in the same commit (SEL3.3). |
+| Create, connect, register, discover and give access are compositions | C6 | Root and provider protocols are compositions, not operation kinds. |
+| Registration consistency, discovery, provisioning and access | C8, `c_registration_prog`, `c_discovery`, `c_provision`, `c_access`, `c_owner_kept` | SEL6 and SEL7 instantiate them. |
+| An executor ends only by itself, in a fresh activation, owning no endpoint | C7 | No SEL executor, the superuser's included, can end another. |
+| External ingress, egress and acknowledgement; effects may repeat; restore does not undo them | C4, DEM D7 | Effect assumptions are $H_{\mathcal F}$ (SEL10). |
+| To observe new arrivals, a Worker releases its right and acquires a new one | C4, DEM D-V2 | Continuous interaction is a sequence of activations. |
+| An executor waiting for external input does not declare $()$ | C4, E12.3 | User, Session and Agent stay executable while they wait. |
+| Registry and provider are roles; the composition theorems mention no type | C9 | Root and the Generic Provider are SEL types playing those roles. |
+
+## SEL2. Standard Program Model (proposed)
+
+A general way of writing an executor program as the developer's intended state machine, extended with asynchronous event handlers, so that the intended semantics survive asynchronous input. Writing $\mathcal B_\tau$ directly, as a relation on local executions, is low-level. The model gives a structured program $\mathsf P$ and a translation into an SEM program:
+
+$$\mathsf P=(S,D,\operatorname{Init},T,H)\ \xrightarrow{\ \text{translation}\ }\ (S_\tau,\operatorname{Init}_\tau,\mathcal B_\tau).$$
+
+It is not an executor type, not a new execution model and not mandatory. It carries forward the method of the earlier Entelia agent model (`entelia` branch `0.0.2-dev`, `formal/lean/Entelia/Model/Agent.lean`: `Program`, `Commit`, `Handle`, `state_follows_graph`, `Phi_restores`), but not that model's execution machinery (SEL2.6).
+
+*SEL2.1 Requirement.* A developer specifies a business state machine. Messages arrive asynchronously, from other executors or from outside through the Worker: requests, results, interrupts, additional input. The developer needs these guarantees, and Core alone does not state them for a program:
+- graph conformance: every committed change of the business state follows the intended graph or an explicitly permitted handler edge;
+- refinement, where wanted: through a projection, every run is a run of the intended base machine up to stuttering;
+- invariants: a state invariant preserved by every transition and handler holds in every committed state;
+- atomic intake: an event's consumption and its handler's state change are committed together or not at all; each occurrence is taken in at most once in the history the journal replays;
+- deferral: an event not admitted now is not lost.
+
+*SEL2.2 Specification.* A program $\mathsf P=(S,D,\operatorname{Init},T,H)$, optionally $\mathsf P[\mathcal F]$ when its transitions or handlers use external functionality (SEL4), consists of:
+- $X=S\times D$: control state $S$, durable data $D$, initial states $\operatorname{Init}\subseteq X$; encoded into private data as the executor's state, $\Gamma=\{\langle\tau,\operatorname{enc}(x)\rangle\}$;
+- $T\subseteq\mathrm{View}\times X\times X\times\mathrm{Ops}$, the **normal transitions**: from the local view and $x$, the next state $x'$ and the channel operations of the commit (writes, spawns, dups, transfers, closes), in order;
+- $R_t\subseteq S\times S$: the intended graph; each $T$-step has $s'=s$ or $R_t(s,s')$;
+- events $e=(p,m)$, a message $m$ read from an observed endpoint $p$;
+- $\operatorname{Admit}(\Lambda,x,e)$: whether the program takes $e$ in now;
+- $H\subseteq\mathrm{View}\times X\times E\times X$, the **handlers**, with $R_h\subseteq S\times S$; each handler step has $s'=s$ (state-preserving) or $R_h(s,s')$ (state-changing). Handlers perform no channel operation other than the read of their event. Effects belong to $T$, as in the earlier model.
+- Optional: an invariant $\operatorname{Inv}\subseteq X$; a projection $\pi:X\to X_{\mathrm{base}}$ to a base machine $(X_{\mathrm{base}},R_{\mathrm{base}})$.
+
+*SEL2.3 Translation into an SEM program (no new primitive).* $\mathcal B_\tau[\mathsf P](\Lambda,\hat w)$ holds iff $\hat w=[]$ (rest), or $\hat w$ is, in one local execution:
+1. reads $\mathsf{read}\ p_i\ m_i$ of admitted events $e_1,\ldots,e_k$ ($k\ge0$), each $\operatorname{Admit}$ at the state reached so far, with handler steps $x_{i-1}\xrightarrow{H,e_i}x_i$ from $x_0$, the decoded state;
+2. followed by at most one normal transition $(\Lambda,x_k,x',\mathit{ops})\in T$, or none ($x'=x_k$, $\mathit{ops}=[]$);
+3. a Compute writing $\operatorname{enc}(x')$, then $\mathit{ops}$;
+
+and $\hat w$ is a legal local execution (LExec). Handler steps and the normal transition are Compute in one local execution, and the reads and writes are channel operations. So intake and state change form one commit. Which events are admitted first, and whether a commit takes events in or advances $T$, is the program's scheduling policy, a parameter: no scheduling is imposed.
+
+**Clauses.** $\mathcal B_\tau[\mathsf P]$ satisfies SEM clauses 1–4 when:
+- $T$, $H$ and $\operatorname{Admit}$ read only the view and the decoded state (clause 1);
+- legality is required (clause 2);
+- $\operatorname{enc}$ keeps the type (clause 3);
+- every spawn in $T$'s operations carries a typed initial state (clause 4).
+
+*SEL2.4 Guarantees (to prove; for an executor $a$ conforming to $\mathcal B_\tau[\mathsf P]$ in a Core run, over the history the current journal replays):*
+
+| | Guarantee | Statement | From |
+|---|---|---|---|
+| P-1 | Semantic refinement | $\mathcal B_\tau[\mathsf P]$ is an SEM program (clauses 1–4 under the conditions above), so every execution of $\mathsf P$ is a Core execution, with Core's and the SEM's guarantees | the translation |
+| P-2 | State transition integrity | between consecutive commits of $a$: $s'=s$, or a path of $R_h$-edges and at most one $R_t$-edge (`state_follows_graph`, per commit). With a projection $\pi$ such that every $T$- and $H$-step has $\pi(x')=\pi(x)$ or $R_{\mathrm{base}}(\pi(x),\pi(x'))$: the $\pi$-images of $a$'s committed states form a run of $(X_{\mathrm{base}},R_{\mathrm{base}})$ up to stuttering | conformance; Theorem 5.10 |
+| P-3 | Event handling | asynchronous input is taken in only by handlers, only when admitted; an event not admitted is not read and stays in $h(p)$, or is read and kept in $D$ by a state-preserving handler | the translation; G5 |
+| P-4 | State preservation | a state-preserving handler leaves $S$ unchanged (`Phi_restores`); what it may change in $D$, and which invariants it keeps, is the developer's contract (P-6) | the translation |
+| P-5 | Atomic event consumption | each event taken in is a message occurrence written to $p$, read once, in the same commit as its handler's state change | DEM commit atomicity; G5 |
+| P-6 | Invariant preservation | if $\operatorname{Inv}$ holds initially and every $T$- and $H$-step preserves it, it holds in every committed state of $a$ | as P-2, with S-1's restore argument |
+| P-7 | Recovery | after a Worker failure, revoke or restore, $a$ resumes from a committed state of $\mathsf P$; uncommitted handler or transition work is lost, and external effects follow SEL4 | C3, C4, DEM D7 |
+
+*Waiting.* A rest ($\hat w=[]$) is the empty execution of E12. It declares the program done on its current context, and it becomes executable again when that context changes, for example when a message arrives (E12.3, `core.md` C4). A program waiting for **external** input must not rest; it stays executable (C4).
+
+*SEL2.5 Uses.* Any program may use it: User, Root, Providers, Session, Agent, Tool, and developer programs. The examples are illustrations, not definitions:
+- an Agent: $\mathsf{Idle}\to\mathsf{Reason}\to\mathsf{Invoke}\to\mathsf{Wait}\to\mathsf{Reason}$, with handlers for user messages (state-preserving, appended to pending input), tool results, and interrupt (state-changing, to a drain state); the reasoning itself is $\mathcal F_A$ (SEL9);
+- a Tool: $\mathsf{Idle}\to\mathsf{Execute}\to\mathsf{Respond}\to\mathsf{Idle}$, with handlers for cancel and progress. A simple Tool needs no state machine: one local execution reads the request and writes the result.
+
+An interrupt does not stop a running computation in place. A handler records it, and a later normal transition acts on it, as in the earlier model.
+
+*SEL2.6 Not carried over from the earlier model.* The new Core supplies execution, isolation, atomicity and recovery. So these are dropped:
+- engine handling ($\Phi_e$, $t_H$, the measure $\mu$) and engine defaults (drop, forward to parent, resolve Failed);
+- request validation by the engine (`applyReq`): replaced by LExec and the DEM commit;
+- revisions against stale proposals: replaced by DEM rights;
+- agent lifecycle states (Active, Stopped, Ending) as machine state: replaced by C7, with a program's own control states if it wants them;
+- kernel commands and privileged operations.
+
+- **Why necessary.** P-1–P-7 are what a developer needs to keep a business state machine's meaning under asynchronous input. Core gives atomicity and provenance but no statement about a program's intended graph.
+- **Why SEL.** It is a reusable way of constructing program relations, above Core and below no particular executor.
+- **Why not derived.** The SEM's $\mathcal B_\tau$ is arbitrary. The model, its translation and P-2, P-4, P-6 are new; P-3, P-5 and P-7 are derived from Core.
+- **What it excludes.**
+  - a mandatory executor type or an Agent-specific machine;
+  - handlers with effects;
+  - engine-level event handling, defaults or scheduling;
+  - preemption of a running computation.
+
+## SEL3. Standard interaction contracts (derived)
+
+**SEL3.1 Request and response.** A request is a message written by the owner of $p$ to $h(p)$; a response is written back over the same channel. The response goes to whoever owns $\bar p$ when it is committed, which need not be the executor that wrote the request (Rule 5.6).
+
+**SEL3.2 No order.** $h(p)$ is a multiset and a read takes any sub-multiset (Rule 4.10, C2.1): no FIFO order, no implicit pairing. A program that needs either encodes it itself: its own keys, or one channel per outstanding request, obtained by $\mathsf{dup}$.
+
+**SEL3.3 Endpoint handover.** Writing a channel's name into a message transfers nothing. An endpoint changes holder only by $\mathsf{xfer}$ (Rule 5.6), committed by its owner. A program that hands over an endpoint and names it in a message does both in one commit. If the endpoint is allocated in that commit, the name is actual under $\operatorname{CanonicalNames}$ (C3.2, G4).
+
+## SEL4. External implementation contracts (proposed)
+
+An SEL type's program is an SEM program relation with a parameter $\mathcal F$: the contract of the external functionality it uses.
 
 $$\mathcal B_\tau[\mathcal F],\qquad \text{guarantees of the form}\quad \underbrace{H_{\mathcal F}}_{\text{external assumptions}}\ \wedge\ \underbrace{\operatorname{Conforms}_A}_{\text{programs}}\ \Longrightarrow\ G.$$
 
@@ -22,7 +138,7 @@ $$\mathcal B_\tau[\mathcal F],\qquad \text{guarantees of the form}\quad \underbr
 - **Where its correctness lives.** That a Worker's results lie in $\mathcal F$ is part of conformance to $\mathcal B_\tau[\mathcal F]$, so it is a hypothesis on that Worker, never a consequence of the model. Assumptions about effects outside the state (an effect happened, happened once, is idempotent) are $H_{\mathcal F}$.
 - **What "external" means.** Not defined by Entelia. It need not be a separate process or server: a library the Worker runs is external in this sense.
 
-Each SEL program is specified under five headings (SEL1.1): internal semantics, external semantics, interface contract, guarantees, limits.
+Each SEL program is specified under five headings (SEL4.1): internal semantics, external semantics, interface contract, guarantees, limits.
 
 - **Why necessary.** Agents, tools, identity providers, storage and models change independently of Entelia. Guarantees must hold for any implementation meeting a contract, and must say which assumptions are the implementation's.
 - **Why SEL.** SEL is the first model that gives particular programs.
@@ -31,35 +147,9 @@ Each SEL program is specified under five headings (SEL1.1): internal semantics, 
   - SEL definitions of reasoning, planning, tool algorithms, authentication protocols, role models or storage;
   - any SEL guarantee about external functionality itself (correct answers, goal achievement, exactly-once effects).
 
-**Three responsibilities.**
+Every standard executor (SEL5–SEL10), and a Standard Program $\mathsf P[\mathcal F]$, uses this form. Effect assumptions specific to tools are in SEL10.
 
-| Level | Programs | Concern |
-|---|---|---|
-| System | User, Root, Generic Provider | administration, registration, discovery, creation |
-| User | Session Provider, Session | per-user environments from external authorization |
-| Task | Agent, Tool; Workspace, Sandbox, Model where needed | work and external effects |
-
-The first goal is a dynamically composable executor system with per-user environments (Phase I, SEL12). It needs no Agent.
-
-## SEL1. What Core already decides
-
-SEL can use these facts; it cannot change them.
-
-| Fact | Source | Consequence for SEL |
-|---|---|---|
-| Payloads are finite multisets; every message occurrence read was written to that endpoint by its owner at the time | `core.md` C2.1, G5 | Request and response are messages. There is no FIFO order (SEL2). Who can have written a message is structural. |
-| Allocation names $(x,n,i)$; $\operatorname{CanonicalNames}$ keeps them | C3.1, C3.2, G4 | A program can name a channel it allocates in the same commit (SEL2.3). |
-| Create, connect, register, discover and give access are compositions | C6 | Root and provider protocols are compositions, not operation kinds. |
-| Registration consistency, discovery, provisioning and access | C8, `c_registration_prog`, `c_discovery`, `c_provision`, `c_access`, `c_owner_kept` | SEL4 and SEL5 instantiate them. |
-| An executor ends only by itself, in a fresh activation, owning no endpoint | C7 | No SEL executor, the superuser's included, can end another. |
-| External ingress, egress and acknowledgement; effects may repeat; restore does not undo them | C4, DEM D7 | Effect assumptions are $H_{\mathcal F}$ (SEL8). |
-| To observe new arrivals, a Worker releases its right and acquires a new one | C4, DEM D-V2 | Continuous interaction is a sequence of activations. |
-| An executor waiting for external input does not declare $()$ | C4, E12.3 | User, Session and Agent stay executable while they wait. |
-| Registry and provider are roles; the composition theorems mention no type | C9 | Root and the Generic Provider are SEL types playing those roles. |
-
-## SEL1.1 Program specification (proposed form)
-
-Each SEL type $\tau$ is an SEM type $(S_\tau,\operatorname{Init}_\tau,\mathcal B_\tau[\mathcal F_\tau])$, specified under these headings:
+**SEL4.1 Program specification.** Each SEL type $\tau$ is an SEM type $(S_\tau,\operatorname{Init}_\tau,\mathcal B_\tau[\mathcal F_\tau])$, specified under these headings:
 
 | Heading | Content |
 |---|---|
@@ -67,32 +157,24 @@ Each SEL type $\tau$ is an SEM type $(S_\tau,\operatorname{Init}_\tau,\mathcal B
 | Internal semantics | $S_\tau$ (logical state in private data), $\operatorname{Init}_\tau$, the channel protocol, and $\mathcal B_\tau[\mathcal F_\tau]$: the conforming local executions, each a composition of M5 steps (design rule 6) |
 | External semantics | $\mathcal F_\tau$: the functionality an external implementation supplies, as an abstract relation |
 | Interface contract | $H_{\mathcal F_\tau}$: the assumptions on the implementation and its Worker (S6), and how its inputs, outputs, state and effects enter the program |
-| Guarantees | $H\wedge\operatorname{Conforms}_A\Rightarrow G$ (SEL11) |
+| Guarantees | $H\wedge\operatorname{Conforms}_A\Rightarrow G$ (SEL12) |
 | Limits | what Entelia does not guarantee |
 
 The Worker's physical state (caches, connections, harness memory, process state) is not part of $S_\tau$. What must survive a Worker failure must be committed, or recoverable by the external implementation under its contract (C3).
 
-## SEL2. Channel interaction (derived)
+## SEL5. User: the superuser's administrative interface
 
-**SEL2.1 Request and response.** A request is a message written by the owner of $p$ to $h(p)$; a response is written back over the same channel. The response goes to whoever owns $\bar p$ when it is committed, which need not be the executor that wrote the request (Rule 5.6).
-
-**SEL2.2 No order.** $h(p)$ is a multiset and a read takes any sub-multiset (Rule 4.10, C2.1): no FIFO order, no implicit pairing. A program that needs either encodes it itself: its own keys, or one channel per outstanding request, obtained by $\mathsf{dup}$.
-
-**SEL2.3 Endpoint handover.** Writing a channel's name into a message transfers nothing. An endpoint changes holder only by $\mathsf{xfer}$ (Rule 5.6), committed by its owner. A program that hands over an endpoint and names it in a message does both in one commit. If the endpoint is allocated in that commit, the name is actual under $\operatorname{CanonicalNames}$ (C3.2, G4).
-
-## SEL3. User: the superuser's administrative interface
-
-**Purpose.** The system's initial external entry point (`core.md` C4, C5), used by the system's administrator. Individual users act through Sessions (SEL6).
+**Purpose.** The system's initial external entry point (`core.md` C4, C5), used by the system's administrator. Individual users act through Sessions (SEL8).
 
 - **Internal semantics.**
   - State: administrative requests accepted and not yet answered.
   - Initial state: $\Gamma_0(u)=\{\langle\mathrm{User},s_u^0\rangle\}$, $o_0(e_0^+)=u$.
-  - Protocol, one commit each: an administrative input becomes a configuration request to Root over $e_0^+$; a response is read and reported after its commit (C4); the User may also connect services to Root, or providers to services (SEL4.2).
+  - Protocol, one commit each: an administrative input becomes a configuration request to Root over $e_0^+$; a response is read and reported after its commit (C4); the User may also connect services to Root, or providers to services (SEL6.2).
 - **External semantics.** Administrator authentication is external.
 - **Interface contract (proposed).**
   - $H_{\mathrm{admin}}$: only the authorized administrator reaches $u$'s External API. This is a hypothesis on the deployment and on $u$'s Worker (S6), not a Core mechanism.
   - **Retention:** $\mathcal B_{\mathrm{User}}$ never transfers $e_0^+$. The administrative endpoint is never handed to a Session or any other executor.
-- **Guarantee (admin-only configuration).** Assume $H_{\mathrm{admin}}$ and $\operatorname{Conforms}_{\{u,r\}}$. Then every configuration request Root accepts was written by $u$, on an administrative input. It was read through $e_0^-$ (SEL4.1); by retention $u$ owns $e_0^+$ throughout; and by G5 every occurrence read from $e_0^-$ was written by the owner of $e_0^+$.
+- **Guarantee (admin-only configuration).** Assume $H_{\mathrm{admin}}$ and $\operatorname{Conforms}_{\{u,r\}}$. Then every configuration request Root accepts was written by $u$, on an administrative input. It was read through $e_0^-$ (SEL6.1); by retention $u$ owns $e_0^+$ throughout; and by G5 every occurrence read from $e_0^-$ was written by the owner of $e_0^+$.
 - **Limits.** The superuser is a logical administrator, not a privileged executor. $u$ has an ordinary right, and no access to other executors' private data. It has no operation that takes endpoints and cannot end other executors. It is distinct from the Engine's physical control plane (`core.md` C4).
 
 - **Why necessary.** $u$ is exposed. Without $H_{\mathrm{admin}}$ and retention, anyone reaching the External API, or any executor $u$ handed $e_0^+$ to, could configure Root.
@@ -100,7 +182,7 @@ The Worker's physical state (caches, connections, harness memory, process state)
 - **Why not derived.** Core fixes $u$'s position, not its program or its users.
 - **What it excludes.** Configuration by ordinary users through $u$; delegation of the administrative channel.
 
-## SEL4. Root
+## SEL6. Root
 
 **Purpose.** The system's service registry: creation, registration, connection and discovery. It plays the registry role of `core.md` C9.
 
@@ -111,13 +193,13 @@ The Worker's physical state (caches, connections, harness memory, process state)
 - **External semantics.** The deployment's configuration decisions, made by the administrator through $u$. Root has no external interaction.
 - **Program.** An instance of Core's `Registry` role. The registry is Root's data, not the Engine's list of executors.
 
-**SEL4.1 Configuration through the User channel (proposed).**
+**SEL6.1 Configuration through the User channel (proposed).**
 
 $$\operatorname{Allow}_r(p,\mathsf{lookup}(n))\ \text{for every } p\in O_r;\qquad \operatorname{Allow}_r(p,\mathsf{req})\iff p=e_0^-\ \text{ for } \mathsf{req}\in\{\mathsf{create},\mathsf{register},\mathsf{unregister}\}.$$
 
 Root keeps no per-user state, roles or policies. A channel to Root is itself a capability: discovery of the whole registry. It is not access to any particular service.
 
-**SEL4.2 Execution paths (proposed).**
+**SEL6.2 Execution paths (proposed).**
 - **Create** $\mathsf{create}(n,v_0)$, read through $e_0^-$: spawn the child with $v_0$ (C9 create), keep its spawn end $q$, and record $D_r(n)=q$.
 - **Register** $\mathsf{register}(n,f)$, read through $e_0^-$, naming an endpoint $f$. The User first holds an endpoint to the service. In one commit it connects: a dup across that endpoint gives the service a new end and $u$ the other. It transfers its new end $f$ to Root over $e_0^+$ and writes $\mathsf{register}(n,f)$, with $f$'s actual name under $\operatorname{CanonicalNames}$. Root records $D_r(n)=f$ only if $f$ is in its view. The request names an endpoint, so the registered endpoint is never $e_0^-$ itself.
 - **Unregister** $\mathsf{unregister}(n)$, read through $e_0^-$: remove the entry. The endpoint stays owned (C7).
@@ -129,7 +211,7 @@ Root keeps no per-user state, roles or policies. A channel to Root is itself a c
 - *Discovery:* connects the requester to the current owner of $\bar q$ (`c_discovery`).
 - *Service binding:* $D_r(n)$ connects to the service the administrator registered. It holds at registration under $H_{\mathrm{admin}}$, and afterwards as long as that service keeps its end. A conforming service program keeps its end of every channel a registry holds to it, as part of its contract.
 
-- **Why necessary.** Configuration must be the administrator's alone (SEL3). Register needs an execution path that names a real endpoint. Lookup by name needs one entry per name.
+- **Why necessary.** Configuration must be the administrator's alone (SEL5). Register needs an execution path that names a real endpoint. Lookup by name needs one entry per name.
 - **Why SEL.** These are conditions and steps of one program.
 - **Why not derived.** Core's `Registry` registers the endpoint a request is read through, and allows duplicate names. Its policies take only the name.
 - **What it excludes.**
@@ -137,7 +219,7 @@ Root keeps no per-user state, roles or policies. A channel to Root is itself a c
   - authority claimed in message content (`role=admin` grants nothing);
   - discovery restricted per name or per user at Root. If needed, a deployment runs separate ordinary registries, which is a composition.
 
-## SEL5. Generic Provider
+## SEL7. Generic Provider
 
 **Purpose.** Create executors of any type, with an initial environment, as a policy decides.
 
@@ -146,7 +228,7 @@ Root keeps no per-user state, roles or policies. A channel to Root is itself a c
   2. give access for each $k\in G$: dup across $k$, then xfer of the provider's new end to the child;
   3. hand the child to the requester: dup across the kept spawn end, then xfer over $p$.
   
-  The provider may write messages naming the new channels (SEL2.3).
+  The provider may write messages naming the new channels (SEL3.3).
 - **External semantics.** The creation policy, a parameter:
 
   $$\operatorname{Prov}(\Lambda,p,q,s',\langle\tau,s_0\rangle,G),\qquad s_0\in\operatorname{Init}_\tau,\ G\subseteq O^\Lambda,$$
@@ -162,7 +244,7 @@ The requester $a$ holds an endpoint whose dual $b$ owns. $a$ is the holder of th
 
 - **Independent lifecycle.** The child's lifecycle is independent of the provider (C7). Access channels go directly to their targets (C6, `c_owner_kept`).
 
-**SEL5.1 Initial capabilities (proposed).**
+**SEL7.1 Initial capabilities (proposed).**
 
 *Creation endpoints (structural, to prove; no conformance).* After the commit that creates $b$, $b$ owns exactly the endpoints the commit gave it, minus those it no longer owns at the end of the commit:
 1. its end of the spawn channel;
@@ -182,18 +264,18 @@ and the far ends are owned as follows:
 
 This generalizes `c_provision` from one access endpoint to a finite set $G$.
 
-- **Why necessary.** A Session's environment is what it holds at creation (SEL6). Sessions with different access come from one program with different $G$.
+- **Why necessary.** A Session's environment is what it holds at creation (SEL8). Sessions with different access come from one program with different $G$.
 - **Why SEL.** It is the Generic Provider's contract.
 - **Why not derived.** Core's provider gives access through one fixed endpoint. The exact $O'_b$ is a new theorem; its creation-endpoints half is derived.
 - **What it excludes.**
   - handing the child the provider's own endpoint at creation; access is by a new channel;
   - access through an endpoint not in the provider's view.
 
-## SEL6. Session Provider and Session
+## SEL8. Session Provider and Session
 
 **Purpose.** Per-user environments, constructed from the decisions of an external identity provider and policy system.
 
-**SEL6.1 External semantics (proposed).** Two external relations, whose structure SEL does not fix:
+**SEL8.1 External semantics (proposed).** Two external relations, whose structure SEL does not fix:
 
 $$\operatorname{Auth}:\mathcal K\rightharpoonup\mathcal U\times\mathcal C,\qquad \operatorname{Allow}\subseteq\mathcal U\times\mathcal C\times\mathcal Q.$$
 
@@ -221,15 +303,15 @@ $$\operatorname{Auth}:\mathcal K\rightharpoonup\mathcal U\times\mathcal C,\qquad
   - end itself.
 - **External input.** The Session's Worker accepts input only with a credential that verifies to $u$ (VerifiedAuth). It follows E12 and observes arrivals by release and acquire (C4). Exposing a Session is a configuration of the External API.
 
-**SEL6.2 Authorized provisioning (proposed).** Assume VerifiedAuth for the Session Provider's Worker and a conforming Session Provider. Then every Session $b$ it creates on a request with credential $k$, $\operatorname{Auth}(k)=(u,c)$, satisfies:
+**SEL8.2 Authorized provisioning (proposed).** Assume VerifiedAuth for the Session Provider's Worker and a conforming Session Provider. Then every Session $b$ it creates on a request with credential $k$, $\operatorname{Auth}(k)=(u,c)$, satisfies:
 - $\operatorname{Allow}(u,c,\mathsf{createSession})$ and $\Gamma'(b)=\{\langle\mathrm{Session},\operatorname{init}(u,c)\rangle\}$;
 - $O'_b=O_{\mathrm{spawn}}\cup O_{\mathrm{requester}}\cup O_{\mathrm{access}}$, with access exactly through
   $$\{D_{SP}(n):\operatorname{Allow}(u,c,\mathsf{access}(n)),\ n\in\operatorname{dom}D_{SP},\ D_{SP}(n)\in O^\Lambda\}:$$
   what the external policy allows **and** the provider can actually give.
 
-That each $D_{SP}(n)$ is owned by the Session Provider is ownership consistency for a registry created at run time (SEL13). That it leads to service $n$ is service binding (SEL4), a contract of the configuration and of the services.
+That each $D_{SP}(n)$ is owned by the Session Provider is ownership consistency for a registry created at run time (SEL13). That it leads to service $n$ is service binding (SEL6), a contract of the configuration and of the services.
 
-**SEL6.3 Protected services (proposed).** A service program that must authorize requests per user decides each one from a credential it carries, under VerifiedAuth for its own Worker:
+**SEL8.3 Protected services (proposed).** A service program that must authorize requests per user decides each one from a credential it carries, under VerifiedAuth for its own Worker:
 
 $$\operatorname{Accepted}(k,q)\ \wedge\ \operatorname{Auth}(k)=(u,c)\ \Longrightarrow\ \operatorname{Allow}(u,c,q).$$
 
@@ -239,8 +321,8 @@ This is per program; no general authority model is defined. Holding a channel to
 
 | Property | Needs |
 |---|---|
-| authorization at Session creation | SEL6.2 |
-| authorization at each request | SEL6.3: the service re-checks with a current credential |
+| authorization at Session creation | SEL8.2 |
+| authorization at each request | SEL8.3: the service re-checks with a current credential |
 | revocation | the service refuses under the external policy's current answer |
 | removal of an endpoint | ordinary transfer and close by its owner |
 
@@ -252,9 +334,9 @@ Changing the IdP removes no endpoint. A restore brings back an earlier Session s
 - **What it excludes.**
   - an Entelia authentication system, role model, policy language or Auth executor;
   - authority attached to messages rather than verified credentials or endpoints;
-  - a general system-level authority-isolation theorem. Isolation in a given composition is proved on its programs; the concrete run proves it for two users (SEL12).
+  - a general system-level authority-isolation theorem. Isolation in a given composition is proved on its programs; the concrete run proves it for two users (SEL13).
 
-## SEL7. Agent (Phase II, proposed form)
+## SEL9. Agent (Phase II, proposed form)
 
 **Purpose.** An independent executor carrying out tasks with an arbitrary external Agent implementation (any harness).
 
@@ -264,7 +346,7 @@ Changing the IdP removes no endpoint. A restore brings back an earlier Session s
   - $O_A$: outputs and interaction requests (tool calls, provisioning requests, replies).
   
   SEL does not define the algorithm: reasoning, planning, memory and context management are the implementation's.
-- **Internal semantics.**
+- **Internal semantics.** Naturally written as a Standard Program $\mathsf P[\mathcal F_A]$ (SEL2), though any SEM program meeting the contract will do.
   - State $S_{\mathrm{Agent}}\supseteq H_A$: the part of the work state that must survive a Worker failure, committed.
   - $\mathcal B_{\mathrm{Agent}}[\mathcal F_A]$: read inputs from channels, take one $\mathcal F_A$ step in Compute, commit the new state, and write outputs to channels, in one commit.
   
@@ -281,12 +363,12 @@ Changing the IdP removes no endpoint. A restore brings back an earlier Session s
   - termination of the external implementation;
   - recovery of uncommitted harness state.
 
-## SEL8. Tool (Phase II, proposed form)
+## SEL10. Tool (Phase II, proposed form)
 
 **Purpose.** An executor that offers a function supplied by an arbitrary implementation: a library, an HTTP API, a shell command, an MCP server through an adapter. MCP and the other protocols are adapters, not part of SEL.
 
 - **External semantics.** $\mathcal F_T\subseteq S_T\times Q_T\times S_T\times R_T$, a functional contract, not an algorithm.
-- **Internal semantics.** Request, Invocation, Result, Response and Recovery, each a step of $\mathcal B_{\mathrm{Tool}}[\mathcal F_T]$:
+- **Internal semantics** (as a Standard Program $\mathsf P[\mathcal F_T]$, SEL2, or directly). Request, Invocation, Result, Response and Recovery, each a step of $\mathcal B_{\mathrm{Tool}}[\mathcal F_T]$:
   1. read the request;
   2. invoke the implementation in Compute, as an external effect;
   3. commit the result and a record of the request;
@@ -304,7 +386,7 @@ Changing the IdP removes no endpoint. A restore brings back an earlier Session s
   For non-repeatable effects, a committed intent with no committed result identifies uncertain work; it does not give at most once. A Worker can fail just after the effect, and a revoked Worker can still be calling out. A restore past the intent removes it. Not retrying uncertain work is a program contract. At most once needs further hypotheses: effects performed only under a held right, no restore past the intent, or deduplication.
 - **Limits.** No exactly-once effects, and no correctness of the function.
 
-## SEL9. Workspace, Sandbox, Model (Phase II)
+**SEL10.2 Workspace, Sandbox, Model (Phase II).**
 
 Each is an SEL executor only where the executor test holds (overview §1.2): durable state, independent lifecycle, recovery or channel interaction is needed. Otherwise it is code the Worker runs. Each is given as $\mathcal B_\tau[\mathcal F_\tau]$, with $\mathcal F_\tau$ abstract:
 - **Workspace:** logical resource management and an access contract; storage (a filesystem, S3, a database) is external.
@@ -313,67 +395,68 @@ Each is an SEL executor only where the executor test holds (overview §1.2): dur
 
 Each is specialized further only when a concrete requirement justifies it. The external world is not an executor, and no generic Environment type is defined.
 
-## SEL10. System composition (derived)
+## SEL11. System composition (derived)
 
 $$A_0=\{u,r\},\quad L_0=\{e_0\},\quad \tau_u=\mathrm{User},\quad \tau_r=\mathrm{Root}.$$
 
 | Step | What happens | Basis |
 |---|---|---|
 | 1. init | $\operatorname{dinit}(M_0)$; no transition | C5 |
-| 2. administration | the superuser, through $u$, has Root create a Session Provider and service providers | SEL3, SEL4 |
-| 3. configuration | $u$ connects the Session Provider to the services it may give access to; it records them in $D_{SP}$ | SEL4.2, SEL6.1 |
-| 4. session creation | an external user authenticates with the IdP; the Session Provider verifies the credential and checks $\mathsf{createSession}$ | SEL6.1 |
-| 5. capability provisioning | the Session receives the access its user is allowed and the provider can give | SEL5.1, SEL6.2 |
-| 6. use | the Session has executors provisioned through its access and interacts with them | SEL5, SEL6 |
-| 7. task execution (Phase II) | Agents and Tools run with external implementations | SEL7, SEL8 |
+| 2. administration | the superuser, through $u$, has Root create a Session Provider and service providers | SEL5, SEL6 |
+| 3. configuration | $u$ connects the Session Provider to the services it may give access to; it records them in $D_{SP}$ | SEL6.2, SEL8.1 |
+| 4. session creation | an external user authenticates with the IdP; the Session Provider verifies the credential and checks $\mathsf{createSession}$ | SEL8.1 |
+| 5. capability provisioning | the Session receives the access its user is allowed and the provider can give | SEL7.1, SEL8.2 |
+| 6. use | the Session has executors provisioned through its access and interacts with them | SEL7, SEL8 |
+| 7. task execution (Phase II) | Agents and Tools run with external implementations | SEL9, SEL10 |
 | 8. lifecycle | Stop requests; executors end by their own programs | C7 |
 | 9. recovery | Worker failure, revoke, restore | C4, DEM D7, G3 |
 
 Every step is a Core run; no transition is added.
 
-## SEL11. Guarantees
+## SEL12. Guarantees
 
 | | Guarantee | Assumptions | Basis |
 |---|---|---|---|
 | SEL-1 | Bootstrap: $M_0$ valid; $u$, $r$ executable | — | C8 |
-| SEL-2 | Admin-only configuration | $H_{\mathrm{admin}}$; $u$, $r$ conform | SEL3, G5 |
-| SEL-3 | Root ownership consistency, partial function; discovery; service binding | Root conforms; services keep their ends | SEL4 |
-| SEL-4 | Provisioning: typed child, handed to the requester | provider conforms | SEL5, `c_provision`, S-2 |
-| SEL-5 | Initial capabilities $O'_b$; creation endpoints with no conformance | provider conforms | SEL5.1 |
-| SEL-6 | Authorized provisioning | VerifiedAuth; Session Provider conforms | SEL6.2 |
-| SEL-7 | Protected service accepts only allowed requests | VerifiedAuth; the service conforms | SEL6.3 |
-| SEL-8 | Agent: Core's execution guarantees for its work state | Agent conforms; $\mathcal F_A$ | SEL7 |
-| SEL-9 | Tool effects per class | Tool conforms; $H_{\mathcal F_T}$ | SEL8 |
+| SEL-2 | Admin-only configuration | $H_{\mathrm{admin}}$; $u$, $r$ conform | SEL5, G5 |
+| SEL-3 | Root ownership consistency, partial function; discovery; service binding | Root conforms; services keep their ends | SEL6 |
+| SEL-4 | Provisioning: typed child, handed to the requester | provider conforms | SEL7, `c_provision`, S-2 |
+| SEL-5 | Initial capabilities $O'_b$; creation endpoints with no conformance | provider conforms | SEL7.1 |
+| SEL-6 | Authorized provisioning | VerifiedAuth; Session Provider conforms | SEL8.2 |
+| SEL-7 | Protected service accepts only allowed requests | VerifiedAuth; the service conforms | SEL8.3 |
+| SEL-8 | Agent: Core's execution guarantees for its work state | Agent conforms; $\mathcal F_A$ | SEL9 |
+| SEL-9 | Tool effects per class | Tool conforms; $H_{\mathcal F_T}$ | SEL10 |
 | SEL-10 | Lifecycle: independent, ended only by itself | — | C7 |
 | SEL-11 | Recovery: invariants kept by restore | as above | C8, S-1 |
 
-## SEL12. Formalization plan
+## SEL13. Formalization
 
 | Phase | Order | Work |
 |---|---|---|
-| I | 1 | User: retention and admin-only configuration (SEL3) |
-| | 2 | Root: configuration through $e_0^-$, the register path, the name rule; ownership consistency (SEL4) |
-| | 3 | Generic Provider with $\operatorname{Prov}$ as a parameter (SEL5) |
-| | 4 | Creation endpoints; $O'_b$ for a finite $G$ (SEL5.1) |
-| | 5 | Registration consistency for registries created at run time ($D_{SP}$) |
-| | 6 | Session Provider and Session with $\operatorname{Auth}$, $\operatorname{Allow}$ as parameters; authorized provisioning (SEL6.2) |
-| | 7 | A concrete run, User → Root → Session Provider → Session, with two users whose external authorization differs. One Session gets access to a service; the other is refused it and never holds an endpoint to it in the run. A Session then has an executor provisioned through its access. No Agent. |
-| II | 8 | Agent, Tool, Workspace, Sandbox, Model contracts (SEL7–SEL9), each with a concrete external relation in a run |
+| I | 1 | Standard Program Model (SEL2): $\mathsf P$, the translation $\mathcal B_\tau[\mathsf P]$ and its clauses, P-1–P-7, a concrete program with a state-preserving and a state-changing handler in a Core run. The executors below may use it, but need not. |
+| | 2 | User: retention and admin-only configuration (SEL5) |
+| | 3 | Root: configuration through $e_0^-$, the register path, the name rule; ownership consistency (SEL6) |
+| | 4 | Generic Provider with $\operatorname{Prov}$ as a parameter (SEL7) |
+| | 5 | Creation endpoints; $O'_b$ for a finite $G$ (SEL7.1) |
+| | 6 | Registration consistency for registries created at run time ($D_{SP}$) |
+| | 7 | Session Provider and Session with $\operatorname{Auth}$, $\operatorname{Allow}$ as parameters; authorized provisioning (SEL8.2) |
+| | 8 | A concrete run, User → Root → Session Provider → Session, with two users whose external authorization differs. One Session gets access to a service; the other is refused it and never holds an endpoint to it in the run. A Session then has an executor provisioned through its access. No Agent. |
+| II | 9 | Agent, Tool, Workspace, Sandbox, Model contracts (SEL9–SEL10.2), each with a concrete external relation in a run; the Agent example of SEL2.5 |
 
 Lean work starts only after this specification is approved (design rule 3).
 
-## SEL13. Open points and removed features
+**Open points and removed features.**
 
 **Open:**
 1. **Registries created at run time.** Core proves registration consistency for a registry of $M_0$. $D_{SP}$ belongs to an executor created at run time, so the theorem must extend: the invariant at creation, kept by its own commits and others', with its scope limited after a restore to before the creation. It uses the existing creation identities and ownership facts.
-2. **How $D_{SP}$ is filled.** By the User through Root (SEL10 step 3) is the proposal; its protocol is fixed with the concrete run.
+2. **How $D_{SP}$ is filled.** By the User through Root (SEL11 step 3) is the proposal; its protocol is fixed with the concrete run.
 
 **Removed under design rule 0** (no established requirement):
 - *Root policy table, policy order, `assign` protocol and attenuation chain.* Authorization is external.
 - *Entelia's own authentication, roles, policy language and Auth executor.*
 - *Per-name discovery restriction at Root.* Separate registries give it by composition.
 - *Endpoint labels, capability provenance and a general authority-preservation theorem.* Isolation is proved for the programs of a composition, not as a general model.
-- *Request–response correlation keys as an SEL scheme* (SEL2.2).
+- *Request–response correlation keys as an SEL scheme* (SEL3.2).
 - *List* in Root's protocol.
 - *A generic Environment type; a Subagent type.*
 - *A non-transferability guarantee for endpoints.*
