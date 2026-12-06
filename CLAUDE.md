@@ -36,11 +36,12 @@ The workspace rules in `../CLAUDE.md` also apply:
 ## Scope of the models
 
 - **Mathematical Foundations (M0–M5):** the mathematical structure of computation.
-**Purpose.** Let developers define arbitrary programs and run them in a safe distributed execution environment ([`spec/overview.md`](spec/overview.md) §1). The SEM is the last model.
+**Purpose.** Let developers define arbitrary programs and run them in a safe distributed execution environment ([`spec/overview.md`](spec/overview.md) §1). The SEM is the last general model; Entelia-Core is its instantiation as the actual system.
 
 - **Execution Machine (EM):** the synchronous reference machine, the first model with a Worker: how a physical Worker realizes the computation of a logical executor. Unit executions applied atomically; history, replay, restore; execution opportunities; robustness against the Worker's behaviour and failure.
 - **Distributed Execution Machine (DEM):** safe asynchronous, distributed realization of EM executions, preserving their semantics: the simulation between an activation's local execution and the changing authoritative EM state, execution rights and durability.
-- **Specialized Executor Machine (SEM):** type-indexed specialized executor semantics over the common executor machine, selected by the type carried in executor data. Provider, Auth, Agent and Tool are instances, not further models.
+- **Specialized Executor Machine (SEM):** type-indexed specialized executor semantics over the common executor machine, selected by the type carried in executor data: specialization and conformance only. No Root, authority, authentication, requests or Worker behaviour.
+- **Entelia-Core:** the SEM instantiated, $\mathsf{SEM}[\mathcal I_{\mathrm{Core}}]$: Core's data, identity, authentication, authorization, Root, management, discovery, Provider, Agent, Tool and the Core Worker contract, with the system invariants proved for it. No new operation, state or transition. Order: after the SEM Lean.
 
 These are mathematical models, not software architecture layers. Software architecture is decided separately, at implementation.
 
@@ -53,4 +54,5 @@ These are mathematical models, not software architecture layers. Software archit
   - `Executable`: live, and not declared done by an empty execution `(a,(),V̄)` whose recorded context `V̄` (the context the Worker processed; in the DEM the right's stored view) equals its current context. It governs the start of executions (a selection contract in the EM, an acquire premise in the DEM), never commit.
   - Every commit under a valid right, empty or not, is accepted; the basis condition `(η, |J|)`; robustness contracts; conditional progress under a fairness contract.
   - Option 3: the Foundation allows self-transfer and self-duplication (Rules 4.12, 5.5, 5.6). **Done in spec and Lean**; E12 is **done in Lean** (`Execution/Worker.lean`, `Proofs/Worker.lean`, E12.6). The DEM part of option 3 is **done in spec and Lean**: local dup/xfer branch on `q̄ ∈ O^Λ`, `SideOK` removed, commits require `LExecN` (`term` only at `n = 0` from a closed view), D-I (`Proofs/Closed.lean`), and `D_T_commit` holds for every `LExecN` under a held right. D12 is **done in spec and Lean**: acquire requires `Executable`, the empty commit records the right's view (`Rep`) and is applicable under every held right (`d_T_empty`), D-W. The DEM is complete with E12/D12; the SEM is next.
-- **SEM.** [`spec/specialized.md`](spec/specialized.md), approved 2026-12-06 (S10): the common model (instance, types, dispatch, conformance as a Worker contract, S-1–S-3), authority fixed at creation (clause 5), the empty execution in `B_τ` (S2.6). Requests are an SDK convention: S-4 was dropped (false for a general payload monoid, S9). Next: SEM Lean (S8).
+- **SEM.** [`spec/specialized.md`](spec/specialized.md), approved 2026-12-06 and reduced the same day to pure specialization and conformance (S10): instance $(C,\ell,\mathcal T,\operatorname{dec})$, types, dispatch, conformance as a Worker contract, the empty execution in `B_τ` (S2.4), S-1–S-3. Authority, requests (with the S-4 counterexample), Provider, Auth, Agent and Tool moved to Entelia-Core as input. Next: SEM Lean (S8).
+- **Entelia-Core.** [`spec/core.md`](spec/core.md): scope fixed 2026-12-06 (C0–C7); specification not started.

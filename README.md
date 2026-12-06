@@ -4,7 +4,7 @@ Mechanized formal specification and structural safety verification of Entelia in
 
 Design and formalization rules: [`DESIGN_PRINCIPLES.md`](DESIGN_PRINCIPLES.md) (each model adds only what its own semantics needs; contracts before mechanisms; composition before kinds; proofs follow the specification). Agent rules: [`CLAUDE.md`](CLAUDE.md).
 
-The specification is a hierarchy of mathematical models: the **Mathematical Foundations** ($\mathsf M_0$–$\mathsf M_5$), the **Execution Machine** (EM), the **Distributed Execution Machine** (DEM) and the **Specialized Executor Machine** (SEM). They are mathematical models, not software architecture layers; their purpose (let developers define arbitrary programs and run them in a safe distributed execution environment) and relations are described in [`spec/overview.md`](spec/overview.md).
+The specification is a hierarchy of mathematical models: the **Mathematical Foundations** ($\mathsf M_0$–$\mathsf M_5$), the **Execution Machine** (EM), the **Distributed Execution Machine** (DEM) and the **Specialized Executor Machine** (SEM), instantiated as **Entelia-Core**, the formal model of the actual system. They are mathematical models, not software architecture layers; their purpose (let developers define arbitrary programs and run them in a safe distributed execution environment) and relations are described in [`spec/overview.md`](spec/overview.md).
 
 ## Specifications (`spec/`)
 
@@ -15,7 +15,8 @@ The specification is a hierarchy of mathematical models: the **Mathematical Foun
 | [`spec/execution.md`](spec/execution.md) | **Execution Machine (EM)** = $\mathsf M_5$ + atomic execution + history + Worker semantics: how a Worker realizes an executor's computation; the unit execution, applied atomically; journal, replay, restore, identities derived from history | Specification, rewritten 2026-12-05; Lean in `lean/Entelia/Execution/`: every theorem proved except the optional E-A3, a concrete run, reviewed (E11). Worker semantics (E12): approved 2026-12-06 and proved (E-SP, E-X1, E-X2, E-B), with an empty commit in the concrete run |
 | [`spec/distributed.md`](spec/distributed.md) | **Distributed Execution Machine (DEM)**: execution rights, activations with a local view, realization of local executions on the actual EM state (simulation), durability | Specification, rewritten 2026-12-05; Lean in `lean/Entelia/Distributed/`: every theorem proved, a concrete run, reviewed (D11). D12 done: option 3 (every local execution under a held right is committable: D-I, D-T at the DEM), acquire requires `Executable`, the empty commit, D-W |
 | [`spec/redesign.md`](spec/redesign.md) | Rationale for the current EM and DEM, audited against `DESIGN_PRINCIPLES.md` §0 | Rationale; `execution.md` and `distributed.md` hold |
-| [`spec/specialized.md`](spec/specialized.md) | **Specialized Executor Machine (SEM)**: typed executors, programs and conformance; Provider, Auth, Agent, Tool as types | Specification approved 2026-12-06 (S10); Lean next |
+| [`spec/specialized.md`](spec/specialized.md) | **Specialized Executor Machine (SEM)**: typed executors, programs, dispatch and conformance | Specification approved 2026-12-06, reduced to specialization and conformance (S10); Lean next |
+| [`spec/core.md`](spec/core.md) | **Entelia-Core**: the SEM instantiated as the actual system: data, identity, authentication, Root, management, Provider, Agent, Tool, the Core Worker contract, system invariants | Scope fixed 2026-12-06; specification not started |
 
 ## Lean 4 Verification (`lean/`)
 

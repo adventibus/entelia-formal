@@ -1,6 +1,6 @@
 # Entelia — Architectural and Formalization Principles
 
-**Entelia's purpose.** Let developers define arbitrary programs and run them in a safe distributed execution environment: $\forall\mathcal B_\tau.\ \operatorname{Conforms}(\mathcal B_\tau)\Rightarrow\operatorname{Safe}(\mathsf M_{\mathcal B_\tau})$ (`spec/overview.md` §1). Every model serves this purpose; the SEM is the last model.
+**Entelia's purpose.** Let developers define arbitrary programs and run them in a safe distributed execution environment: $\forall\mathcal B_\tau.\ \operatorname{Conforms}(\mathcal B_\tau)\Rightarrow\operatorname{Safe}(\mathsf M_{\mathcal B_\tau})$ (`spec/overview.md` §1). Every model serves this purpose; the SEM is the last general model, and Entelia-Core is its instantiation as the actual system.
 
 ## 0. First Question: Is This an Actual Problem?
 
@@ -355,7 +355,8 @@ Each model answers one question:
 - **Foundation:** how computation is structured.
 - **EM:** how a Worker realizes the computation of a logical executor: unit executions applied atomically, history and restore, execution opportunities, and robustness against the Worker's behaviour and failure.
 - **DEM:** how those executions are realized safely when computation is asynchronous and distributed, and how committed state survives failure.
-- **SEM:** how each executor runs a program that a developer defines; the end point of the modelling: type-indexed specialized executor machines over the common executor machine, dispatched by each executor's type.
+- **SEM:** how each executor runs a program that a developer defines; the last general model: type-indexed specialized executor machines over the common executor machine, dispatched by each executor's type.
+- **Entelia-Core:** how the actual system is built from the SEM: one instance, its programs, initial state and Worker contract, and the system invariants proved for it.
 
 Each model adds only the minimum semantics its purpose needs.
 
