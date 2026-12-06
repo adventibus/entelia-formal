@@ -127,6 +127,16 @@ Two kinds of interaction are kept apart. The **control plane** is physical: whic
 
 Worker placement is physical and changes; executors and channels persist. The External API therefore addresses an executor, not a Worker: whichever Worker holds the executor's right serves it, and a replaced Worker changes nothing the outside world addresses. An implementation may host it in a gateway rather than in the Worker process.
 
+**Root is not the Engine (derived; a clarification, not a definition).** Root is not an abstraction, representation, proxy or logical interface of the Engine. It is an ordinary executor, executed by an ordinary Worker under exactly the same Engine–Worker contract as every other executor: acquire, observe, commit, release, revoke, restore.
+
+- **Everything Root does is program execution.** Creation, registration, discovery, connection and the interactions that lead to termination are local executions built from existing steps (spawn, dup, xfer, read, write, compute) and channels (C6). The Engine does not distinguish Root's commits from any other executor's.
+- **The Engine does not depend on Root.** It is independent of Root's existence, identity, type, program and lifecycle. Root's Worker can fail while the Engine runs on, be replaced by another Worker, and have its right revoked. Root can end under the ordinary conditions (C7), and its ending ends neither the Engine nor any other executor.
+- **Placement has no semantic significance.** An implementation may run Root's Worker in the Engine's process or elsewhere. Colocation may make physical failures coincide. It grants no privilege, and the semantics are the same either way.
+- **Planes.** Root belongs to the logical interaction plane, not to the Engine's execution control plane.
+- **Nothing is added for Root.** No special execution right, direct state access, management operation or privileged Engine interface.
+
+Root's only distinction is that, in the initial configuration, it is connected to $u$ (C5).
+
 **The outside world owns no endpoint.** Every endpoint is owned by an executor (M4), so an external user is never the far end of a Foundation channel. It interacts with an executor through the External API:
 
 - **Ingress.** External input is the program's nondeterminism (SEM S6): the program allows several local executions for one view, and the input selects one. Its data enter private data by Compute ($\ell$ is unrestricted, C2.2). Before the commit, the input is outside the model: if the Worker fails or loses its right, it is not in the system. After the commit, it is part of the journal. A restore reproduces it only if its commit belongs to the retained journal prefix; a restore to an earlier prefix removes it.
