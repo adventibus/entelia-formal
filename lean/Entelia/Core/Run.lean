@@ -13,6 +13,21 @@
   3. `u`'s right does not show the reply. Worker `0` releases it and acquires a new right,
      whose view holds `resp`; `u` reads it.
   4. `u`'s right is revoked (a Worker fault); a new right is acquired as usual.
+  5. Root creates and registers a provider `P` in one commit (`RegStep.create`): `P`'s data
+     names its registry connection `e₁⁻` by the canonical name, which is its actual name.
+  6. `P` provisions `a` (`provisionSteps`): Root gets an end of a channel to `a`, and `a` an
+     access channel to Root. `P` releases, acquires a new right, and provisions `b`.
+  7. Root unregisters `P`; Root still owns `e₁⁺`.
+  8. `P` hands its endpoints back over `e₁` (`ProvStep.handback`), releases, acquires a new
+     right whose view is closed (empty), and ends (`ProvStep.stop`). Its right ends with it;
+     a commit from its earlier Worker is refused. `a` and `b` continue.
+  9. `a` writes to Root over its access channel. `b` does not conform: it overwrites its
+     data with a message no type decodes.
+  10. Root creates and registers a new provider. Root's Worker fails (its right is revoked).
+  11. A restore to the journal prefix after both provisioning commits: executors, channels
+     and registry agree.
+  Registration consistency holds in every state of the run (`registration_run`), with
+  entries (`registration_end`); nothing is required of `u`, `P`, `a` or `b`.
 -/
 
 import Entelia.Core.Programs
@@ -651,5 +666,228 @@ theorem stale_P_refused (w x n : Nat) (lw : List (LStep E D)) (s' : S) :
     | commit hR => rw [hn] at hR; cases hR
     | commitEmpty hR => rw [hn] at hR; cases hR
   | commit hR => rw [hn] at hR; cases hR
+
+/-! ### 11. `a` and `b` continue; `b` does not conform -/
+
+def ΛA0 : LView E D := observe k9 3
+def s23 : S :=
+  { s22 with right := setAt s22.right creA (some ⟨8, 8, 0, ΛA0, 9⟩),
+             issued := fun y => s22.issued y ∨ y = 8 }
+
+theorem step23 : CStepL ℓ M0 s22 (.acquire creA 8 8) s23 :=
+  .other (DStepL.acquire (a := 3) rfl (by decide) (exec_of (cre := creA) (by decide) (by decide) rfl)
+    (by rintro ((((((((h | h) | h) | h) | h) | h) | h) | h) | h) <;> cases h)) (fun _ _ _ _ _ h => by cases h)
+
+/-- `a` writes to Root over its access channel, after `P` has ended. -/
+def lwA : List (LStep E D) := [.comp (va + mk [.req]), .write ⟨fA, .pos⟩ va (mk [.req])]
+def ΛA1a : LView E D := { ΛA0 with priv := va + mk [.req] }
+def ΛA1 : LView E D :=
+  { ΛA1a with
+    priv := va,
+    inc := setAt ΛA1a.inc (⟨fA, .pos⟩ : Ref E).dual (ΛA1a.inc (⟨fA, .pos⟩ : Ref E).dual + mk [.req]) }
+def tA : List (TStep Nat E D) := [.comp 3 (va + mk [.req]), .write ⟨fA, .pos⟩ va (mk [.req])]
+def k10 : EState Nat E D := ⟨applyPath k9.M tA, k9.J ++ [⟨k9.η, creA, tA, none⟩], k9.η⟩
+def s24 : S := { s23 with k := k10, right := setAt s23.right creA (some ⟨8, 8, 1, ΛA1, 9⟩) }
+
+theorem lexecA : LExecN ℓ 0 ΛA0 lwA (some ΛA1) :=
+  ⟨⟨by simp [lwA], trivial, ⟨(by decide : ownerOf k9.M ⟨fA, .pos⟩ = some 3), rfl⟩, rfl⟩,
+    fun h => by simp [lwA] at h⟩
+
+theorem execA : Exec ℓ k9.M 3 tA (applyPath k9.M tA) :=
+  ⟨by simp [tA], ⟨⟨va, by decide, trivial⟩, rfl, ⟨by decide, by decide⟩, by decide, trivial⟩, rfl⟩
+
+theorem step24 : CStepL ℓ M0 s23 (.commit creA 8 8 0 lwA) s24 :=
+  CStepL.commit (a := 3) (ρ := id) (t := tA) (r := some ΛA1) rfl (by decide) lexecA
+    ⟨⟨rfl, rfl, rfl⟩, execA⟩ ⟨creA, execA, by decide, rfl, rfl⟩ ⟨ΛA1, updR_id _, rfl⟩
+    (by simp [tA, PNames, allocName])
+
+/-- The message is on `a`'s access channel, for Root. -/
+theorem access_used : payloadOf k10.M ⟨fA, .pos⟩ = some (mk [.req]) ∧
+    ownerOf k10.M ⟨fA, .neg⟩ = some 1 := by decide
+
+def s25 : S :=
+  { s24 with right := setAt s24.right creB (some ⟨9, 9, 0, observe k10 4, 10⟩),
+             issued := fun y => s24.issued y ∨ y = 9 }
+
+theorem step25 : CStepL ℓ M0 s24 (.acquire creB 9 9) s25 :=
+  .other (DStepL.acquire (a := 4) rfl (by decide) (exec_of (cre := creB) (by decide) (by decide) rfl)
+    (by rintro (((((((((h | h) | h) | h) | h) | h) | h) | h) | h) | h) <;> cases h)) (fun _ _ _ _ _ h => by cases h)
+
+/-- `b` does not conform: it overwrites its data with a message no type decodes. -/
+def lwB : List (LStep E D) := [.comp (mk [.resp])]
+def ΛB1 : LView E D := { observe k10 4 with priv := mk [.resp] }
+def tB : List (TStep Nat E D) := [.comp 4 (mk [.resp])]
+def k11 : EState Nat E D := ⟨applyPath k10.M tB, k10.J ++ [⟨k10.η, creB, tB, none⟩], k10.η⟩
+def s26 : S := { s25 with k := k11, right := setAt s25.right creB (some ⟨9, 9, 1, ΛB1, 10⟩) }
+
+theorem execB : Exec ℓ k10.M 4 tB (applyPath k10.M tB) :=
+  ⟨by simp [tB], ⟨⟨vb, by decide, trivial⟩, rfl, trivial⟩, rfl⟩
+
+theorem step26 : CStepL ℓ M0 s25 (.commit creB 9 9 0 lwB) s26 :=
+  CStepL.commit (a := 4) (ρ := id) (t := tB) (r := some ΛB1) rfl (by decide)
+    ⟨⟨by simp [lwB], trivial, rfl⟩, fun h => by simp [lwB] at h⟩
+    ⟨⟨rfl, rfl⟩, execB⟩ ⟨creB, execB, by decide, rfl, rfl⟩ ⟨ΛB1, updR_id _, rfl⟩
+    (by simp [tB, PNames, allocName])
+
+theorem b_nonconforming : k11.M.2.lookup 4 = some (mk [.resp]) ∧
+    decR (mk [.resp]) = none ∧ decP (mk [.resp]) = none := ⟨by decide, rfl, rfl⟩
+
+/-! ### 12. Root creates and registers a new provider -/
+
+def e2 : E := .alloc 1 3 2
+def e2p : Ref E := ⟨e2, .pos⟩
+def e2n : Ref E := ⟨e2, .neg⟩
+
+def lwR4 : List (LStep E D) :=
+  [.comp (encR [] + mk [.prov e2n]), .spawn (mk [.prov e2n]) e2 .pos, .comp (encR [(8, e2p)])]
+def ΛR4a : LView E D := { ΛR3 with priv := encR [] + mk [.prov e2n] }
+def ΛR4b : LView E D :=
+  { ΛR4a with owned := fun r => ΛR4a.owned r ∨ r = e2p, inc := setAt ΛR4a.inc e2p 0 }
+def ΛR4 : LView E D := { ΛR4b with priv := encR [(8, e2p)] }
+def tR4 : List (TStep Nat E D) :=
+  [.comp 1 (encR [] + mk [.prov e2n]), .spawn 1 5 (mk [.prov e2n]) e2 .pos,
+    .comp 1 (encR [(8, e2p)])]
+def k12 : EState Nat E D := ⟨applyPath k11.M tR4, k11.J ++ [⟨k11.η, creR, tR4, none⟩], k11.η⟩
+def s27 : S := { s26 with k := k12, right := setAt s26.right creR (some ⟨1, 1, 4, ΛR4, 1⟩) }
+
+theorem regR4 : RegStep decR encR ΛR3 lwR4 :=
+  RegStep.create [] 8 _ (mk [.prov e2n]) e2 .pos rfl
+
+theorem fresh_e2 : ¬ ΛR4a.names e2 := by
+  rintro ⟨s, h⟩
+  cases s <;>
+    simp only [ΛR4a, ΛR3, ΛR2, ΛR2b, ΛR2a, ΛR1, ΛR1b, ΛR1a, ΛR0, observe] at h <;>
+    revert h <;> decide
+
+theorem lexecR4 : LExecN ℓ 3 ΛR3 lwR4 (some ΛR4) :=
+  ⟨⟨by simp [lwR4], trivial, ⟨⟨encR [], rfl⟩, fresh_e2⟩, trivial, rfl⟩,
+    fun h => by simp [lwR4] at h⟩
+
+theorem execR4 : Exec ℓ k11.M 1 tR4 (applyPath k11.M tR4) :=
+  ⟨by simp [tR4], ⟨⟨encR [], by decide, trivial⟩, rfl,
+    ⟨encR [], by decide, by decide, by decide⟩, rfl,
+    ⟨encR [] + mk [.prov e2n], by decide, trivial⟩, rfl, trivial⟩, rfl⟩
+
+theorem step27 : CStepL ℓ M0 s26 (.commit creR 1 1 3 lwR4) s27 :=
+  CStepL.commit (a := 1) (ρ := id) (t := tR4) (r := some ΛR4) rfl (by decide) lexecR4
+    ⟨⟨rfl, 5, e2, rfl, rfl, (setAt_id_self e2).symm⟩, execR4⟩ ⟨creR, execR4, by decide, rfl, rfl⟩
+    ⟨ΛR4, updR_id _, rfl⟩ (by simp [tR4, PNames, allocName, e2])
+
+def creP2 : Cre Nat := .alloc 0 12 2
+
+theorem created_P2 :
+    (ids M0 k12.J).exec 5 = some creP2 ∧ k12.M.2.lookup 5 = some (mk [.prov e2n]) ∧
+      ownerOf k12.M e2p = some 1 ∧ ownerOf k12.M e2n = some 5 ∧
+      k12.M.2.lookup 1 = some (encR [(8, e2p)]) := by decide
+
+/-! ### 13. A Worker failure, and a restore -/
+
+/-- Root's Worker fails: its right is revoked; the failed Worker makes no transition. -/
+def s28 : S := { s27 with right := setAt s27.right creR none }
+
+theorem step28 : CStepL ℓ M0 s27 (.revoke creR) s28 :=
+  .other DStepL.revoke (fun _ _ _ _ _ h => by cases h)
+
+/-- A restore to the journal prefix of length `6`, after both provisioning commits. -/
+def k13 : EState Nat E D := ⟨replay M0 (k12.J.take 6), k12.J.take 6, k12.η + 1⟩
+def s29 : S := { k := k13, right := fun _ => none, issued := s28.issued }
+
+theorem step29 : CStepL ℓ M0 s28 (.restore 6) s29 :=
+  .other (DStepL.restore ⟨by decide, rfl⟩) (fun _ _ _ _ _ h => by cases h)
+
+/-- After the restore, executors, channels and registry agree: the registry has the entry
+    for `P`, whose endpoint Root owns; `P`, `a` and `b` are live with their data; the later
+    provider does not exist; no right is held. -/
+theorem restored :
+    k13.M.2.lookup 1 = some (encR [(nP, e1p)]) ∧ ownerOf k13.M e1p = some 1 ∧
+      ownerOf k13.M e1n = some 2 ∧ k13.M.2.lookup 2 = some (encP e1n) ∧
+      k13.M.2.lookup 3 = some va ∧ k13.M.2.lookup 4 = some vb ∧ k13.M.2.lookup 5 = none ∧
+      ∀ cre, s29.right cre = none :=
+  ⟨by decide, by decide, by decide, by decide, by decide, by decide, by decide, fun _ => rfl⟩
+
+/-! ### The run -/
+
+theorem run : CReach ℓ M0 s29 :=
+  .step ⟨_, step1⟩ <| .step ⟨_, step2⟩ <| .step ⟨_, step3⟩ <| .step ⟨_, step4⟩ <|
+  .step ⟨_, step5⟩ <| .step ⟨_, step6⟩ <| .step ⟨_, step7⟩ <| .step ⟨_, step8⟩ <|
+  .step ⟨_, step9⟩ <| .step ⟨_, step10⟩ <| .step ⟨_, step11⟩ <| .step ⟨_, step12⟩ <|
+  .step ⟨_, step13⟩ <| .step ⟨_, step14⟩ <| .step ⟨_, step15⟩ <| .step ⟨_, step16⟩ <|
+  .step ⟨_, step17⟩ <| .step ⟨_, step18⟩ <| .step ⟨_, step19⟩ <| .step ⟨_, step20⟩ <|
+  .step ⟨_, step21⟩ <| .step ⟨_, step22⟩ <| .step ⟨_, step23⟩ <| .step ⟨_, step24⟩ <|
+  .step ⟨_, step25⟩ <| .step ⟨_, step26⟩ <| .step ⟨_, step27⟩ <| .step ⟨_, step28⟩ <|
+  .single ⟨_, step29⟩
+
+/-! ### Registration consistency on the run -/
+
+/-- A Core step in which every commit of Root is empty or a step of the registry program,
+    with canonical names. Nothing is required of any other executor. -/
+def RStep (s s' : S) : Prop :=
+  ∃ l, CStepL ℓ M0 s l s' ∧
+    ∀ w x n lw, l = .commit (.gen 1) w x n lw → ∀ r, s.right (.gen 1) = some r →
+      (lw = [] ∨ RegStep decR encR r.view lw) ∧ Canonical r.rid r.count 1 lw
+
+theorem other_step {s s' : S} {l : Label Nat Nat Nat E D} (h : CStepL ℓ M0 s l s')
+    (hl : ∀ w x n lw, l ≠ .commit (.gen 1) w x n lw) : RStep s s' :=
+  ⟨l, h, fun w x n lw he => absurd he (hl w x n lw)⟩
+
+theorem root_step {s s' : S} {w x n : Nat} {lw : List (LStep E D)} {r0 : Right Nat Nat E D}
+    (h : CStepL ℓ M0 s (.commit creR w x n lw) s') (hr : s.right creR = some r0)
+    (hreg : RegStep decR encR r0.view lw) (hc : Canonical r0.rid r0.count 1 lw) : RStep s s' := by
+  refine ⟨_, h, fun w' x' n' lw' he r hr' => ?_⟩
+  injection he with _ h2 h3 h4 h5
+  subst h2 h3 h4 h5
+  have : r = r0 := by
+    have hr0 : s.right (.gen 1) = some r0 := hr
+    rw [hr0] at hr'; exact (Option.some.inj hr').symm
+  subst this
+  exact ⟨Or.inr hreg, hc⟩
+
+macro "nr" : term =>
+  `(fun _ _ _ _ he => by simp [creU, creR, creP, creA, creB] at he)
+
+theorem runR : StateMachine.Steps ⟨RStep⟩ s0 s29 :=
+  .step (other_step step1 nr) <| .step (other_step step2 nr) <| .step (other_step step3 nr) <|
+  .step (root_step step4 rfl regR1 (by simp [lwR1, Canonical, lallocName])) <|
+  .step (other_step step5 nr) <| .step (other_step step6 nr) <| .step (other_step step7 nr) <|
+  .step (other_step step8 nr) <| .step (other_step step9 nr) <|
+  .step (root_step step10 rfl regR2 (by simp [lwR2, Canonical, lallocName, e1])) <|
+  .step (other_step step11 nr) <| .step (other_step step12 nr) <|
+  .step (other_step step13 nr) <| .step (other_step step14 nr) <| .step (other_step step15 nr) <|
+  .step (root_step step16 rfl regR3 (by simp [lwR3, Canonical, lallocName])) <|
+  .step (other_step step17 nr) <| .step (other_step step18 nr) <| .step (other_step step19 nr) <|
+  .step (other_step step20 nr) <| .step (other_step step21 nr) <| .step (other_step step22 nr) <|
+  .step (other_step step23 nr) <| .step (other_step step24 nr) <| .step (other_step step25 nr) <|
+  .step (other_step step26 nr) <|
+  .step (root_step step27 rfl regR4 (by simp [lwR4, Canonical, lallocName, e2])) <|
+  .step (other_step step28 nr) <| .single (other_step step29 nr)
+
+/-- In `M₀`, Root's registry is empty. -/
+theorem regAt_init : RegAt M0 (RegOf decR) (.gen 1) [] := by
+  intro b d q hb hd hq
+  have hb' : (if b ∈ M0.2.dom then some (Cre.gen b) else none) = some (Cre.gen 1) := hb
+  split at hb'
+  · cases hb'
+    have h1 : (replay M0 []).2.lookup 1 = some (encR []) := by decide
+    rw [h1] at hd; cases hd
+    obtain ⟨st, hst, nm, hm⟩ := hq
+    cases hst
+    exact absurd hm List.not_mem_nil
+  · cases hb'
+
+/-- Registration consistency, non-vacuously, on a run with a non-conforming executor `b`, a
+    Worker failure and a restore: in every state, every entry of Root's registry is an
+    endpoint Root owns. -/
+theorem registration_run (s : S) (hs : StateMachine.Steps ⟨RStep⟩ s0 s) :
+    ∀ b d q, (ids M0 s.k.J).exec b = some creR → s.k.M.2.lookup b = some d → RegOf decR d q →
+      ownerOf s.k.M q = some b :=
+  c_registration_prog valid_M0 decR_encR regAt_init hs
+
+/-- At the end of the run, the restored registry has an entry, and the theorem applies to
+    it. -/
+theorem registration_end :
+    RegOf decR (encR [(nP, e1p)]) e1p ∧ k13.M.2.lookup 1 = some (encR [(nP, e1p)]) ∧
+      ownerOf k13.M e1p = some 1 :=
+  ⟨⟨_, rfl, nP, List.mem_cons_self⟩, restored.1, registration_run s29 runR 1 _ e1p (by decide)
+    restored.1 ⟨_, rfl, nP, List.mem_cons_self⟩⟩
 
 end Entelia.Core.Run
