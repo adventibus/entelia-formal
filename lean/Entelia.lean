@@ -18,3 +18,4 @@ import Entelia.Distributed
 import Entelia.Specialized
 
 import Entelia.Core
+import Entelia.SEL

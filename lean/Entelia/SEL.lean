@@ -1,0 +1,6 @@
+/-
+  Entelia-SEL (`spec/sel.md`).
+-/
+
+import Entelia.SEL.Program
+import Entelia.SEL.Proofs.Program

@@ -432,3 +432,15 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Core.Run.typed_despite_b
 #print axioms Entelia.Core.Run.runCS35
 #print axioms Entelia.Core.Run.runR35
+
+-- Entelia-SEL: the Standard Program Model (SEL2)
+#print axioms Entelia.SEL.sprog_obs
+#print axioms Entelia.SEL.sprog_legal
+#print axioms Entelia.SEL.sprog_kept
+#print axioms Entelia.SEL.sprog_children
+#print axioms Entelia.SEL.programs_of
+#print axioms Entelia.SEL.keptFor_of
+#print axioms Entelia.SEL.sprog_expansion
+#print axioms Entelia.SEL.chain_graph
+#print axioms Entelia.SEL.chain_refine
+#print axioms Entelia.SEL.chain_inv
