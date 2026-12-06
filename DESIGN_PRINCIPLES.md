@@ -356,7 +356,9 @@ Each model answers one question:
 - **EM:** how a Worker realizes the computation of a logical executor: unit executions applied atomically, history and restore, execution opportunities, and robustness against the Worker's behaviour and failure.
 - **DEM:** how those executions are realized safely when computation is asynchronous and distributed, and how committed state survives failure.
 - **SEM:** how each executor runs a program that a developer defines; the last general model: type-indexed specialized executor machines over the common executor machine, dispatched by each executor's type.
-- **Entelia-Core:** how the actual system is built from the SEM: one instance with open types, its execution contract, interfaces and initial state, and the guarantees proved for it, including on concrete registry and provider programs.
+- **CEM:** the machine the actual system runs on: one SEM instance with open types, its execution contract and interfaces, and the guarantees proved for it, including on witness registry and provider programs.
+- **Entelia-Core:** how the actual system is composed from programs on the CEM: the Standard Program Model, the bootstrap, and the system programs User, Root and Generic Provider.
+- **Entelia-SEL:** standard functionality built on Core: Session, Agent, Tool, Workspace, Sandbox, Model.
 
 Each model adds only the minimum semantics its purpose needs.
 

@@ -1,12 +1,12 @@
 # Entelia — Specialized Executor Machine (SEM)
 
-**Specification, started 2026-12-05, revised 2026-12-06 for E12, D12 and option 3 · approved 2026-12-06 · reduced 2026-12-06 to pure specialization and conformance (S10); authority, requests and the system's programs moved to Entelia-Core ([`core.md`](core.md))** · Depends on the DEM ([`distributed.md`](distributed.md)) and the EM ([`execution.md`](execution.md)), used unchanged. Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
+**Specification, started 2026-12-05, revised 2026-12-06 for E12, D12 and option 3 · approved 2026-12-06 · reduced 2026-12-06 to pure specialization and conformance (S10); authority, requests and the system's programs moved to Entelia-Core (since 2026-12-07 split into the CEM, [`cem.md`](cem.md), and Entelia-Core, [`core.md`](core.md))** · Depends on the DEM ([`distributed.md`](distributed.md)) and the EM ([`execution.md`](execution.md)), used unchanged. Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
 
 Approved items are marked **(approved)**. Items still proposed carry the four answers of the design rules (why necessary, why this model, why not derived, what it excludes) and are marked **(proposed)**. The earlier SEM draft (standard Providers on a Root and EM-level authorization) is in the Git history at `4ff51d2`. It depends on concepts that no longer exist and is not restored.
 
 ## S0. Purpose and scope
 
-**Problem.** How does each executor run a program that a developer defines? Entelia's purpose is to let developers define arbitrary programs and run them in a safe distributed execution environment. The SEM gives developer-defined programs their execution semantics. It is the last general model: like the models below it, it assumes nothing about how a particular Entelia system is built. Entelia-Core ([`core.md`](core.md)) is an instantiation of the SEM, not a further machine.
+**Problem.** How does each executor run a program that a developer defines? Entelia's purpose is to let developers define arbitrary programs and run them in a safe distributed execution environment. The SEM gives developer-defined programs their execution semantics. It is the last general model: like the models below it, it assumes nothing about how a particular Entelia system is built. The CEM ([`cem.md`](cem.md)) is an instantiation of the SEM, not a further machine; Entelia-Core ([`core.md`](core.md)) composes the actual system from programs on it.
 
 **Completion criteria.** The SEM is complete when it has:
 
@@ -14,7 +14,7 @@ Approved items are marked **(approved)**. Items still proposed carry the four an
 - **Composability.** Executors running different programs are created and interact in the same machine.
 - **Safety preservation.** No choice or combination of programs breaks the guarantees of the models below. These need no conformance: the DEM checks legality on every commit (S1). Only the guarantees the SEM adds (S-1–S-3) depend on conformance, for the executors they name: $\operatorname{Conforms}_A\Rightarrow\operatorname{Guarantees}_A$.
 
-The SEM holds whatever the programs are for. Root, authority, authentication, requests, Provider, Auth and the concrete behaviour of Workers are not SEM concepts. Entelia-Core, an instance of the SEM, fixes the data, the execution contract, the interfaces and the initial configuration; it treats Root and Provider as ordinary executors and roles, and leaves authentication to programs ([`core.md`](core.md) C0, C11). Agent and Tool are standard executors of Entelia-SEL, built on Core.
+The SEM holds whatever the programs are for. Root, authority, authentication, requests, Provider, Auth and the concrete behaviour of Workers are not SEM concepts. The CEM, an instance of the SEM, fixes the data, the execution contract and the interfaces ([`cem.md`](cem.md) K0, K11); Entelia-Core fixes the initial configuration and treats Root and Provider as ordinary executors and roles ([`core.md`](core.md) C0, C4); both leave authentication to programs. Agent and Tool are standard executors of Entelia-SEL, built on Core.
 
 The DEM answers how a given local execution is applied safely while other executors commit. It leaves open what an executor is for. SEM's question: **for which executor does which program run, which local executions does it produce, and how is that realized by the DEM?**
 
@@ -34,7 +34,7 @@ Every model below uses one common relation for all executors: $\chi$ in $\mathsf
 | | Contains |
 |---|---|
 | Model (this document) | interfaces, their semantics, their realization through the DEM, and the guarantees that follow |
-| Entelia-Core ([`core.md`](core.md)) | one instance $\mathcal I_{\mathrm{Core}}$: its data, its types and programs, its initial state, its Worker contract, and the system invariants proved for it |
+| CEM ([`cem.md`](cem.md)) and Entelia-Core ([`core.md`](core.md)) | one instance $\mathcal I_{\mathrm{Core}}$: its data, its types and programs, its initial state, its Worker contract, and the system invariants proved for it |
 | SDK | programming interfaces corresponding to the model |
 | Implementation | concrete realizations: credential formats, authentication mechanisms, policy languages, agent algorithms, program loading, processes |
 
@@ -114,7 +114,7 @@ What is partitioned is the logical execution semantics, not the EM state or the 
 |---|---|
 | EM, DEM | start an execution only for an executable executor (selection contract, E12; acquire premise, D12); hold a valid right and propose an execution with $\operatorname{LExec}_n$ (checked) |
 | SEM | propose an execution of the executor's program, $(\Lambda,\hat w)\in\mathcal B_\tau$ (assumed, for the executors named) |
-| Entelia-Core | the Core Worker's behaviour and failure semantics, for the instance $\mathcal I_{\mathrm{Core}}$ ([`core.md`](core.md)) |
+| CEM | the Core Worker's behaviour and failure semantics, for the instance $\mathcal I_{\mathrm{Core}}$ ([`cem.md`](cem.md)) |
 | Implementation | select and run the right program correctly |
 
 Every SEM theorem names the set $A$ whose Workers it assumes conform. Nothing is assumed of executors outside $A$. **A Worker that does not conform, holding a right of an executor in $A$, voids every guarantee that depends on that executor.** Supporting such Workers is not a requirement, so the DEM's commit rule is unchanged.
@@ -139,7 +139,7 @@ Every SEM theorem names the set $A$ whose Workers it assumes conform. Nothing is
 
 ## S5. Programs of a particular system
 
-The SEM specifies no particular type. Entelia-Core fixes no type either: its types are open, and its registry and provider programs are concrete examples (`core.md` C9). Agent, Tool and the other standard executors are in Entelia-SEL. Both are on the instance $\mathcal I_{\mathrm{Core}}$ ([`core.md`](core.md)). Every SEM result holds for that instance.
+The SEM specifies no particular type. The CEM fixes no type either: its types are open, and its registry and provider programs are witnesses (`cem.md` K9). User, Root and the Generic Provider are Entelia-Core's ([`core.md`](core.md)); Session, Agent, Tool and the other standard executors are in Entelia-SEL. All are on the instance $\mathcal I_{\mathrm{Core}}$ ([`cem.md`](cem.md)). Every SEM result holds for that instance.
 
 ## S6. External input and boundaries
 
@@ -147,8 +147,9 @@ External input is nondeterminism of a program: $\mathcal B_\tau$ allows several 
 
 ## S7. Not in SEM
 
-- **In Entelia-Core** ([`core.md`](core.md)): the data representation, the execution contract and the concrete behaviour of Workers, the interfaces, the initial configuration with Root, and composition (registration, discovery, provisioning) by ordinary programs. Identity, authority, authentication and authorization are left to programs.
-- **In Entelia-SEL** ([`overview.md`](overview.md) §1.2): Agent, Tool, Workspace, Model, MCP, Sandbox, human interaction.
+- **In the CEM** ([`cem.md`](cem.md)): the data representation, the execution contract and the concrete behaviour of Workers, the interfaces, and composition (registration, discovery, provisioning) by ordinary programs, shown by witnesses.
+- **In Entelia-Core** ([`core.md`](core.md)): the initial configuration with Root, and the system programs User, Root and Generic Provider. Identity, authority, authentication and authorization are left to programs.
+- **In Entelia-SEL** ([`sel.md`](sel.md), [`overview.md`](overview.md) §1.2): Session, Agent, Tool, Workspace, Model, MCP, Sandbox, human interaction.
 - **In no model:** EM-level or DEM-level authorization, a Worker registry, a global scheduler, and concrete credentials, tokens or policy languages (implementation).
 
 ## S8. Lean plan
@@ -174,7 +175,7 @@ The concrete run reads the DEM run (`Distributed/Run.lean`) under a parity insta
 - **Conformance is realistic for nondeterministic programs.** Clauses 2–4 are structural. An SDK can enforce them whatever a program's choices, so an LLM-driven program can still conform.
 - **The empty commit and conformance.** See S2.4.
 - **Review corrections (2026-12-06).** Clause 2 no longer says that a program ends its executor under a fresh right: committable executions are the intersection of $\mathcal B_\tau$ with $\operatorname{LExec}_n$, with no progress assumed beyond it. The safety-preservation criterion (S0) separates the unconditional structural safety of the models below from the SEM's guarantees, which alone depend on conformance.
-- **Moved to Entelia-Core.** The authority component and its clause (formerly S2.4), the request convention (formerly S2.5), the interfaces of Provider, Auth, Agent, Tool and users (formerly S5), and the S-4 counterexample. They were input to the Core specification, not decisions; the Core rewrite of 2026-12-06 left authority, authentication and requests to programs ([`core.md`](core.md) C11).
+- **Moved to Entelia-Core.** The authority component and its clause (formerly S2.4), the request convention (formerly S2.5), the interfaces of Provider, Auth, Agent, Tool and users (formerly S5), and the S-4 counterexample. They were input to the Core specification, not decisions; the Core rewrite of 2026-12-06 left authority, authentication and requests to programs (now [`cem.md`](cem.md) K11).
 
 ## S10. Decisions (2026-12-06)
 
