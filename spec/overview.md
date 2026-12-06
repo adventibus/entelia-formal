@@ -47,7 +47,7 @@ Entelia is specified as four general mathematical models, the concrete machine t
 | the actual system: initial configuration, system programs, composition | Entelia-Core |
 | Session, Agent, Tool and the Agent's environment | Entelia-SEL |
 
-Inside the Mathematical Foundations, $\mathsf M_0$ (State Machine), $\mathsf M_1$ (Executor), $\mathsf M_2$ (Concurrent Executor), $\mathsf M_3$ (Private Executor), $\mathsf M_4$ (Channel) and $\mathsf M_5$ (Capability Channel) are successive specializations. The EM, the DEM and the SEM are not further levels of that chain. Each is a model of its own, built on the one before it. Core's initial configuration has two ordinary executors, a user executor exposed to the outside world and Root, connected by one channel (`core.md` C4); Provider is a role of any executor that creates others; the CEM knows neither (`cem.md` K0). Authentication and authorization are programs' own concerns, not the CEM's or Core's. Agent and Tool are standard executors of Entelia-SEL. None of them is a model.
+Inside the Mathematical Foundations, $\mathsf M_0$ (State Machine), $\mathsf M_1$ (Executor), $\mathsf M_2$ (Concurrent Executor), $\mathsf M_3$ (Private Executor), $\mathsf M_4$ (Channel) and $\mathsf M_5$ (Capability Channel) are successive specializations. The EM, the DEM and the SEM are not further levels of that chain. Each is a model of its own, built on the one before it. Core's initial configuration has two ordinary executors, a user executor exposed to the outside world and Root, connected by one channel (`core.md` C7); Provider is a role of any executor that creates others; the CEM knows neither (`cem.md` K0). Authentication and authorization are programs' own concerns, not the CEM's or Core's. Agent and Tool are standard executors of Entelia-SEL. None of them is a model.
 
 ### 1.1 Entelia as a whole
 
@@ -116,7 +116,7 @@ The relations differ in kind. Only the Foundations are a chain of one-step refin
 
 ## 3. Identifiers
 
-Statements and sections are labelled by model: E-… and E0–E12 for the EM, D-… and D0–D12 for the DEM, S-… and S0–S10 for the SEM, K0–K11 for the CEM, C0–C9 for Entelia-Core, SEL0–SEL8 for Entelia-SEL. The Lean names follow: for example `e_A2`, `d_4`, `EState`, `DState`, `ReachD`.
+Statements and sections are labelled by model: E-… and E0–E12 for the EM, D-… and D0–D12 for the DEM, S-… and S0–S10 for the SEM, K0–K11 for the CEM, C0–C12 for Entelia-Core, SEL0–SEL8 for Entelia-SEL. The Lean names follow: for example `e_A2`, `d_4`, `EState`, `DState`, `ReachD`.
 
 ## 4. Verification state
 
@@ -132,7 +132,7 @@ Statements and sections are labelled by model: E-… and E0–E12 for the EM, D-
 | 6 | SEM Lean, concrete run, review | Done 2026-12-06 ([`specialized.md`](specialized.md) S8) |
 | 7 | CEM specification (formerly Entelia-Core) | Approved 2026-12-06, rewritten after review ([`cem.md`](cem.md) K11) |
 | 8 | CEM Lean, concrete run, review | Done and closed 2026-12-06 ([`cem.md`](cem.md) K10) |
-| 9 | Entelia-Core specification and Lean | Restructured 2026-12-07 ([`core.md`](core.md)): C2 closed, C4–C6 approved, C-L1–C-L7 done; Generic Registry and Generic Provider next |
+| 9 | Entelia-Core specification and Lean | Restructured 2026-12-07 ([`core.md`](core.md)): reordered 2026-12-07 into System Model (C0–C8), Programming Model (C9), Interfaces (C10), witnesses and records (C11, C12); C9 closed; C2–C6 contracts approved; C-L1–C-L7 done; formalization of the contracts next (C12.3) |
 | 10 | Core API specification | After the Core formal specification |
 | 11 | Entelia-SEL formal contracts | After Core ([`sel.md`](sel.md), draft) |
 
