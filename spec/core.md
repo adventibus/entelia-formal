@@ -146,11 +146,17 @@ Root's only distinction is that, in the initial configuration, it is connected t
 - **Executability.** An executor that waits for external input does not declare $()$ (E12.3), so it stays executable on its unchanged context. Alternatively, a boundary executor receives the input and passes it on as a channel message, which changes the waiting executor's context and makes it executable again.
 - **Hypotheses.** That an input came from the party it claims, or that an effect happened once, is a hypothesis on the boundary executor's Worker (S6), never a consequence of the model.
 
+**$u$ is the entry point, not the only boundary.** Two things are kept apart:
+- *the system's initial external entry point:* the user executor $u$, the only executor the External API exposes at the start (C5);
+- *external interaction of any executor:* any executor's program may take external input or perform external effects, such as a Model executor calling an LLM API or a Tool executor calling an external service. Each does so under its own SEM S6 contract, with the hypotheses on its own Worker, under the same ingress, egress, acknowledgement and restore rules as above.
+
+$u$ does not monopolize external interaction. A guarantee about a program that interacts with the outside world states that program's S6 hypotheses; a guarantee about a program that does not (such as the registry of C9) needs none.
+
 **Exposure.** Which executors the External API exposes, at the start and later, is a configuration of the interface, not a model notion. In the actual system's configuration (C5) it exposes only the user executor $u$.
 
 **Logical duplicates.** D-3 prevents a commit $(x,n)$ from being applied twice. It does not prevent the same external request from being processed again under a new right after a Worker failure, creating a second executor. A program that must process a request once has to say so in its own request contract (for example, by recording handled requests in its data in the same commit).
 
-**The user executor.** The actual system represents the outside world inside the model by an ordinary executor $u$ (C5). Its Worker serves the External API: it turns external input into $u$'s local executions, commits them, and writes requests to channels. Every interaction after that commit is SEM: other executors see only channel messages. So the S6 hypotheses concern only $u$'s Worker, and no other program's guarantees depend on the outside world. $u$'s right is an ordinary right: acquired, released, revoked and lost on restore like any other, and acquired again by the ordinary DEM acquire. While held, no other Worker can execute $u$ (exclusive execution), and no other executor can change $u$'s private data (Theorem 5.10).
+**The user executor.** The actual system represents the outside world inside the model by an ordinary executor $u$ (C5). Its Worker serves the External API: it turns external input into $u$'s local executions, commits them, and writes requests to channels. Every interaction after that commit is SEM: other executors see only channel messages from $u$. So the user-facing boundary hypotheses (S6) concern only $u$'s Worker, and Root's guarantees do not depend on the outside world. $u$'s right is an ordinary right: acquired, released, revoked and lost on restore like any other, and acquired again by the ordinary DEM acquire. While held, no other Worker can execute $u$ (exclusive execution), and no other executor can change $u$'s private data (Theorem 5.10).
 
 ## C5. Initial configuration (approved)
 
@@ -168,7 +174,7 @@ $$\Gamma_0(u)=\{\langle\tau_u,s_u\rangle\},\ s_u\in\operatorname{Init}_{\tau_u};
 
 The types and programs of $u$ and $r$ are parameters. The External API initially exposes only $u$ (C4). The DEM state is $\operatorname{dinit}(M_0)$: no right is issued, and the first acquire of $u$ by the User Worker is an ordinary acquire. System initialization is therefore not a transition: it is the choice of the SEM's initial state. Root is special only in being there at the start and reachable from $u$; C9 gives concrete programs for both.
 
-- **Why necessary.** The outside world owns no endpoint (C4), so something must be exposed. Exposing $u$ rather than Root keeps the boundary hypotheses (S6) off every program whose guarantees are proved, Root's included.
+- **Why necessary.** The outside world owns no endpoint (C4), so something must be exposed. Exposing $u$ rather than Root keeps the user-facing boundary hypotheses (S6) off Root and every program that does not itself interact with the outside world.
 - **Why Core.** The initial state of the actual system is Core's decision.
 - **Why not derived.** The SEM takes $M_0$ as given.
 - **What it excludes.** A Root that handles external input itself, in the actual system's configuration. The general conditions above still allow other configurations, and G1–G6 hold for all of them.
