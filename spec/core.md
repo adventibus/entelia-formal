@@ -1158,6 +1158,8 @@ Composition conditions, each on one party: `LookupConditions` (on every registry
 - No definition or contract changed; the requester and the child are witness programs of this run. No restore in Run C (restores are in Run B).
 - Not in Run C: one executor implementing both a registry and an ordinary provider role; external provisioning; Stop; decomposition; cleanup and return.
 
+**Approved 2026-12-07 (15993ca).** The concrete application of `system_composition` establishes that the principal Core composition theorem is realizable; Run C is kept as a regression witness. Order of the witness extensions: (1) registry and ordinary provider roles in one executor, shown as one ordinary Standard Program satisfying both existing role contracts, with no composite executor type, role-composition mechanism or execution abstraction, the role policies independent, and registry Create, ordinary provisioning and external provisioning kept distinct; (2) external provisioning; (3) Stop, return, cleanup and decomposition. Design decisions are reported before formalization.
+
 ### C12.4 Four answers
 
 **For C4.1, C5.1 and C6.1 (formerly C10.7).**
