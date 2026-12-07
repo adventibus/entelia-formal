@@ -1078,6 +1078,8 @@ Then the Core closing review and the four gates. SEL formalization starts only a
 
 **Statements after the review corrections of 2026-12-07** (Lean, `Contract/Statements.lean`): `RequestResultAssociation` (association, provenance by the writing occurrence), `ResultHandover` (handover at the transfer step, and after the commit if nothing later moves the endpoint or the channel end), R-1, R-4 (`additions_accepted`, proved), R-5/R-5′, V-1/V-2 (`ProvisioningCorrectness`, with SEM typed initialization), V-2′, X4.1, X4.2 (`persistent_access_of_retention`, proved), X4.3, C6.4 steps 2–5 (`CompositionUnit`) and steps 1–5 (`SystemComposition`), whose hypotheses are the interactions observed through X-1 (lookup and provisioning answers), conformance and retention ("once held, kept"); access to the provider, the child and its initialization are derived through X-1, R-5/R-5′ and V-1/V-2/V-2′, not assumed.
 
+**childHeld correspondence, proved 2026-12-07** (`Contract/ChildHeld.lean`): in a CEM commit with canonical names whose step $i$ spawns with spawn end $q$, the child $b$ is new, owns $\bar q$, and owns after the commit exactly `Provider.childHeld q i lw` (`Provider.childHeld_owner`, from `Provider.childFold_owner` along the realization). This is the ownership part of V-2: the contract's exactness, stated over `childHeld`, is exactness over actual ownership, under legality and CanonicalNames only.
+
 ### C12.4 Four answers
 
 **For C4.1, C5.1 and C6.1 (formerly C10.7).**

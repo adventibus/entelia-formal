@@ -497,3 +497,5 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Core.release_step
 #print axioms Entelia.Core.additions_accepted
 #print axioms Entelia.Core.persistent_access_of_retention
+#print axioms Entelia.Core.Provider.childFold_owner
+#print axioms Entelia.Core.Provider.childHeld_owner
