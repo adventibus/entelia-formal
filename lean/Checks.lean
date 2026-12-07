@@ -509,3 +509,7 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Core.observed_ownership
 #print axioms Entelia.Core.registration_consistency
 #print axioms Entelia.Core.composition_unit
+#print axioms Entelia.Core.origin_from
+#print axioms Entelia.Core.payload_from_prefix
+#print axioms Entelia.Core.journal_provenance
+#print axioms Entelia.Core.write_owner

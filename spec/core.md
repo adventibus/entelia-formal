@@ -1100,6 +1100,12 @@ Then the Core closing review and the four gates. SEL formalization starts only a
 
 Restored records are never sources, and no final history is used for an earlier observation.
 
+**X-1, layer 1 (message provenance) proved 2026-12-07** (`Contract/Proofs/Origin.lean`). This is infrastructure; no statement changes:
+- `origin_from`: every record of the journal at $t$, from the journal at $t_0$ on, that writes occurrences of $\mu$ at $p$ is the record of a commit of its own executor made in $[t_0,t)$. That commit is still in the executor's history retained at $t$, at the same journal position, and its local steps write occurrences of $\mu$ through $p$;
+- `payload_from_prefix`: when the journal at $t$ extends the journal at $t_0$, the payload at $p$ is bounded by the payload at $t_0$ plus what the later records wrote;
+- `journal_provenance`: the combination of the two, giving the actual writer of an occurrence new since $t_0$;
+- `write_owner` (attribution): a write through $p$ is by the owner of $p$ at the commit's start.
+
 ### C12.4 Four answers
 
 **For C4.1, C5.1 and C6.1 (formerly C10.7).**
