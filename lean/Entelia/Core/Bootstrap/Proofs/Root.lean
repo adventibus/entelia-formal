@@ -1,7 +1,7 @@
 /-
   Entelia-Core — Proofs: Root (`spec/core.md` C11.2)
 
-  * P-1 for Root: a valid Standard Program (`UserRootParams.root_wellFormed`).
+  * P-1 for Root: a well-formed Standard Program (`UserRootParams.root_wellFormed`).
   * Admin-only configuration, program level: a handler changes the entries, or records
     creation work, only on a request read through `e₀⁻` (`root_admin_only_configuration`); a transition changes
     the entries only by doing creation work (`root_transition_entries`).
@@ -33,7 +33,7 @@ namespace UserRootParams
 
 variable (A : UserRootParams N E K C) {I : Instance E C} {τ : I.T}
 
-/-- P-1 for Root: a valid Standard Program, when its states are typed `τ` and the children it
+/-- P-1 for Root: a well-formed Standard Program, when its states are typed `τ` and the children it
     creates have typed initial states. -/
 theorem root_wellFormed (hge : ∀ x, A.rootDec (A.rootEnc x) = some x)
     (hty : ∀ x, typeOf I (A.rootEnc x) = some τ) (hinit : ∀ k, TypedInitialData I (A.init k)) :

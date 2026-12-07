@@ -1,7 +1,7 @@
 /-
   Entelia-Core — Proofs: the Standard Program Model (`spec/core.md` C9.3, C9.4)
 
-  P-1: a valid Standard Program is an SEM program (clauses 1–4: `translation_agree_iff`, `translation_legal`,
+  P-1: a well-formed Standard Program is an SEM program (clauses 1–4: `translation_agree_iff`, `translation_legal`,
   `translation_keeps_type`, `translation_spawns_typed`; `programs_of_wellFormed` for an instance all of whose types are
   Standard Programs; `keptFor_of_wellFormed`, `childrenFor_of` for CEM's per-type hypotheses).
 
@@ -157,7 +157,7 @@ theorem StandardProgram.translation_spawns_typed (hV : P.WellFormed) {Λ : Local
       · simp at hs
       · exact absurd hs List.not_mem_nil
 
-/-- P-1: an instance all of whose types are valid Standard Programs satisfies clauses 1–4. -/
+/-- P-1: an instance all of whose types are well-formed Standard Programs satisfies clauses 1–4. -/
 theorem StandardProgram.programs_of_wellFormed (Pf : ∀ τ, StandardProgram I τ) (hB : ∀ τ, I.program τ = (Pf τ).Translation) (hV : ∀ τ, (Pf τ).WellFormed) :
     I.WellFormed where
   observable τ Λ1 Λ2 w h := by rw [hB τ]; exact StandardProgram.translation_agree_iff (hV τ) h w

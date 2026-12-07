@@ -250,7 +250,7 @@ def ObservedOwnership (ℓ : C → C → Prop) (M0 : RawState4 U E C) : Prop :=
     provisioning commit (written by `P` before it transfers `g`), and none in `A`'s other
     commits up to `j5` in `A`'s history retained at `j5` (`A` holds `g` from `j2 + 1`, so no
     one else writes on it); H3: `B` conforms to the child's clause and keeps `h`; retention of `d`
-    and `d̄`; `B` keeps its reference. -/
+    and `d̄`; `B` keeps its RegistryRef `Endpoint(d)`. -/
 def CompositionHypotheses (M0 : RawState4 U E C) (π : Protocol E Msg) (ρE : EnvironmentInterpretation E C) (P : Provider.Role E Msg)
     (tr : List (TraceStep W X U E C)) (creA creP creB creR : ExecutorIdentity U) (j2 j4 j5 j : Nat)
     (cb : Endpoint E) (v : C) (hd : Provider.Handover E) (d : Endpoint E) : Prop :=

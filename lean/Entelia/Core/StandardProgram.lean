@@ -105,7 +105,7 @@ inductive Expansion : P.X → P.X → Prop
       P.T Λ x o x1 → Expansion x1 x' → Expansion x x'
 
 /-- The same program over another instance of the same data: a Standard Program refers to
-    its instance only through `ℓ` (in `B`) and `dec` (in `Valid`). Used to give an instance
+    its instance only through `ℓ` (in `Translation`) and `dec` (in `WellFormed`). Used to give an instance
     whose programs are Standard Programs. -/
 def reindex (I' : Instance E C) (τ' : I'.T) : StandardProgram I' τ' :=
   ⟨P.X, P.Control, P.control, P.Input, P.dec, P.enc, P.Init, P.Admit, P.H, P.T, P.Rest, P.Rt, P.Rh⟩

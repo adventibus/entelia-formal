@@ -1,7 +1,7 @@
 /-
   Entelia-Core — Proofs: the User (`spec/core.md` C11.1)
 
-  * P-1 for the User: its program is a valid Standard Program (`user_wellFormed`).
+  * P-1 for the User: its program is a well-formed Standard Program (`user_wellFormed`).
   * Program-level provenance: channel events leave the User's state unchanged (`user_channel_event`),
     external events append their items (`user_external_event`); every item of the state an intake
     reaches was in the decoded state or came with an external event of that intake
@@ -46,7 +46,7 @@ def RequestOf : AdminItem N E K → C → Prop
 
 variable {I : Instance E C} {τ : I.T}
 
-/-- P-1 for the User: a valid Standard Program, when its states are typed `τ`. -/
+/-- P-1 for the User: a well-formed Standard Program, when its states are typed `τ`. -/
 theorem user_wellFormed (hge : ∀ x, A.userDec (A.userEnc x) = some x)
     (hty : ∀ x, typeOf I (A.userEnc x) = some τ) : (A.userProgram I τ).WellFormed where
   dec_enc := hge

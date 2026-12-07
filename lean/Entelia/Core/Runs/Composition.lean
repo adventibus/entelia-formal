@@ -445,7 +445,7 @@ theorem instance_program_eq : ∀ τ, I.program τ = (programOf τ).Translation
 theorem dec_iff (d : D) (x : Σ τ : Ty, St τ) : I.dec d = some x ↔ d = MessageMultiset.single (enc x) :=
   cemInstance_dec_iff decM_enc enc_of_decM d x
 
-/-! ## P-1: the five are valid Standard Programs, hence SEM types -/
+/-! ## P-1: the five are well-formed Standard Programs, hence SEM types -/
 
 theorem typeOf_single_enc (x : Σ τ : Ty, St τ) : typeOf I (MessageMultiset.single (enc x)) = some x.1 := by
   show ((MessageMultiset.theOnly (MessageMultiset.single (enc x))).bind decM).map Sigma.fst = _

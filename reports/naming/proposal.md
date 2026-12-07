@@ -56,7 +56,7 @@ Most kept rows are run-local objects and step facts of the concrete runs, or nam
 |---|---|
 | types, structures, inductives, predicates and relations | `UpperCamelCase` |
 | functions, fields, constructors | `lowerCamelCase`; **exception:** a field that is a symbol of the specification keeps the symbol (`StandardProgram.X`, `.Init`, `.H`, `.T`; `EMState.M`, `.J`, `.η`; `Instance.ℓ`, `.T`, `.S`, `.dec`, `.Init`) |
-| theorems and lemmas | `snake_case`; lowerCamelCase identifiers inside keep their case (`ownerOf_transfer`) |
+| theorems and lemmas | `snake_case`; lowerCamelCase identifiers inside keep their case (`ownerOf_reassign`) |
 | namespaces, modules, filenames | meaningful `UpperCamelCase`; no `M0_` prefixes; no opaque names (`Easy`, `Sim`, `Prov`, `Exact`) |
 | specification labels (E8, D-T, S-1, K3.1, G5, C8.4, V-2, R-1, P-3, Run A) | in doc comments and correspondence tables only, never an identifier. A proposition and its proof share the name: `RegistrationConsistency` / `registration_consistency` |
 | prefixes | none that the namespace already gives (`c_`, `d_`, `e_`, `core_`, `provider_` inside `GenericProvider`). Where several layers are opened together, names stay distinct across them (§3, D-names) |
@@ -83,7 +83,7 @@ The ten pairs to be kept apart, then every other term the refactor fixes. "Prose
 | "end" of a channel in a given role | end (spawn end, handover end, the child's end) | `childEnd`, `requesterEnd` | — | kept; core.md C3 gets one sentence saying an end is an endpoint in a role |
 | executor identity by replay | **identity** (executor identity, channel identity) | `ExecutorIdentity`, `ChannelIdentity` (ctors `initial`, `allocated`); `Identities` (fields `executor`, `channel`) | `Cre`, `CRef`, `Ids`; EM E4.1 "executor references" | one term: execution.md E4.2 already says "identity" |
 | channel names of the CEM, $\mathrm{init}(e)\mid(x,n,i)$ | channel name; allocation name | `ChannelName` (ctors `initial`, `allocated`) | `CName` | name ≠ identity |
-| journal $J$ | journal, of **records** | `Record` (fields `generation`, `actor`, `steps`, `declaredContext`) | `gen`, `cre`, `decl` | `gen` clashed with the constructor `.gen` |
+| journal $J$ | journal, of **records** | `Record` (fields `generation`, `actorIdentity`, `steps`, `declaredContext`) | `gen`, `cre`, `decl` | `gen` clashed with the constructor `.gen` |
 | what the journal keeps of one executor | **retained history** of **committed executions** | `retainedHistory`, `CommittedExecution` | — | kept |
 | list of transitions | **trace** of trace steps | `TraceStep` (field `label`) | `l` | kept |
 | state validity | **valid**, validity (`Valid4`, `ValidE`) | `Valid…` only for states | Core C9 `Valid` → `WellFormed`; SEM `Instance.Programs` → `Instance.WellFormed` | "valid" means one thing |
@@ -248,6 +248,24 @@ The checks are in a scratch Lean file run against the tree before the removal. C
   - `C_Core`/`ℓ_Core`/`dec_Core`/`E_Core` in the CEM are now `…_CEM`.
   - The SEM's $\mathcal I_{\mathrm{Core}}$ is now $\mathcal I_{\mathrm{CEM}}$.
   - The layers' root-module headers named modules from before the refactor; they now name the current modules.
-- **E11 `atomicCommits`** was no longer in the text when this stage started. Nothing remained to change.
+- **E11 `atomicCommits`** was still in the text, though this record first said it was not. The closing review found it, and it now reads `emCommits`.
 - **Release statements.** README now says "release candidate". The documents' "Released in v0.1.0 (2026-12-07)" headers and `docs/releases/0.1.0.md` are left for the release commit: that commit dates the replacement release, after approval.
-- **Stale names found by scanning.** The documents' backticked identifiers were checked against the declaration dumps before and after the refactor. Every name that named a pre-refactor declaration and no current one was replaced.
+- **Stale names.** A scan checked the documents' backticked identifiers against the declaration dumps from before and after the refactor. It replaced every name that named a pre-refactor declaration and no current one. It missed names whose short form still exists in another layer; the closing review found those, and they are fixed.
+
+**Closing review (independent, of the text).**
+- **Scope.** The review covered the specifications, README, CLAUDE.md's naming section, these records and the Lean doc comments. It checked every correspondence-table entry against the declarations and their labelled doc comments.
+- **Blocking issue: one, fixed.** C12.3's definitions table cited `B`; the name is now `Translation`.
+- **Minor issues, fixed:**
+  - stale names whose short form survives elsewhere: `typed_run`, `initTyped`, the SEM fields `kept`/`children`, `c_…`, `atomicCommits`, `disjoint`, `owns_none`, `valid`;
+  - "reference" for identity, and "label" for executor name, in the EM and DEM;
+  - "local-view sufficiency" in the README;
+  - "validity" for programs in Core, now "well-formedness";
+  - "response" in the CEM, now "answer";
+  - one wording for recovery, the glossary's;
+  - the `Record` field `actorIdentity` in the glossary;
+  - the naming example `ownerOf_reassign`;
+  - Lean doc comments: `incoming`, "Global steps", `→_E^all`, `RegistryProgram`, `Translation`/`WellFormed`, RegistryRef, "well-formed Standard Program".
+- **Left as is.**
+  - "Contract conformance" stays: the glossary row (program/contract conformance → *conformance*) allows it.
+  - A few Lean identifiers keep old rule tokens: `ownerOf_redc`, `ownerOf_rede`, `execPath_dom_of_no_rede`, `rpath_no_rede`, `path_rede_gone`, and Core's `creData_*` beside the SEM's `creationData`. Renaming them would be a further Lean rename after the audit, outside the approved scope. They are recorded here, not changed.
+- **Prose.** The review found no prose edit that changes a statement's meaning.

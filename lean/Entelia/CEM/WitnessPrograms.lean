@@ -10,7 +10,7 @@
   commit ends with its new state as its data. A policy is part of the program: here a
   predicate on request names, the minimal one K9 needs; no authorization framework.
 
-  Registry (the role of Root, `Registry`). State: a list of entries `(name, endpoint)`.
+  Registry (the role of Root, `RegistryProgram`, `RegistryStep`). State: a list of entries `(name, endpoint)`.
   1. create and register: on a request `create(n)` read on `p`, if the policy allows `n`,
      spawn a provider with initial data `child` allows, keep the end `⟨e, σ⟩` of the new
      channel (the provider owns the other end, a channel to the registry; that its state

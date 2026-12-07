@@ -27,7 +27,7 @@ def EmptyCommit (M0 : RawState4 U E C) (k : EMState U E C) (a : U) (V : Context 
 def Restore (M0 : RawState4 U E C) (k : EMState U E C) (i : Nat) (k' : EMState U E C) : Prop :=
   i ≤ k.J.length ∧ k' = ⟨replay M0 (k.J.take i), k.J.take i, k.η + 1⟩
 
-/-- E6, E12: `→_K^all`, commit (`n ≥ 1`), the empty commit (`n = 0`) or restore. -/
+/-- E6, E12: `→_E^all`, commit (`n ≥ 1`), the empty commit (`n = 0`) or restore. -/
 def EMStep (ℓ : C → C → Prop) (M0 : RawState4 U E C) (k k' : EMState U E C) : Prop :=
   (∃ a w, Commit ℓ M0 k a w k') ∨ (∃ a V, EmptyCommit M0 k a V k') ∨ (∃ i, Restore M0 k i k')
 

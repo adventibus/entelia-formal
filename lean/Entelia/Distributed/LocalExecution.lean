@@ -12,7 +12,7 @@ namespace Entelia.Distributed
 
 open Entelia.Foundation Entelia.Execution
 
-/-- D2: `Λ = (d, O^Λ, h^Λ)`. `inc p` is the incoming payload `h(p̄)` of `p`. `inc` is total,
+/-- D2: `Λ = (d, O^Λ, h^Λ)`. `incoming p` is the incoming payload `h(p̄)` of `p`. `incoming` is total,
     but only its values on `owned` have a meaning: no legality condition, effect on owned
     endpoints, relation or update reads a value off `owned`. -/
 structure LocalView (E C : Type) where

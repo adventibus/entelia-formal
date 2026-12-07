@@ -158,7 +158,7 @@ A local step $\hat t$ corresponds to a global step $t$ of actor $a$, with $\rho 
 | $\mathsf{term}$ | $\mathsf{rede}(a)$ | — |
 
 - **Read residual.** A read consumes exactly the value $v$ the Worker consumed locally. Its residual is the local residual $u$ plus the recorded arrivals $\alpha(p)$, not an arbitrary decomposition. Locally $u+v\to u$; actually $(u+v)+\operatorname{Arr}\to u+\operatorname{Arr}$.
-- **Free choices.** The child $c$ of a Spawn, the actual fresh names $e'$ and $f'$, and the peer $c$ of a Duplicate or Transfer are fixed by the legality of $t$: fresh labels, or the current owner of $\overline{\rho q}$.
+- **Free choices.** The child $c$ of a Spawn, the actual fresh names $e'$ and $f'$, and the peer $c$ of a Duplicate or Transfer are fixed by the legality of $t$: fresh names, or the current owner of $\overline{\rho q}$.
 - **Private data are not interpreted.** Nothing in $d$ is substituted or read.
 
 **Realize.** $\operatorname{Realize}(k,a,\mathrm{cre},j,\hat w,w,\rho)$ holds when the walk from the identity and the recorded arrivals corresponds $\hat w$ to $w$ step by step and ends with $\rho$, and $\operatorname{Exec}(M_k,a,w,M')$ for some $M'$.

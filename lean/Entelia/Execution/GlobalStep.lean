@@ -1,5 +1,5 @@
 /-
-  Entelia EM — Concrete steps (`spec/execution.md` E1)
+  Entelia EM — Global steps (`spec/execution.md` E1)
   Source: `spec/execution.md` E1, E5.
 
   A global step fixes every choice of one `RawStep5` instance (names, decompositions,

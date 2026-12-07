@@ -13,7 +13,7 @@
   type (`kept`), and the registry and provider spawn only typed initial states (`children`).
 
   `M₀ = {u, r}` (K5): `u = 0` with `{user}`, Root `r = 1` with `{root []}`, one channel
-  `e₀`, `e₀⁺` owned by `u` and `e₀⁻` by `r`. Both are typed initial states (`initTyped`).
+  `e₀`, `e₀⁺` owned by `u` and `e₀⁻` by `r`. Both are typed initial states (`initTypedIn_M0`).
 
   The run, every step a CEM step:
   1. `u` asks Root to create a provider: it writes `create(7)` and a status request
@@ -39,7 +39,7 @@
      journal prefix after both provisioning commits.
   Along the run: the witness types are SEM types (`programs`, clauses 1–4); S-1 for the
   conforming executors right after `b`'s violation (`type_stability_despite_b`) and after the restore
-  (`typed_run`), S-2 for `a` and `b` (`a_typed`, `b_typed`), `b`'s violation
+  (`type_stability_after_restore`), S-2 for `a` and `b` (`a_typed`, `b_typed`), `b`'s violation
   (`b_violates`), registration consistency (`registration_run`), discovery, provisioning, access (`lookup_connects_requester`, `provision_connects_child`, `provisioned_child_reaches_registry`, `owner_kept_along_segment`), G5
   (`provenance_run`) and G3 (`restore_replays`).
 -/

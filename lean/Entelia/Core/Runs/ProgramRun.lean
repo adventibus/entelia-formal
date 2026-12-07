@@ -151,7 +151,7 @@ theorem program_eq : ∀ τ, I.program τ = (programOf τ).Translation
 theorem dec_iff (d : D) (x : Σ τ : Ty, St τ) : I.dec d = some x ↔ d = MessageMultiset.single (enc x) :=
   cemInstance_dec_iff decM_enc enc_of_decM d x
 
-/-! ## P-1: both are valid Standard Programs, hence SEM types -/
+/-! ## P-1: both are well-formed Standard Programs, hence SEM types -/
 
 theorem user_wellFormed : (programOf .user).WellFormed where
   dec_enc _ := rfl
