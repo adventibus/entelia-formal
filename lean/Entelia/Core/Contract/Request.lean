@@ -6,7 +6,7 @@
     read occurrence of its request through `c̄`, in the same commit or an earlier one. An
     ok-answer's read was accepted by the role's policy on the view at that read, and some
     commit between them contains a step set `S` with `ResultOf`; different answers share no
-    channel operation (`ChanOp`) of their step sets, while data steps may be shared, so one
+    channel operation (`IsChannelOperation`) of their step sets, while data steps may be shared, so one
     computation may apply several requests. Several answers may lie in one commit. A refusal
     needs nothing. Order inside
     a commit is free.
@@ -38,7 +38,7 @@ variable {Msg : Type} [DecidableEq Msg]
 /-! ## The protocol -/
 
 /-- C3.4: the outcome of an answer: the endpoints `N` it reports, or a refusal. -/
-inductive Out (E : Type) where
+inductive Outcome (E : Type) where
   | ok (N : List (Ref E))
   | refused
 
@@ -46,56 +46,56 @@ inductive Out (E : Type) where
     through it, on single messages: the answer function `ans(v) = (m, out)`, the class
     `Stop`, and the environment message `env(d)`. Their encodings are the protocol's. -/
 structure Protocol (E Msg : Type) where
-  ans : Msg → Option (Msg × Out E)
+  ans : Msg → Option (Msg × Outcome E)
   stop : Msg → Prop
   env : Msg → Option (Ref E)
 
 /-- C3.5: the protocol gives `Stop` no other meaning of its own: a `Stop` message is neither
     an answer nor an environment message. -/
-def Protocol.StopOnly (π : Protocol E Msg) : Prop :=
+def Protocol.StopDistinct (π : Protocol E Msg) : Prop :=
   ∀ v, π.stop v → π.ans v = none ∧ π.env v = none
 
 /-- C3.5 (X2) for a role: the messages the role interprets (`cls`, for example its requests)
     contain no `Stop` message. Acting on `Stop` is the receiver's policy; there is no
     obligation and no required ending state. -/
-def X2 (π : Protocol E Msg) (cls : Msg → Prop) : Prop := ∀ v, π.stop v → ¬ cls v
+def StopReserved (π : Protocol E Msg) (cls : Msg → Prop) : Prop := ∀ v, π.stop v → ¬ cls v
 
 /-! ## Message occurrences (G5) -/
 
 /-- A message occurrence: copy `n` of message `msg` in the payload of the step at `o`. -/
-structure MOcc (Msg : Type) where
-  o : Occ
-  msg : Msg
-  n : Nat
+structure MessageOccurrence (Msg : Type) where
+  step : StepOccurrence
+  message : Msg
+  copy : Nat
 
-/-- A read occurrence through `cb`: the step at `mo.o` reads through `cb` a payload with more
-    than `mo.n` copies of `mo.msg`. -/
-def ReadOcc (h : List (LCommit E (Msgs Msg))) (mo : MOcc Msg) (cb : Ref E) : Prop :=
-  ∃ u v, stepAt h mo.o = some (.read cb u v) ∧ mo.n < Msgs.count mo.msg v
+/-- A read occurrence through `cb`: the step at `mo.step` reads through `cb` a payload with more
+    than `mo.copy` copies of `mo.message`. -/
+def ReadOccurrence (h : List (CommittedExecution E (Msgs Msg))) (mo : MessageOccurrence Msg) (cb : Ref E) : Prop :=
+  ∃ u v, stepAt h mo.step = some (.read cb u v) ∧ mo.copy < Msgs.count mo.message v
 
 /-- A write occurrence through `p`. -/
-def WriteOcc (h : List (LCommit E (Msgs Msg))) (mo : MOcc Msg) (p : Ref E) : Prop :=
-  ∃ d v, stepAt h mo.o = some (.write p d v) ∧ mo.n < Msgs.count mo.msg v
+def WriteOccurrence (h : List (CommittedExecution E (Msgs Msg))) (mo : MessageOccurrence Msg) (p : Ref E) : Prop :=
+  ∃ d v, stepAt h mo.step = some (.write p d v) ∧ mo.copy < Msgs.count mo.message v
 
 /-- An answer occurrence through `cb`: a write occurrence of a message `μ` with
     `ans(μ) = (m, out)`. -/
-def AnsOcc (π : Protocol E Msg) (h : List (LCommit E (Msgs Msg))) (mo : MOcc Msg) (cb : Ref E)
-    (m : Msg) (out : Out E) : Prop :=
-  WriteOcc h mo cb ∧ π.ans mo.msg = some (m, out)
+def AnswerOccurrence (π : Protocol E Msg) (h : List (CommittedExecution E (Msgs Msg))) (mo : MessageOccurrence Msg) (cb : Ref E)
+    (m : Msg) (out : Outcome E) : Prop :=
+  WriteOccurrence h mo cb ∧ π.ans mo.message = some (m, out)
 
 /-- A role's acceptance policy: request `m`, read through `cb`, on the view at the read. -/
-abbrev Policy (E Msg : Type) := LView E (Msgs Msg) → Ref E → Msg → Prop
+abbrev AcceptancePolicy (E Msg : Type) := LView E (Msgs Msg) → Ref E → Msg → Prop
 
 /-- A role's effects: `ResultOf(m, c, N, S)`, with `cb = c̄` the responder's end: the steps
     `S` (indices) of a commit with view `Λ` and steps `lw` execute request `m` received
     through `cb` and produce the endpoints `N`. What the steps are is the role's (R, P); X1
     only associates them with answers. -/
-abbrev Effects (E Msg : Type) :=
+abbrev ResultRelation (E Msg : Type) :=
   Msg → Ref E → List (Ref E) → LView E (Msgs Msg) → List (LStep E (Msgs Msg)) → List Nat → Prop
 
 /-- A property of a role's effects, not of X1: every reported endpoint is transferred over
     `cb` by a step of `S`. The effects of R (lookup) and P (handover) have it. -/
-def Effects.Transfers (RO : Effects E Msg) : Prop :=
+def ResultRelation.TransfersResults (RO : ResultRelation E Msg) : Prop :=
   ∀ m cb N Λ lw S, RO m cb N Λ lw S → ∀ g ∈ N, ∃ j ∈ S, lw[j]? = some (LStep.xfer g cb)
 
 /-! ## X1 -/
@@ -104,39 +104,39 @@ def Effects.Transfers (RO : Effects E Msg) : Prop :=
     endpoint. One such step is one semantic object (a child, a new channel, a delivered
     endpoint), so two answers cannot both claim it (counterexample #2). Data steps (`comp`,
     `read`, `write`) are not: one computation may apply several requests at once. -/
-def ChanOp : LStep E C → Prop
+def IsChannelOperation : LStep E C → Prop
   | .spawn .. | .dup .. | .xfer .. | .close .. => True
   | _ => False
 
 /-- C3.4: the assignment of X1 on a history `h`: `asg` sends an answer occurrence to the read
     occurrence of its request; `eff` gives an ok-answer its commit and step set. -/
-structure X1Asg (π : Protocol E Msg) (Acc : Policy E Msg) (RO : Effects E Msg)
-    (h : List (LCommit E (Msgs Msg))) where
-  asg : MOcc Msg → MOcc Msg
-  eff : MOcc Msg → Nat × List Nat
-  read : ∀ mo cb m out, AnsOcc π h mo cb m out →
-    ReadOcc h (asg mo) cb ∧ (asg mo).msg = m ∧ (asg mo).o.1 ≤ mo.o.1
-  ok : ∀ mo cb m N, AnsOcc π h mo cb m (.ok N) →
-    (∃ Λ, viewAt h (asg mo).o = some Λ ∧ Acc Λ cb m) ∧
-    (asg mo).o.1 ≤ (eff mo).1 ∧ (eff mo).1 ≤ mo.o.1 ∧
-    ∃ c, h[(eff mo).1]? = some c ∧ RO m cb N c.view c.steps (eff mo).2
-  inj : ∀ mo mo' cb cb' m m' out out', AnsOcc π h mo cb m out → AnsOcc π h mo' cb' m' out' →
-    mo ≠ mo' → asg mo ≠ asg mo'
-  disj : ∀ mo mo' cb cb' m m' N N', AnsOcc π h mo cb m (.ok N) →
-    AnsOcc π h mo' cb' m' (.ok N') → mo ≠ mo' → (eff mo).1 = (eff mo').1 →
-    ∀ c, h[(eff mo).1]? = some c → ∀ (i : Nat), ∀ t, c.steps[i]? = some t → ChanOp t →
-      i ∈ (eff mo).2 → i ∉ (eff mo').2
+structure AnswerAssignment (π : Protocol E Msg) (Acc : AcceptancePolicy E Msg) (RO : ResultRelation E Msg)
+    (h : List (CommittedExecution E (Msgs Msg))) where
+  request : MessageOccurrence Msg → MessageOccurrence Msg
+  effect : MessageOccurrence Msg → Nat × List Nat
+  read : ∀ mo cb m out, AnswerOccurrence π h mo cb m out →
+    ReadOccurrence h (request mo) cb ∧ (request mo).message = m ∧ (request mo).step.1 ≤ mo.step.1
+  ok : ∀ mo cb m N, AnswerOccurrence π h mo cb m (.ok N) →
+    (∃ Λ, viewAt h (request mo).step = some Λ ∧ Acc Λ cb m) ∧
+    (request mo).step.1 ≤ (effect mo).1 ∧ (effect mo).1 ≤ mo.step.1 ∧
+    ∃ c, h[(effect mo).1]? = some c ∧ RO m cb N c.view c.steps (effect mo).2
+  injective : ∀ mo mo' cb cb' m m' out out', AnswerOccurrence π h mo cb m out → AnswerOccurrence π h mo' cb' m' out' →
+    mo ≠ mo' → request mo ≠ request mo'
+  disjoint : ∀ mo mo' cb cb' m m' N N', AnswerOccurrence π h mo cb m (.ok N) →
+    AnswerOccurrence π h mo' cb' m' (.ok N') → mo ≠ mo' → (effect mo).1 = (effect mo').1 →
+    ∀ c, h[(effect mo).1]? = some c → ∀ (i : Nat), ∀ t, c.steps[i]? = some t → IsChannelOperation t →
+      i ∈ (effect mo).2 → i ∉ (effect mo').2
 
 /-- C3.4 (X1): the executor contract on the responder's retained history. -/
-def X1 (π : Protocol E Msg) (Acc : Policy E Msg) (RO : Effects E Msg)
-    (h : List (LCommit E (Msgs Msg))) : Prop :=
-  Nonempty (X1Asg π Acc RO h)
+def AnswerContract (π : Protocol E Msg) (Acc : AcceptancePolicy E Msg) (RO : ResultRelation E Msg)
+    (h : List (CommittedExecution E (Msgs Msg))) : Prop :=
+  Nonempty (AnswerAssignment π Acc RO h)
 
 /-- X1 constrains only answers: a history with no answer occurrence conforms, whatever else
     it contains (operation scope). -/
-theorem x1_of_noAnswer {π : Protocol E Msg} {Acc : Policy E Msg} {RO : Effects E Msg}
-    {h : List (LCommit E (Msgs Msg))} (hn : ∀ mo cb m out, ¬ AnsOcc π h mo cb m out) :
-    X1 π Acc RO h :=
+theorem answer_contract_of_no_answer {π : Protocol E Msg} {Acc : AcceptancePolicy E Msg} {RO : ResultRelation E Msg}
+    {h : List (CommittedExecution E (Msgs Msg))} (hn : ∀ mo cb m out, ¬ AnswerOccurrence π h mo cb m out) :
+    AnswerContract π Acc RO h :=
   ⟨⟨id, fun _ => (0, []), fun mo cb m out ha => absurd ha (hn mo cb m out),
     fun mo cb m _N ha => absurd ha (hn mo cb m _),
     fun mo _ cb _ m _ out _ ha => absurd ha (hn mo cb m out),

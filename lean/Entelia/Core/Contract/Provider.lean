@@ -11,7 +11,7 @@
   "Given to the child" is read semantically, whatever steps do it: the child holds, in that
   commit, the endpoints its spawn and later steps give it, and a step gives it one exactly
   when it transfers over, or dups across, an endpoint whose dual the child already holds
-  (Rules 5.5, 5.6). `childHeld` computes this set on the local steps, with no list of
+  (Rules 5.5, 5.6). `Provider.childHeld` computes this set on the local steps, with no list of
   permitted paths; exactness says it ends equal to `{q̄} ∪ {f_k} ∪ {h}`. C4.2's parenthetical
   names only `q`, which misses `g` before its transfer and far access ends the provider holds
   itself. (Approved 2026-12-07.)
@@ -28,17 +28,19 @@ set_option linter.unusedSectionVars false
 variable {E C : Type} [DecidableEq E] [CommMonoid C]
 variable {Msg : Type} [DecidableEq Msg]
 
+namespace Provider
+
 /-- C4.1, C4.2: a provider role: its provisioning requests, its acceptance policy at the
     read, and `Prov(Λ, ρ, req, v, G)`: on the view at the spawn, for a request `req` received
     through `ρ` (`none`: external), child data `v` and access endpoints `G`. -/
-structure PRole (E Msg : Type) where
-  req : Msg → Prop
-  Acc : Policy E Msg
-  Prov : LView E (Msgs Msg) → Option (Ref E) → Msg → Msgs Msg → List (Ref E) → Prop
+structure Role (E Msg : Type) where
+  isRequest : Msg → Prop
+  accepts : AcceptancePolicy E Msg
+  prov : LView E (Msgs Msg) → Option (Ref E) → Msg → Msgs Msg → List (Ref E) → Prop
 
 /-- One access endpoint `k ∈ G`: the dup across `k` at index `d` allocating `f` with sign
     `σ`, and the transfer of the provider's new end `⟨f, σ⟩` over `q` at index `x`. -/
-structure AccessStep (E : Type) where
+structure AccessGrant (E : Type) where
   k : Ref E
   d : Nat
   x : Nat
@@ -48,20 +50,20 @@ structure AccessStep (E : Type) where
 /-- The handover of a channel request: the dup across `q` at `j1` allocating `f` with sign
     `σ`, and the transfer of the provider's new end `g = ⟨f, σ⟩` over `ρ` at `j2`. The child's
     end is `h = ⟨f, σ.flip⟩`. -/
-structure HandStep (E : Type) where
+structure Handover (E : Type) where
   j1 : Nat
   j2 : Nat
   f : E
   σ : Sign
 
 /-- The child's handover end `h`. -/
-def HandStep.h (hd : HandStep E) : Ref E := ⟨hd.f, hd.σ.flip⟩
+def Handover.childEnd (hd : Handover E) : Ref E := ⟨hd.f, hd.σ.flip⟩
 
 /-- The requester's handover end `g`. -/
-def HandStep.g (hd : HandStep E) : Ref E := ⟨hd.f, hd.σ⟩
+def Handover.requesterEnd (hd : Handover E) : Ref E := ⟨hd.f, hd.σ⟩
 
 /-- The child's access end for `k`. -/
-def AccessStep.child (a : AccessStep E) : Ref E := ⟨a.f, a.σ⟩
+def AccessGrant.childEnd (a : AccessGrant E) : Ref E := ⟨a.f, a.σ⟩
 
 /-- The endpoints the child holds after step `t`, from `Ch` before it: a transfer over, or a
     dup across, an endpoint whose dual the child holds gives the child the moved or the far
@@ -84,51 +86,53 @@ def childHeld (q : Ref E) (i : Nat) (lw : List (LStep E C)) : List (Ref E) :=
 
 /-- The provider-side ends of the child's channels made by `S`: `q`, the far ends of its
     access ends, and `g`. Used to state the no-later-move condition of V-2′. -/
-def provEnds (q : Ref E) (acc : List (AccessStep E)) (hand : Option (HandStep E)) :
+def providerEnds (q : Ref E) (acc : List (AccessGrant E)) (hand : Option (Handover E)) :
     List (Ref E) :=
-  q :: acc.map (fun a => a.child.dual) ++ (hand.map (·.g)).toList
+  q :: acc.map (fun a => a.childEnd.dual) ++ (hand.map (·.requesterEnd)).toList
 
 /-- C4.2: `ResultOf(req, ρ, N, S)` in a commit with view `Λ` and steps `lw`, with the spawn of
     data `v` at index `i` and spawn end `q`, the access steps `acc` (for `G = acc.map k`) and
     the handover `hand`. `env` is the environment clause (C6.1) that applies. -/
-def ProvEffWith (env : EnvClause E (Msgs Msg)) (P : PRole E Msg) (m : Msg)
+def ProvisioningEffect (env : EnvironmentClause E (Msgs Msg)) (P : Role E Msg) (m : Msg)
     (ρ : Option (Ref E)) (N : List (Ref E)) (Λ : LView E (Msgs Msg))
     (lw : List (LStep E (Msgs Msg))) (S : List Nat) (i : Nat) (q : Ref E) (v : Msgs Msg)
-    (acc : List (AccessStep E)) (hand : Option (HandStep E)) : Prop :=
+    (acc : List (AccessGrant E)) (hand : Option (Handover E)) : Prop :=
   lw[i]? = some (LStep.spawn v q.chan q.sign) ∧
-  (∃ Λi, lviewAfter Λ (lw.take i) = some Λi ∧ P.Prov Λi ρ m v (acc.map (·.k))) ∧
-  (∀ a ∈ acc, lw[a.d]? = some (LStep.dup a.k a.f a.σ) ∧ lw[a.x]? = some (LStep.xfer a.child q)) ∧
+  (∃ Λi, lviewAfter Λ (lw.take i) = some Λi ∧ P.prov Λi ρ m v (acc.map (·.k))) ∧
+  (∀ a ∈ acc, lw[a.d]? = some (LStep.dup a.k a.f a.σ) ∧ lw[a.x]? = some (LStep.xfer a.childEnd q)) ∧
   (match ρ, hand with
    | none, none => N = []
    | some cb, some hd =>
-     lw[hd.j1]? = some (LStep.dup q hd.f hd.σ) ∧ lw[hd.j2]? = some (LStep.xfer hd.g cb) ∧
-       N = [hd.g]
+     lw[hd.j1]? = some (LStep.dup q hd.f hd.σ) ∧ lw[hd.j2]? = some (LStep.xfer hd.requesterEnd cb) ∧
+       N = [hd.requesterEnd]
    | _, _ => False) ∧
-  env v q.dual (acc.map (·.child)) (hand.map (·.h)) ∧
+  env v q.dual (acc.map (·.childEnd)) (hand.map (·.childEnd)) ∧
   (∀ j, j ∈ S ↔ j = i ∨ (∃ a ∈ acc, j = a.d ∨ j = a.x) ∨
     (∃ hd, hand = some hd ∧ (j = hd.j1 ∨ j = hd.j2))) ∧
   (∀ r, r ∈ childHeld q i lw ↔
-    r = q.dual ∨ (∃ a ∈ acc, r = a.child) ∨ (∃ hd, hand = some hd ∧ r = hd.h))
+    r = q.dual ∨ (∃ a ∈ acc, r = a.childEnd) ∨ (∃ hd, hand = some hd ∧ r = hd.childEnd))
 
 /-- C4.2: `ResultOf` with the spawn at index `i` and spawn end `q`. -/
-def ProvEffAt (env : EnvClause E (Msgs Msg)) (P : PRole E Msg) (m : Msg)
+def ProvisioningEffectAt (env : EnvironmentClause E (Msgs Msg)) (P : Role E Msg) (m : Msg)
     (ρ : Option (Ref E)) (N : List (Ref E)) (Λ : LView E (Msgs Msg))
     (lw : List (LStep E (Msgs Msg))) (S : List Nat) (i : Nat) (q : Ref E) : Prop :=
-  ∃ v acc hand, ProvEffWith env P m ρ N Λ lw S i q v acc hand
+  ∃ v acc hand, ProvisioningEffect env P m ρ N Λ lw S i q v acc hand
 
 /-- C4.2: `ResultOf` of the provider role, for X1: some spawn and spawn end. -/
-def ProvEff (env : EnvClause E (Msgs Msg)) (P : PRole E Msg) (m : Msg) (ρ : Option (Ref E))
+def ProvisioningResult (env : EnvironmentClause E (Msgs Msg)) (P : Role E Msg) (m : Msg) (ρ : Option (Ref E))
     (N : List (Ref E)) (Λ : LView E (Msgs Msg)) (lw : List (LStep E (Msgs Msg))) (S : List Nat) :
     Prop :=
-  ∃ i q, ProvEffAt env P m ρ N Λ lw S i q
+  ∃ i q, ProvisioningEffectAt env P m ρ N Λ lw S i q
 
 /-- C4.2 (contract P) on the provider's retained history: X1 with the provider's acceptance
     policy and effects (environment clause E0, E2, E3), and X2 for its requests. A refusal
     has no effect steps assigned. -/
-def PContract (π : Protocol E Msg) (ρE : EnvRep E (Msgs Msg)) (P : PRole E Msg)
-    (h : List (LCommit E (Msgs Msg))) : Prop :=
-  X1 π (fun Λ cb m => P.req m ∧ P.Acc Λ cb m)
-    (fun m cb N Λ lw S => P.req m ∧ ProvEff (EnvProv ρE) P m (some cb) N Λ lw S) h ∧
-  X2 π P.req
+def Contract (π : Protocol E Msg) (ρE : EnvironmentInterpretation E (Msgs Msg)) (P : Role E Msg)
+    (h : List (CommittedExecution E (Msgs Msg))) : Prop :=
+  AnswerContract π (fun Λ cb m => P.isRequest m ∧ P.accepts Λ cb m)
+    (fun m cb N Λ lw S => P.isRequest m ∧ ProvisioningResult (ProvisioningEnvironment ρE) P m (some cb) N Λ lw S) h ∧
+  StopReserved π P.isRequest
+
+end Provider
 
 end Entelia.Core

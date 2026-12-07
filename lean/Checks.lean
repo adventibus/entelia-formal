@@ -491,9 +491,9 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Core.AdminRun.refusals_run
 
 -- Entelia-Core: contracts (C3.4–C3.6, C4.2, C5.2, C6.1–C6.2) and the C8.4 statements
-#print axioms Entelia.Core.cRun_reach
-#print axioms Entelia.Core.cRun_reachD
-#print axioms Entelia.Core.x1_of_noAnswer
+#print axioms Entelia.Core.core_run_reachable
+#print axioms Entelia.Core.core_run_reachable_dem
+#print axioms Entelia.Core.answer_contract_of_no_answer
 #print axioms Entelia.Core.release_step
-#print axioms Entelia.Core.r4
-#print axioms Entelia.Core.x4_persistent
+#print axioms Entelia.Core.additions_accepted
+#print axioms Entelia.Core.persistent_access_of_retention
