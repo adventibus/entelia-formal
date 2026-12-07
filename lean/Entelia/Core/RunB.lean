@@ -270,7 +270,7 @@ def f5n : Ref E := ⟨f5, .neg⟩
 /-- `Q`'s initial state: the table `{7 ↦ f₄⁺}`, nothing reserved, no jobs. -/
 def xQ0 : RState Nat E Msg := ⟨[(7, f4p)], [], [], 0⟩
 def vQ : D := regEnc xQ0
-def xP1 : List (Msg × Ref E) := [(pr2, gn)]
+def xP1 : List (Msg × Option (Ref E)) := [(pr2, some gn)]
 def okP : D := Msgs.single (.ok pr2 [f5p])
 
 /-- The one access grant: a dup across `e₁⁻`, the provider's endpoint to Root. -/
@@ -314,13 +314,13 @@ theorem ΛP0_get : provGet ΛP0.priv = some [] := by rw [ΛP0_priv]; exact provG
 theorem provB1 : (WP.prog I Ty.prov).B ΛP0 lwP1 := by
   refine ⟨[], ΛP0_get, Or.inr ⟨lwP1.take 2, lrun ΛP0 (lwP1.take 2), xP1,
     [.chan gn pr2s], oP1, [], [.comp (provEnc [])], ?_,
-    Or.inr ⟨pr2, gn, rfl, Or.inr (Or.inr ⟨vQ, e3, .pos, gs, f5, .pos,
+    Or.inr (Or.inl ⟨pr2, gn, rfl, Or.inr (Or.inr ⟨vQ, e3, .pos, gs, f5, .pos,
       (by decide : ownerOf k6.M gn = some 2), ?_, ⟨rfl, 7, f4p, rfl⟩,
-      Or.inr (Or.inl ⟨by decide, trivial⟩), rfl⟩)⟩,
+      Or.inr (Or.inl ⟨by decide, trivial⟩), rfl⟩)⟩),
     Or.inl ⟨rfl, by simp [oP1, ProviderParams.provFrag, ProviderParams.hoFrag, grantSteps, gs]⟩, rfl,
     _, lexecP1.1⟩⟩
-  · refine SProg.Intake.chan (P := WP.prog I Ty.prov) (x1 := xP1) ⟨gn, pr2, rfl⟩
-      ⟨gn, pr2, rfl, Or.inr ⟨⟨2, rfl⟩, trivial, rfl⟩⟩ ?_
+  · refine SProg.Intake.chan (P := WP.prog I Ty.prov) (x1 := xP1) (.inl ⟨gn, pr2, rfl⟩)
+      (.inl ⟨gn, pr2, rfl, Or.inr ⟨⟨2, rfl⟩, trivial, rfl⟩⟩) ?_
     exact .nil _ _
   · intro g hg
     rw [gs, List.mem_singleton] at hg
@@ -647,7 +647,7 @@ theorem runCS : StateMachine.Steps ⟨CS⟩ s0 s24 :=
   .step (cs_other step12 (fun _ _ _ _ _ h => by cases h)) <|
   .step (cs_conf step13 rfl (τ := .cli) (st := (1 : Nat)) (by rw [ΛC2_priv]; rfl) (bc cliB2)) <|
   .step (cs_other step14 (fun _ _ _ _ _ h => by cases h)) <|
-  .step (cs_conf step15 rfl (τ := .prov) (st := ([] : List (Msg × Ref E))) (by rw [ΛP0_priv]; exact decM_enc ⟨.prov, []⟩) (bp provB1)) <|
+  .step (cs_conf step15 rfl (τ := .prov) (st := ([] : List (Msg × Option (Ref E)))) (by rw [ΛP0_priv]; exact decM_enc ⟨.prov, []⟩) (bp provB1)) <|
   .step (cs_other step16 (fun _ _ _ _ _ h => by cases h)) <|
   .step (cs_other step17 (fun _ _ _ _ _ h => by cases h)) <|
   .step (cs_conf step18 rfl (τ := .cli) (st := (2 : Nat)) (by rw [ΛC4_priv]; rfl) (bc cliB3)) <|

@@ -14,7 +14,15 @@
     `ok [g]` through `ρ`, all in one commit. Otherwise it may be refused with a written
     refusal, or dropped.
   The first stage had `G = ∅` (approved 2026-12-07 as staged); this is its extension.
-  External provisioning is not part of this witness (`In := Empty`).
+  External provisioning (C4.1, `ρ = ext`; approved 2026-12-07): the witness's external input
+  is a message (`In := Msg`), admitted when it is a provisioning request and queued as
+  `(m, ext)` with no acceptance check at intake (the policy for an external request is `Prov`
+  with `ρ = ext`, judged at execution). An external job is executed by spawning the child and
+  the access grants, with no handover and no answer, or dropped. A job's endpoint is
+  `Option (Ref E)`, `none` for external. Whether a deployment exposes this ingress to the
+  outside is the External API's configuration (CEM K4), not a property of every provider.
+  Contract P does not constrain external provisioning; this witness's external commits have
+  the effect of C4.2 with `ρ = ext` (`ext_effect`), so V-1/V-2 apply to them.
   The queue and its history invariant are local to this witness.
 -/
 
@@ -42,8 +50,8 @@ structure ProviderParams (E Msg : Type) where
   ρE : EnvironmentInterpretation E (Msgs Msg)
   okMsg : Msg → List (Ref E) → Msg
   refMsg : Msg → Msg
-  enc : List (Msg × Ref E) → Msgs Msg
-  get : Msgs Msg → Option (List (Msg × Ref E))
+  enc : List (Msg × Option (Ref E)) → Msgs Msg
+  get : Msgs Msg → Option (List (Msg × Option (Ref E)))
 
 /-- The steps of access grants `(k, f, σ)`: dup across `k` allocating `f` with sign `σ`, then
     transfer of the new end `⟨f, σ⟩` over `q` (C4.1 step 2). -/
@@ -81,28 +89,42 @@ def provFrag (d d' v : C) (e : E) (σ : Sign) (gs : List (Ref E × E × Sign)) (
 def refFrag (d' : C) (ρ : Ref E) (m : Msg) : List (LStep E C) :=
   [.comp (d' + Msgs.single (W.refMsg m)), .write ρ d' (Msgs.single (W.refMsg m))]
 
-/-- The transitions: the head job is executed, refused or dropped. -/
-def T (Λ : LView E C) (x : List (Msg × Ref E)) (o : List (LStep E C)) (x' : List (Msg × Ref E)) :
-    Prop :=
-  ∃ m ρ, x = (m, ρ) :: x' ∧
+/-- The external provisioning fragment from data `d`: spawn the child with `v` (spawn end
+    `⟨e, σ⟩`) and the access grants `gs`; no handover, no answer. -/
+def extFrag (d v : C) (e : E) (σ : Sign) (gs : List (Ref E × E × Sign)) : List (LStep E C) :=
+  .comp (d + v) :: .spawn v e σ :: grantSteps ⟨e, σ⟩ gs
+
+/-- The transitions: the head job is executed, refused or dropped. A channel job `(m, ρ)`
+    is refused with a written refusal or provisioned with a handover and an answer; an
+    external job `(m, ext)` is provisioned with no handover and no answer, or dropped. -/
+def T (Λ : LView E C) (x : List (Msg × Option (Ref E))) (o : List (LStep E C))
+    (x' : List (Msg × Option (Ref E))) : Prop :=
+  (∃ m ρ, x = (m, some ρ) :: x' ∧
     (o = [] ∨ o = W.refFrag (W.enc x') ρ m ∨
      ∃ v e σ gs f τ, Λ.owned ρ ∧ (∀ g ∈ gs, Λ.owned g.1) ∧
        W.role.prov { Λ with priv := W.enc x + v } (some ρ) m v (gs.map (·.1)) ∧
        ProvisioningEnvironment W.ρE v ⟨e, σ.flip⟩ (gs.map grantEnd) (some ⟨f, τ.flip⟩) ∧
-       o = W.provFrag (W.enc x) (W.enc x') v e σ gs f τ ρ m)
+       o = W.provFrag (W.enc x) (W.enc x') v e σ gs f τ ρ m)) ∨
+  (∃ m, x = (m, none) :: x' ∧
+    (o = [] ∨
+     ∃ v e σ gs, (∀ g ∈ gs, Λ.owned g.1) ∧
+       W.role.prov { Λ with priv := W.enc x + v } none m v (gs.map (·.1)) ∧
+       ProvisioningEnvironment W.ρE v ⟨e, σ.flip⟩ (gs.map grantEnd) none ∧
+       o = extFrag (W.enc x) v e σ gs))
 
 /-- C4.1: the provider witness for type `τ` of instance `I`. -/
 def prog (I : Instance E C) (τ : I.T) : SProg I τ where
-  X := List (Msg × Ref E)
+  X := List (Msg × Option (Ref E))
   Ctl := Unit
   ctl _ := ()
-  In := Empty
+  In := Msg
   get := W.get
   enc := W.enc
   Init x := x = []
-  Admit _ _ e := ∃ p μ, e = .chan p (Msgs.single μ)
-  H Λ x e x' := ∃ p μ, e = .chan p (Msgs.single μ) ∧
-    (x' = x ∨ (W.role.isRequest μ ∧ W.role.accepts Λ p μ ∧ x' = x ++ [(μ, p)]))
+  Admit _ _ e := (∃ p μ, e = .chan p (Msgs.single μ)) ∨ ∃ m, e = .ext m ∧ W.role.isRequest m
+  H Λ x e x' := (∃ p μ, e = .chan p (Msgs.single μ) ∧
+    (x' = x ∨ (W.role.isRequest μ ∧ W.role.accepts Λ p μ ∧ x' = x ++ [(μ, some p)]))) ∨
+    ∃ m, e = .ext m ∧ x' = x ++ [(m, none)]
   T := W.T
   Rest _ _ := True
   Rt _ _ := True
@@ -157,18 +179,21 @@ variable {W : ProviderParams E Msg} {I : Instance E (Msgs Msg)} {τ : I.T}
 
 
 /-- What an intake of the provider witness does: it reaches its last view; it only appends
-    jobs, each from a read of its single message through its endpoint, accepted on the view
-    at that read; and it writes nothing, dups nothing and transfers nothing. -/
-def IntakeFacts (W : ProviderParams E Msg) (Λ : LView E C) (x : List (Msg × Ref E))
-    (wi : List (LStep E C)) (Λk : LView E C) (xk : List (Msg × Ref E)) : Prop :=
+    jobs, each a channel job from a read of its single message through its endpoint, accepted
+    on the view at that read, or an external job of a provisioning request; and it writes
+    nothing, dups nothing and transfers nothing. -/
+def IntakeFacts (W : ProviderParams E Msg) (Λ : LView E C) (x : List (Msg × Option (Ref E)))
+    (wi : List (LStep E C)) (Λk : LView E C) (xk : List (Msg × Option (Ref E))) : Prop :=
   lviewAfter Λ wi = some Λk ∧ (∀ p d v, LStep.write p d v ∉ wi) ∧
   (∀ s ∈ wi, ∀ q f σ, s ≠ LStep.dup q f σ) ∧ (∀ s ∈ wi, ∀ p r, s ≠ LStep.xfer p r) ∧
-  ∃ new, xk = x ++ new ∧ ∀ j ∈ new, ∃ (i : Nat), ∃ u Λr, i < wi.length ∧
-    wi[i]? = some (.read j.2 u (Msgs.single j.1)) ∧ lviewAfter Λ (wi.take i) = some Λr ∧
-    W.role.isRequest j.1 ∧ W.role.accepts Λr j.2 j.1
+  ∃ new, xk = x ++ new ∧ ∀ j ∈ new,
+    (∃ ρ, j.2 = some ρ ∧ ∃ (i : Nat), ∃ u Λr, i < wi.length ∧
+      wi[i]? = some (.read ρ u (Msgs.single j.1)) ∧ lviewAfter Λ (wi.take i) = some Λr ∧
+      W.role.isRequest j.1 ∧ W.role.accepts Λr ρ j.1) ∨
+    (j.2 = none ∧ W.role.isRequest j.1)
 
-theorem intake {Λ : LView E C} {x : List (Msg × Ref E)} {wi : List (LStep E C)} {Λk : LView E C}
-    {xk : List (Msg × Ref E)} {evs : List (Ev E C (W.prog I τ).In)}
+theorem intake {Λ : LView E C} {x : List (Msg × Option (Ref E))} {wi : List (LStep E C)}
+    {Λk : LView E C} {xk : List (Msg × Option (Ref E))} {evs : List (Ev E C (W.prog I τ).In)}
     (hi : (W.prog I τ).Intake Λ x wi Λk xk evs) : W.IntakeFacts Λ x wi Λk xk := by
   refine SProg.Intake.rec
     (motive := fun Λ x wi Λk xk _ _ => W.IntakeFacts Λ x wi Λk xk) ?_ ?_ ?_ hi
@@ -180,7 +205,9 @@ theorem intake {Λ : LView E C} {x : List (Msg × Ref E)} {wi : List (LStep E C)
     · intro _ h; exact absurd h List.not_mem_nil
   · intro Λ x x1 p u m w Λk xk evs _ hh _ ih
     obtain ⟨h1, h2, h3, h4, new, hxk, hnew⟩ := ih
-    obtain ⟨p', μ, he, hx1⟩ := hh
+    obtain ⟨p', μ, he, hx1⟩ | ⟨_, he, _⟩ := hh
+    rotate_left
+    · cases he
     injection he with hp hm
     subst hp hm
     refine ⟨h1, ?_, ?_, ?_, ?_⟩
@@ -205,25 +232,61 @@ theorem intake {Λ : LView E C} {x : List (Msg × Ref E)} {wi : List (LStep E C)
       · cases hs
       · exact h4 _ hs p r rfl
     -- jobs: those of the rest, shifted by the two steps, and possibly this read's
-    have shift : ∀ j ∈ new, ∃ (i : Nat), ∃ u' Λr,
-        i < (LStep.read p u (Msgs.single μ) :: LStep.comp ((W.prog I τ).enc x1) :: w).length ∧
-        (LStep.read p u (Msgs.single μ) :: LStep.comp ((W.prog I τ).enc x1) :: w)[i]? =
-          some (.read j.2 u' (Msgs.single j.1)) ∧
-        lviewAfter Λ ((LStep.read p u (Msgs.single μ) :: LStep.comp ((W.prog I τ).enc x1) :: w).take i) =
-          some Λr ∧ W.role.isRequest j.1 ∧ W.role.accepts Λr j.2 j.1 := by
+    have shift : ∀ j ∈ new,
+        (∃ ρ, j.2 = some ρ ∧ ∃ (i : Nat), ∃ u' Λr,
+          i < (LStep.read p u (Msgs.single μ) :: LStep.comp ((W.prog I τ).enc x1) :: w).length ∧
+          (LStep.read p u (Msgs.single μ) :: LStep.comp ((W.prog I τ).enc x1) :: w)[i]? =
+            some (.read ρ u' (Msgs.single j.1)) ∧
+          lviewAfter Λ ((LStep.read p u (Msgs.single μ) :: LStep.comp ((W.prog I τ).enc x1) :: w).take i) =
+            some Λr ∧ W.role.isRequest j.1 ∧ W.role.accepts Λr ρ j.1) ∨
+        (j.2 = none ∧ W.role.isRequest j.1) := by
       intro j hj
-      obtain ⟨i, u', Λr, hlt, hi', hv, hreq, hacc⟩ := hnew j hj
-      refine ⟨i + 2, u', Λr, Nat.add_lt_add_right hlt 2, hi', ?_, hreq, hacc⟩
-      rw [List.take_succ_cons, List.take_succ_cons]
-      exact hv
+      rcases hnew j hj with ⟨ρ, hρ, i, u', Λr, hlt, hi', hv, hreq, hacc⟩ | hext
+      · refine .inl ⟨ρ, hρ, i + 2, u', Λr, Nat.add_lt_add_right hlt 2, hi', ?_, hreq, hacc⟩
+        rw [List.take_succ_cons, List.take_succ_cons]
+        exact hv
+      · exact .inr hext
     rcases hx1 with rfl | ⟨hreq, hacc, rfl⟩
     · exact ⟨new, hxk, shift⟩
-    · refine ⟨(μ, p) :: new, ?_, fun j hj => ?_⟩
-      · rw [hxk]; exact List.append_assoc (α := Msg × Ref E) x [(μ, p)] new
+    · refine ⟨(μ, some p) :: new, ?_, fun j hj => ?_⟩
+      · rw [hxk]; exact List.append_assoc (α := Msg × Option (Ref E)) x [(μ, some p)] new
       rcases List.mem_cons.1 hj with rfl | hj
-      · exact ⟨0, u, Λ, Nat.zero_lt_succ _, rfl, rfl, hreq, hacc⟩
+      · exact .inl ⟨p, rfl, 0, u, Λ, Nat.zero_lt_succ _, rfl, rfl, hreq, hacc⟩
       · exact shift j hj
-  · intro _ _ _ i; exact Empty.elim (i : Empty)
+  · intro Λ x x1 i w Λk xk evs ha hh _ ih
+    obtain ⟨h1, h2, h3, h4, new, hxk, hnew⟩ := ih
+    obtain ⟨_, _, he, _⟩ | ⟨m, he, rfl⟩ := hh
+    · cases he
+    injection he with hm
+    subst hm
+    have hreq : W.role.isRequest i := by
+      obtain ⟨_, _, he'⟩ | ⟨m', he', hr⟩ := ha
+      · cases he'
+      · injection he' with he'; subst he'; exact hr
+    refine ⟨h1, ?_, ?_, ?_, ?_⟩
+    · intro p d v hm
+      rcases List.mem_cons.1 hm with hm | hm
+      · cases hm
+      · exact h2 p d v hm
+    · intro s hs q f σ he
+      subst he
+      rcases List.mem_cons.1 hs with hs | hs
+      · cases hs
+      · exact h3 _ hs q f σ rfl
+    · intro s hs p r he
+      subst he
+      rcases List.mem_cons.1 hs with hs | hs
+      · cases hs
+      · exact h4 _ hs p r rfl
+    refine ⟨(i, none) :: new, ?_, fun j hj => ?_⟩
+    · rw [hxk]; exact List.append_assoc (α := Msg × Option (Ref E)) x [(i, none)] new
+    rcases List.mem_cons.1 hj with rfl | hj
+    · exact .inr ⟨rfl, hreq⟩
+    rcases hnew j hj with ⟨ρ, hρ, k, u', Λr, hlt, hi', hv, hreq', hacc⟩ | hext
+    · refine .inl ⟨ρ, hρ, k + 1, u', Λr, Nat.add_lt_add_right hlt 1, hi', ?_, hreq', hacc⟩
+      rw [List.take_succ_cons]
+      exact hv
+    · exact .inr hext
 
 theorem grantSteps_mem {q : Ref E} :
     ∀ {gs : List (Ref E × E × Sign)} {s : LStep E C}, s ∈ grantSteps q gs →
@@ -237,15 +300,20 @@ theorem grantSteps_mem {q : Ref E} :
     · exact grantSteps_mem h
 
 /-- No fragment of the witness ends the executor, or writes outside its last two steps. -/
-theorem frag_no_term {Λk : LView E C} {xk x' : List (Msg × Ref E)} {o : List (LStep E C)}
+theorem frag_no_term {Λk : LView E C} {xk x' : List (Msg × Option (Ref E))} {o : List (LStep E C)}
     (ht : (o = [] ∧ x' = xk) ∨ W.T Λk xk o x') : LStep.term ∉ o := by
-  rcases ht with ⟨rfl, -⟩ | ⟨m, ρ, -, rfl | rfl | ⟨_, _, _, _, _, _, _, _, _, _, rfl⟩⟩
+  rcases ht with ⟨rfl, -⟩ | ⟨m, ρ, -, rfl | rfl | ⟨_, _, _, _, _, _, _, _, _, _, rfl⟩⟩ |
+      ⟨m, -, rfl | ⟨_, _, _, _, _, _, _, rfl⟩⟩
   · exact List.not_mem_nil
   · exact List.not_mem_nil
   · simp [refFrag]
   · intro hterm
     simp only [provFrag, hoFrag, List.mem_cons, List.mem_append, reduceCtorEq, false_or, or_false,
       List.mem_nil_iff] at hterm
+    rcases grantSteps_mem hterm with ⟨_, _, _, h⟩ | ⟨_, h⟩ <;> cases h
+  · exact List.not_mem_nil
+  · intro hterm
+    simp only [extFrag, List.mem_cons, reduceCtorEq, false_or] at hterm
     rcases grantSteps_mem hterm with ⟨_, _, _, h⟩ | ⟨_, h⟩ <;> cases h
 
 /-- The shape of a non-empty commit of the provider witness: an intake from the decoded
@@ -267,13 +335,13 @@ theorem commit_shape {Λ : LView E C} {w : List (LStep E C)} (hB : (W.prog I τ)
     · exact absurd (ho ▸ List.mem_append_right o' (List.mem_singleton_self _)) (frag_no_term ht')
 
 /-- The view after a non-empty commit of the witness holds the new queue. -/
-theorem final_priv {Λ Λ' : LView E C} {wi o : List (LStep E C)} {x' : List (Msg × Ref E)}
+theorem final_priv {Λ Λ' : LView E C} {wi o : List (LStep E C)} {x' : List (Msg × Option (Ref E))}
     (hl : LExec I.ℓ Λ (wi ++ o ++ [LStep.comp (W.enc x')]) (some Λ')) : Λ'.priv = W.enc x' := by
   rw [CEM.lexec_priv hl, lpriv_append_comp]
 
 /-- The witness's commits do not end the executor. -/
 theorem no_term {Λ : LView E C} {wi o : List (LStep E C)} {Λk : LView E C}
-    {xk x' : List (Msg × Ref E)} {x0 : List (Msg × Ref E)} {evs : List (Ev E C (W.prog I τ).In)}
+    {xk x' : List (Msg × Option (Ref E))} {x0 : List (Msg × Option (Ref E))} {evs : List (Ev E C (W.prog I τ).In)}
     (hi : (W.prog I τ).Intake Λ x0 wi Λk xk evs) (ht : (o = [] ∧ x' = xk) ∨ W.T Λk xk o x')
     {r : Option (LView E C)} (hl : LExec I.ℓ Λ (wi ++ o ++ [LStep.comp (W.enc x')]) r) :
     ∃ Λ', r = some Λ' := by
@@ -288,47 +356,53 @@ theorem no_term {Λ : LView E C} {wi o : List (LStep E C)} {Λk : LView E C}
       · exact frag_no_term ht hterm
     · simp at hterm
 where
-  intake_no_term : ∀ {Λ : LView E C} {x : List (Msg × Ref E)} {wi : List (LStep E C)}
-      {Λk : LView E C} {xk : List (Msg × Ref E)} {evs : List (Ev E C (W.prog I τ).In)},
+  intake_no_term : ∀ {Λ : LView E C} {x : List (Msg × Option (Ref E))} {wi : List (LStep E C)}
+      {Λk : LView E C} {xk : List (Msg × Option (Ref E))} {evs : List (Ev E C (W.prog I τ).In)},
       (W.prog I τ).Intake Λ x wi Λk xk evs → LStep.term ∉ wi := by
     intro Λ x wi Λk xk evs hi
     refine SProg.Intake.rec (motive := fun _ _ wi _ _ _ _ => LStep.term ∉ wi) ?_ ?_ ?_ hi
     · intro _ _; exact List.not_mem_nil
     · intro _ _ _ _ _ _ _ _ _ _ _ _ _ ih
       simp only [List.mem_cons, reduceCtorEq, false_or]; exact ih
-    · intro _ _ _ i; exact Empty.elim (i : Empty)
+    · intro _ _ _ _ _ _ _ _ _ _ _ ih
+      simp only [List.mem_cons, reduceCtorEq, false_or]; exact ih
 
 /-! ## The queue invariant (local to the witness) -/
 
-/-- Every queued job `(m, ρ)` was read, as the message of a read through `ρ` in a commit
-    before `k`, and accepted by the policy on the view at that read. -/
+/-- Every queued channel job `(m, ρ)` was read, as the message of a read through `ρ` in a
+    commit before `k`, and accepted by the policy on the view at that read. External jobs
+    have no read occurrence and no constraint here. -/
 def Jobs (W : ProviderParams E Msg) (h : List (CommittedExecution E C)) (k : Nat)
-    (x : List (Msg × Ref E)) : Prop :=
-  ∀ j ∈ x, ∃ ro : MessageOccurrence Msg, ro.step.1 < k ∧ ReadOccurrence h ro j.2 ∧
-    ro.message = j.1 ∧ ∃ Λ, viewAt h ro.step = some Λ ∧ W.role.accepts Λ j.2 j.1
+    (x : List (Msg × Option (Ref E))) : Prop :=
+  ∀ j ∈ x, ∀ ρ, j.2 = some ρ → ∃ ro : MessageOccurrence Msg, ro.step.1 < k ∧
+    ReadOccurrence h ro ρ ∧ ro.message = j.1 ∧ ∃ Λ, viewAt h ro.step = some Λ ∧
+      W.role.accepts Λ ρ j.1
 
-theorem jobs_mono {h : List (CommittedExecution E C)} {k k' : Nat} {x : List (Msg × Ref E)}
+theorem jobs_mono {h : List (CommittedExecution E C)} {k k' : Nat} {x : List (Msg × Option (Ref E))}
     (hj : W.Jobs h k x) (hk : k ≤ k') : W.Jobs h k' x := by
-  intro j hm
-  obtain ⟨ro, hlt, hr⟩ := hj j hm
+  intro j hm ρ hρ
+  obtain ⟨ro, hlt, hr⟩ := hj j hm ρ hρ
   exact ⟨ro, Nat.lt_of_lt_of_le hlt hk, hr⟩
 
-theorem jobs_sub {h : List (CommittedExecution E C)} {k : Nat} {x y : List (Msg × Ref E)}
+theorem jobs_sub {h : List (CommittedExecution E C)} {k : Nat} {x y : List (Msg × Option (Ref E))}
     (hj : W.Jobs h k x) (hs : ∀ j ∈ y, j ∈ x) : W.Jobs h k y :=
   fun j hm => hj j (hs j hm)
 
 /-- The intake of commit `k` keeps the invariant, with the jobs it queues read in commit `k`. -/
 theorem jobs_intake {h : List (CommittedExecution E C)} {k : Nat} {c : CommittedExecution E C}
     (hk : h[k]? = some c) {wi rest : List (LStep E C)} (hw : c.steps = wi ++ rest)
-    {x : List (Msg × Ref E)} {Λk : LView E C} {xk : List (Msg × Ref E)}
+    {x : List (Msg × Option (Ref E))} {Λk : LView E C} {xk : List (Msg × Option (Ref E))}
     {evs : List (Ev E C (W.prog I τ).In)} (hi : (W.prog I τ).Intake c.view x wi Λk xk evs)
     (hj : W.Jobs h k x) : W.Jobs h (k + 1) xk := by
   obtain ⟨-, -, -, -, new, hxk, hnew⟩ := intake hi
   subst hxk
-  intro j hm
+  intro j hm ρ hρ
   rcases List.mem_append.1 hm with hm | hm
-  · exact jobs_mono hj (Nat.le_succ k) j hm
-  · obtain ⟨i, u, Λr, hlt, hri, hv, -, hacc⟩ := hnew j hm
+  · exact jobs_mono hj (Nat.le_succ k) j hm ρ hρ
+  · obtain ⟨ρ', hρ', i, u, Λr, hlt, hri, hv, -, hacc⟩ | ⟨hn, -⟩ := hnew j hm
+    rotate_left
+    · rw [hn] at hρ; cases hρ
+    rw [hρ] at hρ'; cases hρ'
     refine ⟨⟨(k, i), j.1, 0⟩, Nat.lt_succ_self k, ⟨u, Msgs.single j.1, ?_, ?_⟩, rfl, Λr, ?_, hacc⟩
     · simp only [stepAt, hk, Option.bind_some, hw]
       rw [List.getElem?_append_left hlt]; exact hri
@@ -373,8 +447,9 @@ theorem jobs_invariant (hget : ∀ x, W.get (W.enc x) = some x) {d0 : C}
       have hpr : Λ'.priv = W.enc x' := final_priv (hw ▸ hlx)
       refine ⟨x', by rw [← hp, hpr]; exact hget x', ?_⟩
       have hjk := jobs_intake hc (by rw [hw, List.append_assoc]) hi hj
-      rcases ht with ⟨-, rfl⟩ | ⟨m, ρ, hxk, -⟩
+      rcases ht with ⟨-, rfl⟩ | ⟨m, ρ, hxk, -⟩ | ⟨m, hxk, -⟩
       · exact hjk
+      · exact jobs_sub hjk (fun j hm => by rw [hxk]; exact List.mem_cons_of_mem _ hm)
       · exact jobs_sub hjk (fun j hm => by rw [hxk]; exact List.mem_cons_of_mem _ hm)
 
 end ProviderParams
@@ -717,7 +792,7 @@ theorem prov_effect_data {Λ Λk : LView E C} {wi : List (LStep E C)} {dk d' : C
 /-- The commit of a provisioning transition has the effect of contract P (C4.2): the spawn at
     `n₀ + 1`, the grants from `n₀ + 2`, the handover after them, and the child holding exactly
     its spawn end's dual, the grants' ends and its handover end. -/
-theorem prov_effect {Λ Λk : LView E C} {wi : List (LStep E C)} {xk x' : List (Msg × Ref E)}
+theorem prov_effect {Λ Λk : LView E C} {wi : List (LStep E C)} {xk x' : List (Msg × Option (Ref E))}
     {v : C} {e : E} {σ : Sign} {gs : List (Ref E × E × Sign)} {f : E} {τ' : Sign} {ρ : Ref E}
     {m : Msg} (hwi : lviewAfter Λ wi = some Λk)
     (hρe : ρ.chan ≠ e) (hρg : ∀ g ∈ gs, ρ.chan ≠ g.2.1) (hρf : ρ.chan ≠ f)
@@ -729,6 +804,128 @@ theorem prov_effect {Λ Λk : LView E C} {wi : List (LStep E C)} {xk x' : List (
       ((wi.length + 1) :: ((grants (wi.length + 2) gs).flatMap (fun a => [a.d, a.x]) ++
         [wi.length + 2 + 2 * gs.length, wi.length + 2 + 2 * gs.length + 1])) :=
   prov_effect_data hwi hρe hρg hρf hke hkg hprov henv
+
+/-! ## The external provisioning fragment -/
+
+/-- The local legality of the external fragment: the child's channel and the grants'
+    channels are fresh, so none of them is the channel of an endpoint the provider owns on
+    the transition's view. -/
+theorem ext_fresh {Λk : LView E C} {d v : C} {e : E} {σ : Sign} {gs : List (Ref E × E × Sign)}
+    {c : C} {r : Option (LView E C)} {ℓ : C → C → Prop}
+    (hp : LExecPath ℓ Λk (extFrag d v e σ gs ++ [LStep.comp c]) r) :
+    ∀ r0, Λk.owned r0 → r0.chan ≠ e ∧ ∀ g ∈ gs, r0.chan ≠ g.2.1 := by
+  simp only [extFrag, List.cons_append, LExecPath, lapply, LLegal] at hp
+  obtain ⟨-, ⟨-, hsp⟩, hp⟩ := hp
+  obtain ⟨Λ3, -, -, hown3⟩ := grants_path _ gs hp
+  exact fun r0 hr0 => ⟨fun he => hsp ⟨r0.sign, by rw [← he]; exact hr0⟩, (hown3 r0 (.inl hr0)).2⟩
+
+/-- The external provisioning fragment, from any data `dk` (before) to `d'` (after), has the
+    effect of contract P (C4.2) with `ρ = ext`: the spawn at `n₀ + 1`, the grants from
+    `n₀ + 2`, no handover, `N = []`, and the child holding exactly its spawn end's dual and the
+    grants' ends. -/
+theorem ext_effect_data {Λ Λk : LView E C} {wi : List (LStep E C)} {dk d' : C}
+    {v : C} {e : E} {σ : Sign} {gs : List (Ref E × E × Sign)} {m : Msg}
+    (hwi : lviewAfter Λ wi = some Λk)
+    (hke : ∀ g ∈ gs, g.1.chan ≠ e) (hkg : ∀ g ∈ gs, ∀ g' ∈ gs, g.1.chan ≠ g'.2.1)
+    (hprov : W.role.prov { Λk with priv := dk + v } none m v (gs.map (·.1)))
+    (henv : ProvisioningEnvironment W.ρE v ⟨e, σ.flip⟩ (gs.map grantEnd) none) :
+    Provider.ProvisioningResult (ProvisioningEnvironment W.ρE) W.role m none [] Λ
+      (wi ++ extFrag dk v e σ gs ++ [LStep.comp d'])
+      ((wi.length + 1) :: (grants (wi.length + 2) gs).flatMap (fun a => [a.d, a.x])) := by
+  have hlw : wi ++ extFrag dk v e σ gs ++ [LStep.comp d'] =
+      (wi ++ [LStep.comp (dk + v), LStep.spawn v e σ]) ++ grantSteps (⟨e, σ⟩ : Ref E) gs ++
+        [LStep.comp d'] := by
+    simp [extFrag, List.append_assoc]
+  have hAl : (wi ++ [LStep.comp (dk + v), LStep.spawn v e σ]).length = wi.length + 2 := by simp
+  refine ⟨wi.length + 1, (⟨e, σ⟩ : Ref E), v, grants (wi.length + 2) gs, none,
+    ?_, ?_, ?_, rfl, ?_, ?_, ?_⟩
+  · rw [getElem?_mid _ _ _ (by simp [extFrag])]; rfl
+  · refine ⟨{ Λk with priv := dk + v }, ?_, by rw [grants_map_k]; exact hprov⟩
+    rw [take_mid _ _ _ (by simp [extFrag]), lviewAfter_append, hwi]
+    rfl
+  · intro a ha
+    rw [hlw]
+    rw [← hAl] at ha
+    obtain ⟨h1, h2, -⟩ := grants_idx (⟨e, σ⟩ : Ref E) gs
+      (wi ++ [LStep.comp (dk + v), LStep.spawn v e σ]) [LStep.comp d'] a ha
+    exact ⟨h1, h2⟩
+  · rw [grants_map_end]; exact henv
+  · intro j
+    constructor
+    · intro h
+      rcases List.mem_cons.1 h with h | h
+      · exact .inl h
+      · obtain ⟨a, ha, hj⟩ := List.mem_flatMap.1 h
+        rcases List.mem_cons.1 hj with hj | hj
+        · exact .inr (.inl ⟨a, ha, .inl hj⟩)
+        rcases List.mem_cons.1 hj with hj | hj
+        · exact .inr (.inl ⟨a, ha, .inr hj⟩)
+        · exact absurd hj List.not_mem_nil
+    · rintro (h | ⟨a, ha, h | h⟩ | ⟨hd, hh, -⟩)
+      · rw [h]; exact List.mem_cons_self
+      · rw [h]
+        exact List.mem_cons_of_mem _ (List.mem_flatMap.2 ⟨a, ha, List.mem_cons_self⟩)
+      · rw [h]
+        exact List.mem_cons_of_mem _
+          (List.mem_flatMap.2 ⟨a, ha, List.mem_cons_of_mem _ List.mem_cons_self⟩)
+      · cases hh
+  · intro r
+    have hlt : ∀ k, wi.length + 1 < wi.length + 2 + k := fun k =>
+      Nat.lt_of_lt_of_le (Nat.lt_succ_self _) (Nat.le_add_right _ _)
+    have hg := childFold_grants (Msg := Msg) (⟨e, σ⟩ : Ref E) gs (wi.length + 2)
+      [(⟨e, σ⟩ : Ref E).dual] (hlt 0) List.mem_cons_self
+      (fun g hgs => ⟨fun hm => by
+          rcases List.mem_cons.1 hm with hm | hm
+          · exact hke g hgs (congrArg Ref.chan hm)
+          · exact absurd hm List.not_mem_nil,
+        fun g' hg' hm => hkg g hgs g' hg' (congrArg Ref.chan hm)⟩)
+    have hc : Provider.childHeld (⟨e, σ⟩ : Ref E) (wi.length + 1)
+        (wi ++ extFrag dk v e σ gs ++ [LStep.comp d']) =
+        Provider.childFold (⟨e, σ⟩ : Ref E) (wi.length + 1) (wi.length + 2)
+          [(⟨e, σ⟩ : Ref E).dual] (grantSteps (⟨e, σ⟩ : Ref E) gs : List (LStep E C)) := by
+      unfold Provider.childHeld
+      rw [List.append_assoc, childFold_append,
+        childFold_before _ _ 0 wi (by rw [Nat.zero_add]; exact Nat.le_succ _), Nat.zero_add]
+      simp only [extFrag, List.cons_append, List.append_assoc]
+      rw [childFold_after _ _ _ _ (Nat.ne_of_lt (Nat.lt_succ_self _))]
+      have e0 : Provider.childStep ([] : List (Ref E)) (LStep.comp (dk + v) : LStep E C) = [] := rfl
+      rw [e0]
+      show Provider.childFold (⟨e, σ⟩ : Ref E) (wi.length + 1) (wi.length + 1 + 1)
+        (if wi.length + 1 = wi.length + 1 then [(⟨e, σ⟩ : Ref E).dual] else _) _ = _
+      rw [if_pos rfl, childFold_append]
+      rw [childFold_after _ _ _ _ (Nat.ne_of_gt (Nat.lt_of_lt_of_le (hlt 0) (Nat.le_add_right _ _)))]
+      rfl
+    rw [hc]
+    constructor
+    · intro h
+      rcases (hg r).1 h with h | ⟨g, hgs, h⟩
+      · rcases List.mem_cons.1 h with h | h
+        · exact .inl h
+        · exact absurd h List.not_mem_nil
+      · exact .inr (.inl ((mem_grants_end _ gs).2 ⟨g, hgs, h⟩))
+    · rintro (h | h | ⟨hd, hh, -⟩)
+      · exact (hg r).2 (.inl (h ▸ List.mem_cons_self))
+      · exact (hg r).2 (.inr ((mem_grants_end _ gs).1 h))
+      · cases hh
+
+/-- The witness's external provisioning has the effect of C4.2 with `ρ = ext` (approved
+    2026-12-07: contract P does not constrain external provisioning; this witness does):
+    an intake reaching `Λk`, then the external fragment for an external job, legal from
+    `Λk`, with the access endpoints owned, `Prov` with `ρ = ext` and the environment clause
+    with no handover end, give the existing `ProvisioningEffect` with no handover and
+    `N = []`. With `provisioning_correctness` this gives V-1/V-2 for the child. -/
+theorem ext_effect {Λ Λk : LView E C} {wi : List (LStep E C)} {dk d' : C}
+    {v : C} {e : E} {σ : Sign} {gs : List (Ref E × E × Sign)} {m : Msg} {r : Option (LView E C)}
+    {ℓ : C → C → Prop} (hwi : lviewAfter Λ wi = some Λk)
+    (hp : LExecPath ℓ Λk (extFrag dk v e σ gs ++ [LStep.comp d']) r)
+    (hG : ∀ g ∈ gs, Λk.owned g.1)
+    (hprov : W.role.prov { Λk with priv := dk + v } none m v (gs.map (·.1)))
+    (henv : ProvisioningEnvironment W.ρE v ⟨e, σ.flip⟩ (gs.map grantEnd) none) :
+    Provider.ProvisioningResult (ProvisioningEnvironment W.ρE) W.role m none [] Λ
+      (wi ++ extFrag dk v e σ gs ++ [LStep.comp d'])
+      ((wi.length + 1) :: (grants (wi.length + 2) gs).flatMap (fun a => [a.d, a.x])) :=
+  ext_effect_data hwi (fun g hgs => ((ext_fresh hp) g.1 (hG g hgs)).1)
+    (fun g hgs => ((ext_fresh hp) g.1 (hG g hgs)).2) hprov henv
 
 /-! ## Validity as an SEM program (C9 clauses 2–4) -/
 
@@ -751,19 +948,25 @@ theorem valid (hget : ∀ x, W.get (W.enc x) = some x) (hty : ∀ x, typeOf I (W
   typed := hty
   admit_agree _ _ _ _ _ h := h
   h_agree := by
-    rintro Λ1 Λ2 hA x e x' ⟨p, μ, rfl, h | ⟨hr, ha, hx⟩⟩
-    · exact ⟨p, μ, rfl, .inl h⟩
-    · exact ⟨p, μ, rfl, .inr ⟨hr, hobs.accepts _ _ hA _ _ ha, hx⟩⟩
+    rintro Λ1 Λ2 hA x e x' (⟨p, μ, rfl, h | ⟨hr, ha, hx⟩⟩ | h)
+    · exact .inl ⟨p, μ, rfl, .inl h⟩
+    · exact .inl ⟨p, μ, rfl, .inr ⟨hr, hobs.accepts _ _ hA _ _ ha, hx⟩⟩
+    · exact .inr h
   t_agree := by
-    rintro Λ1 Λ2 hA x o x' ⟨m, ρ, hx, h | h | ⟨v, e, σ, gs, f, τ', ho, hG, hp, henv, ho'⟩⟩
-    · exact ⟨m, ρ, hx, .inl h⟩
-    · exact ⟨m, ρ, hx, .inr (.inl h)⟩
-    · exact ⟨m, ρ, hx, .inr (.inr ⟨v, e, σ, gs, f, τ', (hA.owned ρ).1 ho,
+    rintro Λ1 Λ2 hA x o x' (⟨m, ρ, hx, h | h | ⟨v, e, σ, gs, f, τ', ho, hG, hp, henv, ho'⟩⟩ |
+      ⟨m, hx, h | ⟨v, e, σ, gs, hG, hp, henv, ho'⟩⟩)
+    · exact .inl ⟨m, ρ, hx, .inl h⟩
+    · exact .inl ⟨m, ρ, hx, .inr (.inl h)⟩
+    · exact .inl ⟨m, ρ, hx, .inr (.inr ⟨v, e, σ, gs, f, τ', (hA.owned ρ).1 ho,
         fun g hg => (hA.owned g.1).1 (hG g hg),
         hobs.prov _ _ (agree_priv hA _) _ _ _ _ hp, henv, ho'⟩)⟩
+    · exact .inr ⟨m, hx, .inl h⟩
+    · exact .inr ⟨m, hx, .inr ⟨v, e, σ, gs, fun g hg => (hA.owned g.1).1 (hG g hg),
+        hobs.prov _ _ (agree_priv hA _) _ _ _ _ hp, henv, ho'⟩⟩
   rest_agree _ _ _ _ h := h
   children := by
-    rintro Λ x o x' v' e' σ' ⟨m, ρ, -, h | h | ⟨v, e, σ, gs, f, τ', -, -, hp, -, rfl⟩⟩ hs
+    rintro Λ x o x' v' e' σ' (⟨m, ρ, -, h | h | ⟨v, e, σ, gs, f, τ', -, -, hp, -, rfl⟩⟩ |
+      ⟨m, -, h | ⟨v, e, σ, gs, -, hp, -, rfl⟩⟩) hs
     · subst h; exact absurd hs List.not_mem_nil
     · subst h; simp [refFrag] at hs
     · simp only [provFrag, hoFrag, List.mem_cons, List.mem_append, List.mem_nil_iff,
@@ -773,8 +976,15 @@ theorem valid (hget : ∀ x, W.get (W.enc x) = some x) (hty : ∀ x, typeOf I (W
       · injection h1 with h1; subst h1; exact hinit _ _ _ _ _ hp
       · rcases grantSteps_mem h1 with ⟨_, _, _, h2⟩ | ⟨_, h2⟩ <;> cases h2
       all_goals cases h1
+    · subst h; exact absurd hs List.not_mem_nil
+    · simp only [extFrag, List.mem_cons] at hs
+      rcases hs with h1 | h1 | h1
+      · cases h1
+      · injection h1 with h1; subst h1; exact hinit _ _ _ _ _ hp
+      · rcases grantSteps_mem h1 with ⟨_, _, _, h2⟩ | ⟨_, h2⟩ <;> cases h2
   noRead := by
-    rintro Λ x o x' p u v' ⟨m, ρ, -, h | h | ⟨v, e, σ, gs, f, τ', -, -, -, -, rfl⟩⟩ hs
+    rintro Λ x o x' p u v' (⟨m, ρ, -, h | h | ⟨v, e, σ, gs, f, τ', -, -, -, -, rfl⟩⟩ |
+      ⟨m, -, h | ⟨v, e, σ, gs, -, -, -, rfl⟩⟩) hs
     · subst h; exact absurd hs List.not_mem_nil
     · subst h; simp [refFrag] at hs
     · simp only [provFrag, hoFrag, List.mem_cons, List.mem_append, List.mem_nil_iff,
@@ -784,6 +994,12 @@ theorem valid (hget : ∀ x, W.get (W.enc x) = some x) (hty : ∀ x, typeOf I (W
       · cases h1
       · rcases grantSteps_mem h1 with ⟨_, _, _, h2⟩ | ⟨_, h2⟩ <;> cases h2
       all_goals cases h1
+    · subst h; exact absurd hs List.not_mem_nil
+    · simp only [extFrag, List.mem_cons] at hs
+      rcases hs with h1 | h1 | h1
+      · cases h1
+      · cases h1
+      · rcases grantSteps_mem h1 with ⟨_, _, _, h2⟩ | ⟨_, h2⟩ <;> cases h2
 
 /-! ## Conformance to contract P -/
 
@@ -819,7 +1035,8 @@ theorem answers_grounded (hans : W.Answers) (hget : ∀ x, W.get (W.enc x) = som
   rcases List.mem_append.1 hmem with hmem | hmem
   · rcases List.mem_append.1 hmem with hmem | hmem
     · exact absurd hmem (hnw cb d v)
-    · rcases ht with ⟨rfl, -⟩ | ⟨m0, ρ, hxk, rfl | rfl | ⟨v', e, σ, gs, f, τ', hown, hG, hprov, henv, rfl⟩⟩
+    · rcases ht with ⟨rfl, -⟩ | ⟨m0, ρ, hxk, rfl | rfl | ⟨v', e, σ, gs, f, τ', hown, hG, hprov, henv, rfl⟩⟩ |
+          ⟨m0, hxk, rfl | ⟨v', e, σ, gs, hG, hprov, henv, rfl⟩⟩
       · cases hmem
       · cases hmem
       · simp only [refFrag, List.mem_cons, LStep.write.injEq, List.mem_nil_iff, or_false,
@@ -846,7 +1063,8 @@ theorem answers_grounded (hans : W.Answers) (hget : ∀ x, W.get (W.enc x) = som
         injection hans' with hm hN
         injection hN with hN
         subst hm hN
-        obtain ⟨ro, hlt, hr, hmsg, Λr, hv, hacc⟩ := hjk (m0, cb) (by rw [hxk]; exact List.mem_cons_self)
+        obtain ⟨ro, hlt, hr, hmsg, Λr, hv, hacc⟩ :=
+          hjk (m0, some cb) (by rw [hxk]; exact List.mem_cons_self) cb rfl
         have hle : ro.step.1 ≤ mo.step.1 := Nat.le_of_lt_succ hlt
         refine ⟨ro, hr, hmsg, hle, ⟨Λr, hv, hacc⟩, mo.step.1, c,
           (wi.length + 1) :: ((grants (wi.length + 2) gs).flatMap (fun a => [a.d, a.x]) ++
@@ -857,6 +1075,9 @@ theorem answers_grounded (hans : W.Answers) (hget : ∀ x, W.get (W.enc x) = som
         rw [hw]
         exact prov_effect hwi (hfr _ hown).1 (hfr _ hown).2 hff
           (fun g hgs => (hfr g.1 (hG g hgs)).1) (fun g hgs => (hfr g.1 (hG g hgs)).2) hprov henv
+      · cases hmem
+      · simp only [extFrag, List.mem_cons, reduceCtorEq, false_or] at hmem
+        rcases grantSteps_mem hmem with ⟨_, _, _, h2⟩ | ⟨_, h2⟩ <;> cases h2
   · simp at hmem
 
 /-- C4.2 (contract P) for the provider witness, on a linked history of its commits from an

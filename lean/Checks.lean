@@ -535,6 +535,9 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Core.Witness.ProviderParams.childFold_ho
 #print axioms Entelia.Core.Witness.ProviderParams.prov_fresh
 #print axioms Entelia.Core.Witness.ProviderParams.prov_effect_data
+#print axioms Entelia.Core.Witness.ProviderParams.ext_fresh
+#print axioms Entelia.Core.Witness.ProviderParams.ext_effect_data
+#print axioms Entelia.Core.Witness.ProviderParams.ext_effect
 #print axioms Entelia.Core.Witness.ProviderParams.prov_effect
 #print axioms Entelia.Core.Witness.ProviderParams.answers_grounded
 #print axioms Entelia.Core.Witness.ProviderParams.provider_contract

@@ -53,7 +53,7 @@ inductive Msg where
   | child (sent : Bool)
   | qnil
   | qcons (m : Msg) (ρ : Ref E) (s : Nat) (rest : Msg)
-  | pcons (m : Msg) (ρ : Ref E) (rest : Msg)
+  | pcons (m : Msg) (ρ : Option (Ref E)) (rest : Msg)
   | req (r : Req)
   | provReq (k : Nat)
   | ok (m : Msg) (Ns : List (Ref E))
@@ -92,11 +92,11 @@ theorem encQ_of_decQ : ∀ (q : Msg) (Q : List (Witness.Job E Msg)), decQ q = so
     cases h
 
 /-- The provider queue as a message chain. -/
-def encP : List (Msg × Ref E) → Msg
+def encP : List (Msg × Option (Ref E)) → Msg
   | [] => .qnil
   | (m, ρ) :: Q => .pcons m ρ (encP Q)
 
-def decP : Msg → Option (List (Msg × Ref E))
+def decP : Msg → Option (List (Msg × Option (Ref E)))
   | .qnil => some []
   | .pcons m ρ r => (decP r).map ((m, ρ) :: ·)
   | _ => none
@@ -105,7 +105,7 @@ theorem decP_encP : ∀ Q, decP (encP Q) = some Q
   | [] => rfl
   | (m, ρ) :: Q => by simp [encP, decP, decP_encP Q]
 
-theorem encP_of_decP : ∀ (q : Msg) (Q : List (Msg × Ref E)), decP q = some Q → q = encP Q
+theorem encP_of_decP : ∀ (q : Msg) (Q : List (Msg × Option (Ref E))), decP q = some Q → q = encP Q
   | .qnil, Q, h => by cases h; rfl
   | .pcons m ρ r, Q, h => by
     cases hr : decP r with
@@ -129,7 +129,7 @@ inductive Ty where
 def St : Ty → Type
   | .user => List It
   | .root => RState Nat E Msg
-  | .prov => List (Msg × Ref E)
+  | .prov => List (Msg × Option (Ref E))
   | .cli => Nat
   | .child => Bool
 
@@ -154,7 +154,7 @@ theorem decM_enc : ∀ x, decM (enc x) = some x
     show (decQ (encQ x.Q)).map _ = _
     rw [decQ_encQ]; rfl
   | ⟨.prov, x⟩ =>
-    congrArg (Option.map (fun Q : List (Msg × Ref E) => (⟨Ty.prov, Q⟩ : Σ τ : Ty, St τ)))
+    congrArg (Option.map (fun Q : List (Msg × Option (Ref E)) => (⟨Ty.prov, Q⟩ : Σ τ : Ty, St τ)))
       (decP_encP x)
   | ⟨.cli, _⟩ => rfl
   | ⟨.child, _⟩ => rfl
@@ -274,14 +274,14 @@ def WR : RegistryParams Nat Nat E Msg where
   enc := regEnc
   get := regGet
 
-def provEnc (x : List (Msg × Ref E)) : D := mk [.prov (encP x)]
+def provEnc (x : List (Msg × Option (Ref E))) : D := mk [.prov (encP x)]
 
-def provGet (d : D) : Option (List (Msg × Ref E)) :=
+def provGet (d : D) : Option (List (Msg × Option (Ref E))) :=
   match Msgs.theOnly d with
   | some (.prov q) => decP q
   | _ => none
 
-theorem provGet_enc (x : List (Msg × Ref E)) : provGet (provEnc x) = some x := by
+theorem provGet_enc (x : List (Msg × Option (Ref E))) : provGet (provEnc x) = some x := by
   show (match Msgs.theOnly (Msgs.single (Msg.prov (encP x))) with
     | some (.prov q) => decP q
     | _ => none) = _
@@ -931,9 +931,9 @@ def f5p : Ref E := ⟨f5, .pos⟩
 def f5n : Ref E := ⟨f5, .neg⟩
 
 def vH : D := mk [.child false]
-def xP1 : List (Msg × Ref E) := [(pr1, gn)]
-def xP2 : List (Msg × Ref E) := [(pr1, gn), (pr0, gn)]
-def xP3 : List (Msg × Ref E) := [(pr0, gn)]
+def xP1 : List (Msg × Option (Ref E)) := [(pr1, some gn)]
+def xP2 : List (Msg × Option (Ref E)) := [(pr1, some gn), (pr0, some gn)]
+def xP3 : List (Msg × Option (Ref E)) := [(pr0, some gn)]
 def okP : D := Msgs.single (.ok pr1 [f5p])
 
 /-- The one access grant: a dup across `e₁⁻`, the provider's endpoint to Root. -/
@@ -980,14 +980,14 @@ theorem ΛP0_get : provGet ΛP0.priv = some [] := by rw [ΛP0_priv]; exact provG
 theorem provB1 : (WP.prog I Ty.prov).B ΛP0 lwP1 := by
   refine ⟨[], ΛP0_get, Or.inr ⟨lwP1.take 4, lrun ΛP0 (lwP1.take 4), xP2,
     [.chan gn pr1s, .chan gn pr0s], oP1, xP3, [.comp (provEnc xP3)], ?_,
-    Or.inr ⟨pr1, gn, rfl, Or.inr (Or.inr ⟨vH, e3, .pos, gs, f5, .pos,
-      (by decide : ownerOf k6.M gn = some 2), ?_, ⟨rfl, rfl⟩, Or.inl rfl, rfl⟩)⟩,
+    Or.inr (Or.inl ⟨pr1, gn, rfl, Or.inr (Or.inr ⟨vH, e3, .pos, gs, f5, .pos,
+      (by decide : ownerOf k6.M gn = some 2), ?_, ⟨rfl, rfl⟩, Or.inl rfl, rfl⟩)⟩),
     Or.inl ⟨rfl, by simp [oP1, ProviderParams.provFrag, ProviderParams.hoFrag, grantSteps, gs]⟩, rfl,
     _, lexecP1.1⟩⟩
-  · refine SProg.Intake.chan (P := WP.prog I Ty.prov) (x1 := xP1) ⟨gn, pr1, rfl⟩
-      ⟨gn, pr1, rfl, Or.inr ⟨⟨1, rfl⟩, trivial, rfl⟩⟩ ?_
-    refine SProg.Intake.chan (P := WP.prog I Ty.prov) (x1 := xP2) ⟨gn, pr0, rfl⟩
-      ⟨gn, pr0, rfl, Or.inr ⟨⟨0, rfl⟩, trivial, rfl⟩⟩ ?_
+  · refine SProg.Intake.chan (P := WP.prog I Ty.prov) (x1 := xP1) (.inl ⟨gn, pr1, rfl⟩)
+      (.inl ⟨gn, pr1, rfl, Or.inr ⟨⟨1, rfl⟩, trivial, rfl⟩⟩) ?_
+    refine SProg.Intake.chan (P := WP.prog I Ty.prov) (x1 := xP2) (.inl ⟨gn, pr0, rfl⟩)
+      (.inl ⟨gn, pr0, rfl, Or.inr ⟨⟨0, rfl⟩, trivial, rfl⟩⟩) ?_
     exact .nil _ _
   · intro g hg
     rw [gs, List.mem_singleton] at hg
@@ -1053,7 +1053,7 @@ theorem ΛP1_priv : ΛP1.priv = provEnc xP3 := rfl
 theorem provB2 : (WP.prog I Ty.prov).B ΛP1 lwP2 :=
   ⟨xP3, by rw [ΛP1_priv]; exact provGet_enc xP3, Or.inr ⟨[], ΛP1, xP3, [],
     [.comp (provEnc [] + refP), .write gn (provEnc []) refP], [], [.comp (provEnc [])],
-    .nil _ _, Or.inr ⟨pr0, gn, rfl, Or.inr (Or.inl rfl)⟩, Or.inl ⟨rfl, by simp⟩, rfl, _,
+    .nil _ _, Or.inr (Or.inl ⟨pr0, gn, rfl, Or.inr (Or.inl rfl)⟩), Or.inl ⟨rfl, by simp⟩, rfl, _,
     lexecP2.1⟩⟩
 
 theorem execP2 : Exec ℓ k7.M 2 tP2 (applyPath k7.M tP2) :=
@@ -1259,7 +1259,7 @@ theorem runCS : StateMachine.Steps ⟨CS⟩ s0 s21 :=
   .step (cs_other step12 (fun _ _ _ _ _ h => by cases h)) <|
   .step (cs_conf step13 rfl (τ := .cli) (st := (1 : Nat)) (by rw [ΛC2_priv]; rfl) (bc cliB2)) <|
   .step (cs_other step14 (fun _ _ _ _ _ h => by cases h)) <|
-  .step (cs_conf step15 rfl (τ := .prov) (st := ([] : List (Msg × Ref E))) (by rw [ΛP0_priv]; exact decM_enc ⟨.prov, []⟩) (bp provB1)) <|
+  .step (cs_conf step15 rfl (τ := .prov) (st := ([] : List (Msg × Option (Ref E)))) (by rw [ΛP0_priv]; exact decM_enc ⟨.prov, []⟩) (bp provB1)) <|
   .step (cs_conf step16 rfl (τ := .prov) (st := xP3) (by rw [ΛP1_priv]; exact decM_enc ⟨.prov, xP3⟩) (bp provB2)) <|
   .step (cs_other step17 (fun _ _ _ _ _ h => by cases h)) <|
   .step (cs_conf step18 rfl (τ := .child) (st := false) (by rw [ΛH0_priv]; rfl) (bh childB)) <|
