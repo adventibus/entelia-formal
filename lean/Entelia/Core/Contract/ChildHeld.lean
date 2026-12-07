@@ -27,17 +27,17 @@ section Steps
 
 variable {U E C : Type} [DecidableEq U] [DecidableEq E] [CommMonoid C] {ℓ : C → C → Prop}
 
-theorem own_write (M : RawState4 U E C) (p : Endpoint E) (d v : C) (r : Endpoint E) :
+theorem ownerOf_write (M : RawState4 U E C) (p : Endpoint E) (d v : C) (r : Endpoint E) :
     ownerOf (apply M (.write p d v)) r = ownerOf M r := by
   simp only [apply]
   split
   · rfl
   · rfl
 
-theorem own_rede (M : RawState4 U E C) (a : U) (r : Endpoint E) :
+theorem ownerOf_rede (M : RawState4 U E C) (a : U) (r : Endpoint E) :
     ownerOf (apply M (.terminate a)) r = ownerOf M r := rfl
 
-theorem own_redc (M : RawState4 U E C) (e : E) (r : Endpoint E) :
+theorem ownerOf_redc (M : RawState4 U E C) (e : E) (r : Endpoint E) :
     ownerOf (apply M (.close e)) r = if r.channel = e then none else ownerOf M r := by
   obtain ⟨g, m⟩ := M
   exact ownerOf_removeChannel g m e r
@@ -48,7 +48,7 @@ theorem ownerOf_none {M : RawState4 U E C} {r : Endpoint E} (h : r.channel ∉ M
   simp [h]
 
 /-- An executor other than the actor stays in the domain through one step of the actor. -/
-theorem dom_step {M : RawState4 U E C} {t : GlobalStep U E C} {a b : U} (hab : b ≠ a)
+theorem mem_dom_of_ne_actor {M : RawState4 U E C} {t : GlobalStep U E C} {a b : U} (hab : b ≠ a)
     (hl : LegalStep ℓ M t) (ha : actor M t = some a) (h : b ∈ M.2.dom) :
     b ∈ (apply M t).2.dom := by
   rw [mem_dom_apply hl]
@@ -77,7 +77,7 @@ theorem no_spawn_of_mem {a b : U} (hab : b ≠ a) :
     obtain ⟨_, _, hb, _⟩ := hl
     exact hb h
   | M, t :: w, j + 1, _, _, _, _, ⟨hl, ha, hw⟩, h => by
-    simpa using no_spawn_of_mem hab j hw (dom_step hab hl ha h)
+    simpa using no_spawn_of_mem hab j hw (mem_dom_of_ne_actor hab hl ha h)
 
 /-- The step at position `j` of an execution is legal in the state the steps before it
     reach. -/
@@ -230,7 +230,7 @@ theorem childFold_owner {a b : U} {x : X} {n : Nat} {q : Endpoint E} {i : Nat} {
         | write p d v =>
           obtain ⟨ht, hr'⟩ := hr
           subst ht
-          exact ⟨α, hr', fun r => by rw [own_write]; exact hown r⟩
+          exact ⟨α, hr', fun r => by rw [ownerOf_write]; exact hown r⟩
         | read p u v =>
           obtain ⟨ht, hr'⟩ := hr
           subst ht
@@ -238,7 +238,7 @@ theorem childFold_owner {a b : U} {x : X} {n : Nat} {q : Endpoint E} {i : Nat} {
         | terminate =>
           obtain ⟨ht, hr'⟩ := hr
           subst ht
-          exact ⟨α, hr', fun r => by rw [own_rede]; exact hown r⟩
+          exact ⟨α, hr', fun r => by rw [ownerOf_rede]; exact hown r⟩
         | spawn v e σ =>
           obtain ⟨c, e', ht, hr'⟩ := hr
           have h1 : e = .allocated x n (k + 1) := hc0 e rfl
@@ -331,7 +331,7 @@ theorem childFold_owner {a b : U} {x : X} {n : Nat} {q : Endpoint E} {i : Nat} {
           subst ht
           refine ⟨α, hr', fun r => ?_⟩
           simp only [childStep]
-          rw [own_redc]
+          rw [ownerOf_redc]
           obtain ⟨he, hoeq, _, _⟩ := hl
           have hpos : ownerOf M ⟨e, .pos⟩ = some a := ha
           have hneg : ownerOf M ⟨e, .neg⟩ = some a := by
@@ -367,7 +367,7 @@ theorem childFold_owner {a b : U} {x : X} {n : Nat} {q : Endpoint E} {i : Nat} {
         simp only [Nat.sub_self, List.getElem?_cons_zero, Option.some.injEq] at ht
         subst ht
         exact (mem_dom_apply hl b).2 (Or.inl rfl)
-      · exact dom_step hba hl ha (hdom (by omega))
+      · exact mem_dom_of_ne_actor hba hl ha (hdom (by omega))
     have hCh' : k + 1 ≤ i → (if k = i then [q.dual] else childStep Ch s) = [] := by
       intro hle
       rw [if_neg (by omega), hCh (by omega), childStep_nil]

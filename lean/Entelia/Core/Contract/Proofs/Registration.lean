@@ -337,7 +337,7 @@ theorem registration_consistency {N K : Type} (ℓ : C → C → Prop) (M0 : Raw
       obtain ⟨hI, hB⟩ := ih (by omega)
       have hlt : j < tr.length := by omega
       obtain ⟨st, hst⟩ : ∃ st, tr[j]? = some st := ⟨tr[j], List.getElem?_eq_getElem hlt⟩
-      obtain ⟨hpre, hpost, hstep⟩ := core_run_at hrun.1 hst
+      obtain ⟨hpre, hpost, hstep⟩ := coreRun_at hrun.1 hst
       have hsucc := retainedHistory_succ creR hst
       have hB' : HistoryBelow creR (stateAt M0 tr (j + 1)).k.J
           (retainedHistory creR (tr.take (j + 1))) := by
@@ -346,7 +346,7 @@ theorem registration_consistency {N K : Type} (ℓ : C → C → Prop) (M0 : Raw
         exact this
       refine ⟨?_, hB'⟩
       rw [← hpost]
-      refine rInv_step_created hrun.2.1 (by rw [hpre]; exact core_run_reachable_dem hrun.1 j) hstep
+      refine rInv_step_created hrun.2.1 (by rw [hpre]; exact coreRun_reachable_distributed hrun.1 j) hstep
         ?_ ?_ (by rw [hpre]; exact hI)
       · intro w x n lw hl r hr
         refine ⟨fun Λ' hlx hown => ?_, hcan st (List.mem_of_getElem? hst) w x n lw hl r hr⟩
@@ -373,7 +373,7 @@ theorem registration_consistency {N K : Type} (ℓ : C → C → Prop) (M0 : Raw
   obtain ⟨hI, -⟩ := key j hj
   have hV : ValidE ℓ M0 (stateAt M0 tr j).k :=
     reachable_valid (ℓ := ℓ) (M0 := M0) hrun.2.1 _
-      (projects_to_em_reachable (W := W) (X := X) (ℓ := ℓ) (M0 := M0) _ (core_run_reachable_dem hrun.1 j))
+      (projects_to_em_reachable (W := W) (X := X) (ℓ := ℓ) (M0 := M0) _ (coreRun_reachable_distributed hrun.1 j))
   exact registrationConsistentAt_current hV (atEveryPrefix_full hI.1) b d p hb hd hp
 
 end Main

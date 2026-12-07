@@ -20,7 +20,7 @@
      far and handles it (`n := 1`), then writes its final typed state.
   Along the run: both types are SEM types (`programs`, P-1); S-1 (`typed_run`); `r`'s
   state is reached from its initial state by the two handler edges (`r_history`), along the
-  graph (`r_graph`), within the bound (`r_inv`), and it is `(true, 1)` (`r_final`); each of its reads takes in
+  graph (`r_graph`), within the bound (`r_inv`), and it is `(true, 1)` (`r_final_decoded`); each of its reads takes in
   an admitted, handled event (`r_reads`).
 -/
 
@@ -91,18 +91,18 @@ abbrev I0 : Instance E D := cemInstance E Msg Ty St Init (fun _ _ _ => False) de
 def sigs (l : List Sig) : D := mk (l.map .sig)
 
 /-- `user`: external input fills the outbox; a transition writes it on an endpoint. -/
-def userP : SProg I0 Ty.user where
+def userProgram : StandardProgram I0 Ty.user where
   X := List Sig
-  Ctl := Unit
-  ctl _ := ()
-  In := List Sig
-  get d := match MessageMultiset.theOnly d with
+  Control := Unit
+  control _ := ()
+  Input := List Sig
+  dec d := match MessageMultiset.theOnly d with
     | some (.user l) => some l
     | _ => none
   enc l := mk [.user l]
   Init l := l = []
-  Admit _ _ e := ∃ l, e = .ext l
-  H _ x e x' := ∃ l, e = .ext l ∧ x' = x ++ l
+  Admit _ _ e := ∃ l, e = .external l
+  H _ x e x' := ∃ l, e = .external l ∧ x' = x ++ l
   T _ x o x' := x ≠ [] ∧ x' = [] ∧
     ∃ p, o = [.compute (mk [.user x] + sigs x), .write p (mk [.user x]) (sigs x)]
   Rest _ _ := True
@@ -110,91 +110,91 @@ def userP : SProg I0 Ty.user where
   Rh _ _ := True
 
 /-- `sm`: `tick` toggles the control part; `ping` counts up to 3. -/
-def smP : SProg I0 Ty.sm where
+def smProgram : StandardProgram I0 Ty.sm where
   X := Bool × Nat
-  Ctl := Bool
-  ctl x := x.1
-  In := Empty
-  get d := match MessageMultiset.theOnly d with
+  Control := Bool
+  control x := x.1
+  Input := Empty
+  dec d := match MessageMultiset.theOnly d with
     | some (.sm b n) => some (b, n)
     | _ => none
   enc x := mk [.sm x.1 x.2]
   Init x := x = (false, 0)
-  Admit _ _ e := ∃ p s, e = .chan p (mk [.sig s])
+  Admit _ _ e := ∃ p s, e = .channel p (mk [.sig s])
   H _ x e x' := ∃ p,
-    (e = .chan p (mk [.sig .tick]) ∧ x' = (!x.1, x.2)) ∨
-    (e = .chan p (mk [.sig .ping]) ∧ x' = (x.1, if x.2 < 3 then x.2 + 1 else x.2))
+    (e = .channel p (mk [.sig .tick]) ∧ x' = (!x.1, x.2)) ∨
+    (e = .channel p (mk [.sig .ping]) ∧ x' = (x.1, if x.2 < 3 then x.2 + 1 else x.2))
   T _ _ _ _ := False
   Rest _ _ := True
   Rt _ _ := False
   Rh a b := b = !a
 
 /-- The programs of the instance: the translations `B_τ[P]`, the empty execution included. -/
-def B : Ty → LocalView E D → List (LocalStep E D) → Prop
-  | .user => userP.B
-  | .sm => smP.B
+def program : Ty → LocalView E D → List (LocalStep E D) → Prop
+  | .user => userProgram.Translation
+  | .sm => smProgram.Translation
 
 /-- The CEM instance of this run. -/
-abbrev I : Instance E D := cemInstance E Msg Ty St Init B decM
+abbrev I : Instance E D := cemInstance E Msg Ty St Init program decM
 
 abbrev ℓ : D → D → Prop := I.ℓ
 
 /-- The Standard Program of each type, over `I`. -/
-def Pf : (τ : I.T) → SProg I τ
-  | .user => userP.reindex I Ty.user
-  | .sm => smP.reindex I Ty.sm
+def programOf : (τ : I.T) → StandardProgram I τ
+  | .user => userProgram.reindex I Ty.user
+  | .sm => smProgram.reindex I Ty.sm
 
-theorem hB : ∀ τ, I.program τ = (Pf τ).B
-  | .user => (reindex_B (P := userP) (I' := I) (τ' := Ty.user) rfl).symm
-  | .sm => (reindex_B (P := smP) (I' := I) (τ' := Ty.sm) rfl).symm
+theorem program_eq : ∀ τ, I.program τ = (programOf τ).Translation
+  | .user => (reindex_translation (P := userProgram) (I' := I) (τ' := Ty.user) rfl).symm
+  | .sm => (reindex_translation (P := smProgram) (I' := I) (τ' := Ty.sm) rfl).symm
 
 theorem dec_iff (d : D) (x : Σ τ : Ty, St τ) : I.dec d = some x ↔ d = MessageMultiset.single (enc x) :=
   cemInstance_dec_iff decM_enc enc_of_decM d x
 
 /-! ## P-1: both are valid Standard Programs, hence SEM types -/
 
-theorem userValid : (Pf .user).Valid where
-  get_enc _ := rfl
+theorem user_wellFormed : (programOf .user).WellFormed where
+  dec_enc _ := rfl
   typed _ := rfl
   admit_agree _ _ _ _ _ h := h
   h_agree _ _ _ _ _ _ h := h
   t_agree _ _ _ _ _ _ h := h
   rest_agree _ _ _ _ h := h
-  children := by
+  spawns_typed := by
     rintro _ x o _ v e σ ⟨_, _, p, rfl⟩ hs
     simp at hs
-  noRead := by
+  no_read := by
     rintro _ x o _ p u v ⟨_, _, q, rfl⟩ hs
     simp at hs
 
-theorem smValid : (Pf .sm).Valid where
-  get_enc _ := rfl
+theorem sm_wellFormed : (programOf .sm).WellFormed where
+  dec_enc _ := rfl
   typed _ := rfl
   admit_agree _ _ _ _ _ h := h
   h_agree _ _ _ _ _ _ h := h
   t_agree _ _ _ _ _ _ h := h
   rest_agree _ _ _ _ h := h
-  children _ _ _ _ _ _ _ h := h.elim
-  noRead _ _ _ _ _ _ _ h := h.elim
+  spawns_typed _ _ _ _ _ _ _ h := h.elim
+  no_read _ _ _ _ _ _ _ h := h.elim
 
-theorem valid : ∀ τ, (Pf τ).Valid
-  | .user => userValid
-  | .sm => smValid
+theorem wellFormed : ∀ τ, (programOf τ).WellFormed
+  | .user => user_wellFormed
+  | .sm => sm_wellFormed
 
 /-- P-1 for this instance: both types are SEM types (S2.2, clauses 1–4). -/
-theorem programs : I.WellFormed := programs_of Pf hB valid
+theorem programs : I.WellFormed := programs_of_wellFormed programOf program_eq wellFormed
 
 theorem kept : TypeKeptFor I (fun _ => True) :=
-  keptFor_of (fun τ _ => Pf τ) (fun τ _ => hB τ) (fun τ _ => valid τ)
+  keptFor_of_wellFormed (fun τ _ => programOf τ) (fun τ _ => program_eq τ) (fun τ _ => wellFormed τ)
 
 /-- The initial states of each program are those of its type. -/
-theorem initAgree : ∀ τ, InitAgree I τ (Pf τ)
+theorem initAgree : ∀ τ, InitAgree I τ (programOf τ)
   | .user => fun d0 s0 hd hi => by
     have h := (dec_iff d0 ⟨Ty.user, s0⟩).1 hd; subst h; exact ⟨s0, rfl, hi⟩
   | .sm => fun d0 s0 hd hi => by
     have h := (dec_iff d0 ⟨Ty.sm, s0⟩).1 hd; subst h; exact ⟨s0, rfl, hi⟩
 
-theorem smGraph : (Pf .sm).Graph where
+theorem sm_followsGraph : (programOf .sm).FollowsGraph where
   h_graph := by
     rintro _ x e x' ⟨p, ⟨_, rfl⟩ | ⟨_, rfl⟩⟩
     · exact Or.inr rfl
@@ -231,7 +231,7 @@ theorem valid_M0 : Valid4 M0 := by
     simp only [M0, SharedState.addChannelOrient, SharedState.addChannel, g0,
       FinSet.not_mem_empty, dite_false] <;> decide
 
-theorem exec_of {k : EMState Nat E D} {a : Nat} {cre : ExecutorIdentity Nat} (hd : a ∈ k.M.2.dom)
+theorem executable_of {k : EMState Nat E D} {a : Nat} {cre : ExecutorIdentity Nat} (hd : a ∈ k.M.2.dom)
     (hi : (identities M0 k.J).executor a = some cre) (hl : lastDeclaredContext cre k.J = none) :
     Executable M0 k a :=
   ⟨cre, hd, hi, fun V h => by rw [hl] at h; cases h⟩
@@ -261,7 +261,7 @@ def s1 : S :=
 
 theorem step1 : CEMStep ℓ M0 s0 (.acquire creU 0 0) s1 :=
   .other (DEMStep.acquire (a := 0) rfl (by decide)
-    (exec_of (cre := creU) (by decide) (by decide) rfl) (fun h => h))
+    (executable_of (cre := creU) (by decide) (by decide) rfl) (fun h => h))
     (fun _ _ _ _ _ h => by cases h)
 
 def out : List Sig := [.tick, .ping]
@@ -280,27 +280,27 @@ def tU : List (GlobalStep Nat E D) :=
 def k1 : EMState Nat E D := ⟨applyPath k0.M tU, k0.J ++ [⟨k0.η, creU, tU, none⟩], k0.η⟩
 def s2 : S := { s1 with k := k1, right := setAt s1.right creU (some ⟨0, 0, 1, ΛU1, 0⟩) }
 
-theorem lexecU : LocalExecutionAtCount ℓ 0 ΛU0 lwU (some ΛU1) :=
+theorem committable_U : LocalExecutionAtCount ℓ 0 ΛU0 lwU (some ΛU1) :=
   ⟨⟨by simp [lwU], trivial, trivial, ⟨(by decide : ownerOf k0.M e0p = some 0), rfl⟩,
     trivial, rfl⟩, fun h => by simp [lwU] at h⟩
 
-theorem ΛU0_priv : ΛU0.data = mk [.user []] := by decide
+theorem ΛU0_data : ΛU0.data = mk [.user []] := by decide
 
 /-- `u`'s commit is a step of the user program: one external event, then the transition. -/
-theorem userB : I.program .user ΛU0 lwU := by
-  show userP.B ΛU0 lwU
-  refine ⟨[], by rw [ΛU0_priv]; rfl, Or.inr ⟨[.compute (mk [.user out])], { ΛU0 with data := mk [.user out] },
-    out, [.ext out], [.compute (mk [.user out] + sigs out), .write e0p (mk [.user out]) (sigs out)],
+theorem user_translation : I.program .user ΛU0 lwU := by
+  show userProgram.Translation ΛU0 lwU
+  refine ⟨[], by rw [ΛU0_data]; rfl, Or.inr ⟨[.compute (mk [.user out])], { ΛU0 with data := mk [.user out] },
+    out, [.external out], [.compute (mk [.user out] + sigs out), .write e0p (mk [.user out]) (sigs out)],
     [], [.compute (mk [.user []])], ?_, Or.inr ⟨by simp [out], rfl, e0p, rfl⟩,
-    Or.inl ⟨rfl, by simp⟩, rfl, _, lexecU.1⟩⟩
-  exact SProg.Intake.ext (P := userP) ⟨out, rfl⟩ ⟨out, rfl, rfl⟩ (.nil _ _)
+    Or.inl ⟨rfl, by simp⟩, rfl, _, committable_U.1⟩⟩
+  exact StandardProgram.Intake.external (P := userProgram) ⟨out, rfl⟩ ⟨out, rfl, rfl⟩ (.nil _ _)
 
 theorem execU : Execution ℓ k0.M 0 tU (applyPath k0.M tU) :=
   ⟨by simp [tU], ⟨⟨mk [.user []], by decide, trivial⟩, rfl, ⟨mk [.user out], by decide, trivial⟩, rfl,
     ⟨by decide, by decide⟩, by decide, ⟨mk [.user out], by decide, trivial⟩, rfl, trivial⟩, rfl⟩
 
 theorem step2 : CEMStep ℓ M0 s1 (.commit creU 0 0 0 lwU) s2 :=
-  CEMStep.commit (a := 0) (ρ := id) (t := tU) (r := some ΛU1) rfl (by decide) lexecU
+  CEMStep.commit (a := 0) (ρ := id) (t := tU) (r := some ΛU1) rfl (by decide) committable_U
     ⟨⟨rfl, rfl, rfl, rfl, rfl⟩, execU⟩ ⟨creU, execU, by decide, rfl, rfl⟩ ⟨ΛU1, updR_id _, rfl⟩
     (by simp [tU, PrescribedNames, allocatedName])
 
@@ -313,13 +313,13 @@ def s3 : S :=
 
 theorem step3 : CEMStep ℓ M0 s2 (.acquire creR 1 1) s3 :=
   .other (DEMStep.acquire (a := 1) rfl (by decide)
-    (exec_of (cre := creR) (by decide) (by decide) rfl)
+    (executable_of (cre := creR) (by decide) (by decide) rfl)
     (by rintro (h | h) <;> cases h)) (fun _ _ _ _ _ h => by cases h)
 
 /-- Interaction: `u`'s signals are in the view of `r`'s new right. -/
 theorem arrived : ΛR0.incoming e0n = mk [.sig .tick, .sig .ping] := by decide
 
-theorem ΛR0_priv : ΛR0.data = mk [.sm false 0] := by decide
+theorem ΛR0_data : ΛR0.data = mk [.sm false 0] := by decide
 
 def tk : D := mk [.sig .tick]
 def pg : D := mk [.sig .ping]
@@ -335,21 +335,21 @@ def tR : List (GlobalStep Nat E D) :=
 def k2 : EMState Nat E D := ⟨applyPath k1.M tR, k1.J ++ [⟨k1.η, creR, tR, none⟩], k1.η⟩
 def s4 : S := { s3 with k := k2, right := setAt s3.right creR (some ⟨1, 1, 1, ΛR1, 1⟩) }
 
-theorem lexecR : LocalExecutionAtCount ℓ 0 ΛR0 lwR (some ΛR1) :=
+theorem committable_R : LocalExecutionAtCount ℓ 0 ΛR0 lwR (some ΛR1) :=
   ⟨⟨by simp [lwR], ⟨(by decide : ownerOf k1.M e0n = some 1), by decide⟩, trivial,
     ⟨(by decide : ownerOf k1.M e0n = some 1), by decide⟩, trivial, trivial, rfl⟩,
     fun h => by simp [lwR] at h⟩
 
 /-- `r`'s commit is a step of the state machine: two handled channel events, each on the
     view after the earlier read, and the final typed state. -/
-theorem smB : I.program .sm ΛR0 lwR := by
-  show smP.B ΛR0 lwR
-  refine ⟨(false, 0), by rw [ΛR0_priv]; rfl, Or.inr ⟨lwR.take 4,
+theorem sm_translation : I.program .sm ΛR0 lwR := by
+  show smProgram.Translation ΛR0 lwR
+  refine ⟨(false, 0), by rw [ΛR0_data]; rfl, Or.inr ⟨lwR.take 4,
     { ΛR0 with data := mk [.sm true 1], incoming := setAt (setAt ΛR0.incoming e0n pg) e0n 0 },
-    (true, 1), [.chan e0n tk, .chan e0n pg], [], (true, 1), [.compute (mk [.sm true 1])], ?_,
-    Or.inl ⟨rfl, rfl, by simp⟩, Or.inl ⟨rfl, by simp⟩, rfl, _, lexecR.1⟩⟩
-  refine SProg.Intake.chan (P := smP) (x1 := (true, 0)) ⟨e0n, .tick, rfl⟩ ⟨e0n, Or.inl ⟨rfl, rfl⟩⟩ ?_
-  refine SProg.Intake.chan (P := smP) (x1 := (true, 1)) ⟨e0n, .ping, rfl⟩ ⟨e0n, Or.inr ⟨rfl, rfl⟩⟩ ?_
+    (true, 1), [.channel e0n tk, .channel e0n pg], [], (true, 1), [.compute (mk [.sm true 1])], ?_,
+    Or.inl ⟨rfl, rfl, by simp⟩, Or.inl ⟨rfl, by simp⟩, rfl, _, committable_R.1⟩⟩
+  refine StandardProgram.Intake.channel (P := smProgram) (x1 := (true, 0)) ⟨e0n, .tick, rfl⟩ ⟨e0n, Or.inl ⟨rfl, rfl⟩⟩ ?_
+  refine StandardProgram.Intake.channel (P := smProgram) (x1 := (true, 1)) ⟨e0n, .ping, rfl⟩ ⟨e0n, Or.inr ⟨rfl, rfl⟩⟩ ?_
   exact .nil _ _
 
 theorem execR : Execution ℓ k1.M 1 tR (applyPath k1.M tR) :=
@@ -360,7 +360,7 @@ theorem execR : Execution ℓ k1.M 1 tR (applyPath k1.M tR) :=
     ⟨mk [.sm true 1], by decide, trivial⟩, rfl, trivial⟩, rfl⟩
 
 theorem step4 : CEMStep ℓ M0 s3 (.commit creR 1 1 0 lwR) s4 :=
-  CEMStep.commit (a := 1) (ρ := id) (t := tR) (r := some ΛR1) rfl (by decide) lexecR
+  CEMStep.commit (a := 1) (ρ := id) (t := tR) (r := some ΛR1) rfl (by decide) committable_R
     ⟨⟨rfl, rfl, rfl, rfl, rfl, rfl⟩, execR⟩ ⟨creR, execR, by decide, rfl, rfl⟩
     ⟨ΛR1, updR_id _, rfl⟩ (by simp [tR, PrescribedNames, allocatedName])
 
@@ -373,7 +373,7 @@ theorem cs_other {s s' : S} {l : Label Nat Nat Nat E D} (h : CEMStep ℓ M0 s l 
   ⟨l, h, fun cre w x n lw he => absurd he (hl cre w x n lw)⟩
 
 /-- A commit of a conforming executor: its program step, and no spawn. -/
-theorem cs_conf {s s' : S} {cre : ExecutorIdentity Nat} {w x n : Nat} {lw : List (LocalStep E D)}
+theorem cs_commit {s s' : S} {cre : ExecutorIdentity Nat} {w x n : Nat} {lw : List (LocalStep E D)}
     {r0 : Right Nat Nat E D} (h : CEMStep ℓ M0 s (.commit cre w x n lw) s')
     (hR : s.right cre = some r0) {τ : Ty} {st : St τ} (hd : I.dec r0.view.data = some ⟨τ, st⟩)
     (hB : I.program τ r0.view lw) : CS s s' := by
@@ -387,9 +387,9 @@ theorem cs_conf {s s' : S} {cre : ExecutorIdentity Nat} {w x n : Nat} {lw : List
 
 theorem runCS : StateMachine.Steps ⟨CS⟩ s0 s4 :=
   .step (cs_other step1 (fun _ _ _ _ _ h => by cases h)) <|
-  .step (cs_conf step2 rfl (τ := .user) (st := []) (by rw [ΛU0_priv]; rfl) userB) <|
+  .step (cs_commit step2 rfl (τ := .user) (st := []) (by rw [ΛU0_data]; rfl) user_translation) <|
   .step (cs_other step3 (fun _ _ _ _ _ h => by cases h)) <|
-  .single (cs_conf step4 rfl (τ := .sm) (st := (false, 0)) (by rw [ΛR0_priv]; rfl) smB)
+  .single (cs_commit step4 rfl (τ := .sm) (st := (false, 0)) (by rw [ΛR0_data]; rfl) sm_translation)
 
 /-! ## The results on the run -/
 
@@ -399,19 +399,19 @@ theorem typed_run : ∀ b c d, (identities M0 k2.J).executor b = some c → A c 
       I.Init τ st ∧ typeOf I d = some τ :=
   type_stability_in valid_M0 kept initTyped runCS
 
-theorem r_facts : (identities M0 k2.J).executor 1 = some creR ∧ k2.M.2.lookup 1 = some (mk [.sm true 1]) ∧
+theorem r_final_data : (identities M0 k2.J).executor 1 = some creR ∧ k2.M.2.lookup 1 = some (mk [.sm true 1]) ∧
     creationData M0 k2.J creR = some (mk [.sm false 0]) := by decide
 
 /-- `r` ends in `(true, 1)`: both signals were handled. -/
-theorem r_final : (Pf .sm).get (mk [.sm true 1]) = some (true, 1) := rfl
+theorem r_final_decoded : (programOf .sm).dec (mk [.sm true 1]) = some (true, 1) := rfl
 
-/-- P-2 and P-6 over the run's history (`core_history_cem`): `r`'s state is reached from
+/-- P-2 and P-6 over the run's history (`history_expansion_cem`): `r`'s state is reached from
     its initial state by a chain of handler and transition edges, and keeps its type. -/
-theorem r_history : ∃ x0 x, (Pf .sm).get (mk [.sm false 0]) = some x0 ∧ (Pf .sm).Init x0 ∧
-    (Pf .sm).get (mk [.sm true 1]) = some x ∧ (Pf .sm).Chain x0 x ∧
+theorem r_history : ∃ x0 x, (programOf .sm).dec (mk [.sm false 0]) = some x0 ∧ (programOf .sm).Init x0 ∧
+    (programOf .sm).dec (mk [.sm true 1]) = some x ∧ (programOf .sm).Expansion x0 x ∧
     typeOf I (mk [.sm true 1]) = some .sm :=
-  core_history_cem valid_M0 (hB .sm) smValid (initAgree .sm) initTyped (hmapG runCS)
-    1 creR _ _ r_facts.1 (Or.inr rfl) r_facts.2.1 r_facts.2.2 rfl
+  history_expansion_cem valid_M0 (program_eq .sm) sm_wellFormed (initAgree .sm) initTyped (hmapG runCS)
+    1 creR _ _ r_final_data.1 (Or.inr rfl) r_final_data.2.1 r_final_data.2.2 rfl
 where
   hmapG : ∀ {s1 s2 : S}, StateMachine.Steps ⟨CS⟩ s1 s2 →
       StateMachine.Steps ⟨fun s s' => ∃ l, ConformingCEMStep I M0 A (fun _ => True) s l s'⟩ s1 s2 :=
@@ -427,32 +427,32 @@ theorem runG : StateMachine.Steps ⟨fun s s' => ∃ l, ConformingDEMStep I M0 A
     | step hst _ ih => obtain ⟨l, h1, h2⟩ := hst; exact .step ⟨l, h1.toDEMStep, h2⟩ ih
   exact hmap _ _ runCS
 
-/-- P-2 over the run (graph conformance, `core_graph`): `r`'s control part went from `false` to
+/-- P-2 over the run (graph conformance, `history_follows_graph`): `r`'s control part went from `false` to
     `true` along handler and transition edges of the intended graph. -/
-theorem r_graph : Star (fun a b => (Pf .sm).Rh a b ∨ (Pf .sm).Rt a b) false true := by
-  obtain ⟨x0, x, h0, _, hx, hs⟩ := core_graph valid_M0 (hB .sm) smValid (initAgree .sm) smGraph
-    initTyped runG r_facts.1 (Or.inr rfl) r_facts.2.1 r_facts.2.2 rfl
+theorem r_graph : ReflTransGen (fun a b => (programOf .sm).Rh a b ∨ (programOf .sm).Rt a b) false true := by
+  obtain ⟨x0, x, h0, _, hx, hs⟩ := history_follows_graph valid_M0 (program_eq .sm) sm_wellFormed (initAgree .sm) sm_followsGraph
+    initTyped runG r_final_data.1 (Or.inr rfl) r_final_data.2.1 r_final_data.2.2 rfl
   have e0 : x0 = (false, 0) := (Option.some.inj h0).symm
   have e1 : x = (true, 1) := (Option.some.inj hx).symm
   subst e0 e1
   exact hs
 
-/-- P-6 over the run (invariant preservation, `core_inv`): the counter stays within its bound. -/
-theorem r_inv : ∃ x, (Pf .sm).get (mk [.sm true 1]) = some x ∧ x.2 ≤ 3 := by
-  refine core_inv valid_M0 (hB .sm) smValid (initAgree .sm) (fun x : Bool × Nat => x.2 ≤ 3)
-    ?_ ?_ (fun _ _ _ _ h => h.elim) initTyped runG r_facts.1 (Or.inr rfl) r_facts.2.1
-    r_facts.2.2 rfl
+/-- P-6 over the run (invariant preservation, `history_preserves_invariant`): the counter stays within its bound. -/
+theorem r_inv : ∃ x, (programOf .sm).dec (mk [.sm true 1]) = some x ∧ x.2 ≤ 3 := by
+  refine history_preserves_invariant valid_M0 (program_eq .sm) sm_wellFormed (initAgree .sm) (fun x : Bool × Nat => x.2 ≤ 3)
+    ?_ ?_ (fun _ _ _ _ h => h.elim) initTyped runG r_final_data.1 (Or.inr rfl) r_final_data.2.1
+    r_final_data.2.2 rfl
   · rintro x rfl; decide
   · rintro _ x e x' ⟨p, ⟨_, rfl⟩ | ⟨_, rfl⟩⟩ h
     · exact h
     · show (if x.2 < 3 then x.2 + 1 else x.2) ≤ 3
       split <;> omega
 
-/-- P-3 on `r`'s commit (`sprog_read`): each of its reads takes in an admitted, handled
+/-- P-3 on `r`'s commit (`translation_read_handled`): each of its reads takes in an admitted, handled
     channel event. -/
 theorem r_reads {p : Endpoint E} {u m : D} (hr : LocalStep.read p u m ∈ lwR) :
-    ∃ (Λ' : LocalView E D) (x x' : (Pf .sm).X), (Pf .sm).Admit Λ' x (.chan p m) ∧
-      (Pf .sm).H Λ' x (.chan p m) x' :=
-  sprog_read (Λ := ΛR0) smValid ((congrFun (congrFun (hB .sm) ΛR0) lwR) ▸ smB) hr
+    ∃ (Λ' : LocalView E D) (x x' : (programOf .sm).X), (programOf .sm).Admit Λ' x (.channel p m) ∧
+      (programOf .sm).H Λ' x (.channel p m) x' :=
+  translation_read_handled (Λ := ΛR0) sm_wellFormed ((congrFun (congrFun (program_eq .sm) ΛR0) lwR) ▸ sm_translation) hr
 
 end Entelia.Core.Run

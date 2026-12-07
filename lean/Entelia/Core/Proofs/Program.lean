@@ -1,13 +1,13 @@
 /-
   Entelia-Core — Proofs: the Standard Program Model (`spec/core.md` C9.3, C9.4)
 
-  P-1: a valid Standard Program is an SEM program (clauses 1–4: `sprog_obs`, `sprog_legal`,
-  `sprog_kept`, `sprog_children`; `programs_of` for an instance all of whose types are
-  Standard Programs; `keptFor_of`, `childrenFor_of` for CEM's per-type hypotheses).
+  P-1: a valid Standard Program is an SEM program (clauses 1–4: `translation_agree_iff`, `translation_legal`,
+  `translation_keeps_type`, `translation_spawns_typed`; `programs_of_wellFormed` for an instance all of whose types are
+  Standard Programs; `keptFor_of_wellFormed`, `childrenFor_of` for CEM's per-type hypotheses).
 
-  The expansion of a commit (`sprog_expansion`): from the decoded state before to the state
-  after, a path of handler and transition edges. P-2 (`chain_graph`, `chain_refine`) and P-6
-  (`chain_inv`) follow on every expansion. P-3, structural part (`sprog_read`): every read of
+  The expansion of a commit (`commit_expansion`): from the decoded state before to the state
+  after, a path of handler and transition edges. P-2 (`expansion_follows_graph`, `expansion_refines`) and P-6
+  (`expansion_preserves_invariant`) follow on every expansion. P-3, structural part (`translation_read_handled`): every read of
   a commit takes in an admitted, handled channel event.
 -/
 
@@ -20,12 +20,12 @@ open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Specialize
 set_option linter.unusedSectionVars false
 
 variable {E C : Type} [DecidableEq E] [CommMonoid C]
-variable {I : Instance E C} {τ : I.T} {P : SProg I τ}
+variable {I : Instance E C} {τ : I.T} {P : StandardProgram I τ}
 
 /-! ## Local executions -/
 
 /-- A local execution that does not end the executor contains no `terminate`. -/
-theorem lexecPath_some_noterm {ℓ : C → C → Prop} :
+theorem localExecutionPath_live_no_term {ℓ : C → C → Prop} :
     ∀ {Λ : LocalView E C} {w : List (LocalStep E C)} {Λ' : LocalView E C}, LocalExecutionPath ℓ Λ w (some Λ') →
       LocalStep.terminate ∉ w
   | _, [], _, _ => List.not_mem_nil
@@ -37,31 +37,31 @@ theorem lexecPath_some_noterm {ℓ : C → C → Prop} :
       rw [hs] at h
       rcases List.mem_cons.1 hm with rfl | hm
       · simp [applyLocalStep] at hs
-      · exact lexecPath_some_noterm h hm
+      · exact localExecutionPath_live_no_term h hm
 
 /-- The data after a final Compute. -/
-theorem lpriv_append_comp (c : C) :
+theorem lpriv_append_compute (c : C) :
     ∀ (d : C) (w : List (LocalStep E C)), CEM.dataAfterSteps d (w ++ [.compute c]) = c
   | _, [] => rfl
   | d, s :: w => by
-    cases s <;> simp only [List.cons_append, CEM.dataAfterSteps] <;> exact lpriv_append_comp c _ w
+    cases s <;> simp only [List.cons_append, CEM.dataAfterSteps] <;> exact lpriv_append_compute c _ w
 
 /-! ## P-1: clause 1 (observation) -/
 
-theorem intake_agree (hV : P.Valid) :
+theorem intake_agree (hV : P.WellFormed) :
     ∀ {Λ1 : LocalView E C} {x : P.X} {w : List (LocalStep E C)} {Λk : LocalView E C} {xk : P.X}
-      {evs : List (Ev E C P.In)}, P.Intake Λ1 x w Λk xk evs → ∀ {Λ2 : LocalView E C}, Λ1.Agree Λ2 →
+      {evs : List (InputEvent E C P.Input)}, P.Intake Λ1 x w Λk xk evs → ∀ {Λ2 : LocalView E C}, Λ1.Agree Λ2 →
       ∃ Λk2, P.Intake Λ2 x w Λk2 xk evs ∧ Λk.Agree Λk2
   | _, _, _, _, _, _, .nil Λ x, Λ2, h => ⟨Λ2, .nil Λ2 x, h⟩
-  | Λ1, x, _, _, _, _, @SProg.Intake.chan _ _ _ _ _ _ _ _ x1 p u m _ _ _ _ ha hh hi, Λ2, h => by
+  | Λ1, x, _, _, _, _, @StandardProgram.Intake.channel _ _ _ _ _ _ _ _ x1 p u m _ _ _ _ ha hh hi, Λ2, h => by
     obtain ⟨Λk2, hi2, hk⟩ := intake_agree hV hi (agree_read h (P.enc x1) p u)
-    exact ⟨Λk2, .chan (hV.admit_agree _ _ h _ _ ha) (hV.h_agree _ _ h _ _ _ hh) hi2, hk⟩
-  | Λ1, x, _, _, _, _, @SProg.Intake.ext _ _ _ _ _ _ _ _ x1 i _ _ _ _ ha hh hi, Λ2, h => by
-    obtain ⟨Λk2, hi2, hk⟩ := intake_agree hV hi (agree_comp h (P.enc x1))
-    exact ⟨Λk2, .ext (hV.admit_agree _ _ h _ _ ha) (hV.h_agree _ _ h _ _ _ hh) hi2, hk⟩
+    exact ⟨Λk2, .channel (hV.admit_agree _ _ h _ _ ha) (hV.h_agree _ _ h _ _ _ hh) hi2, hk⟩
+  | Λ1, x, _, _, _, _, @StandardProgram.Intake.external _ _ _ _ _ _ _ _ x1 i _ _ _ _ ha hh hi, Λ2, h => by
+    obtain ⟨Λk2, hi2, hk⟩ := intake_agree hV hi (agree_compute h (P.enc x1))
+    exact ⟨Λk2, .external (hV.admit_agree _ _ h _ _ ha) (hV.h_agree _ _ h _ _ _ hh) hi2, hk⟩
 
-theorem sprog_obs_imp (hV : P.Valid) {Λ1 Λ2 : LocalView E C} (h : Λ1.Agree Λ2)
-    {w : List (LocalStep E C)} (hB : P.B Λ1 w) : P.B Λ2 w := by
+theorem translation_of_agree (hV : P.WellFormed) {Λ1 Λ2 : LocalView E C} (h : Λ1.Agree Λ2)
+    {w : List (LocalStep E C)} (hB : P.Translation Λ1 w) : P.Translation Λ2 w := by
   obtain ⟨x0, hx0, hc⟩ := hB
   refine ⟨x0, h.data ▸ hx0, ?_⟩
   rcases hc with ⟨hw, hr⟩ | ⟨wi, Λk, xk, evs, o, x', f, hi, ht, hf, hw, r, hl⟩
@@ -74,52 +74,52 @@ theorem sprog_obs_imp (hV : P.Valid) {Λ1 Λ2 : LocalView E C} (h : Λ1.Agree Λ
     · exact Or.inr (hV.t_agree _ _ hk _ _ _ ht)
 
 /-- Clause 1. -/
-theorem sprog_obs (hV : P.Valid) {Λ1 Λ2 : LocalView E C} (h : Λ1.Agree Λ2) (w : List (LocalStep E C)) :
-    P.B Λ1 w ↔ P.B Λ2 w :=
-  ⟨sprog_obs_imp hV h, sprog_obs_imp hV (agree_symm h)⟩
+theorem translation_agree_iff (hV : P.WellFormed) {Λ1 Λ2 : LocalView E C} (h : Λ1.Agree Λ2) (w : List (LocalStep E C)) :
+    P.Translation Λ1 w ↔ P.Translation Λ2 w :=
+  ⟨translation_of_agree hV h, translation_of_agree hV (agree_symm h)⟩
 
 /-! ## P-1: clauses 2–4 -/
 
 /-- Clause 2. -/
-theorem sprog_legal {Λ : LocalView E C} {w : List (LocalStep E C)} (hB : P.B Λ w) (hw : w ≠ []) :
+theorem translation_legal {Λ : LocalView E C} {w : List (LocalStep E C)} (hB : P.Translation Λ w) (hw : w ≠ []) :
     ∃ r, LocalExecution I.ℓ Λ w r := by
   obtain ⟨_, _, ⟨h0, _⟩ | ⟨_, _, _, _, _, _, _, _, _, _, _, r, hl⟩⟩ := hB
   · exact absurd h0 hw
   · exact ⟨r, hl⟩
 
 /-- Clause 3: the final Compute writes the typed state. -/
-theorem sprog_kept (hV : P.Valid) {Λ Λ' : LocalView E C} {w : List (LocalStep E C)} (hB : P.B Λ w)
+theorem translation_keeps_type (hV : P.WellFormed) {Λ Λ' : LocalView E C} {w : List (LocalStep E C)} (hB : P.Translation Λ w)
     (hl : LocalExecution I.ℓ Λ w (some Λ')) : typeOf I Λ'.data = some τ := by
   obtain ⟨_, _, ⟨h0, _⟩ | ⟨wi, _, _, _, o, x', f, _, _, hf, hw, _⟩⟩ := hB
   · exact absurd h0 hl.1
   · rcases hf with ⟨rfl, _⟩ | ⟨rfl, o', rfl⟩
-    · rw [CEM.localExecution_data hl, hw, lpriv_append_comp]; exact hV.typed x'
-    · exact absurd (by rw [hw]; simp) (lexecPath_some_noterm hl.2)
+    · rw [CEM.localExecution_data hl, hw, lpriv_append_compute]; exact hV.typed x'
+    · exact absurd (by rw [hw]; simp) (localExecutionPath_live_no_term hl.2)
 
 theorem intake_no_spawn :
     ∀ {Λ : LocalView E C} {x : P.X} {w : List (LocalStep E C)} {Λk : LocalView E C} {xk : P.X}
-      {evs : List (Ev E C P.In)}, P.Intake Λ x w Λk xk evs → ∀ v e σ, LocalStep.spawn v e σ ∉ w
+      {evs : List (InputEvent E C P.Input)}, P.Intake Λ x w Λk xk evs → ∀ v e σ, LocalStep.spawn v e σ ∉ w
   | _, _, _, _, _, _, .nil _ _, _, _, _ => List.not_mem_nil
-  | _, _, _, _, _, _, .chan _ _ hi, v, e, σ => by
+  | _, _, _, _, _, _, .channel _ _ hi, v, e, σ => by
     simp only [List.mem_cons, reduceCtorEq, false_or]; exact intake_no_spawn hi v e σ
-  | _, _, _, _, _, _, .ext _ _ hi, v, e, σ => by
+  | _, _, _, _, _, _, .external _ _ hi, v, e, σ => by
     simp only [List.mem_cons, reduceCtorEq, false_or]; exact intake_no_spawn hi v e σ
 
 /-- Every read of an intake takes in a channel event that is admitted and handled on the view
     reached so far. -/
 theorem intake_read :
     ∀ {Λ : LocalView E C} {x : P.X} {w : List (LocalStep E C)} {Λk : LocalView E C} {xk : P.X}
-      {evs : List (Ev E C P.In)}, P.Intake Λ x w Λk xk evs → ∀ {p u m},
+      {evs : List (InputEvent E C P.Input)}, P.Intake Λ x w Λk xk evs → ∀ {p u m},
       LocalStep.read p u m ∈ w →
-      ∃ (Λ' : LocalView E C) (x x' : P.X), P.Admit Λ' x (.chan p m) ∧ P.H Λ' x (.chan p m) x'
+      ∃ (Λ' : LocalView E C) (x x' : P.X), P.Admit Λ' x (.channel p m) ∧ P.H Λ' x (.channel p m) x'
   | _, _, _, _, _, _, .nil _ _, _, _, _, hr => absurd hr List.not_mem_nil
-  | Λ, x, _, _, _, _, .chan (x1 := x1) ha hh hi, p, u, m, hr => by
+  | Λ, x, _, _, _, _, .channel (x1 := x1) ha hh hi, p, u, m, hr => by
     rcases List.mem_cons.1 hr with he | hr
     · injection he with h1 h2 h3; subst h1 h3; exact ⟨Λ, x, x1, ha, hh⟩
     · rcases List.mem_cons.1 hr with he | hr
       · cases he
       · exact intake_read hi hr
-  | _, _, _, _, _, _, .ext _ _ hi, _, _, _, hr => by
+  | _, _, _, _, _, _, .external _ _ hi, _, _, _, hr => by
     rcases List.mem_cons.1 hr with he | hr
     · cases he
     · exact intake_read hi hr
@@ -127,9 +127,9 @@ theorem intake_read :
 /-- P-3 (structural part): input from channels is taken in only by handlers, only when
     admitted: every read of a commit of `B_τ[P]` reads a channel event that `Admit` admits and a
     handler handles, on the view reached so far. -/
-theorem sprog_read (hV : P.Valid) {Λ : LocalView E C} {w : List (LocalStep E C)} (hB : P.B Λ w)
+theorem translation_read_handled (hV : P.WellFormed) {Λ : LocalView E C} {w : List (LocalStep E C)} (hB : P.Translation Λ w)
     {p : Endpoint E} {u m : C} (hr : LocalStep.read p u m ∈ w) :
-    ∃ (Λ' : LocalView E C) (x x' : P.X), P.Admit Λ' x (.chan p m) ∧ P.H Λ' x (.chan p m) x' := by
+    ∃ (Λ' : LocalView E C) (x x' : P.X), P.Admit Λ' x (.channel p m) ∧ P.H Λ' x (.channel p m) x' := by
   obtain ⟨_, _, ⟨rfl, _⟩ | ⟨wi, _, _, _, o, x', f, hi, ht, hf, rfl, _⟩⟩ := hB
   · exact absurd hr List.not_mem_nil
   · rcases List.mem_append.1 hr with hr | hr
@@ -137,14 +137,14 @@ theorem sprog_read (hV : P.Valid) {Λ : LocalView E C} {w : List (LocalStep E C)
       · exact intake_read hi hr
       · rcases ht with ⟨rfl, _⟩ | ht
         · exact absurd hr List.not_mem_nil
-        · exact absurd hr (hV.noRead _ _ _ _ p u m ht)
+        · exact absurd hr (hV.no_read _ _ _ _ p u m ht)
     · rcases hf with ⟨rfl, _⟩ | ⟨rfl, _⟩
       · simp at hr
       · exact absurd hr List.not_mem_nil
 
 /-- Clause 4: only the transition's fragment spawns, and its children are typed. -/
-theorem sprog_children (hV : P.Valid) {Λ : LocalView E C} {w : List (LocalStep E C)} {v : C} {e : E}
-    {σ : Sign} (hB : P.B Λ w) (hs : LocalStep.spawn v e σ ∈ w) : TypedInitialData I v := by
+theorem translation_spawns_typed (hV : P.WellFormed) {Λ : LocalView E C} {w : List (LocalStep E C)} {v : C} {e : E}
+    {σ : Sign} (hB : P.Translation Λ w) (hs : LocalStep.spawn v e σ ∈ w) : TypedInitialData I v := by
   obtain ⟨_, _, ⟨rfl, _⟩ | ⟨wi, _, _, _, o, x', f, hi, ht, hf, rfl, _⟩⟩ := hB
   · exact absurd hs List.not_mem_nil
   · rcases List.mem_append.1 hs with hs | hs
@@ -152,83 +152,83 @@ theorem sprog_children (hV : P.Valid) {Λ : LocalView E C} {w : List (LocalStep 
       · exact absurd hs (intake_no_spawn hi v e σ)
       · rcases ht with ⟨rfl, _⟩ | ht
         · exact absurd hs List.not_mem_nil
-        · exact hV.children _ _ _ _ _ _ _ ht hs
+        · exact hV.spawns_typed _ _ _ _ _ _ _ ht hs
     · rcases hf with ⟨rfl, _⟩ | ⟨rfl, _⟩
       · simp at hs
       · exact absurd hs List.not_mem_nil
 
 /-- P-1: an instance all of whose types are valid Standard Programs satisfies clauses 1–4. -/
-theorem programs_of (Pf : ∀ τ, SProg I τ) (hB : ∀ τ, I.program τ = (Pf τ).B) (hV : ∀ τ, (Pf τ).Valid) :
+theorem programs_of_wellFormed (Pf : ∀ τ, StandardProgram I τ) (hB : ∀ τ, I.program τ = (Pf τ).Translation) (hV : ∀ τ, (Pf τ).WellFormed) :
     I.WellFormed where
-  observable τ Λ1 Λ2 w h := by rw [hB τ]; exact sprog_obs (hV τ) h w
-  legal τ Λ w h hw := by rw [hB τ] at h; exact sprog_legal h hw
-  typeKept τ Λ Λ' w h hl := by rw [hB τ] at h; exact sprog_kept (hV τ) h hl
-  childrenTyped τ Λ w v e σ h hs := by rw [hB τ] at h; exact sprog_children (hV τ) h hs
+  observable τ Λ1 Λ2 w h := by rw [hB τ]; exact translation_agree_iff (hV τ) h w
+  legal τ Λ w h hw := by rw [hB τ] at h; exact translation_legal h hw
+  typeKept τ Λ Λ' w h hl := by rw [hB τ] at h; exact translation_keeps_type (hV τ) h hl
+  childrenTyped τ Λ w v e σ h hs := by rw [hB τ] at h; exact translation_spawns_typed (hV τ) h hs
 
 /-- P-1 for CEM's per-type hypotheses (G6): clause 3 for the types that are valid Standard
     Programs. -/
-theorem keptFor_of {T : I.T → Prop} (Pf : ∀ τ, T τ → SProg I τ)
-    (hB : ∀ τ h, I.program τ = (Pf τ h).B) (hV : ∀ τ h, (Pf τ h).Valid) : CEM.TypeKeptFor I T := by
+theorem keptFor_of_wellFormed {T : I.T → Prop} (Pf : ∀ τ, T τ → StandardProgram I τ)
+    (hB : ∀ τ h, I.program τ = (Pf τ h).Translation) (hV : ∀ τ h, (Pf τ h).WellFormed) : CEM.TypeKeptFor I T := by
   intro τ h Λ Λ' w hb hl
   rw [hB τ h] at hb
-  exact sprog_kept (hV τ h) hb hl
+  exact translation_keeps_type (hV τ h) hb hl
 
 /-! ## The expansion of a commit -/
 
-theorem chain_trans {x y z : P.X} (h1 : P.Chain x y) (h2 : P.Chain y z) : P.Chain x z := by
+theorem trans {x y z : P.X} (h1 : P.Expansion x y) (h2 : P.Expansion y z) : P.Expansion x z := by
   induction h1 with
   | refl => exact h2
-  | hedge Λ e hh _ ih => exact .hedge Λ e hh (ih h2)
-  | tedge Λ o ht _ ih => exact .tedge Λ o ht (ih h2)
+  | handler Λ e hh _ ih => exact .handler Λ e hh (ih h2)
+  | transition Λ o ht _ ih => exact .transition Λ o ht (ih h2)
 
-theorem intake_chain :
+theorem expansion_of_intake :
     ∀ {Λ : LocalView E C} {x : P.X} {w : List (LocalStep E C)} {Λk : LocalView E C} {xk : P.X}
-      {evs : List (Ev E C P.In)}, P.Intake Λ x w Λk xk evs → P.Chain x xk
+      {evs : List (InputEvent E C P.Input)}, P.Intake Λ x w Λk xk evs → P.Expansion x xk
   | _, _, _, _, _, _, .nil _ x => .refl x
-  | Λ, _, _, _, _, _, .chan _ hh hi => .hedge Λ _ hh (intake_chain hi)
-  | Λ, _, _, _, _, _, .ext _ hh hi => .hedge Λ _ hh (intake_chain hi)
+  | Λ, _, _, _, _, _, .channel _ hh hi => .handler Λ _ hh (expansion_of_intake hi)
+  | Λ, _, _, _, _, _, .external _ hh hi => .handler Λ _ hh (expansion_of_intake hi)
 
 /-- C9.4: a conforming commit that leaves the executor live goes from the decoded state of
     its view to the decoded state after it along its expansion: the handler edges of its
     intake, then at most one transition edge. -/
-theorem sprog_expansion (hV : P.Valid) {Λ Λ' : LocalView E C} {w : List (LocalStep E C)}
-    (hB : P.B Λ w) (hl : LocalExecution I.ℓ Λ w (some Λ')) :
-    ∃ x0 x', P.get Λ.data = some x0 ∧ P.get Λ'.data = some x' ∧ P.Chain x0 x' := by
+theorem commit_expansion (hV : P.WellFormed) {Λ Λ' : LocalView E C} {w : List (LocalStep E C)}
+    (hB : P.Translation Λ w) (hl : LocalExecution I.ℓ Λ w (some Λ')) :
+    ∃ x0 x', P.dec Λ.data = some x0 ∧ P.dec Λ'.data = some x' ∧ P.Expansion x0 x' := by
   obtain ⟨x0, hx0, ⟨h0, _⟩ | ⟨wi, Λk, xk, _, o, x', f, hi, ht, hf, hw, _⟩⟩ := hB
   · exact absurd h0 hl.1
   · refine ⟨x0, x', hx0, ?_, ?_⟩
     · rcases hf with ⟨rfl, _⟩ | ⟨rfl, o', rfl⟩
-      · rw [CEM.localExecution_data hl, hw, lpriv_append_comp]; exact hV.get_enc x'
-      · exact absurd (by rw [hw]; simp) (lexecPath_some_noterm hl.2)
+      · rw [CEM.localExecution_data hl, hw, lpriv_append_compute]; exact hV.dec_enc x'
+      · exact absurd (by rw [hw]; simp) (localExecutionPath_live_no_term hl.2)
     · rcases ht with ⟨_, rfl, _⟩ | ht
-      · exact intake_chain hi
-      · exact chain_trans (intake_chain hi) (.tedge Λk o ht (.refl x'))
+      · exact expansion_of_intake hi
+      · exact trans (expansion_of_intake hi) (.transition Λk o ht (.refl x'))
 
 /-! ## P-2 and P-6 on expansions -/
 
-theorem intake_of_reindex {P : SProg I τ} {I' : Instance E C} {τ' : I'.T} {Λ : LocalView E C}
+theorem intake_of_reindex {P : StandardProgram I τ} {I' : Instance E C} {τ' : I'.T} {Λ : LocalView E C}
     {x : (P.reindex I' τ').X} {w : List (LocalStep E C)} {Λk : LocalView E C} {xk : (P.reindex I' τ').X}
-    {evs : List (Ev E C (P.reindex I' τ').In)}
+    {evs : List (InputEvent E C (P.reindex I' τ').Input)}
     (h : (P.reindex I' τ').Intake Λ x w Λk xk evs) : P.Intake Λ x w Λk xk evs := by
   induction h with
   | nil => exact .nil _ _
-  | chan h1 h2 _ ih => exact .chan h1 h2 ih
-  | ext h1 h2 _ ih => exact .ext h1 h2 ih
+  | channel h1 h2 _ ih => exact .channel h1 h2 ih
+  | external h1 h2 _ ih => exact .external h1 h2 ih
 
-theorem reindex_of_intake {P : SProg I τ} {I' : Instance E C} {τ' : I'.T} {Λ : LocalView E C}
-    {x : P.X} {w : List (LocalStep E C)} {Λk : LocalView E C} {xk : P.X} {evs : List (Ev E C P.In)}
+theorem reindex_of_intake {P : StandardProgram I τ} {I' : Instance E C} {τ' : I'.T} {Λ : LocalView E C}
+    {x : P.X} {w : List (LocalStep E C)} {Λk : LocalView E C} {xk : P.X} {evs : List (InputEvent E C P.Input)}
     (h : P.Intake Λ x w Λk xk evs) : (P.reindex I' τ').Intake Λ x w Λk xk evs := by
   induction h with
   | nil => exact .nil _ _
-  | chan h1 h2 _ ih => exact .chan (P := P.reindex I' τ') h1 h2 ih
-  | ext h1 h2 _ ih => exact .ext (P := P.reindex I' τ') h1 h2 ih
+  | channel h1 h2 _ ih => exact .channel (P := P.reindex I' τ') h1 h2 ih
+  | external h1 h2 _ ih => exact .external (P := P.reindex I' τ') h1 h2 ih
 
 /-- The translation depends on the instance only through `ℓ`. -/
-theorem reindex_B {P : SProg I τ} {I' : Instance E C} {τ' : I'.T} (hℓ : I'.ℓ = I.ℓ) :
-    (P.reindex I' τ').B = P.B := by
+theorem reindex_translation {P : StandardProgram I τ} {I' : Instance E C} {τ' : I'.T} (hℓ : I'.ℓ = I.ℓ) :
+    (P.reindex I' τ').Translation = P.Translation := by
   funext Λ w
   apply propext
-  unfold SProg.B
+  unfold StandardProgram.Translation
   rw [hℓ]
   constructor
   · rintro ⟨x0, h0, h | ⟨wi, Λk, xk, evs, o, x', f, hi, ho, hf, hw, hl⟩⟩
@@ -239,21 +239,21 @@ theorem reindex_B {P : SProg I τ} {I' : Instance E C} {τ' : I'.T} (hℓ : I'.�
     · exact ⟨x0, h0, Or.inr ⟨wi, Λk, xk, evs, o, x', f, reindex_of_intake hi, ho, hf, hw, hl⟩⟩
 
 /-- Reflexive–transitive closure. -/
-inductive Star {α : Type} (R : α → α → Prop) : α → α → Prop
-  | refl (a : α) : Star R a a
-  | step {a b c : α} : R a b → Star R b c → Star R a c
+inductive ReflTransGen {α : Type} (R : α → α → Prop) : α → α → Prop
+  | refl (a : α) : ReflTransGen R a a
+  | step {a b c : α} : R a b → ReflTransGen R b c → ReflTransGen R a c
 
 /-- P-2 (state transition integrity, `state_follows_graph` per edge): every expansion moves
     the control state along `R_h` and `R_t` edges, or keeps it. -/
-theorem chain_graph (hG : P.Graph) {x x' : P.X} (h : P.Chain x x') :
-    Star (fun a b => P.Rh a b ∨ P.Rt a b) (P.ctl x) (P.ctl x') := by
+theorem expansion_follows_graph (hG : P.FollowsGraph) {x x' : P.X} (h : P.Expansion x x') :
+    ReflTransGen (fun a b => P.Rh a b ∨ P.Rt a b) (P.control x) (P.control x') := by
   induction h with
   | refl => exact .refl _
-  | hedge Λ e hh _ ih =>
+  | handler Λ e hh _ ih =>
     rcases hG.h_graph _ _ _ _ hh with he | he
     · rw [← he]; exact ih
     · exact .step (Or.inl he) ih
-  | tedge Λ o ht _ ih =>
+  | transition Λ o ht _ ih =>
     rcases hG.t_graph _ _ _ _ ht with he | he
     · rw [← he]; exact ih
     · exact .step (Or.inr he) ih
@@ -261,28 +261,28 @@ theorem chain_graph (hG : P.Graph) {x x' : P.X} (h : P.Chain x x') :
 /-- P-2 (refinement): with a projection under which every handler and transition edge
     stutters or takes a base step, every expansion projects to a run of the base machine up
     to stuttering. -/
-theorem chain_refine {Xb : Type} (π : P.X → Xb) (Rb : Xb → Xb → Prop)
+theorem expansion_refines {Xb : Type} (π : P.X → Xb) (Rb : Xb → Xb → Prop)
     (hH : ∀ Λ x e x', P.H Λ x e x' → π x' = π x ∨ Rb (π x) (π x'))
     (hT : ∀ Λ x o x', P.T Λ x o x' → π x' = π x ∨ Rb (π x) (π x'))
-    {x x' : P.X} (h : P.Chain x x') : Star Rb (π x) (π x') := by
+    {x x' : P.X} (h : P.Expansion x x') : ReflTransGen Rb (π x) (π x') := by
   induction h with
   | refl => exact .refl _
-  | hedge Λ e hh _ ih =>
+  | handler Λ e hh _ ih =>
     rcases hH _ _ _ _ hh with he | he
     · rw [← he]; exact ih
     · exact .step he ih
-  | tedge Λ o ht _ ih =>
+  | transition Λ o ht _ ih =>
     rcases hT _ _ _ _ ht with he | he
     · rw [← he]; exact ih
     · exact .step he ih
 
 /-- P-6 (invariant preservation) on an expansion. -/
-theorem chain_inv (Inv : P.X → Prop) (hH : ∀ Λ x e x', P.H Λ x e x' → Inv x → Inv x')
-    (hT : ∀ Λ x o x', P.T Λ x o x' → Inv x → Inv x') {x x' : P.X} (h : P.Chain x x')
+theorem expansion_preserves_invariant (Inv : P.X → Prop) (hH : ∀ Λ x e x', P.H Λ x e x' → Inv x → Inv x')
+    (hT : ∀ Λ x o x', P.T Λ x o x' → Inv x → Inv x') {x x' : P.X} (h : P.Expansion x x')
     (hx : Inv x) : Inv x' := by
   induction h with
   | refl => exact hx
-  | hedge Λ e hh _ ih => exact ih (hH _ _ _ _ hh hx)
-  | tedge Λ o ht _ ih => exact ih (hT _ _ _ _ ht hx)
+  | handler Λ e hh _ ih => exact ih (hH _ _ _ _ hh hx)
+  | transition Λ o ht _ ih => exact ih (hT _ _ _ _ ht hx)
 
 end Entelia.Core

@@ -26,14 +26,14 @@ variable {E : Type} [DecidableEq E]
 /-- One transition of a run: its source, label and target. -/
 structure TraceStep (W X U E C : Type) where
   pre : DEMState W X U E C
-  l : Label W X U E C
+  label : Label W X U E C
   post : DEMState W X U E C
 
 /-- A trace from `s`: consecutive CEM transitions. -/
 def TraceFrom (ℓ : C → C → Prop) (M0 : RawState4 U (ChannelName E0 X) C) :
     DEMState W X U (ChannelName E0 X) C → List (TraceStep W X U (ChannelName E0 X) C) → Prop
   | _, [] => True
-  | s, st :: tr => st.pre = s ∧ CEMStep ℓ M0 st.pre st.l st.post ∧ TraceFrom ℓ M0 st.post tr
+  | s, st :: tr => st.pre = s ∧ CEMStep ℓ M0 st.pre st.label st.post ∧ TraceFrom ℓ M0 st.post tr
 
 /-- T1: a Core run is a CEM run from the initial state. No transition is added or
     restricted: a contract that fails makes a theorem inapplicable, never a step illegal. -/
@@ -52,26 +52,26 @@ def stateAt (M0 : RawState4 U E C) (tr : List (TraceStep W X U E C)) (j : Nat) :
     DEMState W X U E C :=
   stateFrom (distributedInit M0) tr j
 
-theorem trace_from_steps {ℓ : C → C → Prop} {M0 : RawState4 U (ChannelName E0 X) C} :
+theorem traceFrom_steps {ℓ : C → C → Prop} {M0 : RawState4 U (ChannelName E0 X) C} :
     ∀ {s : DEMState W X U (ChannelName E0 X) C} {tr : List (TraceStep W X U (ChannelName E0 X) C)},
       TraceFrom ℓ M0 s tr → ∀ j, (cem ℓ M0).Steps s (stateFrom s tr j)
   | _, [], _, _ => .refl _
   | _, _ :: _, _, 0 => .refl _
   | _, _ :: _, ⟨hs, hst, htr⟩, j + 1 => by
     subst hs
-    exact .step ⟨_, hst⟩ (trace_from_steps htr j)
+    exact .step ⟨_, hst⟩ (traceFrom_steps htr j)
 
 /-- T1: every state of a Core run is reached by a CEM run, hence by a DEM run: every CEM and
     DEM theorem applies to it whatever the contracts say. -/
-theorem core_run_reachable {ℓ : C → C → Prop} {M0 : RawState4 U (ChannelName E0 X) C}
+theorem coreRun_reachable {ℓ : C → C → Prop} {M0 : RawState4 U (ChannelName E0 X) C}
     {tr : List (TraceStep W X U (ChannelName E0 X) C)} (h : CoreRun ℓ M0 tr) (j : Nat) :
     CEMReachable ℓ M0 (stateAt M0 tr j) :=
-  trace_from_steps h j
+  traceFrom_steps h j
 
-theorem core_run_reachable_dem {ℓ : C → C → Prop} {M0 : RawState4 U (ChannelName E0 X) C}
+theorem coreRun_reachable_distributed {ℓ : C → C → Prop} {M0 : RawState4 U (ChannelName E0 X) C}
     {tr : List (TraceStep W X U (ChannelName E0 X) C)} (h : CoreRun ℓ M0 tr) (j : Nat) :
     DEMReachable ℓ M0 (stateAt M0 tr j) :=
-  (core_run_reachable h j).toDistributed
+  (coreRun_reachable h j).toDistributed
 
 /-! ## Executor histories -/
 
@@ -88,7 +88,7 @@ structure CommittedExecution (E C : Type) where
     positions below `i` (the retained prefix, `Restore`). -/
 def historyStep (cre : ExecutorIdentity U) (j : Nat) (h : List (CommittedExecution E C)) (st : TraceStep W X U E C) :
     List (CommittedExecution E C) :=
-  match st.l with
+  match st.label with
   | .commit c _ _ _ lw =>
     if c = cre then
       match st.pre.right cre with
@@ -113,9 +113,9 @@ def retainedHistory (cre : ExecutorIdentity U) (tr : List (TraceStep W X U E C))
 /-! ## Positions in a history -/
 
 /-- The view after the steps `w`, if none ends the executor. -/
-def lviewAfter : LocalView E C → List (LocalStep E C) → Option (LocalView E C)
+def viewAfterSteps : LocalView E C → List (LocalStep E C) → Option (LocalView E C)
   | Λ, [] => some Λ
-  | Λ, t :: w => (applyLocalStep Λ t).bind fun Λ' => lviewAfter Λ' w
+  | Λ, t :: w => (applyLocalStep Λ t).bind fun Λ' => viewAfterSteps Λ' w
 
 /-- A step occurrence `(k, i)`: step `i` of commit `k`, both from 0. -/
 abbrev StepOccurrence := Nat × Nat
@@ -126,15 +126,15 @@ def stepAt (h : List (CommittedExecution E C)) (o : StepOccurrence) : Option (Lo
 
 /-- The view just before the step at an occurrence. -/
 def viewAt (h : List (CommittedExecution E C)) (o : StepOccurrence) : Option (LocalView E C) :=
-  (h[o.1]?).bind fun c => lviewAfter c.view (c.steps.take o.2)
+  (h[o.1]?).bind fun c => viewAfterSteps c.view (c.steps.take o.2)
 
 /-- The step at index `i` of a commit, and the view just before it. -/
 def commitStep (c : CommittedExecution E C) (i : Nat) : Option (LocalStep E C) := c.steps[i]?
 
-def commitView (c : CommittedExecution E C) (i : Nat) : Option (LocalView E C) := lviewAfter c.view (c.steps.take i)
+def commitView (c : CommittedExecution E C) (i : Nat) : Option (LocalView E C) := viewAfterSteps c.view (c.steps.take i)
 
 /-- The view at the end of a commit, if it does not end the executor. -/
-def commitFinal (c : CommittedExecution E C) : Option (LocalView E C) := lviewAfter c.view c.steps
+def commitFinalView (c : CommittedExecution E C) : Option (LocalView E C) := viewAfterSteps c.view c.steps
 
 /-! ## Ownership along a run -/
 
@@ -151,7 +151,7 @@ def HoldsDuring (M0 : RawState4 U E C) (tr : List (TraceStep W X U E C)) (cre : 
     `(x, n, i)` in its local names. A hypothesis of the theorems that read names from data,
     never a conformance condition. -/
 def CanonicalNamesFor (cre : ExecutorIdentity U) (tr : List (TraceStep W X U (ChannelName E0 X) C)) : Prop :=
-  ∀ st ∈ tr, ∀ w x n lw, st.l = .commit cre w x n lw → ∀ r, st.pre.right cre = some r →
+  ∀ st ∈ tr, ∀ w x n lw, st.label = .commit cre w x n lw → ∀ r, st.pre.right cre = some r →
     CanonicalNames r.id r.count 1 lw
 
 /-- CanonicalNames for every commit of `tr`. -/

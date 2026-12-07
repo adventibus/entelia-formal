@@ -1,17 +1,17 @@
 /-
   Entelia-Core — Proofs: Root (`spec/core.md` C11.2)
 
-  * P-1 for Root: a valid Standard Program (`rootValid`).
+  * P-1 for Root: a valid Standard Program (`UserRootParams.root_wellFormed`).
   * Admin-only configuration, program level: a handler changes the entries, or records
-    creation work, only on a request read through `e₀⁻` (`root_config`); a transition changes
-    the entries only by doing creation work (`root_T_entries`).
-  * Root's commits keep, on its view, the entry relation `RReg`: its entries, `e₀⁻`, and
-    `e₀⁺` whenever `e₀⁻` is an entry (`root_keep`). An entry is added by `register` only
+    creation work, only on a request read through `e₀⁻` (`root_admin_only_configuration`); a transition changes
+    the entries only by doing creation work (`root_transition_entries`).
+  * Root's commits keep, on its view, the entry relation `RootHolds`: its entries, `e₀⁻`, and
+    `e₀⁺` whenever `e₀⁻` is an entry (`root_keeps_held`). An entry is added by `register` only
     when `RegisterAllowed` (in the view, not `e₀⁻`), or by creation with a fresh name.
-  * Over a run, by CEM's `registry_entries_owned` (`core_registry`): every entry is an endpoint Root
+  * Over a run, by CEM's `registry_entries_owned` (`root_ownership_consistency`): every entry is an endpoint Root
     owns (ownership consistency), Root keeps `e₀⁻`, and `e₀⁺` is Root's whenever `e₀⁻` is an
     entry; with the User's retention, `e₀⁻` is never an entry (`Compose.lean`).
-  * Name uniqueness, per edge (`root_nodup_H`, `root_nodup_T`), for P-6.
+  * Name uniqueness, per edge (`root_handler_names_nodup`, `root_transition_names_nodup`), for P-6.
   * Discovery (`root_discovery`): a commit of Root whose transition connects, after an intake
     of reads and Computes, gives the requester and the owner of the entry's peer the two ends
     of a new channel (as CEM's `lookup_connects_requester`, with the intake in front).
@@ -27,16 +27,16 @@ set_option linter.unusedSectionVars false
 
 variable {N E K C : Type} [DecidableEq N] [DecidableEq E] [CommMonoid C]
 
-namespace Admin
+namespace UserRootParams
 
-variable (A : Admin N E K C) {I : Instance E C} {τ : I.T}
+variable (A : UserRootParams N E K C) {I : Instance E C} {τ : I.T}
 
 /-- P-1 for Root: a valid Standard Program, when its states are typed `τ` and the children it
     creates have typed initial states. -/
-theorem rootValid (hge : ∀ x, A.rget (A.renc x) = some x)
-    (hty : ∀ x, typeOf I (A.renc x) = some τ) (hinit : ∀ k, TypedInitialData I (A.init k)) :
-    (A.rootP I τ).Valid where
-  get_enc := hge
+theorem root_wellFormed (hge : ∀ x, A.rootDec (A.rootEnc x) = some x)
+    (hty : ∀ x, typeOf I (A.rootEnc x) = some τ) (hinit : ∀ k, TypedInitialData I (A.init k)) :
+    (A.rootProgram I τ).WellFormed where
+  dec_enc := hge
   typed := hty
   admit_agree _ _ _ _ _ h := h
   h_agree := by
@@ -50,7 +50,7 @@ theorem rootValid (hge : ∀ x, A.rget (A.renc x) = some x)
     · exact Or.inr (Or.inr (Or.inr (Or.inr h)))
   t_agree _ _ _ _ _ _ h := h
   rest_agree _ _ _ _ h := h
-  children := by
+  spawns_typed := by
     rintro _ x o _ v e σ (⟨_, _, _, rfl, _⟩ | ⟨n, k, js, e', σ', _, _, rfl, _⟩ |
       ⟨n, p, js, q, f, σ', _, _, rfl, _⟩) hs
     · exact absurd hs List.not_mem_nil
@@ -59,17 +59,17 @@ theorem rootValid (hge : ∀ x, A.rget (A.renc x) = some x)
       · cases h
       · injection h with h1 _ _; subst h1; exact hinit k
     · simp at hs
-  noRead := by
+  no_read := by
     rintro _ x o _ p u v (⟨_, _, _, rfl, _⟩ | ⟨n, k, js, e', σ', _, _, rfl, _⟩ |
       ⟨n, p', js, q, f, σ', _, _, rfl, _⟩) hs <;> simp at hs
 
 /-- Admin-only configuration (program level): a handler that changes Root's entries or records
     creation work reads a configuration request through `e₀⁻`. -/
-theorem root_config {Λ : LocalView E C} {x x' : List (N × Endpoint E) × List (Job N E K)} {p : Endpoint E}
-    {m : C} (h : A.RootH Λ x p m x')
-    (hc : x'.1 ≠ x.1 ∨ ∃ n k, Job.create n k ∈ x'.2 ∧ Job.create n k ∉ x.2) :
-    p = A.e0.dual ∧ ((∃ n k, A.req m = some (.create n k)) ∨
-      (∃ n f, A.req m = some (.register n f)) ∨ ∃ n, A.req m = some (.unregister n)) := by
+theorem root_admin_only_configuration {Λ : LocalView E C} {x x' : List (N × Endpoint E) × List (RootJob N E K)} {p : Endpoint E}
+    {m : C} (h : A.RootHandler Λ x p m x')
+    (hc : x'.1 ≠ x.1 ∨ ∃ n k, RootJob.create n k ∈ x'.2 ∧ RootJob.create n k ∉ x.2) :
+    p = A.e0.dual ∧ ((∃ n k, A.requestDec m = some (.create n k)) ∨
+      (∃ n f, A.requestDec m = some (.register n f)) ∨ ∃ n, A.requestDec m = some (.unregister n)) := by
   rcases h with rfl | ⟨hp, n, k, hr, _⟩ | ⟨hp, n, f, hr, _⟩ | ⟨hp, n, hr, _⟩ | ⟨n, hr, rfl⟩
   · rcases hc with hc | ⟨_, _, h1, h2⟩
     · exact absurd rfl hc
@@ -85,16 +85,16 @@ theorem root_config {Λ : LocalView E C} {x x' : List (N × Endpoint E) × List 
       · cases h1
 
 /-- A transition changes Root's entries only by doing creation work. -/
-theorem root_T_entries {x x' : List (N × Endpoint E) × List (Job N E K)} {o : List (LocalStep E C)}
-    (h : A.RootT x o x') (hc : x'.1 ≠ x.1) : ∃ n k js, x.2 = .create n k :: js := by
+theorem root_transition_entries {x x' : List (N × Endpoint E) × List (RootJob N E K)} {o : List (LocalStep E C)}
+    (h : A.RootTransition x o x') (hc : x'.1 ≠ x.1) : ∃ n k js, x.2 = .create n k :: js := by
   rcases h with ⟨_, _, _, _, rfl⟩ | ⟨n, k, js, _, _, hx, _⟩ | ⟨_, _, _, _, _, _, _, _, _, rfl⟩
   · exact absurd rfl hc
   · exact ⟨n, k, js, hx⟩
   · exact absurd rfl hc
 
 /-- A handler adds to Root's entries only an endpoint of the view that is not `e₀⁻`. -/
-theorem root_H_entries {Λ : LocalView E C} {x x' : List (N × Endpoint E) × List (Job N E K)} {p : Endpoint E}
-    {m : C} (h : A.RootH Λ x p m x') :
+theorem root_handler_entries {Λ : LocalView E C} {x x' : List (N × Endpoint E) × List (RootJob N E K)} {p : Endpoint E}
+    {m : C} (h : A.RootHandler Λ x p m x') :
     ∀ nq ∈ x'.1, nq ∈ x.1 ∨ (Λ.owned nq.2 ∧ nq.2 ≠ A.e0.dual) := by
   intro nq hnq
   rcases h with rfl | ⟨_, n, k, _, rfl⟩ | ⟨_, n, f, _, ⟨ho, hne, _⟩, rfl⟩ | ⟨_, n, _, rfl⟩ |
@@ -108,24 +108,24 @@ theorem root_H_entries {Λ : LocalView E C} {x x' : List (N × Endpoint E) × Li
   · exact Or.inl hnq
 
 /-- An intake adds to Root's entries only endpoints of the view that are not `e₀⁻`. -/
-theorem root_intake :
-    ∀ {Λ : LocalView E C} {x : List (N × Endpoint E) × List (Job N E K)} {w : List (LocalStep E C)}
-      {Λk : LocalView E C} {xk : List (N × Endpoint E) × List (Job N E K)}
-      {evs : List (Ev E C Empty)}, (A.rootP I τ).Intake Λ x w Λk xk evs →
+theorem root_intake_entries :
+    ∀ {Λ : LocalView E C} {x : List (N × Endpoint E) × List (RootJob N E K)} {w : List (LocalStep E C)}
+      {Λk : LocalView E C} {xk : List (N × Endpoint E) × List (RootJob N E K)}
+      {evs : List (InputEvent E C Empty)}, (A.rootProgram I τ).Intake Λ x w Λk xk evs →
       ∀ nq ∈ xk.1, nq ∈ x.1 ∨ (Λ.owned nq.2 ∧ nq.2 ≠ A.e0.dual)
   | _, _, _, _, _, _, .nil _ _, nq, h => Or.inl h
-  | _, _, _, _, _, _, .chan _ ⟨p', m', he, hh⟩ hrest, nq, h => by
-    have ih := root_intake hrest nq h
+  | _, _, _, _, _, _, .channel _ ⟨p', m', he, hh⟩ hrest, nq, h => by
+    have ih := root_intake_entries hrest nq h
     rcases ih with ih | ih
-    · exact A.root_H_entries hh nq ih
+    · exact A.root_handler_entries hh nq ih
     · exact Or.inr ih
-  | _, _, _, _, _, _, .ext (i := i) _ _ _, _, _ => i.elim
+  | _, _, _, _, _, _, .external (i := i) _ _ _, _, _ => i.elim
 
 /-- Root's transitions, along their fragment from view `Λi`, where Root owns `e₀⁻`: they keep
     what Root owns, and add an entry only for an endpoint they own afterwards that is not
     `e₀⁻`. -/
-theorem root_o {ℓ : C → C → Prop} {xk x' : List (N × Endpoint E) × List (Job N E K)}
-    {o : List (LocalStep E C)} {Λi Λo : LocalView E C} (h : A.RootT xk o x')
+theorem root_transition_owned {ℓ : C → C → Prop} {xk x' : List (N × Endpoint E) × List (RootJob N E K)}
+    {o : List (LocalStep E C)} {Λi Λo : LocalView E C} (h : A.RootTransition xk o x')
     (ho : LocalExecutionPath ℓ Λi o (some Λo)) (he : Λi.owned A.e0.dual) :
     (∀ r, Λi.owned r → Λo.owned r) ∧
       ∀ nq ∈ x'.1, nq ∈ xk.1 ∨ (Λo.owned nq.2 ∧ nq.2 ≠ A.e0.dual) := by
@@ -153,31 +153,31 @@ theorem root_o {ℓ : C → C → Prop} {xk x' : List (N × Endpoint E) × List 
 
 /-- The relation Root's commits keep on its view: its entries, `e₀⁻`, and `e₀⁺` whenever `e₀⁻` is
     an entry. -/
-def RReg (d : C) (q : Endpoint E) : Prop :=
-  q = A.e0.dual ∨ ∃ x, A.rget d = some x ∧
+def RootHolds (d : C) (q : Endpoint E) : Prop :=
+  q = A.e0.dual ∨ ∃ x, A.rootDec d = some x ∧
     ((∃ n, (n, q) ∈ x.1) ∨ (q = A.e0 ∧ ∃ n, (n, A.e0.dual) ∈ x.1))
 
-/-- Root's commits keep `RReg` on its view. -/
-theorem root_keep (hge : ∀ x, A.rget (A.renc x) = some x) {Λ Λ' : LocalView E C}
-    {lw : List (LocalStep E C)} (hB : (A.rootP I τ).B Λ lw) (hl : LocalExecution I.ℓ Λ lw (some Λ'))
-    (hown : ∀ q, A.RReg Λ.data q → Λ.owned q) : ∀ q, A.RReg Λ'.data q → Λ'.owned q := by
-  obtain ⟨x0, wi, Λk, xk, evs, o, x', Λi, Λo, h0, hi, ht, rfl, _, hio, ho, rfl⟩ := sprog_step hB hl
+/-- Root's commits keep `RootHolds` on its view. -/
+theorem root_keeps_held (hge : ∀ x, A.rootDec (A.rootEnc x) = some x) {Λ Λ' : LocalView E C}
+    {lw : List (LocalStep E C)} (hB : (A.rootProgram I τ).Translation Λ lw) (hl : LocalExecution I.ℓ Λ lw (some Λ'))
+    (hown : ∀ q, A.RootHolds Λ.data q → Λ.owned q) : ∀ q, A.RootHolds Λ'.data q → Λ'.owned q := by
+  obtain ⟨x0, wi, Λk, xk, evs, o, x', Λi, Λo, h0, hi, ht, rfl, _, hio, ho, rfl⟩ := translation_live_split hB hl
   have hei : Λi.owned A.e0.dual := by rw [hio]; exact hown _ (Or.inl rfl)
-  have hent : ∀ n q, (n, q) ∈ (x0 : List (N × Endpoint E) × List (Job N E K)).1 → Λ.owned q :=
+  have hent : ∀ n q, (n, q) ∈ (x0 : List (N × Endpoint E) × List (RootJob N E K)).1 → Λ.owned q :=
     fun n q h => hown q (Or.inr ⟨x0, h0, Or.inl ⟨n, h⟩⟩)
-  have hep : (∃ n, (n, A.e0.dual) ∈ (x0 : List (N × Endpoint E) × List (Job N E K)).1) →
+  have hep : (∃ n, (n, A.e0.dual) ∈ (x0 : List (N × Endpoint E) × List (RootJob N E K)).1) →
       Λ.owned A.e0 := fun h => hown _ (Or.inr ⟨x0, h0, Or.inr ⟨rfl, h⟩⟩)
   -- the transition's effect
   have hT : (∀ r, Λi.owned r → Λo.owned r) ∧
-      ∀ nq ∈ (x' : List (N × Endpoint E) × List (Job N E K)).1,
-        nq ∈ (xk : List (N × Endpoint E) × List (Job N E K)).1 ∨
+      ∀ nq ∈ (x' : List (N × Endpoint E) × List (RootJob N E K)).1,
+        nq ∈ (xk : List (N × Endpoint E) × List (RootJob N E K)).1 ∨
           (Λo.owned nq.2 ∧ nq.2 ≠ A.e0.dual) := by
     rcases ht with ⟨rfl, rfl, _⟩ | ht
     · have h' : some Λo = some Λi := ho
       cases h'
       exact ⟨fun _ h => h, fun nq h => Or.inl h⟩
-    · exact A.root_o ht ho hei
-  have hI := A.root_intake hi
+    · exact A.root_transition_owned ht ho hei
+  have hI := A.root_intake_entries hi
   have hiown : ∀ r, Λ.owned r → Λo.owned r := fun r h => hT.1 r (by rw [hio]; exact h)
   intro q hq
   show Λo.owned q
@@ -199,8 +199,8 @@ theorem root_keep (hge : ∀ x, A.rget (A.renc x) = some x) {Λ Λ' : LocalView 
     · exact absurd rfl h
 
 /-- Name uniqueness is kept by every handler. -/
-theorem root_nodup_H {Λ : LocalView E C} {x x' : List (N × Endpoint E) × List (Job N E K)} {p : Endpoint E}
-    {m : C} (h : A.RootH Λ x p m x') (hn : (regNames x.1).Nodup) : (regNames x'.1).Nodup := by
+theorem root_handler_names_nodup {Λ : LocalView E C} {x x' : List (N × Endpoint E) × List (RootJob N E K)} {p : Endpoint E}
+    {m : C} (h : A.RootHandler Λ x p m x') (hn : (entryNames x.1).Nodup) : (entryNames x'.1).Nodup := by
   rcases h with rfl | ⟨_, n, k, _, rfl⟩ | ⟨_, n, f, _, ⟨_, _, hnn⟩, rfl⟩ | ⟨_, n, _, rfl⟩ |
     ⟨n, _, rfl⟩
   · exact hn
@@ -210,14 +210,14 @@ theorem root_nodup_H {Λ : LocalView E C} {x x' : List (N × Endpoint E) × List
   · exact hn
 
 /-- Name uniqueness is kept by every transition. -/
-theorem root_nodup_T {x x' : List (N × Endpoint E) × List (Job N E K)} {o : List (LocalStep E C)}
-    (h : A.RootT x o x') (hn : (regNames x.1).Nodup) : (regNames x'.1).Nodup := by
+theorem root_transition_names_nodup {x x' : List (N × Endpoint E) × List (RootJob N E K)} {o : List (LocalStep E C)}
+    (h : A.RootTransition x o x') (hn : (entryNames x.1).Nodup) : (entryNames x'.1).Nodup := by
   rcases h with ⟨_, _, _, _, rfl⟩ | ⟨n, k, js, _, _, _, hnn, _, rfl⟩ |
     ⟨_, _, _, _, _, _, _, _, _, rfl⟩
   · exact hn
   · exact List.nodup_cons.2 ⟨hnn, hn⟩
   · exact hn
 
-end Admin
+end UserRootParams
 
 end Entelia.Core

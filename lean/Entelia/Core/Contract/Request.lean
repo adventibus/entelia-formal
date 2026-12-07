@@ -58,7 +58,7 @@ def StopReserved (π : Protocol E Msg) (cls : Msg → Prop) : Prop := ∀ v, π.
 
 /-! ## Message occurrences (G5) -/
 
-/-- A message occurrence: copy `n` of message `msg` in the payload of the step at `o`. -/
+/-- A message occurrence: copy `n` of message `requestEnc` in the payload of the step at `o`. -/
 structure MessageOccurrence (Msg : Type) where
   step : StepOccurrence
   message : Msg

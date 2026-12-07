@@ -30,7 +30,7 @@ theorem provisioning_correctness (I : Instance E C) (T : I.T → Prop) (M0 : Raw
     ProvisioningCorrectness (W := W) I T M0 env P := by
   intro tr creP j Λ lw m ρ Ns S i q v acc hand hrun hcan hcom heff hch hconf
   obtain ⟨st, w, x, n, r, hj, hl, hr, -⟩ := hcom
-  obtain ⟨hpre, hpost, hstep⟩ := core_run_at hrun.1 hj
+  obtain ⟨hpre, hpost, hstep⟩ := coreRun_at hrun.1 hj
   rw [hl] at hstep
   have hi := heff.1
   have hne : lw ≠ [] := fun h0 => by simp [h0] at hi
@@ -40,7 +40,7 @@ theorem provisioning_correctness (I : Instance E C) (T : I.T → Prop) (M0 : Raw
   refine ⟨heff.2.1, ?_, ?_⟩
   · obtain ⟨τ, _, -, hT, hB⟩ := hconf r (hpre ▸ hr)
     exact hch τ hT _ lw v q.channel q.sign hB (List.mem_of_getElem? hi)
-  · have hV : Valid4 st.pre.k.M := hpre ▸ core_run_valid hrun.1 hrun.2.1 j
+  · have hV : Valid4 st.pre.k.M := hpre ▸ coreRun_valid hrun.1 hrun.2.1 j
     obtain ⟨b, hbM, hq, hd, hall⟩ := Provider.spawned_child hstep hc hV hi
     rw [← hpre, ← hpost]
     exact ⟨b, hq, hbM, hd, fun r => (hall r).trans (heff.2.2.2.2.2.2 r)⟩

@@ -31,12 +31,12 @@ inductive RegistryRef (E : Type) where
   | pending (h : Endpoint E)
   deriving DecidableEq
 
-/-- C6.0, C6.1: how a family of programs represents its environment in data: `ref d` is the
+/-- C6.0, C6.1: how a family of programs represents its environment in data: `registryRef d` is the
     RegistryRef of data `d` (`none`: the type uses no registry, and the clause is void for
-    it); `isReg`, `entry` and `res` say whether `d` is registry data, its entries and its
+    it); `isReg`, `entry` and `RegistryState.reserved` say whether `d` is registry data, its entries and its
     reserved endpoints (all false for a non-registry). -/
 structure EnvironmentInterpretation (E C : Type) where
-  ref : C → Option (RegistryRef E)
+  registryRef : C → Option (RegistryRef E)
   isRegistry : C → Prop
   entry : C → Endpoint E → Prop
   reserved : C → Endpoint E → Prop
@@ -48,14 +48,14 @@ structure EnvironmentInterpretation (E C : Type) where
     channel requests only). -/
 def ProvisioningEnvironment (ρ : EnvironmentInterpretation E C) (v : C) (_eb : Endpoint E) (fs : List (Endpoint E)) (h : Option (Endpoint E)) :
     Prop :=
-  ρ.ref v = none ∨ (ρ.ref v = some .self ∧ ρ.isRegistry v) ∨
-    (∃ f ∈ fs, ρ.ref v = some (.endpoint f)) ∨ (∃ hh, h = some hh ∧ ρ.ref v = some (.pending hh))
+  ρ.registryRef v = none ∨ (ρ.registryRef v = some .self ∧ ρ.isRegistry v) ∨
+    (∃ f ∈ fs, ρ.registryRef v = some (.endpoint f)) ∨ (∃ hh, h = some hh ∧ ρ.registryRef v = some (.pending hh))
 
 /-- C6.1, registry Create: E0 (an independent registry) or E1 (`Endpoint(ē)`, the child's
     spawn end, whose other end the creating registry keeps and registers). -/
 def CreationEnvironment (ρ : EnvironmentInterpretation E C) (v : C) (eb : Endpoint E) (_fs : List (Endpoint E)) (_h : Option (Endpoint E)) :
     Prop :=
-  ρ.ref v = none ∨ (ρ.ref v = some .self ∧ ρ.isRegistry v) ∨ ρ.ref v = some (.endpoint eb)
+  ρ.registryRef v = none ∨ (ρ.registryRef v = some .self ∧ ρ.isRegistry v) ∨ ρ.registryRef v = some (.endpoint eb)
 
 /-- An environment clause, applied to the child's data `v`, its spawn end `ē`, its access
     ends and its handover end (if any). -/
@@ -79,15 +79,15 @@ def CarriesAnyEnvironmentMessage (π : Protocol E Msg) (v : MessageMultiset Msg)
     Intermediate data is not constrained. -/
 def AcceptsEnvironment (π : Protocol E Msg) (ρ : EnvironmentInterpretation E (MessageMultiset Msg)) (Λ : LocalView E (MessageMultiset Msg))
     (lw : List (LocalStep E (MessageMultiset Msg))) : Prop :=
-  ∀ Λ', lviewAfter Λ lw = some Λ' →
-    (∀ h, ρ.ref Λ.data = some (.pending h) →
-      ρ.ref Λ'.data = some (.pending h) ∨
-      ∃ d, ρ.ref Λ'.data = some (.endpoint d) ∧ Λ'.owned d ∧ ¬ ρ.entry Λ'.data d ∧
+  ∀ Λ', viewAfterSteps Λ lw = some Λ' →
+    (∀ h, ρ.registryRef Λ.data = some (.pending h) →
+      ρ.registryRef Λ'.data = some (.pending h) ∨
+      ∃ d, ρ.registryRef Λ'.data = some (.endpoint d) ∧ Λ'.owned d ∧ ¬ ρ.entry Λ'.data d ∧
         (ρ.isRegistry Λ'.data → ρ.reserved Λ'.data d) ∧
         ∃ (i : Nat), ∃ u v, lw[i]? = some (LocalStep.read h u v) ∧ CarriesEnvironmentMessage π v d) ∧
-    (∀ d, ρ.ref Λ.data = some (.endpoint d) →
+    (∀ d, ρ.registryRef Λ.data = some (.endpoint d) →
       (∃ (i : Nat), ∃ p u v, lw[i]? = some (LocalStep.read p u v) ∧ CarriesAnyEnvironmentMessage π v) →
-      ρ.ref Λ'.data = some (.endpoint d))
+      ρ.registryRef Λ'.data = some (.endpoint d))
 
 /-- The child's clause (H3, conformance part) on its retained history. -/
 def EnvironmentAcceptanceContract (π : Protocol E Msg) (ρ : EnvironmentInterpretation E (MessageMultiset Msg)) (h : List (CommittedExecution E (MessageMultiset Msg))) :
@@ -131,6 +131,6 @@ def EnvironmentDelivery (π : Protocol E Msg) (g : Endpoint E) (r : Option (Endp
 def PersistentAccess (M0 : RawState4 U E C) (ρ : EnvironmentInterpretation E C) {W X : Type}
     (s : DEMState W X U E C) (creB creR : ExecutorIdentity U) (d : Endpoint E) : Prop :=
   ∃ b dB, (identities M0 s.k.J).executor b = some creB ∧ s.k.M.2.lookup b = some dB ∧
-    ρ.ref dB = some (.endpoint d) ∧ ownerOf s.k.M d = some b ∧ OwnerIs M0 s creR d.dual
+    ρ.registryRef dB = some (.endpoint d) ∧ ownerOf s.k.M d = some b ∧ OwnerIs M0 s creR d.dual
 
 end Entelia.Core

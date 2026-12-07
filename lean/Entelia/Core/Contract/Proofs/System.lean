@@ -91,13 +91,13 @@ theorem ownerIs_unique {M0 : RawState4 U E C} {s : DEMState W X U E C} {cre cre'
   exact Option.some.inj ha'
 
 /-- A transfer of `p` in a commit is by the executor that owns `p` at the commit's start. -/
-theorem xfer_owner {ℓ : C → C → Prop} {M0 : RawState4 U E C} {tr : List (TraceStep W X U E C)}
+theorem transfer_by_owner {ℓ : C → C → Prop} {M0 : RawState4 U E C} {tr : List (TraceStep W X U E C)}
     (hrun : RunHypotheses ℓ M0 tr) (hcan : CanonicalNamesAll tr) {t : Nat}
     {cre : ExecutorIdentity U} {Λ : LocalView E C} {lw : List (LocalStep E C)} (hcom : CommitsAt tr t cre Λ lw)
     {i : Nat} {p q : Endpoint E} (hi : lw[i]? = some (.transfer p q)) {creO : ExecutorIdentity U}
     (hO : OwnerIs M0 (stateAt M0 tr t) creO p) : creO = cre := by
   have hne : lw ≠ [] := fun h0 => by simp [h0] at hi
-  obtain ⟨a, tt, ha, hw, -, -, ⟨-, hrz⟩, -, -, -⟩ := core_commit_at hrun (hcan cre) hcom hne
+  obtain ⟨a, tt, ha, hw, -, -, ⟨-, hrz⟩, -, -, -⟩ := coreRun_commit_realization hrun (hcan cre) hcom hne
   obtain ⟨t0, ht0, c, ht⟩ := hrz _ _ hi
   subst ht
   obtain ⟨hpre1, -, -, -⟩ := path_split hw ht0
@@ -185,8 +185,8 @@ theorem system_composition {N K : Type} (I : Instance E C) (T : I.T → Prop) (M
     hhand hd gL.dual rfl rfl hnomv creA hAgL
   -- the child is `B`
   have hne : cP.steps ≠ [] := fun h0 => by have := heff.1; simp [h0] at this
-  have hVP := validE_at hrun cP.traceIndex
-  have hVP1 := validE_at hrun (cP.traceIndex + 1)
+  have hVP := stateAt_validE hrun cP.traceIndex
+  have hVP1 := stateAt_validE hrun (cP.traceIndex + 1)
   have hbdom1 : b ∈ (stateAt M0 tr (cP.traceIndex + 1)).k.M.2.dom := FinMap.mem_dom_iff_exists.2 ⟨v, hbv⟩
   obtain ⟨cre0, hcre0⟩ : ∃ cre0, (identities M0 (stateAt M0 tr (cP.traceIndex + 1)).k.J).executor b = some cre0 :=
     Option.isSome_iff_exists.1 ((hVP1.2.2.2.2.1 b).2 hbdom1)
@@ -202,7 +202,7 @@ theorem system_composition {N K : Type} (I : Instance E C) (T : I.T → Prop) (M
   have hcre : cre0 = creB := ownerIs_unique hB5' hB5
   subst hcre
   -- `B`'s identity is allocated by the provisioning commit, so it is not `A`'s
-  obtain ⟨_, _, -, -, -, hcm, -, -, -, -⟩ := core_commit_at hrun (hcan creP) hcomP hne
+  obtain ⟨_, _, -, -, -, hcm, -, -, -, -⟩ := coreRun_commit_realization hrun (hcan creP) hcomP hne
   obtain ⟨_, ⟨_, _, _⟩, _, hJP, _⟩ := hcm
   have hAB : creA ≠ cre0 := by
     intro he
@@ -225,7 +225,7 @@ theorem system_composition {N K : Type} (I : Instance E C) (T : I.T → Prop) (M
       obtain ⟨i0, hi0⟩ := List.mem_iff_getElem?.1 ht
       have hmv' : p = hd.requesterEnd.dual := hmv
       subst hmv'
-      exact hAB (xfer_owner hrun hcan hcomA hi0 hB4).symm
+      exact hAB (transfer_by_owner hrun hcan hcomA hi0 hB4).symm
     | close e =>
       have hmv' : e = hd.requesterEnd.channel := hmv
       exact (hund _ ht).2.1 hmv'

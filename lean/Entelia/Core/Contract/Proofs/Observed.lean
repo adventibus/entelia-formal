@@ -23,7 +23,7 @@ local notation "C" => MessageMultiset Msg
 theorem observed_ownership (ℓ : C → C → Prop) (M0 : RawState4 U E C) :
     ObservedOwnership (W := W) ℓ M0 := by
   intro tr creB j r p hrun _ hr hp
-  obtain ⟨-, hrel⟩ := relatedInvariant_of_reachable hrun.2.1 (core_run_reachable_dem hrun.1 j)
+  obtain ⟨-, hrel⟩ := relatedInvariant_of_reachable hrun.2.1 (coreRun_reachable_distributed hrun.1 j)
   obtain ⟨-, a, ha, -, hown⟩ := hrel creB r hr
   exact ⟨a, ha, (hown p hp).1⟩
 

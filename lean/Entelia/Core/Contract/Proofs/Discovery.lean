@@ -28,23 +28,23 @@ theorem discovery_correctness {N K : Type} (ℓ : C → C → Prop) (M0 : RawSta
   obtain ⟨cA, hAid, hAown⟩ := hA
   obtain ⟨cP, hPid, hPown⟩ := hP
   obtain ⟨st, w, x, n', r, hj, hl, _, -⟩ := hcom
-  obtain ⟨hpre, hpost, hstep⟩ := core_run_at hrun.1 hj
+  obtain ⟨hpre, hpost, hstep⟩ := coreRun_at hrun.1 hj
   rw [hl] at hstep
   rw [← hpre, ← hpost]
   rw [← hpre] at hAid hAown hPid hPown
   have hne : lw ≠ [] := fun h0 => by simp [h0] at hi
-  obtain ⟨_, _, a, _, t, _, hR, ha, hrp, hPn, hcom⟩ := cstep_commit_full hstep hne
+  obtain ⟨_, _, a, _, t, _, hR, ha, hrp, hPn, hcom⟩ := cemStep_commit_realization hstep hne
   have hc : CanonicalNames x n' 1 lw := hcan st (List.mem_of_getElem? hj) w x n' lw hl _ hR
   have hreal := rpath_realizes hrp hc hPn
   obtain ⟨_, ⟨_, hw, hM⟩, _, hJ, _⟩ := hcom
   have hV : ValidE ℓ M0 st.pre.k := by
     rw [hpre]
     exact reachable_valid (ℓ := ℓ) (M0 := M0) hrun.2.1 _
-      (projects_to_em_reachable (W := W) (X := X) (ℓ := ℓ) (M0 := M0) _ (core_run_reachable_dem hrun.1 j))
+      (projects_to_em_reachable (W := W) (X := X) (ℓ := ℓ) (M0 := M0) _ (coreRun_reachable_distributed hrun.1 j))
   have hV' : ValidE ℓ M0 st.post.k := by
     rw [hpost]
     exact reachable_valid (ℓ := ℓ) (M0 := M0) hrun.2.1 _
-      (projects_to_em_reachable (W := W) (X := X) (ℓ := ℓ) (M0 := M0) _ (core_run_reachable_dem hrun.1 (j + 1)))
+      (projects_to_em_reachable (W := W) (X := X) (ℓ := ℓ) (M0 := M0) _ (coreRun_reachable_distributed hrun.1 (j + 1)))
   -- the effect steps: the dup at `i` and the transfer of `g = ⟨f, σ⟩` at `i'`
   obtain ⟨_, -, i0, j0, q0, f0, σ0, hd0, -, hx0, -, hS0⟩ := hlook
   have hii : i = i0 := by
@@ -64,7 +64,7 @@ theorem discovery_correctness {N K : Type} (ℓ : C → C → Prop) (M0 : RawSta
     rw [← h1.1, h2.2.1, h2.2.2]
   -- only the transfer at `i'` moves an endpoint of the condition, and only `g`
   have hmoves : ∀ rr ∈ [q.dual, cb.dual, g, g.dual], ∀ (mm : Nat) (t0 : GlobalStep U E C),
-      t[mm]? = some t0 → TMoves rr t0 → mm = i' ∧ rr = g := by
+      t[mm]? = some t0 → GlobalStepMoves rr t0 → mm = i' ∧ rr = g := by
     intro rr hrr mm t0 ht hm
     obtain ⟨sl, hsl, hrz⟩ := rpath_realizes_back hreal ht
     have hmv := realizes_moves hrz hm
@@ -93,7 +93,7 @@ theorem discovery_correctness {N K : Type} (ℓ : C → C → Prop) (M0 : RawSta
       rr.channel ≠ f := fun rr hrr c hc' h =>
     alloc_ne_live hw ⟨c, hc'⟩ (hnoclose rr hrr) ht0 h.symm
   have hlive : ∀ rr ∈ [q.dual, cb.dual, g, g.dual], ∀ c, ownerOf st.pre.k.M rr = some c →
-      ∀ t1 ∈ t, ¬ TMoves rr t1 := by
+      ∀ t1 ∈ t, ¬ GlobalStepMoves rr t1 := by
     intro rr hrr c hc' t1 ht1 hm
     obtain ⟨mm, hmm⟩ := List.mem_iff_getElem?.1 ht1
     obtain ⟨-, hre⟩ := hmoves rr hrr mm t1 hmm hm
@@ -106,7 +106,7 @@ theorem discovery_correctness {N K : Type} (ℓ : C → C → Prop) (M0 : RawSta
   have hPkeep := hlive _ hqm cP hPown
   obtain ⟨hpre1, hleg, hrest, hsplit⟩ := path_split hw ht0
   have hpref : ownerOf (applyPath st.pre.k.M (t.take i)) q.dual = some cP :=
-    own_keep_path hpre1 hPown (fun t1 h => hPkeep t1 (List.mem_of_mem_take h))
+    ownerOf_keep_path hpre1 hPown (fun t1 h => hPkeep t1 (List.mem_of_mem_take h))
   obtain ⟨_, _, hpeer, hfL⟩ := duplicate_legal_owners hleg
   rw [hpref] at hpeer
   cases hpeer
@@ -117,7 +117,7 @@ theorem discovery_correctness {N K : Type} (ℓ : C → C → Prop) (M0 : RawSta
     rw [ownerOf_apply_duplicate, if_neg hfL, if_pos rfl, CEM.newOwner_flip]
   have hgdend : ownerOf st.post.k.M g.dual = some cP := by
     rw [hM, hsplit]
-    refine own_keep_path hrest hgd1 (fun t1 ht1 hm => ?_)
+    refine ownerOf_keep_path hrest hgd1 (fun t1 ht1 hm => ?_)
     obtain ⟨mm, -, hmm⟩ := mem_drop_index ht1
     obtain ⟨-, hre⟩ := hmoves _ hgdm mm t1 hmm hm
     rw [hg] at hre
@@ -128,7 +128,7 @@ theorem discovery_correctness {N K : Type} (ℓ : C → C → Prop) (M0 : RawSta
   rw [hc2] at ht2
   obtain ⟨hpre2, hleg2, hrest2, hsplit2⟩ := path_split hw ht2
   have hpref2 : ownerOf (applyPath st.pre.k.M (t.take i')) cb.dual = some cA :=
-    own_keep_path hpre2 hAown (fun t1 h => hAkeep t1 (List.mem_of_mem_take h))
+    ownerOf_keep_path hpre2 hAown (fun t1 h => hAkeep t1 (List.mem_of_mem_take h))
   obtain ⟨hgL, hpeer2⟩ := transfer_legal_target hleg2
   rw [hpref2] at hpeer2
   cases hpeer2
@@ -136,14 +136,14 @@ theorem discovery_correctness {N K : Type} (ℓ : C → C → Prop) (M0 : RawSta
     rw [ownerOf_apply_transfer hgL, if_pos rfl]
   have hgend : ownerOf st.post.k.M g = some cA := by
     rw [hM, hsplit2]
-    refine own_keep_path hrest2 hg1 (fun t1 ht1 hm => ?_)
+    refine ownerOf_keep_path hrest2 hg1 (fun t1 ht1 hm => ?_)
     obtain ⟨mm, hmm1, hmm⟩ := mem_drop_index ht1
     obtain ⟨h1, -⟩ := hmoves _ hgm mm t1 hmm hm
     omega
   have hAend : ownerOf st.post.k.M cb.dual = some cA := by
-    rw [hM]; exact own_keep_path hw hAown hAkeep
+    rw [hM]; exact ownerOf_keep_path hw hAown hAkeep
   have hPend : ownerOf st.post.k.M q.dual = some cP := by
-    rw [hM]; exact own_keep_path hw hPown hPkeep
+    rw [hM]; exact ownerOf_keep_path hw hPown hPkeep
   obtain ⟨-, hAid'⟩ := commit_owner_keep hV hV' ha ⟨_, ⟨‹_›, hw, hM⟩, ‹_›, hJ, ‹_›⟩ hAid
     (fun _ => hAend) hAown
   obtain ⟨-, hPid'⟩ := commit_owner_keep hV hV' ha ⟨_, ⟨‹_›, hw, hM⟩, ‹_›, hJ, ‹_›⟩ hPid

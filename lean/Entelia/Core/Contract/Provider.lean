@@ -42,8 +42,8 @@ structure Role (E Msg : Type) where
     `σ`, and the transfer of the provider's new end `⟨f, σ⟩` over `q` at index `x`. -/
 structure AccessGrant (E : Type) where
   k : Endpoint E
-  d : Nat
-  x : Nat
+  dupIndex : Nat
+  transferIndex : Nat
   f : E
   σ : Sign
 
@@ -51,8 +51,8 @@ structure AccessGrant (E : Type) where
     `σ`, and the transfer of the provider's new end `g = ⟨f, σ⟩` over `ρ` at `j2`. The child's
     end is `h = ⟨f, σ.flip⟩`. -/
 structure Handover (E : Type) where
-  j1 : Nat
-  j2 : Nat
+  dupIndex : Nat
+  transferIndex : Nat
   f : E
   σ : Sign
 
@@ -98,17 +98,17 @@ def ProvisioningEffect (env : EnvironmentClause E (MessageMultiset Msg)) (P : Ro
     (lw : List (LocalStep E (MessageMultiset Msg))) (S : List Nat) (i : Nat) (q : Endpoint E) (v : MessageMultiset Msg)
     (acc : List (AccessGrant E)) (hand : Option (Handover E)) : Prop :=
   lw[i]? = some (LocalStep.spawn v q.channel q.sign) ∧
-  (∃ Λi, lviewAfter Λ (lw.take i) = some Λi ∧ P.prov Λi ρ m v (acc.map (·.k))) ∧
-  (∀ a ∈ acc, lw[a.d]? = some (LocalStep.duplicate a.k a.f a.σ) ∧ lw[a.x]? = some (LocalStep.transfer a.childEnd q)) ∧
+  (∃ Λi, viewAfterSteps Λ (lw.take i) = some Λi ∧ P.prov Λi ρ m v (acc.map (·.k))) ∧
+  (∀ a ∈ acc, lw[a.dupIndex]? = some (LocalStep.duplicate a.k a.f a.σ) ∧ lw[a.transferIndex]? = some (LocalStep.transfer a.childEnd q)) ∧
   (match ρ, hand with
    | none, none => N = []
    | some cb, some hd =>
-     lw[hd.j1]? = some (LocalStep.duplicate q hd.f hd.σ) ∧ lw[hd.j2]? = some (LocalStep.transfer hd.requesterEnd cb) ∧
+     lw[hd.dupIndex]? = some (LocalStep.duplicate q hd.f hd.σ) ∧ lw[hd.transferIndex]? = some (LocalStep.transfer hd.requesterEnd cb) ∧
        N = [hd.requesterEnd]
    | _, _ => False) ∧
   env v q.dual (acc.map (·.childEnd)) (hand.map (·.childEnd)) ∧
-  (∀ j, j ∈ S ↔ j = i ∨ (∃ a ∈ acc, j = a.d ∨ j = a.x) ∨
-    (∃ hd, hand = some hd ∧ (j = hd.j1 ∨ j = hd.j2))) ∧
+  (∀ j, j ∈ S ↔ j = i ∨ (∃ a ∈ acc, j = a.dupIndex ∨ j = a.transferIndex) ∨
+    (∃ hd, hand = some hd ∧ (j = hd.dupIndex ∨ j = hd.transferIndex))) ∧
   (∀ r, r ∈ childHeld q i lw ↔
     r = q.dual ∨ (∃ a ∈ acc, r = a.childEnd) ∨ (∃ hd, hand = some hd ∧ r = hd.childEnd))
 

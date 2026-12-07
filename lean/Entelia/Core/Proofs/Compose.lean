@@ -2,14 +2,14 @@
   Entelia-Core — Proofs: the User–Root composition (`spec/core.md` C11.1, C11.2)
 
   For a CEM run in which the User `u₀` and Root `r₀` conform with canonical names
-  (`AdminStep`), from `M₀` where `u₀` owns `e₀⁺` and Root `e₀⁻`, in every state, Worker
+  (`UserRootStep`), from `M₀` where `u₀` owns `e₀⁺` and Root `e₀⁻`, in every state, Worker
   faults and restores included:
 
-  * the User never ends, and owns `e₀⁺` (`core_user_owner`, from `core_retention`);
+  * the User never ends, and owns `e₀⁺` (`user_live_retains_e0`, from `user_retention`);
   * Root's entries are endpoints it owns, Root keeps `e₀⁻`, and `e₀⁻` is never an entry
-    (`core_config_endpoint`): the administrative configuration endpoint itself is never
+    (`root_configuration_endpoint`): the administrative configuration endpoint itself is never
     registered;
-  * request provenance (`core_provenance`), in the free payload monoid: every message
+  * request provenance (`request_provenance`), in the free payload monoid: every message
     occurrence read from `e₀⁺`'s payload in the replayed history (Root's reads through `e₀⁻`
     are these) was written at `e₀⁺` by a commit of the User, earlier in that history, whose
     local execution is a step of `B_User` from a view holding the User's data at that point of
@@ -18,7 +18,7 @@
     (`user_provenance`). Structural part: retention and G5; program part: the User's
     handlers and transitions. `H_admin` (the External API of `u` is the administrator's)
     is the external assumption that makes those external events administrative inputs.
-  * name uniqueness over a run (`core_names`, P-6).
+  * name uniqueness over a run (`root_names_unique`, P-6).
 -/
 
 import Entelia.Core.Proofs.RootRun
@@ -37,10 +37,10 @@ variable {I : Instance (ChannelName E0 X) C} {M0 : RawState4 U (ChannelName E0 X
 local notation "E" => ChannelName E0 X
 
 /-- A step of a CEM run in which the User `u₀` and Root `r₀` conform with canonical names. -/
-def AdminStep (A : Admin N E K C) (I : Instance E C) (τu τr : I.T) (M0 : RawState4 U E C)
+def UserRootStep (A : UserRootParams N E K C) (I : Instance E C) (τu τr : I.T) (M0 : RawState4 U E C)
     (u0 r0 : U) (s : DEMState W X U E C) (l : Label W X U E C) (s' : DEMState W X U E C) : Prop :=
-  CEMStep I.ℓ M0 s l s' ∧ ConfBy (A.userP I τu) (.initial u0) s l ∧
-    ConfBy (A.rootP I τr) (.initial r0) s l
+  CEMStep I.ℓ M0 s l s' ∧ StepConformsTo (A.userProgram I τu) (.initial u0) s l ∧
+    StepConformsTo (A.rootProgram I τr) (.initial r0) s l
 
 theorem steps_mono {α : Type} {R R' : α → α → Prop} (h : ∀ a b, R a b → R' a b) {a b : α}
     (hs : StateMachine.Steps ⟨R⟩ a b) : StateMachine.Steps ⟨R'⟩ a b := by
@@ -51,24 +51,24 @@ theorem steps_mono {α : Type} {R R' : α → α → Prop} (h : ∀ a b, R a b �
 /-! ## The User never ends and keeps `e₀⁺` -/
 
 /-- A User commit contains no `terminate`. -/
-theorem user_noterm (A : Admin N E K C) {τ : I.T} {Λ : LocalView E C} {lw : List (LocalStep E C)} (hB : (A.userP I τ).B Λ lw) :
+theorem user_no_term (A : UserRootParams N E K C) {τ : I.T} {Λ : LocalView E C} {lw : List (LocalStep E C)} (hB : (A.userProgram I τ).Translation Λ lw) :
     LocalStep.terminate ∉ lw := by
   obtain ⟨_, _, ⟨rfl, _⟩ | ⟨wi, _, _, _, o, x', f, hi, ht, hf, rfl, _⟩⟩ := hB
   · exact List.not_mem_nil
   · intro hm
     rcases List.mem_append.1 hm with hm | hm
     · rcases List.mem_append.1 hm with hm | hm
-      · exact (intake_rc hi _ hm).elim
+      · exact (intake_readOrCompute hi _ hm).elim
       · rcases ht with ⟨rfl, _⟩ | (⟨rs, _, _, rfl⟩ | ⟨n, q, g, σ, _, rfl⟩)
         · exact List.not_mem_nil hm
-        · obtain ⟨r, _, h | h⟩ := A.mem_sendFrag hm <;> cases h
-        · simp [Admin.regFrag] at hm
+        · obtain ⟨r, _, h | h⟩ := A.mem_sendFragment hm <;> cases h
+        · simp [UserRootParams.registerFragment] at hm
     · rcases hf with ⟨rfl, _⟩ | ⟨rfl, _⟩
       · simp at hm
       · exact List.not_mem_nil hm
 
 /-- A realization of a local execution without `terminate` contains no `terminate`. -/
-theorem rpath_norede {a : U} :
+theorem rpath_no_rede {a : U} :
     ∀ {ρ : E → E} {α : Endpoint E → C} {lw : List (LocalStep E C)} {t : List (GlobalStep U E C)}
       {ρn : E → E}, RealizationWalk a ρ α lw t ρn → LocalStep.terminate ∉ lw → ∀ b, GlobalStep.terminate b ∉ t
   | _, _, [], [], _, _, _, _, h => absurd h List.not_mem_nil
@@ -79,46 +79,46 @@ theorem rpath_norede {a : U} :
     cases s with
     | compute => obtain ⟨rfl, h⟩ := h; rcases List.mem_cons.1 hb with h1 | h1
                  · cases h1
-                 · exact rpath_norede h hn' b h1
+                 · exact rpath_no_rede h hn' b h1
     | write => obtain ⟨rfl, h⟩ := h; rcases List.mem_cons.1 hb with h1 | h1
                · cases h1
-               · exact rpath_norede h hn' b h1
+               · exact rpath_no_rede h hn' b h1
     | read => obtain ⟨rfl, h⟩ := h; rcases List.mem_cons.1 hb with h1 | h1
               · cases h1
-              · exact rpath_norede h hn' b h1
+              · exact rpath_no_rede h hn' b h1
     | spawn => obtain ⟨_, _, rfl, h⟩ := h; rcases List.mem_cons.1 hb with h1 | h1
                · cases h1
-               · exact rpath_norede h hn' b h1
+               · exact rpath_no_rede h hn' b h1
     | duplicate => obtain ⟨_, _, rfl, h⟩ := h; rcases List.mem_cons.1 hb with h1 | h1
                    · cases h1
-                   · exact rpath_norede h hn' b h1
+                   · exact rpath_no_rede h hn' b h1
     | transfer => obtain ⟨_, rfl, h⟩ := h; rcases List.mem_cons.1 hb with h1 | h1
                   · cases h1
-                  · exact rpath_norede h hn' b h1
+                  · exact rpath_no_rede h hn' b h1
     | close => obtain ⟨rfl, h⟩ := h; rcases List.mem_cons.1 hb with h1 | h1
                · cases h1
-               · exact rpath_norede h hn' b h1
+               · exact rpath_no_rede h hn' b h1
     | terminate => exact absurd List.mem_cons_self hn
 
 /-- A path without `terminate` removes no executor. -/
-theorem path_dom_norede {ℓ : C → C → Prop} {a c : U} :
+theorem execPath_dom_of_no_rede {ℓ : C → C → Prop} {a c : U} :
     ∀ {M : RawState4 U E C} {t : List (GlobalStep U E C)}, ExecutionPath ℓ a M t →
       (∀ b, GlobalStep.terminate b ∉ t) → c ∈ M.2.dom → c ∈ (applyPath M t).2.dom
   | _, [], _, _, h => h
   | M, t0 :: t, ⟨hl, ha, hw⟩, hn, h => by
     have h1 : c ∈ (apply M t0).2.dom :=
       apply_keeps_executor hl ha (fun b he => hn b (by rw [he]; exact List.mem_cons_self)) h
-    have := path_dom_norede hw (fun b hb => hn b (List.mem_cons_of_mem _ hb)) h1
+    have := execPath_dom_of_no_rede hw (fun b hb => hn b (List.mem_cons_of_mem _ hb)) h1
     exact this
 
 /-- The User is live with its initial identity, at the replay of a journal. -/
-def LJ (M0 : RawState4 U E C) (u0 : U) (J : List (Record U E C)) : Prop :=
+def UserLiveAt (M0 : RawState4 U E C) (u0 : U) (J : List (Record U E C)) : Prop :=
   u0 ∈ (replay M0 J).2.dom ∧ (identities M0 J).executor u0 = some (.initial u0)
 
-theorem lj_step (A : Admin N E K C) {τ : I.T} (hv : Valid4 M0) {u0 : U}
+theorem userLiveAt_step (A : UserRootParams N E K C) {τ : I.T} (hv : Valid4 M0) {u0 : U}
     {s s' : DEMState W X U E C} {l : Label W X U E C} (hs : DEMReachable I.ℓ M0 s)
-    (hst : CEMStep I.ℓ M0 s l s') (hconf : ConfBy (A.userP I τ) (.initial u0) s l)
-    (hL : AtEveryPrefix (LJ M0 u0) s.k.J) : AtEveryPrefix (LJ M0 u0) s'.k.J := by
+    (hst : CEMStep I.ℓ M0 s l s') (hconf : StepConformsTo (A.userProgram I τ) (.initial u0) s l)
+    (hL : AtEveryPrefix (UserLiveAt M0 u0) s.k.J) : AtEveryPrefix (UserLiveAt M0 u0) s'.k.J := by
   have hs' : DEMReachable I.ℓ M0 s' := distributedReachable_step hs ⟨l, hst.toDEMStep⟩
   have hV : ValidE I.ℓ M0 s.k := reachable_valid hv s.k (projects_to_em_reachable (W := W) (X := X) s hs)
   have hV' : ValidE I.ℓ M0 s'.k := reachable_valid hv s'.k (projects_to_em_reachable (W := W) (X := X) s' hs')
@@ -134,7 +134,7 @@ theorem lj_step (A : Admin N E K C) {τ : I.T} (hv : Valid4 M0) {u0 : U}
     | @commitEmpty cre w x n obs Λ a V k' hR hid hrep hce =>
       have hids := identities_emptyCommit hce
       obtain ⟨cre', _, _, hM, hJ, _⟩ := hce
-      show AtEveryPrefix (LJ M0 u0) k'.J
+      show AtEveryPrefix (UserLiveAt M0 u0) k'.J
       rw [hJ] at hids ⊢
       refine atEveryPrefix_append hL ?_
       have hr' : replay M0 (s.k.J ++ [⟨s.k.η, cre', [], some V⟩]) = replay M0 s.k.J := by
@@ -149,7 +149,7 @@ theorem lj_step (A : Admin N E K C) {τ : I.T} (hv : Valid4 M0) {u0 : U}
     obtain ⟨_, ⟨_, hw, hM⟩, _, hJ, _⟩ := hcom
     have hids := identities_commit (M0 := M0) hJ
     have hrep' : replay M0 k'.J = k'.M := hV'.2.2.1
-    show AtEveryPrefix (LJ M0 u0) k'.J
+    show AtEveryPrefix (UserLiveAt M0 u0) k'.J
     rw [hJ] at hids hrep' ⊢
     refine atEveryPrefix_append hL ?_
     have hd1 : u0 ∈ (applyPath s.k.M t).2.dom := by
@@ -163,9 +163,9 @@ theorem lj_step (A : Admin N E K C) {τ : I.T} (hv : Valid4 M0) {u0 : U}
           obtain ⟨hp, _⟩ := hconf w x n lw rfl _ hR
           rcases hp with rfl | hp
           · exact absurd rfl hlx.1.1
-          · exact absurd hterm (user_noterm A hp)
+          · exact absurd hterm (user_no_term A hp)
         | some Λ' =>
-          exact path_dom_norede hw (rpath_norede hreal.1 (lexecPath_some_noterm hlx.1.2)) hd0
+          exact execPath_dom_of_no_rede hw (rpath_no_rede hreal.1 (localExecutionPath_live_no_term hlx.1.2)) hd0
       · exact Decidable.byContradiction fun h' => hua (path_dom_removed hw hd0 h')
     refine ⟨by rw [hrep', hM]; exact hd1, ?_⟩
     rw [hids, path_identities_executor hw hd0 hd1]
@@ -174,26 +174,26 @@ theorem lj_step (A : Admin N E K C) {τ : I.T} (hv : Valid4 M0) {u0 : U}
 /-- The User never ends and owns `e₀⁺` (C11.1): in every state of a CEM run in which the User
     conforms with canonical names, from `M₀` where it is live and owns `e₀⁺`. Worker faults
     and restores included. -/
-theorem core_user_owner (A : Admin N E K C) {τ : I.T} (hv : Valid4 M0) {u0 : U}
+theorem user_live_retains_e0 (A : UserRootParams N E K C) {τ : I.T} (hv : Valid4 M0) {u0 : U}
     (hu0 : u0 ∈ M0.2.dom) (h0 : ownerOf M0 A.e0 = some u0) {s : DEMState W X U E C}
     (hs : StateMachine.Steps ⟨fun s s' => ∃ l, CEMStep I.ℓ M0 s l s' ∧
-      ConfBy (A.userP I τ) (.initial u0) s l⟩ (distributedInit M0) s) :
+      StepConformsTo (A.userProgram I τ) (.initial u0) s l⟩ (distributedInit M0) s) :
     u0 ∈ s.k.M.2.dom ∧ (identities M0 s.k.J).executor u0 = some (.initial u0) ∧
       ownerOf s.k.M A.e0 = some u0 := by
   have hinv : ∀ s1 s2 : DEMState W X U E C,
       StateMachine.Steps ⟨fun s s' => ∃ l, CEMStep I.ℓ M0 s l s' ∧
-        ConfBy (A.userP I τ) (.initial u0) s l⟩ s1 s2 →
-      DEMReachable I.ℓ M0 s1 → AtEveryPrefix (LJ M0 u0) s1.k.J →
-      DEMReachable I.ℓ M0 s2 ∧ AtEveryPrefix (LJ M0 u0) s2.k.J := by
+        StepConformsTo (A.userProgram I τ) (.initial u0) s l⟩ s1 s2 →
+      DEMReachable I.ℓ M0 s1 → AtEveryPrefix (UserLiveAt M0 u0) s1.k.J →
+      DEMReachable I.ℓ M0 s2 ∧ AtEveryPrefix (UserLiveAt M0 u0) s2.k.J := by
     intro s1 s2 h
     induction h with
     | refl => exact fun h1 hI => ⟨h1, hI⟩
     | step hst _ ih =>
       obtain ⟨l, h1, h2⟩ := hst
-      exact fun hr hI => ih (distributedReachable_step hr ⟨l, h1.toDEMStep⟩) (lj_step A hv hr h1 h2 hI)
-  have hI0 : AtEveryPrefix (LJ M0 u0) (distributedInit (W := W) (X := X) M0).k.J := by
+      exact fun hr hI => ih (distributedReachable_step hr ⟨l, h1.toDEMStep⟩) (userLiveAt_step A hv hr h1 h2 hI)
+  have hI0 : AtEveryPrefix (UserLiveAt M0 u0) (distributedInit (W := W) (X := X) M0).k.J := by
     intro i _
-    show LJ M0 u0 (List.take i [])
+    show UserLiveAt M0 u0 (List.take i [])
     rw [List.take_nil]
     refine ⟨hu0, ?_⟩
     show (if u0 ∈ M0.2.dom then some (ExecutorIdentity.initial u0) else none) = some (ExecutorIdentity.initial u0)
@@ -203,26 +203,26 @@ theorem core_user_owner (A : Admin N E K C) {τ : I.T} (hv : Valid4 M0) {u0 : U}
   have hfull := atEveryPrefix_full hI
   have hd : u0 ∈ s.k.M.2.dom := by rw [← hV.2.2.1]; exact hfull.1
   obtain ⟨d, hdd⟩ := FinMap.mem_dom_iff_exists.1 hd
-  exact ⟨hd, hfull.2, core_retention A hv h0 hs u0 d hfull.2 hdd⟩
+  exact ⟨hd, hfull.2, user_retention A hv h0 hs u0 d hfull.2 hdd⟩
 
 /-! ## The configuration endpoint is never registered -/
 
 /-- C11.2, configuration endpoint: in every state of a run in which the User and Root conform,
     Root keeps `e₀⁻`, every entry is an endpoint Root owns, and `e₀⁻` is never an entry. -/
-theorem core_config_endpoint (A : Admin N E K C) {τu τr : I.T} (hv : Valid4 M0)
-    (hge : ∀ x, A.rget (A.renc x) = some x) {u0 r0 : U} (hne : u0 ≠ r0) (hu0 : u0 ∈ M0.2.dom)
+theorem root_configuration_endpoint (A : UserRootParams N E K C) {τu τr : I.T} (hv : Valid4 M0)
+    (hge : ∀ x, A.rootDec (A.rootEnc x) = some x) {u0 r0 : U} (hne : u0 ≠ r0) (hu0 : u0 ∈ M0.2.dom)
     (h0u : ownerOf M0 A.e0 = some u0) {d0 : C} (hd0 : M0.2.lookup r0 = some d0)
-    (hx0 : A.rget d0 = some ([], [])) (h0r : ownerOf M0 A.e0.dual = some r0)
+    (hx0 : A.rootDec d0 = some ([], [])) (h0r : ownerOf M0 A.e0.dual = some r0)
     {s : DEMState W X U E C}
-    (hs : StateMachine.Steps ⟨fun s s' => ∃ l, AdminStep A I τu τr M0 u0 r0 s l s'⟩
+    (hs : StateMachine.Steps ⟨fun s s' => ∃ l, UserRootStep A I τu τr M0 u0 r0 s l s'⟩
       (distributedInit M0) s) :
     ∀ b d x, (identities M0 s.k.J).executor b = some (.initial r0) → s.k.M.2.lookup b = some d →
-      A.rget d = some x →
+      A.rootDec d = some x →
       ownerOf s.k.M A.e0.dual = some b ∧ (∀ n q, (n, q) ∈ x.1 → ownerOf s.k.M q = some b) ∧
         ∀ n, (n, A.e0.dual) ∉ x.1 := by
-  have hR := core_registry A hv hge hd0 hx0 h0r
+  have hR := root_ownership_consistency A hv hge hd0 hx0 h0r
     (steps_mono (fun _ _ ⟨l, h1, _, h3⟩ => ⟨l, h1, h3⟩) hs)
-  obtain ⟨_, hex, hown⟩ := core_user_owner A hv hu0 h0u
+  obtain ⟨_, hex, hown⟩ := user_live_retains_e0 A hv hu0 h0u
     (steps_mono (fun _ _ ⟨l, h1, h2, _⟩ => ⟨l, h1, h2⟩) hs)
   intro b d x hb hd hx
   refine ⟨hR b d hb hd _ (Or.inl rfl), fun n q h => hR b d hb hd q (Or.inr ⟨x, hx, Or.inl ⟨n, h⟩⟩),
@@ -241,11 +241,11 @@ section Provenance
 /-- The last record of a journal `J₀ ++ [rec]`: each of its writes at `e₀⁺` is by the User,
     in a local execution `lw` that is a step of `B_User` from a view `Λ` whose data is the
     User's data after `J₀`, and `rec`'s steps realize `lw` (actor `u₀`, identity renaming). -/
-def WLast (A : Admin N E K C) (I : Instance E C) (τu : I.T) (M0 : RawState4 U E C) (u0 : U)
+def LastRecordWritesByUser (A : UserRootParams N E K C) (I : Instance E C) (τu : I.T) (M0 : RawState4 U E C) (u0 : U)
     (J : List (Record U E C)) : Prop :=
   ∀ J0 rec, J = J0 ++ [rec] → ∀ d v, GlobalStep.write A.e0 d v ∈ rec.steps → rec.actorIdentity = .initial u0 ∧
     ∃ (Λ : LocalView E C) (lw : List (LocalStep E C)) (α : Endpoint E → C) (ρn : E → E),
-      (A.userP I τu).B Λ lw ∧ LocalStep.write A.e0 d v ∈ lw ∧
+      (A.userProgram I τu).Translation Λ lw ∧ LocalStep.write A.e0 d v ∈ lw ∧
       (replay M0 J0).2.lookup u0 = some Λ.data ∧ RealizationWalk u0 id α lw rec.steps ρn
 
 /-- A record of a journal satisfying a prefix invariant is the last record of a prefix that
@@ -335,15 +335,15 @@ theorem execPath_write_owner {ℓ : C → C → Prop} {a c : U} {p : Endpoint E}
           path_owner_keep (w := [t0]) ⟨hl, ha, trivial⟩ hca hp
         exact execPath_write_owner hw hp' hm
 
-theorem wj_step (A : Admin N E K C) {τu τr : I.T} (hv : Valid4 M0) {u0 r0 : U}
+theorem lastRecordWritesByUser_step (A : UserRootParams N E K C) {τu τr : I.T} (hv : Valid4 M0) {u0 r0 : U}
     (hu0 : u0 ∈ M0.2.dom) (h0u : ownerOf M0 A.e0 = some u0) {s s' : DEMState W X U E C}
     {l : Label W X U E C}
-    (hs : StateMachine.Steps ⟨fun s s' => ∃ l, AdminStep A I τu τr M0 u0 r0 s l s'⟩
+    (hs : StateMachine.Steps ⟨fun s s' => ∃ l, UserRootStep A I τu τr M0 u0 r0 s l s'⟩
       (distributedInit M0) s)
-    (hst : AdminStep A I τu τr M0 u0 r0 s l s') (hW : AtEveryPrefix (WLast A I τu M0 u0) s.k.J) :
-    AtEveryPrefix (WLast A I τu M0 u0) s'.k.J := by
+    (hst : UserRootStep A I τu τr M0 u0 r0 s l s') (hW : AtEveryPrefix (LastRecordWritesByUser A I τu M0 u0) s.k.J) :
+    AtEveryPrefix (LastRecordWritesByUser A I τu M0 u0) s'.k.J := by
   obtain ⟨hst, hconf, _⟩ := hst
-  obtain ⟨_, hex, hown⟩ := core_user_owner A hv hu0 h0u
+  obtain ⟨_, hex, hown⟩ := user_live_retains_e0 A hv hu0 h0u
     (steps_mono (fun _ _ ⟨l, h1, h2, _⟩ => ⟨l, h1, h2⟩) hs)
   have hreach : DEMReachable I.ℓ M0 s :=
     CEMReachable.toDistributed (steps_mono (fun _ _ ⟨l, h, _⟩ => ⟨l, h⟩) hs : CEMReachable I.ℓ M0 s)
@@ -395,22 +395,22 @@ theorem wj_step (A : Admin N E K C) {τu τr : I.T} (hv : Valid4 M0) {u0 r0 : U}
 
 /-- Every record of the history writes at `e₀⁺` only by the User, in a step of its program,
     realized from a view whose data is the User's data after the records before it. -/
-theorem core_writes (A : Admin N E K C) {τu τr : I.T} (hv : Valid4 M0) {u0 r0 : U}
+theorem e0_writes_by_user (A : UserRootParams N E K C) {τu τr : I.T} (hv : Valid4 M0) {u0 r0 : U}
     (hu0 : u0 ∈ M0.2.dom) (h0u : ownerOf M0 A.e0 = some u0) {s : DEMState W X U E C}
-    (hs : StateMachine.Steps ⟨fun s s' => ∃ l, AdminStep A I τu τr M0 u0 r0 s l s'⟩
+    (hs : StateMachine.Steps ⟨fun s s' => ∃ l, UserRootStep A I τu τr M0 u0 r0 s l s'⟩
       (distributedInit M0) s) :
-    AtEveryPrefix (WLast A I τu M0 u0) s.k.J := by
+    AtEveryPrefix (LastRecordWritesByUser A I τu M0 u0) s.k.J := by
   have key : ∀ s1 s2 : DEMState W X U E C,
-      StateMachine.Steps ⟨fun s s' => ∃ l, AdminStep A I τu τr M0 u0 r0 s l s'⟩ s1 s2 →
-      StateMachine.Steps ⟨fun s s' => ∃ l, AdminStep A I τu τr M0 u0 r0 s l s'⟩ (distributedInit M0) s1 →
-      AtEveryPrefix (WLast A I τu M0 u0) s1.k.J → AtEveryPrefix (WLast A I τu M0 u0) s2.k.J := by
+      StateMachine.Steps ⟨fun s s' => ∃ l, UserRootStep A I τu τr M0 u0 r0 s l s'⟩ s1 s2 →
+      StateMachine.Steps ⟨fun s s' => ∃ l, UserRootStep A I τu τr M0 u0 r0 s l s'⟩ (distributedInit M0) s1 →
+      AtEveryPrefix (LastRecordWritesByUser A I τu M0 u0) s1.k.J → AtEveryPrefix (LastRecordWritesByUser A I τu M0 u0) s2.k.J := by
     intro s1 s2 h
     induction h with
     | refl => exact fun _ hW => hW
     | step hst _ ih =>
       obtain ⟨l, hst⟩ := hst
       exact fun h0 hW => ih (StateMachine.Steps.trans h0 (.single ⟨l, hst⟩))
-        (wj_step A hv hu0 h0u h0 hst hW)
+        (lastRecordWritesByUser_step A hv hu0 h0u h0 hst hW)
   refine key _ _ hs (.refl _) ?_
   intro i _ J0 rec he
   have : J0 ++ [rec] = [] := by simpa [distributedInit, init] using he.symm
@@ -490,28 +490,28 @@ variable {Im : Instance (ChannelName E0 X) (MessageMultiset Msg)} {M0m : RawStat
     is the request of an item that was in the User's state or came with an external event of
     the commit (program level). With `H_admin`, those external events are the administrator's
     inputs. -/
-theorem core_provenance (A : Admin N E K (MessageMultiset Msg)) {τu τr : Im.T} (hv : Valid4 M0m)
+theorem request_provenance (A : UserRootParams N E K (MessageMultiset Msg)) {τu τr : Im.T} (hv : Valid4 M0m)
     (hpl : ∀ p, payloadAt M0m p = 0) {u0 r0 : U} (hu0 : u0 ∈ M0m.2.dom)
     (h0u : ownerOf M0m A.e0 = some u0) {s : DEMState W X U E (MessageMultiset Msg)}
-    (hs : StateMachine.Steps ⟨fun s s' => ∃ l, AdminStep A Im τu τr M0m u0 r0 s l s'⟩
+    (hs : StateMachine.Steps ⟨fun s s' => ∃ l, UserRootStep A Im τu τr M0m u0 r0 s l s'⟩
       (distributedInit M0m) s)
     (n : Nat) {rec : Record U E (MessageMultiset Msg)} {u v : MessageMultiset Msg} {m : Msg}
     (hrec : rec ∈ s.k.J.take n) (hr : GlobalStep.read A.e0 u v ∈ rec.steps)
     (hm : 0 < MessageMultiset.count m v) :
     ∃ rec' ∈ s.k.J.take n, rec'.actorIdentity = .initial u0 ∧
       ∃ (Λ : LocalView E (MessageMultiset Msg)) (lw : List (LocalStep E (MessageMultiset Msg))) (d v' : MessageMultiset Msg),
-        (A.userP Im τu).B Λ lw ∧ LocalStep.write A.e0 d v' ∈ lw ∧ 0 < MessageMultiset.count m v' ∧
+        (A.userProgram Im τu).Translation Λ lw ∧ LocalStep.write A.e0 d v' ∈ lw ∧ 0 < MessageMultiset.count m v' ∧
         (∃ J0, (J0 ++ [rec']) <+: s.k.J.take n ∧ (replay M0m J0).2.lookup u0 = some Λ.data ∧
           ∃ (α : Endpoint E → MessageMultiset Msg) (ρn : E → E), RealizationWalk u0 id α lw rec'.steps ρn) ∧
-        ∃ (x0 : List (Item N E K)) (evs : List (Ev E (MessageMultiset Msg) (List (Item N E K))))
-          (i : Item N E K), A.uget Λ.data = some x0 ∧
-          (∃ wi Λk xk, (A.userP Im τu).Intake Λ x0 wi Λk xk evs) ∧
-          (i ∈ x0 ∨ ∃ l, Ev.ext l ∈ evs ∧ i ∈ l) ∧ A.ReqOf i v' := by
+        ∃ (x0 : List (AdminItem N E K)) (evs : List (InputEvent E (MessageMultiset Msg) (List (AdminItem N E K))))
+          (i : AdminItem N E K), A.userDec Λ.data = some x0 ∧
+          (∃ wi Λk xk, (A.userProgram Im τu).Intake Λ x0 wi Λk xk evs) ∧
+          (i ∈ x0 ∨ ∃ l, InputEvent.external l ∈ evs ∧ i ∈ l) ∧ A.RequestOf i v' := by
   have hreach : CEMReachable Im.ℓ M0m s := steps_mono (fun _ _ ⟨l, h, _⟩ => ⟨l, h⟩) hs
   have hg5 := read_occurrences_written hv hpl hreach n A.e0 m
   have hrd := rdJ_ge (m := m) hr hrec
   obtain ⟨rec', hr', d, v', hw, hv'⟩ := wrJ_pos (p := A.e0) (m := m) (J := s.k.J.take n) (by omega)
-  obtain ⟨J0, hpre, hW⟩ := prefInv_mem (atEveryPrefix_take (core_writes A hv hu0 h0u hs) n) hr'
+  obtain ⟨J0, hpre, hW⟩ := prefInv_mem (atEveryPrefix_take (e0_writes_by_user A hv hu0 h0u hs) n) hr'
   obtain ⟨hcre, Λ, lw, α, ρn, hB, hwl, hlk, hrp⟩ := hW J0 rec' rfl d v' hw
   obtain ⟨_, x0, evs, i, h0, hi, hx, hReq⟩ := A.user_provenance hB hwl
   exact ⟨rec', hr', hcre, Λ, lw, d, v', hB, hwl, hv', ⟨J0, hpre, hlk, α, ρn, hrp⟩,
@@ -523,20 +523,20 @@ end Messages
 
 /-- P-6 for Root (C11.2): in every state of a conforming run, Root's data decodes to entries with
     distinct names. -/
-theorem core_names (A : Admin N E K C) {τr : I.T} (hv : Valid4 M0)
-    (hB : I.program τr = (A.rootP I τr).B) (hVal : (A.rootP I τr).Valid)
-    (hIA : InitAgree I τr (A.rootP I τr)) {Aset : ExecutorIdentity U → Prop} {T : I.T → Prop}
+theorem root_names_unique (A : UserRootParams N E K C) {τr : I.T} (hv : Valid4 M0)
+    (hB : I.program τr = (A.rootProgram I τr).Translation) (hVal : (A.rootProgram I τr).WellFormed)
+    (hIA : InitAgree I τr (A.rootProgram I τr)) {Aset : ExecutorIdentity U → Prop} {T : I.T → Prop}
     (hinit : InitTypedIn I T M0 Aset) {s : DEMState W X U E C}
     (hs : StateMachine.Steps ⟨fun s s' => ∃ l, ConformingDEMStep I M0 Aset T s l s'⟩ (distributedInit M0) s)
     {b : U} {c : ExecutorIdentity U} {d d0 : C} (hb : (identities M0 s.k.J).executor b = some c) (hA : Aset c)
     (hd : s.k.M.2.lookup b = some d) (hc : creationData M0 s.k.J c = some d0)
     (hty : typeOf I d0 = some τr) :
-    ∃ x : List (N × Endpoint E) × List (Job N E K), A.rget d = some x ∧ (regNames x.1).Nodup :=
-  core_inv hv hB hVal hIA (fun x : List (N × Endpoint E) × List (Job N E K) => (regNames x.1).Nodup)
+    ∃ x : List (N × Endpoint E) × List (RootJob N E K), A.rootDec d = some x ∧ (entryNames x.1).Nodup :=
+  history_preserves_invariant hv hB hVal hIA (fun x : List (N × Endpoint E) × List (RootJob N E K) => (entryNames x.1).Nodup)
     (fun x hx => by
-      have hx' : (x : List (N × Endpoint E) × List (Job N E K)) = ([], []) := hx
+      have hx' : (x : List (N × Endpoint E) × List (RootJob N E K)) = ([], []) := hx
       rw [hx']; exact List.nodup_nil)
-    (fun _ _ _ _ ⟨_, _, _, h⟩ hn => A.root_nodup_H h hn)
-    (fun _ _ _ _ h hn => A.root_nodup_T h hn) hinit hs hb hA hd hc hty
+    (fun _ _ _ _ ⟨_, _, _, h⟩ hn => A.root_handler_names_nodup h hn)
+    (fun _ _ _ _ h hn => A.root_transition_names_nodup h hn) hinit hs hb hA hd hc hty
 
 end Entelia.Core
