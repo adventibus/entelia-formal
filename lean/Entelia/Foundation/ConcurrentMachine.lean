@@ -19,7 +19,7 @@ namespace Entelia.Foundation
 /-! ## 1. Specification -/
 
 /-- Definition 2.1 (Configuration): `D₂ = G × FinMap(U, X)`.
-    Labels in `U` are structural occurrence coordinates; no allocation history is in the state. -/
+    Executor names in `U` are structural coordinates; no allocation history is in the state. -/
 abbrev State2 (G : Type u) (U : Type v) (X : Type w) := G × FinMap U X
 
 /-- Definition 2.2 (Common relations): shared relations `(χ, β₀, β, ε)` governing execution,
@@ -32,7 +32,7 @@ structure ConcurrentRelations (G : Type u) (X : Type w) where
 
 /-- Rules 2.3–2.6 and Definition 2.7 (Semantics of `M2`).
     Written directly in the disjoint-component presentation `Γ + a[x]`, where all new
-    occurrence labels are distinct from the live labels in the full source state. -/
+    executor names are distinct from the live names in the full source state. -/
 inductive Step2 {G : Type u} {U : Type v} {X : Type w} [DecidableEq U]
     (R : ConcurrentRelations G X) : State2 G U X → State2 G U X → Prop where
   /-- Rule 2.3 (Execution): `((g, x), (g', x')) ∈ χ ⟹ g; Γ + a[x] →₂ g'; Γ + a[x']`. -/
@@ -222,7 +222,7 @@ theorem step2_frame_and_lifecycle [DecidableEq U] {R : ConcurrentRelations G X}
     intro c hca
     rw [FinMap.union_single_eq_insert x ha]; simp [hca]
 
-/-- Coordinate Equivariance (§2.1): renaming structural occurrence labels consistently by any
+/-- Coordinate Equivariance (§2.1): renaming executor names consistently by any
     bijection `ρ : U ≃ U'` preserves `M2` transitions. -/
 theorem step2_equivariant [DecidableEq U] [DecidableEq U']
     (ρ : U ≃ U') {R : ConcurrentRelations G X} {g g' : G} {m m' : FinMap U X}

@@ -4,7 +4,7 @@
           Convention 4.16; Theorem 4.17).
 
   Sections:
-  1. Specification: References, SharedState, RawState4, Valid4, State4 (D₄), RawStep4, Step4
+  1. Specification: Endpoints, SharedState, RawState4, Valid4, State4 (D₄), RawStep4, Step4
   2. Validity Preservation: `step4_preserves_valid` (`Valid4(s) ∧ s →₄ t ⟹ Valid4(t)`)
   3. Refinement: Theorem 4.17 (`M4 ≼_{i₄} M3` via `Subtype.val : D₄ ↪ D₃`)
   4. Characteristic Structural Guarantees:
@@ -42,7 +42,7 @@ theorem flip_ne_self (s : Sign) : s.flip ≠ s := by
 
 end Sign
 
-/-- Definition 4.3 (References): `Endpoint = E × Σ`, `p = e^σ`, `p̄ = e^{-σ}`. -/
+/-- Definition 4.3 (Endpoints): `Endpoint = E × Σ`, `p = e^σ`, `p̄ = e^{-σ}`. -/
 structure Endpoint (E : Type v) where
   channel : E
   sign : Sign
@@ -50,7 +50,7 @@ structure Endpoint (E : Type v) where
 
 namespace Endpoint
 
-/-- Complementary reference `p̄ = e^{-σ}`. -/
+/-- Complementary endpoint `p̄ = e^{-σ}`. -/
 def dual (p : Endpoint E) : Endpoint E :=
   ⟨p.channel, p.sign.flip⟩
 
@@ -166,7 +166,7 @@ theorem addChannel_eq_addChannels [DecidableEq E] [Zero C]
   -- and only differ in proof-irrelevant `finite` fields.
   congr 1
 
-/-- Finite set `O_a = o⁻¹(a)` of live references owned by occurrence `a` (Definition 4.5). -/
+/-- Finite set `O_a = o⁻¹(a)` of live endpoints owned by executor `a` (Definition 4.5). -/
 def ownedEndpoints [DecidableEq U] (g : SharedState U E C) (a : U) : FinSet (Endpoint E) where
   mem p :=
     if hp : p.channel ∈ g.L then decide (g.o ⟨p, hp⟩ = a) else false
@@ -247,7 +247,7 @@ inductive RawStep4 {U : Type u} {E : Type v} {C : Type w}
       m.lookup b = some d →
       RawStep4 ℓ (g, m) (g.updatePayload p u, m.insert b (d + v))
   /-- Rule 4.11 (Allocation): add fresh `b[v]` and optional fresh channels `F` between `b`
-      and existing occurrences in `dom(m)`, with new channel resources initialized to `0_C`. -/
+      and existing executors in `dom(m)`, with new channel resources initialized to `0_C`. -/
   | allocate {g : SharedState U E C} {m : FinMap U C}
       {b : U} {v : C} {F : FinSet E} {newO : LiveEndpoint F → U} :
       b ∉ m.dom →
@@ -456,7 +456,7 @@ theorem m4_refines_m3 (U : Type u) (E : Type v) [DecidableEq U] [DecidableEq E] 
 
 /-! ### 4.A Linear Ownership & Paired Channel Coordinates -/
 
-/-- Every live reference in `M4` has at most one owner (`Own(a, p) ∧ Own(b, p) ⟹ a = b`). -/
+/-- Every live endpoint in `M4` has at most one owner (`Own(a, p) ∧ Own(b, p) ⟹ a = b`). -/
 theorem m4_linear_ownership {s : RawState4 U E C} {a b : U} {p : Endpoint E}
     (ha : Own4 s a p) (hb : Own4 s b p) : a = b := by
   rcases ha with ⟨hpa, hoa⟩
@@ -486,7 +486,7 @@ theorem m4_paired_channel_endpoints (s : State4 U E C) {e : E} (he : e ∈ (Stat
 
 /-! ### 4.B Data-Space Decomposition (Definition 4.6) -/
 
-/-- Live occurrence coordinates `A = dom(Γ)`. -/
+/-- Live executor names `A = dom(Γ)`. -/
 abbrev LiveExecutor (s : State4 U E C) := { a : U // a ∈ s.privateData.dom }
 
 /-- Complete payload coordinate set `R_M = A ⊔ P_L` (Definition 4.6). -/

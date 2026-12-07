@@ -9,7 +9,7 @@
   3. Characteristic Structural Guarantees (Exported Safety API for EM):
      - Linear Ownership (Theorem 5.9)
      - Private Isolation & Directional Access (Theorem 5.10)
-     - Local-View Sufficiency (`View_M(a) = View_N(b) ⟹ identical local enabledness`)
+     - Context Sufficiency (`V_M(a) = V_N(b) ⟹ identical local enabledness`)
      - Structural Locality (Theorem 5.11)
      - Disjoint-Configuration Component Isolation (`A ⊥ B ∧ A + B →₅ N`, Theorem 5.12)
   4. Derived Operations & Additional Corollaries:
@@ -65,14 +65,14 @@ end SharedState
 /-- Definition 5.1 (State): `D₅ = D₄`. -/
 abbrev State5 (U : Type u) (E : Type v) (C : Type w) := State4 U E C
 
-/-- Definition 5.2 (Local view): configuration- and coordinate-independent value representation
+/-- Definition 5.2 (Context): configuration- and coordinate-independent value representation
     of an executor's accessible state `(d_a, O_a, (h(p̄))_{p ∈ O_a})`. -/
 structure Context (E : Type v) (C : Type w) where
   data     : C
   owned    : FinSet (Endpoint E)
   incoming : FinMap (Endpoint E) C
 
-/-- Incoming channel payloads `(h(p̄))_{p ∈ O_a}` indexed by owned references `p ∈ O_a`. -/
+/-- Incoming channel payloads `(h(p̄))_{p ∈ O_a}` indexed by owned endpoints `p ∈ O_a`. -/
 def incomingPayloads [DecidableEq U] (g : SharedState U E C) (a : U) : FinMap (Endpoint E) C where
   lookup p :=
     if hp : p.channel ∈ g.L then
@@ -91,7 +91,7 @@ def incomingPayloads [DecidableEq U] (g : SharedState U E C) (a : U) : FinMap (E
       · simp [hL, hoa] at hp
     · simp [hL] at hp
 
-/-- Definition 5.2 (`View_M(a)`): returns `some (d_a, O_a, (h(p̄))_{p ∈ O_a})` if `a ∈ dom(Γ)`. -/
+/-- Definition 5.2 (`V_M(a)`): returns `some (d_a, O_a, (h(p̄))_{p ∈ O_a})` if `a ∈ dom(Γ)`. -/
 def contextOf [DecidableEq U] (s : State5 U E C) (a : U) : Option (Context E C) :=
   match s.val.2.lookup a with
   | some da => some ⟨da, s.val.1.ownedEndpoints a, incomingPayloads s.val.1 a⟩
@@ -239,8 +239,8 @@ theorem m5_refines_m4 (U : Type u) (E : Type v) [DecidableEq U] [DecidableEq E] 
 /-! ### 3.A Linear Ownership (Theorem 5.9) -/
 
 /-- Theorem 5.9 (Linear Ownership):
-    Every live reference in `M5` has at most one owner (`Own(a, p) ∧ Own(b, p) ⟹ a = b`),
-    every live endpoint's owner is a live occurrence in `dom(Γ)`, and every live channel has
+    Every live endpoint in `M5` has at most one owner (`Own(a, p) ∧ Own(b, p) ⟹ a = b`),
+    every live endpoint's owner is a live executor in `dom(Γ)`, and every live channel has
     two distinct directional coordinates `{e⁺, e⁻}`. -/
 theorem m5_linear_ownership {s : State5 U E C} {a b : U} {p : Endpoint E}
     (ha : Own4 s.val a p) (hb : Own4 s.val b p) : a = b :=
@@ -255,9 +255,9 @@ theorem m5_paired_channel_endpoints (s : State5 U E C) {e : E} (he : e ∈ (Stat
 /-! ### 3.B Private Isolation & Directional Access (Theorem 5.10) -/
 
 /-- Theorem 5.10 (Private Isolation):
-    Every `M5` transition modifies the private payload of at most one existing occurrence:
-    for any step `s →₅ t`, there is either no modified existing occurrence, or a single existing
-    occurrence `a ∈ dom(Γ_s)` such that every other existing `c ∈ dom(Γ_s)` (`c ≠ a`) satisfies
+    Every `M5` transition modifies the private payload of at most one existing executor:
+    for any step `s →₅ t`, there is either no modified existing executor, or a single existing
+    executor `a ∈ dom(Γ_s)` such that every other existing `c ∈ dom(Γ_s)` (`c ≠ a`) satisfies
     `Γ_t(c) = Γ_s(c)`. Data never jump directly between distinct private coordinates. -/
 theorem m5_private_isolation [DecidableEq U] [DecidableEq E] [CommMonoid C]
     {ℓ : C → C → Prop} {s t : State5 U E C} (hStep : Step5 ℓ s t) :
@@ -291,9 +291,9 @@ theorem m5_private_isolation [DecidableEq U] [DecidableEq E] [CommMonoid C]
   | transfer _ _ =>
     exact Or.inl (fun _ _ => rfl)
 
-/-! ### 3.C Local-View Sufficiency (Definition 5.2) -/
+/-! ### 3.C Context Sufficiency (Definition 5.2) -/
 
-/-- Local operation descriptor at a single occurrence in `M5`.
+/-- Local operation descriptor at a single executor in `M5`.
     Global neighbor coordinates and fresh names are resolved by the machine, not supplied as
     foreign coordinates in the local descriptor. -/
 inductive LocalOperation (E : Type v) (C : Type w) where
@@ -305,7 +305,7 @@ inductive LocalOperation (E : Type v) (C : Type w) where
   | transfer   (p q : Endpoint E)
   | terminate
 
-/-- Enabledness of a local operation `op` at occurrence `a` in valid state `s : State5`. -/
+/-- Enabledness of a local operation `op` at executor `a` in valid state `s : State5`. -/
 def LocalOperationEnabled [DecidableEq U] [DecidableEq E] [CommMonoid C]
     (ℓ : C → C → Prop) (s : State5 U E C) (a : U) : LocalOperation E C → Prop
   | .compute d' =>
@@ -340,7 +340,7 @@ def LocalOperationEnabled [DecidableEq U] [DecidableEq E] [CommMonoid C]
       a ∈ s.val.2.dom ∧ s.val.1.ownedEndpoints a = ∅ ∧
         RawStep5 ℓ s.val (s.val.1, s.val.2.erase a)
 
-/-- Key View-Characterization Lemma: in any valid `M5` state `s`, reference `q` connects `a`
+/-- Key context-characterization lemma: in any valid `M5` state `s`, endpoint `q` connects `a`
     to some distinct neighbor (`∃ c, a ~_q c`) iff `q ∈ O_a ∧ q̄ ∉ O_a`. -/
 theorem connected_exists_iff_ownedEndpoints [DecidableEq U]
     (s : State5 U E C) (a : U) (q : Endpoint E) :
@@ -464,8 +464,8 @@ private theorem localOperationEnabled_iff_context [DecidableEq U] [DecidableEq E
       · intro hempty
         exact ⟨haDom, hempty, .terminate haDom hempty⟩
 
-/-- Theorem (Local-View Sufficiency, Definition 5.2):
-    If `View_M(a) = View_N(b)` (for live occurrences `a` in `M` and `b` in `N`), then every
+/-- Theorem (Context Sufficiency, Definition 5.2):
+    If `V_M(a) = V_N(b)` (for live executors `a` in `M` and `b` in `N`), then every
     local operation has identical enabledness at `(M, a)` and `(N, b)`. -/
 theorem context_sufficiency [DecidableEq U] [DecidableEq E]
     [Infinite U] [Infinite E] [CommMonoid C]
@@ -479,8 +479,8 @@ theorem context_sufficiency [DecidableEq U] [DecidableEq E]
 
 /-- Theorem 5.11 (Structural Locality — Channel Creation):
     Every newly created channel `e ∈ L' \ L` in an `M5` transition either connects an existing
-    parent occurrence to its newly spawned child, connects two occurrences that were already
-    connected neighbors in the source state, or connects an occurrence to itself when it owns
+    parent executor to its newly spawned child, connects two executors that were already
+    connected neighbors in the source state, or connects an executor to itself when it owns
     both ends of an existing channel. -/
 theorem structural_locality_new_channel [DecidableEq U] [DecidableEq E] [CommMonoid C]
     {ℓ : C → C → Prop} {s t : State5 U E C}
@@ -595,7 +595,7 @@ theorem structural_locality_transfer [DecidableEq U] [DecidableEq E] [CommMonoid
 
 /-! ### 3.E Disjoint-Configuration Component Isolation (Theorem 5.12) -/
 
-/-- Orthogonality `A ⊥ B` of two `M5` configurations: disjoint occurrence domains and disjoint
+/-- Orthogonality `A ⊥ B` of two `M5` configurations: disjoint executor domains and disjoint
     channel sets (hence zero cross-channels by `D₅` validity). -/
 structure Orthogonal (A B : State5 U E C) : Prop where
   disjointPrivate : FinMap.Disjoint A.val.2 B.val.2

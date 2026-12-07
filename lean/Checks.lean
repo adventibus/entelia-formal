@@ -14,7 +14,7 @@ namespace Entelia.Foundation.Checks
 /-- Simple concrete private computation relation on `Nat`: increment by 1. -/
 def incRel (d d' : Nat) : Prop := d' = d + 1
 
-/-- Valid initial `M5` configuration with a single root occurrence `0` holding payload `10`
+/-- Valid initial `M5` configuration with a single executor `0` holding payload `10`
     and no channels. -/
 def initSeed : State5 Nat Nat Nat :=
   ⟨({ L := ∅,
@@ -212,7 +212,7 @@ theorem concrete_derived_connection_witness :
 #print axioms write_uniform_in_outgoing_buffer
 #print axioms read_requires_complementary_ownership
 
--- M5: Validity Preservation, M5 ≼ M4, Linear Ownership, Private Isolation, View Sufficiency,
+-- M5: Validity Preservation, M5 ≼ M4, Linear Ownership, Private Isolation, Context Sufficiency,
 --     Structural Locality & Disjoint-Configuration Component Isolation
 #print axioms step5_preserves_valid
 #print axioms m5_refines_m4
