@@ -28,7 +28,7 @@
   11. Worker `1` acquires; a restore ends both rights.
 -/
 
-import Entelia.Distributed.Proofs.Empty
+import Entelia.Distributed.Proofs.EmptyCommit
 
 namespace Entelia.Distributed.Run
 
@@ -389,7 +389,7 @@ theorem step12 : DEMStep ℓ M0 s11 (.acquire cre2 2 5) s12 :=
     (by rintro (((h | h) | h) | h) <;> cases h)
 
 /-- The observed view is closed: it is empty. -/
-theorem closed2e : Closed Λ2e := fun p hp => absurd hp (not_owner2_k5 p)
+theorem closed2e : Λ2e.Closed := fun p hp => absurd hp (not_owner2_k5 p)
 
 def lw2e : List (LocalStep Nat MaxNat) := [.terminate]
 def t2e : List (GlobalStep Nat Nat MaxNat) := [.terminate 2]

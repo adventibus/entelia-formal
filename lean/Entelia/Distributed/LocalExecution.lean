@@ -84,7 +84,7 @@ def LocalExecution (ℓ : C → C → Prop) (Λ : LocalView E C) (w : List (Loca
   w ≠ [] ∧ LocalExecutionPath ℓ Λ w r
 
 /-- D3: every endpoint of the view has its peer in the view. -/
-def Closed (Λ : LocalView E C) : Prop := ∀ p, Λ.owned p → Λ.owned p.dual
+def LocalView.Closed (Λ : LocalView E C) : Prop := ∀ p, Λ.owned p → Λ.owned p.dual
 
 /-- D3: `LExec_n(Λ, ŵ, Λ')`: a local execution under a right with number `n` and view `Λ`.
     It may end the executor only from the observed view (`n = 0`) when that view is
@@ -93,7 +93,7 @@ def Closed (Λ : LocalView E C) : Prop := ∀ p, Λ.owned p → Λ.owned p.dual
     (D-I). -/
 def LocalExecutionAtCount (ℓ : C → C → Prop) (n : Nat) (Λ : LocalView E C) (w : List (LocalStep E C))
     (r : Option (LocalView E C)) : Prop :=
-  LocalExecution ℓ Λ w r ∧ (LocalStep.terminate ∈ w → n = 0 ∧ Closed Λ)
+  LocalExecution ℓ Λ w r ∧ (LocalStep.terminate ∈ w → n = 0 ∧ Λ.Closed)
 
 /-- D2: two views agree on what a Worker observes, `(d, O, h|_O)`: the same data, the same
     endpoints, and the same payloads on those endpoints. -/

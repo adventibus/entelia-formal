@@ -8,7 +8,7 @@
   is DEM state.
 -/
 
-import Entelia.Distributed.View
+import Entelia.Distributed.LocalExecution
 
 namespace Entelia.Distributed
 

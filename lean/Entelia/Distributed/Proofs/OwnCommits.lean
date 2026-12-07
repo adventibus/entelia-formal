@@ -7,7 +7,7 @@
   on the channels of the owned endpoints.
 -/
 
-import Entelia.Distributed.Proofs.External
+import Entelia.Distributed.Proofs.OtherCommits
 
 namespace Entelia.Distributed
 

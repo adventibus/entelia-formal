@@ -5,7 +5,7 @@
   `W` is the set of Workers and `X` the set of right identities.
 -/
 
-import Entelia.Distributed.Realize
+import Entelia.Distributed.Realization
 
 namespace Entelia.Distributed
 

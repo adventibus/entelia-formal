@@ -1103,7 +1103,7 @@ theorem step31 : CEMStep ℓ M0 s30 (.acquire creP 2 10) s31 :=
     (by rintro ((((((((((h | h) | h) | h) | h) | h) | h) | h) | h) | h) | h) <;> cases h))
     (fun _ _ _ _ _ h => by cases h)
 
-theorem closedP3 : Closed ΛP3 := fun p hp => absurd hp (none_P p)
+theorem closedP3 : ΛP3.Closed := fun p hp => absurd hp (none_P p)
 
 def lwP4 : List (LocalStep E D) := [.terminate]
 def tP4 : List (GlobalStep Nat E D) := [.terminate 2]

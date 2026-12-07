@@ -58,7 +58,7 @@ def TerminationConditionNecessary : Prop :=
     whose observed view is closed holds every endpoint its executor has. -/
 def ClosedObservedViewExact : Prop :=
   Valid4 M0 → ∀ s : DEMState W X U E C, DEMReachable ℓ M0 s →
-    ∀ cre w x (Λ : LocalView E C) obs a, s.right cre = some ⟨w, x, 0, Λ, obs⟩ → Closed Λ →
+    ∀ cre w x (Λ : LocalView E C) obs a, s.right cre = some ⟨w, x, 0, Λ, obs⟩ → Λ.Closed →
       (identities M0 s.k.J).executor a = some cre → ∀ p, ownerOf s.k.M p = some a → Λ.owned p
 
 /-- D-T at the DEM (applicable commit): in a reachable state, with a valid initial state

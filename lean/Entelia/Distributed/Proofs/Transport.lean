@@ -11,7 +11,7 @@
   `ρ` and `τ` are proof witnesses: their properties hold only on the known channels.
 -/
 
-import Entelia.Distributed.Proofs.Closed
+import Entelia.Distributed.Proofs.ClosedViews
 
 namespace Entelia.Distributed
 

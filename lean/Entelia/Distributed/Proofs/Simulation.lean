@@ -6,7 +6,7 @@
   for the updated view (D-V2), and a restore ends every right.
 -/
 
-import Entelia.Distributed.Proofs.Own
+import Entelia.Distributed.Proofs.OwnCommits
 
 namespace Entelia.Distributed
 

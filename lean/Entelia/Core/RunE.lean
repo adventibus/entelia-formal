@@ -474,7 +474,7 @@ theorem step12 : CEMStep ℓ M0 s11 (.acquire creX 4 4) s12 :=
 theorem ΛX2_data : ΛX2.data = chEnc xX1 := by decide
 
 /-- The observed view is closed: it is empty. -/
-theorem closed_ΛX2 : Closed ΛX2 := fun p hp => absurd hp (child_owns_nothing p)
+theorem closed_ΛX2 : ΛX2.Closed := fun p hp => absurd hp (child_owns_nothing p)
 
 theorem ownedRefs_X_empty : k5.M.1.ownedEndpoints 4 = ∅ := by
   apply FinSet.ext

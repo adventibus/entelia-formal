@@ -7,7 +7,7 @@
   the endpoints of an executor whose endpoints are closed change only by its own commits.
 -/
 
-import Entelia.Distributed.Proofs.Exact
+import Entelia.Distributed.Proofs.TerminationCondition
 
 namespace Entelia.Distributed
 
@@ -57,7 +57,7 @@ theorem path_owner_closed {a c : U} (hac : a ≠ c) :
 
 /-- The D-I invariant of a DEM state. -/
 def ClosedViewInvariant (M0 : RawState4 U E C) (s : DEMState W X U E C) : Prop :=
-  ∀ cre w x (Λ : LocalView E C) obs a, s.right cre = some ⟨w, x, 0, Λ, obs⟩ → Closed Λ →
+  ∀ cre w x (Λ : LocalView E C) obs a, s.right cre = some ⟨w, x, 0, Λ, obs⟩ → Λ.Closed →
     (identities M0 s.k.J).executor a = some cre → ∀ p, ownerOf s.k.M p = some a → Λ.owned p
 
 theorem closedViewInvariant_step (hv : Valid4 M0) {s s' : DEMState W X U E C} {l : Label W X U E C}

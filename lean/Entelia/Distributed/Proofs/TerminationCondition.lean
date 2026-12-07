@@ -9,7 +9,7 @@
   of the side conditions is forced.
 -/
 
-import Entelia.Distributed.Proofs.Sim
+import Entelia.Distributed.Proofs.Simulation
 
 namespace Entelia.Distributed
 

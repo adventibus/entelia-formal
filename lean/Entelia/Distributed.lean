@@ -7,17 +7,17 @@
   the applicable commit) → Run (D-L5, a concrete run).
 -/
 
-import Entelia.Distributed.View
-import Entelia.Distributed.Realize
+import Entelia.Distributed.LocalExecution
+import Entelia.Distributed.Realization
 import Entelia.Distributed.Machine
 import Entelia.Distributed.Statements
 import Entelia.Distributed.Proofs.Rights
-import Entelia.Distributed.Proofs.Observe
-import Entelia.Distributed.Proofs.External
-import Entelia.Distributed.Proofs.Own
-import Entelia.Distributed.Proofs.Sim
-import Entelia.Distributed.Proofs.Exact
-import Entelia.Distributed.Proofs.Closed
+import Entelia.Distributed.Proofs.Observation
+import Entelia.Distributed.Proofs.OtherCommits
+import Entelia.Distributed.Proofs.OwnCommits
+import Entelia.Distributed.Proofs.Simulation
+import Entelia.Distributed.Proofs.TerminationCondition
+import Entelia.Distributed.Proofs.ClosedViews
 import Entelia.Distributed.Proofs.Transport
-import Entelia.Distributed.Proofs.Empty
+import Entelia.Distributed.Proofs.EmptyCommit
 import Entelia.Distributed.Run
