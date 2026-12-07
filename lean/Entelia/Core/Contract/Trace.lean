@@ -7,7 +7,7 @@
   gives the run as a trace of CEM transitions and, for each executor, its *retained* history:
   the local executions it committed, each with the view of the right it committed under,
   minus those a restore removed. Steps of a history are in local names; under
-  CanonicalNames they are the actual names (`rpath_id`, `cem.md` K3.2).
+  CanonicalNames they are the actual names (`rpath_id_of_canonical`, `cem.md` K3.2).
 -/
 
 import Entelia.Core.Program
@@ -30,15 +30,15 @@ structure TraceStep (W X U E C : Type) where
   post : DEMState W X U E C
 
 /-- A trace from `s`: consecutive CEM transitions. -/
-def TraceFrom (ℓ : C → C → Prop) (M0 : RawState4 U (CName E0 X) C) :
-    DEMState W X U (CName E0 X) C → List (TraceStep W X U (CName E0 X) C) → Prop
+def TraceFrom (ℓ : C → C → Prop) (M0 : RawState4 U (ChannelName E0 X) C) :
+    DEMState W X U (ChannelName E0 X) C → List (TraceStep W X U (ChannelName E0 X) C) → Prop
   | _, [] => True
-  | s, st :: tr => st.pre = s ∧ CStepL ℓ M0 st.pre st.l st.post ∧ TraceFrom ℓ M0 st.post tr
+  | s, st :: tr => st.pre = s ∧ CEMStep ℓ M0 st.pre st.l st.post ∧ TraceFrom ℓ M0 st.post tr
 
 /-- T1: a Core run is a CEM run from the initial state. No transition is added or
     restricted: a contract that fails makes a theorem inapplicable, never a step illegal. -/
-def CoreRun (ℓ : C → C → Prop) (M0 : RawState4 U (CName E0 X) C)
-    (tr : List (TraceStep W X U (CName E0 X) C)) : Prop :=
+def CoreRun (ℓ : C → C → Prop) (M0 : RawState4 U (ChannelName E0 X) C)
+    (tr : List (TraceStep W X U (ChannelName E0 X) C)) : Prop :=
   TraceFrom ℓ M0 (distributedInit M0) tr
 
 /-- The state after the first `j` transitions of a trace from `s`. -/
@@ -52,8 +52,8 @@ def stateAt (M0 : RawState4 U E C) (tr : List (TraceStep W X U E C)) (j : Nat) :
     DEMState W X U E C :=
   stateFrom (distributedInit M0) tr j
 
-theorem trace_from_steps {ℓ : C → C → Prop} {M0 : RawState4 U (CName E0 X) C} :
-    ∀ {s : DEMState W X U (CName E0 X) C} {tr : List (TraceStep W X U (CName E0 X) C)},
+theorem trace_from_steps {ℓ : C → C → Prop} {M0 : RawState4 U (ChannelName E0 X) C} :
+    ∀ {s : DEMState W X U (ChannelName E0 X) C} {tr : List (TraceStep W X U (ChannelName E0 X) C)},
       TraceFrom ℓ M0 s tr → ∀ j, (cem ℓ M0).Steps s (stateFrom s tr j)
   | _, [], _, _ => .refl _
   | _, _ :: _, _, 0 => .refl _
@@ -63,15 +63,15 @@ theorem trace_from_steps {ℓ : C → C → Prop} {M0 : RawState4 U (CName E0 X)
 
 /-- T1: every state of a Core run is reached by a CEM run, hence by a DEM run: every CEM and
     DEM theorem applies to it whatever the contracts say. -/
-theorem core_run_reachable {ℓ : C → C → Prop} {M0 : RawState4 U (CName E0 X) C}
-    {tr : List (TraceStep W X U (CName E0 X) C)} (h : CoreRun ℓ M0 tr) (j : Nat) :
-    CReach ℓ M0 (stateAt M0 tr j) :=
+theorem core_run_reachable {ℓ : C → C → Prop} {M0 : RawState4 U (ChannelName E0 X) C}
+    {tr : List (TraceStep W X U (ChannelName E0 X) C)} (h : CoreRun ℓ M0 tr) (j : Nat) :
+    CEMReachable ℓ M0 (stateAt M0 tr j) :=
   trace_from_steps h j
 
-theorem core_run_reachable_dem {ℓ : C → C → Prop} {M0 : RawState4 U (CName E0 X) C}
-    {tr : List (TraceStep W X U (CName E0 X) C)} (h : CoreRun ℓ M0 tr) (j : Nat) :
+theorem core_run_reachable_dem {ℓ : C → C → Prop} {M0 : RawState4 U (ChannelName E0 X) C}
+    {tr : List (TraceStep W X U (ChannelName E0 X) C)} (h : CoreRun ℓ M0 tr) (j : Nat) :
     DEMReachable ℓ M0 (stateAt M0 tr j) :=
-  (core_run_reachable h j).toD
+  (core_run_reachable h j).toDistributed
 
 /-! ## Executor histories -/
 
@@ -150,11 +150,11 @@ def HoldsDuring (M0 : RawState4 U E C) (tr : List (TraceStep W X U E C)) (cre : 
 /-- CanonicalNames (`cem.md` K3.2) for the commits of `cre` in `tr`: each allocates
     `(x, n, i)` in its local names. A hypothesis of the theorems that read names from data,
     never a conformance condition. -/
-def CanonicalNamesFor (cre : ExecutorIdentity U) (tr : List (TraceStep W X U (CName E0 X) C)) : Prop :=
+def CanonicalNamesFor (cre : ExecutorIdentity U) (tr : List (TraceStep W X U (ChannelName E0 X) C)) : Prop :=
   ∀ st ∈ tr, ∀ w x n lw, st.l = .commit cre w x n lw → ∀ r, st.pre.right cre = some r →
-    Canonical r.id r.count 1 lw
+    CanonicalNames r.id r.count 1 lw
 
 /-- CanonicalNames for every commit of `tr`. -/
-def CanonicalNamesAll (tr : List (TraceStep W X U (CName E0 X) C)) : Prop := ∀ cre, CanonicalNamesFor cre tr
+def CanonicalNamesAll (tr : List (TraceStep W X U (ChannelName E0 X) C)) : Prop := ∀ cre, CanonicalNamesFor cre tr
 
 end Entelia.Core

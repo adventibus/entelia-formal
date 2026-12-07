@@ -50,8 +50,8 @@ inductive Request (N K E : Type) where
     its provider part (`Prov` for Create and for ordinary provisioning). -/
 structure Role (N K E Msg : Type) where
   request : Msg → Option (Request N K E)
-  ent : Msgs Msg → N → Option (Endpoint E)
-  reserved : Msgs Msg → Endpoint E → Prop
+  ent : MessageMultiset Msg → N → Option (Endpoint E)
+  reserved : MessageMultiset Msg → Endpoint E → Prop
   allow : AcceptancePolicy E Msg
   provider : Provider.Role E Msg
 
@@ -60,27 +60,27 @@ variable {N K : Type}
 variable (R : Role N K E Msg)
 
 /-- `p` is designated by data `d`: an entry or reserved. -/
-def Designates (d : Msgs Msg) (p : Endpoint E) : Prop := (∃ n, R.ent d n = some p) ∨ R.reserved d p
+def Designates (d : MessageMultiset Msg) (p : Endpoint E) : Prop := (∃ n, R.ent d n = some p) ∨ R.reserved d p
 
 /-- R-3: no entry is reserved. (Names are distinct because `ent` is a partial map.) -/
-def EntriesUnreserved (d : Msgs Msg) : Prop := ∀ n p, R.ent d n = some p → ¬ R.reserved d p
+def EntriesUnreserved (d : MessageMultiset Msg) : Prop := ∀ n p, R.ent d n = some p → ¬ R.reserved d p
 
 /-- C5.1: `Initial`, the local part of RInit: on initial data, no entry is reserved. The ownership part
     (every initial entry is given by the creating commit) is a hypothesis of R-1 on that
     commit, not a property of the data. -/
-def Initial (d : Msgs Msg) : Prop := EntriesUnreserved R d
+def Initial (d : MessageMultiset Msg) : Prop := EntriesUnreserved R d
 
 /-- The environment representation of a registry type, from its RegistryRef `ref`: registry
     data, with its entries and reserved endpoints (for the acceptance clause of C6.1). -/
-def environment (ref : Msgs Msg → Option (RegistryRef E)) : EnvironmentInterpretation E (Msgs Msg) :=
+def environment (ref : MessageMultiset Msg → Option (RegistryRef E)) : EnvironmentInterpretation E (MessageMultiset Msg) :=
   ⟨ref, fun _ => True, fun d p => ∃ n, R.ent d n = some p, R.reserved⟩
 
 /-! ### 1. Consistency -/
 
 /-- C5.2 (1), on one local execution: if every designated endpoint is in the view, it still
     is at the end; and `EntriesUnreserved` is kept. -/
-def Consistent (ℓ : Msgs Msg → Msgs Msg → Prop) (Λ : LocalView E (Msgs Msg))
-    (lw : List (LocalStep E (Msgs Msg))) : Prop :=
+def Consistent (ℓ : MessageMultiset Msg → MessageMultiset Msg → Prop) (Λ : LocalView E (MessageMultiset Msg))
+    (lw : List (LocalStep E (MessageMultiset Msg))) : Prop :=
   ∀ Λ', LocalExecution ℓ Λ lw (some Λ') →
     ((∀ p, Designates R Λ.data p → Λ.owned p) → ∀ p, Designates R Λ'.data p → Λ'.owned p) ∧
     (EntriesUnreserved R Λ.data → EntriesUnreserved R Λ'.data)
@@ -94,8 +94,8 @@ def Consistent (ℓ : Msgs Msg → Msgs Msg → Prop) (Λ : LocalView E (Msgs Ms
     `n` in it may bind to either: which one is the program's choice, and Core claims no
     ordering between a lookup and a change in the same commit. A connection through an entry
     that exists only inside a commit is legal CEM, but it is not this contract's lookup. -/
-def LookupEffect (m : Msg) (cb : Endpoint E) (Ns : List (Endpoint E)) (Λ : LocalView E (Msgs Msg))
-    (lw : List (LocalStep E (Msgs Msg))) (S : List Nat) : Prop :=
+def LookupEffect (m : Msg) (cb : Endpoint E) (Ns : List (Endpoint E)) (Λ : LocalView E (MessageMultiset Msg))
+    (lw : List (LocalStep E (MessageMultiset Msg))) (S : List Nat) : Prop :=
   ∃ n, R.request m = some (.lookup n) ∧
     ∃ (i j : Nat), ∃ q f σ, lw[i]? = some (LocalStep.duplicate q f σ) ∧
       (R.ent Λ.data n = some q ∨ ∃ Λ', lviewAfter Λ lw = some Λ' ∧ R.ent Λ'.data n = some q) ∧
@@ -103,22 +103,22 @@ def LookupEffect (m : Msg) (cb : Endpoint E) (Ns : List (Endpoint E)) (Λ : Loca
 
 /-- The table at the end of a commit with view `Λ` and steps `lw`, if it does not end the
     registry. -/
-def finalView (Λ : LocalView E (Msgs Msg)) (lw : List (LocalStep E (Msgs Msg))) :
-    Option (LocalView E (Msgs Msg)) :=
+def finalView (Λ : LocalView E (MessageMultiset Msg)) (lw : List (LocalStep E (MessageMultiset Msg))) :
+    Option (LocalView E (MessageMultiset Msg)) :=
   lviewAfter Λ lw
 
 /-- The effects of a registry Create: provisioning by its provider part with no handover
     (environment clause E0 or E1), spawn at index `i`, spawn end `q`, steps `S`; and, on the
     committed table, the entry `(n, q)` is present at the end of the commit and was not at its
     start (`q` is new, so `n` was not bound to it). -/
-def CreateEffect (ρE : EnvironmentInterpretation E (Msgs Msg)) (m : Msg) (n : N) (Λ : LocalView E (Msgs Msg))
-    (lw : List (LocalStep E (Msgs Msg))) (S : List Nat) (i : Nat) (q : Endpoint E) : Prop :=
+def CreateEffect (ρE : EnvironmentInterpretation E (MessageMultiset Msg)) (m : Msg) (n : N) (Λ : LocalView E (MessageMultiset Msg))
+    (lw : List (LocalStep E (MessageMultiset Msg))) (S : List Nat) (i : Nat) (q : Endpoint E) : Prop :=
   Provider.ProvisioningEffectAt (CreationEnvironment ρE) R.provider m none [] Λ lw S i q ∧
     ∃ Λ', finalView Λ lw = some Λ' ∧ R.ent Λ'.data n = some q ∧ R.ent Λ.data n ≠ some q
 
 /-- `ResultOf(register(n, f), c, ∅, ∅)`, on the committed table: at the end of the commit
     `ent(n) = f` with `f` owned and not reserved, and `(n, f)` was not an entry at its start. -/
-def RegisterEffect (m : Msg) (Λ : LocalView E (Msgs Msg)) (lw : List (LocalStep E (Msgs Msg)))
+def RegisterEffect (m : Msg) (Λ : LocalView E (MessageMultiset Msg)) (lw : List (LocalStep E (MessageMultiset Msg)))
     (S : List Nat) : Prop :=
   ∃ n f, R.request m = some (.register n f) ∧ S = [] ∧
     ∃ Λ', finalView Λ lw = some Λ' ∧ R.ent Λ'.data n = some f ∧ Λ'.owned f ∧
@@ -126,7 +126,7 @@ def RegisterEffect (m : Msg) (Λ : LocalView E (Msgs Msg)) (lw : List (LocalStep
 
 /-- `ResultOf(unregister(n), c, ∅, ∅)`, on the committed table: `n` has no entry at the end
     of the commit. -/
-def UnregisterEffect (m : Msg) (Λ : LocalView E (Msgs Msg)) (lw : List (LocalStep E (Msgs Msg)))
+def UnregisterEffect (m : Msg) (Λ : LocalView E (MessageMultiset Msg)) (lw : List (LocalStep E (MessageMultiset Msg)))
     (S : List Nat) : Prop :=
   ∃ n, R.request m = some (.unregister n) ∧ S = [] ∧
     ∃ Λ', finalView Λ lw = some Λ' ∧ R.ent Λ'.data n = none
@@ -136,7 +136,7 @@ def UnregisterEffect (m : Msg) (Λ : LocalView E (Msgs Msg)) (lw : List (LocalSt
     Register and Unregister have their committed change of the table; ordinary provisioning
     is the
     provider part's `ResultOf` (C5.1 table). All judged on the committed table. -/
-def Result (ρE : EnvironmentInterpretation E (Msgs Msg)) : ResultRelation E Msg := fun m cb Ns Λ lw S =>
+def Result (ρE : EnvironmentInterpretation E (MessageMultiset Msg)) : ResultRelation E Msg := fun m cb Ns Λ lw S =>
   LookupEffect R m cb Ns Λ lw S ∨
   (∃ n k i q, R.request m = some (.create n k) ∧ Ns = [] ∧ CreateEffect R ρE m n Λ lw S i q) ∨
   (Ns = [] ∧ RegisterEffect R m Λ lw S) ∨
@@ -151,12 +151,12 @@ def Acceptance : AcceptancePolicy E Msg := fun Λ cb m =>
 /-! ### 2. Additions -/
 
 /-- Commit `c` adds entry `(n, p)`: it is an entry at the end and was not at the start. -/
-def Adds (c : CommittedExecution E (Msgs Msg)) (n : N) (p : Endpoint E) : Prop :=
+def Adds (c : CommittedExecution E (MessageMultiset Msg)) (n : N) (p : Endpoint E) : Prop :=
   ∃ Λ', commitFinal c = some Λ' ∧ R.ent Λ'.data n = some p ∧ R.ent c.view.data n ≠ some p
 
 /-- A channel operation: a spawn, dup, transfer or close. One such step is one semantic object
     (a child, a new channel, a delivered endpoint); data steps are not. -/
-def IsChannelOperation : LocalStep E (Msgs Msg) → Prop
+def IsChannelOperation : LocalStep E (MessageMultiset Msg) → Prop
   | .spawn .. | .duplicate .. | .transfer .. | .close .. => True
   | _ => False
 
@@ -167,7 +167,7 @@ def IsChannelOperation : LocalStep E (Msgs Msg) → Prop
     reserved at the end of commit `k`. Distinct additions get distinct request occurrences,
     and different Creates in one commit share no channel operation (Registry contract,
     unchanged by the X1 simplification). -/
-structure AdditionAssignment (ρE : EnvironmentInterpretation E (Msgs Msg)) (h : List (CommittedExecution E (Msgs Msg))) where
+structure AdditionAssignment (ρE : EnvironmentInterpretation E (MessageMultiset Msg)) (h : List (CommittedExecution E (MessageMultiset Msg))) where
   request : Nat → N → MessageOccurrence Msg
   spawnIndex : Nat → N → Nat
   effect : Nat → N → List Nat
@@ -186,8 +186,8 @@ structure AdditionAssignment (ρE : EnvironmentInterpretation E (Msgs Msg)) (h :
 /-- C5.2 (contract R) on the registry's retained history: consistency in every commit,
     additions only from accepted requests, X1 for its own requests (registry requests and its
     provider part's) with fresh-binding lookup, and X2 for its requests. -/
-def Contract (π : Protocol E Msg) (ρE : EnvironmentInterpretation E (Msgs Msg)) (ℓ : Msgs Msg → Msgs Msg → Prop)
-    (h : List (CommittedExecution E (Msgs Msg))) : Prop :=
+def Contract (π : Protocol E Msg) (ρE : EnvironmentInterpretation E (MessageMultiset Msg)) (ℓ : MessageMultiset Msg → MessageMultiset Msg → Prop)
+    (h : List (CommittedExecution E (MessageMultiset Msg))) : Prop :=
   (∀ c ∈ h, Consistent R ℓ c.view c.steps) ∧ Nonempty (AdditionAssignment R ρE h) ∧
   AnswersGrounded π (fun v => R.request v ≠ none ∨ R.provider.isRequest v) (Acceptance R) (Result R ρE) h ∧ StopReserved π (fun v => R.request v ≠ none ∨ R.provider.isRequest v)
 

@@ -50,7 +50,7 @@ open Entelia.CEM Entelia.Core Entelia.Core.Witness
 
 /-! ## Messages and types -/
 
-abbrev E := CName Nat Nat
+abbrev E := ChannelName Nat Nat
 
 abbrev Req := RReq Nat E Nat
 abbrev It := Item Nat E Nat
@@ -73,10 +73,10 @@ inductive Msg where
   | env (d : Endpoint E)
   deriving DecidableEq, Inhabited
 
-abbrev D := Msgs Msg
+abbrev D := MessageMultiset Msg
 abbrev S := DEMState Nat Nat Nat E D
 
-def mk (l : List Msg) : D := Msgs.mk l
+def mk (l : List Msg) : D := MessageMultiset.mk l
 
 def encQ : List (Witness.Job E Msg) → Msg
   | [] => .qnil
@@ -214,7 +214,7 @@ abbrev I0 : Instance E D := cemInstance E Msg Ty St Init (fun _ _ _ => False) de
 
 /-! ## The protocol, the roles and the parameters -/
 
-def e0 : E := .init 0
+def e0 : E := .initial 0
 def e0p : Endpoint E := ⟨e0, .pos⟩
 def e0n : Endpoint E := ⟨e0, .neg⟩
 
@@ -242,15 +242,15 @@ def regOf : Msg → Option (Registry.Request Nat Nat E)
 def regEnc (x : RState Nat E Msg) : D := mk [.reg x.D x.res x.nq (encQ x.Q)]
 
 def regGet (d : D) : Option (RState Nat E Msg) :=
-  match Msgs.theOnly d with
+  match MessageMultiset.theOnly d with
   | some (.reg D res nq q) => (decQ q).map fun Q => ⟨D, res, Q, nq⟩
   | _ => none
 
 theorem regGet_enc (x : RState Nat E Msg) : regGet (regEnc x) = some x := by
-  show (match Msgs.theOnly (Msgs.single (Msg.reg x.D x.res x.nq (encQ x.Q))) with
+  show (match MessageMultiset.theOnly (MessageMultiset.single (Msg.reg x.D x.res x.nq (encQ x.Q))) with
     | some (.reg D res nq q) => (decQ q).map fun Q => (⟨D, res, Q, nq⟩ : RState Nat E Msg)
     | _ => none) = _
-  rw [Msgs.theOnly_single]
+  rw [MessageMultiset.theOnly_single]
   show (decQ (encQ x.Q)).map _ = _
   rw [decQ_encQ]; rfl
 
@@ -264,7 +264,7 @@ def envRef (d : D) : Option (RegistryRef E) :=
   match regGet d with
   | some _ => some .self
   | none =>
-    match Msgs.theOnly d with
+    match MessageMultiset.theOnly d with
     | some (.rq _ r _) => some (.endpoint r)
     | some (.ch r _) => some r
     | _ => none
@@ -304,15 +304,15 @@ def WR : RegistryParams Nat Nat E Msg where
 def provEnc (x : List (Msg × Option (Endpoint E))) : D := mk [.prov (encP x)]
 
 def provGet (d : D) : Option (List (Msg × Option (Endpoint E))) :=
-  match Msgs.theOnly d with
+  match MessageMultiset.theOnly d with
   | some (.prov q) => decP q
   | _ => none
 
 theorem provGet_enc (x : List (Msg × Option (Endpoint E))) : provGet (provEnc x) = some x := by
-  show (match Msgs.theOnly (Msgs.single (Msg.prov (encP x))) with
+  show (match MessageMultiset.theOnly (MessageMultiset.single (Msg.prov (encP x))) with
     | some (.prov q) => decP q
     | _ => none) = _
-  rw [Msgs.theOnly_single]
+  rw [MessageMultiset.theOnly_single]
   exact decP_encP x
 
 /-- The provider's role: every provisioning request is accepted at intake; `Prov` allows, for
@@ -337,21 +337,21 @@ def WP : ProviderParams E Msg where
 def A : Admin Nat E Nat D where
   e0 := e0p
   msg r := mk [.req r]
-  req d := match Msgs.theOnly d with
+  req d := match MessageMultiset.theOnly d with
     | some (.req r) => some r
     | _ => none
   init _ := mk [.prov .qnil]
   uenc l := mk [.user l]
-  uget d := match Msgs.theOnly d with
+  uget d := match MessageMultiset.theOnly d with
     | some (.user l) => some l
     | _ => none
   renc _ := 0
   rget _ := none
 
 def lk1 : Msg := .req (.lookup 1)
-def lk1s : D := Msgs.single lk1
+def lk1s : D := MessageMultiset.single lk1
 def pr1 : Msg := .provReq 1
-def pr1s : D := Msgs.single pr1
+def pr1s : D := MessageMultiset.single pr1
 
 /-- The requester's intake: an `ok` answer with one endpoint to the request it waits for
     (`lookup(1)` in phase `1`, `prov(1)` in phase `3`) is recorded; anything else is read and
@@ -371,21 +371,21 @@ def rqP : SProg I0 Ty.requester where
   Ctl := Nat
   ctl x := x.k
   In := Empty
-  get d := match Msgs.theOnly d with
+  get d := match MessageMultiset.theOnly d with
     | some (.rq k r got) => some ⟨k, r, got⟩
     | _ => none
   enc := rqEnc
   Init x := x.k = 0 ∧ x.got = []
-  Admit _ _ e := ∃ p μ, e = .chan p (Msgs.single μ)
-  H _ x e x' := ∃ p μ, e = .chan p (Msgs.single μ) ∧ x' = x.record μ
+  Admit _ _ e := ∃ p μ, e = .chan p (MessageMultiset.single μ)
+  H _ x e x' := ∃ p μ, e = .chan p (MessageMultiset.single μ) ∧ x' = x.record μ
   T _ x o x' :=
     (x.k = 0 ∧ x' = ⟨1, x.r, x.got⟩ ∧
       o = [.compute (rqEnc x + lk1s), .write x.r (rqEnc x) lk1s]) ∨
     (∃ gL, x.k = 2 ∧ x.got = [gL] ∧ x' = ⟨3, x.r, x.got⟩ ∧
       o = [.compute (rqEnc x + pr1s), .write gL (rqEnc x) pr1s]) ∨
     (∃ gL g f σ, x.k = 4 ∧ x.got = [g, gL] ∧ x' = ⟨5, x.r, x.got⟩ ∧
-      o = [.duplicate x.r f σ, .transfer ⟨f, σ⟩ g, .compute (rqEnc x + Msgs.single (.env ⟨f, σ⟩)),
-        .write g (rqEnc x) (Msgs.single (.env ⟨f, σ⟩))])
+      o = [.duplicate x.r f σ, .transfer ⟨f, σ⟩ g, .compute (rqEnc x + MessageMultiset.single (.env ⟨f, σ⟩)),
+        .write g (rqEnc x) (MessageMultiset.single (.env ⟨f, σ⟩))])
   Rest _ _ := True
   Rt a b := a < b
   Rh a b := a < b
@@ -403,13 +403,13 @@ def chP : SProg I0 Ty.child where
   Ctl := Bool
   ctl x := x.used
   In := Empty
-  get d := match Msgs.theOnly d with
+  get d := match MessageMultiset.theOnly d with
     | some (.ch r u) => some ⟨r, u⟩
     | _ => none
   enc := chEnc
   Init x := x.used = false
-  Admit _ _ e := ∃ p μ, e = .chan p (Msgs.single μ)
-  H _ x e x' := ∃ p μ, e = .chan p (Msgs.single μ) ∧ x' = x.accept p μ
+  Admit _ _ e := ∃ p μ, e = .chan p (MessageMultiset.single μ)
+  H _ x e x' := ∃ p μ, e = .chan p (MessageMultiset.single μ) ∧ x' = x.accept p μ
   T _ x o x' := ∃ d, x.r = .endpoint d ∧ x.used = false ∧ x' = ⟨x.r, true⟩ ∧
     o = [.compute (chEnc x + lk1s), .write d (chEnc x) lk1s]
   Rest _ _ := True
@@ -442,14 +442,14 @@ theorem hB : ∀ τ, I.program τ = (Pf τ).B
   | .requester => (reindex_B (P := rqP) (I' := I) (τ' := Ty.requester) rfl).symm
   | .child => (reindex_B (P := chP) (I' := I) (τ' := Ty.child) rfl).symm
 
-theorem dec_iff (d : D) (x : Σ τ : Ty, St τ) : I.dec d = some x ↔ d = Msgs.single (enc x) :=
+theorem dec_iff (d : D) (x : Σ τ : Ty, St τ) : I.dec d = some x ↔ d = MessageMultiset.single (enc x) :=
   cemInstance_dec_iff decM_enc enc_of_decM d x
 
 /-! ## P-1: the five are valid Standard Programs, hence SEM types -/
 
-theorem typed_of (x : Σ τ : Ty, St τ) : typeOf I (Msgs.single (enc x)) = some x.1 := by
-  show ((Msgs.theOnly (Msgs.single (enc x))).bind decM).map Sigma.fst = _
-  rw [Msgs.theOnly_single, Option.bind_some, decM_enc]; rfl
+theorem typed_of (x : Σ τ : Ty, St τ) : typeOf I (MessageMultiset.single (enc x)) = some x.1 := by
+  show ((MessageMultiset.theOnly (MessageMultiset.single (enc x))).bind decM).map Sigma.fst = _
+  rw [MessageMultiset.theOnly_single, Option.bind_some, decM_enc]; rfl
 
 theorem userV : (A.userP I Ty.user).Valid :=
   A.userValid (fun _ => rfl) (fun l => typed_of ⟨.user, l⟩)
@@ -505,7 +505,7 @@ theorem valid : ∀ τ, (Pf τ).Valid
 /-- P-1 for this instance: the five types are SEM types (S2.2, clauses 1–4). -/
 theorem programs : I.WellFormed := programs_of Pf hB valid
 
-theorem kept : KeptFor I (fun _ => True) :=
+theorem kept : TypeKeptFor I (fun _ => True) :=
   keptFor_of (fun τ _ => Pf τ) (fun τ _ => hB τ) (fun τ _ => valid τ)
 
 theorem initAgree : ∀ τ, InitAgree I τ (Pf τ)
@@ -567,7 +567,7 @@ def s1 : S :=
   { s0 with right := setAt s0.right creU (some ⟨0, 0, 0, ΛU0, 0⟩),
             issued := fun y => s0.issued y ∨ y = 0 }
 
-theorem step1 : CStepL ℓ M0 s0 (.acquire creU 0 0) s1 :=
+theorem step1 : CEMStep ℓ M0 s0 (.acquire creU 0 0) s1 :=
   .other (DEMStep.acquire (a := 0) rfl (by decide)
     (exec_of (cre := creU) (by decide) (by decide) rfl) (fun h => h))
     (fun _ _ _ _ _ h => by cases h)
@@ -611,10 +611,10 @@ theorem execU1 : Execution ℓ k0.M 0 tU1 (applyPath k0.M tU1) :=
     ⟨by decide, by decide⟩, by decide, ⟨dU1, by decide, trivial⟩, rfl,
     ⟨by decide, by decide⟩, by decide, ⟨dU1, by decide, trivial⟩, rfl, trivial⟩, rfl⟩
 
-theorem step2 : CStepL ℓ M0 s1 (.commit creU 0 0 0 lwU1) s2 :=
-  CStepL.commit (a := 0) (ρ := id) (t := tU1) (r := some ΛU1) rfl (by decide) lexecU1
+theorem step2 : CEMStep ℓ M0 s1 (.commit creU 0 0 0 lwU1) s2 :=
+  CEMStep.commit (a := 0) (ρ := id) (t := tU1) (r := some ΛU1) rfl (by decide) lexecU1
     ⟨⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩, execU1⟩ ⟨creU, execU1, by decide, rfl, rfl⟩
-    ⟨ΛU1, updR_id _, rfl⟩ (by simp [tU1, PNames, allocName])
+    ⟨ΛU1, updR_id _, rfl⟩ (by simp [tU1, PrescribedNames, allocatedName])
 
 /-! ## 3–5. Root creates the provider and the requester -/
 
@@ -623,7 +623,7 @@ def s3 : S :=
   { s2 with right := setAt s2.right creR (some ⟨1, 1, 0, ΛR0, 1⟩),
             issued := fun y => s2.issued y ∨ y = 1 }
 
-theorem step3 : CStepL ℓ M0 s2 (.acquire creR 1 1) s3 :=
+theorem step3 : CEMStep ℓ M0 s2 (.acquire creR 1 1) s3 :=
   .other (DEMStep.acquire (a := 1) rfl (by decide)
     (exec_of (cre := creR) (by decide) (by decide) rfl)
     (by rintro (h | h) <;> cases h)) (fun _ _ _ _ _ h => by cases h)
@@ -631,12 +631,12 @@ theorem step3 : CStepL ℓ M0 s2 (.acquire creR 1 1) s3 :=
 theorem ΛR0_priv : ΛR0.data = regEnc xR0 := by decide
 
 /-- The channel to the provider: canonical name `(1, 0, 6)`. -/
-def e1 : E := .alloc 1 0 6
+def e1 : E := .allocated 1 0 6
 def e1p : Endpoint E := ⟨e1, .pos⟩
 def e1n : Endpoint E := ⟨e1, .neg⟩
 
 /-- The channel to the requester: canonical name `(1, 1, 2)`. -/
-def e2 : E := .alloc 1 1 2
+def e2 : E := .allocated 1 1 2
 def e2p : Endpoint E := ⟨e2, .pos⟩
 def e2n : Endpoint E := ⟨e2, .neg⟩
 
@@ -645,8 +645,8 @@ def vP : D := mk [.prov .qnil]
     recorded. -/
 def xA0 : RqState := ⟨0, e2n, []⟩
 def vA : D := rqEnc xA0
-def ok1 : D := Msgs.single (.ok μ1 [])
-def ok2 : D := Msgs.single (.ok μ2 [])
+def ok1 : D := MessageMultiset.single (.ok μ1 [])
+def ok2 : D := MessageMultiset.single (.ok μ2 [])
 
 def xR1 : RState Nat E Msg := xR0.push μ1 e0n
 def xR2 : RState Nat E Msg := xR1.push μ2 e0n
@@ -698,11 +698,11 @@ theorem execR1 : Execution ℓ k1.M 1 tR1 (applyPath k1.M tR1) :=
     ⟨by decide, by decide⟩, by decide,
     ⟨regEnc xR3, by decide, trivial⟩, rfl, trivial⟩, rfl⟩
 
-theorem step4 : CStepL ℓ M0 s3 (.commit creR 1 1 0 lwR1) s4 :=
-  CStepL.commit (a := 1) (ρ := id) (t := tR1) (r := some ΛR1) rfl (by decide) lexecR1
+theorem step4 : CEMStep ℓ M0 s3 (.commit creR 1 1 0 lwR1) s4 :=
+  CEMStep.commit (a := 1) (ρ := id) (t := tR1) (r := some ΛR1) rfl (by decide) lexecR1
     ⟨⟨rfl, rfl, rfl, rfl, rfl, 2, e1, rfl, rfl, rfl, rfl, (setAt_id_self e1).symm⟩, execR1⟩
     ⟨creR, execR1, by decide, rfl, rfl⟩ ⟨ΛR1, updR_id _, rfl⟩
-    (by simp [tR1, PNames, allocName, e1])
+    (by simp [tR1, PrescribedNames, allocatedName, e1])
 
 def xR4 : RState Nat E Msg := ⟨[(2, e2p), (1, e1p)], [e0n], [], 2⟩
 
@@ -744,11 +744,11 @@ theorem execR2 : Execution ℓ k2.M 1 tR2 (applyPath k2.M tR2) :=
     ⟨by decide, by decide⟩, by decide,
     ⟨regEnc xR4, by decide, trivial⟩, rfl, trivial⟩, rfl⟩
 
-theorem step5 : CStepL ℓ M0 s4 (.commit creR 1 1 1 lwR2) s5 :=
-  CStepL.commit (a := 1) (ρ := id) (t := tR2) (r := some ΛR2) rfl (by decide) lexecR2
+theorem step5 : CEMStep ℓ M0 s4 (.commit creR 1 1 1 lwR2) s5 :=
+  CEMStep.commit (a := 1) (ρ := id) (t := tR2) (r := some ΛR2) rfl (by decide) lexecR2
     ⟨⟨rfl, 3, e2, rfl, rfl, rfl, rfl, (setAt_id_self e2).symm⟩, execR2⟩
     ⟨creR, execR2, by decide, rfl, rfl⟩ ⟨ΛR2, updR_id _, rfl⟩
-    (by simp [tR2, PNames, allocName, e2])
+    (by simp [tR2, PrescribedNames, allocatedName, e2])
 
 def creP : ExecutorIdentity Nat := .allocated 0 2 6
 def creA : ExecutorIdentity Nat := .allocated 0 3 2
@@ -766,7 +766,7 @@ def s6 : S :=
   { s5 with right := setAt s5.right creA (some ⟨3, 2, 0, ΛA0, 3⟩),
             issued := fun y => s5.issued y ∨ y = 2 }
 
-theorem step6 : CStepL ℓ M0 s5 (.acquire creA 3 2) s6 :=
+theorem step6 : CEMStep ℓ M0 s5 (.acquire creA 3 2) s6 :=
   .other (DEMStep.acquire (a := 3) rfl (by decide)
     (exec_of (cre := creA) (by decide) (by decide) rfl)
     (by rintro ((h | h) | h) <;> cases h)) (fun _ _ _ _ _ h => by cases h)
@@ -797,16 +797,16 @@ theorem execA1 : Execution ℓ k3.M 3 tA1 (applyPath k3.M tA1) :=
   ⟨by simp [tA1], ⟨⟨rqEnc xA0, by decide, trivial⟩, rfl, ⟨by decide, by decide⟩, by decide,
     ⟨rqEnc xA0, by decide, trivial⟩, rfl, trivial⟩, rfl⟩
 
-theorem step7 : CStepL ℓ M0 s6 (.commit creA 3 2 0 lwA1) s7 :=
-  CStepL.commit (a := 3) (ρ := id) (t := tA1) (r := some ΛA1) rfl (by decide) lexecA1
+theorem step7 : CEMStep ℓ M0 s6 (.commit creA 3 2 0 lwA1) s7 :=
+  CEMStep.commit (a := 3) (ρ := id) (t := tA1) (r := some ΛA1) rfl (by decide) lexecA1
     ⟨⟨rfl, rfl, rfl, rfl⟩, execA1⟩ ⟨creA, execA1, by decide, rfl, rfl⟩ ⟨ΛA1, updR_id _, rfl⟩
-    (by simp [tA1, PNames, allocName])
+    (by simp [tA1, PrescribedNames, allocatedName])
 
 /-! ## 8–10. Root answers `lookup(1)` by fresh binding -/
 
 def s8 : S := { s7 with right := setAt s7.right creR none }
 
-theorem step8 : CStepL ℓ M0 s7 (.release creR 1 1) s8 :=
+theorem step8 : CEMStep ℓ M0 s7 (.release creR 1 1) s8 :=
   .other (DEMStep.release rfl) (fun _ _ _ _ _ h => by cases h)
 
 def ΛR3 : LocalView E D := observe k4 1
@@ -814,7 +814,7 @@ def s9 : S :=
   { s8 with right := setAt s8.right creR (some ⟨1, 3, 0, ΛR3, 4⟩),
             issued := fun y => s8.issued y ∨ y = 3 }
 
-theorem step9 : CStepL ℓ M0 s8 (.acquire creR 1 3) s9 :=
+theorem step9 : CEMStep ℓ M0 s8 (.acquire creR 1 3) s9 :=
   .other (DEMStep.acquire (a := 1) rfl (by decide)
     (exec_of (cre := creR) (by decide) (by decide) rfl)
     (by rintro (((h | h) | h) | h) <;> cases h)) (fun _ _ _ _ _ h => by cases h)
@@ -822,14 +822,14 @@ theorem step9 : CStepL ℓ M0 s8 (.acquire creR 1 3) s9 :=
 theorem ΛR3_priv : ΛR3.data = regEnc xR4 := by decide
 
 /-- The discovery channel: canonical name `(3, 0, 3)`. -/
-def g : E := .alloc 3 0 3
+def g : E := .allocated 3 0 3
 def gp : Endpoint E := ⟨g, .pos⟩
 def gn : Endpoint E := ⟨g, .neg⟩
 
 def xR5 : RState Nat E Msg := xR4.push lk1 e2p
 def xR6 : RState Nat E Msg := ⟨[(2, e2p), (1, e1p)], [e0n], [], 3⟩
 def okL1μ : Msg := .ok lk1 [gp]
-def okL1 : D := Msgs.single okL1μ
+def okL1 : D := MessageMultiset.single okL1μ
 
 def lwR3 : List (LocalStep E D) :=
   [.read e2p 0 lk1s, .compute (regEnc xR5), .duplicate e1p g .pos, .transfer gp e2p,
@@ -872,17 +872,17 @@ theorem execR3 : Execution ℓ k4.M 1 tR3 (applyPath k4.M tR3) :=
     ⟨by decide, by decide⟩, by decide,
     ⟨regEnc xR6, by decide, trivial⟩, rfl, trivial⟩, rfl⟩
 
-theorem step10 : CStepL ℓ M0 s9 (.commit creR 1 3 0 lwR3) s10 :=
-  CStepL.commit (a := 1) (ρ := id) (t := tR3) (r := some ΛR4) rfl (by decide) lexecR3
+theorem step10 : CEMStep ℓ M0 s9 (.commit creR 1 3 0 lwR3) s10 :=
+  CEMStep.commit (a := 1) (ρ := id) (t := tR3) (r := some ΛR4) rfl (by decide) lexecR3
     ⟨⟨rfl, rfl, 2, g, rfl, 3, rfl, rfl, rfl, rfl, (setAt_id_self g).symm⟩, execR3⟩
     ⟨creR, execR3, by decide, rfl, rfl⟩ ⟨ΛR4, updR_id _, rfl⟩
-    (by simp [tR3, PNames, allocName, g])
+    (by simp [tR3, PrescribedNames, allocatedName, g])
 
 /-! ## 11–13. The requester reads the lookup answer, records `g⁺` and uses it -/
 
 def s11 : S := { s10 with right := setAt s10.right creA none }
 
-theorem step11 : CStepL ℓ M0 s10 (.release creA 3 2) s11 :=
+theorem step11 : CEMStep ℓ M0 s10 (.release creA 3 2) s11 :=
   .other (DEMStep.release rfl) (fun _ _ _ _ _ h => by cases h)
 
 def ΛA2 : LocalView E D := observe k5 3
@@ -890,7 +890,7 @@ def s12 : S :=
   { s11 with right := setAt s11.right creA (some ⟨3, 4, 0, ΛA2, 5⟩),
              issued := fun y => s11.issued y ∨ y = 4 }
 
-theorem step12 : CStepL ℓ M0 s11 (.acquire creA 3 4) s12 :=
+theorem step12 : CEMStep ℓ M0 s11 (.acquire creA 3 4) s12 :=
   .other (DEMStep.acquire (a := 3) rfl (by decide)
     (exec_of (cre := creA) (by decide) (by decide) rfl)
     (by rintro ((((h | h) | h) | h) | h) <;> cases h)) (fun _ _ _ _ _ h => by cases h)
@@ -936,10 +936,10 @@ theorem execA2 : Execution ℓ k5.M 3 tA2 (applyPath k5.M tA2) :=
     ⟨by decide, by decide⟩, by decide,
     ⟨rqEnc xA2, by decide, trivial⟩, rfl, trivial⟩, rfl⟩
 
-theorem step13 : CStepL ℓ M0 s12 (.commit creA 3 4 0 lwA2) s13 :=
-  CStepL.commit (a := 3) (ρ := id) (t := tA2) (r := some ΛA3) rfl (by decide) lexecA2
+theorem step13 : CEMStep ℓ M0 s12 (.commit creA 3 4 0 lwA2) s13 :=
+  CEMStep.commit (a := 3) (ρ := id) (t := tA2) (r := some ΛA3) rfl (by decide) lexecA2
     ⟨⟨rfl, rfl, rfl, rfl, rfl, rfl⟩, execA2⟩ ⟨creA, execA2, by decide, rfl, rfl⟩
-    ⟨ΛA3, updR_id _, rfl⟩ (by simp [tA2, PNames, allocName])
+    ⟨ΛA3, updR_id _, rfl⟩ (by simp [tA2, PrescribedNames, allocatedName])
 
 /-! ## 14–15. The provider provisions the child with `Pending(f₅⁻)` (E3) -/
 
@@ -948,7 +948,7 @@ def s14 : S :=
   { s13 with right := setAt s13.right creP (some ⟨2, 5, 0, ΛP0, 6⟩),
              issued := fun y => s13.issued y ∨ y = 5 }
 
-theorem step14 : CStepL ℓ M0 s13 (.acquire creP 2 5) s14 :=
+theorem step14 : CEMStep ℓ M0 s13 (.acquire creP 2 5) s14 :=
   .other (DEMStep.acquire (a := 2) rfl (by decide)
     (exec_of (cre := creP) (by decide) (by decide) rfl)
     (by rintro (((((h | h) | h) | h) | h) | h) <;> cases h)) (fun _ _ _ _ _ h => by cases h)
@@ -958,8 +958,8 @@ theorem arrivedP : ΛP0.incoming gn = pr1s := by decide
 theorem ΛP0_priv : ΛP0.data = provEnc [] := by decide
 
 /-- The child's channel `(5, 0, 4)` and the handover channel `(5, 0, 5)`. -/
-def e3 : E := .alloc 5 0 4
-def f5 : E := .alloc 5 0 5
+def e3 : E := .allocated 5 0 4
+def f5 : E := .allocated 5 0 5
 def e3p : Endpoint E := ⟨e3, .pos⟩
 def e3n : Endpoint E := ⟨e3, .neg⟩
 def f5p : Endpoint E := ⟨f5, .pos⟩
@@ -970,7 +970,7 @@ def xB0 : ChState := ⟨.pending f5n, false⟩
 def vB : D := chEnc xB0
 def xP1 : List (Msg × Option (Endpoint E)) := [(pr1, some gn)]
 def okPμ : Msg := .ok pr1 [f5p]
-def okP : D := Msgs.single okPμ
+def okP : D := MessageMultiset.single okPμ
 
 def oP1 : List (LocalStep E D) := WP.provFrag (provEnc xP1) (provEnc []) vB e3 .pos [] f5 .pos gn pr1
 
@@ -1026,12 +1026,12 @@ theorem execP1 : Execution ℓ k6.M 2 tP1 (applyPath k6.M tP1) :=
     ⟨by decide, by decide⟩, by decide,
     ⟨provEnc [], by decide, trivial⟩, rfl, trivial⟩, rfl⟩
 
-theorem step15 : CStepL ℓ M0 s14 (.commit creP 2 5 0 lwP1) s15 :=
-  CStepL.commit (a := 2) (ρ := id) (t := tP1) (r := some ΛP1) rfl (by decide) lexecP1
+theorem step15 : CEMStep ℓ M0 s14 (.commit creP 2 5 0 lwP1) s15 :=
+  CEMStep.commit (a := 2) (ρ := id) (t := tP1) (r := some ΛP1) rfl (by decide) lexecP1
     ⟨⟨rfl, rfl, rfl, 4, e3, rfl, 4, f5, rfl, 3, rfl, rfl, rfl, rfl,
       by rw [setAt_id_self, setAt_id_self]; rfl⟩, execP1⟩
     ⟨creP, execP1, by decide, rfl, rfl⟩ ⟨ΛP1, updR_id _, rfl⟩
-    (by simp [tP1, PNames, allocName, e3, f5])
+    (by simp [tP1, PrescribedNames, allocatedName, e3, f5])
 
 /-- The child `4`, created by the provider's record `7` at its step `4`. -/
 def creB : ExecutorIdentity Nat := .allocated 0 7 4
@@ -1046,7 +1046,7 @@ theorem provisioned :
 
 def s16 : S := { s15 with right := setAt s15.right creA none }
 
-theorem step16 : CStepL ℓ M0 s15 (.release creA 3 4) s16 :=
+theorem step16 : CEMStep ℓ M0 s15 (.release creA 3 4) s16 :=
   .other (DEMStep.release rfl) (fun _ _ _ _ _ h => by cases h)
 
 def ΛA4 : LocalView E D := observe k7 3
@@ -1054,7 +1054,7 @@ def s17 : S :=
   { s16 with right := setAt s16.right creA (some ⟨3, 6, 0, ΛA4, 7⟩),
              issued := fun y => s16.issued y ∨ y = 6 }
 
-theorem step17 : CStepL ℓ M0 s16 (.acquire creA 3 6) s17 :=
+theorem step17 : CEMStep ℓ M0 s16 (.acquire creA 3 6) s17 :=
   .other (DEMStep.acquire (a := 3) rfl (by decide)
     (exec_of (cre := creA) (by decide) (by decide) rfl)
     (by rintro ((((((h | h) | h) | h) | h) | h) | h) <;> cases h)) (fun _ _ _ _ _ h => by cases h)
@@ -1069,12 +1069,12 @@ def xA4 : RqState := ⟨4, e2n, [f5p, gp]⟩
 def xA5 : RqState := ⟨5, e2n, [f5p, gp]⟩
 
 /-- The delivered channel: canonical name `(6, 0, 3)`. -/
-def dd : E := .alloc 6 0 3
+def dd : E := .allocated 6 0 3
 def ddp : Endpoint E := ⟨dd, .pos⟩
 def ddn : Endpoint E := ⟨dd, .neg⟩
 
 def envμ : Msg := .env ddp
-def envs : D := Msgs.single envμ
+def envs : D := MessageMultiset.single envμ
 
 def lwA3 : List (LocalStep E D) :=
   [.read gp 0 okP, .compute (rqEnc xA4), .duplicate e2n dd .pos, .transfer ddp f5p,
@@ -1115,11 +1115,11 @@ theorem execA3 : Execution ℓ k7.M 3 tA3 (applyPath k7.M tA3) :=
     ⟨by decide, by decide⟩, by decide,
     ⟨rqEnc xA4, by decide, trivial⟩, rfl, trivial⟩, rfl⟩
 
-theorem step18 : CStepL ℓ M0 s17 (.commit creA 3 6 0 lwA3) s18 :=
-  CStepL.commit (a := 3) (ρ := id) (t := tA3) (r := some ΛA5) rfl (by decide) lexecA3
+theorem step18 : CEMStep ℓ M0 s17 (.commit creA 3 6 0 lwA3) s18 :=
+  CEMStep.commit (a := 3) (ρ := id) (t := tA3) (r := some ΛA5) rfl (by decide) lexecA3
     ⟨⟨rfl, rfl, 1, dd, rfl, 4, rfl, rfl, rfl, rfl, (setAt_id_self dd).symm⟩, execA3⟩
     ⟨creA, execA3, by decide, rfl, rfl⟩ ⟨ΛA5, updR_id _, rfl⟩
-    (by simp [tA3, PNames, allocName, dd])
+    (by simp [tA3, PrescribedNames, allocatedName, dd])
 
 /-- After the delivery: the child holds `d⁺` with `env(d⁺)` on `f₅⁻`; Root holds `d⁻`. -/
 theorem delivered :
@@ -1133,7 +1133,7 @@ def s19 : S :=
   { s18 with right := setAt s18.right creB (some ⟨4, 7, 0, ΛB0, 8⟩),
              issued := fun y => s18.issued y ∨ y = 7 }
 
-theorem step19 : CStepL ℓ M0 s18 (.acquire creB 4 7) s19 :=
+theorem step19 : CEMStep ℓ M0 s18 (.acquire creB 4 7) s19 :=
   .other (DEMStep.acquire (a := 4) rfl (by decide)
     (exec_of (cre := creB) (by decide) (by decide) rfl)
     (by rintro (((((((h | h) | h) | h) | h) | h) | h) | h) <;> cases h))
@@ -1175,10 +1175,10 @@ theorem execB : Execution ℓ k8.M 4 tB (applyPath k8.M tB) :=
     ⟨by decide, by decide⟩, by decide,
     ⟨chEnc xB1, by decide, trivial⟩, rfl, trivial⟩, rfl⟩
 
-theorem step20 : CStepL ℓ M0 s19 (.commit creB 4 7 0 lwB) s20 :=
-  CStepL.commit (a := 4) (ρ := id) (t := tB) (r := some ΛB1) rfl (by decide) lexecB
+theorem step20 : CEMStep ℓ M0 s19 (.commit creB 4 7 0 lwB) s20 :=
+  CEMStep.commit (a := 4) (ρ := id) (t := tB) (r := some ΛB1) rfl (by decide) lexecB
     ⟨⟨rfl, rfl, rfl, rfl, rfl, rfl⟩, execB⟩ ⟨creB, execB, by decide, rfl, rfl⟩
-    ⟨ΛB1, updR_id _, rfl⟩ (by simp [tB, PNames, allocName])
+    ⟨ΛB1, updR_id _, rfl⟩ (by simp [tB, PrescribedNames, allocatedName])
 
 /-- The child uses its environment: its RegistryRef is `Endpoint(d⁺)`, it still holds `d⁺`,
     and its `lookup(1)` is on Root's `d⁻`. -/
@@ -1201,16 +1201,16 @@ theorem initTyped : InitTypedIn I (fun _ => True) M0 Aset := by
     rw [h1] at hd; cases hd
     exact ⟨.root, xR0, decM_enc ⟨.root, xR0⟩, trivial, ⟨rfl, rfl⟩⟩
 
-def CS (s s' : S) : Prop := ∃ l, CSStepL I M0 Aset (fun _ => True) s l s'
+def CS (s s' : S) : Prop := ∃ l, ConformingCEMStep I M0 Aset (fun _ => True) s l s'
 
-theorem cs_other {s s' : S} {l : Label Nat Nat Nat E D} (h : CStepL ℓ M0 s l s')
+theorem cs_other {s s' : S} {l : Label Nat Nat Nat E D} (h : CEMStep ℓ M0 s l s')
     (hl : ∀ cre w x n lw, l ≠ .commit cre w x n lw) : CS s s' :=
   ⟨l, h, fun cre w x n lw he => absurd he (hl cre w x n lw)⟩
 
 theorem cs_conf {s s' : S} {cre : ExecutorIdentity Nat} {w x n : Nat} {lw : List (LocalStep E D)}
-    {r0 : Right Nat Nat E D} (h : CStepL ℓ M0 s (.commit cre w x n lw) s')
+    {r0 : Right Nat Nat E D} (h : CEMStep ℓ M0 s (.commit cre w x n lw) s')
     (hR : s.right cre = some r0) {τ : Ty} {st : St τ}
-    (hd : (Msgs.theOnly r0.view.data).bind decM = some ⟨τ, st⟩)
+    (hd : (MessageMultiset.theOnly r0.view.data).bind decM = some ⟨τ, st⟩)
     (hB : I.program τ r0.view lw) : CS s s' := by
   refine ⟨_, h, fun cre' w' x' n' lw' he => ?_⟩
   injection he with h1 h2 h3 h4 h5
@@ -1254,7 +1254,7 @@ theorem runCS : StateMachine.Steps ⟨CS⟩ s0 s20 :=
 theorem typed_run : ∀ b c d, (identities M0 k9.J).executor b = some c → Aset c → k9.M.2.lookup b = some d →
     ∃ d0 τ st, creationData M0 k9.J c = some d0 ∧ I.dec d0 = some ⟨τ, st⟩ ∧ True ∧
       I.Init τ st ∧ typeOf I d = some τ :=
-  c_S1 valid_M0 kept initTyped runCS
+  type_stability_in valid_M0 kept initTyped runCS
 
 /-! ## The run as a Core run -/
 
@@ -1286,9 +1286,9 @@ theorem hrun : CoreRun ℓ M0 tr :=
     rfl, step16, rfl, step17, rfl, step18, rfl, step19, rfl, step20, trivial⟩
 
 /-- Payloads are empty in `M₀`. -/
-theorem pl_M0 (p : Endpoint E) : pl M0 p = 0 := by
+theorem pl_M0 (p : Endpoint E) : payloadAt M0 p = 0 := by
   obtain ⟨c, sg⟩ := p
-  unfold pl
+  unfold payloadAt
   by_cases hc : c = e0
   · subst hc; cases sg <;> rfl
   · rw [dite_eq_right]
@@ -1373,31 +1373,31 @@ theorem canAll : CanonicalNamesAll tr := by
   all_goals first | (cases hl; done) | skip
   · cases hl
     obtain rfl := Option.some.inj (hr.symm.trans (rfl : s1.right creU = some ⟨0, 0, 0, ΛU0, 0⟩))
-    simp [Canonical, lallocName, lwU1]
+    simp [CanonicalNames, localAllocatedName, lwU1]
   · cases hl
     obtain rfl := Option.some.inj (hr.symm.trans (rfl : s3.right creR = some ⟨1, 1, 0, ΛR0, 1⟩))
-    simp [Canonical, lallocName, lwR1, e1]
+    simp [CanonicalNames, localAllocatedName, lwR1, e1]
   · cases hl
     obtain rfl := Option.some.inj (hr.symm.trans (rfl : s4.right creR = some ⟨1, 1, 1, ΛR1, 1⟩))
-    simp [Canonical, lallocName, lwR2, e2]
+    simp [CanonicalNames, localAllocatedName, lwR2, e2]
   · cases hl
     obtain rfl := Option.some.inj (hr.symm.trans (rfl : s6.right creA = some ⟨3, 2, 0, ΛA0, 3⟩))
-    simp [Canonical, lallocName, lwA1]
+    simp [CanonicalNames, localAllocatedName, lwA1]
   · cases hl
     obtain rfl := Option.some.inj (hr.symm.trans (rfl : s9.right creR = some ⟨1, 3, 0, ΛR3, 4⟩))
-    simp [Canonical, lallocName, lwR3, g]
+    simp [CanonicalNames, localAllocatedName, lwR3, g]
   · cases hl
     obtain rfl := Option.some.inj (hr.symm.trans (rfl : s12.right creA = some ⟨3, 4, 0, ΛA2, 5⟩))
-    simp [Canonical, lallocName, lwA2]
+    simp [CanonicalNames, localAllocatedName, lwA2]
   · cases hl
     obtain rfl := Option.some.inj (hr.symm.trans (rfl : s14.right creP = some ⟨2, 5, 0, ΛP0, 6⟩))
-    simp [Canonical, lallocName, lwP1, e3, f5]
+    simp [CanonicalNames, localAllocatedName, lwP1, e3, f5]
   · cases hl
     obtain rfl := Option.some.inj (hr.symm.trans (rfl : s17.right creA = some ⟨3, 6, 0, ΛA4, 7⟩))
-    simp [Canonical, lallocName, lwA3, dd]
+    simp [CanonicalNames, localAllocatedName, lwA3, dd]
   · cases hl
     obtain rfl := Option.some.inj (hr.symm.trans (rfl : s19.right creB = some ⟨4, 7, 0, ΛB0, 8⟩))
-    simp [Canonical, lallocName, lwB]
+    simp [CanonicalNames, localAllocatedName, lwB]
 
 /-! ## Retained histories at the observation points (computed) -/
 
@@ -1560,7 +1560,7 @@ theorem provCond : ProvisioningConditions π ρE provRole 10 pr1 gn f5p
     omega
 
 theorem confP : ∀ j' Λ lw, CommitsAt tr j' creP Λ lw →
-    ConfCommitIn I (fun _ => True) (stateAt M0 tr j') creP lw := by
+    ConformingCommitIn I (fun _ => True) (stateAt M0 tr j') creP lw := by
   rintro j' Λ lw ⟨st, w, x, n, r, hst, hl, -, -⟩
   rcases j' with _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | j'
   all_goals first
@@ -1573,7 +1573,7 @@ theorem confP : ∀ j' Λ lw, CommitsAt tr j' creP Λ lw →
   obtain rfl := Option.some.inj (hr.symm.trans (rfl : s14.right creP = some ⟨2, 5, 0, ΛP0, 6⟩))
   exact ⟨.prov, [], by rw [ΛP0_priv]; exact decM_enc ⟨.prov, []⟩, trivial, bp provB1⟩
 
-theorem countSingle {μ μ' : Msg} (h : 0 < Msgs.count μ' (Msgs.single μ)) : μ' = μ := by
+theorem countSingle {μ μ' : Msg} (h : 0 < MessageMultiset.count μ' (MessageMultiset.single μ)) : μ' = μ := by
   change 0 < List.count μ' [μ] at h
   by_cases hne : μ' = μ
   · exact hne

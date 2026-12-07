@@ -112,7 +112,7 @@ section Run
 variable {W X U E0 C : Type} [DecidableEq U] [DecidableEq E0] [DecidableEq X] [CommMonoid C]
 variable {ℓ : C → C → Prop}
 
-local notation "E" => CName E0 X
+local notation "E" => ChannelName E0 X
 
 /-- Creation data survive the journal's extension. -/
 theorem linked_creData_append {M0 : RawState4 U E C} {J : List (Record U E C)} {cre : ExecutorIdentity U}
@@ -212,11 +212,11 @@ theorem lInv_prefix_append {M0 : RawState4 U E C} {J : List (Record U E C)} {cre
 
 /-- The invariant across one CEM transition at trace index `j`. -/
 theorem lInv_step (hv : Valid4 M0) {s s' : DEMState W X U E C} {l : Label W X U E C}
-    (hs : DEMReachable ℓ M0 s) (hst : CStepL ℓ M0 s l s') (j : Nat)
+    (hs : DEMReachable ℓ M0 s) (hst : CEMStep ℓ M0 s l s') (j : Nat)
     {hist : ExecutorIdentity U → List (CommittedExecution E C)} (hI : ∀ cre, LInvAt M0 s.k.J cre (hist cre)) :
     ∀ cre, LInvAt M0 s'.k.J cre (historyStep cre j (hist cre) ⟨s, l, s'⟩) := by
   have hV : ValidE ℓ M0 s.k := reachable_valid hv s.k (projects_to_em_reachable (W := W) (X := X) (ℓ := ℓ) (M0 := M0) s hs)
-  have hs' : DEMReachable ℓ M0 s' := distributedReachable_step hs ⟨l, hst.toD⟩
+  have hs' : DEMReachable ℓ M0 s' := distributedReachable_step hs ⟨l, hst.toDEMStep⟩
   have hV' : ValidE ℓ M0 s'.k := reachable_valid hv s'.k (projects_to_em_reachable (W := W) (X := X) (ℓ := ℓ) (M0 := M0) s' hs')
   intro cre
   have hB' := historyBelow_step j hst (hI cre).1

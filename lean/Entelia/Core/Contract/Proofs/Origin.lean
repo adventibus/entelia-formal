@@ -1,7 +1,7 @@
 /-
   Entelia-Core — Proofs: message provenance over a run (a CEM consequence, kept apart from Core's theorems; `spec/core.md` C12.3)
 
-  G5 (`c_provenance`) counts occurrences over the journal of one state. This file adds where
+  G5 (`message_provenance`) counts occurrences over the journal of one state. This file adds where
   each counted occurrence comes from, with the multiset occurrence semantics and no message
   identities:
   * `OriginFrom`: every record of the journal at trace index `t`, from position `p0` on, that
@@ -30,23 +30,23 @@ section Origin
 
 variable {W X U E0 Msg : Type} [DecidableEq U] [DecidableEq E0] [DecidableEq X] [DecidableEq Msg]
 
-local notation "E" => CName E0 X
-local notation "C" => Msgs Msg
+local notation "E" => ChannelName E0 X
+local notation "C" => MessageMultiset Msg
 
 /-- The origin of the occurrences written by the records of `J` from position `p0` on: each
     comes from a write step of a commit of the record's executor, made at a trace index in
     `[t0, t)`, retained in that executor's history at `t` at the same journal position. -/
 def OriginFrom (tr : List (TraceStep W X U E C)) (t0 p0 t : Nat) (J : List (Record U E C)) : Prop :=
-  ∀ (k : Nat) r, p0 ≤ k → J[k]? = some r → ∀ (p : Endpoint E) μ, 0 < Msgs.count μ (wrP p r.steps) →
+  ∀ (k : Nat) r, p0 ≤ k → J[k]? = some r → ∀ (p : Endpoint E) μ, 0 < MessageMultiset.count μ (pathWrites p r.steps) →
     ∃ c ∈ retainedHistory r.actorIdentity (tr.take t), c.journalPosition = k ∧ t0 ≤ c.traceIndex ∧
       c.traceIndex < t ∧
       (∃ st, tr[c.traceIndex]? = some st ∧ ∃ w x n, st.l = .commit r.actorIdentity w x n c.steps) ∧
-      ∃ (i : Nat), ∃ u v, c.steps[i]? = some (LocalStep.write p u v) ∧ 0 < Msgs.count μ v
+      ∃ (i : Nat), ∃ u v, c.steps[i]? = some (LocalStep.write p u v) ∧ 0 < MessageMultiset.count μ v
 
 /-- `OriginFrom` across one transition at trace index `t ≥ t0`. -/
 theorem originFrom_step {ℓ : C → C → Prop} {M0 : RawState4 U E C}
     {tr : List (TraceStep W X U E C)} {t0 p0 t : Nat} {st : TraceStep W X U E C}
-    (hst : tr[t]? = some st) (hstep : CStepL ℓ M0 st.pre st.l st.post)
+    (hst : tr[t]? = some st) (hstep : CEMStep ℓ M0 st.pre st.l st.post)
     (hcan : CanonicalNamesAll tr) (ht : t0 ≤ t)
     (hsucc : ∀ cre, retainedHistory cre (tr.take (t + 1)) =
       historyStep cre t (retainedHistory cre (tr.take t)) st)
@@ -75,11 +75,11 @@ theorem originFrom_step {ℓ : C → C → Prop} {M0 : RawState4 U E C}
     | revoke => exact hc
   -- an old record keeps its origin
   have hold : ∀ (k : Nat) r, p0 ≤ k → st.pre.k.J[k]? = some r →
-      (∀ i, st.l = .restore i → k < i) → ∀ (p : Endpoint E) μ, 0 < Msgs.count μ (wrP p r.steps) →
+      (∀ i, st.l = .restore i → k < i) → ∀ (p : Endpoint E) μ, 0 < MessageMultiset.count μ (pathWrites p r.steps) →
       ∃ c ∈ retainedHistory r.actorIdentity (tr.take (t + 1)), c.journalPosition = k ∧ t0 ≤ c.traceIndex ∧
         c.traceIndex < t + 1 ∧
         (∃ st, tr[c.traceIndex]? = some st ∧ ∃ w x n, st.l = .commit r.actorIdentity w x n c.steps) ∧
-        ∃ (i : Nat), ∃ u v, c.steps[i]? = some (LocalStep.write p u v) ∧ 0 < Msgs.count μ v := by
+        ∃ (i : Nat), ∃ u v, c.steps[i]? = some (LocalStep.write p u v) ∧ 0 < MessageMultiset.count μ v := by
     intro k r hk hr hres p μ hμ
     obtain ⟨c, hc, h1, h2, h3, h4, h5⟩ := hI k r hk hr p μ hμ
     exact ⟨c, hkeep r.actorIdentity c (fun i hi => h1 ▸ hres i hi) hc, h1, h2, Nat.lt_succ_of_lt h3, h4, h5⟩
@@ -138,7 +138,7 @@ theorem originFrom_step {ℓ : C → C → Prop} {M0 : RawState4 U E C}
         subst hr
         dsimp only at hμ ⊢
         obtain ⟨m, d, v, hm, hv⟩ := count_wrP_pos hμ
-        have hc' : Canonical x n 1 lw :=
+        have hc' : CanonicalNames x n 1 lw :=
           hcan cre' _ (List.mem_of_getElem? hst) w x n lw rfl _ hR
         obtain ⟨sl, hsl, hrz⟩ := rpath_realizes_back (rpath_realizes hreal.1 hc' hP) hm
         have hsw := realizes_write hrz
@@ -177,8 +177,8 @@ theorem payload_from_prefix {ℓ : C → C → Prop} {M0 : RawState4 U E C}
     {tr : List (TraceStep W X U E C)} (hrun : RunHypotheses ℓ M0 tr) {t0 t : Nat}
     (hpre : (stateAt M0 tr t).k.J.take (stateAt M0 tr t0).k.J.length = (stateAt M0 tr t0).k.J)
     (p : Endpoint E) (μ : Msg) :
-    Msgs.count μ (pl (stateAt M0 tr t).k.M p) ≤ Msgs.count μ (pl (stateAt M0 tr t0).k.M p) +
-      Msgs.count μ (wrJ p ((stateAt M0 tr t).k.J.drop (stateAt M0 tr t0).k.J.length)) := by
+    MessageMultiset.count μ (payloadAt (stateAt M0 tr t).k.M p) ≤ MessageMultiset.count μ (payloadAt (stateAt M0 tr t0).k.M p) +
+      MessageMultiset.count μ (journalWrites p ((stateAt M0 tr t).k.J.drop (stateAt M0 tr t0).k.J.length)) := by
   have hV := validE_at hrun t
   have hV0 := validE_at hrun t0
   have hsplitJ : (stateAt M0 tr t).k.J =
@@ -189,26 +189,26 @@ theorem payload_from_prefix {ℓ : C → C → Prop} {M0 : RawState4 U E C}
   have hLeg := hV.2.1
   rw [hsplitJ] at hLeg
   obtain ⟨ι', i', g', hLeg'⟩ := legalFrom_split _ hLeg
-  have hacc := pl_journal hLeg' p
+  have hacc := payload_accounting_journal hLeg' p
   have hrep : replayFrom (replayFrom M0 (stateAt M0 tr t0).k.J)
       ((stateAt M0 tr t).k.J.drop (stateAt M0 tr t0).k.J.length) = (stateAt M0 tr t).k.M := by
     rw [← replayFrom_append_all, ← hsplitJ]
     exact hV.2.2.1
   have hrep0 : replayFrom M0 (stateAt M0 tr t0).k.J = (stateAt M0 tr t0).k.M := hV0.2.2.1
   rw [hrep, hrep0] at hacc
-  have hc := congrArg (Msgs.count μ) hacc
-  rw [Msgs.count_add, Msgs.count_add] at hc
+  have hc := congrArg (MessageMultiset.count μ) hacc
+  rw [MessageMultiset.count_add, MessageMultiset.count_add] at hc
   omega
 
 /-- An occurrence written by a journal is written by one of its records. -/
 theorem count_wrJ_pos {μ : Msg} {p : Endpoint E} :
-    ∀ {J : List (Record U E C)}, 0 < Msgs.count μ (wrJ p J) →
-      ∃ (k : Nat), ∃ r, J[k]? = some r ∧ 0 < Msgs.count μ (wrP p r.steps)
+    ∀ {J : List (Record U E C)}, 0 < MessageMultiset.count μ (journalWrites p J) →
+      ∃ (k : Nat), ∃ r, J[k]? = some r ∧ 0 < MessageMultiset.count μ (pathWrites p r.steps)
   | [], h => absurd h (Nat.lt_irrefl _)
   | r :: J, h => by
-    change 0 < Msgs.count μ (wrP p r.steps + wrJ p J) at h
-    rw [Msgs.count_add] at h
-    by_cases h1 : 0 < Msgs.count μ (wrP p r.steps)
+    change 0 < MessageMultiset.count μ (pathWrites p r.steps + journalWrites p J) at h
+    rw [MessageMultiset.count_add] at h
+    by_cases h1 : 0 < MessageMultiset.count μ (pathWrites p r.steps)
     · exact ⟨0, r, rfl, h1⟩
     · obtain ⟨k, r', hk, hr'⟩ := count_wrJ_pos (μ := μ) (p := p) (J := J) (by omega)
       exact ⟨k + 1, r', by simpa using hk, hr'⟩
@@ -221,16 +221,16 @@ theorem journal_provenance {ℓ : C → C → Prop} {M0 : RawState4 U E C}
     {tr : List (TraceStep W X U E C)} (hrun : RunHypotheses ℓ M0 tr) (hcan : CanonicalNamesAll tr)
     {t0 t : Nat} (h0t : t0 ≤ t) (ht : t ≤ tr.length)
     (hpre : (stateAt M0 tr t).k.J.take (stateAt M0 tr t0).k.J.length = (stateAt M0 tr t0).k.J)
-    {p : Endpoint E} {μ : Msg} (h0 : Msgs.count μ (pl (stateAt M0 tr t0).k.M p) = 0)
-    (hpos : 0 < Msgs.count μ (pl (stateAt M0 tr t).k.M p)) :
+    {p : Endpoint E} {μ : Msg} (h0 : MessageMultiset.count μ (payloadAt (stateAt M0 tr t0).k.M p) = 0)
+    (hpos : 0 < MessageMultiset.count μ (payloadAt (stateAt M0 tr t).k.M p)) :
     ∃ (k : Nat), ∃ r, (stateAt M0 tr t0).k.J.length ≤ k ∧ (stateAt M0 tr t).k.J[k]? = some r ∧
       ∃ c ∈ retainedHistory r.actorIdentity (tr.take t), c.journalPosition = k ∧ t0 ≤ c.traceIndex ∧
         c.traceIndex < t ∧
         (∃ st, tr[c.traceIndex]? = some st ∧ ∃ w x n, st.l = .commit r.actorIdentity w x n c.steps) ∧
-        ∃ (i : Nat), ∃ u v, c.steps[i]? = some (LocalStep.write p u v) ∧ 0 < Msgs.count μ v := by
+        ∃ (i : Nat), ∃ u v, c.steps[i]? = some (LocalStep.write p u v) ∧ 0 < MessageMultiset.count μ v := by
   have hacc := payload_from_prefix hrun hpre p μ
   rw [h0, Nat.zero_add] at hacc
-  have hw : 0 < Msgs.count μ (wrJ p ((stateAt M0 tr t).k.J.drop (stateAt M0 tr t0).k.J.length)) := by
+  have hw : 0 < MessageMultiset.count μ (journalWrites p ((stateAt M0 tr t).k.J.drop (stateAt M0 tr t0).k.J.length)) := by
     omega
   -- some record after the prefix writes an occurrence of `μ` at `p`
   obtain ⟨k, r, hr, hk⟩ := count_wrJ_pos hw
@@ -252,7 +252,7 @@ theorem write_owner {ℓ : C → C → Prop} {M0 : RawState4 U E C} {tr : List (
   rw [hl] at hstep
   have hne : lw ≠ [] := fun h0 => by simp [h0] at hi
   obtain ⟨_, _, a, _, tt, _, hR, ha, hrp, hP, hcom⟩ := cstep_commit_full hstep hne
-  have hc : Canonical x n 1 lw := hcan cre st (List.mem_of_getElem? hst) w x n lw hl _ hR
+  have hc : CanonicalNames x n 1 lw := hcan cre st (List.mem_of_getElem? hst) w x n lw hl _ hR
   obtain ⟨_, ⟨_, hw, _⟩, _, _, _⟩ := hcom
   obtain ⟨t0, ht0, hrz⟩ := (rpath_realizes hrp hc hP).2 _ _ hi
   have ht0' : t0 = .write p u v := hrz

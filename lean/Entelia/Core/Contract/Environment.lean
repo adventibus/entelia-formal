@@ -64,11 +64,11 @@ abbrev EnvironmentClause (E C : Type) := C → Endpoint E → List (Endpoint E) 
 /-! ## The child's side of `Pending` (C6.1) -/
 
 /-- An occurrence of an environment message `env(d)` in the payload `v`. -/
-def CarriesEnvironmentMessage (π : Protocol E Msg) (v : Msgs Msg) (d : Endpoint E) : Prop :=
-  ∃ μ, π.env μ = some d ∧ 0 < Msgs.count μ v
+def CarriesEnvironmentMessage (π : Protocol E Msg) (v : MessageMultiset Msg) (d : Endpoint E) : Prop :=
+  ∃ μ, π.env μ = some d ∧ 0 < MessageMultiset.count μ v
 
 /-- `v` carries some environment message. -/
-def CarriesAnyEnvironmentMessage (π : Protocol E Msg) (v : Msgs Msg) : Prop := ∃ d, CarriesEnvironmentMessage π v d
+def CarriesAnyEnvironmentMessage (π : Protocol E Msg) (v : MessageMultiset Msg) : Prop := ∃ d, CarriesEnvironmentMessage π v d
 
 /-- C6.1, acceptance, on the committed result of one local execution from `Λ` to `Λ'` (a
     commit that ends the executor is unconstrained):
@@ -77,8 +77,8 @@ def CarriesAnyEnvironmentMessage (π : Protocol E Msg) (v : Msgs Msg) : Prop := 
       registry has `d` reserved;
     * from `Endpoint(d)`, a commit that reads an `env` message ends in `Endpoint(d)`.
     Intermediate data is not constrained. -/
-def AcceptsEnvironment (π : Protocol E Msg) (ρ : EnvironmentInterpretation E (Msgs Msg)) (Λ : LocalView E (Msgs Msg))
-    (lw : List (LocalStep E (Msgs Msg))) : Prop :=
+def AcceptsEnvironment (π : Protocol E Msg) (ρ : EnvironmentInterpretation E (MessageMultiset Msg)) (Λ : LocalView E (MessageMultiset Msg))
+    (lw : List (LocalStep E (MessageMultiset Msg))) : Prop :=
   ∀ Λ', lviewAfter Λ lw = some Λ' →
     (∀ h, ρ.ref Λ.data = some (.pending h) →
       ρ.ref Λ'.data = some (.pending h) ∨
@@ -90,24 +90,24 @@ def AcceptsEnvironment (π : Protocol E Msg) (ρ : EnvironmentInterpretation E (
       ρ.ref Λ'.data = some (.endpoint d))
 
 /-- The child's clause (H3, conformance part) on its retained history. -/
-def EnvironmentAcceptanceContract (π : Protocol E Msg) (ρ : EnvironmentInterpretation E (Msgs Msg)) (h : List (CommittedExecution E (Msgs Msg))) :
+def EnvironmentAcceptanceContract (π : Protocol E Msg) (ρ : EnvironmentInterpretation E (MessageMultiset Msg)) (h : List (CommittedExecution E (MessageMultiset Msg))) :
     Prop :=
   ∀ c ∈ h, AcceptsEnvironment π ρ c.view c.steps
 
 /-! ## The requester's E3 delivery (C6.1) -/
 
 /-- No `env` message occurrence is written through `g` in `lw` (H2 for other commits). -/
-def NoEnvironmentMessageOn (π : Protocol E Msg) (g : Endpoint E) (lw : List (LocalStep E (Msgs Msg))) : Prop :=
+def NoEnvironmentMessageOn (π : Protocol E Msg) (g : Endpoint E) (lw : List (LocalStep E (MessageMultiset Msg))) : Prop :=
   ∀ (j : Nat), ∀ u v, lw[j]? = some (LocalStep.write g u v) → ¬ CarriesAnyEnvironmentMessage π v
 
 /-- Exactly one `env` message occurrence is written through `g` in `lw`: copy 0 of `μ`, with
     `env(μ) = d`, in the write at `i`. -/
-def OneEnvironmentMessageOn (π : Protocol E Msg) (g : Endpoint E) (d : Endpoint E) (lw : List (LocalStep E (Msgs Msg))) :
+def OneEnvironmentMessageOn (π : Protocol E Msg) (g : Endpoint E) (d : Endpoint E) (lw : List (LocalStep E (MessageMultiset Msg))) :
     Prop :=
   ∃ (i : Nat), ∃ u v μ, lw[i]? = some (LocalStep.write g u v) ∧ π.env μ = some d ∧
-    Msgs.count μ v = 1 ∧
+    MessageMultiset.count μ v = 1 ∧
     ∀ (j : Nat), ∀ u' v' μ', lw[j]? = some (LocalStep.write g u' v') → π.env μ' ≠ none →
-      0 < Msgs.count μ' v' → j = i ∧ μ' = μ
+      0 < MessageMultiset.count μ' v' → j = i ∧ μ' = μ
 
 /-- C6.1, E3 delivery: one commit of the requester holding the handover end `g` gives the
     child the endpoint `d` and writes exactly one `env(d)` occurrence on `g`:
@@ -117,7 +117,7 @@ def OneEnvironmentMessageOn (π : Protocol E Msg) (g : Endpoint E) (d : Endpoint
       keeps `d̄`.
     `r = none` is the second case. -/
 def EnvironmentDelivery (π : Protocol E Msg) (g : Endpoint E) (r : Option (Endpoint E)) (d : Endpoint E)
-    (lw : List (LocalStep E (Msgs Msg))) : Prop :=
+    (lw : List (LocalStep E (MessageMultiset Msg))) : Prop :=
   OneEnvironmentMessageOn π g d lw ∧
   match r with
   | some r => ∃ (i j : Nat), ∃ f σ, lw[i]? = some (LocalStep.duplicate r f σ) ∧ d = ⟨f, σ⟩ ∧

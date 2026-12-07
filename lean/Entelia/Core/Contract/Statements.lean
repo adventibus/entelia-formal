@@ -23,7 +23,7 @@
   own retained histories, not from what the requester reads, and needs no request-answer
   association, message origin or authentication. The general message provenance result
   (`Contract/Proofs/Origin.lean`) is a consequence of the CEM, kept apart and outside Core's import graph; Core does not use
-  it. Inherited and not restated: T2 (`commit_applicable`, `c_T_commit`), K7 for Stop
+  it. Inherited and not restated: T2 (`commit_applicable`, `prescribed_name_realizability`), K7 for Stop
   (`terminate_refused_open_view`, `ClosedObservedViewExact`), local naming R-3 (names are distinct because `ent` is a partial
   map), refusal (a refused request needs nothing).
 -/
@@ -39,8 +39,8 @@ set_option linter.unusedSectionVars false
 variable {W X U E0 Msg : Type} [DecidableEq U] [DecidableEq E0] [DecidableEq X]
   [DecidableEq Msg]
 
-local notation "E" => CName E0 X
-local notation "C" => Msgs Msg
+local notation "E" => ChannelName E0 X
+local notation "C" => MessageMultiset Msg
 
 /-! ## Common notions -/
 
@@ -84,7 +84,7 @@ def RegistryRefKept (M0 : RawState4 U E C) (ρE : EnvironmentInterpretation E C)
 /-- The run hypotheses shared by every statement: a Core run from a valid initial state with
     empty payloads. -/
 def RunHypotheses (ℓ : C → C → Prop) (M0 : RawState4 U E C) (tr : List (TraceStep W X U E C)) : Prop :=
-  CoreRun ℓ M0 tr ∧ Valid4 M0 ∧ ∀ p, pl M0 p = 0
+  CoreRun ℓ M0 tr ∧ Valid4 M0 ∧ ∀ p, payloadAt M0 p = 0
 
 /-- No step of `lw` after index `j` moves an endpoint of `rs`, whether or not it is an effect
     step. -/
@@ -154,13 +154,13 @@ def DiscoveryCorrectness {N K : Type} (ℓ : C → C → Prop) (M0 : RawState4 U
     `h`. Two facts about `v` are kept apart: `Prov` allowed it (the policy, from contract P),
     and it is a typed initial state of the SEM instance `I` (`TypedInitialData`, S-2), which comes
     from the provider's commit conforming with a type of `T` whose children are typed (SEM
-    clause 4, `ChildrenFor`), not from P. -/
+    clause 4, `ChildrenTypedFor`), not from P. -/
 def ProvisioningCorrectness (I : Instance E C) (T : I.T → Prop) (M0 : RawState4 U E C) (env : EnvironmentClause E C)
     (P : Provider.Role E Msg) : Prop :=
   ∀ (tr : List (TraceStep W X U E C)) creP j Λ lw m ρ Ns S i q v acc hand,
     RunHypotheses I.ℓ M0 tr → CanonicalNamesFor creP tr → CommitsAt tr j creP Λ lw →
     Provider.ProvisioningEffect env P m ρ Ns Λ lw S i q v acc hand →
-    ChildrenFor I T → ConfCommitIn I T (stateAt M0 tr j) creP lw →
+    ChildrenTypedFor I T → ConformingCommitIn I T (stateAt M0 tr j) creP lw →
     (∃ Λi, lviewAfter Λ (lw.take i) = some Λi ∧ P.prov Λi ρ m v (acc.map (·.k))) ∧
     TypedInitialData I v ∧
     ∃ b, ownerOf (stateAt M0 tr (j + 1)).k.M q.dual = some b ∧
@@ -385,8 +385,8 @@ def SystemComposition {N K : Type} (I : Instance E C) (T : I.T → Prop) (M0 : R
     ProvisioningConditions π ρE P jL mP gL.dual g (retainedHistory creP (tr.take jP)) →
     -- retention of the access discovery gave: `A` keeps `gL` up to `jP`
     Keeps M0 tr creA gL jP →
-    ChildrenFor I T →
-    (∀ j' Λ lw, CommitsAt tr j' creP Λ lw → ConfCommitIn I T (stateAt M0 tr j') creP lw) →
+    ChildrenTypedFor I T →
+    (∀ j' Λ lw, CommitsAt tr j' creP Λ lw → ConformingCommitIn I T (stateAt M0 tr j') creP lw) →
     -- 3. delivery (H1, H2), acceptance (H3), retention
     jP ≤ j4 → j4 < j5 → j5 < j →
     Keeps M0 tr creA g j →

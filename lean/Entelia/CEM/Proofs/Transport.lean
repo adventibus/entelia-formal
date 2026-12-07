@@ -4,7 +4,7 @@
   The DEM's realization (`Distributed/Proofs/Transport.lean`, `exists_realization`) chooses any fresh
   name for each allocation. Here the allocation at step `i` of a commit under the right
   `(x, n)` is named `(x, n, i)`; by G3 these names are fresh, and each step keeps the later
-  ones fresh (`fresh_step`). The walk is otherwise the DEM's, unchanged. So every local
+  ones fresh (`prescribed_fresh_step`). The walk is otherwise the DEM's, unchanged. So every local
   execution under a held right is committed by a CEM transition, canonical or not.
 -/
 
@@ -21,17 +21,17 @@ set_option linter.unusedVariables false
 variable {W X U E0 C : Type} [DecidableEq U] [DecidableEq E0] [DecidableEq X] [CommMonoid C]
 variable {ℓ : C → C → Prop}
 
-local notation "E" => CName E0 X
+local notation "E" => ChannelName E0 X
 
 /-- A local execution realizable step by step with the prescribed names `(x, cn, n)`, with its
     updated view: `exists_realization` of the DEM, with the allocation at step `n` named `(x, cn, n)`. -/
-theorem buildP [Infinite U] {a : U} {x : X} {cn : Nat}
+theorem build_prescribed [Infinite U] {a : U} {x : X} {cn : Nat}
     {Jf : List (Record U E C)} {obs : Nat} {cre : ExecutorIdentity U} {gi i : Nat} (hi : Jf.length ≤ i) :
     ∀ (lw : List (LocalStep E C)) (Λi : LocalView E C) (M : RawState4 U E C) (ρ τ : E → E)
       (α : Endpoint E → C) (ι : Identities U E) (n : Nat) (r : Option (LocalView E C)),
       WalkInvariant Jf obs cre a Λi M ρ α ι → TransportInvariant a Λi M ρ τ (LocalStep.terminate ∈ lw) →
-      LocalExecutionPath ℓ Λi lw r → (∀ j, n ≤ j → CName.alloc x cn j ∉ M.1.L) →
-      ∃ t ρf, RealizationWalk a ρ α lw t ρf ∧ ExecutionPath ℓ a M t ∧ PNames x cn n t ∧
+      LocalExecutionPath ℓ Λi lw r → (∀ j, n ≤ j → ChannelName.allocated x cn j ∉ M.1.L) →
+      ∃ t ρf, RealizationWalk a ρ α lw t ρf ∧ ExecutionPath ℓ a M t ∧ PrescribedNames x cn n t ∧
         ∀ Λ', r = some Λ' → ∃ Λ'', ViewAfterCommit ρf Λ' Λ''
   | [], Λi, M, ρ, τ, α, ι, n, r, _, hT, hl, _ => by
     simp only [LocalExecutionPath] at hl; subst hl
@@ -62,11 +62,11 @@ theorem buildP [Infinite U] {a : U} {x : X} {cn : Nat}
       have hlt : LegalStep ℓ (g, m) (.compute a d') := ⟨_, hW.data, hll⟩
       have hat : actor (g, m) (.compute a d') = some a := rfl
       have hsr : RealizationWalkStep a ρ α (.compute d') (.compute a d') ρ α := ⟨rfl, rfl, rfl⟩
-      obtain ⟨t, ρf, hr, hw, hpn, hu⟩ := buildP (gi := gi) hi lw _ _ ρ τ α _ (n + 1) r
+      obtain ⟨t, ρf, hr, hw, hpn, hu⟩ := build_prescribed (gi := gi) hi lw _ _ ρ τ α _ (n + 1) r
         (walkInvariant_step (n := n) (gi := gi) hi hW hll rfl hsr hlt hat)
-        ⟨fun hx => hT.exact (hX hx), hT.leftInverse⟩ hrest (fresh_step hF (fun e he => by simp only [allocName, Option.some.injEq, reduceCtorEq] at he <;> exact he.symm))
+        ⟨fun hx => hT.exact (hX hx), hT.leftInverse⟩ hrest (prescribed_fresh_step hF (fun e he => by simp only [allocatedName, Option.some.injEq, reduceCtorEq] at he <;> exact he.symm))
       exact ⟨_ :: t, ρf, realizationWalk_cons.2 ⟨_, _, hsr, hr⟩, ⟨hlt, hat, hw⟩,
-        ⟨(fun e he => by simp only [allocName, Option.some.injEq, reduceCtorEq] at he <;> exact he.symm), hpn⟩, hu⟩
+        ⟨(fun e he => by simp only [allocatedName, Option.some.injEq, reduceCtorEq] at he <;> exact he.symm), hpn⟩, hu⟩
     | write p d v =>
       simp only [applyLocalStep] at hrest
       obtain ⟨hp, hd⟩ := id hll
@@ -78,10 +78,10 @@ theorem buildP [Infinite U] {a : U} {x : X} {cn : Nat}
           (apply (g, m) (.write (renameEndpoint ρ p) d v)) ρ τ (LocalStep.terminate ∈ lw) := by
         simp only [apply, hpL p hp, ↓reduceDIte]
         exact ⟨fun hx => hT.exact (hX hx), hT.leftInverse⟩
-      obtain ⟨t, ρf, hr, hw, hpn, hu⟩ := buildP (gi := gi) hi lw _ _ ρ τ α _ (n + 1) r
-        (walkInvariant_step (n := n) (gi := gi) hi hW hll rfl hsr hlt hat) hT1 hrest (fresh_step hF (fun e he => by simp only [allocName, Option.some.injEq, reduceCtorEq] at he <;> exact he.symm))
+      obtain ⟨t, ρf, hr, hw, hpn, hu⟩ := build_prescribed (gi := gi) hi lw _ _ ρ τ α _ (n + 1) r
+        (walkInvariant_step (n := n) (gi := gi) hi hW hll rfl hsr hlt hat) hT1 hrest (prescribed_fresh_step hF (fun e he => by simp only [allocatedName, Option.some.injEq, reduceCtorEq] at he <;> exact he.symm))
       exact ⟨_ :: t, ρf, realizationWalk_cons.2 ⟨_, _, hsr, hr⟩, ⟨hlt, hat, hw⟩,
-        ⟨(fun e he => by simp only [allocName, Option.some.injEq, reduceCtorEq] at he <;> exact he.symm), hpn⟩, hu⟩
+        ⟨(fun e he => by simp only [allocatedName, Option.some.injEq, reduceCtorEq] at he <;> exact he.symm), hpn⟩, hu⟩
     | read p u v =>
       simp only [applyLocalStep] at hrest
       obtain ⟨hp, hu⟩ := id hll
@@ -106,15 +106,15 @@ theorem buildP [Infinite U] {a : U} {x : X} {cn : Nat}
           (apply (g, m) (.read (renameEndpoint ρ p).dual (u + α p) v)) ρ τ (LocalStep.terminate ∈ lw) := by
         simp only [apply, hq, ↓reduceDIte, hd']
         exact ⟨fun hx => hT.exact (hX hx), hT.leftInverse⟩
-      obtain ⟨t, ρf, hr, hw, hpn, hu'⟩ := buildP (gi := gi) hi lw _ _ ρ τ α _ (n + 1) r
-        (walkInvariant_step (n := n) (gi := gi) hi hW hll rfl hsr hlt hat) hT1 hrest (fresh_step hF (fun e he => by simp only [allocName, Option.some.injEq, reduceCtorEq] at he <;> exact he.symm))
+      obtain ⟨t, ρf, hr, hw, hpn, hu'⟩ := build_prescribed (gi := gi) hi lw _ _ ρ τ α _ (n + 1) r
+        (walkInvariant_step (n := n) (gi := gi) hi hW hll rfl hsr hlt hat) hT1 hrest (prescribed_fresh_step hF (fun e he => by simp only [allocatedName, Option.some.injEq, reduceCtorEq] at he <;> exact he.symm))
       exact ⟨_ :: t, ρf, realizationWalk_cons.2 ⟨_, _, hsr, hr⟩, ⟨hlt, hat, hw⟩,
-        ⟨(fun e he => by simp only [allocName, Option.some.injEq, reduceCtorEq] at he <;> exact he.symm), hpn⟩, hu'⟩
+        ⟨(fun e he => by simp only [allocatedName, Option.some.injEq, reduceCtorEq] at he <;> exact he.symm), hpn⟩, hu'⟩
     | spawn v e σ =>
       simp only [applyLocalStep] at hrest
       obtain ⟨⟨d, hd⟩, hne⟩ := id hll
       obtain ⟨c, hc⟩ := FinMap.exists_fresh m
-      let e' : E := CName.alloc x cn n
+      let e' : E := ChannelName.allocated x cn n
       have he' : e' ∉ g.L := hF n (Nat.le_refl n)
       have hdom : a ∈ m.dom := FinMap.mem_dom.2 (by rw [hW.data]; rfl)
       have hca : a ≠ c := fun h' => hc (h' ▸ hdom)
@@ -127,14 +127,14 @@ theorem buildP [Infinite U] {a : U} {x : X} {cn : Nat}
         (Λi' := { Λi with owned := fun r => Λi.owned r ∨ r = ⟨e, σ⟩,
                           incoming := setAt Λi.incoming ⟨e, σ⟩ 0 })
         (fun _ => ⟨fun h' => h'.elim id (fun h'' => h''.2.elim), Or.inl⟩)
-      obtain ⟨t, ρf, hr, hw, hpn, hu⟩ := buildP (gi := gi) hi lw _ _ _ (setAt τ e' e) _ _ (n + 1) r
-        (walkInvariant_step (n := n) (gi := gi) hi hW hll rfl hsr hlt hat) hT1 hrest (fresh_step hF (fun e he => by simp only [allocName, Option.some.injEq, reduceCtorEq] at he <;> exact he.symm))
+      obtain ⟨t, ρf, hr, hw, hpn, hu⟩ := build_prescribed (gi := gi) hi lw _ _ _ (setAt τ e' e) _ _ (n + 1) r
+        (walkInvariant_step (n := n) (gi := gi) hi hW hll rfl hsr hlt hat) hT1 hrest (prescribed_fresh_step hF (fun e he => by simp only [allocatedName, Option.some.injEq, reduceCtorEq] at he <;> exact he.symm))
       exact ⟨_ :: t, ρf, realizationWalk_cons.2 ⟨_, _, hsr, hr⟩, ⟨hlt, hat, hw⟩,
-        ⟨(fun e he => by simp only [allocName, Option.some.injEq, reduceCtorEq] at he <;> exact he.symm), hpn⟩, hu⟩
+        ⟨(fun e he => by simp only [allocatedName, Option.some.injEq, reduceCtorEq] at he <;> exact he.symm), hpn⟩, hu⟩
     | duplicate q f σ =>
       simp only [applyLocalStep] at hrest
       obtain ⟨hq, hne⟩ := id hll
-      let f' : E := CName.alloc x cn n
+      let f' : E := ChannelName.allocated x cn n
       have hf' : f' ∉ g.L := hF n (Nat.le_refl n)
       let c := g.o (LiveEndpoint.dual ⟨renameEndpoint ρ q, hpL q hq⟩)
       have hlt : LegalStep ℓ (g, m) (.duplicate a c (renameEndpoint ρ q) f' σ) :=
@@ -142,11 +142,11 @@ theorem buildP [Infinite U] {a : U} {x : X} {cn : Nat}
       have hat : actor (g, m) (.duplicate a c (renameEndpoint ρ q) f' σ) = some a := rfl
       have hsr : RealizationWalkStep a ρ α (.duplicate q f σ) (.duplicate a c (renameEndpoint ρ q) f' σ) (setAt ρ f f')
           (zeroAt α f) := ⟨c, f', rfl, rfl, rfl⟩
-      obtain ⟨t, ρf, hr, hw, hpn, hu⟩ := buildP (gi := gi) hi lw _ _ _ (setAt τ f' f) _ _ (n + 1) r
+      obtain ⟨t, ρf, hr, hw, hpn, hu⟩ := build_prescribed (gi := gi) hi lw _ _ _ (setAt τ f' f) _ _ (n + 1) r
         (walkInvariant_step (n := n) (gi := gi) hi hW hll rfl hsr hlt hat)
-        (hT.alloc (m' := m) (s := σ) hpL hne hf' hX (hself q hq)) hrest (fresh_step hF (fun e he => by simp only [allocName, Option.some.injEq, reduceCtorEq] at he <;> exact he.symm))
+        (hT.alloc (m' := m) (s := σ) hpL hne hf' hX (hself q hq)) hrest (prescribed_fresh_step hF (fun e he => by simp only [allocatedName, Option.some.injEq, reduceCtorEq] at he <;> exact he.symm))
       exact ⟨_ :: t, ρf, realizationWalk_cons.2 ⟨_, _, hsr, hr⟩, ⟨hlt, hat, hw⟩,
-        ⟨(fun e he => by simp only [allocName, Option.some.injEq, reduceCtorEq] at he <;> exact he.symm), hpn⟩, hu⟩
+        ⟨(fun e he => by simp only [allocatedName, Option.some.injEq, reduceCtorEq] at he <;> exact he.symm), hpn⟩, hu⟩
     | transfer p q =>
       simp only [applyLocalStep] at hrest
       obtain ⟨hp, hq⟩ := id hll
@@ -169,10 +169,10 @@ theorem buildP [Infinite U] {a : U} {x : X} {cn : Nat}
         · next hxp =>
           obtain ⟨r0, hr0, rfl⟩ := hT.exact (hX hx) _ hx'
           exact ⟨r0, ⟨hr0, Or.inl fun h' => hxp (by rw [h'])⟩, rfl⟩
-      obtain ⟨t, ρf, hr, hw, hpn, hu⟩ := buildP (gi := gi) hi lw _ _ ρ τ α _ (n + 1) r
-        (walkInvariant_step (n := n) (gi := gi) hi hW hll rfl hsr hlt hat) hT1 hrest (fresh_step hF (fun e he => by simp only [allocName, Option.some.injEq, reduceCtorEq] at he <;> exact he.symm))
+      obtain ⟨t, ρf, hr, hw, hpn, hu⟩ := build_prescribed (gi := gi) hi lw _ _ ρ τ α _ (n + 1) r
+        (walkInvariant_step (n := n) (gi := gi) hi hW hll rfl hsr hlt hat) hT1 hrest (prescribed_fresh_step hF (fun e he => by simp only [allocatedName, Option.some.injEq, reduceCtorEq] at he <;> exact he.symm))
       exact ⟨_ :: t, ρf, realizationWalk_cons.2 ⟨_, _, hsr, hr⟩, ⟨hlt, hat, hw⟩,
-        ⟨(fun e he => by simp only [allocName, Option.some.injEq, reduceCtorEq] at he <;> exact he.symm), hpn⟩, hu⟩
+        ⟨(fun e he => by simp only [allocatedName, Option.some.injEq, reduceCtorEq] at he <;> exact he.symm), hpn⟩, hu⟩
     | close e =>
       simp only [applyLocalStep] at hrest
       obtain ⟨hpos, hneg, h0p, h0n⟩ := id hll
@@ -200,10 +200,10 @@ theorem buildP [Infinite U] {a : U} {x : X} {cn : Nat}
         · next hxe =>
           obtain ⟨r0, hr0, rfl⟩ := hT.exact (hX hx) _ hx'
           exact ⟨r0, ⟨hr0, fun h' => hxe (by simp [renameEndpoint, h'])⟩, rfl⟩
-      obtain ⟨t, ρf, hr, hw, hpn, hu⟩ := buildP (gi := gi) hi lw _ _ ρ τ α _ (n + 1) r
-        (walkInvariant_step (n := n) (gi := gi) hi hW hll rfl hsr hlt hat) hT1 hrest (fresh_step hF (fun e he => by simp only [allocName, Option.some.injEq, reduceCtorEq] at he <;> exact he.symm))
+      obtain ⟨t, ρf, hr, hw, hpn, hu⟩ := build_prescribed (gi := gi) hi lw _ _ ρ τ α _ (n + 1) r
+        (walkInvariant_step (n := n) (gi := gi) hi hW hll rfl hsr hlt hat) hT1 hrest (prescribed_fresh_step hF (fun e he => by simp only [allocatedName, Option.some.injEq, reduceCtorEq] at he <;> exact he.symm))
       exact ⟨_ :: t, ρf, realizationWalk_cons.2 ⟨_, _, hsr, hr⟩, ⟨hlt, hat, hw⟩,
-        ⟨(fun e he => by simp only [allocName, Option.some.injEq, reduceCtorEq] at he <;> exact he.symm), hpn⟩, hu⟩
+        ⟨(fun e he => by simp only [allocatedName, Option.some.injEq, reduceCtorEq] at he <;> exact he.symm), hpn⟩, hu⟩
     | terminate =>
       simp only [applyLocalStep] at hrest
       obtain ⟨rfl, rfl⟩ := hrest
@@ -217,29 +217,29 @@ theorem buildP [Infinite U] {a : U} {x : X} {cn : Nat}
         exact hll r0 hr0
       have hsr : RealizationWalkStep a ρ α .terminate (.terminate a) ρ α := ⟨rfl, rfl, rfl⟩
       exact ⟨[.terminate a], ρ, realizationWalk_cons.2 ⟨_, _, hsr, rfl⟩, ⟨⟨hdom, hempty⟩, rfl, trivial⟩,
-        ⟨fun e he => by simp [allocName] at he, trivial⟩, fun _ h' => by cases h'⟩
+        ⟨fun e he => by simp [allocatedName] at he, trivial⟩, fun _ h' => by cases h'⟩
 
 
-variable {M0 : RawState4 U (CName E0 X) C}
+variable {M0 : RawState4 U (ChannelName E0 X) C}
 
 /-- G2 (prescribed-name realizability): in every state of a CEM run from a valid initial
     state with initial names, every local execution under a held right (locally legal on
     its view, and ending the executor only from a closed observed view) is committed by a
     CEM transition, realized with the names `(x, n, i)`. Canonical or not: its local names
     are renamed as in the DEM. -/
-theorem c_T_commit [Infinite U] (hv : Valid4 M0) (hN : InitNames M0)
-    {s : DEMState W X U E C} (hs : CReach ℓ M0 s) {cre : ExecutorIdentity U} {w : W} {x : X} {n obs : Nat}
+theorem prescribed_name_realizability [Infinite U] (hv : Valid4 M0) (hN : InitialNames M0)
+    {s : DEMState W X U E C} (hs : CEMReachable ℓ M0 s) {cre : ExecutorIdentity U} {w : W} {x : X} {n obs : Nat}
     {Λ : LocalView E C} {a : U} {lw : List (LocalStep E C)} {r : Option (LocalView E C)}
     (hR : s.right cre = some ⟨w, x, n, Λ, obs⟩) (ha : (identities M0 s.k.J).executor a = some cre)
-    (hlx : LocalExecutionAtCount ℓ n Λ lw r) : ∃ s', CStepL ℓ M0 s (.commit cre w x n lw) s' := by
-  have hsD := hs.toD
+    (hlx : LocalExecutionAtCount ℓ n Λ lw r) : ∃ s', CEMStep ℓ M0 s (.commit cre w x n lw) s' := by
+  have hsD := hs.toDistributed
   obtain ⟨hV, hI⟩ := relatedInvariant_of_reachable hv hsD
   obtain ⟨hobs, hrel⟩ := hI cre _ hR
   have hside : TerminationCondition s.k a Λ lw := terminationCondition_of_forall lw fun hm => by
     obtain ⟨rfl, hcl⟩ := hlx.2 hm
     exact closed_observed_view_exact hv s hsD cre w x Λ obs a hR hcl ha
-  have hF : ∀ j, 1 ≤ j → CName.alloc x n j ∉ s.k.M.1.L := fun j _ => c_fresh hv hN hs hR j
-  -- the DEM's transport (`local_execution_realizable`), with `buildP`
+  have hF : ∀ j, 1 ≤ j → ChannelName.allocated x n j ∉ s.k.M.1.L := fun j _ => prescribed_names_fresh hv hN hs hR j
+  -- the DEM's transport (`local_execution_realizable`), with `build_prescribed`
   obtain ⟨a0, ha0, hpriv, hown⟩ := hrel
   have ha0a : a0 = a := hV.2.2.2.2.2.1 a0 a cre ha0 ha
   subst ha0a
@@ -256,16 +256,16 @@ theorem c_T_commit [Infinite U] (hv : Valid4 M0) (hN : InitNames M0)
     simp only [ite_true, CommMonoid.add_zero]
   have hT0 : TransportInvariant a0 Λ s.k.M id id (LocalStep.terminate ∈ lw) :=
     ⟨fun hm p hp => ⟨p, terminationCondition_owned lw hside hm p hp, renameEndpoint_id p⟩, fun _ _ => rfl⟩
-  obtain ⟨t, ρ, hr, hw, hpn, hu⟩ := buildP (ℓ := ℓ) (gi := s.k.η) (x := x) (cn := n) hlen lw Λ
+  obtain ⟨t, ρ, hr, hw, hpn, hu⟩ := build_prescribed (ℓ := ℓ) (gi := s.k.η) (x := x) (cn := n) hlen lw Λ
     s.k.M id id _ _ 1 r h0 hT0 hlx.1.2 hF
   have hreal : Realize ℓ M0 s.k a0 cre obs lw t ρ := ⟨hr, realizationWalk_ne_nil hr hlx.1.1, hw, rfl⟩
   have hc : Commit ℓ M0 s.k a0 t ⟨applyPath s.k.M t, s.k.J ++ [⟨s.k.η, cre, t, none⟩], s.k.η⟩ :=
     ⟨cre, ⟨realizationWalk_ne_nil hr hlx.1.1, hw, rfl⟩, ha, rfl, rfl⟩
   cases r with
-  | none => exact ⟨_, CStepL.commit (r' := none) hR ha hlx hreal hc rfl hpn⟩
+  | none => exact ⟨_, CEMStep.commit (r' := none) hR ha hlx hreal hc rfl hpn⟩
   | some Λ' =>
     obtain ⟨Λ'', hupd⟩ := hu Λ' rfl
-    exact ⟨_, CStepL.commit (r' := some ⟨w, x, n + 1, Λ'', obs⟩) hR ha hlx hreal hc
+    exact ⟨_, CEMStep.commit (r' := some ⟨w, x, n + 1, Λ'', obs⟩) hR ha hlx hreal hc
       ⟨Λ'', hupd, rfl⟩ hpn⟩
 
 end Entelia.CEM

@@ -5,13 +5,13 @@
   (`Reg d q`: data `d` register `q`). Registration consistency: in every state, every entry
   of the registry's data is an endpoint the registry owns. It is proved for every CEM run in
   which the registry's commits conform to a program that keeps its entries among its own
-  endpoints on its view (`RegKeep`) and use canonical names (K3.2). Nothing is assumed of
+  endpoints on its view (`KeepsEntriesOwned`) and use canonical names (K3.2). Nothing is assumed of
   any other executor. The invariant is kept by every transition: Worker faults (acquire,
   release, revoke; a failed Worker makes no transition) and restore included, since it holds
   at the replay of every prefix of the journal.
 
   Two facts carry the proof. Under canonical names the realization renames nothing
-  (`rpath_id`), so the registry's view after its commit is its local result. And no other
+  (`rpath_id_of_canonical`), so the registry's view after its commit is its local result. And no other
   executor can take an endpoint the registry owns, or change its data (`path_owner_keep`,
   `path_lookup_other`).
 -/
@@ -31,19 +31,19 @@ section Prefix
 variable {U E C : Type}
 
 /-- `P` holds at every prefix of `J`. -/
-def PrefInv (P : List (Record U E C) → Prop) (J : List (Record U E C)) : Prop :=
+def AtEveryPrefix (P : List (Record U E C) → Prop) (J : List (Record U E C)) : Prop :=
   ∀ i ≤ J.length, P (J.take i)
 
-theorem prefInv_take {P : List (Record U E C) → Prop} {J : List (Record U E C)}
-    (h : PrefInv P J) (m : Nat) : PrefInv P (J.take m) := by
+theorem atEveryPrefix_take {P : List (Record U E C) → Prop} {J : List (Record U E C)}
+    (h : AtEveryPrefix P J) (m : Nat) : AtEveryPrefix P (J.take m) := by
   intro i hi
   rw [List.take_take]
   have : min i m = i := by simp [List.length_take] at hi; omega
   rw [this]
   exact h i (by simp [List.length_take] at hi; omega)
 
-theorem prefInv_append {P : List (Record U E C) → Prop} {J : List (Record U E C)}
-    {r : Record U E C} (h : PrefInv P J) (h' : P (J ++ [r])) : PrefInv P (J ++ [r]) := by
+theorem atEveryPrefix_append {P : List (Record U E C) → Prop} {J : List (Record U E C)}
+    {r : Record U E C} (h : AtEveryPrefix P J) (h' : P (J ++ [r])) : AtEveryPrefix P (J ++ [r]) := by
   intro i hi
   by_cases hle : i ≤ J.length
   · rw [List.take_append_of_le_length hle]; exact h i hle
@@ -52,8 +52,8 @@ theorem prefInv_append {P : List (Record U E C) → Prop} {J : List (Record U E 
     rw [List.take_of_length_le (by simp)]
     exact h'
 
-theorem prefInv_full {P : List (Record U E C) → Prop} {J : List (Record U E C)}
-    (h : PrefInv P J) : P J := by
+theorem atEveryPrefix_full {P : List (Record U E C) → Prop} {J : List (Record U E C)}
+    (h : AtEveryPrefix P J) : P J := by
   have := h J.length (Nat.le_refl _)
   rwa [List.take_length] at this
 
@@ -74,38 +74,38 @@ theorem setAt_id_self {α : Type} [DecidableEq α] (e : α) : setAt id e e = id 
 
 /-- A realization from the identity renaming, with canonical local names and the prescribed
     actual names, ends with the identity renaming. -/
-theorem rpath_id {a : U} {x : X} {n : Nat} :
-    ∀ {i : Nat} {α : Endpoint (CName E0 X) → C} {lw : List (LocalStep (CName E0 X) C)}
-      {t : List (GlobalStep U (CName E0 X) C)} {ρn : CName E0 X → CName E0 X},
-      RealizationWalk a id α lw t ρn → Canonical x n i lw → PNames x n i t → ρn = id
+theorem rpath_id_of_canonical {a : U} {x : X} {n : Nat} :
+    ∀ {i : Nat} {α : Endpoint (ChannelName E0 X) → C} {lw : List (LocalStep (ChannelName E0 X) C)}
+      {t : List (GlobalStep U (ChannelName E0 X) C)} {ρn : ChannelName E0 X → ChannelName E0 X},
+      RealizationWalk a id α lw t ρn → CanonicalNames x n i lw → PrescribedNames x n i t → ρn = id
   | _, _, [], [], _, h, _, _ => h
   | _, _, [], _ :: _, _, h, _, _ => absurd h id
-  | _, _, _ :: _, [], _, h, _, _ => by cases ‹LocalStep (CName E0 X) C› <;> simp [RealizationWalk] at h
+  | _, _, _ :: _, [], _, h, _, _ => by cases ‹LocalStep (ChannelName E0 X) C› <;> simp [RealizationWalk] at h
   | i, α, s0 :: lw, t0 :: w, ρn, h, ⟨hc0, hc⟩, ⟨hp0, hp⟩ => by
     cases s0 with
     | spawn v e σ =>
       obtain ⟨c, e', ht, hr⟩ := h
       subst ht
-      have h1 : e = .alloc x n i := hc0 e rfl
-      have h2 : e' = .alloc x n i := hp0 e' rfl
+      have h1 : e = .allocated x n i := hc0 e rfl
+      have h2 : e' = .allocated x n i := hp0 e' rfl
       rw [h1, h2, setAt_id_self] at hr
-      exact rpath_id hr hc hp
+      exact rpath_id_of_canonical hr hc hp
     | duplicate q f σ =>
       obtain ⟨c, f', ht, hr⟩ := h
       subst ht
-      have h1 : f = .alloc x n i := hc0 f rfl
-      have h2 : f' = .alloc x n i := hp0 f' rfl
+      have h1 : f = .allocated x n i := hc0 f rfl
+      have h2 : f' = .allocated x n i := hp0 f' rfl
       rw [h1, h2, setAt_id_self] at hr
-      exact rpath_id hr hc hp
-    | transfer => obtain ⟨_, _, hr⟩ := h; exact rpath_id hr hc hp
-    | compute => exact rpath_id h.2 hc hp
-    | write => exact rpath_id h.2 hc hp
-    | read => exact rpath_id h.2 hc hp
-    | close => exact rpath_id h.2 hc hp
-    | terminate => exact rpath_id h.2 hc hp
+      exact rpath_id_of_canonical hr hc hp
+    | transfer => obtain ⟨_, _, hr⟩ := h; exact rpath_id_of_canonical hr hc hp
+    | compute => exact rpath_id_of_canonical h.2 hc hp
+    | write => exact rpath_id_of_canonical h.2 hc hp
+    | read => exact rpath_id_of_canonical h.2 hc hp
+    | close => exact rpath_id_of_canonical h.2 hc hp
+    | terminate => exact rpath_id_of_canonical h.2 hc hp
 
 /-- Under the identity renaming, the updated view is the local result. -/
-theorem updR_id_eq {Λ' Λ'' : LocalView (CName E0 X) C} (h : ViewAfterCommit id Λ' Λ'') :
+theorem updR_id_eq {Λ' Λ'' : LocalView (ChannelName E0 X) C} (h : ViewAfterCommit id Λ' Λ'') :
     Λ''.data = Λ'.data ∧ ∀ r, Λ''.owned r ↔ Λ'.owned r := by
   refine ⟨h.1, fun r => ?_⟩
   rw [h.2.1 r]
@@ -121,48 +121,48 @@ section Registry
 
 variable {W X U E0 C : Type} [DecidableEq U] [DecidableEq E0] [DecidableEq X] [CommMonoid C]
 
-local notation "E" => CName E0 X
+local notation "E" => ChannelName E0 X
 
-variable {ℓ : C → C → Prop} {M0 : RawState4 U (CName E0 X) C}
+variable {ℓ : C → C → Prop} {M0 : RawState4 U (ChannelName E0 X) C}
 
 /-- At the replay of `J`: every entry of the registry `creR`'s data is an endpoint it
     owns. -/
-def RegAt (M0 : RawState4 U (CName E0 X) C) (Reg : C → Endpoint (CName E0 X) → Prop) (creR : ExecutorIdentity U)
-    (J : List (Record U (CName E0 X) C)) : Prop :=
+def RegistrationConsistentAt (M0 : RawState4 U (ChannelName E0 X) C) (Reg : C → Endpoint (ChannelName E0 X) → Prop) (creR : ExecutorIdentity U)
+    (J : List (Record U (ChannelName E0 X) C)) : Prop :=
   ∀ b d q, (identities M0 J).executor b = some creR → (replay M0 J).2.lookup b = some d → Reg d q →
     ownerOf (replay M0 J) q = some b
 
 /-- The registry's program keeps its entries among its endpoints, on its view. -/
-def RegKeep (ℓ : C → C → Prop) (Reg : C → Endpoint (CName E0 X) → Prop)
-    (Λ : LocalView (CName E0 X) C) (lw : List (LocalStep (CName E0 X) C)) : Prop :=
+def KeepsEntriesOwned (ℓ : C → C → Prop) (Reg : C → Endpoint (ChannelName E0 X) → Prop)
+    (Λ : LocalView (ChannelName E0 X) C) (lw : List (LocalStep (ChannelName E0 X) C)) : Prop :=
   ∀ Λ', LocalExecution ℓ Λ lw (some Λ') → (∀ q, Reg Λ.data q → Λ.owned q) →
     ∀ q, Reg Λ'.data q → Λ'.owned q
 
 /-- A CEM step in which a commit of the registry keeps its entries and has canonical
     names. -/
-def RStepL (ℓ : C → C → Prop) (M0 : RawState4 U (CName E0 X) C)
-    (Reg : C → Endpoint (CName E0 X) → Prop) (creR : ExecutorIdentity U) (s : DEMState W X U (CName E0 X) C)
-    (l : Label W X U (CName E0 X) C) (s' : DEMState W X U (CName E0 X) C) : Prop :=
-  CStepL ℓ M0 s l s' ∧
+def RegistryKeepingStep (ℓ : C → C → Prop) (M0 : RawState4 U (ChannelName E0 X) C)
+    (Reg : C → Endpoint (ChannelName E0 X) → Prop) (creR : ExecutorIdentity U) (s : DEMState W X U (ChannelName E0 X) C)
+    (l : Label W X U (ChannelName E0 X) C) (s' : DEMState W X U (ChannelName E0 X) C) : Prop :=
+  CEMStep ℓ M0 s l s' ∧
     ∀ w x n lw, l = .commit creR w x n lw → ∀ r, s.right creR = some r →
-      RegKeep ℓ Reg r.view lw ∧ Canonical r.id r.count 1 lw
+      KeepsEntriesOwned ℓ Reg r.view lw ∧ CanonicalNames r.id r.count 1 lw
 
 /-- The invariant: registration consistency at every journal prefix, and on the view of a
     held right of the registry. -/
-def RInv (M0 : RawState4 U (CName E0 X) C) (Reg : C → Endpoint (CName E0 X) → Prop) (creR : ExecutorIdentity U)
-    (s : DEMState W X U (CName E0 X) C) : Prop :=
-  PrefInv (RegAt M0 Reg creR) s.k.J ∧
+def RegistrationInvariant (M0 : RawState4 U (ChannelName E0 X) C) (Reg : C → Endpoint (ChannelName E0 X) → Prop) (creR : ExecutorIdentity U)
+    (s : DEMState W X U (ChannelName E0 X) C) : Prop :=
+  AtEveryPrefix (RegistrationConsistentAt M0 Reg creR) s.k.J ∧
     ∀ r, s.right creR = some r → ∀ q, Reg r.view.data q → r.view.owned q
 
-theorem rInv_init {Reg : C → Endpoint E → Prop} {creR : ExecutorIdentity U} (h0 : RegAt M0 Reg creR []) :
-    RInv (W := W) M0 Reg creR (distributedInit M0) := by
+theorem registrationInvariant_init {Reg : C → Endpoint E → Prop} {creR : ExecutorIdentity U} (h0 : RegistrationConsistentAt M0 Reg creR []) :
+    RegistrationInvariant (W := W) M0 Reg creR (distributedInit M0) := by
   refine ⟨fun i _ => by
-    show RegAt M0 Reg creR (List.take i [])
+    show RegistrationConsistentAt M0 Reg creR (List.take i [])
     rw [List.take_nil]; exact h0, fun r hr => ?_⟩
   simp [distributedInit] at hr
 
-theorem regAt_of {Reg : C → Endpoint E → Prop} {creR : ExecutorIdentity U} {k : EMState U E C}
-    (hV : ValidE ℓ M0 k) (h : RegAt M0 Reg creR k.J) :
+theorem registrationConsistentAt_current {Reg : C → Endpoint E → Prop} {creR : ExecutorIdentity U} {k : EMState U E C}
+    (hV : ValidE ℓ M0 k) (h : RegistrationConsistentAt M0 Reg creR k.J) :
     ∀ b d q, (identities M0 k.J).executor b = some creR → k.M.2.lookup b = some d → Reg d q →
       ownerOf k.M q = some b := by
   intro b d q hb hd hq
@@ -170,16 +170,16 @@ theorem regAt_of {Reg : C → Endpoint E → Prop} {creR : ExecutorIdentity U} {
   rwa [hV.2.2.1] at this
 
 /-- The invariant across one transition. -/
-theorem rInv_step (hv : Valid4 M0) {Reg : C → Endpoint E → Prop} {r0 : U}
+theorem registrationInvariant_step (hv : Valid4 M0) {Reg : C → Endpoint E → Prop} {r0 : U}
     {s s' : DEMState W X U E C} {l : Label W X U E C} (hs : DEMReachable ℓ M0 s)
-    (hst : RStepL ℓ M0 Reg (.initial r0) s l s') (hI : RInv M0 Reg (.initial r0) s) :
-    RInv M0 Reg (.initial r0) s' := by
+    (hst : RegistryKeepingStep ℓ M0 Reg (.initial r0) s l s') (hI : RegistrationInvariant M0 Reg (.initial r0) s) :
+    RegistrationInvariant M0 Reg (.initial r0) s' := by
   obtain ⟨hst, hconf⟩ := hst
   obtain ⟨hP, hW⟩ := hI
-  have hs' : DEMReachable ℓ M0 s' := distributedReachable_step hs ⟨l, hst.toD⟩
+  have hs' : DEMReachable ℓ M0 s' := distributedReachable_step hs ⟨l, hst.toDEMStep⟩
   have hV : ValidE ℓ M0 s.k := reachable_valid hv s.k (projects_to_em_reachable (W := W) (X := X) s hs)
   have hV' : ValidE ℓ M0 s'.k := reachable_valid hv s'.k (projects_to_em_reachable (W := W) (X := X) s' hs')
-  have hreg := regAt_of hV (prefInv_full hP)
+  have hreg := registrationConsistentAt_current hV (atEveryPrefix_full hP)
   cases hst with
   | other h hne =>
     cases h with
@@ -214,16 +214,16 @@ theorem rInv_step (hv : Valid4 M0) {Reg : C → Endpoint E → Prop} {r0 : U}
       have hids := identities_emptyCommit hce
       obtain ⟨cre', _, _, hM, hJ, _⟩ := hce
       refine ⟨?_, fun r hr q hq => ?_⟩
-      · show PrefInv (RegAt M0 Reg (.initial r0)) k'.J
+      · show AtEveryPrefix (RegistrationConsistentAt M0 Reg (.initial r0)) k'.J
         rw [hJ] at hids ⊢
-        refine prefInv_append hP ?_
+        refine atEveryPrefix_append hP ?_
         have hr' : replay M0 (s.k.J ++ [⟨s.k.η, cre', [], some V⟩]) = replay M0 s.k.J := by
           have h1 := hV'.2.2.1; have h2 := hV.2.2.1
           change replay M0 k'.J = k'.M at h1
           rw [hJ] at h1; rw [h1, hM, h2]
         intro b d q hb hd hq
         rw [hids] at hb; rw [hr'] at hd ⊢
-        exact prefInv_full hP b d q hb hd hq
+        exact atEveryPrefix_full hP b d q hb hd hq
       · dsimp only at hr
         by_cases hc : ExecutorIdentity.initial r0 = cre
         · subst hc
@@ -233,7 +233,7 @@ theorem rInv_step (hv : Valid4 M0) {Reg : C → Endpoint E → Prop} {r0 : U}
         · rw [setAt_ne _ _ hc] at hr; exact hW r hr q hq
     | @restore i k' hr =>
       obtain ⟨_, rfl⟩ := hr
-      exact ⟨prefInv_take hP _, fun r hr => by simp at hr⟩
+      exact ⟨atEveryPrefix_take hP _, fun r hr => by simp at hr⟩
   | @commit cre w x n obs Λ lw a ρ t r k' r' hR hid hlx hreal hcom hnext hPN =>
     have hcom0 := hcom
     obtain ⟨_, ⟨_, hw, hM⟩, _, hJ, _⟩ := hcom
@@ -243,7 +243,7 @@ theorem rInv_step (hv : Valid4 M0) {Reg : C → Endpoint E → Prop} {r0 : U}
     · -- the registry's own commit
       subst hc
       obtain ⟨hkeep, hcan⟩ := hconf w x n lw rfl _ hR
-      have hρ : ρ = id := rpath_id hreal.1 hcan hPN
+      have hρ : ρ = id := rpath_id_of_canonical hreal.1 hcan hPN
       subst hρ
       cases r with
       | none =>
@@ -252,9 +252,9 @@ theorem rInv_step (hv : Valid4 M0) {Reg : C → Endpoint E → Prop} {r0 : U}
         have hr0 : r' = none := hnext
         subst hr0
         refine ⟨?_, fun r hr => by simp [setAt_self] at hr⟩
-        show PrefInv (RegAt M0 Reg (.initial r0)) k'.J
+        show AtEveryPrefix (RegistrationConsistentAt M0 Reg (.initial r0)) k'.J
         rw [hJ] at hids hrep' ⊢
-        refine prefInv_append hP ?_
+        refine atEveryPrefix_append hP ?_
         intro b d q hb hd hq
         rw [hrep', hM] at hd
         rw [hids] at hb
@@ -276,8 +276,8 @@ theorem rInv_step (hv : Valid4 M0) {Reg : C → Endpoint E → Prop} {r0 : U}
           hrel hid hlx.1 hreal hcom0 hupd
         have hkeep' := hkeep Λ' hlx.1 (hW _ hR)
         refine ⟨?_, fun r hr q hq => ?_⟩
-        · show PrefInv (RegAt M0 Reg (.initial r0)) k'.J
-          have hk' : RegAt M0 Reg (.initial r0) k'.J := by
+        · show AtEveryPrefix (RegistrationConsistentAt M0 Reg (.initial r0)) k'.J
+          have hk' : RegistrationConsistentAt M0 Reg (.initial r0) k'.J := by
             intro b d q hb hd hq
             obtain ⟨a1, ha1, hpriv1, hown1⟩ := hrel'
             have hba : b = a1 := hV'.2.2.2.2.2.1 b a1 _ hb ha1
@@ -288,7 +288,7 @@ theorem rInv_step (hv : Valid4 M0) {Reg : C → Endpoint E → Prop} {r0 : U}
             rw [hpriv] at hq
             exact (hown1 q ((hown q).2 (hkeep' q hq))).1
           rw [hJ] at hk' ⊢
-          exact prefInv_append hP hk'
+          exact atEveryPrefix_append hP hk'
         · dsimp only at hr
           rw [setAt_self] at hr
           cases hr
@@ -296,9 +296,9 @@ theorem rInv_step (hv : Valid4 M0) {Reg : C → Endpoint E → Prop} {r0 : U}
           exact (hown q).2 (hkeep' q hq)
     · -- another executor's commit
       refine ⟨?_, fun r0' hr q hq => ?_⟩
-      · show PrefInv (RegAt M0 Reg (.initial r0)) k'.J
+      · show AtEveryPrefix (RegistrationConsistentAt M0 Reg (.initial r0)) k'.J
         rw [hJ] at hids hrep' ⊢
-        refine prefInv_append hP ?_
+        refine atEveryPrefix_append hP ?_
         intro b d q hb hd hq
         rw [hrep', hM] at hd ⊢
         rw [hids] at hb
@@ -319,24 +319,24 @@ theorem rInv_step (hv : Valid4 M0) {Reg : C → Endpoint E → Prop} {r0 : U}
     keeps its entries and uses canonical names, from an initial state where it holds, every
     entry of the registry's data is an endpoint the registry owns. Worker faults and
     restores included; nothing is assumed of other executors. -/
-theorem c_registration (hv : Valid4 M0) {Reg : C → Endpoint E → Prop} {r0 : U}
-    (h0 : RegAt M0 Reg (.initial r0) []) {s : DEMState W X U E C}
-    (hs : StateMachine.Steps ⟨fun s s' => ∃ l, RStepL ℓ M0 Reg (.initial r0) s l s'⟩ (distributedInit M0) s) :
+theorem registry_entries_owned (hv : Valid4 M0) {Reg : C → Endpoint E → Prop} {r0 : U}
+    (h0 : RegistrationConsistentAt M0 Reg (.initial r0) []) {s : DEMState W X U E C}
+    (hs : StateMachine.Steps ⟨fun s s' => ∃ l, RegistryKeepingStep ℓ M0 Reg (.initial r0) s l s'⟩ (distributedInit M0) s) :
     ∀ b d q, (identities M0 s.k.J).executor b = some (.initial r0) → s.k.M.2.lookup b = some d → Reg d q →
       ownerOf s.k.M q = some b := by
   have hinv : ∀ s1 s2 : DEMState W X U E C,
-      StateMachine.Steps ⟨fun s s' => ∃ l, RStepL ℓ M0 Reg (.initial r0) s l s'⟩ s1 s2 →
-      DEMReachable ℓ M0 s1 → RInv M0 Reg (.initial r0) s1 →
-      DEMReachable ℓ M0 s2 ∧ RInv M0 Reg (.initial r0) s2 := by
+      StateMachine.Steps ⟨fun s s' => ∃ l, RegistryKeepingStep ℓ M0 Reg (.initial r0) s l s'⟩ s1 s2 →
+      DEMReachable ℓ M0 s1 → RegistrationInvariant M0 Reg (.initial r0) s1 →
+      DEMReachable ℓ M0 s2 ∧ RegistrationInvariant M0 Reg (.initial r0) s2 := by
     intro s1 s2 h
     induction h with
     | refl => exact fun h1 hI => ⟨h1, hI⟩
     | step hst _ ih =>
       obtain ⟨l, hst⟩ := hst
-      exact fun h1 hI => ih (distributedReachable_step h1 ⟨l, hst.1.toD⟩) (rInv_step hv h1 hst hI)
-  obtain ⟨hsr, hI⟩ := hinv _ _ hs (.refl _) (rInv_init h0)
+      exact fun h1 hI => ih (distributedReachable_step h1 ⟨l, hst.1.toDEMStep⟩) (registrationInvariant_step hv h1 hst hI)
+  obtain ⟨hsr, hI⟩ := hinv _ _ hs (.refl _) (registrationInvariant_init h0)
   have hV : ValidE ℓ M0 s.k := reachable_valid hv s.k (projects_to_em_reachable (W := W) (X := X) s hsr)
-  exact regAt_of hV (prefInv_full hI.1)
+  exact registrationConsistentAt_current hV (atEveryPrefix_full hI.1)
 
 end Registry
 

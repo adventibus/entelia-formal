@@ -115,17 +115,17 @@ def RState.push (x : RState N E Msg) (μ : Msg) (p : Endpoint E) : RState N E Ms
 structure RegistryParams (N K E Msg : Type) where
   π : Protocol E Msg
   role : Registry.Role N K E Msg
-  ρE : EnvironmentInterpretation E (Msgs Msg)
+  ρE : EnvironmentInterpretation E (MessageMultiset Msg)
   okMsg : Msg → List (Endpoint E) → Msg
   refMsg : Msg → Msg
-  enc : RState N E Msg → Msgs Msg
-  get : Msgs Msg → Option (RState N E Msg)
+  enc : RState N E Msg → MessageMultiset Msg
+  get : MessageMultiset Msg → Option (RState N E Msg)
 
 namespace RegistryParams
 
 variable (W : RegistryParams N K E Msg)
 
-local notation "C" => Msgs Msg
+local notation "C" => MessageMultiset Msg
 
 /-- The provider part as provider-witness parameters, for its provisioning fragment (the
     encoding of a provider queue is not used). -/
@@ -134,11 +134,11 @@ def provP : ProviderParams E Msg :=
 
 /-- The answer fragment: write `ok N` through `ρ`, then the new state. -/
 def okFrag (d' : C) (ρ : Endpoint E) (m : Msg) (Ns : List (Endpoint E)) : List (LocalStep E C) :=
-  [.compute (d' + Msgs.single (W.okMsg m Ns)), .write ρ d' (Msgs.single (W.okMsg m Ns))]
+  [.compute (d' + MessageMultiset.single (W.okMsg m Ns)), .write ρ d' (MessageMultiset.single (W.okMsg m Ns))]
 
 /-- The refusal fragment. -/
 def refFrag (d' : C) (ρ : Endpoint E) (m : Msg) : List (LocalStep E C) :=
-  [.compute (d' + Msgs.single (W.refMsg m)), .write ρ d' (Msgs.single (W.refMsg m))]
+  [.compute (d' + MessageMultiset.single (W.refMsg m)), .write ρ d' (MessageMultiset.single (W.refMsg m))]
 
 /-- The Create fragment: spawn the child with `v` (spawn end `⟨e, σ⟩`, kept and registered),
     then answer `ok`. -/
@@ -184,8 +184,8 @@ def prog (I : Instance E C) (τ : I.T) : SProg I τ where
   get := W.get
   enc := W.enc
   Init x := x.Q = [] ∧ x.nq = 0
-  Admit _ _ e := ∃ p μ, e = .chan p (Msgs.single μ)
-  H Λ x e x' := ∃ p μ, e = .chan p (Msgs.single μ) ∧
+  Admit _ _ e := ∃ p μ, e = .chan p (MessageMultiset.single μ)
+  H Λ x e x' := ∃ p μ, e = .chan p (MessageMultiset.single μ) ∧
     (x' = x ∨ (Registry.Acceptance W.role Λ p μ ∧ x' = x.push μ p))
   T := W.T
   Rest _ _ := True
@@ -224,9 +224,9 @@ theorem chain_bound : ∀ {lo : Nat} {Q : List (Job E Msg)} {nq : Nat}, Chain lo
 
 namespace RegistryParams
 
-variable {W : RegistryParams N K E Msg} {I : Instance E (Msgs Msg)} {τ : I.T}
+variable {W : RegistryParams N K E Msg} {I : Instance E (MessageMultiset Msg)} {τ : I.T}
 
-local notation "C" => Msgs Msg
+local notation "C" => MessageMultiset Msg
 
 /-! ## The intake of the registry witness -/
 
@@ -240,10 +240,10 @@ def IntakeFacts (W : RegistryParams N K E Msg) (Λ : LocalView E C) (x : RState 
   (W.get Λ.data = some x →
     (∀ (i : Nat) p u v, wi[i]? = some (LocalStep.read p u v) →
       ∃ Λr y y1 μ, lviewAfter Λ (wi.take i) = some Λr ∧ W.get Λr.data = some y ∧
-        v = Msgs.single μ ∧ wi[i + 1]? = some (LocalStep.compute (W.enc y1)) ∧
+        v = MessageMultiset.single μ ∧ wi[i + 1]? = some (LocalStep.compute (W.enc y1)) ∧
         (y1 = y ∨ (Registry.Acceptance W.role Λr p μ ∧ y1 = y.push μ p))) ∧
     ∃ new, xk.Q = x.Q ++ new ∧ ∀ j ∈ new, ∃ (i : Nat), ∃ u Λr y,
-      wi[i]? = some (LocalStep.read j.2.1 u (Msgs.single j.1)) ∧
+      wi[i]? = some (LocalStep.read j.2.1 u (MessageMultiset.single j.1)) ∧
       lviewAfter Λ (wi.take i) = some Λr ∧ W.get Λr.data = some y ∧ y.nq = j.2.2 ∧
       wi[i + 1]? = some (LocalStep.compute (W.enc (y.push j.1 j.2.1))) ∧
       Registry.Acceptance W.role Λr j.2.1 j.1)
@@ -290,11 +290,11 @@ theorem intake (hget : ∀ x, W.get (W.enc x) = some x) {Λ : LocalView E C} {x 
         exact ⟨Λr, y, y1, μ', by rw [List.take_succ_cons, List.take_succ_cons]; exact hv, hy, hv',
           hc, hb⟩
     · have shift : ∀ j ∈ new, ∃ (i : Nat), ∃ u' Λr y,
-          (LocalStep.read p u (Msgs.single μ) :: LocalStep.compute ((W.prog I τ).enc x1) :: w)[i]? =
-            some (LocalStep.read j.2.1 u' (Msgs.single j.1)) ∧
-          lviewAfter Λ ((LocalStep.read p u (Msgs.single μ) :: LocalStep.compute ((W.prog I τ).enc x1) :: w).take i)
+          (LocalStep.read p u (MessageMultiset.single μ) :: LocalStep.compute ((W.prog I τ).enc x1) :: w)[i]? =
+            some (LocalStep.read j.2.1 u' (MessageMultiset.single j.1)) ∧
+          lviewAfter Λ ((LocalStep.read p u (MessageMultiset.single μ) :: LocalStep.compute ((W.prog I τ).enc x1) :: w).take i)
             = some Λr ∧ W.get Λr.data = some y ∧ y.nq = j.2.2 ∧
-          (LocalStep.read p u (Msgs.single μ) :: LocalStep.compute ((W.prog I τ).enc x1) :: w)[i + 1]? =
+          (LocalStep.read p u (MessageMultiset.single μ) :: LocalStep.compute ((W.prog I τ).enc x1) :: w)[i + 1]? =
             some (LocalStep.compute (W.enc (y.push j.1 j.2.1))) ∧
           Registry.Acceptance W.role Λr j.2.1 j.1 := by
         intro j hj
@@ -317,8 +317,8 @@ theorem provFrag_cases {d d' v : C} {e : E} {σ : Sign} {gs : List (Endpoint E �
     {τ' : Sign} {ρ : Endpoint E} {m : Msg} {s : LocalStep E C}
     (h : s ∈ W.provP.provFrag d d' v e σ gs f τ' ρ m) :
     s = .compute (d + v) ∨ s = .spawn v e σ ∨ (∃ k f σ, s = .duplicate k f σ) ∨ (∃ p q, s = .transfer p q) ∨
-      s = .compute (d' + Msgs.single (W.okMsg m [⟨f, τ'⟩])) ∨
-      s = .write ρ d' (Msgs.single (W.okMsg m [⟨f, τ'⟩])) := by
+      s = .compute (d' + MessageMultiset.single (W.okMsg m [⟨f, τ'⟩])) ∨
+      s = .write ρ d' (MessageMultiset.single (W.okMsg m [⟨f, τ'⟩])) := by
   simp only [ProviderParams.provFrag, ProviderParams.hoFrag, List.mem_cons, List.mem_append,
     List.mem_nil_iff, or_false] at h
   rcases h with h | h | h | h | h | h | h
@@ -360,7 +360,7 @@ theorem commit_shape {Λ : LocalView E C} {w : List (LocalStep E C)} (hB : (W.pr
 
 theorem final_priv {Λ Λ' : LocalView E C} {wi o : List (LocalStep E C)} {x' : RState N E Msg}
     (hl : LocalExecution I.ℓ Λ (wi ++ o ++ [LocalStep.compute (W.enc x')]) (some Λ')) : Λ'.data = W.enc x' := by
-  rw [CEM.lexec_priv hl, lpriv_append_comp]
+  rw [CEM.localExecution_data hl, lpriv_append_comp]
 
 theorem no_term (hget : ∀ x, W.get (W.enc x) = some x) {Λ : LocalView E C} {wi o : List (LocalStep E C)}
     {Λk : LocalView E C} {xk x' x0 : RState N E Msg} {evs : List (Ev E C (W.prog I τ).In)}
@@ -484,7 +484,7 @@ theorem read_in_commit (hget : ∀ x, W.get (W.enc x) = some x) {c : CommittedEx
     (hB : (W.prog I τ).B c.view c.steps) {i : Nat} {p : Endpoint E} {u v : C}
     (hr : c.steps[i]? = some (LocalStep.read p u v)) :
     ∃ Λr y y1 μ, lviewAfter c.view (c.steps.take i) = some Λr ∧ W.get Λr.data = some y ∧
-      v = Msgs.single μ ∧ c.steps[i + 1]? = some (LocalStep.compute (W.enc y1)) ∧
+      v = MessageMultiset.single μ ∧ c.steps[i + 1]? = some (LocalStep.compute (W.enc y1)) ∧
       (y1 = y ∨ (Registry.Acceptance W.role Λr p μ ∧ y1 = y.push μ p)) := by
   have hne : c.steps ≠ [] := fun he => by rw [he] at hr; simp at hr
   obtain ⟨x0, wi, Λk, xk, evs, o, x', hx0, hi, ht, hw, -⟩ := commit_shape hB hne
@@ -570,7 +570,7 @@ theorem queueRead_sound (hget : ∀ x, W.get (W.enc x) = some x)
       · simp only [RState.push, List.getLast?_concat, Option.some.injEq] at hl
         subst hl
         refine ⟨⟨u, v, hs, ?_⟩, Λr', rfl, hacc⟩
-        show 0 < Msgs.count μ v
+        show 0 < MessageMultiset.count μ v
         rw [hvμ, count_single_self]; exact Nat.one_pos
     | _ => rw [hs, hv, hs1] at hq; cases hq
   | _ => rw [hs] at hq; cases hq
@@ -778,7 +778,7 @@ theorem jobs_intake (hget : ∀ x, W.get (W.enc x) = some x) {h : List (Committe
     have hlt : i < wi.length := (List.getElem?_eq_some_iff.1 hr).1
     have hlt' : i + 1 < wi.length := (List.getElem?_eq_some_iff.1 hc).1
     refine ⟨(k, i), Nat.lt_succ_self k, ?_⟩
-    have h1 : stepAt h (k, i) = some (LocalStep.read j.2.1 u (Msgs.single j.1)) := by
+    have h1 : stepAt h (k, i) = some (LocalStep.read j.2.1 u (MessageMultiset.single j.1)) := by
       simp only [stepAt, hk, Option.bind_some, hw]; rw [List.getElem?_append_left hlt]; exact hr
     have h2 : viewAt h (k, i) = some Λr := by
       simp only [viewAt, hk, Option.bind_some, hw]; rw [take_append_of_le (Nat.le_of_lt hlt)]; exact hv
@@ -1252,7 +1252,7 @@ theorem consistent (hget : ∀ x, W.get (W.enc x) = some x) (hint : W.Interp) {�
   obtain ⟨hkeep, hres', hnew⟩ := frag_owned ht hp
   have hown := lviewAfter_owned_rc wi honly hwi
   have hpr : Λ'.data = W.enc x' := by
-    rw [CEM.lexec_priv hl, ← List.append_assoc, lpriv_append_comp]
+    rw [CEM.localExecution_data hl, ← List.append_assoc, lpriv_append_comp]
   have h1 : W.get Λ'.data = some x' := by rw [hpr]; exact hget x'
   refine ⟨fun hall p hp' => ?_, fun hun n p he hr => ?_⟩
   · rcases hp' with ⟨n, he⟩ | hr
@@ -1321,7 +1321,7 @@ theorem answers_grounded (hans : W.Answers) (hget : ∀ x, W.get (W.enc x) = som
   obtain ⟨hread, Λr, hv, hacc⟩ := queueRead_sound hget hB hq1
   have hle : o1.1 ≤ mo.step.1 := Nat.le_of_lt_succ ho1
   -- an ok-answer of a fragment is the answer to the head job
-  have okAns : ∀ Ns0, v = Msgs.single (W.okMsg m0 Ns0) → m = m0 ∧ Ns = Ns0 := by
+  have okAns : ∀ Ns0, v = MessageMultiset.single (W.okMsg m0 Ns0) → m = m0 ∧ Ns = Ns0 := by
     intro Ns0 hv0
     rw [hv0] at hcnt
     rw [count_single_pos (Nat.lt_of_le_of_lt (Nat.zero_le _) hcnt), hans.ok] at hans'
@@ -1384,7 +1384,7 @@ theorem answers_grounded (hans : W.Answers) (hget : ∀ x, W.get (W.enc x) = som
   · -- ordinary provisioning by the provider part: `ProvisioningResult`, through the Generic
     -- Provider witness's fragment and its effect
     have hmem' : LocalStep.write cb d v =
-        (LocalStep.write ρ (W.enc x') (Msgs.single (W.okMsg m0 [⟨f, τ'⟩])) : LocalStep E C) := by
+        (LocalStep.write ρ (W.enc x') (MessageMultiset.single (W.okMsg m0 [⟨f, τ'⟩])) : LocalStep E C) := by
       rcases provFrag_cases hmem with h1 | h1 | ⟨_, _, _, h1⟩ | ⟨_, _, h1⟩ | h1 | h1
       · cases h1
       · cases h1
@@ -1424,15 +1424,15 @@ end RegistryParams
 section Run
 
 variable {Wk X U E0 : Type} [DecidableEq U] [DecidableEq E0] [DecidableEq X]
-variable {ℓ : Msgs Msg → Msgs Msg → Prop}
+variable {ℓ : MessageMultiset Msg → MessageMultiset Msg → Prop}
 
 /-- C5.2 along a Core run: a registry executor `cre` whose commits follow the witness
     (conformance, SEM S3) and whose creation data decode to a state with an empty queue
     satisfies contract R on its retained history at every prefix of the run, restores
     included. -/
-theorem RegistryParams.registry_conforms [Inhabited Msg] {W : RegistryParams N K (CName E0 X) Msg}
-    {I : Instance (CName E0 X) (Msgs Msg)} {τ : I.T}
-    {M0 : RawState4 U (CName E0 X) (Msgs Msg)} {tr : List (TraceStep Wk X U (CName E0 X) (Msgs Msg))}
+theorem RegistryParams.registry_conforms [Inhabited Msg] {W : RegistryParams N K (ChannelName E0 X) Msg}
+    {I : Instance (ChannelName E0 X) (MessageMultiset Msg)} {τ : I.T}
+    {M0 : RawState4 U (ChannelName E0 X) (MessageMultiset Msg)} {tr : List (TraceStep Wk X U (ChannelName E0 X) (MessageMultiset Msg))}
     (hrun : CoreRun ℓ M0 tr) (hv : Valid4 M0) (hans : W.Answers)
     (hstop : StopReserved W.π (fun v => W.role.request v ≠ none ∨ W.role.provider.isRequest v))
     (hget : ∀ x, W.get (W.enc x) = some x) (hint : W.Interp) {cre : ExecutorIdentity U}
@@ -1445,7 +1445,7 @@ theorem RegistryParams.registry_conforms [Inhabited Msg] {W : RegistryParams N K
   have hB' := hB t ht
   cases hh : retainedHistory cre (tr.take t) with
   | nil =>
-    have hA : Registry.AdditionAssignment W.role W.ρE ([] : List (CommittedExecution _ (Msgs Msg))) :=
+    have hA : Registry.AdditionAssignment W.role W.ρE ([] : List (CommittedExecution _ (MessageMultiset Msg))) :=
       { request := fun _ _ => { step := (0, 0), message := default, copy := 0 }
         spawnIndex := fun _ _ => 0
         effect := fun _ _ => []

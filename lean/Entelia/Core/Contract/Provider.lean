@@ -36,7 +36,7 @@ namespace Provider
 structure Role (E Msg : Type) where
   isRequest : Msg → Prop
   accepts : AcceptancePolicy E Msg
-  prov : LocalView E (Msgs Msg) → Option (Endpoint E) → Msg → Msgs Msg → List (Endpoint E) → Prop
+  prov : LocalView E (MessageMultiset Msg) → Option (Endpoint E) → Msg → MessageMultiset Msg → List (Endpoint E) → Prop
 
 /-- One access endpoint `k ∈ G`: the dup across `k` at index `d` allocating `f` with sign
     `σ`, and the transfer of the provider's new end `⟨f, σ⟩` over `q` at index `x`. -/
@@ -93,9 +93,9 @@ def providerEnds (q : Endpoint E) (acc : List (AccessGrant E)) (hand : Option (H
 /-- C4.2: `ResultOf(req, ρ, N, S)` in a commit with view `Λ` and steps `lw`, with the spawn of
     data `v` at index `i` and spawn end `q`, the access steps `acc` (for `G = acc.map k`) and
     the handover `hand`. `env` is the environment clause (C6.1) that applies. -/
-def ProvisioningEffect (env : EnvironmentClause E (Msgs Msg)) (P : Role E Msg) (m : Msg)
-    (ρ : Option (Endpoint E)) (N : List (Endpoint E)) (Λ : LocalView E (Msgs Msg))
-    (lw : List (LocalStep E (Msgs Msg))) (S : List Nat) (i : Nat) (q : Endpoint E) (v : Msgs Msg)
+def ProvisioningEffect (env : EnvironmentClause E (MessageMultiset Msg)) (P : Role E Msg) (m : Msg)
+    (ρ : Option (Endpoint E)) (N : List (Endpoint E)) (Λ : LocalView E (MessageMultiset Msg))
+    (lw : List (LocalStep E (MessageMultiset Msg))) (S : List Nat) (i : Nat) (q : Endpoint E) (v : MessageMultiset Msg)
     (acc : List (AccessGrant E)) (hand : Option (Handover E)) : Prop :=
   lw[i]? = some (LocalStep.spawn v q.channel q.sign) ∧
   (∃ Λi, lviewAfter Λ (lw.take i) = some Λi ∧ P.prov Λi ρ m v (acc.map (·.k))) ∧
@@ -113,14 +113,14 @@ def ProvisioningEffect (env : EnvironmentClause E (Msgs Msg)) (P : Role E Msg) (
     r = q.dual ∨ (∃ a ∈ acc, r = a.childEnd) ∨ (∃ hd, hand = some hd ∧ r = hd.childEnd))
 
 /-- C4.2: `ResultOf` with the spawn at index `i` and spawn end `q`. -/
-def ProvisioningEffectAt (env : EnvironmentClause E (Msgs Msg)) (P : Role E Msg) (m : Msg)
-    (ρ : Option (Endpoint E)) (N : List (Endpoint E)) (Λ : LocalView E (Msgs Msg))
-    (lw : List (LocalStep E (Msgs Msg))) (S : List Nat) (i : Nat) (q : Endpoint E) : Prop :=
+def ProvisioningEffectAt (env : EnvironmentClause E (MessageMultiset Msg)) (P : Role E Msg) (m : Msg)
+    (ρ : Option (Endpoint E)) (N : List (Endpoint E)) (Λ : LocalView E (MessageMultiset Msg))
+    (lw : List (LocalStep E (MessageMultiset Msg))) (S : List Nat) (i : Nat) (q : Endpoint E) : Prop :=
   ∃ v acc hand, ProvisioningEffect env P m ρ N Λ lw S i q v acc hand
 
 /-- C4.2: `ResultOf` of the provider role, for X1: some spawn and spawn end. -/
-def ProvisioningResult (env : EnvironmentClause E (Msgs Msg)) (P : Role E Msg) (m : Msg) (ρ : Option (Endpoint E))
-    (N : List (Endpoint E)) (Λ : LocalView E (Msgs Msg)) (lw : List (LocalStep E (Msgs Msg))) (S : List Nat) :
+def ProvisioningResult (env : EnvironmentClause E (MessageMultiset Msg)) (P : Role E Msg) (m : Msg) (ρ : Option (Endpoint E))
+    (N : List (Endpoint E)) (Λ : LocalView E (MessageMultiset Msg)) (lw : List (LocalStep E (MessageMultiset Msg))) (S : List Nat) :
     Prop :=
   ∃ i q, ProvisioningEffectAt env P m ρ N Λ lw S i q
 
@@ -128,8 +128,8 @@ def ProvisioningResult (env : EnvironmentClause E (Msgs Msg)) (P : Role E Msg) (
     acceptance policy and its effects (provisioning allowed by `Prov`, environment clause E0,
     E2, E3), and X2 for its requests. A refusal needs nothing. Provisioning the provider does
     for its own purposes or from external input writes no ok-answer and is unconstrained. -/
-def Contract (π : Protocol E Msg) (ρE : EnvironmentInterpretation E (Msgs Msg)) (P : Role E Msg)
-    (h : List (CommittedExecution E (Msgs Msg))) : Prop :=
+def Contract (π : Protocol E Msg) (ρE : EnvironmentInterpretation E (MessageMultiset Msg)) (P : Role E Msg)
+    (h : List (CommittedExecution E (MessageMultiset Msg))) : Prop :=
   AnswersGrounded π P.isRequest P.accepts
     (fun m cb N Λ lw S => ProvisioningResult (ProvisioningEnvironment ρE) P m (some cb) N Λ lw S) h ∧
   StopReserved π P.isRequest

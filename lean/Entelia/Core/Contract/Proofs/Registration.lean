@@ -1,10 +1,10 @@
 /-
   Entelia-Core — Proofs: registration consistency (`spec/core.md` C5.2, R-1)
 
-  The CEM proof of registration consistency (`c_registration`) is for a registry of `M0` whose
+  The CEM proof of registration consistency (`registry_entries_owned`) is for a registry of `M0` whose
   every commit keeps its entries. R-1 is for a registry created in `M0` or at run time, whose
   retained commits are consistent, from the hypothesis on its data before any retained commit.
-  The invariant is the CEM's (`RInv`: consistency at every journal prefix and on a held
+  The invariant is the CEM's (`RegistrationInvariant`: consistency at every journal prefix and on a held
   right's view). Two facts are added: every commit of the registry is in its retained history
   right after it, so it is consistent; and when the registry is created by another executor's
   commit, its retained history is empty, because a retained commit sits at a journal position
@@ -60,7 +60,7 @@ section Registration
 variable {W X U E0 C : Type} [DecidableEq U] [DecidableEq E0] [DecidableEq X] [CommMonoid C]
 variable {ℓ : C → C → Prop}
 
-local notation "E" => CName E0 X
+local notation "E" => ChannelName E0 X
 
 /-- Retained commits of `creR` lie below the journal, at or after the record that created the
     identity they were made under. -/
@@ -101,7 +101,7 @@ theorem historyBelow_keep {creR : ExecutorIdentity U} {J : List (Record U E C)}
 /-- `HistoryBelow` across one CEM transition. -/
 theorem historyBelow_step {M0 : RawState4 U E C} {creR : ExecutorIdentity U}
     {h : List (CommittedExecution E C)} {s s' : DEMState W X U E C} {l : Label W X U E C} (j : Nat)
-    (hst : CStepL ℓ M0 s l s') (hI : HistoryBelow creR s.k.J h) :
+    (hst : CEMStep ℓ M0 s l s') (hI : HistoryBelow creR s.k.J h) :
     HistoryBelow creR s'.k.J (historyStep creR j h ⟨s, l, s'⟩) := by
   cases hst with
   | other hd hne =>
@@ -139,22 +139,22 @@ theorem historyBelow_step {M0 : RawState4 U E C} {creR : ExecutorIdentity U}
     · rw [if_neg hc]
       exact historyBelow_keep hI
 
-/-- `rInv_step` for a registry created in `M0` or at run time: a registry created by
+/-- `registrationInvariant_step` for a registry created in `M0` or at run time: a registry created by
     another executor's commit satisfies the invariant by `hnew`. -/
 theorem rInv_step_created {M0 : RawState4 U E C} (hv : Valid4 M0) {Reg : C → Endpoint E → Prop}
     {creR : ExecutorIdentity U} {s s' : DEMState W X U E C} {l : Label W X U E C} (hs : DEMReachable ℓ M0 s)
-    (hst : CStepL ℓ M0 s l s')
+    (hst : CEMStep ℓ M0 s l s')
     (hconf : ∀ w x n lw, l = .commit creR w x n lw → ∀ r, s.right creR = some r →
-      RegKeep ℓ Reg r.view lw ∧ Canonical r.id r.count 1 lw)
+      KeepsEntriesOwned ℓ Reg r.view lw ∧ CanonicalNames r.id r.count 1 lw)
     (hnew : ∀ b g m, (identities M0 s'.k.J).executor b = some creR → b ∉ s.k.M.2.dom →
       creR = .allocated g (s.k.J.length + 1) m → s'.k.J.length = s.k.J.length + 1 → ∀ d q,
       s'.k.M.2.lookup b = some d → Reg d q → ownerOf s'.k.M q = some b)
-    (hI : RInv M0 Reg creR s) : RInv M0 Reg creR s' := by
+    (hI : RegistrationInvariant M0 Reg creR s) : RegistrationInvariant M0 Reg creR s' := by
   obtain ⟨hP, hW⟩ := hI
-  have hs' : DEMReachable ℓ M0 s' := distributedReachable_step hs ⟨l, hst.toD⟩
+  have hs' : DEMReachable ℓ M0 s' := distributedReachable_step hs ⟨l, hst.toDEMStep⟩
   have hV : ValidE ℓ M0 s.k := reachable_valid hv s.k (projects_to_em_reachable (W := W) (X := X) s hs)
   have hV' : ValidE ℓ M0 s'.k := reachable_valid hv s'.k (projects_to_em_reachable (W := W) (X := X) s' hs')
-  have hreg := regAt_of hV (prefInv_full hP)
+  have hreg := registrationConsistentAt_current hV (atEveryPrefix_full hP)
   cases hst with
   | other h hne =>
     cases h with
@@ -189,16 +189,16 @@ theorem rInv_step_created {M0 : RawState4 U E C} (hv : Valid4 M0) {Reg : C → E
       have hids := identities_emptyCommit hce
       obtain ⟨cre', _, _, hM, hJ, _⟩ := hce
       refine ⟨?_, fun r hr q hq => ?_⟩
-      · show PrefInv (RegAt M0 Reg creR) k'.J
+      · show AtEveryPrefix (RegistrationConsistentAt M0 Reg creR) k'.J
         rw [hJ] at hids ⊢
-        refine prefInv_append hP ?_
+        refine atEveryPrefix_append hP ?_
         have hr' : replay M0 (s.k.J ++ [⟨s.k.η, cre', [], some V⟩]) = replay M0 s.k.J := by
           have h1 := hV'.2.2.1; have h2 := hV.2.2.1
           change replay M0 k'.J = k'.M at h1
           rw [hJ] at h1; rw [h1, hM, h2]
         intro b d q hb hd hq
         rw [hids] at hb; rw [hr'] at hd ⊢
-        exact prefInv_full hP b d q hb hd hq
+        exact atEveryPrefix_full hP b d q hb hd hq
       · dsimp only at hr
         by_cases hc : creR = cre
         · subst hc
@@ -208,7 +208,7 @@ theorem rInv_step_created {M0 : RawState4 U E C} (hv : Valid4 M0) {Reg : C → E
         · rw [setAt_ne _ _ hc] at hr; exact hW r hr q hq
     | @restore i k' hr =>
       obtain ⟨_, rfl⟩ := hr
-      exact ⟨prefInv_take hP _, fun r hr => by simp at hr⟩
+      exact ⟨atEveryPrefix_take hP _, fun r hr => by simp at hr⟩
   | @commit cre w x n obs Λ lw a ρ t r k' r' hR hid hlx hreal hcom hnext hPN =>
     have hcom0 := hcom
     obtain ⟨_, ⟨_, hw, hM⟩, _, hJ, _⟩ := hcom
@@ -218,7 +218,7 @@ theorem rInv_step_created {M0 : RawState4 U E C} (hv : Valid4 M0) {Reg : C → E
     · -- the registry's own commit
       subst hc
       obtain ⟨hkeep, hcan⟩ := hconf w x n lw rfl _ hR
-      have hρ : ρ = id := rpath_id hreal.1 hcan hPN
+      have hρ : ρ = id := rpath_id_of_canonical hreal.1 hcan hPN
       subst hρ
       cases r with
       | none =>
@@ -227,9 +227,9 @@ theorem rInv_step_created {M0 : RawState4 U E C} (hv : Valid4 M0) {Reg : C → E
         have hr0 : r' = none := hnext
         subst hr0
         refine ⟨?_, fun r hr => by simp [setAt_self] at hr⟩
-        show PrefInv (RegAt M0 Reg creR) k'.J
+        show AtEveryPrefix (RegistrationConsistentAt M0 Reg creR) k'.J
         rw [hJ] at hids hrep' ⊢
-        refine prefInv_append hP ?_
+        refine atEveryPrefix_append hP ?_
         intro b d q hb hd hq
         rw [hrep', hM] at hd
         rw [hids] at hb
@@ -253,8 +253,8 @@ theorem rInv_step_created {M0 : RawState4 U E C} (hv : Valid4 M0) {Reg : C → E
           hrel hid hlx.1 hreal hcom0 hupd
         have hkeep' := hkeep Λ' hlx.1 (hW _ hR)
         refine ⟨?_, fun r hr q hq => ?_⟩
-        · show PrefInv (RegAt M0 Reg creR) k'.J
-          have hk' : RegAt M0 Reg creR k'.J := by
+        · show AtEveryPrefix (RegistrationConsistentAt M0 Reg creR) k'.J
+          have hk' : RegistrationConsistentAt M0 Reg creR k'.J := by
             intro b d q hb hd hq
             obtain ⟨a1, ha1, hpriv1, hown1⟩ := hrel'
             have hba : b = a1 := hV'.2.2.2.2.2.1 b a1 _ hb ha1
@@ -265,7 +265,7 @@ theorem rInv_step_created {M0 : RawState4 U E C} (hv : Valid4 M0) {Reg : C → E
             rw [hpriv] at hq
             exact (hown1 q ((hown q).2 (hkeep' q hq))).1
           rw [hJ] at hk' ⊢
-          exact prefInv_append hP hk'
+          exact atEveryPrefix_append hP hk'
         · dsimp only at hr
           rw [setAt_self] at hr
           cases hr
@@ -273,9 +273,9 @@ theorem rInv_step_created {M0 : RawState4 U E C} (hv : Valid4 M0) {Reg : C → E
           exact (hown q).2 (hkeep' q hq)
     · -- another executor's commit
       refine ⟨?_, fun r0' hr q hq => ?_⟩
-      · show PrefInv (RegAt M0 Reg creR) k'.J
+      · show AtEveryPrefix (RegistrationConsistentAt M0 Reg creR) k'.J
         rw [hJ] at hids hrep' ⊢
-        refine prefInv_append hP ?_
+        refine atEveryPrefix_append hP ?_
         intro b d q hb hd hq
         have hb0 := hb
         rw [hrep', hM] at hd ⊢
@@ -306,8 +306,8 @@ section Main
 
 variable {W X U E0 Msg : Type} [DecidableEq U] [DecidableEq E0] [DecidableEq X] [DecidableEq Msg]
 
-local notation "E" => CName E0 X
-local notation "C" => Msgs Msg
+local notation "E" => ChannelName E0 X
+local notation "C" => MessageMultiset Msg
 
 theorem stateAt_zero (M0 : RawState4 U E C) (tr : List (TraceStep W X U E C)) :
     stateAt M0 tr 0 = distributedInit M0 := by
@@ -317,7 +317,7 @@ theorem stateAt_zero (M0 : RawState4 U E C) (tr : List (TraceStep W X U E C)) :
 theorem registration_consistency {N K : Type} (ℓ : C → C → Prop) (M0 : RawState4 U E C)
     (R : Registry.Role N K E Msg) : RegistrationConsistency (W := W) ℓ M0 R := by
   intro tr creR hrun hcan hconf h0
-  have key : ∀ j ≤ tr.length, RInv M0 (Registry.Designates R) creR (stateAt M0 tr j) ∧
+  have key : ∀ j ≤ tr.length, RegistrationInvariant M0 (Registry.Designates R) creR (stateAt M0 tr j) ∧
       HistoryBelow creR (stateAt M0 tr j).k.J (retainedHistory creR (tr.take j)) := by
     intro j
     induction j with
@@ -328,7 +328,7 @@ theorem registration_consistency {N K : Type} (ℓ : C → C → Prop) (M0 : Raw
         simp [retainedHistory, historyFrom]
       refine ⟨?_, by rw [he]; intro c hc; cases hc⟩
       rw [hz]
-      refine rInv_init (fun b d q hb hd hq => ?_)
+      refine registrationInvariant_init (fun b d q hb hd hq => ?_)
       have := h0 0 (Nat.zero_le _) he b d (by rw [hz]; exact hb) (by rw [hz]; exact hd) q hq
       rw [hz] at this
       exact this
@@ -374,7 +374,7 @@ theorem registration_consistency {N K : Type} (ℓ : C → C → Prop) (M0 : Raw
   have hV : ValidE ℓ M0 (stateAt M0 tr j).k :=
     reachable_valid (ℓ := ℓ) (M0 := M0) hrun.2.1 _
       (projects_to_em_reachable (W := W) (X := X) (ℓ := ℓ) (M0 := M0) _ (core_run_reachable_dem hrun.1 j))
-  exact regAt_of hV (prefInv_full hI.1) b d p hb hd hp
+  exact registrationConsistentAt_current hV (atEveryPrefix_full hI.1) b d p hb hd hp
 
 end Main
 

@@ -15,13 +15,13 @@ set_option linter.unusedSectionVars false
 
 variable {W X U E0 C : Type} [DecidableEq U] [DecidableEq E0] [DecidableEq X] [CommMonoid C]
 
-local notation "E" => CName E0 X
+local notation "E" => ChannelName E0 X
 
 theorem trace_from_at {ℓ : C → C → Prop} {M0 : RawState4 U E C} :
     ∀ {s : DEMState W X U E C} {tr : List (TraceStep W X U E C)}, TraceFrom ℓ M0 s tr →
       ∀ {j : Nat} {st : TraceStep W X U E C}, tr[j]? = some st →
         st.pre = stateFrom s tr j ∧ st.post = stateFrom s tr (j + 1) ∧
-          CStepL ℓ M0 st.pre st.l st.post
+          CEMStep ℓ M0 st.pre st.l st.post
   | _, [], _, _, _, h => by simp at h
   | _, st0 :: tr, ⟨hs, hst, _⟩, 0, st, h => by
     simp only [List.getElem?_cons_zero, Option.some.injEq] at h
@@ -35,7 +35,7 @@ theorem trace_from_at {ℓ : C → C → Prop} {M0 : RawState4 U E C} :
     transition. -/
 theorem core_run_at {ℓ : C → C → Prop} {M0 : RawState4 U E C} {tr : List (TraceStep W X U E C)}
     (h : CoreRun ℓ M0 tr) {j : Nat} {st : TraceStep W X U E C} (hj : tr[j]? = some st) :
-    st.pre = stateAt M0 tr j ∧ st.post = stateAt M0 tr (j + 1) ∧ CStepL ℓ M0 st.pre st.l st.post :=
+    st.pre = stateAt M0 tr j ∧ st.post = stateAt M0 tr (j + 1) ∧ CEMStep ℓ M0 st.pre st.l st.post :=
   trace_from_at h hj
 
 /-- Every state of a Core run from a valid initial state is valid. -/

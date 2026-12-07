@@ -46,11 +46,11 @@ inductive Msg where
   | sig (s : Sig)
   deriving DecidableEq
 
-abbrev E := CName Nat Nat
-abbrev D := Msgs Msg
+abbrev E := ChannelName Nat Nat
+abbrev D := MessageMultiset Msg
 abbrev S := DEMState Nat Nat Nat E D
 
-def mk (l : List Msg) : D := Msgs.mk l
+def mk (l : List Msg) : D := MessageMultiset.mk l
 
 /-- The types. -/
 inductive Ty where
@@ -96,7 +96,7 @@ def userP : SProg I0 Ty.user where
   Ctl := Unit
   ctl _ := ()
   In := List Sig
-  get d := match Msgs.theOnly d with
+  get d := match MessageMultiset.theOnly d with
     | some (.user l) => some l
     | _ => none
   enc l := mk [.user l]
@@ -115,7 +115,7 @@ def smP : SProg I0 Ty.sm where
   Ctl := Bool
   ctl x := x.1
   In := Empty
-  get d := match Msgs.theOnly d with
+  get d := match MessageMultiset.theOnly d with
     | some (.sm b n) => some (b, n)
     | _ => none
   enc x := mk [.sm x.1 x.2]
@@ -148,7 +148,7 @@ theorem hB : ∀ τ, I.program τ = (Pf τ).B
   | .user => (reindex_B (P := userP) (I' := I) (τ' := Ty.user) rfl).symm
   | .sm => (reindex_B (P := smP) (I' := I) (τ' := Ty.sm) rfl).symm
 
-theorem dec_iff (d : D) (x : Σ τ : Ty, St τ) : I.dec d = some x ↔ d = Msgs.single (enc x) :=
+theorem dec_iff (d : D) (x : Σ τ : Ty, St τ) : I.dec d = some x ↔ d = MessageMultiset.single (enc x) :=
   cemInstance_dec_iff decM_enc enc_of_decM d x
 
 /-! ## P-1: both are valid Standard Programs, hence SEM types -/
@@ -184,7 +184,7 @@ theorem valid : ∀ τ, (Pf τ).Valid
 /-- P-1 for this instance: both types are SEM types (S2.2, clauses 1–4). -/
 theorem programs : I.WellFormed := programs_of Pf hB valid
 
-theorem kept : KeptFor I (fun _ => True) :=
+theorem kept : TypeKeptFor I (fun _ => True) :=
   keptFor_of (fun τ _ => Pf τ) (fun τ _ => hB τ) (fun τ _ => valid τ)
 
 /-- The initial states of each program are those of its type. -/
@@ -203,7 +203,7 @@ theorem smGraph : (Pf .sm).Graph where
 
 /-! ## The initial configuration -/
 
-def e0 : E := .init 0
+def e0 : E := .initial 0
 def e0p : Endpoint E := ⟨e0, .pos⟩
 def e0n : Endpoint E := ⟨e0, .neg⟩
 
@@ -259,7 +259,7 @@ def s1 : S :=
   { s0 with right := setAt s0.right creU (some ⟨0, 0, 0, ΛU0, 0⟩),
             issued := fun y => s0.issued y ∨ y = 0 }
 
-theorem step1 : CStepL ℓ M0 s0 (.acquire creU 0 0) s1 :=
+theorem step1 : CEMStep ℓ M0 s0 (.acquire creU 0 0) s1 :=
   .other (DEMStep.acquire (a := 0) rfl (by decide)
     (exec_of (cre := creU) (by decide) (by decide) rfl) (fun h => h))
     (fun _ _ _ _ _ h => by cases h)
@@ -299,10 +299,10 @@ theorem execU : Execution ℓ k0.M 0 tU (applyPath k0.M tU) :=
   ⟨by simp [tU], ⟨⟨mk [.user []], by decide, trivial⟩, rfl, ⟨mk [.user out], by decide, trivial⟩, rfl,
     ⟨by decide, by decide⟩, by decide, ⟨mk [.user out], by decide, trivial⟩, rfl, trivial⟩, rfl⟩
 
-theorem step2 : CStepL ℓ M0 s1 (.commit creU 0 0 0 lwU) s2 :=
-  CStepL.commit (a := 0) (ρ := id) (t := tU) (r := some ΛU1) rfl (by decide) lexecU
+theorem step2 : CEMStep ℓ M0 s1 (.commit creU 0 0 0 lwU) s2 :=
+  CEMStep.commit (a := 0) (ρ := id) (t := tU) (r := some ΛU1) rfl (by decide) lexecU
     ⟨⟨rfl, rfl, rfl, rfl, rfl⟩, execU⟩ ⟨creU, execU, by decide, rfl, rfl⟩ ⟨ΛU1, updR_id _, rfl⟩
-    (by simp [tU, PNames, allocName])
+    (by simp [tU, PrescribedNames, allocatedName])
 
 /-! ## 2. `r` handles `tick` and `ping`, each on the view reached so far -/
 
@@ -311,7 +311,7 @@ def s3 : S :=
   { s2 with right := setAt s2.right creR (some ⟨1, 1, 0, ΛR0, 1⟩),
             issued := fun y => s2.issued y ∨ y = 1 }
 
-theorem step3 : CStepL ℓ M0 s2 (.acquire creR 1 1) s3 :=
+theorem step3 : CEMStep ℓ M0 s2 (.acquire creR 1 1) s3 :=
   .other (DEMStep.acquire (a := 1) rfl (by decide)
     (exec_of (cre := creR) (by decide) (by decide) rfl)
     (by rintro (h | h) <;> cases h)) (fun _ _ _ _ _ h => by cases h)
@@ -359,22 +359,22 @@ theorem execR : Execution ℓ k1.M 1 tR (applyPath k1.M tR) :=
     ⟨mk [.sm true 0] + pg, by decide, trivial⟩, rfl,
     ⟨mk [.sm true 1], by decide, trivial⟩, rfl, trivial⟩, rfl⟩
 
-theorem step4 : CStepL ℓ M0 s3 (.commit creR 1 1 0 lwR) s4 :=
-  CStepL.commit (a := 1) (ρ := id) (t := tR) (r := some ΛR1) rfl (by decide) lexecR
+theorem step4 : CEMStep ℓ M0 s3 (.commit creR 1 1 0 lwR) s4 :=
+  CEMStep.commit (a := 1) (ρ := id) (t := tR) (r := some ΛR1) rfl (by decide) lexecR
     ⟨⟨rfl, rfl, rfl, rfl, rfl, rfl⟩, execR⟩ ⟨creR, execR, by decide, rfl, rfl⟩
-    ⟨ΛR1, updR_id _, rfl⟩ (by simp [tR, PNames, allocName])
+    ⟨ΛR1, updR_id _, rfl⟩ (by simp [tR, PrescribedNames, allocatedName])
 
 /-! ## The run conforms -/
 
-def CS (s s' : S) : Prop := ∃ l, CSStepL I M0 A (fun _ => True) s l s'
+def CS (s s' : S) : Prop := ∃ l, ConformingCEMStep I M0 A (fun _ => True) s l s'
 
-theorem cs_other {s s' : S} {l : Label Nat Nat Nat E D} (h : CStepL ℓ M0 s l s')
+theorem cs_other {s s' : S} {l : Label Nat Nat Nat E D} (h : CEMStep ℓ M0 s l s')
     (hl : ∀ cre w x n lw, l ≠ .commit cre w x n lw) : CS s s' :=
   ⟨l, h, fun cre w x n lw he => absurd he (hl cre w x n lw)⟩
 
 /-- A commit of a conforming executor: its program step, and no spawn. -/
 theorem cs_conf {s s' : S} {cre : ExecutorIdentity Nat} {w x n : Nat} {lw : List (LocalStep E D)}
-    {r0 : Right Nat Nat E D} (h : CStepL ℓ M0 s (.commit cre w x n lw) s')
+    {r0 : Right Nat Nat E D} (h : CEMStep ℓ M0 s (.commit cre w x n lw) s')
     (hR : s.right cre = some r0) {τ : Ty} {st : St τ} (hd : I.dec r0.view.data = some ⟨τ, st⟩)
     (hB : I.program τ r0.view lw) : CS s s' := by
   refine ⟨_, h, fun cre' w' x' n' lw' he => ?_⟩
@@ -397,7 +397,7 @@ theorem runCS : StateMachine.Steps ⟨CS⟩ s0 s4 :=
 theorem typed_run : ∀ b c d, (identities M0 k2.J).executor b = some c → A c → k2.M.2.lookup b = some d →
     ∃ d0 τ st, creationData M0 k2.J c = some d0 ∧ I.dec d0 = some ⟨τ, st⟩ ∧ True ∧
       I.Init τ st ∧ typeOf I d = some τ :=
-  c_S1 valid_M0 kept initTyped runCS
+  type_stability_in valid_M0 kept initTyped runCS
 
 theorem r_facts : (identities M0 k2.J).executor 1 = some creR ∧ k2.M.2.lookup 1 = some (mk [.sm true 1]) ∧
     creationData M0 k2.J creR = some (mk [.sm false 0]) := by decide
@@ -414,17 +414,17 @@ theorem r_history : ∃ x0 x, (Pf .sm).get (mk [.sm false 0]) = some x0 ∧ (Pf 
     1 creR _ _ r_facts.1 (Or.inr rfl) r_facts.2.1 r_facts.2.2 rfl
 where
   hmapG : ∀ {s1 s2 : S}, StateMachine.Steps ⟨CS⟩ s1 s2 →
-      StateMachine.Steps ⟨fun s s' => ∃ l, CSStepL I M0 A (fun _ => True) s l s'⟩ s1 s2 :=
+      StateMachine.Steps ⟨fun s s' => ∃ l, ConformingCEMStep I M0 A (fun _ => True) s l s'⟩ s1 s2 :=
     fun h => h
 
 /-- The run as a DEM run conforming for `A` (every CEM step is a DEM step). -/
-theorem runG : StateMachine.Steps ⟨fun s s' => ∃ l, GStepL I M0 A (fun _ => True) s l s'⟩ s0 s4 := by
+theorem runG : StateMachine.Steps ⟨fun s s' => ∃ l, ConformingDEMStep I M0 A (fun _ => True) s l s'⟩ s0 s4 := by
   have hmap : ∀ s1 s2 : S, StateMachine.Steps ⟨CS⟩ s1 s2 →
-      StateMachine.Steps ⟨fun s s' => ∃ l, GStepL I M0 A (fun _ => True) s l s'⟩ s1 s2 := by
+      StateMachine.Steps ⟨fun s s' => ∃ l, ConformingDEMStep I M0 A (fun _ => True) s l s'⟩ s1 s2 := by
     intro s1 s2 h
     induction h with
     | refl => exact .refl _
-    | step hst _ ih => obtain ⟨l, h1, h2⟩ := hst; exact .step ⟨l, h1.toD, h2⟩ ih
+    | step hst _ ih => obtain ⟨l, h1, h2⟩ := hst; exact .step ⟨l, h1.toDEMStep, h2⟩ ih
   exact hmap _ _ runCS
 
 /-- P-2 over the run (graph conformance, `core_graph`): `r`'s control part went from `false` to

@@ -23,7 +23,7 @@ section Path
 variable {U E0 X C : Type} [DecidableEq U] [DecidableEq E0] [DecidableEq X] [CommMonoid C]
   {ℓ : C → C → Prop}
 
-local notation "E" => CName E0 X
+local notation "E" => ChannelName E0 X
 
 /-- If every move of `d` is a transfer over `g`, and nothing moves `ḡ`, the owner of `ḡ` keeps
     receiving `d`: once it holds `d`, it holds it at the end. -/
@@ -47,10 +47,10 @@ theorem own_track_path {a : U} {d g : Endpoint E} {cB : U} {t : List (GlobalStep
         simp only [GlobalStep.transfer.injEq] at hc'
         obtain ⟨-, hq, hb⟩ := hc'
         subst hx; subst hq; subst hb
-        obtain ⟨hpL, hpeer⟩ := xfer_peer hl
+        obtain ⟨hpL, hpeer⟩ := transfer_legal_target hl
         rw [hg] at hpeer
         cases hpeer
-        rw [own_xfer hpL, if_pos rfl]
+        rw [ownerOf_apply_transfer hpL, if_pos rfl]
       · exact own_keep_step hl hd hx
     | close e =>
       by_cases hx : e = d.channel
@@ -70,8 +70,8 @@ section Delivery
 
 variable {W X U E0 Msg : Type} [DecidableEq U] [DecidableEq E0] [DecidableEq X] [DecidableEq Msg]
 
-local notation "E" => CName E0 X
-local notation "C" => Msgs Msg
+local notation "E" => ChannelName E0 X
+local notation "C" => MessageMultiset Msg
 
 /-- A non-empty commit of a Core run with canonical names: its actor, its realization in
     actual names, its EM commit, and the validity of the states around it. -/
@@ -85,13 +85,13 @@ theorem core_commit_at {ℓ : C → C → Prop} {M0 : RawState4 U E C}
       Commit ℓ M0 (stateAt M0 tr j).k a t (stateAt M0 tr (j + 1)).k ∧
       (t.length = lw.length ∧ ∀ (m : Nat) (sl : LocalStep E C), lw[m]? = some sl →
         ∃ t0, t[m]? = some t0 ∧ Realizes a sl t0) ∧
-      (∃ x n, Canonical x n 1 lw) ∧
+      (∃ x n, CanonicalNames x n 1 lw) ∧
       ValidE ℓ M0 (stateAt M0 tr j).k ∧ ValidE ℓ M0 (stateAt M0 tr (j + 1)).k := by
   obtain ⟨st, w, x, n, r, hj, hl, _, -⟩ := hcom
   obtain ⟨hpre, hpost, hstep⟩ := core_run_at hrun.1 hj
   rw [hl] at hstep
   obtain ⟨_, _, a, _, t, _, hR, ha, hrp, hP, hcom⟩ := cstep_commit_full hstep hne
-  have hc : Canonical x n 1 lw := hcan st (List.mem_of_getElem? hj) w x n lw hl _ hR
+  have hc : CanonicalNames x n 1 lw := hcan st (List.mem_of_getElem? hj) w x n lw hl _ hR
   rw [← hpre, ← hpost]
   have hcom' := hcom
   obtain ⟨_, ⟨_, hw, hM⟩, _, _, _⟩ := hcom
@@ -154,14 +154,14 @@ theorem environment_delivery_correctness (ℓ : C → C → Prop) (M0 : RawState
     obtain ⟨hpre1, hleg, hrest, hsplit⟩ := path_split hw ht0
     have hpref : ownerOf (applyPath (stateAt M0 tr j).k.M (t.take i)) r0.dual = some cR :=
       own_keep_path hpre1 hRown (fun t1 h => hrr t1 (List.mem_of_mem_take h))
-    obtain ⟨_, _, hpeer, hfL⟩ := dup_peer hleg
+    obtain ⟨_, _, hpeer, hfL⟩ := duplicate_legal_owners hleg
     rw [hpref] at hpeer
     cases hpeer
     have h1 : ownerOf (apply (applyPath (stateAt M0 tr j).k.M (t.take i)) (.duplicate a cR r0 f σ))
         d.dual = some cR := by
       rw [hdf]
       show ownerOf _ ⟨f, σ.flip⟩ = some cR
-      rw [own_dup, if_neg hfL, if_pos rfl, CEM.newOwner_flip]
+      rw [ownerOf_apply_duplicate, if_neg hfL, if_pos rfl, CEM.newOwner_flip]
     have hdend : ownerOf (stateAt M0 tr (j + 1)).k.M d.dual = some cR := by
       rw [hM, hsplit]
       exact own_keep_path hrest h1 (fun t1 h => hdd t1 (List.mem_of_mem_drop h))
@@ -175,12 +175,12 @@ theorem environment_delivery_correctness (ℓ : C → C → Prop) (M0 : RawState
     obtain ⟨hpre2, hleg2, hrest2, hsplit2⟩ := path_split hw ht2
     have hgpref : ownerOf (applyPath (stateAt M0 tr j).k.M (t.take j')) g.dual = some cB :=
       own_keep_path hpre2 hBown (fun t1 h => hng t1 (List.mem_of_mem_take h))
-    obtain ⟨hdL, hpeer2⟩ := xfer_peer hleg2
+    obtain ⟨hdL, hpeer2⟩ := transfer_legal_target hleg2
     rw [hgpref] at hpeer2
     cases hpeer2
     have hd1 : ownerOf (apply (applyPath (stateAt M0 tr j).k.M (t.take j')) (.transfer d g cB)) d =
         some cB := by
-      rw [own_xfer hdL, if_pos rfl]
+      rw [ownerOf_apply_transfer hdL, if_pos rfl]
     have hg1 := own_keep_step hleg2 hgpref (hng _ (List.mem_of_getElem? ht2))
     have hBend : ownerOf (stateAt M0 tr (j + 1)).k.M d = some cB := by
       rw [hM, hsplit2]
@@ -196,18 +196,18 @@ theorem environment_delivery_correctness (ℓ : C → C → Prop) (M0 : RawState
     obtain ⟨t0, ht0, c0, hc0⟩ := hreal.2 _ _ hi
     rw [hc0] at ht0
     obtain ⟨hpre1, hleg, hrest, hsplit⟩ := path_split hw ht0
-    obtain ⟨_, _, hpeer, hfL⟩ := dup_peer hleg
+    obtain ⟨_, _, hpeer, hfL⟩ := duplicate_legal_owners hleg
     have h1 : ownerOf (apply (applyPath (stateAt M0 tr j).k.M (t.take i)) (.duplicate a c0 g f σ))
         d.dual = some a := by
       rw [hdf]
       show ownerOf _ ⟨f, σ.flip.flip⟩ = some a
-      rw [Sign.flip_flip, own_dup, if_neg hfL, if_pos rfl, CEM.newOwner_self]
+      rw [Sign.flip_flip, ownerOf_apply_duplicate, if_neg hfL, if_pos rfl, CEM.newOwner_self]
     have hdend : ownerOf (stateAt M0 tr (j + 1)).k.M d.dual = some a := by
       rw [hM, hsplit]
       exact own_keep_path hrest h1 (fun t1 h => hdd t1 (List.mem_of_mem_drop h))
     have hadom : a ∈ (stateAt M0 tr j).k.M.2.dom := (hV.2.2.2.2.1 a).1 (by rw [ha]; rfl)
     have hadom' : a ∈ (applyPath (stateAt M0 tr j).k.M t).2.dom := by
-      rw [← hM]; exact owner_dom hV'.1 hdend
+      rw [← hM]; exact owner_mem_dom hV'.1 hdend
     have hcom2 : Commit ℓ M0 (stateAt M0 tr j).k a t (stateAt M0 tr (j + 1)).k := hcm
     obtain ⟨_, ⟨_, _, _⟩, _, hJ, _⟩ := hcom2
     refine ⟨⟨a, by rw [identities_commit hJ, path_identities_executor hw hadom hadom', ha], hdend⟩, fun hgn => ?_⟩
@@ -218,7 +218,7 @@ theorem environment_delivery_correctness (ℓ : C → C → Prop) (M0 : RawState
     cases hpeer
     have hd1 : ownerOf (apply (applyPath (stateAt M0 tr j).k.M (t.take i)) (.duplicate a cB g f σ)) d =
         some cB := by
-      rw [hdf, own_dup, if_neg hfL, if_pos rfl, CEM.newOwner_flip]
+      rw [hdf, ownerOf_apply_duplicate, if_neg hfL, if_pos rfl, CEM.newOwner_flip]
     have hg1 := own_keep_step hleg hgpref (hng _ (List.mem_of_getElem? ht0))
     have hBend : ownerOf (stateAt M0 tr (j + 1)).k.M d = some cB := by
       rw [hM, hsplit]

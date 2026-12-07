@@ -17,8 +17,8 @@ set_option linter.unusedSectionVars false
 
 variable {W X U E0 Msg : Type} [DecidableEq U] [DecidableEq E0] [DecidableEq X] [DecidableEq Msg]
 
-local notation "E" => CName E0 X
-local notation "C" => Msgs Msg
+local notation "E" => ChannelName E0 X
+local notation "C" => MessageMultiset Msg
 
 /-- C5.2, R-5 and R-5′ (`DiscoveryCorrectness`). -/
 theorem discovery_correctness {N K : Type} (ℓ : C → C → Prop) (M0 : RawState4 U E C)
@@ -34,7 +34,7 @@ theorem discovery_correctness {N K : Type} (ℓ : C → C → Prop) (M0 : RawSta
   rw [← hpre] at hAid hAown hPid hPown
   have hne : lw ≠ [] := fun h0 => by simp [h0] at hi
   obtain ⟨_, _, a, _, t, _, hR, ha, hrp, hPn, hcom⟩ := cstep_commit_full hstep hne
-  have hc : Canonical x n' 1 lw := hcan st (List.mem_of_getElem? hj) w x n' lw hl _ hR
+  have hc : CanonicalNames x n' 1 lw := hcan st (List.mem_of_getElem? hj) w x n' lw hl _ hR
   have hreal := rpath_realizes hrp hc hPn
   obtain ⟨_, ⟨_, hw, hM⟩, _, hJ, _⟩ := hcom
   have hV : ValidE ℓ M0 st.pre.k := by
@@ -107,21 +107,21 @@ theorem discovery_correctness {N K : Type} (ℓ : C → C → Prop) (M0 : RawSta
   obtain ⟨hpre1, hleg, hrest, hsplit⟩ := path_split hw ht0
   have hpref : ownerOf (applyPath st.pre.k.M (t.take i)) q.dual = some cP :=
     own_keep_path hpre1 hPown (fun t1 h => hPkeep t1 (List.mem_of_mem_take h))
-  obtain ⟨_, _, hpeer, hfL⟩ := dup_peer hleg
+  obtain ⟨_, _, hpeer, hfL⟩ := duplicate_legal_owners hleg
   rw [hpref] at hpeer
   cases hpeer
   have hgd1 : ownerOf (apply (applyPath st.pre.k.M (t.take i)) (.duplicate a cP q f σ)) g.dual =
       some cP := by
     rw [hg]
     show ownerOf _ ⟨f, σ.flip⟩ = some cP
-    rw [own_dup, if_neg hfL, if_pos rfl, CEM.newOwner_flip]
+    rw [ownerOf_apply_duplicate, if_neg hfL, if_pos rfl, CEM.newOwner_flip]
   have hgdend : ownerOf st.post.k.M g.dual = some cP := by
     rw [hM, hsplit]
     refine own_keep_path hrest hgd1 (fun t1 ht1 hm => ?_)
     obtain ⟨mm, -, hmm⟩ := mem_drop_index ht1
     obtain ⟨-, hre⟩ := hmoves _ hgdm mm t1 hmm hm
     rw [hg] at hre
-    exact ref_ne_flip f σ hre
+    exact endpoint_ne_flip f σ hre
   -- `g`: the transfer over `cb` gives it to the owner of `c̄b`
   have hAkeep := hlive _ hbm cA hAown
   obtain ⟨t2, ht2, c2, hc2⟩ := hreal.2 _ _ hi'
@@ -129,11 +129,11 @@ theorem discovery_correctness {N K : Type} (ℓ : C → C → Prop) (M0 : RawSta
   obtain ⟨hpre2, hleg2, hrest2, hsplit2⟩ := path_split hw ht2
   have hpref2 : ownerOf (applyPath st.pre.k.M (t.take i')) cb.dual = some cA :=
     own_keep_path hpre2 hAown (fun t1 h => hAkeep t1 (List.mem_of_mem_take h))
-  obtain ⟨hgL, hpeer2⟩ := xfer_peer hleg2
+  obtain ⟨hgL, hpeer2⟩ := transfer_legal_target hleg2
   rw [hpref2] at hpeer2
   cases hpeer2
   have hg1 : ownerOf (apply (applyPath st.pre.k.M (t.take i')) (.transfer g cb cA)) g = some cA := by
-    rw [own_xfer hgL, if_pos rfl]
+    rw [ownerOf_apply_transfer hgL, if_pos rfl]
   have hgend : ownerOf st.post.k.M g = some cA := by
     rw [hM, hsplit2]
     refine own_keep_path hrest2 hg1 (fun t1 ht1 hm => ?_)

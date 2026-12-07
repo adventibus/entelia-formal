@@ -39,7 +39,7 @@ namespace Witness
 
 variable {E Msg : Type} [DecidableEq E] [DecidableEq Msg]
 
-local notation "C" => Msgs Msg
+local notation "C" => MessageMultiset Msg
 
 /-- The parameters of the provider witness: the protocol and its answer messages, the
     provider role (requests, acceptance, `Prov`), the environment interpretation, and the
@@ -47,11 +47,11 @@ local notation "C" => Msgs Msg
 structure ProviderParams (E Msg : Type) where
   π : Protocol E Msg
   role : Provider.Role E Msg
-  ρE : EnvironmentInterpretation E (Msgs Msg)
+  ρE : EnvironmentInterpretation E (MessageMultiset Msg)
   okMsg : Msg → List (Endpoint E) → Msg
   refMsg : Msg → Msg
-  enc : List (Msg × Option (Endpoint E)) → Msgs Msg
-  get : Msgs Msg → Option (List (Msg × Option (Endpoint E)))
+  enc : List (Msg × Option (Endpoint E)) → MessageMultiset Msg
+  get : MessageMultiset Msg → Option (List (Msg × Option (Endpoint E)))
 
 /-- The steps of access grants `(k, f, σ)`: dup across `k` allocating `f` with sign `σ`, then
     transfer of the new end `⟨f, σ⟩` over `q` (C4.1 step 2). -/
@@ -76,7 +76,7 @@ variable (W : ProviderParams E Msg)
 def hoFrag (d' : C) (e : E) (σ : Sign) (f : E) (τ : Sign) (ρ : Endpoint E) (m : Msg) :
     List (LocalStep E C) :=
   [.duplicate ⟨e, σ⟩ f τ, .transfer ⟨f, τ⟩ ρ,
-    .compute (d' + Msgs.single (W.okMsg m [⟨f, τ⟩])), .write ρ d' (Msgs.single (W.okMsg m [⟨f, τ⟩]))]
+    .compute (d' + MessageMultiset.single (W.okMsg m [⟨f, τ⟩])), .write ρ d' (MessageMultiset.single (W.okMsg m [⟨f, τ⟩]))]
 
 /-- The provisioning fragment for job `(m, ρ)` from data `d` (queue before) to `d'` (queue
     after): spawn the child with `v` (spawn end `⟨e, σ⟩`), the access grants `gs`, the
@@ -87,7 +87,7 @@ def provFrag (d d' v : C) (e : E) (σ : Sign) (gs : List (Endpoint E × E × Sig
 
 /-- The refusal fragment: write `refused` through `ρ`. -/
 def refFrag (d' : C) (ρ : Endpoint E) (m : Msg) : List (LocalStep E C) :=
-  [.compute (d' + Msgs.single (W.refMsg m)), .write ρ d' (Msgs.single (W.refMsg m))]
+  [.compute (d' + MessageMultiset.single (W.refMsg m)), .write ρ d' (MessageMultiset.single (W.refMsg m))]
 
 /-- The external provisioning fragment from data `d`: spawn the child with `v` (spawn end
     `⟨e, σ⟩`) and the access grants `gs`; no handover, no answer. -/
@@ -121,8 +121,8 @@ def prog (I : Instance E C) (τ : I.T) : SProg I τ where
   get := W.get
   enc := W.enc
   Init x := x = []
-  Admit _ _ e := (∃ p μ, e = .chan p (Msgs.single μ)) ∨ ∃ m, e = .ext m ∧ W.role.isRequest m
-  H Λ x e x' := (∃ p μ, e = .chan p (Msgs.single μ) ∧
+  Admit _ _ e := (∃ p μ, e = .chan p (MessageMultiset.single μ)) ∨ ∃ m, e = .ext m ∧ W.role.isRequest m
+  H Λ x e x' := (∃ p μ, e = .chan p (MessageMultiset.single μ) ∧
     (x' = x ∨ (W.role.isRequest μ ∧ W.role.accepts Λ p μ ∧ x' = x ++ [(μ, some p)]))) ∨
     ∃ m, e = .ext m ∧ x' = x ++ [(m, none)]
   T := W.T
@@ -157,11 +157,11 @@ theorem lexecPath_append {ℓ : C → C → Prop} :
       rw [hs] at h h1
       exact lexecPath_append h h1
 
-theorem count_single_self (μ : Msg) : Msgs.count μ (Msgs.single μ) = 1 := by
+theorem count_single_self (μ : Msg) : MessageMultiset.count μ (MessageMultiset.single μ) = 1 := by
   show [μ].count μ = 1
   simp
 
-theorem count_single_pos {μ ν : Msg} (h : 0 < Msgs.count ν (Msgs.single μ)) : ν = μ := by
+theorem count_single_pos {μ ν : Msg} (h : 0 < MessageMultiset.count ν (MessageMultiset.single μ)) : ν = μ := by
   change 0 < [μ].count ν at h
   rw [List.count_singleton] at h
   by_cases he : μ = ν
@@ -175,7 +175,7 @@ theorem take_append_of_le {α : Type} {l1 l2 : List α} {i : Nat} (h : i ≤ l1.
 
 namespace ProviderParams
 
-variable {W : ProviderParams E Msg} {I : Instance E (Msgs Msg)} {τ : I.T}
+variable {W : ProviderParams E Msg} {I : Instance E (MessageMultiset Msg)} {τ : I.T}
 
 
 /-- What an intake of the provider witness does: it reaches its last view; it only appends
@@ -188,7 +188,7 @@ def IntakeFacts (W : ProviderParams E Msg) (Λ : LocalView E C) (x : List (Msg �
   (∀ s ∈ wi, ∀ q f σ, s ≠ LocalStep.duplicate q f σ) ∧ (∀ s ∈ wi, ∀ p r, s ≠ LocalStep.transfer p r) ∧
   ∃ new, xk = x ++ new ∧ ∀ j ∈ new,
     (∃ ρ, j.2 = some ρ ∧ ∃ (i : Nat), ∃ u Λr, i < wi.length ∧
-      wi[i]? = some (.read ρ u (Msgs.single j.1)) ∧ lviewAfter Λ (wi.take i) = some Λr ∧
+      wi[i]? = some (.read ρ u (MessageMultiset.single j.1)) ∧ lviewAfter Λ (wi.take i) = some Λr ∧
       W.role.isRequest j.1 ∧ W.role.accepts Λr ρ j.1) ∨
     (j.2 = none ∧ W.role.isRequest j.1)
 
@@ -234,10 +234,10 @@ theorem intake {Λ : LocalView E C} {x : List (Msg × Option (Endpoint E))} {wi 
     -- jobs: those of the rest, shifted by the two steps, and possibly this read's
     have shift : ∀ j ∈ new,
         (∃ ρ, j.2 = some ρ ∧ ∃ (i : Nat), ∃ u' Λr,
-          i < (LocalStep.read p u (Msgs.single μ) :: LocalStep.compute ((W.prog I τ).enc x1) :: w).length ∧
-          (LocalStep.read p u (Msgs.single μ) :: LocalStep.compute ((W.prog I τ).enc x1) :: w)[i]? =
-            some (.read ρ u' (Msgs.single j.1)) ∧
-          lviewAfter Λ ((LocalStep.read p u (Msgs.single μ) :: LocalStep.compute ((W.prog I τ).enc x1) :: w).take i) =
+          i < (LocalStep.read p u (MessageMultiset.single μ) :: LocalStep.compute ((W.prog I τ).enc x1) :: w).length ∧
+          (LocalStep.read p u (MessageMultiset.single μ) :: LocalStep.compute ((W.prog I τ).enc x1) :: w)[i]? =
+            some (.read ρ u' (MessageMultiset.single j.1)) ∧
+          lviewAfter Λ ((LocalStep.read p u (MessageMultiset.single μ) :: LocalStep.compute ((W.prog I τ).enc x1) :: w).take i) =
             some Λr ∧ W.role.isRequest j.1 ∧ W.role.accepts Λr ρ j.1) ∨
         (j.2 = none ∧ W.role.isRequest j.1) := by
       intro j hj
@@ -337,7 +337,7 @@ theorem commit_shape {Λ : LocalView E C} {w : List (LocalStep E C)} (hB : (W.pr
 /-- The view after a non-empty commit of the witness holds the new queue. -/
 theorem final_priv {Λ Λ' : LocalView E C} {wi o : List (LocalStep E C)} {x' : List (Msg × Option (Endpoint E))}
     (hl : LocalExecution I.ℓ Λ (wi ++ o ++ [LocalStep.compute (W.enc x')]) (some Λ')) : Λ'.data = W.enc x' := by
-  rw [CEM.lexec_priv hl, lpriv_append_comp]
+  rw [CEM.localExecution_data hl, lpriv_append_comp]
 
 /-- The witness's commits do not end the executor. -/
 theorem no_term {Λ : LocalView E C} {wi o : List (LocalStep E C)} {Λk : LocalView E C}
@@ -403,10 +403,10 @@ theorem jobs_intake {h : List (CommittedExecution E C)} {k : Nat} {c : Committed
     rotate_left
     · rw [hn] at hρ; cases hρ
     rw [hρ] at hρ'; cases hρ'
-    refine ⟨⟨(k, i), j.1, 0⟩, Nat.lt_succ_self k, ⟨u, Msgs.single j.1, ?_, ?_⟩, rfl, Λr, ?_, hacc⟩
+    refine ⟨⟨(k, i), j.1, 0⟩, Nat.lt_succ_self k, ⟨u, MessageMultiset.single j.1, ?_, ?_⟩, rfl, Λr, ?_, hacc⟩
     · simp only [stepAt, hk, Option.bind_some, hw]
       rw [List.getElem?_append_left hlt]; exact hri
-    · show 0 < Msgs.count j.1 (Msgs.single j.1)
+    · show 0 < MessageMultiset.count j.1 (MessageMultiset.single j.1)
       rw [count_single_self]; exact Nat.one_pos
     · simp only [viewAt, hk, Option.bind_some, hw]
       rw [take_append_of_le (Nat.le_of_lt hlt)]; exact hv
@@ -621,7 +621,7 @@ theorem grants_path {ℓ : C → C → Prop} (q : Endpoint E) : ∀ (gs : List (
 
 namespace ProviderParams
 
-variable {W : ProviderParams E Msg} {I : Instance E (Msgs Msg)} {τ : I.T}
+variable {W : ProviderParams E Msg} {I : Instance E (MessageMultiset Msg)} {τ : I.T}
 
 /-! ## The provisioning fragment -/
 
@@ -1045,7 +1045,7 @@ theorem answers_grounded (hans : W.Answers) (hget : ∀ x, W.get (W.enc x) = som
         rw [count_single_pos (Nat.lt_of_le_of_lt (Nat.zero_le _) hcnt), hans.refused] at hans'
         cases hans'
       · have hmem' : LocalStep.write cb d v = (LocalStep.write ρ (W.enc x')
-            (Msgs.single (W.okMsg m0 [⟨f, τ'⟩])) : LocalStep E C) := by
+            (MessageMultiset.single (W.okMsg m0 [⟨f, τ'⟩])) : LocalStep E C) := by
           simp only [provFrag, hoFrag, List.mem_cons, List.mem_append, List.mem_nil_iff,
             or_false] at hmem
           rcases hmem with h1 | h1 | h1 | h1 | h1 | h1 | h1
@@ -1096,7 +1096,7 @@ end ProviderParams
 section Run
 
 variable {Wk X U E0 : Type} [DecidableEq U] [DecidableEq E0] [DecidableEq X]
-variable {ℓ : Msgs Msg → Msgs Msg → Prop}
+variable {ℓ : MessageMultiset Msg → MessageMultiset Msg → Prop}
 
 /-- A property of every commit of `cre` under its right holds of every retained commit, at
     every point of the trace (restores only drop commits). -/
@@ -1128,8 +1128,8 @@ theorem historyFrom_all {E1 Cc : Type} [CommMonoid Cc] {P : LocalView E1 Cc → 
     · exact hh
 
 /-- Conformance throughout a trace, from conformance of each commit of `cre` under its right. -/
-theorem conformsThroughout_of_commits {P : LocalView (CName E0 X) (Msgs Msg) → List (LocalStep (CName E0 X) (Msgs Msg)) → Prop}
-    {cre : ExecutorIdentity U} {tr : List (TraceStep Wk X U (CName E0 X) (Msgs Msg))}
+theorem conformsThroughout_of_commits {P : LocalView (ChannelName E0 X) (MessageMultiset Msg) → List (LocalStep (ChannelName E0 X) (MessageMultiset Msg)) → Prop}
+    {cre : ExecutorIdentity U} {tr : List (TraceStep Wk X U (ChannelName E0 X) (MessageMultiset Msg))}
     (hc : ∀ st ∈ tr, ∀ a rid n lw r, st.l = .commit cre a rid n lw → st.pre.right cre = some r →
       P r.view lw) :
     ConformsThroughout (fun h => ∀ c ∈ h, P c.view c.steps) cre tr := fun t _ =>
@@ -1138,8 +1138,8 @@ theorem conformsThroughout_of_commits {P : LocalView (CName E0 X) (Msgs Msg) →
 
 /-- Along a trace whose transitions only extend the journal (no restore), the journal at an
     earlier point is a prefix of the journal at a later one. -/
-theorem stateFrom_journal {M0 : RawState4 U (CName E0 X) (Msgs Msg)} :
-    ∀ (s : DEMState Wk X U (CName E0 X) (Msgs Msg)) (tr : List (TraceStep Wk X U (CName E0 X) (Msgs Msg))),
+theorem stateFrom_journal {M0 : RawState4 U (ChannelName E0 X) (MessageMultiset Msg)} :
+    ∀ (s : DEMState Wk X U (ChannelName E0 X) (MessageMultiset Msg)) (tr : List (TraceStep Wk X U (ChannelName E0 X) (MessageMultiset Msg))),
       TraceFrom ℓ M0 s tr → (∀ st ∈ tr, st.pre.k.J <+: st.post.k.J) →
       ∀ t t', t ≤ t' → (stateFrom s tr t).k.J <+: (stateFrom s tr t').k.J
   | _, [], _, _, _, _, _ => List.prefix_refl _
@@ -1173,9 +1173,9 @@ theorem creData_prefix {E1 Cc : Type} [CommMonoid Cc] {M0 : RawState4 U E1 Cc} {
     (conformance, a Worker contract, SEM S3) and whose creation data decode to an empty queue
     satisfies contract P on its retained history at every prefix of the run, restores
     included. -/
-theorem ProviderParams.provider_conforms {W : ProviderParams (CName E0 X) Msg}
-    {I : Instance (CName E0 X) (Msgs Msg)} {τ : I.T}
-    {M0 : RawState4 U (CName E0 X) (Msgs Msg)} {tr : List (TraceStep Wk X U (CName E0 X) (Msgs Msg))}
+theorem ProviderParams.provider_conforms {W : ProviderParams (ChannelName E0 X) Msg}
+    {I : Instance (ChannelName E0 X) (MessageMultiset Msg)} {τ : I.T}
+    {M0 : RawState4 U (ChannelName E0 X) (MessageMultiset Msg)} {tr : List (TraceStep Wk X U (ChannelName E0 X) (MessageMultiset Msg))}
     (hrun : CoreRun ℓ M0 tr) (hv : Valid4 M0) (hans : W.Answers)
     (hstop : StopReserved W.π W.role.isRequest) (hget : ∀ x, W.get (W.enc x) = some x)
     {cre : ExecutorIdentity U}

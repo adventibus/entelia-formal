@@ -14,8 +14,8 @@
   classes compose in one executor without constraining each other. They are predicates on a history, never
   premises of a transition.
 
-  Occurrences are message occurrences, as in G5 (`c_provenance`): payloads are multisets in the
-  free payload monoid `Msgs Msg`, and a read or write step carries every message occurrence of
+  Occurrences are message occurrences, as in G5 (`message_provenance`): payloads are multisets in the
+  free payload monoid `MessageMultiset Msg`, and a read or write step carries every message occurrence of
   its payload. A message occurrence is a step occurrence, a message `μ`, and a copy index
   `n < count μ v` of the step's payload `v`. So one read may take in several requests, and one
   write may carry several answers; each is an occurrence of its own.
@@ -66,28 +66,28 @@ structure MessageOccurrence (Msg : Type) where
 
 /-- A read occurrence through `cb`: the step at `mo.step` reads through `cb` a payload with more
     than `mo.copy` copies of `mo.message`. -/
-def ReadOccurrence (h : List (CommittedExecution E (Msgs Msg))) (mo : MessageOccurrence Msg) (cb : Endpoint E) : Prop :=
-  ∃ u v, stepAt h mo.step = some (.read cb u v) ∧ mo.copy < Msgs.count mo.message v
+def ReadOccurrence (h : List (CommittedExecution E (MessageMultiset Msg))) (mo : MessageOccurrence Msg) (cb : Endpoint E) : Prop :=
+  ∃ u v, stepAt h mo.step = some (.read cb u v) ∧ mo.copy < MessageMultiset.count mo.message v
 
 /-- A write occurrence through `p`. -/
-def WriteOccurrence (h : List (CommittedExecution E (Msgs Msg))) (mo : MessageOccurrence Msg) (p : Endpoint E) : Prop :=
-  ∃ d v, stepAt h mo.step = some (.write p d v) ∧ mo.copy < Msgs.count mo.message v
+def WriteOccurrence (h : List (CommittedExecution E (MessageMultiset Msg))) (mo : MessageOccurrence Msg) (p : Endpoint E) : Prop :=
+  ∃ d v, stepAt h mo.step = some (.write p d v) ∧ mo.copy < MessageMultiset.count mo.message v
 
 /-- An answer occurrence through `cb`: a write occurrence of a message `μ` with
     `ans(μ) = (m, out)`. -/
-def AnswerOccurrence (π : Protocol E Msg) (h : List (CommittedExecution E (Msgs Msg))) (mo : MessageOccurrence Msg) (cb : Endpoint E)
+def AnswerOccurrence (π : Protocol E Msg) (h : List (CommittedExecution E (MessageMultiset Msg))) (mo : MessageOccurrence Msg) (cb : Endpoint E)
     (m : Msg) (out : Outcome E) : Prop :=
   WriteOccurrence h mo cb ∧ π.ans mo.message = some (m, out)
 
 /-- A role's acceptance policy: request `m`, read through `cb`, on the view at the read. -/
-abbrev AcceptancePolicy (E Msg : Type) := LocalView E (Msgs Msg) → Endpoint E → Msg → Prop
+abbrev AcceptancePolicy (E Msg : Type) := LocalView E (MessageMultiset Msg) → Endpoint E → Msg → Prop
 
 /-- A role's effects: `ResultOf(m, c, N, S)`, with `cb = c̄` the responder's end: the steps
     `S` (indices) of a commit with view `Λ` and steps `lw` execute request `m` received
     through `cb` and produce the endpoints `N`. What the steps are is the role's (R, P); X1
     only associates them with answers. -/
 abbrev ResultRelation (E Msg : Type) :=
-  Msg → Endpoint E → List (Endpoint E) → LocalView E (Msgs Msg) → List (LocalStep E (Msgs Msg)) → List Nat → Prop
+  Msg → Endpoint E → List (Endpoint E) → LocalView E (MessageMultiset Msg) → List (LocalStep E (MessageMultiset Msg)) → List Nat → Prop
 
 /-! ## X1: policy-conforming answers -/
 
@@ -111,7 +111,7 @@ abbrev ResultRelation (E Msg : Type) :=
     steps are in any legal order, so the correspondence is semantic, in the committed history,
     not a claim that the read caused the effects. -/
 def AnswersGrounded (π : Protocol E Msg) (cls : Msg → Prop) (Acc : AcceptancePolicy E Msg)
-    (RO : ResultRelation E Msg) (h : List (CommittedExecution E (Msgs Msg))) : Prop :=
+    (RO : ResultRelation E Msg) (h : List (CommittedExecution E (MessageMultiset Msg))) : Prop :=
   ∀ mo cb m N, AnswerOccurrence π h mo cb m (.ok N) → cls m →
     ∃ ro, ReadOccurrence h ro cb ∧ ro.message = m ∧ ro.step.1 ≤ mo.step.1 ∧
       (∃ Λ, viewAt h ro.step = some Λ ∧ Acc Λ cb m) ∧
@@ -121,7 +121,7 @@ def AnswersGrounded (π : Protocol E Msg) (cls : Msg → Prop) (Acc : Acceptance
 /-- X1 constrains only ok-answers to the role's requests: a history with none conforms,
     whatever else it contains (operation scope). -/
 theorem answers_grounded_of_no_answer {π : Protocol E Msg} {cls : Msg → Prop} {Acc : AcceptancePolicy E Msg}
-    {RO : ResultRelation E Msg} {h : List (CommittedExecution E (Msgs Msg))}
+    {RO : ResultRelation E Msg} {h : List (CommittedExecution E (MessageMultiset Msg))}
     (hn : ∀ mo cb m N, cls m → ¬ AnswerOccurrence π h mo cb m (.ok N)) :
     AnswersGrounded π cls Acc RO h :=
   fun mo cb m N ha hc => absurd ha (hn mo cb m N hc)
@@ -130,7 +130,7 @@ theorem answers_grounded_of_no_answer {π : Protocol E Msg} {cls : Msg → Prop}
     ok-answer of the role to one of its requests comes from a read of that request through the
     same end, no later, accepted by the role's policy on the view at the read. -/
 theorem answer_accepted {π : Protocol E Msg} {cls : Msg → Prop} {Acc : AcceptancePolicy E Msg}
-    {RO : ResultRelation E Msg} {h : List (CommittedExecution E (Msgs Msg))}
+    {RO : ResultRelation E Msg} {h : List (CommittedExecution E (MessageMultiset Msg))}
     (hg : AnswersGrounded π cls Acc RO h) {mo : MessageOccurrence Msg} {cb : Endpoint E} {m : Msg}
     {N : List (Endpoint E)} (ha : AnswerOccurrence π h mo cb m (.ok N)) (hc : cls m) :
     ∃ ro Λ, ReadOccurrence h ro cb ∧ ro.message = m ∧ ro.step.1 ≤ mo.step.1 ∧
@@ -149,10 +149,10 @@ theorem release_step {ℓ : C → C → Prop} {M : RawState4 U E C} {e : Endpoin
       ∀ r, r ≠ e → ownerOf (apply M (.transfer e e b)) r = ownerOf M r := by
   obtain ⟨hp, _, _, hb⟩ := hl
   refine ⟨?_, fun r hr => ?_⟩
-  · rw [own_xfer hp, if_pos rfl, ← hb]
+  · rw [ownerOf_apply_transfer hp, if_pos rfl, ← hb]
     have hd : e.dual.channel ∈ M.1.L := hp
     simp only [ownerOf, dif_pos hd]
     rfl
-  · rw [own_xfer hp, if_neg hr]
+  · rw [ownerOf_apply_transfer hp, if_neg hr]
 
 end Entelia.Core

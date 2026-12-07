@@ -16,8 +16,8 @@ set_option linter.unusedSectionVars false
 
 variable {W X U E0 Msg : Type} [DecidableEq U] [DecidableEq E0] [DecidableEq X] [DecidableEq Msg]
 
-local notation "E" => CName E0 X
-local notation "C" => Msgs Msg
+local notation "E" => ChannelName E0 X
+local notation "C" => MessageMultiset Msg
 
 /-- C6.2 X4.3 (`ObservedOwnership`), from the simulation invariant of the DEM (`relatedInvariant_of_reachable`). -/
 theorem observed_ownership (ℓ : C → C → Prop) (M0 : RawState4 U E C) :

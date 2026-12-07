@@ -41,10 +41,10 @@ theorem lexecPath_some_noterm {ℓ : C → C → Prop} :
 
 /-- The data after a final Compute. -/
 theorem lpriv_append_comp (c : C) :
-    ∀ (d : C) (w : List (LocalStep E C)), CEM.lpriv d (w ++ [.compute c]) = c
+    ∀ (d : C) (w : List (LocalStep E C)), CEM.dataAfterSteps d (w ++ [.compute c]) = c
   | _, [] => rfl
   | d, s :: w => by
-    cases s <;> simp only [List.cons_append, CEM.lpriv] <;> exact lpriv_append_comp c _ w
+    cases s <;> simp only [List.cons_append, CEM.dataAfterSteps] <;> exact lpriv_append_comp c _ w
 
 /-! ## P-1: clause 1 (observation) -/
 
@@ -93,7 +93,7 @@ theorem sprog_kept (hV : P.Valid) {Λ Λ' : LocalView E C} {w : List (LocalStep 
   obtain ⟨_, _, ⟨h0, _⟩ | ⟨wi, _, _, _, o, x', f, _, _, hf, hw, _⟩⟩ := hB
   · exact absurd h0 hl.1
   · rcases hf with ⟨rfl, _⟩ | ⟨rfl, o', rfl⟩
-    · rw [CEM.lexec_priv hl, hw, lpriv_append_comp]; exact hV.typed x'
+    · rw [CEM.localExecution_data hl, hw, lpriv_append_comp]; exact hV.typed x'
     · exact absurd (by rw [hw]; simp) (lexecPath_some_noterm hl.2)
 
 theorem intake_no_spawn :
@@ -168,7 +168,7 @@ theorem programs_of (Pf : ∀ τ, SProg I τ) (hB : ∀ τ, I.program τ = (Pf �
 /-- P-1 for CEM's per-type hypotheses (G6): clause 3 for the types that are valid Standard
     Programs. -/
 theorem keptFor_of {T : I.T → Prop} (Pf : ∀ τ, T τ → SProg I τ)
-    (hB : ∀ τ h, I.program τ = (Pf τ h).B) (hV : ∀ τ h, (Pf τ h).Valid) : CEM.KeptFor I T := by
+    (hB : ∀ τ h, I.program τ = (Pf τ h).B) (hV : ∀ τ h, (Pf τ h).Valid) : CEM.TypeKeptFor I T := by
   intro τ h Λ Λ' w hb hl
   rw [hB τ h] at hb
   exact sprog_kept (hV τ h) hb hl
@@ -198,7 +198,7 @@ theorem sprog_expansion (hV : P.Valid) {Λ Λ' : LocalView E C} {w : List (Local
   · exact absurd h0 hl.1
   · refine ⟨x0, x', hx0, ?_, ?_⟩
     · rcases hf with ⟨rfl, _⟩ | ⟨rfl, o', rfl⟩
-      · rw [CEM.lexec_priv hl, hw, lpriv_append_comp]; exact hV.get_enc x'
+      · rw [CEM.localExecution_data hl, hw, lpriv_append_comp]; exact hV.get_enc x'
       · exact absurd (by rw [hw]; simp) (lexecPath_some_noterm hl.2)
     · rcases ht with ⟨_, rfl, _⟩ | ht
       · exact intake_chain hi

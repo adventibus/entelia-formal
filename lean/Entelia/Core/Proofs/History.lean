@@ -62,7 +62,7 @@ def InitAgree (I : Instance E C) (τ : I.T) (P : SProg I τ) : Prop :=
   ∀ d0 s0, I.dec d0 = some ⟨τ, s0⟩ → I.Init τ s0 → ∃ x0, P.get d0 = some x0 ∧ P.Init x0
 
 /-- A typed initial state of type `τ` is an initial state of the program. -/
-theorem init_of (hIA : InitAgree I τ P) {d0 : C} (hT : TypedIn I T d0) (hty : typeOf I d0 = some τ) :
+theorem init_of (hIA : InitAgree I τ P) {d0 : C} (hT : TypedInitIn I T d0) (hty : typeOf I d0 = some τ) :
     ∃ x0, P.get d0 = some x0 ∧ P.Init x0 := by
   obtain ⟨τ', s0, hdec, _, hIn⟩ := hT
   have hτ : τ' = τ := by rw [typeOf_of' hdec] at hty; exact Option.some.inj hty
@@ -85,7 +85,7 @@ theorem hInv_init (hIA : InitAgree I τ P) {A : ExecutorIdentity U → Prop} (hi
 /-- The invariant across one conforming transition. -/
 theorem hInv_step (hv : Valid4 M0) (hB : I.program τ = P.B) (hVal : P.Valid) (hIA : InitAgree I τ P)
     {A : ExecutorIdentity U → Prop} {s s' : DEMState W X U E C} {l : Label W X U E C} (hs : DEMReachable I.ℓ M0 s)
-    (hst : GStepL I M0 A T s l s') (hI : HInv I M0 A τ P s.k.J) : HInv I M0 A τ P s'.k.J := by
+    (hst : ConformingDEMStep I M0 A T s l s') (hI : HInv I M0 A τ P s.k.J) : HInv I M0 A τ P s'.k.J := by
   obtain ⟨hst, hconf⟩ := hst
   have hs' : DEMReachable I.ℓ M0 s' := distributedReachable_step hs ⟨l, hst⟩
   have hV : ValidE I.ℓ M0 s.k := reachable_valid hv s.k (projects_to_em_reachable (W := W) (X := X) (ℓ := I.ℓ) (M0 := M0) s hs)
@@ -191,14 +191,14 @@ theorem hInv_step (hv : Valid4 M0) (hB : I.program τ = P.B) (hVal : P.Valid) (h
     state reached from its initial state by its expansion, and keeps type `τ`. -/
 theorem core_history (hv : Valid4 M0) (hB : I.program τ = P.B) (hVal : P.Valid) (hIA : InitAgree I τ P)
     {A : ExecutorIdentity U → Prop} (hinit : InitTypedIn I T M0 A) {s : DEMState W X U E C}
-    (hs : StateMachine.Steps ⟨fun s s' => ∃ l, GStepL I M0 A T s l s'⟩ (distributedInit M0) s) :
+    (hs : StateMachine.Steps ⟨fun s s' => ∃ l, ConformingDEMStep I M0 A T s l s'⟩ (distributedInit M0) s) :
     ∀ b c d d0, (identities M0 s.k.J).executor b = some c → A c → s.k.M.2.lookup b = some d →
       creationData M0 s.k.J c = some d0 → typeOf I d0 = some τ →
       ∃ x0 x, P.get d0 = some x0 ∧ P.Init x0 ∧ P.get d = some x ∧ P.Chain x0 x ∧
         typeOf I d = some τ := by
   intro b c d d0 hb hA hd hc hty
   have hinv : ∀ s1 s2 : DEMState W X U E C,
-      StateMachine.Steps ⟨fun s s' => ∃ l, GStepL I M0 A T s l s'⟩ s1 s2 → DEMReachable I.ℓ M0 s1 →
+      StateMachine.Steps ⟨fun s s' => ∃ l, ConformingDEMStep I M0 A T s l s'⟩ s1 s2 → DEMReachable I.ℓ M0 s1 →
       HInv I M0 A τ P s1.k.J → DEMReachable I.ℓ M0 s2 ∧ HInv I M0 A τ P s2.k.J := by
     intro s1 s2 h
     induction h with
@@ -217,7 +217,7 @@ theorem core_history (hv : Valid4 M0) (hB : I.program τ = P.B) (hVal : P.Valid)
     moved from its initial one along `R_h` and `R_t` edges. -/
 theorem core_graph (hv : Valid4 M0) (hB : I.program τ = P.B) (hVal : P.Valid) (hIA : InitAgree I τ P)
     (hG : P.Graph) {A : ExecutorIdentity U → Prop} (hinit : InitTypedIn I T M0 A) {s : DEMState W X U E C}
-    (hs : StateMachine.Steps ⟨fun s s' => ∃ l, GStepL I M0 A T s l s'⟩ (distributedInit M0) s)
+    (hs : StateMachine.Steps ⟨fun s s' => ∃ l, ConformingDEMStep I M0 A T s l s'⟩ (distributedInit M0) s)
     {b : U} {c : ExecutorIdentity U} {d d0 : C} (hb : (identities M0 s.k.J).executor b = some c) (hA : A c)
     (hd : s.k.M.2.lookup b = some d) (hc : creationData M0 s.k.J c = some d0)
     (hty : typeOf I d0 = some τ) :
@@ -234,7 +234,7 @@ theorem core_refine (hv : Valid4 M0) (hB : I.program τ = P.B) (hVal : P.Valid) 
     (hH : ∀ Λ x e x', P.H Λ x e x' → π x' = π x ∨ Rb (π x) (π x'))
     (hT : ∀ Λ x o x', P.T Λ x o x' → π x' = π x ∨ Rb (π x) (π x'))
     {A : ExecutorIdentity U → Prop} (hinit : InitTypedIn I T M0 A) {s : DEMState W X U E C}
-    (hs : StateMachine.Steps ⟨fun s s' => ∃ l, GStepL I M0 A T s l s'⟩ (distributedInit M0) s)
+    (hs : StateMachine.Steps ⟨fun s s' => ∃ l, ConformingDEMStep I M0 A T s l s'⟩ (distributedInit M0) s)
     {b : U} {c : ExecutorIdentity U} {d d0 : C} (hb : (identities M0 s.k.J).executor b = some c) (hA : A c)
     (hd : s.k.M.2.lookup b = some d) (hc : creationData M0 s.k.J c = some d0)
     (hty : typeOf I d0 = some τ) :
@@ -250,7 +250,7 @@ theorem core_inv (hv : Valid4 M0) (hB : I.program τ = P.B) (hVal : P.Valid) (hI
     (hH : ∀ Λ x e x', P.H Λ x e x' → Inv x → Inv x')
     (hT : ∀ Λ x o x', P.T Λ x o x' → Inv x → Inv x')
     {A : ExecutorIdentity U → Prop} (hinit : InitTypedIn I T M0 A) {s : DEMState W X U E C}
-    (hs : StateMachine.Steps ⟨fun s s' => ∃ l, GStepL I M0 A T s l s'⟩ (distributedInit M0) s)
+    (hs : StateMachine.Steps ⟨fun s s' => ∃ l, ConformingDEMStep I M0 A T s l s'⟩ (distributedInit M0) s)
     {b : U} {c : ExecutorIdentity U} {d d0 : C} (hb : (identities M0 s.k.J).executor b = some c) (hA : A c)
     (hd : s.k.M.2.lookup b = some d) (hc : creationData M0 s.k.J c = some d0)
     (hty : typeOf I d0 = some τ) :
@@ -261,26 +261,26 @@ theorem core_inv (hv : Valid4 M0) (hB : I.program τ = P.B) (hVal : P.Valid) (hI
 section CoreRun
 
 variable {E0 X' : Type} [DecidableEq E0] [DecidableEq X']
-variable {I : Instance (CName E0 X') C} {M0 : RawState4 U (CName E0 X') C} {T : I.T → Prop}
+variable {I : Instance (ChannelName E0 X') C} {M0 : RawState4 U (ChannelName E0 X') C} {T : I.T → Prop}
 variable {τ : I.T} {P : SProg I τ}
 
 /-- C9.4 over a CEM run (`spec/cem.md` K8): the history theorem for every CEM run that
     conforms for `A` with typed creation in `T`. -/
 theorem core_history_cem (hv : Valid4 M0) (hB : I.program τ = P.B) (hVal : P.Valid)
     (hIA : InitAgree I τ P) {A : ExecutorIdentity U → Prop} (hinit : InitTypedIn I T M0 A)
-    {s : DEMState W X' U (CName E0 X') C}
-    (hs : StateMachine.Steps ⟨fun s s' => ∃ l, CSStepL I M0 A T s l s'⟩ (distributedInit M0) s) :
+    {s : DEMState W X' U (ChannelName E0 X') C}
+    (hs : StateMachine.Steps ⟨fun s s' => ∃ l, ConformingCEMStep I M0 A T s l s'⟩ (distributedInit M0) s) :
     ∀ b c d d0, (identities M0 s.k.J).executor b = some c → A c → s.k.M.2.lookup b = some d →
       creationData M0 s.k.J c = some d0 → typeOf I d0 = some τ →
       ∃ x0 x, P.get d0 = some x0 ∧ P.Init x0 ∧ P.get d = some x ∧ P.Chain x0 x ∧
         typeOf I d = some τ := by
-  have hmap : ∀ s1 s2 : DEMState W X' U (CName E0 X') C,
-      StateMachine.Steps ⟨fun s s' => ∃ l, CSStepL I M0 A T s l s'⟩ s1 s2 →
-      StateMachine.Steps ⟨fun s s' => ∃ l, GStepL I M0 A T s l s'⟩ s1 s2 := by
+  have hmap : ∀ s1 s2 : DEMState W X' U (ChannelName E0 X') C,
+      StateMachine.Steps ⟨fun s s' => ∃ l, ConformingCEMStep I M0 A T s l s'⟩ s1 s2 →
+      StateMachine.Steps ⟨fun s s' => ∃ l, ConformingDEMStep I M0 A T s l s'⟩ s1 s2 := by
     intro s1 s2 h
     induction h with
     | refl => exact .refl _
-    | step hst _ ih => obtain ⟨l, h1, h2⟩ := hst; exact .step ⟨l, h1.toD, h2⟩ ih
+    | step hst _ ih => obtain ⟨l, h1, h2⟩ := hst; exact .step ⟨l, h1.toDEMStep, h2⟩ ih
   exact core_history hv hB hVal hIA hinit (hmap _ _ hs)
 
 end CoreRun

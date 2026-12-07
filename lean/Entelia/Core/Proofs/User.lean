@@ -9,7 +9,7 @@
     of that state (`user_write`, `user_provenance`).
   * Retention: the User's commits keep `e₀⁺` (`user_keep`), so in every state of a CEM run in
     which the User conforms with canonical names, restores included, the User owns `e₀⁺`
-    (`core_retention`, from CEM's `c_registration` with the constant entry `e₀⁺`).
+    (`core_retention`, from CEM's `registry_entries_owned` with the constant entry `e₀⁺`).
 -/
 
 import Entelia.Core.Admin
@@ -178,29 +178,29 @@ section Retention
 open Entelia.CEM
 
 variable {W X U E0 : Type} [DecidableEq U] [DecidableEq E0] [DecidableEq X]
-variable {I : Instance (CName E0 X) C} {M0 : RawState4 U (CName E0 X) C}
+variable {I : Instance (ChannelName E0 X) C} {M0 : RawState4 U (ChannelName E0 X) C}
 
 /-- A step of a run in which the commits of the executor created `c` are empty or steps of
     program `P`, with canonical names. -/
-def ConfBy {τ : I.T} (P : SProg I τ) (c : ExecutorIdentity U) (s : DEMState W X U (CName E0 X) C)
-    (l : Label W X U (CName E0 X) C) : Prop :=
+def ConfBy {τ : I.T} (P : SProg I τ) (c : ExecutorIdentity U) (s : DEMState W X U (ChannelName E0 X) C)
+    (l : Label W X U (ChannelName E0 X) C) : Prop :=
   ∀ w x n lw, l = .commit c w x n lw → ∀ r, s.right c = some r →
-    (lw = [] ∨ P.B r.view lw) ∧ Canonical r.id r.count 1 lw
+    (lw = [] ∨ P.B r.view lw) ∧ CanonicalNames r.id r.count 1 lw
 
 /-- Retention (C11.1): in every state of a CEM run in which the User `u₀` conforms with
     canonical names, from an initial state where it owns `e₀⁺`, the User owns `e₀⁺` while it
     is live. Worker faults and restores included; nothing is assumed of other executors. -/
-theorem core_retention (A : Admin N (CName E0 X) K C) {τ : I.T} (hv : Valid4 M0) {u0 : U}
-    (h0 : ownerOf M0 A.e0 = some u0) {s : DEMState W X U (CName E0 X) C}
-    (hs : StateMachine.Steps ⟨fun s s' => ∃ l, CStepL I.ℓ M0 s l s' ∧
+theorem core_retention (A : Admin N (ChannelName E0 X) K C) {τ : I.T} (hv : Valid4 M0) {u0 : U}
+    (h0 : ownerOf M0 A.e0 = some u0) {s : DEMState W X U (ChannelName E0 X) C}
+    (hs : StateMachine.Steps ⟨fun s s' => ∃ l, CEMStep I.ℓ M0 s l s' ∧
       ConfBy (A.userP I τ) (.initial u0) s l⟩ (distributedInit M0) s) :
     ∀ b d, (identities M0 s.k.J).executor b = some (.initial u0) → s.k.M.2.lookup b = some d →
       ownerOf s.k.M A.e0 = some b := by
-  have hmap : ∀ s1 s2 : DEMState W X U (CName E0 X) C,
-      StateMachine.Steps ⟨fun s s' => ∃ l, CStepL I.ℓ M0 s l s' ∧
+  have hmap : ∀ s1 s2 : DEMState W X U (ChannelName E0 X) C,
+      StateMachine.Steps ⟨fun s s' => ∃ l, CEMStep I.ℓ M0 s l s' ∧
         ConfBy (A.userP I τ) (.initial u0) s l⟩ s1 s2 →
       StateMachine.Steps ⟨fun s s' => ∃ l,
-        CEM.RStepL I.ℓ M0 (fun _ q => q = A.e0) (.initial u0) s l s'⟩ s1 s2 := by
+        CEM.RegistryKeepingStep I.ℓ M0 (fun _ q => q = A.e0) (.initial u0) s l s'⟩ s1 s2 := by
     intro s1 s2 h
     induction h with
     | refl => exact .refl _
@@ -214,7 +214,7 @@ theorem core_retention (A : Admin N (CName E0 X) K C) {τ : I.T} (hv : Valid4 M0
       · intro Λ' hlx hown q hq
         subst hq
         exact A.user_keep hp hlx (hown _ rfl)
-  have hinit : CEM.RegAt M0 (fun _ q => q = A.e0) (.initial u0) [] := by
+  have hinit : CEM.RegistrationConsistentAt M0 (fun _ q => q = A.e0) (.initial u0) [] := by
     intro b d q hb _ hq
     subst hq
     have hb' : (if b ∈ M0.2.dom then some (ExecutorIdentity.initial b) else none) = some (ExecutorIdentity.initial u0) := hb
@@ -222,7 +222,7 @@ theorem core_retention (A : Admin N (CName E0 X) K C) {τ : I.T} (hv : Valid4 M0
     · injection hb' with h; injection h with h; subst h; exact h0
     · cases hb'
   intro b d hb hd
-  exact CEM.c_registration hv hinit (hmap _ _ hs) b d A.e0 hb hd rfl
+  exact CEM.registry_entries_owned hv hinit (hmap _ _ hs) b d A.e0 hb hd rfl
 
 end Retention
 

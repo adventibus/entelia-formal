@@ -3,7 +3,7 @@
 
   Three facts, kept apart: the child's data was allowed by `Prov` (contract P, through
   `ProvisioningEffect`); it is a typed initial state (SEM clause 4 for the provider's type,
-  `ChildrenFor`); and the child is new, has that data and owns exactly `{q̄} ∪ {f_k} ∪ {h}`
+  `ChildrenTypedFor`); and the child is new, has that data and owns exactly `{q̄} ∪ {f_k} ∪ {h}`
   after the commit (`spawned_child`, the structural correspondence of `childHeld` with
   ownership, and the exactness clause of `ProvisioningEffect`).
 -/
@@ -21,8 +21,8 @@ set_option linter.unusedSectionVars false
 variable {W X U E0 Msg : Type} [DecidableEq U] [DecidableEq E0] [DecidableEq X]
   [DecidableEq Msg]
 
-local notation "E" => CName E0 X
-local notation "C" => Msgs Msg
+local notation "E" => ChannelName E0 X
+local notation "C" => MessageMultiset Msg
 
 /-- C4.2, V-1/V-2 (`ProvisioningCorrectness`). -/
 theorem provisioning_correctness (I : Instance E C) (T : I.T → Prop) (M0 : RawState4 U E C)
@@ -34,8 +34,8 @@ theorem provisioning_correctness (I : Instance E C) (T : I.T → Prop) (M0 : Raw
   rw [hl] at hstep
   have hi := heff.1
   have hne : lw ≠ [] := fun h0 => by simp [h0] at hi
-  obtain ⟨obs, Λ', -, -, -, -, -, hR, -⟩ := cstep_commit hstep hne
-  have hc : Canonical x n 1 lw :=
+  obtain ⟨obs, Λ', -, -, -, -, -, hR, -⟩ := cemStep_commit_data hstep hne
+  have hc : CanonicalNames x n 1 lw :=
     hcan st (List.mem_of_getElem? hj) w x n lw hl _ hR
   refine ⟨heff.2.1, ?_, ?_⟩
   · obtain ⟨τ, _, -, hT, hB⟩ := hconf r (hpre ▸ hr)

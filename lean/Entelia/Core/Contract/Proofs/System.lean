@@ -33,8 +33,8 @@ section System
 
 variable {W X U E0 Msg : Type} [DecidableEq U] [DecidableEq E0] [DecidableEq X] [DecidableEq Msg]
 
-local notation "E" => CName E0 X
-local notation "C" => Msgs Msg
+local notation "E" => ChannelName E0 X
+local notation "C" => MessageMultiset Msg
 
 /-- An entry of a history retained at `t` is a commit of its executor, made before `t`. -/
 theorem retained_commitsAt {cre : ExecutorIdentity U} {tr : List (TraceStep W X U E C)} :

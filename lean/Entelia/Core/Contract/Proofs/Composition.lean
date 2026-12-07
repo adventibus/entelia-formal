@@ -9,7 +9,7 @@
   `B` accepts is `env(d)`. It is message provenance (G5) over the journal of the acceptance
   state, with the multiset occurrence semantics and no message identities:
   * the payload at `g` when `B` reads is what the retained records wrote at `g` and was not
-    read (`pl_journal`, `pl_path`), counted per message;
+    read (`payload_accounting_journal`, `payload_accounting_path`), counted per message;
   * the retained journal starts with the journal right after the provisioning commit (the
     child, created there, exists until the acceptance, so no restore goes below it);
   * in the provisioning commit, `g`'s channel is new at the dup that allocates it, and the
@@ -42,10 +42,10 @@ variable {U E C : Type} [DecidableEq U] [DecidableEq E] [CommMonoid C] {ℓ : C 
     endpoint another executor owns. -/
 theorem wrP_other {a c : U} {r : Endpoint E} :
     ∀ {M : RawState4 U E C} {t : List (GlobalStep U E C)},
-      ExecutionPath ℓ a M t → ownerOf M r = some c → c ≠ a → wrP r t = 0
+      ExecutionPath ℓ a M t → ownerOf M r = some c → c ≠ a → pathWrites r t = 0
   | _, [], _, _, _ => rfl
   | M, t0 :: w, ⟨hl, ha, hw⟩, ho, hca => by
-    have h1 : wr r t0 = 0 := by
+    have h1 : stepWrites r t0 = 0 := by
       cases t0 with
       | write q d v =>
         show (if q = r then v else 0) = 0
@@ -62,7 +62,7 @@ theorem wrP_other {a c : U} {r : Endpoint E} :
       | transfer => rfl
       | close => rfl
       | terminate => rfl
-    show wr r t0 + wrP r w = 0
+    show stepWrites r t0 + pathWrites r w = 0
     rw [h1, wrP_other hw (step_owner_keep hl ha hca ho) hca, CommMonoid.add_zero]
 
 theorem replayFrom_append_all :
@@ -120,22 +120,22 @@ variable {U E Msg : Type} [DecidableEq U] [DecidableEq E] [DecidableEq Msg]
 
 /-- An occurrence written by a path is written by one of its steps. -/
 theorem count_wrP_pos {μ : Msg} {g : Endpoint E} :
-    ∀ {t : List (GlobalStep U E (Msgs Msg))}, 0 < Msgs.count μ (wrP g t) →
-      ∃ (m : Nat), ∃ d v, t[m]? = some (GlobalStep.write g d v) ∧ 0 < Msgs.count μ v
+    ∀ {t : List (GlobalStep U E (MessageMultiset Msg))}, 0 < MessageMultiset.count μ (pathWrites g t) →
+      ∃ (m : Nat), ∃ d v, t[m]? = some (GlobalStep.write g d v) ∧ 0 < MessageMultiset.count μ v
   | [], h => absurd h (Nat.lt_irrefl _)
   | t0 :: w, h => by
-    change 0 < Msgs.count μ (wr g t0 + wrP g w) at h
-    rw [Msgs.count_add] at h
-    by_cases h1 : 0 < Msgs.count μ (wr g t0)
+    change 0 < MessageMultiset.count μ (stepWrites g t0 + pathWrites g w) at h
+    rw [MessageMultiset.count_add] at h
+    by_cases h1 : 0 < MessageMultiset.count μ (stepWrites g t0)
     · cases t0 with
       | write q d v =>
         by_cases hq : q = g
         · subst hq
           refine ⟨0, d, v, rfl, ?_⟩
-          have : wr q (GlobalStep.write q d v : GlobalStep U E (Msgs Msg)) = v := if_pos rfl
+          have : stepWrites q (GlobalStep.write q d v : GlobalStep U E (MessageMultiset Msg)) = v := if_pos rfl
           rwa [this] at h1
-        · have : wr g (GlobalStep.write q d v : GlobalStep U E (Msgs Msg)) = 0 := if_neg hq
-          rw [this, Msgs.count_zero] at h1
+        · have : stepWrites g (GlobalStep.write q d v : GlobalStep U E (MessageMultiset Msg)) = 0 := if_neg hq
+          rw [this, MessageMultiset.count_zero] at h1
           exact absurd h1 (Nat.lt_irrefl _)
       | compute => exact absurd h1 (Nat.lt_irrefl _)
       | read => exact absurd h1 (Nat.lt_irrefl _)
@@ -149,13 +149,13 @@ theorem count_wrP_pos {μ : Msg} {g : Endpoint E} :
 
 /-- No record writes an occurrence of `μ` at `g`: the journal writes none. -/
 theorem count_wrJ_zero {μ : Msg} {g : Endpoint E} :
-    ∀ {J : List (Record U E (Msgs Msg))},
-      (∀ (k : Nat) r, J[k]? = some r → Msgs.count μ (wrP g r.steps) = 0) →
-      Msgs.count μ (wrJ g J) = 0
+    ∀ {J : List (Record U E (MessageMultiset Msg))},
+      (∀ (k : Nat) r, J[k]? = some r → MessageMultiset.count μ (pathWrites g r.steps) = 0) →
+      MessageMultiset.count μ (journalWrites g J) = 0
   | [], _ => rfl
   | r :: J, h => by
-    change Msgs.count μ (wrP g r.steps + wrJ g J) = 0
-    rw [Msgs.count_add, h 0 r rfl,
+    change MessageMultiset.count μ (pathWrites g r.steps + journalWrites g J) = 0
+    rw [MessageMultiset.count_add, h 0 r rfl,
       count_wrJ_zero (fun k r' hk => h (k + 1) r' (by simpa using hk))]
 
 end Counting
@@ -190,18 +190,18 @@ section Journal
 
 variable {W X U E0 Msg : Type} [DecidableEq U] [DecidableEq E0] [DecidableEq X] [DecidableEq Msg]
 
-local notation "E" => CName E0 X
-local notation "C" => Msgs Msg
+local notation "E" => ChannelName E0 X
+local notation "C" => MessageMultiset Msg
 
 /-- Provenance of the occurrences the records from position `p0` on write at `g`: each is
     written by a write step of a commit of `creA`, made after `j2` and before `t`, retained in
     `h` at the same journal position. -/
 def WritesFrom (tr : List (TraceStep W X U E C)) (creA : ExecutorIdentity U) (g : Endpoint E) (j2 p0 t : Nat)
     (J : List (Record U E C)) (h : List (CommittedExecution E C)) : Prop :=
-  ∀ (k : Nat) r, p0 ≤ k → J[k]? = some r → ∀ μ, 0 < Msgs.count μ (wrP g r.steps) →
+  ∀ (k : Nat) r, p0 ≤ k → J[k]? = some r → ∀ μ, 0 < MessageMultiset.count μ (pathWrites g r.steps) →
     ∃ c ∈ h, c.journalPosition = k ∧ j2 < c.traceIndex ∧ c.traceIndex < t ∧
       (∃ st, tr[c.traceIndex]? = some st ∧ ∃ w x n, st.l = .commit creA w x n c.steps) ∧
-      ∃ (i : Nat), ∃ u v, c.steps[i]? = some (LocalStep.write g u v) ∧ 0 < Msgs.count μ v
+      ∃ (i : Nat), ∃ u v, c.steps[i]? = some (LocalStep.write g u v) ∧ 0 < MessageMultiset.count μ v
 
 theorem writesFrom_mono {tr : List (TraceStep W X U E C)} {creA : ExecutorIdentity U} {g : Endpoint E}
     {j2 p0 t : Nat} {J : List (Record U E C)} {h : List (CommittedExecution E C)}
@@ -213,10 +213,10 @@ theorem writesFrom_mono {tr : List (TraceStep W X U E C)} {creA : ExecutorIdenti
 theorem writesFrom_append {tr : List (TraceStep W X U E C)} {creA : ExecutorIdentity U} {g : Endpoint E}
     {j2 p0 t : Nat} {J : List (Record U E C)} {h h' : List (CommittedExecution E C)}
     {r0 : Record U E C} (hI : WritesFrom tr creA g j2 p0 t J h) (hsub : ∀ c ∈ h, c ∈ h')
-    (hnew : ∀ μ, 0 < Msgs.count μ (wrP g r0.steps) →
+    (hnew : ∀ μ, 0 < MessageMultiset.count μ (pathWrites g r0.steps) →
       ∃ c ∈ h', c.journalPosition = J.length ∧ j2 < c.traceIndex ∧ c.traceIndex < t + 1 ∧
         (∃ st, tr[c.traceIndex]? = some st ∧ ∃ w x n, st.l = .commit creA w x n c.steps) ∧
-        ∃ (i : Nat), ∃ u v, c.steps[i]? = some (LocalStep.write g u v) ∧ 0 < Msgs.count μ v) :
+        ∃ (i : Nat), ∃ u v, c.steps[i]? = some (LocalStep.write g u v) ∧ 0 < MessageMultiset.count μ v) :
     WritesFrom tr creA g j2 p0 (t + 1) (J ++ [r0]) h' := by
   intro k r hk hr μ hμ
   rcases Nat.lt_or_ge k J.length with hlt | hge
@@ -269,7 +269,7 @@ theorem realizes_write {a : U} {sl : LocalStep E C} {p : Endpoint E} {d v : C}
 theorem writesFrom_step {ℓ : C → C → Prop} {M0 : RawState4 U E C}
     {tr : List (TraceStep W X U E C)} {creA : ExecutorIdentity U} {g : Endpoint E} {j2 p0 t : Nat}
     {st : TraceStep W X U E C} (hst : tr[t]? = some st)
-    (hstep : CStepL ℓ M0 st.pre st.l st.post) (hcan : CanonicalNamesFor creA tr)
+    (hstep : CEMStep ℓ M0 st.pre st.l st.post) (hcan : CanonicalNamesFor creA tr)
     (hA : ∃ aA, (identities M0 st.pre.k.J).executor aA = some creA ∧ ownerOf st.pre.k.M g = some aA)
     (ht : j2 < t) {h : List (CommittedExecution E C)}
     (hI : WritesFrom tr creA g j2 p0 t st.pre.k.J h) :
@@ -305,7 +305,7 @@ theorem writesFrom_step {ℓ : C → C → Prop} {M0 : RawState4 U E C}
       refine writesFrom_append hI (fun c hc => List.mem_append_left _ hc) ?_
       intro μ hμ
       obtain ⟨m, d, v, hm, hv⟩ := count_wrP_pos hμ
-      have hc' : Canonical x n 1 lw :=
+      have hc' : CanonicalNames x n 1 lw :=
         hcan _ (List.mem_of_getElem? hst) w x n lw rfl _ hR
       obtain ⟨sl, hsl, hrz⟩ := rpath_realizes_back (rpath_realizes hreal.1 hc' hP) hm
       have hsw := realizes_write hrz
@@ -323,14 +323,14 @@ theorem writesFrom_step {ℓ : C → C → Prop} {M0 : RawState4 U E C}
         subst he
         rw [ha] at hAid
         exact hc (Option.some.inj hAid)
-      have h0 : wrP g tt = 0 := wrP_other hw hAown hne
-      change 0 < Msgs.count μ (wrP g tt) at hμ
-      rw [h0, Msgs.count_zero] at hμ
+      have h0 : pathWrites g tt = 0 := wrP_other hw hAown hne
+      change 0 < MessageMultiset.count μ (pathWrites g tt) at hμ
+      rw [h0, MessageMultiset.count_zero] at hμ
       exact absurd hμ (Nat.lt_irrefl _)
 
 /-- How one transition changes the journal: a record appended, a prefix kept, or nothing. -/
 theorem journal_step {ℓ : C → C → Prop} {M0 : RawState4 U E C} {s s' : DEMState W X U E C}
-    {l : Label W X U E C} (h : CStepL ℓ M0 s l s') :
+    {l : Label W X U E C} (h : CEMStep ℓ M0 s l s') :
     (∃ r0, s'.k.J = s.k.J ++ [r0]) ∨ (∃ i, s'.k.J = s.k.J.take i) ∨ s'.k.J = s.k.J := by
   cases h with
   | other hd hne =>
@@ -357,8 +357,8 @@ section Unit
 
 variable {W X U E0 Msg : Type} [DecidableEq U] [DecidableEq E0] [DecidableEq X] [DecidableEq Msg]
 
-local notation "E" => CName E0 X
-local notation "C" => Msgs Msg
+local notation "E" => ChannelName E0 X
+local notation "C" => MessageMultiset Msg
 
 theorem validE_at {ℓ : C → C → Prop} {M0 : RawState4 U E C} {tr : List (TraceStep W X U E C)}
     (hrun : RunHypotheses ℓ M0 tr) (j : Nat) : ValidE ℓ M0 (stateAt M0 tr j).k :=
@@ -405,7 +405,7 @@ theorem composition_unit (ℓ : C → C → Prop) (M0 : RawState4 U E C) (π : P
   rw [hlP] at hstepP
   have hneP : lwP ≠ [] := fun h0 => by have := heff.1; simp [h0] at this
   obtain ⟨_, _, _, _, _, _, hRP', -⟩ := cstep_commit_full hstepP hneP
-  have hcP : Canonical xP nP 1 lwP := hcan creP stP (List.mem_of_getElem? hjP) wP xP nP lwP hlP _ hRP'
+  have hcP : CanonicalNames xP nP 1 lwP := hcan creP stP (List.mem_of_getElem? hjP) wP xP nP lwP hlP _ hRP'
   have hVP := validE_at hrun j2
   have hVP1 := validE_at hrun (j2 + 1)
   obtain ⟨b0, hb0dom, hb0q, hb0v, -⟩ :=
@@ -488,9 +488,9 @@ theorem composition_unit (ℓ : C → C → Prop) (M0 : RawState4 U E C) (π : P
   rw [show j2 + 1 + (j5 - (j2 + 1)) = j5 by omega] at hpre5 hI5
   -- no `env` occurrence other than `env(d)` is in the payload at `g` before `B`'s commit
   have hrec : ∀ μ d'', π.env μ = some d'' → d'' ≠ d → ∀ (k : Nat) rc,
-      (stateAt M0 tr j5).k.J[p + 1 + k]? = some rc → Msgs.count μ (wrP hd.requesterEnd rc.steps) = 0 := by
+      (stateAt M0 tr j5).k.J[p + 1 + k]? = some rc → MessageMultiset.count μ (pathWrites hd.requesterEnd rc.steps) = 0 := by
     intro μ d'' henv hne k rc hrc
-    rcases Nat.eq_zero_or_pos (Msgs.count μ (wrP hd.requesterEnd rc.steps)) with h0 | hpos
+    rcases Nat.eq_zero_or_pos (MessageMultiset.count μ (pathWrites hd.requesterEnd rc.steps)) with h0 | hpos
     · exact h0
     exfalso
     obtain ⟨c, hc, -, hc2, hc3, ⟨st, hst, w, x, n, hl⟩, i0, u0, v0, hi0, hv0⟩ :=
@@ -511,7 +511,7 @@ theorem composition_unit (ℓ : C → C → Prop) (M0 : RawState4 U E C) (π : P
       exact hne (Option.some.inj henv).symm
     · exact hH2 c hc' h4 hc2 (by omega) i0 u0 v0 hi0 ⟨d'', μ, henv, hv0⟩
   -- the payload at `g` right after the provisioning commit has no `env` occurrence
-  have hP0 : ∀ μ d'', π.env μ = some d'' → Msgs.count μ (pl (stateAt M0 tr (j2 + 1)).k.M hd.requesterEnd) = 0 := by
+  have hP0 : ∀ μ d'', π.env μ = some d'' → MessageMultiset.count μ (payloadAt (stateAt M0 tr (j2 + 1)).k.M hd.requesterEnd) = 0 := by
     intro μ d'' henv
     obtain ⟨cb', -, h1, -, -⟩ := handover_steps heff rfl
     obtain ⟨t0, ht0, c0, hc0⟩ := hrealP.2 _ _ h1
@@ -519,21 +519,21 @@ theorem composition_unit (ℓ : C → C → Prop) (M0 : RawState4 U E C) (π : P
     obtain ⟨-, hleg, hrest, hsplit⟩ := path_split hwP ht0
     have hleg0 := hleg
     obtain ⟨_, _, _, hfL⟩ := hleg0
-    have hz : pl (applyPath (stateAt M0 tr j2).k.M (tP.take hd.j1)) hd.requesterEnd = 0 := by
-      unfold pl
+    have hz : payloadAt (applyPath (stateAt M0 tr j2).k.M (tP.take hd.j1)) hd.requesterEnd = 0 := by
+      unfold payloadAt
       rw [dif_neg (show ¬ hd.requesterEnd.channel ∈ _ from hfL)]
-    have hz' := pl_step hleg hd.requesterEnd
-    have hdup : pl (apply (applyPath (stateAt M0 tr j2).k.M (tP.take hd.j1))
+    have hz' := payload_accounting_step hleg hd.requesterEnd
+    have hdup : payloadAt (apply (applyPath (stateAt M0 tr j2).k.M (tP.take hd.j1))
         (.duplicate aP c0 q hd.f hd.σ)) hd.requesterEnd = 0 := by
-      have e1 : rd hd.requesterEnd (GlobalStep.duplicate aP c0 q hd.f hd.σ : GlobalStep U E C) = 0 := rfl
-      have e2 : wr hd.requesterEnd (GlobalStep.duplicate aP c0 q hd.f hd.σ : GlobalStep U E C) = 0 := rfl
+      have e1 : stepReads hd.requesterEnd (GlobalStep.duplicate aP c0 q hd.f hd.σ : GlobalStep U E C) = 0 := rfl
+      have e2 : stepWrites hd.requesterEnd (GlobalStep.duplicate aP c0 q hd.f hd.σ : GlobalStep U E C) = 0 := rfl
       rw [e1, e2, CommMonoid.add_zero, CommMonoid.add_zero, hz] at hz'
       exact hz'
-    have hpath := pl_path (executionPath_legalPath hrest) hd.requesterEnd
+    have hpath := payload_accounting_path (executionPath_legalPath hrest) hd.requesterEnd
     rw [hdup, CommMonoid.zero_add, ← hsplit, ← hMP] at hpath
-    have hc := congrArg (Msgs.count μ) hpath
-    rw [Msgs.count_add] at hc
-    rcases Nat.eq_zero_or_pos (Msgs.count μ (wrP hd.requesterEnd (tP.drop (hd.j1 + 1)))) with hw0 | hwpos
+    have hc := congrArg (MessageMultiset.count μ) hpath
+    rw [MessageMultiset.count_add] at hc
+    rcases Nat.eq_zero_or_pos (MessageMultiset.count μ (pathWrites hd.requesterEnd (tP.drop (hd.j1 + 1)))) with hw0 | hwpos
     · omega
     exfalso
     obtain ⟨mm, d1, v1, hmm, hv1⟩ := count_wrP_pos hwpos
@@ -545,7 +545,7 @@ theorem composition_unit (ℓ : C → C → Prop) (M0 : RawState4 U E C) (π : P
   -- the payload at `g` in the state before `B`'s commit
   have hV5 := validE_at hrun j5
   have hBad : ∀ μ d'', π.env μ = some d'' → d'' ≠ d →
-      Msgs.count μ (pl (stateAt M0 tr j5).k.M hd.requesterEnd) = 0 := by
+      MessageMultiset.count μ (payloadAt (stateAt M0 tr j5).k.M hd.requesterEnd) = 0 := by
     intro μ d'' henv hne
     have hsplitJ : (stateAt M0 tr j5).k.J =
         (stateAt M0 tr (j2 + 1)).k.J ++ (stateAt M0 tr j5).k.J.drop (p + 1) := by
@@ -553,7 +553,7 @@ theorem composition_unit (ℓ : C → C → Prop) (M0 : RawState4 U E C) (π : P
     have hLeg := hV5.2.1
     rw [hsplitJ] at hLeg
     obtain ⟨ι', i', g', hLeg'⟩ := legalFrom_split _ hLeg
-    have hacc := pl_journal hLeg' hd.requesterEnd
+    have hacc := payload_accounting_journal hLeg' hd.requesterEnd
     have hrep : replayFrom (replayFrom M0 (stateAt M0 tr (j2 + 1)).k.J)
         ((stateAt M0 tr j5).k.J.drop (p + 1)) = (stateAt M0 tr j5).k.M := by
       rw [← replayFrom_append_all, ← hsplitJ]
@@ -561,8 +561,8 @@ theorem composition_unit (ℓ : C → C → Prop) (M0 : RawState4 U E C) (π : P
     have hrep1 : replayFrom M0 (stateAt M0 tr (j2 + 1)).k.J = (stateAt M0 tr (j2 + 1)).k.M :=
       hVP1.2.2.1
     rw [hrep, hrep1] at hacc
-    have hc := congrArg (Msgs.count μ) hacc
-    rw [Msgs.count_add, Msgs.count_add, hP0 μ d'' henv,
+    have hc := congrArg (MessageMultiset.count μ) hacc
+    rw [MessageMultiset.count_add, MessageMultiset.count_add, hP0 μ d'' henv,
       count_wrJ_zero (fun k rc hk => hrec μ d'' henv hne k rc
         (by rw [List.getElem?_drop] at hk; exact hk))] at hc
     omega
@@ -596,7 +596,7 @@ theorem composition_unit (ℓ : C → C → Prop) (M0 : RawState4 U E C) (π : P
     cases hR
     dsimp only at hvB
     subst hvB
-    have hcB : Canonical xB nB 1 lwB := hcan creB _ (List.mem_of_getElem? hjB) wB xB nB lwB rfl _ hRB
+    have hcB : CanonicalNames xB nB 1 lwB := hcan creB _ (List.mem_of_getElem? hjB) wB xB nB lwB rfl _ hRB
     have hrealB := rpath_realizes hreal.1 hcB hP
     obtain ⟨_, ⟨_, hwB, hMB⟩, _, hJB, _⟩ := hcom
     subst hpreB
@@ -663,14 +663,14 @@ theorem composition_unit (ℓ : C → C → Prop) (M0 : RawState4 U E C) (π : P
         rw [hu', hgh] at ht0
         obtain ⟨hpre1, hleg, -, -⟩ := path_split hwB ht0
         obtain ⟨hgL, hh, -⟩ := hleg
-        have hpl : pl (applyPath (stateAt M0 tr j5).k.M (tB.take ii)) hd.requesterEnd = u' + vv := by
-          unfold pl
+        have hpl : payloadAt (applyPath (stateAt M0 tr j5).k.M (tB.take ii)) hd.requesterEnd = u' + vv := by
+          unfold payloadAt
           rw [dif_pos hgL]
           exact hh
-        have hpath := pl_path (executionPath_legalPath hpre1) hd.requesterEnd
+        have hpath := payload_accounting_path (executionPath_legalPath hpre1) hd.requesterEnd
         rw [wrP_other hpre1 hAown haA, CommMonoid.add_zero, hpl] at hpath
-        have hc := congrArg (Msgs.count μ) hpath
-        rw [Msgs.count_add, Msgs.count_add, hBad μ d'' henv hne] at hc
+        have hc := congrArg (MessageMultiset.count μ) hpath
+        rw [MessageMultiset.count_add, MessageMultiset.count_add, hBad μ d'' henv hne] at hc
         omega
       subst hdd
       have href : ∀ j', j5 < j' → j' ≤ j → ∀ b dB,
