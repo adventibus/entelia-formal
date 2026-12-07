@@ -1,0 +1,136 @@
+/-
+  Entelia-Core — Contracts: environments (`spec/core.md` C6.0–C6.2)
+
+  A program's environment is a representation in its own data, `RegistryRef = Self |
+  Endpoint(e) | Pending(h)`, read through the program's interpretation `EnvironmentInterpretation`. It is not a
+  machine relation. This file gives:
+
+  * the environment clause of standard provisioning (E0–E3), on the child's initial data;
+  * the child's side for `Pending`: acceptance of `env(d)`, judged on the committed result of
+    each commit. Data inside a commit is free (SEM keeps the type only at commit boundaries);
+    keeping the environment afterwards is a composition hypothesis, not a contract;
+  * the requester's E3 delivery commit (inheritance, Self, framing, substitution);
+  * persistent access, a statement about a state.
+-/
+
+import Entelia.Core.Contract.Request
+
+namespace Entelia.Core
+
+open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.CEM
+
+set_option linter.unusedSectionVars false
+
+variable {U E C : Type} [DecidableEq U] [DecidableEq E] [CommMonoid C]
+variable {Msg : Type} [DecidableEq Msg]
+
+/-- C6.0: `RegistryRef`. -/
+inductive RegistryRef (E : Type) where
+  | self
+  | endpoint (e : Ref E)
+  | pending (h : Ref E)
+  deriving DecidableEq
+
+/-- C6.0, C6.1: how a family of programs represents its environment in data: `ref d` is the
+    RegistryRef of data `d` (`none`: the type uses no registry, and the clause is void for
+    it); `isReg`, `entry` and `res` say whether `d` is registry data, its entries and its
+    reserved endpoints (all false for a non-registry). -/
+structure EnvironmentInterpretation (E C : Type) where
+  ref : C → Option (RegistryRef E)
+  isRegistry : C → Prop
+  entry : C → Ref E → Prop
+  reserved : C → Ref E → Prop
+
+/-! ## The environment clause (C6.1) -/
+
+/-- C6.1, provider provisioning: E0 (`Self`, a registry type), E2 (`Endpoint(f_k)` for one
+    of the child's access ends `fs`), or E3 (`Pending(h)` with `h` the child's handover end,
+    channel requests only). -/
+def ProvisioningEnvironment (ρ : EnvironmentInterpretation E C) (v : C) (_eb : Ref E) (fs : List (Ref E)) (h : Option (Ref E)) :
+    Prop :=
+  ρ.ref v = none ∨ (ρ.ref v = some .self ∧ ρ.isRegistry v) ∨
+    (∃ f ∈ fs, ρ.ref v = some (.endpoint f)) ∨ (∃ hh, h = some hh ∧ ρ.ref v = some (.pending hh))
+
+/-- C6.1, registry Create: E0 (an independent registry) or E1 (`Endpoint(ē)`, the child's
+    spawn end, whose other end the creating registry keeps and registers). -/
+def CreationEnvironment (ρ : EnvironmentInterpretation E C) (v : C) (eb : Ref E) (_fs : List (Ref E)) (_h : Option (Ref E)) :
+    Prop :=
+  ρ.ref v = none ∨ (ρ.ref v = some .self ∧ ρ.isRegistry v) ∨ ρ.ref v = some (.endpoint eb)
+
+/-- An environment clause, applied to the child's data `v`, its spawn end `ē`, its access
+    ends and its handover end (if any). -/
+abbrev EnvironmentClause (E C : Type) := C → Ref E → List (Ref E) → Option (Ref E) → Prop
+
+/-! ## The child's side of `Pending` (C6.1) -/
+
+/-- An occurrence of an environment message `env(d)` in the payload `v`. -/
+def CarriesEnvironmentMessage (π : Protocol E Msg) (v : Msgs Msg) (d : Ref E) : Prop :=
+  ∃ μ, π.env μ = some d ∧ 0 < Msgs.count μ v
+
+/-- `v` carries some environment message. -/
+def CarriesAnyEnvironmentMessage (π : Protocol E Msg) (v : Msgs Msg) : Prop := ∃ d, CarriesEnvironmentMessage π v d
+
+/-- C6.1, acceptance, on the committed result of one local execution from `Λ` to `Λ'` (a
+    commit that ends the executor is unconstrained):
+    * from `Pending(h)`, the commit ends in `Pending(h)`, or in `Endpoint(d)` where it read an
+      occurrence of `env(d)` through `h`, and at its end `d` is owned and not an entry, and a
+      registry has `d` reserved;
+    * from `Endpoint(d)`, a commit that reads an `env` message ends in `Endpoint(d)`.
+    Intermediate data is not constrained. -/
+def AcceptsEnvironment (π : Protocol E Msg) (ρ : EnvironmentInterpretation E (Msgs Msg)) (Λ : LView E (Msgs Msg))
+    (lw : List (LStep E (Msgs Msg))) : Prop :=
+  ∀ Λ', lviewAfter Λ lw = some Λ' →
+    (∀ h, ρ.ref Λ.priv = some (.pending h) →
+      ρ.ref Λ'.priv = some (.pending h) ∨
+      ∃ d, ρ.ref Λ'.priv = some (.endpoint d) ∧ Λ'.owned d ∧ ¬ ρ.entry Λ'.priv d ∧
+        (ρ.isRegistry Λ'.priv → ρ.reserved Λ'.priv d) ∧
+        ∃ (i : Nat), ∃ u v, lw[i]? = some (LStep.read h u v) ∧ CarriesEnvironmentMessage π v d) ∧
+    (∀ d, ρ.ref Λ.priv = some (.endpoint d) →
+      (∃ (i : Nat), ∃ p u v, lw[i]? = some (LStep.read p u v) ∧ CarriesAnyEnvironmentMessage π v) →
+      ρ.ref Λ'.priv = some (.endpoint d))
+
+/-- The child's clause (H3, conformance part) on its retained history. -/
+def EnvironmentAcceptanceContract (π : Protocol E Msg) (ρ : EnvironmentInterpretation E (Msgs Msg)) (h : List (CommittedExecution E (Msgs Msg))) :
+    Prop :=
+  ∀ c ∈ h, AcceptsEnvironment π ρ c.view c.steps
+
+/-! ## The requester's E3 delivery (C6.1) -/
+
+/-- No `env` message occurrence is written through `g` in `lw` (H2 for other commits). -/
+def NoEnvironmentMessageOn (π : Protocol E Msg) (g : Ref E) (lw : List (LStep E (Msgs Msg))) : Prop :=
+  ∀ (j : Nat), ∀ u v, lw[j]? = some (LStep.write g u v) → ¬ CarriesAnyEnvironmentMessage π v
+
+/-- Exactly one `env` message occurrence is written through `g` in `lw`: copy 0 of `μ`, with
+    `env(μ) = d`, in the write at `i`. -/
+def OneEnvironmentMessageOn (π : Protocol E Msg) (g : Ref E) (d : Ref E) (lw : List (LStep E (Msgs Msg))) :
+    Prop :=
+  ∃ (i : Nat), ∃ u v μ, lw[i]? = some (LStep.write g u v) ∧ π.env μ = some d ∧
+    Msgs.count μ v = 1 ∧
+    ∀ (j : Nat), ∀ u' v' μ', lw[j]? = some (LStep.write g u' v') → π.env μ' ≠ none →
+      0 < Msgs.count μ' v' → j = i ∧ μ' = μ
+
+/-- C6.1, E3 delivery: one commit of the requester holding the handover end `g` gives the
+    child the endpoint `d` and writes exactly one `env(d)` occurrence on `g`:
+    * inheritance or substitution: a dup across `r` (`r_A` or `r'`), whose new end `d` is
+      transferred over `g`; the other new end goes to the owner of `r̄`;
+    * Self or framing: a dup across `g`, which gives the child `d` directly; the requester
+      keeps `d̄`.
+    `r = none` is the second case. -/
+def EnvironmentDelivery (π : Protocol E Msg) (g : Ref E) (r : Option (Ref E)) (d : Ref E)
+    (lw : List (LStep E (Msgs Msg))) : Prop :=
+  OneEnvironmentMessageOn π g d lw ∧
+  match r with
+  | some r => ∃ (i j : Nat), ∃ f σ, lw[i]? = some (LStep.dup r f σ) ∧ d = ⟨f, σ⟩ ∧
+      lw[j]? = some (LStep.xfer d g)
+  | none => ∃ (i : Nat), ∃ f σ, lw[i]? = some (LStep.dup g f σ) ∧ d = ⟨f, σ.flip⟩
+
+/-! ## Persistent access (C6.2 X4.2) -/
+
+/-- C6.2: persistent access of `creB` to registry `creR` through `d`, in state `s` (actual
+    names): `B`'s RegistryRef is `Endpoint(d)`, `d ∈ O_B`, and `o(d̄) = R`. -/
+def PersistentAccess (M0 : RawState4 U E C) (ρ : EnvironmentInterpretation E C) {W X : Type}
+    (s : DState W X U E C) (creB creR : Cre U) (d : Ref E) : Prop :=
+  ∃ b dB, (ids M0 s.k.J).exec b = some creB ∧ s.k.M.2.lookup b = some dB ∧
+    ρ.ref dB = some (.endpoint d) ∧ ownerOf s.k.M d = some b ∧ OwnerIs M0 s creR d.dual
+
+end Entelia.Core

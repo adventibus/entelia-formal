@@ -1,6 +1,6 @@
 # Entelia — Overview
 
-**Formal specification · Verification roadmap** · Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
+**Formal specification v0.1.0 (2026-12-07): Foundations, EM, DEM, SEM, CEM and Entelia-Core; Entelia-SEL not included · Verification roadmap** · Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
 
 ## 1. Purpose and the mathematical models
 
@@ -15,7 +15,7 @@ $$\operatorname{Conforms}_A(\rho)\ \Longrightarrow\ \operatorname{Guarantees}_A(
 
 A wrong program may compute wrong results, and voids the program guarantees of its own executors. It can never change another executor's private state, use an endpoint it does not own, or break the atomicity of an execution. An implementation must enforce the same access limits: an arbitrary native program is not safe by itself.
 
-Entelia is specified as four general mathematical models, the formal model of the actual system that instantiates them (Entelia-Core, §1.1), and the formal contracts of its standard executors (Entelia-SEL, §1.2). Each general model solves one problem that the model below leaves open, and adds only the structure that problem needs. These are mathematical models, not software architecture layers: how an implementation is divided into components is decided separately and need not follow these boundaries.
+Entelia is specified as four general mathematical models, the concrete machine that instantiates them (CEM), the composition model of the actual system on it (Entelia-Core, §1.1), and the formal contracts of its standard functionality (Entelia-SEL, §1.2). Each general model solves one problem that the model below leaves open, and adds only the structure that problem needs. These are mathematical models, not software architecture layers: how an implementation is divided into components is decided separately and need not follow these boundaries.
 
 | Model | Question | Purpose | Document | Lean |
 |---|---|---|---|---|
@@ -23,14 +23,15 @@ Entelia is specified as four general mathematical models, the formal model of th
 | **Execution Machine** (EM) | How is that computation executed? | How a Worker (physical, replaceable) realizes the computation of a logical executor: unit executions applied atomically, history, execution opportunities, robustness against the Worker's behaviour and failure (E12). | [`execution.md`](execution.md) | `Entelia/Execution/` |
 | **Distributed Execution Machine** (DEM) | How is that execution distributed? | The safe asynchronous, distributed realization of the EM by independent Workers, preserving its semantics and robustness | [`distributed.md`](distributed.md) | `Entelia/Distributed/` |
 | **Specialized Executor Machine** (SEM) | What does each executor compute? | The execution semantics of developer-defined programs, selected by the type carried in executor data: specialization and conformance only | [`specialized.md`](specialized.md) | `Entelia/Specialized/` |
-| **Entelia-Core** (formal specification) | How is the actual system built? | The SEM instantiated as a common execution environment: data representation, open types, the uniform execution contract, interfaces, initial configuration; registration, discovery and provisioning as compositions of ordinary programs | [`core.md`](core.md) | `Entelia/Core/` |
-| **Entelia-SEL** (formal contracts) | Which standard executors does Entelia provide? | The Standard Program Model and the contracts of the standard executors (User, Root, Generic Provider, Session, Agent, Tool) with external implementations | [`sel.md`](sel.md) (draft) | not yet |
+| **Concrete Executor Machine** (CEM) | On which machine does the actual system run? | The SEM instantiated as a common execution environment: data representation, open types, the uniform execution contract, interfaces, conditions on an initial configuration; registration, discovery and provisioning shown expressible by witness programs | [`cem.md`](cem.md) | `Entelia/CEM/` |
+| **Entelia-Core** (formal specification) | How is the actual system composed? | The Standard Program Model, interaction and external implementation contracts, the bootstrap ($u$ and Root), and the system programs User, Root and Generic Provider | [`core.md`](core.md) | `Entelia/Core/` |
+| **Entelia-SEL** (formal contracts) | Which standard functionality does Entelia provide? | The contracts of Session, Agent, Tool, Workspace, Sandbox and Model with external implementations | [`sel.md`](sel.md) (draft, not in v0.1.0) | not yet |
 
 **Executor and Worker.** An executor is the logical subject of computation: it exists in the machine, from Spawn to termination, with private data, endpoints and ownership. A Worker is the physical realization of that computation, abstracted: it may fail and be replaced, and its temporary state is not part of the machine. $\mathsf M_0$–$\mathsf M_5$ define the executors' computations; the EM is the first model with a Worker. Its question is how the semantics of the logical machine is kept against the behaviour and failure of physical Workers; atomicity, durability and robustness are the guarantees that separation needs.
 
 **EM and DEM.** The EM is the synchronous reference machine: logically one Worker, and an execution is computed from and applied to the same state. The DEM is its asynchronous realization: many Workers compute at once, each from a local view observed earlier, and the result is realized on the later actual state. Execution rights make explicit, for a distributed setting, the exclusivity that is implicit in the EM. The DEM preserves the EM's execution semantics; it does not invent new execution rules.
 
-**The SEM is the last general model.** No further machine follows it. Entelia-Core is not a machine: it is the SEM with fixed parameters, programs, initial state and Worker contract, and it adds no operation, state or transition. If a property below turns out to be missing, the model responsible for it is completed instead:
+**The SEM is the last general model.** No further machine follows it. The CEM is not another general machine: it is the SEM with fixed parameters and Worker contract, and it adds no operation, state or transition. Entelia-Core composes programs on it and adds none either. If a property below turns out to be missing, the model responsible for it is completed instead:
 
 | Property | Model |
 |---|---|
@@ -42,10 +43,11 @@ Entelia is specified as four general mathematical models, the formal model of th
 | preserving Executable, and conditional progress | DEM |
 | defining and running arbitrary programs | SEM |
 | preserving program semantics | SEM with the DEM |
-| the actual system: data, execution contract, interfaces, initial configuration, composition | Entelia-Core |
-| Agent, Tool and the Agent's environment | Entelia-SEL |
+| the actual machine: data, execution contract, interfaces | CEM |
+| the actual system: initial configuration, system programs, composition | Entelia-Core |
+| Session, Agent, Tool and the Agent's environment | Entelia-SEL |
 
-Inside the Mathematical Foundations, $\mathsf M_0$ (State Machine), $\mathsf M_1$ (Executor), $\mathsf M_2$ (Concurrent Executor), $\mathsf M_3$ (Private Executor), $\mathsf M_4$ (Channel) and $\mathsf M_5$ (Capability Channel) are successive specializations. The EM, the DEM and the SEM are not further levels of that chain. Each is a model of its own, built on the one before it. Core's initial configuration has two ordinary executors, a user executor exposed to the outside world and Root, connected by one channel; Provider is a role of any executor that creates others; neither is a type of Core (`core.md` C0, C5). Authentication and authorization are programs' own concerns, not Core's. Agent and Tool are standard executors of Entelia-SEL. None of them is a model.
+Inside the Mathematical Foundations, $\mathsf M_0$ (State Machine), $\mathsf M_1$ (Executor), $\mathsf M_2$ (Concurrent Executor), $\mathsf M_3$ (Private Executor), $\mathsf M_4$ (Channel) and $\mathsf M_5$ (Capability Channel) are successive specializations. The EM, the DEM and the SEM are not further levels of that chain. Each is a model of its own, built on the one before it. Core's initial configuration has two ordinary executors, a user executor exposed to the outside world and Root, connected by one channel (`core.md` C7); Provider is a role of any executor that creates others; the CEM knows neither (`cem.md` K0). Authentication and authorization are programs' own concerns, not the CEM's or Core's. Agent and Tool are standard executors of Entelia-SEL. None of them is a model.
 
 ### 1.1 Entelia as a whole
 
@@ -55,28 +57,29 @@ Inside the Mathematical Foundations, $\mathsf M_0$ (State Machine), $\mathsf M_1
 | EM | atomic execution semantics | this repository |
 | DEM | distributed execution semantics | this repository |
 | SEM | program specialization semantics | this repository |
-| **Entelia-Core** | the SEM's concrete system instance and the execution infrastructure | formal specification here; API specification, runtime and SDK in `entelia` |
-| **Entelia-SEL** (Standard Executor Library) | standard executors built with Core | formal contracts here; executors in `entelia` |
+| **CEM** | the SEM's concrete system instance and the execution infrastructure | formal specification here; API specification, runtime and SDK in `entelia` |
+| **Entelia-Core** | the system composition: Standard Program Model, bootstrap, User, Root, Generic Provider | formal specification here; programs in `entelia` |
+| **Entelia-SEL** (Standard Executor Library) | standard functionality built on Core | formal contracts here; executors in `entelia` |
 | Applications | services built with Core and SEL | outside Entelia |
 
-The Foundations to the SEM are general mathematical models. Definitions specific to Entelia first appear in Entelia-Core. The design and verification order is
+The Foundations to the SEM are general mathematical models. Definitions specific to Entelia first appear in the CEM. The design and verification order is
 
-$$\mathsf{Foundations}\to\mathsf{EM}\to\mathsf{DEM}\to\mathsf{SEM}\to\mathsf{Core}\to\mathsf{SEL}.$$
+$$\mathsf{Foundations}\to\mathsf{EM}\to\mathsf{DEM}\to\mathsf{SEM}\to\mathsf{CEM}\to\mathsf{Core}\to\mathsf{SEL}.$$
 
-**Entelia-Core** exists to run and compose arbitrary executors safely, not to run Agents. It has four parts, kept distinct:
+**The CEM** exists to run and compose arbitrary executors safely, not to run Agents. With Core's system programs it has four parts, kept distinct:
 
 | Part | Content | Verified |
 |---|---|---|
-| Core Formal Specification | $\mathsf{Core}[\mathcal T]=\mathsf{SEM}[\mathcal I_{\mathrm{Core}}]$: data representation, open types, the uniform execution contract, interfaces, initial configuration; general guarantees, and composition guarantees on concrete programs | Lean, in this repository |
-| Core API Specification | Engine API (the DEM transitions), Executor SDK, channel interface, External API (`core.md` C4) | checked against the formal specification |
-| Core Runtime | realizes the EM, the DEM and the Core contracts; the store gives atomic, durable state | implementation, checked against the specifications |
+| Formal Specification | $\mathsf{CEM}[\mathcal T]=\mathsf{SEM}[\mathcal I_{\mathrm{Core}}]$: data representation, open types, the uniform execution contract, interfaces, initial configurations; general guarantees, and composition guarantees on witness programs ([`cem.md`](cem.md)); the system composition ([`core.md`](core.md)) | Lean, in this repository |
+| Core API Specification | Engine API (the DEM transitions), Executor SDK, channel interface, External API (`cem.md` K4) | checked against the formal specification |
+| Core Runtime | realizes the EM, the DEM and the CEM contracts; the store gives atomic, durable state | implementation, checked against the specifications |
 | Core SDK | programming interfaces to define arbitrary executor types and programs, implement Workers, use channels, build local executions with canonical names, and write reference programs such as a registry and providers; not specific to Agents | implementation |
 
-An API exposes Core's semantics; it creates no execution semantics of its own. External ingress, egress and executability use SEM S6 (`core.md` C4); that an external party is who it claims is a hypothesis on the boundary executor's Worker, not a consequence of the formal model.
+An API exposes the CEM's semantics; it creates no execution semantics of its own. External ingress, egress and executability use SEM S6 (`cem.md` K4); that an external party is who it claims is a hypothesis on the boundary executor's Worker, not a consequence of the formal model.
 
 ### 1.2 Entelia-SEL
 
-SEL is the set of standard executors defined with the Core SDK: Agent (harness, reasoning, planning, context management, subagent orchestration) and Tool (environment interaction: Workspace, Model, MCP, Sandbox, human interaction). **SEL uses no special Core privilege and no private operation:** every SEL executor is one a developer could implement with the Core SDK. Core stays independent of changes in Agent technology; new harnesses, MCP implementations, model providers or workspace backends extend SEL only.
+SEL is the set of standard executors defined with the Core SDK on Entelia-Core: Session Provider and Session (per-user environments), Agent (harness, reasoning, planning, context management, subagent orchestration) and Tool (environment interaction: Workspace, Model, MCP, Sandbox, human interaction). **SEL uses no special Core privilege and no private operation:** every SEL executor is one a developer could implement with the Core SDK. Core stays independent of changes in Agent technology; new harnesses, MCP implementations, model providers or workspace backends extend SEL only.
 
 Each standard executor can have a formal contract:
 
@@ -107,12 +110,13 @@ The relations differ in kind. Only the Foundations are a chain of one-step refin
 | EM $\to\mathsf M_5$, restore | restoration | A restore is not a forward execution. It yields $\operatorname{Replay}(M_0,J[{:}i])$, the state committed at that journal boundary, with a legal prefix and $\operatorname{Valid}_E$ (E-D1, E-D2). | yes |
 | DEM $\to$ EM, transitions | stuttering projection | The projection $e\mapsto k_e$ maps every DEM transition to no change (acquire, release, revoke), an EM commit, an EM empty commit or an EM restore (D-1); every reachable DEM state has a reachable EM state (D-1 corollary). | yes |
 | DEM $\to$ EM, realization | realization | A local execution built on an activation's view is realized as an EM commit on the actual, later state, with the arrivals since observation kept exactly (D-T, D-T exactness, D-I, D-T at the DEM); every local execution under a held right is committable. Every held right stays related to the actual state (D-4, from D-V1 and D-V2). | yes |
-| Core $\to$ SEM | instantiation | Core fixes $\mathcal I_{\mathrm{Core}}$ (types open), $M_0$ and its execution contract; every SEM result holds for it. | specification rewritten; Lean next |
+| CEM $\to$ SEM | instantiation | The CEM fixes $\mathcal I_{\mathrm{Core}}$ (types open) and its execution contract; every SEM result holds for it. | yes (`CEM/`): G2–G6 |
+| Core $\to$ CEM | composition | Core's programs are SEM programs on the CEM (P-1); its bootstrap is a CEM initial configuration; its theorems use the CEM's as lemmas. | in part (`Core/`): C-L1–C-L7 |
 | SEM $\to$ DEM | program conformance | The SEM adds no state and no transition. Its program relation $\mathcal B$ selects, by type, which local executions an executor's program may commit, including the empty one; every program execution is locally legal. Its guarantees hold for DEM runs in which the commits of the named executors conform. | yes (`Specialized/`): S-1–S-3 |
 
 ## 3. Identifiers
 
-Statements and sections are labelled by model: E-… and E0–E12 for the EM, D-… and D0–D12 for the DEM, S-… and S0–S10 for the SEM, C0–C11 for Entelia-Core. The Lean names follow: for example `e_A2`, `d_4`, `EState`, `DState`, `ReachD`.
+Statements and sections are labelled by model: E-… and E0–E12 for the EM, D-… and D0–D12 for the DEM, S-… and S0–S10 for the SEM, K0–K11 for the CEM, C0–C12 for Entelia-Core, SEL0–SEL8 for Entelia-SEL. The Lean names follow: for example `e_A2`, `d_4`, `EState`, `DState`, `ReachD`.
 
 ## 4. Verification state
 
@@ -126,10 +130,11 @@ Statements and sections are labelled by model: E-… and E0–E12 for the EM, D-
 | 4a | DEM: preserving Executable; option 3 for `SideOK` | Approved 2026-12-06 ([`distributed.md`](distributed.md) D12). Done 2026-12-06: option 3 (Foundation, DEM: `SideOK` removed, D-I, every `LExecN` under a held right committable), acquire requires `Executable`, the empty commit under every held right, D-W |
 | 5 | SEM specification | Approved 2026-12-06; reduced the same day to specialization and conformance ([`specialized.md`](specialized.md) S10) |
 | 6 | SEM Lean, concrete run, review | Done 2026-12-06 ([`specialized.md`](specialized.md) S8) |
-| 7 | Entelia-Core specification | Approved 2026-12-06, rewritten after review ([`core.md`](core.md) C11) |
-| 8 | Entelia-Core Lean, concrete run, review | Next ([`core.md`](core.md) C10) |
-| 9 | Core API specification | After the Core formal specification |
-| 10 | Entelia-SEL formal contracts | After Core |
+| 7 | CEM specification (formerly Entelia-Core) | Approved 2026-12-06, rewritten after review ([`cem.md`](cem.md) K11) |
+| 8 | CEM Lean, concrete run, review | Done and closed 2026-12-06 ([`cem.md`](cem.md) K10) |
+| 9 | Entelia-Core specification and Lean | Restructured 2026-12-07 ([`core.md`](core.md)): reordered 2026-12-07 into System Model (C0–C8), Programming Model (C9), Interfaces (C10), witnesses and records (C11, C12); C9 closed; C2–C6 contracts approved; contracts, witnesses and acceptance runs A–E formalized; closed 2026-12-07 after the closing review (C12.3); released in v0.1.0 |
+| 10 | Core API specification | After the Core formal specification |
+| 11 | Entelia-SEL formal contracts | Next version; not in v0.1.0 ([`sel.md`](sel.md), draft) |
 
 Every Lean change keeps the gates of `CLAUDE.md`: a clean build, no `sorry`, `admit` or `axiom`, `#print axioms` limited to `propext` and `Quot.sound`, and `leanchecker`.
 

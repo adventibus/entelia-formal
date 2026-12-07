@@ -1,20 +1,20 @@
 /-
-  Entelia-SEL — Proofs: the Standard Program Model over a run's history (`spec/sel.md` SEL2.4)
+  Entelia-Core — Proofs: the Standard Program Model over a run's history (`spec/core.md` C9.4)
 
   For an executor of the conforming set `A` created with a state of the Standard Program's
   type `τ`: in every state of a run, restores included, its data decodes to a state reached
   from its initial state by the expansion of its history, a path of handler and transition
-  edges (`sel_history`). P-2 over the run (`sel_graph`, `sel_refine`) and P-6 (`sel_inv`)
-  follow. The proof is G6's (`Core/Proofs/Stability.lean`), with the expansion of each
+  edges (`core_history`). P-2 over the run (`core_graph`, `core_refine`) and P-6 (`core_inv`)
+  follow. The proof is G6's (`CEM/Proofs/Stability.lean`), with the expansion of each
   commit (`sprog_expansion`) in place of clause 3, and the right's view holding the
   executor's data (DEM `Rel`).
 -/
 
-import Entelia.SEL.Proofs.Program
+import Entelia.Core.Proofs.Program
 
-namespace Entelia.SEL
+namespace Entelia.Core
 
-open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Specialized Entelia.Core
+open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Specialized Entelia.CEM
 
 set_option linter.unusedSectionVars false
 
@@ -186,10 +186,10 @@ theorem hInv_step (hv : Valid4 M0) (hB : I.B τ = P.B) (hVal : P.Valid) (hIA : I
       obtain ⟨x0, hx0, hI0⟩ := init_of hIA hTI hty
       exact ⟨x0, x0, hx0, hI0, hx0, .refl x0, hty⟩
 
-/-- SEL2.4 over a run: in every state of a DEM run conforming for `A` with typed creation in
+/-- C9.4 over a run: in every state of a DEM run conforming for `A` with typed creation in
     `T`, restores included, every live executor of `A` created with a state of type `τ` has a
     state reached from its initial state by its expansion, and keeps type `τ`. -/
-theorem sel_history (hv : Valid4 M0) (hB : I.B τ = P.B) (hVal : P.Valid) (hIA : InitAgree I τ P)
+theorem core_history (hv : Valid4 M0) (hB : I.B τ = P.B) (hVal : P.Valid) (hIA : InitAgree I τ P)
     {A : Cre U → Prop} (hinit : InitTypedIn I T M0 A) {s : DState W X U E C}
     (hs : StateMachine.Steps ⟨fun s s' => ∃ l, GStepL I M0 A T s l s'⟩ (dinit M0) s) :
     ∀ b c d d0, (ids M0 s.k.J).exec b = some c → A c → s.k.M.2.lookup b = some d →
@@ -215,7 +215,7 @@ theorem sel_history (hv : Valid4 M0) (hB : I.B τ = P.B) (hVal : P.Valid) (hIA :
 
 /-- P-2 over a run (state transition integrity): the control state of such an executor has
     moved from its initial one along `R_h` and `R_t` edges. -/
-theorem sel_graph (hv : Valid4 M0) (hB : I.B τ = P.B) (hVal : P.Valid) (hIA : InitAgree I τ P)
+theorem core_graph (hv : Valid4 M0) (hB : I.B τ = P.B) (hVal : P.Valid) (hIA : InitAgree I τ P)
     (hG : P.Graph) {A : Cre U → Prop} (hinit : InitTypedIn I T M0 A) {s : DState W X U E C}
     (hs : StateMachine.Steps ⟨fun s s' => ∃ l, GStepL I M0 A T s l s'⟩ (dinit M0) s)
     {b : U} {c : Cre U} {d d0 : C} (hb : (ids M0 s.k.J).exec b = some c) (hA : A c)
@@ -223,13 +223,13 @@ theorem sel_graph (hv : Valid4 M0) (hB : I.B τ = P.B) (hVal : P.Valid) (hIA : I
     (hty : typeOf I d0 = some τ) :
     ∃ x0 x, P.get d0 = some x0 ∧ P.Init x0 ∧ P.get d = some x ∧
       Star (fun a b => P.Rh a b ∨ P.Rt a b) (P.ctl x0) (P.ctl x) := by
-  obtain ⟨x0, x, h0, hI0, hx, hch, _⟩ := sel_history hv hB hVal hIA hinit hs b c d d0 hb hA hd hc hty
+  obtain ⟨x0, x, h0, hI0, hx, hch, _⟩ := core_history hv hB hVal hIA hinit hs b c d d0 hb hA hd hc hty
   exact ⟨x0, x, h0, hI0, hx, chain_graph hG hch⟩
 
 /-- P-2 over a run (refinement): through a projection under which every edge stutters or takes
     a base step, the executor's history projects to a run of the base machine up to
     stuttering. -/
-theorem sel_refine (hv : Valid4 M0) (hB : I.B τ = P.B) (hVal : P.Valid) (hIA : InitAgree I τ P)
+theorem core_refine (hv : Valid4 M0) (hB : I.B τ = P.B) (hVal : P.Valid) (hIA : InitAgree I τ P)
     {Xb : Type} (π : P.X → Xb) (Rb : Xb → Xb → Prop)
     (hH : ∀ Λ x e x', P.H Λ x e x' → π x' = π x ∨ Rb (π x) (π x'))
     (hT : ∀ Λ x o x', P.T Λ x o x' → π x' = π x ∨ Rb (π x) (π x'))
@@ -239,13 +239,13 @@ theorem sel_refine (hv : Valid4 M0) (hB : I.B τ = P.B) (hVal : P.Valid) (hIA : 
     (hd : s.k.M.2.lookup b = some d) (hc : creData M0 s.k.J c = some d0)
     (hty : typeOf I d0 = some τ) :
     ∃ x0 x, P.get d0 = some x0 ∧ P.get d = some x ∧ Star Rb (π x0) (π x) := by
-  obtain ⟨x0, x, h0, _, hx, hch, _⟩ := sel_history hv hB hVal hIA hinit hs b c d d0 hb hA hd hc hty
+  obtain ⟨x0, x, h0, _, hx, hch, _⟩ := core_history hv hB hVal hIA hinit hs b c d d0 hb hA hd hc hty
   exact ⟨x0, x, h0, hx, chain_refine π Rb hH hT hch⟩
 
 /-- P-6 over a run (invariant preservation): an invariant of the initial states preserved by
     every handler and transition holds in every state of such an executor, restores
     included. -/
-theorem sel_inv (hv : Valid4 M0) (hB : I.B τ = P.B) (hVal : P.Valid) (hIA : InitAgree I τ P)
+theorem core_inv (hv : Valid4 M0) (hB : I.B τ = P.B) (hVal : P.Valid) (hIA : InitAgree I τ P)
     (Inv : P.X → Prop) (h0 : ∀ x, P.Init x → Inv x)
     (hH : ∀ Λ x e x', P.H Λ x e x' → Inv x → Inv x')
     (hT : ∀ Λ x o x', P.T Λ x o x' → Inv x → Inv x')
@@ -255,7 +255,7 @@ theorem sel_inv (hv : Valid4 M0) (hB : I.B τ = P.B) (hVal : P.Valid) (hIA : Ini
     (hd : s.k.M.2.lookup b = some d) (hc : creData M0 s.k.J c = some d0)
     (hty : typeOf I d0 = some τ) :
     ∃ x, P.get d = some x ∧ Inv x := by
-  obtain ⟨x0, x, _, hI0, hx, hch, _⟩ := sel_history hv hB hVal hIA hinit hs b c d d0 hb hA hd hc hty
+  obtain ⟨x0, x, _, hI0, hx, hch, _⟩ := core_history hv hB hVal hIA hinit hs b c d d0 hb hA hd hc hty
   exact ⟨x, hx, chain_inv Inv hH hT hch (h0 x0 hI0)⟩
 
 section CoreRun
@@ -264,9 +264,9 @@ variable {E0 X' : Type} [DecidableEq E0] [DecidableEq X']
 variable {I : Instance (CName E0 X') C} {M0 : RawState4 U (CName E0 X') C} {T : I.T → Prop}
 variable {τ : I.T} {P : SProg I τ}
 
-/-- SEL2.4 over a Core run (`spec/core.md` C8): the history theorem for every Core run that
+/-- C9.4 over a CEM run (`spec/cem.md` K8): the history theorem for every CEM run that
     conforms for `A` with typed creation in `T`. -/
-theorem sel_history_core (hv : Valid4 M0) (hB : I.B τ = P.B) (hVal : P.Valid)
+theorem core_history_cem (hv : Valid4 M0) (hB : I.B τ = P.B) (hVal : P.Valid)
     (hIA : InitAgree I τ P) {A : Cre U → Prop} (hinit : InitTypedIn I T M0 A)
     {s : DState W X' U (CName E0 X') C}
     (hs : StateMachine.Steps ⟨fun s s' => ∃ l, CSStepL I M0 A T s l s'⟩ (dinit M0) s) :
@@ -281,8 +281,8 @@ theorem sel_history_core (hv : Valid4 M0) (hB : I.B τ = P.B) (hVal : P.Valid)
     induction h with
     | refl => exact .refl _
     | step hst _ ih => obtain ⟨l, h1, h2⟩ := hst; exact .step ⟨l, h1.toD, h2⟩ ih
-  exact sel_history hv hB hVal hIA hinit (hmap _ _ hs)
+  exact core_history hv hB hVal hIA hinit (hmap _ _ hs)
 
 end CoreRun
 
-end Entelia.SEL
+end Entelia.Core

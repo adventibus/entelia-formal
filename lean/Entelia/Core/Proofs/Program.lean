@@ -1,9 +1,9 @@
 /-
-  Entelia-SEL — Proofs: the Standard Program Model (`spec/sel.md` SEL2.3, SEL2.4)
+  Entelia-Core — Proofs: the Standard Program Model (`spec/core.md` C9.3, C9.4)
 
   P-1: a valid Standard Program is an SEM program (clauses 1–4: `sprog_obs`, `sprog_legal`,
   `sprog_kept`, `sprog_children`; `programs_of` for an instance all of whose types are
-  Standard Programs; `keptFor_of`, `childrenFor_of` for Core's per-type hypotheses).
+  Standard Programs; `keptFor_of`, `childrenFor_of` for CEM's per-type hypotheses).
 
   The expansion of a commit (`sprog_expansion`): from the decoded state before to the state
   after, a path of handler and transition edges. P-2 (`chain_graph`, `chain_refine`) and P-6
@@ -11,9 +11,9 @@
   a commit takes in an admitted, handled channel event.
 -/
 
-import Entelia.SEL.Program
+import Entelia.Core.Program
 
-namespace Entelia.SEL
+namespace Entelia.Core
 
 open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Specialized
 
@@ -41,10 +41,10 @@ theorem lexecPath_some_noterm {ℓ : C → C → Prop} :
 
 /-- The data after a final Compute. -/
 theorem lpriv_append_comp (c : C) :
-    ∀ (d : C) (w : List (LStep E C)), Core.lpriv d (w ++ [.comp c]) = c
+    ∀ (d : C) (w : List (LStep E C)), CEM.lpriv d (w ++ [.comp c]) = c
   | _, [] => rfl
   | d, s :: w => by
-    cases s <;> simp only [List.cons_append, Core.lpriv] <;> exact lpriv_append_comp c _ w
+    cases s <;> simp only [List.cons_append, CEM.lpriv] <;> exact lpriv_append_comp c _ w
 
 /-! ## P-1: clause 1 (observation) -/
 
@@ -93,7 +93,7 @@ theorem sprog_kept (hV : P.Valid) {Λ Λ' : LView E C} {w : List (LStep E C)} (h
   obtain ⟨_, _, ⟨h0, _⟩ | ⟨wi, _, _, _, o, x', f, _, _, hf, hw, _⟩⟩ := hB
   · exact absurd h0 hl.1
   · rcases hf with ⟨rfl, _⟩ | ⟨rfl, o', rfl⟩
-    · rw [Core.lexec_priv hl, hw, lpriv_append_comp]; exact hV.typed x'
+    · rw [CEM.lexec_priv hl, hw, lpriv_append_comp]; exact hV.typed x'
     · exact absurd (by rw [hw]; simp) (lexecPath_some_noterm hl.2)
 
 theorem intake_no_spawn :
@@ -165,10 +165,10 @@ theorem programs_of (Pf : ∀ τ, SProg I τ) (hB : ∀ τ, I.B τ = (Pf τ).B) 
   kept τ Λ Λ' w h hl := by rw [hB τ] at h; exact sprog_kept (hV τ) h hl
   children τ Λ w v e σ h hs := by rw [hB τ] at h; exact sprog_children (hV τ) h hs
 
-/-- P-1 for Core's per-type hypotheses (G6): clause 3 for the types that are valid Standard
+/-- P-1 for CEM's per-type hypotheses (G6): clause 3 for the types that are valid Standard
     Programs. -/
 theorem keptFor_of {T : I.T → Prop} (Pf : ∀ τ, T τ → SProg I τ)
-    (hB : ∀ τ h, I.B τ = (Pf τ h).B) (hV : ∀ τ h, (Pf τ h).Valid) : Core.KeptFor I T := by
+    (hB : ∀ τ h, I.B τ = (Pf τ h).B) (hV : ∀ τ h, (Pf τ h).Valid) : CEM.KeptFor I T := by
   intro τ h Λ Λ' w hb hl
   rw [hB τ h] at hb
   exact sprog_kept (hV τ h) hb hl
@@ -188,7 +188,7 @@ theorem intake_chain :
   | Λ, _, _, _, _, _, .chan _ hh hi => .hedge Λ _ hh (intake_chain hi)
   | Λ, _, _, _, _, _, .ext _ hh hi => .hedge Λ _ hh (intake_chain hi)
 
-/-- SEL2.4: a conforming commit that leaves the executor live goes from the decoded state of
+/-- C9.4: a conforming commit that leaves the executor live goes from the decoded state of
     its view to the decoded state after it along its expansion: the handler edges of its
     intake, then at most one transition edge. -/
 theorem sprog_expansion (hV : P.Valid) {Λ Λ' : LView E C} {w : List (LStep E C)}
@@ -198,7 +198,7 @@ theorem sprog_expansion (hV : P.Valid) {Λ Λ' : LView E C} {w : List (LStep E C
   · exact absurd h0 hl.1
   · refine ⟨x0, x', hx0, ?_, ?_⟩
     · rcases hf with ⟨rfl, _⟩ | ⟨rfl, o', rfl⟩
-      · rw [Core.lexec_priv hl, hw, lpriv_append_comp]; exact hV.get_enc x'
+      · rw [CEM.lexec_priv hl, hw, lpriv_append_comp]; exact hV.get_enc x'
       · exact absurd (by rw [hw]; simp) (lexecPath_some_noterm hl.2)
     · rcases ht with ⟨_, rfl, _⟩ | ht
       · exact intake_chain hi
@@ -285,4 +285,4 @@ theorem chain_inv (Inv : P.X → Prop) (hH : ∀ Λ x e x', P.H Λ x e x' → In
   | hedge Λ e hh _ ih => exact ih (hH _ _ _ _ hh hx)
   | tedge Λ o ht _ ih => exact ih (hT _ _ _ _ ht hx)
 
-end Entelia.SEL
+end Entelia.Core
