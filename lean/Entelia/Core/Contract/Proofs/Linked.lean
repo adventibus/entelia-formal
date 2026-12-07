@@ -88,6 +88,23 @@ theorem filter_prefix (i : Nat) :
         hlt (Nat.lt_trans (hc b hb) (of_decide_eq_true h')))]
       rfl
 
+/-- A linked history, by position: the first commit starts from `d`, and commit `k + 1`
+    starts from the data commit `k` ended with. -/
+theorem linked_get :
+    ∀ {d : Option C} {h : List (CommittedExecution E C)}, Linked d h →
+      (∀ c, h[0]? = some c → d = some c.view.priv) ∧
+      ∀ (k : Nat) c c', h[k]? = some c → h[k + 1]? = some c' →
+        (commitFinal c).map (·.priv) = some c'.view.priv
+  | _, [], _ => ⟨fun _ h => by simp at h, fun _ _ _ h => by simp at h⟩
+  | _, c0 :: h, ⟨h1, h2⟩ => by
+    obtain ⟨g1, g2⟩ := linked_get h2
+    refine ⟨fun c hc => by simp at hc; subst hc; exact h1, fun k c c' hk hk' => ?_⟩
+    cases k with
+    | zero =>
+      simp at hk; subst hk
+      exact g1 c' (by simpa using hk')
+    | succ k => exact g2 k c c' (by simpa using hk) (by simpa using hk')
+
 end Linked
 
 section Run

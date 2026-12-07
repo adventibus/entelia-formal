@@ -522,3 +522,13 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Core.filter_prefix
 #print axioms Entelia.Core.lInv_step
 #print axioms Entelia.Core.retained_linked
+#print axioms Entelia.Core.linked_get
+#print axioms Entelia.Core.Witness.ProviderParams.intake
+#print axioms Entelia.Core.Witness.ProviderParams.commit_shape
+#print axioms Entelia.Core.Witness.ProviderParams.no_term
+#print axioms Entelia.Core.Witness.ProviderParams.jobs_invariant
+#print axioms Entelia.Core.Witness.ProviderParams.prov_fresh
+#print axioms Entelia.Core.Witness.ProviderParams.prov_effect
+#print axioms Entelia.Core.Witness.ProviderParams.answers_grounded
+#print axioms Entelia.Core.Witness.ProviderParams.provider_contract
+#print axioms Entelia.Core.Witness.ProviderParams.provider_conforms
