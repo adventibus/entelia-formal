@@ -226,13 +226,18 @@ theorem legalFrom_valid :
     exact legalFrom_valid hrest (legalPath_valid hv hlp) (identitiesValid_path hlp hok hb)
       (allocatedBefore_identitiesPath j.steps hb)
 
-theorem identitiesValid_initial_of_valid (hv : Valid4 M0) : IdentitiesValid M0 (initialIdentities M0) := by
-  obtain ⟨_, _, _, _, h1, h2, h3, h4⟩ := initial_validity (ℓ := fun _ _ => True) hv
-  exact ⟨h1, h2, h3, h4⟩
+theorem identitiesValid_initial : IdentitiesValid M0 (initialIdentities M0) := by
+  refine ⟨fun a => ?_, fun a b c ha hb => ?_, fun e => ?_, fun e f r he hf => ?_⟩
+  · simp [initialIdentities]
+  · simp only [initialIdentities] at ha hb; split at ha <;> split at hb <;> simp_all
+    rw [← hb] at ha; cases ha; rfl
+  · simp [initialIdentities]
+  · simp only [initialIdentities] at he hf; split at he <;> split at hf <;> simp_all
+    rw [← hf] at he; cases he; rfl
 
 theorem valid_of_legal (hv : Valid4 M0) {J : List (Record U E C)} (hJ : LegalHistory ℓ M0 J) :
     Valid4 (replay M0 J) ∧ IdentitiesValid (replay M0 J) (identities M0 J) :=
-  legalFrom_valid hJ hv (identitiesValid_initial_of_valid hv) allocatedBefore_initialIdentities
+  legalFrom_valid hJ hv identitiesValid_initial allocatedBefore_initialIdentities
 
 theorem replayFrom_append_single (r : Record U E C) :
     ∀ (M : RawState4 U E C) (J : List (Record U E C)),

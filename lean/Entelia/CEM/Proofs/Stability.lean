@@ -126,10 +126,6 @@ theorem typeStabilityAt_of_invariant {A : ExecutorIdentity U → Prop} {J : List
   have := h J.length (Nat.le_refl _)
   rwa [List.take_length] at this
 
-theorem typeOf_of' {d : C} {τ : I.T} {s0 : I.S τ} (h : I.dec d = some ⟨τ, s0⟩) :
-    typeOf I d = some τ := by
-  simp [typeOf, h]
-
 theorem typeStabilityInvariant_init {A : ExecutorIdentity U → Prop} (hinit : InitTypedIn I T M0 A) : TypeStabilityInvariant I M0 A T [] := by
   intro i _
   simp only [List.take_nil]
@@ -138,7 +134,7 @@ theorem typeStabilityInvariant_init {A : ExecutorIdentity U → Prop} (hinit : I
   split at hb'
   · cases hb'
     obtain ⟨τ, s0, hdec, hT, hI⟩ := hinit b d hd hA
-    exact ⟨d, τ, s0, hd, hdec, hT, hI, typeOf_of' hdec⟩
+    exact ⟨d, τ, s0, hd, hdec, hT, hI, typeOf_of_dec hdec⟩
   · cases hb'
 
 /-- The invariant across one conforming transition. -/
@@ -196,7 +192,7 @@ theorem typeStabilityInvariant_step (hv : Valid4 M0) {A : ExecutorIdentity U →
         subst ha0b
         obtain ⟨d0, τ0, s0, hc0, h1, hT0, h2, h3⟩ :=
           hGJ a0 c Λ.data hid hA (by rw [hrep]; exact hpriv)
-        have hτ : τ0 = τ := by rw [typeOf_of' hdec] at h3; exact (Option.some.inj h3).symm
+        have hτ : τ0 = τ := by rw [typeOf_of_dec hdec] at h3; exact (Option.some.inj h3).symm
         subst hτ
         refine ⟨d0, τ0, s0, creationData_append _ hc0, h1, hT0, h2, ?_⟩
         cases r with
@@ -234,7 +230,7 @@ theorem typeStabilityInvariant_step (hv : Valid4 M0) {A : ExecutorIdentity U →
       obtain ⟨τ', s0, hdec, hT', hIn⟩ := (hconf _ _ _ _ _ rfl).2 b m
         (by show (identities M0 k'.J).executor b = _; rw [hJ, hids]; exact hb) hA d e' σ
         (by simpa using hs)
-      refine ⟨d, τ', s0, ?_, hdec, hT', hIn, typeOf_of' hdec⟩
+      refine ⟨d, τ', s0, ?_, hdec, hT', hIn, typeOf_of_dec hdec⟩
       simp only [creationData, Nat.add_sub_cancel, List.getElem?_concat_length, ↓reduceIte]
       rw [show m - 1 = m - 1 from rfl, ht]
 

@@ -126,7 +126,4 @@ theorem agree_compute {Λ1 Λ2 : LocalView E C} (h : Λ1.Agree Λ2) (d : C) :
     ({ Λ1 with data := d } : LocalView E C).Agree { Λ2 with data := d } :=
   ⟨rfl, h.owned, h.incoming⟩
 
-theorem agree_symm {Λ1 Λ2 : LocalView E C} (h : Λ1.Agree Λ2) : Λ2.Agree Λ1 :=
-  ⟨h.data.symm, fun r => (h.owned r).symm, fun r hr => (h.incoming r ((h.owned r).2 hr)).symm⟩
-
 end Entelia.Core

@@ -201,7 +201,7 @@ theorem Bootstrap.root_discovery {s s' : DEMState W X U E C} {cre : ExecutorIden
     by rw [← hL1]; exact hfL, ?_, ?_⟩
   · rw [hM', ownerOf_apply_compute, ownerOf_apply_transfer hfL2, if_pos rfl]
   · rw [hM', ownerOf_apply_compute, ownerOf_apply_transfer hfL2, if_neg (endpoint_ne_flip f σ), ownerOf_apply_duplicate, if_neg hfL, if_pos rfl,
-      CEM.newOwner_flip]
+      newOwner_flip]
 
 end Discovery
 

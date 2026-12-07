@@ -44,9 +44,6 @@ def prog (τ : Bool) (Λ : LocalView Nat MaxNat) (w : List (LocalStep Nat MaxNat
   Init _ s := s ≤ 9
   program := prog
 
-theorem agree_symm {Λ1 Λ2 : LocalView Nat MaxNat} (h : Λ1.Agree Λ2) : Λ2.Agree Λ1 :=
-  ⟨h.data.symm, fun r => (h.owned r).symm, fun r hr => (h.incoming r ((h.owned r).2 hr)).symm⟩
-
 theorem prog_agree {τ : Bool} {Λ1 Λ2 : LocalView Nat MaxNat} {w : List (LocalStep Nat MaxNat)}
     (h : Λ1.Agree Λ2) (hp : prog τ Λ1 w) : prog τ Λ2 w := by
   rcases hp with hw | ⟨r1, hl1, hty, hsp⟩
@@ -59,7 +56,7 @@ theorem prog_agree {τ : Bool} {Λ1 Λ2 : LocalView Nat MaxNat} {w : List (Local
 
 /-- The programs satisfy clauses 1–4. -/
 theorem wellFormed : I0.WellFormed where
-  observable _ _ _ _ h := ⟨prog_agree h, prog_agree (agree_symm h)⟩
+  observable _ _ _ _ h := ⟨prog_agree h, prog_agree h.symm⟩
   legal _ _ _ hB hw := by
     rcases hB with h | ⟨r, hl, _⟩
     · exact absurd h hw

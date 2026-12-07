@@ -450,7 +450,7 @@ theorem child_counterparts (ℓ : C → C → Prop) (M0 : RawState4 U E C) (env 
     have h1 : ownerOf (apply (applyPath st.pre.k.M (t.take a'.dupIndex)) (.duplicate a c a'.k a'.f a'.σ))
         a'.childEnd.dual = some c := by
       show ownerOf _ ⟨a'.f, a'.σ.flip⟩ = some c
-      rw [ownerOf_apply_duplicate, if_neg hfL, if_pos rfl, CEM.newOwner_flip]
+      rw [ownerOf_apply_duplicate, if_neg hfL, if_pos rfl, newOwner_flip]
     have hcrs := hrs a'.childEnd.dual (List.mem_append_left _ (List.mem_append_left _
       (List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_map.2 ⟨a', ha', rfl⟩)))))
     have hend : ownerOf st.post.k.M a'.childEnd.dual = some c := by

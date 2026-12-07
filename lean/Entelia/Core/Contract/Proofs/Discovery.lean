@@ -114,7 +114,7 @@ theorem discovery_correctness {N K : Type} (ℓ : C → C → Prop) (M0 : RawSta
       some cP := by
     rw [hg]
     show ownerOf _ ⟨f, σ.flip⟩ = some cP
-    rw [ownerOf_apply_duplicate, if_neg hfL, if_pos rfl, CEM.newOwner_flip]
+    rw [ownerOf_apply_duplicate, if_neg hfL, if_pos rfl, newOwner_flip]
   have hgdend : ownerOf st.post.k.M g.dual = some cP := by
     rw [hM, hsplit]
     refine ownerOf_keep_path hrest hgd1 (fun t1 ht1 hm => ?_)

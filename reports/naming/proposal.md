@@ -204,3 +204,20 @@ Equal types alone do not show that a definition is preserved. The audit compares
 ## 8. Records
 
 **D10 removals** are recorded here as they are made: removed declaration, retained declaration, and why the retained one implies the removed one.
+
+| Removed (name before the refactor) | Retained | Why the retained declaration implies the removed one |
+|---|---|---|
+| `Entelia.CEM.newOwner_flip` | `Entelia.Distributed.newOwner_flip` | The same statement: `@CEM.newOwner_flip = @Distributed.newOwner_flip` is checked by `rfl`. |
+| `Entelia.CEM.typeOf_of'` | `Entelia.Specialized.typeOf_of_dec` (was `typeOf_of`) | The same statement, checked by `rfl` on the constants. |
+| `Entelia.Core.agree_symm` (generic, `LocalView E C`) | moved to `Entelia.Distributed.LocalView.Agree.symm`, beside `LocalView.Agree` | The same statement and proof, moved; the audit pairs the two. |
+| `Entelia.Specialized.Run.agree_symm` (`LocalView Nat MaxNat`) | `LocalView.Agree.symm` | An instance of the generic statement (checked by `rfl` against its application). |
+| `Entelia.CEM.Run.agree_symm'` (`LocalView E D`) | `LocalView.Agree.symm` | An instance of the generic statement (checked by `rfl` against its application). |
+| `Entelia.Execution.idOK_ids0` (stage-2 name `identitiesValid_initial_of_valid`) | `Entelia.Execution.identitiesValid_initial` (was `idOK_ids0'`) | The same conclusion without the hypothesis `Valid4 M0`, so it subsumes the removed theorem. It moves from `Proofs/Provenance.lean` to `Proofs/Invariant.lean`, before its first use; its proof is unchanged. |
+
+The checks are in a scratch Lean file run against the tree before the removal. Callers use the retained declaration (`h.symm` for the agreement lemmas). Audit after the removals: 7,519 constants before (7,524 less the five removed) and 7,519 after, with 0 missing, 0 new and 0 differing. All four gates pass.
+
+**Other records.**
+- `Distributed.arrivals` is qualified at one site in `Distributed/Proofs/OwnCommits.lean`, because the field `WalkInvariant.arrivals` shadows it there. This is a renaming consequence; no statement changes.
+- One leanchecker failure (exit 1) came from stale `.olean` files of moved modules, not from the sources. The gate script now deletes build artifacts that have no source and fails loudly.
+- Generic run lemmas went to `Core/Contract/Proofs/RunCorollaries.lean`, not `Contract/Proofs/Trace.lean`. Their binder order follows the run statements, not the trace lemmas.
+- `Core/Witness/Lists.lean` keeps the names `Entelia.Core.Witness.*`. Other generic lemmas stay where they are.

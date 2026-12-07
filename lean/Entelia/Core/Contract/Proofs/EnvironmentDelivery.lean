@@ -161,7 +161,7 @@ theorem environment_delivery_correctness (ℓ : C → C → Prop) (M0 : RawState
         d.dual = some cR := by
       rw [hdf]
       show ownerOf _ ⟨f, σ.flip⟩ = some cR
-      rw [ownerOf_apply_duplicate, if_neg hfL, if_pos rfl, CEM.newOwner_flip]
+      rw [ownerOf_apply_duplicate, if_neg hfL, if_pos rfl, newOwner_flip]
     have hdend : ownerOf (stateAt M0 tr (j + 1)).k.M d.dual = some cR := by
       rw [hM, hsplit]
       exact ownerOf_keep_path hrest h1 (fun t1 h => hdd t1 (List.mem_of_mem_drop h))
@@ -218,7 +218,7 @@ theorem environment_delivery_correctness (ℓ : C → C → Prop) (M0 : RawState
     cases hpeer
     have hd1 : ownerOf (apply (applyPath (stateAt M0 tr j).k.M (t.take i)) (.duplicate a cB g f σ)) d =
         some cB := by
-      rw [hdf, ownerOf_apply_duplicate, if_neg hfL, if_pos rfl, CEM.newOwner_flip]
+      rw [hdf, ownerOf_apply_duplicate, if_neg hfL, if_pos rfl, newOwner_flip]
     have hg1 := ownerOf_keep_step hleg hgpref (hng _ (List.mem_of_getElem? ht0))
     have hBend : ownerOf (stateAt M0 tr (j + 1)).k.M d = some cB := by
       rw [hM, hsplit]

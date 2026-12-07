@@ -268,9 +268,6 @@ theorem localExecution_congr {Λ1 Λ2 : LocalView E D} {lw : List (LocalStep E D
   obtain ⟨r2, h2, _⟩ := localExecutionPath_agree lw Λ1 Λ2 r h hp
   exact ⟨r2, hne, h2⟩
 
-theorem agree_symm' {Λ1 Λ2 : LocalView E D} (h : Λ1.Agree Λ2) : Λ2.Agree Λ1 :=
-  ⟨h.data.symm, fun r => (h.owned r).symm, fun r hr => (h.incoming r ((h.owned r).2 hr)).symm⟩
-
 theorem program_congr {τ : Ty} {Λ1 Λ2 : LocalView E D} {lw : List (LocalStep E D)} (h : Λ1.Agree Λ2)
     (hB : B τ Λ1 lw) : B τ Λ2 lw := by
   cases τ with
@@ -289,7 +286,7 @@ theorem program_congr {τ : Ty} {Λ1 Λ2 : LocalView E D} {lw : List (LocalStep 
 
 /-- The witness types are SEM types (S2.2): all four clauses hold. -/
 theorem programs : I.WellFormed where
-  observable τ _ _ _ h := ⟨program_congr h, program_congr (agree_symm' h)⟩
+  observable τ _ _ _ h := ⟨program_congr h, program_congr h.symm⟩
   legal τ Λ w hB hw := by
     cases τ <;> (rcases hB with h0 | ⟨_, hl⟩; exact absurd h0 hw; exact hl)
   typeKept τ Λ Λ' w hB hl := kept τ trivial Λ Λ' w hB hl

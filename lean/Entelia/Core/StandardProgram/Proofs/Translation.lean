@@ -76,7 +76,7 @@ theorem StandardProgram.translation_of_agree (hV : P.WellFormed) {Λ1 Λ2 : Loca
 /-- Clause 1. -/
 theorem StandardProgram.translation_agree_iff (hV : P.WellFormed) {Λ1 Λ2 : LocalView E C} (h : Λ1.Agree Λ2) (w : List (LocalStep E C)) :
     P.Translation Λ1 w ↔ P.Translation Λ2 w :=
-  ⟨StandardProgram.translation_of_agree hV h, StandardProgram.translation_of_agree hV (agree_symm h)⟩
+  ⟨StandardProgram.translation_of_agree hV h, StandardProgram.translation_of_agree hV h.symm⟩
 
 /-! ## P-1: clauses 2–4 -/
 

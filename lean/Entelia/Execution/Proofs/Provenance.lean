@@ -214,15 +214,6 @@ theorem legalFrom_identitiesValid :
     simp only [replayFrom, identitiesFrom]
     exact legalFrom_identitiesValid hrest (identitiesValid_path (executionPath_legalPath hw) hok hb) (allocatedBefore_identitiesPath j.steps hb)
 
-theorem identitiesValid_initial : IdentitiesValid M0 (initialIdentities M0) := by
-  refine ⟨fun a => ?_, fun a b c ha hb => ?_, fun e => ?_, fun e f r he hf => ?_⟩
-  · simp [initialIdentities]
-  · simp only [initialIdentities] at ha hb; split at ha <;> split at hb <;> simp_all
-    rw [← hb] at ha; cases ha; rfl
-  · simp [initialIdentities]
-  · simp only [initialIdentities] at he hf; split at he <;> split at hf <;> simp_all
-    rw [← hf] at he; cases he; rfl
-
 /-- E-T3 (provenance). -/
 theorem executor_provenance : ExecutorProvenance ℓ M0 := by
   intro k hk c hc

@@ -82,8 +82,6 @@ theorem L_apply_transfer (M : RawState4 U E C) (p q : Endpoint E) (b : U) : (app
 
 theorem newOwner_self (σ : Sign) (a b : U) : newOwner σ a b σ = a := by cases σ <;> rfl
 
-theorem newOwner_flip (σ : Sign) (a b : U) : newOwner σ a b σ.flip = b := by cases σ <;> rfl
-
 theorem endpoint_ne_flip (f : E) (σ : Sign) : (⟨f, σ.flip⟩ : Endpoint E) ≠ ⟨f, σ⟩ := by
   intro h; cases σ <;> cases h
 

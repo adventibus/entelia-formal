@@ -67,7 +67,7 @@ def InitAgree (I : Instance E C) (τ : I.T) (P : StandardProgram I τ) : Prop :=
 theorem init_of_typed (hIA : InitAgree I τ P) {d0 : C} (hT : TypedInitIn I T d0) (hty : typeOf I d0 = some τ) :
     ∃ x0, P.dec d0 = some x0 ∧ P.Init x0 := by
   obtain ⟨τ', s0, hdec, _, hIn⟩ := hT
-  have hτ : τ' = τ := by rw [typeOf_of' hdec] at hty; exact Option.some.inj hty
+  have hτ : τ' = τ := by rw [typeOf_of_dec hdec] at hty; exact Option.some.inj hty
   subst hτ
   exact hIA d0 s0 hdec hIn
 
@@ -140,7 +140,7 @@ theorem expansionAtPrefixes_step (hv : Valid4 M0) (hB : I.program τ = P.Transla
         obtain ⟨d0, hc0, hrest⟩ := hHJ a0 c Λ.data hid hA (by rw [hrep]; exact hpriv)
         refine ⟨d0, creationData_append _ hc0, fun hty => ?_⟩
         obtain ⟨x0, x, hx0, hI0, hx, hch, hty1⟩ := hrest hty
-        have hτ : τ1 = τ := by rw [typeOf_of' hdec] at hty1; exact Option.some.inj hty1
+        have hτ : τ1 = τ := by rw [typeOf_of_dec hdec] at hty1; exact Option.some.inj hty1
         rw [hτ, hB] at hB1
         cases r with
         | none =>

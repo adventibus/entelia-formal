@@ -102,6 +102,9 @@ structure LocalView.Agree (Λ1 Λ2 : LocalView E C) : Prop where
   owned : ∀ r, Λ1.owned r ↔ Λ2.owned r
   incoming : ∀ r, Λ1.owned r → Λ1.incoming r = Λ2.incoming r
 
+theorem LocalView.Agree.symm {Λ1 Λ2 : LocalView E C} (h : Λ1.Agree Λ2) : Λ2.Agree Λ1 :=
+  ⟨h.data.symm, fun r => (h.owned r).symm, fun r hr => (h.incoming r ((h.owned r).2 hr)).symm⟩
+
 /-- D12: `V` is the view `Λ` restricted to its endpoints, as an EM context
     (Definition 5.2): the same data, the same endpoints, and their payloads. -/
 def LocalView.AsContext (Λ : LocalView E C) (V : Context E C) : Prop :=
