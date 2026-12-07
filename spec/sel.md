@@ -67,13 +67,13 @@ An undefined $\operatorname{Auth}(\operatorname{cred}(m))$ (an invalid credentia
 - **Policy.** $\operatorname{Prov}_{\mathrm{Session}}(\Lambda,\mathsf{ext},m,v,G)$ holds iff there are $u,c$ with
   1. $\operatorname{Auth}(k)=(u,c)$ and $\operatorname{Allow}(u,c,\mathsf{createSession})$;
   2. $G=\{D_{SP}(n):n\in A(u,c,\Lambda)\}$, as a list without repetition: one grant per distinct endpoint;
-  3. $v$ decodes to the Session state $\operatorname{init}(u,c,T)$ with **the table built per name**
+  3. $v$ decodes to the Session state $\operatorname{init}(u,c,T)$ whose table has **exactly the names of $A(u,c,\Lambda)$**, each once. The value of each entry is fixed by the effect obligation below: the table is built per name,
      $$T=\{(n,\ f_{D_{SP}(n)}):\ n\in A(u,c,\Lambda)\},$$
-     where $f_g$ is the child's end of the grant across $g$, under its canonical name;
+     where $f_g$ is the child's end of the grant across $g$, under its canonical name. $\operatorname{Prov}(\Lambda,\rho,m,v,G)$ (`core.md` C4.1) sees the view at the spawn, the child's data and the granted endpoints, not the names allocated for the child's ends later in the same commit, so this link is a condition on the commit (`TableGranted`), not on the policy (approved 2026-12-08);
   4. the environment clause is E0 (the Session is an independent registry, `core.md` C6.1).
 
   An alias $n'$ with $D_{SP}(n')=D_{SP}(n)$, $n\in A$ and $n'\notin A$ is not in $T$, although the endpoint is granted. Two allowed aliases share one Session end.
-- **Effect obligation (authorized effects).** Every commit of the Session Provider that spawns a child for an external request $m$ has the external provisioning effect of C4.2 with $\rho=\mathsf{ext}$ and $\operatorname{Prov}_{\mathrm{Session}}$ on the view at the spawn (`Provider.ProvisioningEffect` with no handover). The Generic Provider witness gives it at every external provisioning commit (`external_provisioning_effect`), since it checks $\operatorname{Prov}$ at execution. Contract P alone does not: it constrains only answered requests, and external requests have no answer (`core.md` C4.1). A refused request (invalid credential, not allowed) is dropped.
+- **Effect obligation (authorized effects).** Every commit of the Session Provider that spawns a child for an external request $m$ has the external provisioning effect of C4.2 with $\rho=\mathsf{ext}$ and $\operatorname{Prov}_{\mathrm{Session}}$ on the view at the spawn (`Provider.ProvisioningEffect` with no handover), and its table is linked to the grants: each entry $(n,f)$ has $f=f_{D_{SP}(n)}$, the child's end of the grant across $D_{SP}(n)$ (`TableGranted`). The policy decides what may be provisioned; the effect obligation ties the Session's initial table to the endpoints actually allocated. The Generic Provider witness gives the first part at every external provisioning commit (`external_provisioning_effect`), since it checks $\operatorname{Prov}$ at execution; the Session Provider witness (L3) is that program with `TableGranted` added to its transition, so the existing effect lemmas still apply, and the $D_{SP}$ in its creation data agrees with the policy parameter. Contract P alone does not: it constrains only answered requests, and external requests have no answer (`core.md` C4.1). A refused request (invalid credential, not allowed) is dropped.
 
 **SEL2.2 Session.** One Standard Program (`core.md` C9) with two parts, as Core Run D combines two roles in one executor.
 - **Registry part.** A Generic Registry (`core.md` C5.1), RegistryRef $=\mathsf{Self}$, contract R, initial table $T$ (`core.md` RInit: its endpoints are owned at creation by V-2, none reserved). $\operatorname{Allow}_{\mathrm{Session}}$ accepts lookups through endpoints the Session holds that are not table entries, and refuses register and Create.
@@ -159,8 +159,8 @@ The DEM gives what the done commit needs: a commit under a held right is applica
 **State.** $(h,\mathit{x})$: the work state $h\in H_A$ and program data $\mathit{x}$ that is not the harness's (for example pending inputs, the RegistryRef). $\operatorname{Init}$ gives $h_0$, part of the creation data.
 
 **Contract.**
-- **(A1) Advance or stutter.** Each commit is exactly one of:
-  - **advancing:** one $\mathcal F_A$ step $(h,\iota,h',o)\in\mathcal F_A$, where $h$ is the view's work state, $h'$ the final one, $\iota$ consists of messages the commit reads and of committed pending inputs, and $o$ is exactly what it writes through its endpoints as outputs;
+- **(A1) Advance or stutter.** Each commit is advancing or stuttering (both, when an $\mathcal F_A$ step leaves $h$ unchanged), or it ends the Agent (no work state after it; not constrained):
+  - **advancing:** one $\mathcal F_A$ step $(h,\iota,h',o)\in\mathcal F_A$, where $h$ is the view's work state, $h'$ the final one, $\iota$ consists of the messages the commit reads and of a selection, with multiplicity, of the pending inputs committed in $\mathit x$, and $o$ is exactly what it writes through its endpoints as outputs;
   - **stuttering:** $h'=h$. This covers the empty commit (E12), environment acceptance, reading inputs into $\mathit{x}$, and handling $\mathsf{Stop}$.
   
   Inputs a stuttering commit reads survive only if committed in $\mathit{x}$; that is the program's choice. Harness state not in $h$ is reconstructible from committed state or lost, as $H_{\mathcal F_A}$ says.
@@ -246,7 +246,7 @@ Holding $c$ throughout is not needed; it is one way to ensure (C3′). *Proof pl
 | L3 | Minimal witnesses: the Session Provider as the Generic Provider witness with $\operatorname{Prov}_{\mathrm{Session}}$; a Session program; one Tool and one Agent with concrete $\mathcal F$. Only what the runs need. |
 | L4 | Runs S1, S2; closing review; four gates. |
 
-**L1 done (2026-12-08; reported for review).** `lean/Entelia/SEL/` (namespace `Entelia.SEL`), definitions only:
+**L1 done (2026-12-08), approved 2026-12-08 with Decision 1 and precision corrections** (pending-input selection with multiplicity: `pend ++ rest` a permutation of the pending inputs; advancing and stuttering not exclusive; SEL2.1 policy/effect wording; L3 obligations: $D_{SP}$ in creation data agrees with the policy parameter, the Session's external-input obligation demonstrated, SEL-3 with the empty initial record, retained-history linkage and final-state conclusions qualified by existence). `lean/Entelia/SEL/` (namespace `Entelia.SEL`), definitions only:
 
 | Specification | Lean |
 |---|---|
@@ -259,7 +259,7 @@ Holding $c$ throughout is not needed; it is one way to ensure (C3′). *Proof pl
 | SEL4 T0–T3 | `Tool.RecordMonotone`, `Tool.RepliesGrounded` (with `Tool.RecordedResult` $=\operatorname{RS}_T$), `Tool.ResultIntroduced`, `Tool.UncertainJustified`; `Tool.Contract` (with `Tool.StatesDecode`) |
 | SEL5 A1–A2 | `Agent`, `Agent.Advancing`, `Agent.Stuttering`, `Agent.AdvanceOrStutter`, `Agent.TaskReply` $=\operatorname{RS}_A$, `Agent.TaskRepliesGrounded`; `Agent.Contract` |
 
-Formalization choices, for review: (1) SEL2.1 clause 3's link $T(n)=f_{D_{SP}(n)}$ is stated on the commit (`TableGranted`, in the effect obligation), because Core's $\operatorname{Prov}(\Lambda,\rho,m,v,G)$ does not see the names allocated for the child's ends; the policy keeps the rest of clause 3. (2) $D_{SP}$ is a parameter of the policy. (3) The Tool and Agent states are read from data by a decoder; the Tool contract requires the states to exist (`StatesDecode`). (4) $I_A$ is the commit's reads with pending inputs committed in $x$, $O_A$ its writes. (5) A commit that ends the Agent leaves no work state and is not constrained by A1.
+Formalization choices (approved): (1) SEL2.1 clause 3's link $T(n)=f_{D_{SP}(n)}$ is stated on the commit (`TableGranted`, in the effect obligation), because Core's $\operatorname{Prov}(\Lambda,\rho,m,v,G)$ does not see the names allocated for the child's ends; the policy keeps the rest of clause 3. (2) $D_{SP}$ is a parameter of the policy. (3) The Tool and Agent states are read from data by a decoder; the Tool contract requires the states to exist (`StatesDecode`). (4) $I_A$ is the commit's reads with a sub-multiset of the pending inputs committed in $x$, $O_A$ its writes. (5) A commit that ends the Agent leaves no work state and is not constrained by A1.
 
 **Run S1 (authorization and composition).**
 1. From the bootstrap, a Session Provider is created with $D_{SP}=\{\mathit{tool}\mapsto t,\ \mathit{tool}'\mapsto t,\ \mathit{agents}\mapsto a\}$, where $\mathit{tool}'$ is an alias.

@@ -14,7 +14,8 @@
 
   The contract:
   * A1 (`AdvanceOrStutter`): each commit is advancing (one `𝓕_A` step from the view's work
-    state to the final one) or stuttering (the work state is unchanged). A commit that ends the
+    state to the final one) or stuttering (the work state is unchanged), or both, when an
+    `𝓕_A` step leaves the work state unchanged; the two are not exclusive. A commit that ends the
     executor leaves no work state and is not constrained, as Core's environment acceptance;
   * A2 (`TaskRepliesGrounded`): keyed grounding of every service end with `RS_A`: the replying
     commit is advancing, and its `𝓕_A` step outputs the reply.
@@ -61,12 +62,14 @@ namespace Agent
 variable {Hw Xd Pend Key Req Res : Type} (A : Agent E Msg Hw Xd Pend Key Req Res)
 
 /-- SEL5 A1, advancing: one `𝓕_A` step `(h, ι, h', o)`, `h` the view's work state, `h'` the
-    final one, `ι` the commit's reads with pending inputs committed in the view's `x`, and `o`
+    final one, `ι` the commit's reads with a selection of the pending inputs committed in the
+    view's `x` (a sub-multiset: `pend ++ rest` is a permutation of the pending inputs, so each is
+    selected at most as often as it is pending), and `o`
     exactly the commit's writes. -/
 def Advancing (cm : CommittedExecution E C) : Prop :=
   ∃ hw x Λ' hw' x', A.decode cm.view.data = some (hw, x) ∧ commitFinalView cm = some Λ' ∧
     A.decode Λ'.data = some (hw', x') ∧
-    ∃ pend, (∀ p ∈ pend, p ∈ A.pending x) ∧ A.F hw (readsOf cm.steps, pend) hw' (writesOf cm.steps)
+    ∃ pend rest, (pend ++ rest).Perm (A.pending x) ∧ A.F hw (readsOf cm.steps, pend) hw' (writesOf cm.steps)
 
 /-- SEL5 A1, stuttering: the work state is unchanged. -/
 def Stuttering (cm : CommittedExecution E C) : Prop :=
