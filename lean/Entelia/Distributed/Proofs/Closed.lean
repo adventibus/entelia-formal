@@ -21,7 +21,7 @@ variable {ℓ : C → C → Prop} {M0 : RawState4 U E C}
 /-- One step of another actor gives no endpoint to `a` when `a`'s endpoints are closed. -/
 theorem step_owner_closed {M : RawState4 U E C} {t : TStep U E C} {a c : U}
     (hl : LegalStep ℓ M t) (ha : actor M t = some c) (hac : a ≠ c) (hdom : a ∈ M.2.dom)
-    (hcl : ∀ q, ownerOf M q = some a → ownerOf M q.dual = some a) {p : Ref E}
+    (hcl : ∀ q, ownerOf M q = some a → ownerOf M q.dual = some a) {p : Endpoint E}
     (h' : ownerOf (apply M t) p = some a) : ownerOf M p = some a := by
   by_cases h : ownerOf M p = some a
   · exact h
@@ -32,14 +32,14 @@ theorem step_owner_closed {M : RawState4 U E C} {t : TStep U E C} {a c : U}
     have h1 : ownerOf (g, m) q.dual = some a := by
       rw [ownerOf_of_mem (x := q.dual) hq]; exact congrArg some hoqd
     have h2 := hcl _ h1
-    rw [Ref.dual_dual, ownerOf_of_mem hq, hoq] at h2
+    rw [Endpoint.dual_dual, ownerOf_of_mem hq, hoq] at h2
     exact absurd (Option.some.inj h2).symm hac
   · obtain ⟨hp, hq, hoqp, hoqd⟩ := hl
     have h1 : ownerOf (g, m) q.dual = some a := by
       rw [ownerOf_of_mem (x := q.dual) hq]; exact congrArg some hoqd
     have h2 := hcl _ h1
     have hc : ownerOf (g, m) p = some c := ha
-    rw [Ref.dual_dual, ownerOf_of_mem hq, hoqp, ← ownerOf_of_mem hp, hc] at h2
+    rw [Endpoint.dual_dual, ownerOf_of_mem hq, hoqp, ← ownerOf_of_mem hp, hc] at h2
     exact absurd (Option.some.inj h2).symm hac
 
 /-- A path of another actor gives no endpoint to `a` when `a`'s endpoints are closed. -/

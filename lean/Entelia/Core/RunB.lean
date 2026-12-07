@@ -135,7 +135,7 @@ theorem init_typed (k : Nat) : TypedInit I (initOf k) := by
   | _ + 3 => exact ⟨.child, false, rfl, rfl⟩
 
 /-- Registry data with a one-entry table and an empty queue is a typed initial state. -/
-theorem regInit_typed (n : Nat) (p : Ref E) : TypedInit I (regEnc ⟨[(n, p)], [], [], 0⟩) :=
+theorem regInit_typed (n : Nat) (p : Endpoint E) : TypedInit I (regEnc ⟨[(n, p)], [], [], 0⟩) :=
   ⟨.root, ⟨[(n, p)], [], [], 0⟩, (dec_iff _ ⟨.root, ⟨[(n, p)], [], [], 0⟩⟩).2 rfl, ⟨rfl, rfl⟩⟩
 
 theorem userV : (A.userP I Ty.user).Valid :=
@@ -260,21 +260,21 @@ theorem ΛP0_priv : ΛP0.priv = provEnc [] := by decide
 def e3 : E := .alloc 5 0 4
 def f4 : E := .alloc 5 0 5
 def f5 : E := .alloc 5 0 7
-def e3p : Ref E := ⟨e3, .pos⟩
-def e3n : Ref E := ⟨e3, .neg⟩
-def f4p : Ref E := ⟨f4, .pos⟩
-def f4n : Ref E := ⟨f4, .neg⟩
-def f5p : Ref E := ⟨f5, .pos⟩
-def f5n : Ref E := ⟨f5, .neg⟩
+def e3p : Endpoint E := ⟨e3, .pos⟩
+def e3n : Endpoint E := ⟨e3, .neg⟩
+def f4p : Endpoint E := ⟨f4, .pos⟩
+def f4n : Endpoint E := ⟨f4, .neg⟩
+def f5p : Endpoint E := ⟨f5, .pos⟩
+def f5n : Endpoint E := ⟨f5, .neg⟩
 
 /-- `Q`'s initial state: the table `{7 ↦ f₄⁺}`, nothing reserved, no jobs. -/
 def xQ0 : RState Nat E Msg := ⟨[(7, f4p)], [], [], 0⟩
 def vQ : D := regEnc xQ0
-def xP1 : List (Msg × Option (Ref E)) := [(pr2, some gn)]
+def xP1 : List (Msg × Option (Endpoint E)) := [(pr2, some gn)]
 def okP : D := Msgs.single (.ok pr2 [f5p])
 
 /-- The one access grant: a dup across `e₁⁻`, the provider's endpoint to Root. -/
-def gs : List (Ref E × E × Sign) := [(e1n, f4, .pos)]
+def gs : List (Endpoint E × E × Sign) := [(e1n, f4, .pos)]
 
 def oP1 : List (LStep E D) := WP.provFrag (provEnc xP1) (provEnc []) vQ e3 .pos gs f5 .pos gn pr2
 
@@ -426,8 +426,8 @@ theorem ΛQ0_priv : ΛQ0.priv = vQ := by decide
 
 /-- The channel `Q` binds: canonical name `(7, 0, 3)`. -/
 def h1 : E := .alloc 7 0 3
-def h1p : Ref E := ⟨h1, .pos⟩
-def h1n : Ref E := ⟨h1, .neg⟩
+def h1p : Endpoint E := ⟨h1, .pos⟩
+def h1n : Endpoint E := ⟨h1, .neg⟩
 
 def xQ1 : RState Nat E Msg := xQ0.push lk7 f5n
 def xQ2 : RState Nat E Msg := ⟨[(7, f4p)], [], [], 1⟩
@@ -521,8 +521,8 @@ theorem ΛQ2_priv : ΛQ2.priv = vQ := by decide
 
 /-- The channel `Q` binds under the new right: canonical name `(8, 0, 3)`. -/
 def h2 : E := .alloc 8 0 3
-def h2p : Ref E := ⟨h2, .pos⟩
-def h2n : Ref E := ⟨h2, .neg⟩
+def h2p : Endpoint E := ⟨h2, .pos⟩
+def h2n : Endpoint E := ⟨h2, .neg⟩
 
 def okQ2 : D := Msgs.single (.ok lk7 [h2p])
 
@@ -647,7 +647,7 @@ theorem runCS : StateMachine.Steps ⟨CS⟩ s0 s24 :=
   .step (cs_other step12 (fun _ _ _ _ _ h => by cases h)) <|
   .step (cs_conf step13 rfl (τ := .cli) (st := (1 : Nat)) (by rw [ΛC2_priv]; rfl) (bc cliB2)) <|
   .step (cs_other step14 (fun _ _ _ _ _ h => by cases h)) <|
-  .step (cs_conf step15 rfl (τ := .prov) (st := ([] : List (Msg × Option (Ref E)))) (by rw [ΛP0_priv]; exact decM_enc ⟨.prov, []⟩) (bp provB1)) <|
+  .step (cs_conf step15 rfl (τ := .prov) (st := ([] : List (Msg × Option (Endpoint E)))) (by rw [ΛP0_priv]; exact decM_enc ⟨.prov, []⟩) (bp provB1)) <|
   .step (cs_other step16 (fun _ _ _ _ _ h => by cases h)) <|
   .step (cs_other step17 (fun _ _ _ _ _ h => by cases h)) <|
   .step (cs_conf step18 rfl (τ := .cli) (st := (2 : Nat)) (by rw [ΛC4_priv]; rfl) (bc cliB3)) <|
@@ -842,7 +842,7 @@ theorem lwP1_spawn {i : Nat} {v : D} {e : E} {σ : Sign}
     simp [lwP1] at h
   exact ⟨h.2.1.symm, h.2.2.symm⟩
 
-theorem lwP1_xfer {j : Nat} {p q : Ref E} (h : lwP1[j]? = some (LStep.xfer p q)) :
+theorem lwP1_xfer {j : Nat} {p q : Endpoint E} (h : lwP1[j]? = some (LStep.xfer p q)) :
     (p = f4p ∧ q = e3p) ∨ (p = f5p ∧ q = gn) := by
   rcases j with _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | j <;>
     simp [lwP1] at h
@@ -892,7 +892,7 @@ theorem registry_child_exact :
       rcases lwP1_xfer hx with ⟨-, h2⟩ | ⟨h1, -⟩
       · cases h2
       · obtain ⟨hf, hσ⟩ := hd
-        simp only [Provider.Handover.requesterEnd, f5p, Ref.mk.injEq] at h1
+        simp only [Provider.Handover.requesterEnd, f5p, Endpoint.mk.injEq] at h1
         obtain ⟨rfl, rfl⟩ := h1
         exact .inr (.inr h)
   · rintro (rfl | rfl | rfl) <;> decide
@@ -905,7 +905,7 @@ def QOwns (s : S) : Prop :=
     ∀ p, Registry.Designates regRole d p → ownerOf s.k.M p = some b
 
 /-- `Q`'s initial data designates exactly its entry `f₄⁺` (nothing is reserved). -/
-theorem designates_vQ {p : Ref E} (h : Registry.Designates regRole vQ p) : p = f4p := by
+theorem designates_vQ {p : Endpoint E} (h : Registry.Designates regRole vQ p) : p = f4p := by
   rcases h with ⟨n, hn⟩ | ⟨x, hx, hp⟩
   · change (regGet vQ).bind (fun x => look n x.D) = some p at hn
     rw [show regGet vQ = some xQ0 from regGet_enc xQ0] at hn

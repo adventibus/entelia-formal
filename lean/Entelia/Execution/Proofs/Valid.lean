@@ -119,7 +119,7 @@ theorem mem_dom_apply {M : RawState4 U E C} {t : TStep U E C} (hl : LegalStep �
     exact mem_dom_insert_of_mem (FinMap.mem_dom.2 (by simp only at hd; simp [hd]))
   | read p u v =>
     obtain ⟨hp, _, d, hd⟩ := hl
-    have hd' : m.lookup (g.o (Endpoint.dual (⟨p, hp⟩ : Endpoint g.L))) = some d := hd
+    have hd' : m.lookup (g.o (LiveEndpoint.dual (⟨p, hp⟩ : LiveEndpoint g.L))) = some d := hd
     simp only [apply, hp, ↓reduceDIte, hd']
     exact mem_dom_insert_of_mem (FinMap.mem_dom.2 (by simp [hd']))
   | spawn a c v e σ => simp [apply, FinMap.mem_dom]

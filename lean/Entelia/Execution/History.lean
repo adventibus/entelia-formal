@@ -29,7 +29,7 @@ structure Record (U E C : Type) where
   gen : Nat
   cre : Cre U
   steps : List (TStep U E C)
-  decl : Option (LocalView E C)
+  decl : Option (Context E C)
 
 /-- E3: the EM state `k = (M, J, η)`. -/
 structure EState (U E C : Type) where

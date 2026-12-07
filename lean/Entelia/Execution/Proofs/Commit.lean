@@ -49,9 +49,9 @@ theorem e_E1 : E_E1 ℓ M0 := by
   rw [hM, ids_commit (M0 := M0) hJ]
   refine ⟨path_lookup_other hw hc hcd, fun p hp => ⟨path_owner_keep hw hc hp,
     path_ids_chan_other hc hw hp, ?_, fun hpd => path_payload_both hc hw hp hpd⟩⟩
-  have hL : p.chan ∈ k.M.1.L := ownerOf_isSome.1 (by rw [hp]; rfl)
+  have hL : p.channel ∈ k.M.1.L := ownerOf_isSome.1 (by rw [hp]; rfl)
   obtain ⟨u, hu⟩ := Option.isSome_iff_exists.1
-    (payloadOf_isSome (p := p.dual) |>.2 (by rw [Ref.dual_chan]; exact hL))
+    (payloadOf_isSome (p := p.dual) |>.2 (by rw [Endpoint.dual_channel]; exact hL))
   obtain ⟨x, hx⟩ := path_payload_grow hc hw hp hu
   exact ⟨u, x, hu, hx⟩
 

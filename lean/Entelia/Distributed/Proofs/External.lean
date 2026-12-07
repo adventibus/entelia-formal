@@ -13,7 +13,7 @@ set_option linter.unusedSectionVars false
 variable {U E C : Type} [DecidableEq U] [DecidableEq E] [CommMonoid C]
 variable {ℓ : C → C → Prop} {M0 : RawState4 U E C}
 
-theorem writesTo_cons (q : Ref E) (t : TStep U E C) (w : List (TStep U E C)) :
+theorem writesTo_cons (q : Endpoint E) (t : TStep U E C) (w : List (TStep U E C)) :
     writesTo q (t :: w) = writesTo q [t] + writesTo q w := by
   cases t <;> simp [writesTo]
 
@@ -25,14 +25,14 @@ theorem foldr_add_snoc (xs : List C) (y : C) :
 
 /-- Arrivals after appending a record, when the counting start is within the journal. -/
 theorem Arr_snoc (J : List (Record U E C)) (j : Record U E C) (obs : Nat) (cre : Cre U)
-    (κ : E → Option (CRef E)) (p : Ref E) (h : max obs (allocIndex (κ p.chan)) ≤ J.length) :
+    (κ : E → Option (CRef E)) (p : Endpoint E) (h : max obs (allocIndex (κ p.channel)) ≤ J.length) :
     Arr (J ++ [j]) obs cre κ p =
       Arr J obs cre κ p + (if j.cre = cre then 0 else writesTo p.dual j.steps) := by
   unfold Arr
   rw [List.drop_append_of_le_length h, List.map_append, List.map_singleton, foldr_add_snoc]
 
 theorem Arr_nil_drop (J : List (Record U E C)) (cre : Cre U) (κ : E → Option (CRef E))
-    (p : Ref E) : Arr J J.length cre κ p = 0 := by
+    (p : Endpoint E) : Arr J J.length cre κ p = 0 := by
   unfold Arr
   rw [List.drop_eq_nil_of_le (Nat.le_max_left _ _)]
   rfl
@@ -52,10 +52,10 @@ theorem allocIndex_le {J : List (Record U E C)} {e : E} :
 
 /-- One step of another actor adds to `h(p̄)` exactly what it writes there. -/
 theorem step_payload_exact {M : RawState4 U E C} {t : TStep U E C} {a c : U}
-    {p : Ref E} {u : C} (hl : LegalStep ℓ M t) (ha : actor M t = some c) (hc : a ≠ c)
+    {p : Endpoint E} {u : C} (hl : LegalStep ℓ M t) (ha : actor M t = some c) (hc : a ≠ c)
     (hp : ownerOf M p = some a) (hu : payloadOf M p.dual = some u) :
     payloadOf (apply M t) p.dual = some (u + writesTo p.dual [t]) := by
-  have hL : p.chan ∈ M.1.L := ownerOf_isSome.1 (by rw [hp]; rfl)
+  have hL : p.channel ∈ M.1.L := ownerOf_isSome.1 (by rw [hp]; rfl)
   obtain ⟨g, m⟩ := M
   cases t with
   | comp => simp [apply, writesTo]; exact hu
@@ -73,12 +73,12 @@ theorem step_payload_exact {M : RawState4 U E C} {t : TStep U E C} {a c : U}
       simp [writesTo, hne]; exact (payloadOf_priv g m _ _).trans hu
   | read p' u' v =>
     obtain ⟨hp', _, d, hd⟩ := hl
-    have hd' : m.lookup (g.o (Endpoint.dual (⟨p', hp'⟩ : Endpoint g.L))) = some d := hd
+    have hd' : m.lookup (g.o (LiveEndpoint.dual (⟨p', hp'⟩ : LiveEndpoint g.L))) = some d := hd
     simp only [apply, hp', ↓reduceDIte, hd']; rw [payloadOf_updatePayload]
     split
     · next he =>
       exfalso
-      have hpe : p = p'.dual := by rw [← Ref.dual_dual p]; exact congrArg Ref.dual he
+      have hpe : p = p'.dual := by rw [← Endpoint.dual_dual p]; exact congrArg Endpoint.dual he
       subst hpe
       simp only [actor] at ha; rw [ha] at hp; simp at hp; exact hc hp.symm
     · simp [writesTo]; exact (payloadOf_priv g m _ _).trans hu
@@ -94,12 +94,12 @@ theorem step_payload_exact {M : RawState4 U E C} {t : TStep U E C} {a c : U}
     · simp; exact hu
   | redc e =>
     simp only [apply, writesTo]; rw [payloadOf_removeChannel]
-    have : p.chan ≠ e := fun h => by
+    have : p.channel ≠ e := fun h => by
       rw [redc_owner hl ha p h] at hp; simp at hp; exact hc hp.symm
     simp [this]; exact hu
   | rede => simp [apply, writesTo]; exact hu
 
-theorem path_payload_exact {a c : U} {p : Ref E} (hc : a ≠ c) :
+theorem path_payload_exact {a c : U} {p : Endpoint E} (hc : a ≠ c) :
     ∀ {M : RawState4 U E C} {w} {u : C}, ExecPath ℓ c M w → ownerOf M p = some a →
       payloadOf M p.dual = some u → payloadOf (applyPath M w) p.dual = some (u + writesTo p.dual w)
   | _, [], u, _, _, hu => by simp [applyPath, writesTo]; exact hu
@@ -109,7 +109,7 @@ theorem path_payload_exact {a c : U} {p : Ref E} (hc : a ≠ c) :
     simp only [applyPath]; rw [h2, CommMonoid.add_assoc, ← writesTo_cons]
 
 /-- Another actor writes nothing to an endpoint `a` owns. -/
-theorem path_writes_zero {a c : U} {q : Ref E} (hc : a ≠ c) :
+theorem path_writes_zero {a c : U} {q : Endpoint E} (hc : a ≠ c) :
     ∀ {M : RawState4 U E C} {w}, ExecPath ℓ c M w → ownerOf M q = some a → writesTo q w = 0
   | _, [], _, _ => rfl
   | _, t :: _, ⟨hl, ha, hw⟩, hq => by
@@ -123,7 +123,7 @@ theorem path_writes_zero {a c : U} {q : Ref E} (hc : a ≠ c) :
     | _ => rfl
 
 theorem Arr_congr {J : List (Record U E C)} {obs : Nat} {cre : Cre U}
-    {κ κ' : E → Option (CRef E)} {p : Ref E} (h : κ p.chan = κ' p.chan) :
+    {κ κ' : E → Option (CRef E)} {p : Endpoint E} (h : κ p.channel = κ' p.channel) :
     Arr J obs cre κ p = Arr J obs cre κ' p := by
   unfold Arr; rw [h]
 
@@ -134,9 +134,9 @@ theorem rel_observe {k : EState U E C} {a : U} {cre : Cre U} (hV : ValidE ℓ M0
   obtain ⟨d, hd⟩ := Option.isSome_iff_exists.1 (FinMap.mem_dom.1 hdom)
   refine ⟨a, ha, by simp [observe, hd], fun p hp => ?_⟩
   have hp' : ownerOf k.M p = some a := hp
-  have hL : p.chan ∈ k.M.1.L := ownerOf_isSome.1 (by rw [hp']; rfl)
+  have hL : p.channel ∈ k.M.1.L := ownerOf_isSome.1 (by rw [hp']; rfl)
   obtain ⟨u, hu⟩ := Option.isSome_iff_exists.1
-    (payloadOf_isSome (p := p.dual) |>.2 (by rw [Ref.dual_chan]; exact hL))
+    (payloadOf_isSome (p := p.dual) |>.2 (by rw [Endpoint.dual_channel]; exact hL))
   have hinc : (observe k a).inc p = u := by simp [observe, hu]
   refine ⟨hp', ?_, fun _ => Arr_nil_drop _ _ _ _⟩
   rw [Arr_nil_drop, hinc, hu, CommMonoid.add_zero]
@@ -154,7 +154,7 @@ theorem d_V1 : D_V1 ℓ M0 := by
   refine ⟨a, (hT.1 a hdom hdom').trans ha, hE.1.trans hpriv, fun p hp => ?_⟩
   obtain ⟨ho, hpay, hboth⟩ := hown p hp
   obtain ⟨ho', hκ', _, _⟩ := hE.2 p ho
-  have hle : max obs (allocIndex ((ids M0 k.J).chan p.chan)) ≤ k.J.length :=
+  have hle : max obs (allocIndex ((ids M0 k.J).chan p.channel)) ≤ k.J.length :=
     Nat.max_le.2 ⟨hobs, allocIndex_le⟩
   have hA : Arr k'.J obs cre (ids M0 k'.J).chan p =
       Arr k.J obs cre (ids M0 k.J).chan p + writesTo p.dual t := by
@@ -168,13 +168,13 @@ theorem d_V1 : D_V1 ℓ M0 := by
 /-- An empty commit keeps every view related: it changes only the journal, by a record
     with no steps. -/
 theorem rel_commitEmpty {Λ : LView E C} {obs : Nat} {k k' : EState U E C} {cre : Cre U}
-    {a : U} {V : LocalView E C} (hobs : obs ≤ k.J.length) (h : Rel M0 Λ obs k cre)
+    {a : U} {V : Context E C} (hobs : obs ≤ k.J.length) (h : Rel M0 Λ obs k cre)
     (hce : CommitEmpty M0 k a V k') : Rel M0 Λ obs k' cre := by
   have hids := ids_empty hce
   obtain ⟨_, _, _, hM, hJ, _⟩ := hce
   have hA : ∀ p, Arr k'.J obs cre (ids M0 k'.J).chan p = Arr k.J obs cre (ids M0 k.J).chan p := by
     intro p
-    have hle : max obs (allocIndex ((ids M0 k.J).chan p.chan)) ≤ k.J.length :=
+    have hle : max obs (allocIndex ((ids M0 k.J).chan p.channel)) ≤ k.J.length :=
       Nat.max_le.2 ⟨hobs, allocIndex_le⟩
     rw [hids, hJ, Arr_snoc _ _ _ _ _ _ hle]
     split <;> simp [writesTo, CommMonoid.add_zero]

@@ -35,10 +35,10 @@ section Owners
 
 variable {U E C : Type} [DecidableEq U] [DecidableEq E] [CommMonoid C]
 
-theorem own_comp (M : RawState4 U E C) (a : U) (d : C) (r : Ref E) :
+theorem own_comp (M : RawState4 U E C) (a : U) (d : C) (r : Endpoint E) :
     ownerOf (apply M (.comp a d)) r = ownerOf M r := rfl
 
-theorem own_read (M : RawState4 U E C) (p : Ref E) (u v : C) (r : Ref E) :
+theorem own_read (M : RawState4 U E C) (p : Endpoint E) (u v : C) (r : Endpoint E) :
     ownerOf (apply M (.read p u v)) r = ownerOf M r := by
   simp only [apply]
   split
@@ -47,24 +47,24 @@ theorem own_read (M : RawState4 U E C) (p : Ref E) (u v : C) (r : Ref E) :
     · rfl
   · rfl
 
-theorem own_xfer {M : RawState4 U E C} {p q : Ref E} {b : U} (hp : p.chan ∈ M.1.L) (r : Ref E) :
+theorem own_xfer {M : RawState4 U E C} {p q : Endpoint E} {b : U} (hp : p.channel ∈ M.1.L) (r : Endpoint E) :
     ownerOf (apply M (.xfer p q b)) r = if r = p then some b else ownerOf M r := by
   simp only [apply, dif_pos hp]
   exact ownerOf_reassign M.1 M.2 ⟨p, hp⟩ b r
 
-theorem own_dup (M : RawState4 U E C) (a b : U) (q : Ref E) (f : E) (σ : Sign) (r : Ref E) :
+theorem own_dup (M : RawState4 U E C) (a b : U) (q : Endpoint E) (f : E) (σ : Sign) (r : Endpoint E) :
     ownerOf (apply M (.dup a b q f σ)) r =
-      if r.chan ∈ M.1.L then ownerOf M r
-      else if r.chan = f then some (newOwner σ a b r.sign) else none :=
+      if r.channel ∈ M.1.L then ownerOf M r
+      else if r.channel = f then some (newOwner σ a b r.sign) else none :=
   ownerOf_addChannelOrient M.1 M.2 σ f a b r
 
-theorem own_spawn (M : RawState4 U E C) (a b : U) (v : C) (e : E) (σ : Sign) (r : Ref E) :
+theorem own_spawn (M : RawState4 U E C) (a b : U) (v : C) (e : E) (σ : Sign) (r : Endpoint E) :
     ownerOf (apply M (.spawn a b v e σ)) r =
-      if r.chan ∈ M.1.L then ownerOf M r
-      else if r.chan = e then some (newOwner σ a b r.sign) else none :=
+      if r.channel ∈ M.1.L then ownerOf M r
+      else if r.channel = e then some (newOwner σ a b r.sign) else none :=
   ownerOf_addChannelOrient M.1 (M.2.insert b v) σ e a b r
 
-theorem L_read (M : RawState4 U E C) (p : Ref E) (u v : C) : (apply M (.read p u v)).1.L = M.1.L := by
+theorem L_read (M : RawState4 U E C) (p : Endpoint E) (u v : C) : (apply M (.read p u v)).1.L = M.1.L := by
   simp only [apply]
   split
   · split
@@ -74,7 +74,7 @@ theorem L_read (M : RawState4 U E C) (p : Ref E) (u v : C) : (apply M (.read p u
 
 theorem L_comp (M : RawState4 U E C) (a : U) (d : C) : (apply M (.comp a d)).1.L = M.1.L := rfl
 
-theorem L_xfer (M : RawState4 U E C) (p q : Ref E) (b : U) : (apply M (.xfer p q b)).1.L = M.1.L := by
+theorem L_xfer (M : RawState4 U E C) (p q : Endpoint E) (b : U) : (apply M (.xfer p q b)).1.L = M.1.L := by
   simp only [apply]
   split
   · rfl
@@ -84,21 +84,21 @@ theorem newOwner_self (σ : Sign) (a b : U) : newOwner σ a b σ = a := by cases
 
 theorem newOwner_flip (σ : Sign) (a b : U) : newOwner σ a b σ.flip = b := by cases σ <;> rfl
 
-theorem ref_ne_flip (f : E) (σ : Sign) : (⟨f, σ.flip⟩ : Ref E) ≠ ⟨f, σ⟩ := by
+theorem ref_ne_flip (f : E) (σ : Sign) : (⟨f, σ.flip⟩ : Endpoint E) ≠ ⟨f, σ⟩ := by
   intro h; cases σ <;> cases h
 
-theorem ref_ne_chan {r p : Ref E} (h : r.chan ≠ p.chan) : r ≠ p := fun h' => h (by rw [h'])
+theorem ref_ne_chan {r p : Endpoint E} (h : r.channel ≠ p.channel) : r ≠ p := fun h' => h (by rw [h'])
 
 /-- The owner of the peer of `q`, from the legality of a dup across `q`. -/
-theorem dup_peer {ℓ : C → C → Prop} {M : RawState4 U E C} {a b : U} {q : Ref E} {f : E}
+theorem dup_peer {ℓ : C → C → Prop} {M : RawState4 U E C} {a b : U} {q : Endpoint E} {f : E}
     {σ : Sign} (h : LegalStep ℓ M (.dup a b q f σ)) :
-    q.chan ∈ M.1.L ∧ ownerOf M q = some a ∧ ownerOf M q.dual = some b ∧ f ∉ M.1.L := by
+    q.channel ∈ M.1.L ∧ ownerOf M q = some a ∧ ownerOf M q.dual = some b ∧ f ∉ M.1.L := by
   obtain ⟨hq, h1, h2, hf⟩ := h
   exact ⟨hq, ownerOf_eq_some.2 ⟨hq, h1⟩, ownerOf_eq_some.2 ⟨hq, h2⟩, hf⟩
 
 /-- The target of an xfer across `q`, from its legality. -/
-theorem xfer_peer {ℓ : C → C → Prop} {M : RawState4 U E C} {p q : Ref E} {b : U}
-    (h : LegalStep ℓ M (.xfer p q b)) : p.chan ∈ M.1.L ∧ ownerOf M q.dual = some b := by
+theorem xfer_peer {ℓ : C → C → Prop} {M : RawState4 U E C} {p q : Endpoint E} {b : U}
+    (h : LegalStep ℓ M (.xfer p q b)) : p.channel ∈ M.1.L ∧ ownerOf M q.dual = some b := by
   obtain ⟨hp, hq, _, h2⟩ := h
   exact ⟨hp, ownerOf_eq_some.2 ⟨hq, h2⟩⟩
 
@@ -121,12 +121,12 @@ local notation "E" => CName E0 X
 variable {ℓ : C → C → Prop} {M0 : RawState4 U (CName E0 X) C}
 
 /-- The registry's lookup-and-connect commit. -/
-def connectSteps (p : Ref E) (u v : C) (q : Ref E) (f : E) (σ : Sign) (d' : C) :
+def connectSteps (p : Endpoint E) (u v : C) (q : Endpoint E) (f : E) (σ : Sign) (d' : C) :
     List (LStep E C) :=
   [.read p u v, .dup q f σ, .xfer ⟨f, σ⟩ p, .comp d']
 
 /-- The provider's provisioning commit. -/
-def provisionSteps (p : Ref E) (u v d1 : C) (qR : Ref E) (f : E) (σ1 : Sign) (v0 : C) (e : E)
+def provisionSteps (p : Endpoint E) (u v d1 : C) (qR : Endpoint E) (f : E) (σ1 : Sign) (v0 : C) (e : E)
     (σ : Sign) (g : E) (σ2 : Sign) (d2 : C) : List (LStep E C) :=
   [.read p u v, .comp d1, .dup qR f σ1, .spawn v0 e σ, .xfer ⟨f, σ1⟩ ⟨e, σ⟩, .dup ⟨e, σ⟩ g σ2,
     .xfer ⟨g, σ2⟩ p, .comp d2]
@@ -147,7 +147,7 @@ theorem cstep_commit {s s' : DState W X U E C} {cre : Cre U} {w : W} {x : X} {n 
     gives the requester (the owner of `p̄`) one end of a new channel `f`, and the owner of
     `q̄` at that commit the other. -/
 theorem c_discovery {s s' : DState W X U E C} {cre : Cre U} {w : W} {x : X} {n : Nat}
-    {p q : Ref E} {u v d' : C} {f : E} {σ : Sign}
+    {p q : Endpoint E} {u v d' : C} {f : E} {σ : Sign}
     (h : CStepL ℓ M0 s (.commit cre w x n (connectSteps p u v q f σ d')) s')
     (hc : Canonical x n 1 (connectSteps p u v q f σ d')) :
     ∃ creq cq, ownerOf s.k.M p.dual = some creq ∧ ownerOf s.k.M q.dual = some cq ∧
@@ -182,7 +182,7 @@ theorem c_discovery {s s' : DState W X U E C} {cre : Cre U} {w : W} {x : X} {n :
   rw [L_read] at hfL hqL
   have hfL2 : f ∈ (apply (apply s.k.M (.read p.dual (u + α p) v)) (.dup a c q f σ)).1.L :=
     (mem_L_apply _ _ f).2 (Or.inl rfl)
-  have hpL1 : p.chan ∈ (apply s.k.M (.read p.dual (u + α p) v)).1.L := by
+  have hpL1 : p.channel ∈ (apply s.k.M (.read p.dual (u + α p) v)).1.L := by
     rw [L_read]; exact hpL
   have hreq : ownerOf s.k.M p.dual = some c' := by
     rw [own_dup, if_pos (by exact hpL1), own_read] at hp3
@@ -199,7 +199,7 @@ theorem c_discovery {s s' : DState W X U E C} {cre : Cre U} {w : W} {x : X} {n :
     child holds an end of the new channel `f` whose other end is owned by the owner of `q̄R`
     at that commit; the provider keeps its end of the child's channel `e`. -/
 theorem c_provision {s s' : DState W X U E C} {cre : Cre U} {w : W} {x : X} {n : Nat}
-    {p qR : Ref E} {u v d1 v0 d2 : C} {f e g : E} {σ1 σ σ2 : Sign}
+    {p qR : Endpoint E} {u v d1 v0 d2 : C} {f e g : E} {σ1 σ σ2 : Sign}
     (h : CStepL ℓ M0 s (.commit cre w x n (provisionSteps p u v d1 qR f σ1 v0 e σ g σ2 d2)) s')
     (hc : Canonical x n 1 (provisionSteps p u v d1 qR f σ1 v0 e σ g σ2 d2)) :
     ∃ a ch creq cR, (ids M0 s.k.J).exec a = some cre ∧
@@ -250,27 +250,27 @@ theorem c_provision {s s' : DState W X U E C} {cre : Cre U} {w : W} {x : X} {n :
   -- the child's channel
   obtain ⟨hfL4, hp5⟩ := xfer_peer hl5
   rw [own_spawn] at hp5
-  simp only [Ref.dual_chan, Ref.dual_sign, if_neg heL, ↓reduceIte, newOwner_flip,
+  simp only [Endpoint.dual_channel, Endpoint.dual_sign, if_neg heL, ↓reduceIte, newOwner_flip,
     Option.some.injEq] at hp5
   subst hp5
   obtain ⟨heL5, _, hp6, hgL⟩ := dup_peer hl6
   rw [own_xfer hfL4, if_neg (ref_ne_chan (by exact hfe.symm)), own_spawn] at hp6
-  simp only [Ref.dual_chan, Ref.dual_sign, if_neg heL, ↓reduceIte, newOwner_flip,
+  simp only [Endpoint.dual_channel, Endpoint.dual_sign, if_neg heL, ↓reduceIte, newOwner_flip,
     Option.some.injEq] at hp6
   subst hp6
   obtain ⟨hgL6, hp7⟩ := xfer_peer hl7
-  have hpne : p.chan ≠ f ∧ p.chan ≠ e := ⟨fun h => hfL (h ▸ hpL), fun h => heL' (h ▸ hpL)⟩
-  have hpL3 : p.chan ∈ (apply (apply (apply s.k.M (.read p.dual (u + α p) v)) (.comp a d1))
+  have hpne : p.channel ≠ f ∧ p.channel ≠ e := ⟨fun h => hfL (h ▸ hpL), fun h => heL' (h ▸ hpL)⟩
+  have hpL3 : p.channel ∈ (apply (apply (apply s.k.M (.read p.dual (u + α p) v)) (.comp a d1))
       (.dup a cR qR f σ1)).1.L := (hL3 _).2 (Or.inr hpL)
-  have hpL4 : p.chan ∈ (apply (apply (apply (apply s.k.M (.read p.dual (u + α p) v))
+  have hpL4 : p.channel ∈ (apply (apply (apply (apply s.k.M (.read p.dual (u + α p) v))
       (.comp a d1)) (.dup a cR qR f σ1)) (.spawn a ch v0 e σ)).1.L :=
     (mem_L_apply _ (.spawn a ch v0 e σ) _).2 (Or.inr hpL3)
-  have hpL5 : p.chan ∈ (apply (apply (apply (apply (apply s.k.M (.read p.dual (u + α p) v))
+  have hpL5 : p.channel ∈ (apply (apply (apply (apply (apply s.k.M (.read p.dual (u + α p) v))
       (.comp a d1)) (.dup a cR qR f σ1)) (.spawn a ch v0 e σ)) (.xfer ⟨f, σ1⟩ ⟨e, σ⟩ ch)).1.L := by
     rw [L_xfer]; exact hpL4
-  have hpL2 : p.chan ∈ (apply (apply s.k.M (.read p.dual (u + α p) v)) (.comp a d1)).1.L := by
+  have hpL2 : p.channel ∈ (apply (apply s.k.M (.read p.dual (u + α p) v)) (.comp a d1)).1.L := by
     rw [hL2, hL1]; exact hpL
-  simp only [own_dup, own_xfer hfL4, own_spawn, own_comp, own_read, Ref.dual_chan,
+  simp only [own_dup, own_xfer hfL4, own_spawn, own_comp, own_read, Endpoint.dual_channel,
     if_pos hpL5, if_neg (ref_ne_chan (r := p.dual) (p := ⟨f, σ1⟩) hpne.1), if_pos hpL3,
     if_pos hpL2] at hp7
   -- membership facts for the final state
@@ -317,7 +317,7 @@ theorem c_provision {s s' : DState W X U E C} {cre : Cre U} {w : W} {x : X} {n :
     new channel `f` whose other end `rR` owns. That `q̄R` is not the provider's is not
     enough: access to the registry needs its owner to be the registry. -/
 theorem c_access {s s' : DState W X U E C} {cre : Cre U} {w : W} {x : X} {n : Nat}
-    {p qR : Ref E} {u v d1 v0 d2 : C} {f e g : E} {σ1 σ σ2 : Sign} {rR : U}
+    {p qR : Endpoint E} {u v d1 v0 d2 : C} {f e g : E} {σ1 σ σ2 : Sign} {rR : U}
     (h : CStepL ℓ M0 s (.commit cre w x n (provisionSteps p u v d1 qR f σ1 v0 e σ g σ2 d2)) s')
     (hc : Canonical x n 1 (provisionSteps p u v d1 qR f σ1 v0 e σ g σ2 d2))
     (hreg : ownerOf s.k.M qR.dual = some rR) :
@@ -347,13 +347,13 @@ local notation "E" => CName E0 X
 
 variable {ℓ : C → C → Prop} {M0 : RawState4 U (CName E0 X) C}
 
-theorem owner_dom {M : RawState4 U E C} (hv : Valid4 M) {p : Ref E} {c : U}
+theorem owner_dom {M : RawState4 U E C} (hv : Valid4 M) {p : Endpoint E} {c : U}
     (h : ownerOf M p = some c) : c ∈ M.2.dom := by
   obtain ⟨hp, ho⟩ := ownerOf_eq_some.1 h
   rw [← ho]; exact hv ⟨p, hp⟩
 
 theorem commit_owner_keep {k k' : EState U E C} {a c : U} {t : List (TStep U E C)}
-    {cre crc : Cre U} {p : Ref E} (hV : ValidE ℓ M0 k) (hV' : ValidE ℓ M0 k')
+    {cre crc : Cre U} {p : Endpoint E} (hV : ValidE ℓ M0 k) (hV' : ValidE ℓ M0 k')
     (ha : (ids M0 k.J).exec a = some cre) (hcom : Commit ℓ M0 k a t k')
     (hc : (ids M0 k.J).exec c = some crc) (hown : cre = crc → ownerOf k'.M p = some c)
     (hp : ownerOf k.M p = some c) :
@@ -380,7 +380,7 @@ theorem commit_owner_keep {k k' : EState U E C} {a c : U} {t : List (TStep U E C
     retains its endpoint). Nothing is assumed of the other executors. -/
 theorem c_owner_step {s s' : DState W X U E C} {l : Label W X U E C}
     (hV : ValidE ℓ M0 s.k) (hV' : ValidE ℓ M0 s'.k) (h : CStepL ℓ M0 s l s')
-    (hnr : ∀ i, l ≠ .restore i) {c : U} {crc : Cre U} {p : Ref E}
+    (hnr : ∀ i, l ≠ .restore i) {c : U} {crc : Cre U} {p : Endpoint E}
     (hc : (ids M0 s.k.J).exec c = some crc)
     (hown : ∀ w x n lw, l = .commit crc w x n lw → ownerOf s'.k.M p = some c)
     (hp : ownerOf s.k.M p = some c) :
@@ -398,7 +398,7 @@ theorem c_owner_step {s s' : DState W X U E C} {l : Label W X U E C}
 
 /-- The CEM steps of a segment in which the owner `c` (of creation `crc`) of `p` retains
     it and no restore happens. -/
-def KeepStep (ℓ : C → C → Prop) (M0 : RawState4 U E C) (crc : Cre U) (c : U) (p : Ref E)
+def KeepStep (ℓ : C → C → Prop) (M0 : RawState4 U E C) (crc : Cre U) (c : U) (p : Endpoint E)
     (s s' : DState W X U E C) : Prop :=
   ∃ l, CStepL ℓ M0 s l s' ∧ (∀ i, l ≠ .restore i) ∧
     ∀ w x n lw, l = .commit crc w x n lw → ownerOf s'.k.M p = some c
@@ -406,7 +406,7 @@ def KeepStep (ℓ : C → C → Prop) (M0 : RawState4 U E C) (crc : Cre U) (c : 
 /-- An endpoint stays with its owner along a segment of a CEM run in which the owner
     retains it and no restore happens, whatever the other executors do. -/
 theorem c_owner_kept (hv : Valid4 M0) {s1 s2 : DState W X U E C} (h0 : CReach ℓ M0 s1)
-    {crc : Cre U} {c : U} {p : Ref E}
+    {crc : Cre U} {c : U} {p : Endpoint E}
     (hs : StateMachine.Steps ⟨KeepStep ℓ M0 crc c p⟩ s1 s2)
     (hc : (ids M0 s1.k.J).exec c = some crc) (hp : ownerOf s1.k.M p = some c) :
     ownerOf s2.k.M p = some c ∧ (ids M0 s2.k.J).exec c = some crc := by

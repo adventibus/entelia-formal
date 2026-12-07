@@ -59,18 +59,18 @@ abbrev It := Item Nat E Nat
     registry requests, provisioning requests, answers, and the environment message. -/
 inductive Msg where
   | user (l : List It)
-  | reg (D : List (Nat × Ref E)) (res : List (Ref E)) (nq : Nat) (q : Msg)
+  | reg (D : List (Nat × Endpoint E)) (res : List (Endpoint E)) (nq : Nat) (q : Msg)
   | prov (q : Msg)
-  | rq (k : Nat) (r : Ref E) (got : List (Ref E))
+  | rq (k : Nat) (r : Endpoint E) (got : List (Endpoint E))
   | ch (r : RegistryRef E) (used : Bool)
   | qnil
-  | qcons (m : Msg) (ρ : Ref E) (s : Nat) (rest : Msg)
-  | pcons (m : Msg) (ρ : Option (Ref E)) (rest : Msg)
+  | qcons (m : Msg) (ρ : Endpoint E) (s : Nat) (rest : Msg)
+  | pcons (m : Msg) (ρ : Option (Endpoint E)) (rest : Msg)
   | req (r : Req)
   | provReq (k : Nat)
-  | ok (m : Msg) (Ns : List (Ref E))
+  | ok (m : Msg) (Ns : List (Endpoint E))
   | refused (m : Msg)
-  | env (d : Ref E)
+  | env (d : Endpoint E)
   deriving DecidableEq, Inhabited
 
 abbrev D := Msgs Msg
@@ -104,11 +104,11 @@ theorem encQ_of_decQ : ∀ (q : Msg) (Q : List (Witness.Job E Msg)), decQ q = so
   | .env _, _, h => by
     cases h
 
-def encP : List (Msg × Option (Ref E)) → Msg
+def encP : List (Msg × Option (Endpoint E)) → Msg
   | [] => .qnil
   | (m, ρ) :: Q => .pcons m ρ (encP Q)
 
-def decP : Msg → Option (List (Msg × Option (Ref E)))
+def decP : Msg → Option (List (Msg × Option (Endpoint E)))
   | .qnil => some []
   | .pcons m ρ r => (decP r).map ((m, ρ) :: ·)
   | _ => none
@@ -117,7 +117,7 @@ theorem decP_encP : ∀ Q, decP (encP Q) = some Q
   | [] => rfl
   | (m, ρ) :: Q => by simp [encP, decP, decP_encP Q]
 
-theorem encP_of_decP : ∀ (q : Msg) (Q : List (Msg × Option (Ref E))), decP q = some Q → q = encP Q
+theorem encP_of_decP : ∀ (q : Msg) (Q : List (Msg × Option (Endpoint E))), decP q = some Q → q = encP Q
   | .qnil, Q, h => by cases h; rfl
   | .pcons m ρ r, Q, h => by
     cases hr : decP r with
@@ -133,8 +133,8 @@ theorem encP_of_decP : ∀ (q : Msg) (Q : List (Msg × Option (Ref E))), decP q 
 /-- The requester's state: its phase, its RegistryRef endpoint, the endpoints it recorded. -/
 structure RqState where
   k : Nat
-  r : Ref E
-  got : List (Ref E)
+  r : Endpoint E
+  got : List (Endpoint E)
 
 /-- The child's state: its RegistryRef, and whether it has used its environment. -/
 structure ChState where
@@ -153,7 +153,7 @@ inductive Ty where
 def St : Ty → Type
   | .user => List It
   | .root => RState Nat E Msg
-  | .prov => List (Msg × Option (Ref E))
+  | .prov => List (Msg × Option (Endpoint E))
   | .requester => RqState
   | .child => ChState
 
@@ -178,7 +178,7 @@ theorem decM_enc : ∀ x, decM (enc x) = some x
     show (decQ (encQ x.Q)).map _ = _
     rw [decQ_encQ]; rfl
   | ⟨.prov, x⟩ =>
-    congrArg (Option.map (fun Q : List (Msg × Option (Ref E)) => (⟨Ty.prov, Q⟩ : Σ τ : Ty, St τ)))
+    congrArg (Option.map (fun Q : List (Msg × Option (Endpoint E)) => (⟨Ty.prov, Q⟩ : Σ τ : Ty, St τ)))
       (decP_encP x)
   | ⟨.requester, _⟩ => rfl
   | ⟨.child, _⟩ => rfl
@@ -215,8 +215,8 @@ abbrev I0 : Instance E D := cemInstance E Msg Ty St Init (fun _ _ _ => False) de
 /-! ## The protocol, the roles and the parameters -/
 
 def e0 : E := .init 0
-def e0p : Ref E := ⟨e0, .pos⟩
-def e0n : Ref E := ⟨e0, .neg⟩
+def e0p : Endpoint E := ⟨e0, .pos⟩
+def e0n : Endpoint E := ⟨e0, .neg⟩
 
 /-- Answers `ok N` and `refused`; no `Stop`; the environment message `env(d)`. -/
 def π : Protocol E Msg where
@@ -301,14 +301,14 @@ def WR : RegistryParams Nat Nat E Msg where
   enc := regEnc
   get := regGet
 
-def provEnc (x : List (Msg × Option (Ref E))) : D := mk [.prov (encP x)]
+def provEnc (x : List (Msg × Option (Endpoint E))) : D := mk [.prov (encP x)]
 
-def provGet (d : D) : Option (List (Msg × Option (Ref E))) :=
+def provGet (d : D) : Option (List (Msg × Option (Endpoint E))) :=
   match Msgs.theOnly d with
   | some (.prov q) => decP q
   | _ => none
 
-theorem provGet_enc (x : List (Msg × Option (Ref E))) : provGet (provEnc x) = some x := by
+theorem provGet_enc (x : List (Msg × Option (Endpoint E))) : provGet (provEnc x) = some x := by
   show (match Msgs.theOnly (Msgs.single (Msg.prov (encP x))) with
     | some (.prov q) => decP q
     | _ => none) = _
@@ -392,7 +392,7 @@ def rqP : SProg I0 Ty.requester where
 
 /-- The child's intake: from `Pending(h)`, `env(d)` read through `h` makes the RegistryRef
     `Endpoint(d)`; anything else is read and ignored. -/
-def ChState.accept (x : ChState) (p : Ref E) (μ : Msg) : ChState :=
+def ChState.accept (x : ChState) (p : Endpoint E) (μ : Msg) : ChState :=
   match x.r, μ with
   | .pending h, .env d => if p = h then ⟨.endpoint d, x.used⟩ else x
   | _, _ => x
@@ -632,13 +632,13 @@ theorem ΛR0_priv : ΛR0.priv = regEnc xR0 := by decide
 
 /-- The channel to the provider: canonical name `(1, 0, 6)`. -/
 def e1 : E := .alloc 1 0 6
-def e1p : Ref E := ⟨e1, .pos⟩
-def e1n : Ref E := ⟨e1, .neg⟩
+def e1p : Endpoint E := ⟨e1, .pos⟩
+def e1n : Endpoint E := ⟨e1, .neg⟩
 
 /-- The channel to the requester: canonical name `(1, 1, 2)`. -/
 def e2 : E := .alloc 1 1 2
-def e2p : Ref E := ⟨e2, .pos⟩
-def e2n : Ref E := ⟨e2, .neg⟩
+def e2p : Endpoint E := ⟨e2, .pos⟩
+def e2n : Endpoint E := ⟨e2, .neg⟩
 
 def vP : D := mk [.prov .qnil]
 /-- The requester's initial data: phase `0`, RegistryRef `Endpoint(e₂⁻)` (E1), nothing
@@ -823,8 +823,8 @@ theorem ΛR3_priv : ΛR3.priv = regEnc xR4 := by decide
 
 /-- The discovery channel: canonical name `(3, 0, 3)`. -/
 def g : E := .alloc 3 0 3
-def gp : Ref E := ⟨g, .pos⟩
-def gn : Ref E := ⟨g, .neg⟩
+def gp : Endpoint E := ⟨g, .pos⟩
+def gn : Endpoint E := ⟨g, .neg⟩
 
 def xR5 : RState Nat E Msg := xR4.push lk1 e2p
 def xR6 : RState Nat E Msg := ⟨[(2, e2p), (1, e1p)], [e0n], [], 3⟩
@@ -960,15 +960,15 @@ theorem ΛP0_priv : ΛP0.priv = provEnc [] := by decide
 /-- The child's channel `(5, 0, 4)` and the handover channel `(5, 0, 5)`. -/
 def e3 : E := .alloc 5 0 4
 def f5 : E := .alloc 5 0 5
-def e3p : Ref E := ⟨e3, .pos⟩
-def e3n : Ref E := ⟨e3, .neg⟩
-def f5p : Ref E := ⟨f5, .pos⟩
-def f5n : Ref E := ⟨f5, .neg⟩
+def e3p : Endpoint E := ⟨e3, .pos⟩
+def e3n : Endpoint E := ⟨e3, .neg⟩
+def f5p : Endpoint E := ⟨f5, .pos⟩
+def f5n : Endpoint E := ⟨f5, .neg⟩
 
 /-- The child's initial data: RegistryRef `Pending(f₅⁻)`, its handover end (E3). -/
 def xB0 : ChState := ⟨.pending f5n, false⟩
 def vB : D := chEnc xB0
-def xP1 : List (Msg × Option (Ref E)) := [(pr1, some gn)]
+def xP1 : List (Msg × Option (Endpoint E)) := [(pr1, some gn)]
 def okPμ : Msg := .ok pr1 [f5p]
 def okP : D := Msgs.single okPμ
 
@@ -1070,8 +1070,8 @@ def xA5 : RqState := ⟨5, e2n, [f5p, gp]⟩
 
 /-- The delivered channel: canonical name `(6, 0, 3)`. -/
 def dd : E := .alloc 6 0 3
-def ddp : Ref E := ⟨dd, .pos⟩
-def ddn : Ref E := ⟨dd, .neg⟩
+def ddp : Endpoint E := ⟨dd, .pos⟩
+def ddn : Endpoint E := ⟨dd, .neg⟩
 
 def envμ : Msg := .env ddp
 def envs : D := Msgs.single envμ
@@ -1242,7 +1242,7 @@ theorem runCS : StateMachine.Steps ⟨CS⟩ s0 s20 :=
   .step (cs_other step12 (fun _ _ _ _ _ h => by cases h)) <|
   .step (cs_conf step13 rfl (τ := .requester) (st := xA1) (by rw [ΛA2_priv]; rfl) rqB2) <|
   .step (cs_other step14 (fun _ _ _ _ _ h => by cases h)) <|
-  .step (cs_conf step15 rfl (τ := .prov) (st := ([] : List (Msg × Option (Ref E)))) (by rw [ΛP0_priv]; exact decM_enc ⟨.prov, []⟩) (bp provB1)) <|
+  .step (cs_conf step15 rfl (τ := .prov) (st := ([] : List (Msg × Option (Endpoint E)))) (by rw [ΛP0_priv]; exact decM_enc ⟨.prov, []⟩) (bp provB1)) <|
   .step (cs_other step16 (fun _ _ _ _ _ h => by cases h)) <|
   .step (cs_other step17 (fun _ _ _ _ _ h => by cases h)) <|
   .step (cs_conf step18 rfl (τ := .requester) (st := xA3) (by rw [ΛA4_priv]; rfl) rqB3) <|
@@ -1286,7 +1286,7 @@ theorem hrun : CoreRun ℓ M0 tr :=
     rfl, step16, rfl, step17, rfl, step18, rfl, step19, rfl, step20, trivial⟩
 
 /-- Payloads are empty in `M₀`. -/
-theorem pl_M0 (p : Ref E) : pl M0 p = 0 := by
+theorem pl_M0 (p : Endpoint E) : pl M0 p = 0 := by
   obtain ⟨c, sg⟩ := p
   unfold pl
   by_cases hc : c = e0
@@ -1425,7 +1425,7 @@ theorem movesP1 : ∀ (j : Nat) t r, lwP1[j]? = some t → Moves r t → j = 5 :
 
 /-- Retention from a point on: `p` has no owner before `j0`, and from `j0` to `j2` it is owned
     by the address `a`, which is `cre`'s. Then whoever holds `p` keeps it to `j2`. -/
-theorem kept_of {p : Ref E} {cre : Cre Nat} {a j0 j2 : Nat}
+theorem kept_of {p : Endpoint E} {cre : Cre Nat} {a j0 j2 : Nat}
     (hnone : ∀ j, j < j0 → ownerOf (stateAt M0 tr j).k.M p = none)
     (hsome : ∀ j, j0 ≤ j → j ≤ j2 → ownerOf (stateAt M0 tr j).k.M p = some a ∧
       (ids M0 (stateAt M0 tr j).k.J).exec a = some cre) :
@@ -1545,7 +1545,7 @@ theorem provCond : ProvisioningConditions π ρE provRole 10 pr1 gn f5p
   subst hv
   have hch : hd.childEnd = f5n := by
     obtain ⟨j1, j2, f, σ⟩ := hd
-    simp only [Provider.Handover.requesterEnd, f5p, Ref.mk.injEq] at hN
+    simp only [Provider.Handover.requesterEnd, f5p, Endpoint.mk.injEq] at hN
     obtain ⟨rfl, rfl⟩ := hN
     rfl
   have hS5 : 5 ∈ S := (hS 5).2 (.inr (.inr ⟨hd, rfl, .inr h5.symm⟩))
@@ -1593,7 +1593,7 @@ theorem undisturbed : DeliveryUndisturbed lwA3 f5p (some e2n) ddp := by
   intro t ht
   simp only [lwA3, List.mem_cons, List.not_mem_nil, or_false] at ht
   rcases ht with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-    simp [Moves, ddp, f5p, e2n, dd, f5, e2, Ref.dual, Sign.flip]
+    simp [Moves, ddp, f5p, e2n, dd, f5, e2, Endpoint.dual, Sign.flip]
 
 theorem otherCommitsA : ∀ c ∈ retainedHistory creA (tr.take (19 + 1)), c.traceIndex ≠ 17 →
     c.traceIndex ≤ 19 → NoEnvironmentMessageOn π f5p c.steps := by

@@ -69,7 +69,7 @@ theorem user_noterm (A : Admin N E K C) {τ : I.T} {Λ : LView E C} {lw : List (
 
 /-- A realization of a local execution without `term` contains no `rede`. -/
 theorem rpath_norede {a : U} :
-    ∀ {ρ : E → E} {α : Ref E → C} {lw : List (LStep E C)} {t : List (TStep U E C)}
+    ∀ {ρ : E → E} {α : Endpoint E → C} {lw : List (LStep E C)} {t : List (TStep U E C)}
       {ρn : E → E}, RPath a ρ α lw t ρn → LStep.term ∉ lw → ∀ b, TStep.rede b ∉ t
   | _, _, [], [], _, _, _, _, h => absurd h List.not_mem_nil
   | _, _, [], _ :: _, _, h, _, _, _ => absurd h id
@@ -244,7 +244,7 @@ section Provenance
 def WLast (A : Admin N E K C) (I : Instance E C) (τu : I.T) (M0 : RawState4 U E C) (u0 : U)
     (J : List (Record U E C)) : Prop :=
   ∀ J0 rec, J = J0 ++ [rec] → ∀ d v, TStep.write A.e0 d v ∈ rec.steps → rec.cre = .gen u0 ∧
-    ∃ (Λ : LView E C) (lw : List (LStep E C)) (α : Ref E → C) (ρn : E → E),
+    ∃ (Λ : LView E C) (lw : List (LStep E C)) (α : Endpoint E → C) (ρn : E → E),
       (A.userP I τu).B Λ lw ∧ LStep.write A.e0 d v ∈ lw ∧
       (replay M0 J0).2.lookup u0 = some Λ.priv ∧ RPath u0 id α lw rec.steps ρn
 
@@ -260,8 +260,8 @@ theorem prefInv_mem {P : List (Record U E C) → Prop} {J : List (Record U E C)}
   rw [← ht]; exact h (i + 1) hi
 
 /-- Under canonical names, a realized write is the local write. -/
-theorem rpath_write {a : U} {x : X} {n : Nat} {q : Ref E} {d v : C} :
-    ∀ {i : Nat} {α : Ref E → C} {lw : List (LStep E C)} {t : List (TStep U E C)}
+theorem rpath_write {a : U} {x : X} {n : Nat} {q : Endpoint E} {d v : C} :
+    ∀ {i : Nat} {α : Endpoint E → C} {lw : List (LStep E C)} {t : List (TStep U E C)}
       {ρn : E → E}, RPath a id α lw t ρn → Canonical x n i lw → PNames x n i t →
       TStep.write q d v ∈ t → LStep.write q d v ∈ lw
   | _, _, [], [], _, _, _, _, h => absurd h List.not_mem_nil
@@ -320,7 +320,7 @@ theorem rpath_write {a : U} {x : X} {n : Nat} {q : Ref E} {d v : C} :
       · exact List.mem_cons_of_mem _ (rpath_write hr hc hp h3)
 
 /-- Only the owner of `p` writes at `p`. -/
-theorem execPath_write_owner {ℓ : C → C → Prop} {a c : U} {p : Ref E} {d v : C} :
+theorem execPath_write_owner {ℓ : C → C → Prop} {a c : U} {p : Endpoint E} {d v : C} :
     ∀ {M : RawState4 U E C} {t : List (TStep U E C)}, ExecPath ℓ a M t →
       ownerOf M p = some c → TStep.write p d v ∈ t → c = a
   | _, [], _, _, h => absurd h List.not_mem_nil
@@ -424,7 +424,7 @@ section Messages
 
 variable {Msg : Type} [DecidableEq Msg]
 
-theorem wrP_pos {p : Ref E} {m : Msg} :
+theorem wrP_pos {p : Endpoint E} {m : Msg} :
     ∀ {t : List (TStep U E (Msgs Msg))}, 0 < Msgs.count m (wrP p t) →
       ∃ d v, TStep.write p d v ∈ t ∧ 0 < Msgs.count m v
   | [], h => by simp [wrP, Msgs.count_zero] at h
@@ -444,7 +444,7 @@ theorem wrP_pos {p : Ref E} {m : Msg} :
       obtain ⟨d, v, hm, hv⟩ := wrP_pos h2
       exact ⟨d, v, List.mem_cons_of_mem _ hm, hv⟩
 
-theorem wrJ_pos {p : Ref E} {m : Msg} :
+theorem wrJ_pos {p : Endpoint E} {m : Msg} :
     ∀ {J : List (Record U E (Msgs Msg))}, 0 < Msgs.count m (wrJ p J) →
       ∃ rec ∈ J, ∃ d v, TStep.write p d v ∈ rec.steps ∧ 0 < Msgs.count m v
   | [], h => by simp [wrJ, Msgs.count_zero] at h
@@ -457,7 +457,7 @@ theorem wrJ_pos {p : Ref E} {m : Msg} :
       obtain ⟨rec, hr, d, v, hm, hv⟩ := wrJ_pos h2
       exact ⟨rec, List.mem_cons_of_mem _ hr, d, v, hm, hv⟩
 
-theorem rdP_ge {p : Ref E} {m : Msg} {u v : Msgs Msg} :
+theorem rdP_ge {p : Endpoint E} {m : Msg} {u v : Msgs Msg} :
     ∀ {t : List (TStep U E (Msgs Msg))}, TStep.read p u v ∈ t →
       Msgs.count m v ≤ Msgs.count m (rdP p t)
   | [], h => absurd h List.not_mem_nil
@@ -468,7 +468,7 @@ theorem rdP_ge {p : Ref E} {m : Msg} {u v : Msgs Msg} :
       rw [he]; omega
     · have := rdP_ge (m := m) (t := t) h; omega
 
-theorem rdJ_ge {p : Ref E} {m : Msg} {u v : Msgs Msg} {rec : Record U E (Msgs Msg)}
+theorem rdJ_ge {p : Endpoint E} {m : Msg} {u v : Msgs Msg} {rec : Record U E (Msgs Msg)}
     (hr : TStep.read p u v ∈ rec.steps) :
     ∀ {J : List (Record U E (Msgs Msg))}, rec ∈ J → Msgs.count m v ≤ Msgs.count m (rdJ p J)
   | [], h => absurd h List.not_mem_nil
@@ -502,7 +502,7 @@ theorem core_provenance (A : Admin N E K (Msgs Msg)) {τu τr : Im.T} (hv : Vali
       ∃ (Λ : LView E (Msgs Msg)) (lw : List (LStep E (Msgs Msg))) (d v' : Msgs Msg),
         (A.userP Im τu).B Λ lw ∧ LStep.write A.e0 d v' ∈ lw ∧ 0 < Msgs.count m v' ∧
         (∃ J0, (J0 ++ [rec']) <+: s.k.J.take n ∧ (replay M0m J0).2.lookup u0 = some Λ.priv ∧
-          ∃ (α : Ref E → Msgs Msg) (ρn : E → E), RPath u0 id α lw rec'.steps ρn) ∧
+          ∃ (α : Endpoint E → Msgs Msg) (ρn : E → E), RPath u0 id α lw rec'.steps ρn) ∧
         ∃ (x0 : List (Item N E K)) (evs : List (Ev E (Msgs Msg) (List (Item N E K))))
           (i : Item N E K), A.uget Λ.priv = some x0 ∧
           (∃ wi Λk xk, (A.userP Im τu).Intake Λ x0 wi Λk xk evs) ∧
@@ -531,10 +531,10 @@ theorem core_names (A : Admin N E K C) {τr : I.T} (hv : Valid4 M0)
     {b : U} {c : Cre U} {d d0 : C} (hb : (ids M0 s.k.J).exec b = some c) (hA : Aset c)
     (hd : s.k.M.2.lookup b = some d) (hc : creData M0 s.k.J c = some d0)
     (hty : typeOf I d0 = some τr) :
-    ∃ x : List (N × Ref E) × List (Job N E K), A.rget d = some x ∧ (regNames x.1).Nodup :=
-  core_inv hv hB hVal hIA (fun x : List (N × Ref E) × List (Job N E K) => (regNames x.1).Nodup)
+    ∃ x : List (N × Endpoint E) × List (Job N E K), A.rget d = some x ∧ (regNames x.1).Nodup :=
+  core_inv hv hB hVal hIA (fun x : List (N × Endpoint E) × List (Job N E K) => (regNames x.1).Nodup)
     (fun x hx => by
-      have hx' : (x : List (N × Ref E) × List (Job N E K)) = ([], []) := hx
+      have hx' : (x : List (N × Endpoint E) × List (Job N E K)) = ([], []) := hx
       rw [hx']; exact List.nodup_nil)
     (fun _ _ _ _ ⟨_, _, _, h⟩ hn => A.root_nodup_H h hn)
     (fun _ _ _ _ h hn => A.root_nodup_T h hn) hinit hs hb hA hd hc hty

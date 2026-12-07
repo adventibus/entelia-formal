@@ -17,17 +17,17 @@ open Entelia.Foundation Entelia.Execution
     endpoints, relation or update reads a value off `owned`. -/
 structure LView (E C : Type) where
   priv : C
-  owned : Ref E → Prop
-  inc : Ref E → C
+  owned : Endpoint E → Prop
+  inc : Endpoint E → C
 
 /-- D3: local steps. -/
 inductive LStep (E C : Type) where
   | comp (d' : C)
-  | write (p : Ref E) (d v : C)
-  | read (p : Ref E) (u v : C)
+  | write (p : Endpoint E) (d v : C)
+  | read (p : Endpoint E) (u v : C)
   | spawn (v : C) (e : E) (σ : Sign)
-  | dup (q : Ref E) (f : E) (σ : Sign)
-  | xfer (p q : Ref E)
+  | dup (q : Endpoint E) (f : E) (σ : Sign)
+  | xfer (p q : Endpoint E)
   | close (e : E)
   | term
 
@@ -67,7 +67,7 @@ def lapply (Λ : LView E C) : LStep E C → Option (LView E C)
       owned := fun r => (Λ.owned r ∨ r = ⟨f, σ⟩) ∨ (r = ⟨f, σ.flip⟩ ∧ Λ.owned q.dual),
       inc := setAt (setAt Λ.inc ⟨f, σ⟩ 0) ⟨f, σ.flip⟩ 0 }
   | .xfer p q => some { Λ with owned := fun r => Λ.owned r ∧ (r ≠ p ∨ Λ.owned q.dual) }
-  | .close e => some { Λ with owned := fun r => Λ.owned r ∧ r.chan ≠ e }
+  | .close e => some { Λ with owned := fun r => Λ.owned r ∧ r.channel ≠ e }
   | .term => none
 
 /-- D3: every step legal on the view reached so far; nothing follows `term`. -/
@@ -104,8 +104,8 @@ structure LView.Agree (Λ1 Λ2 : LView E C) : Prop where
 
 /-- D12: `V` is the view `Λ` restricted to its endpoints, as an EM context
     (Definition 5.2): the same data, the same endpoints, and their payloads. -/
-def LView.Rep (Λ : LView E C) (V : LocalView E C) : Prop :=
-  V.priv = Λ.priv ∧ (∀ r, r ∈ V.owned ↔ Λ.owned r) ∧
+def LView.Rep (Λ : LView E C) (V : Context E C) : Prop :=
+  V.data = Λ.priv ∧ (∀ r, r ∈ V.owned ↔ Λ.owned r) ∧
     ∀ r, (Λ.owned r → V.incoming.lookup r = some (Λ.inc r)) ∧
       (¬ Λ.owned r → V.incoming.lookup r = none)
 

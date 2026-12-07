@@ -78,7 +78,7 @@ def lfP : SProg I0 Ty.child where
   Admit _ _ e := ∃ p μ, e = .chan p (Msgs.single μ)
   H _ x e x' := ∃ p μ, e = .chan p (Msgs.single μ) ∧ x' = x
   T Λ x o x' :=
-    (x.used = false ∧ x' = ⟨x.r, true⟩ ∧ ∃ es : List (Ref E), (∀ e ∈ es, Λ.owned e) ∧
+    (x.used = false ∧ x' = ⟨x.r, true⟩ ∧ ∃ es : List (Endpoint E), (∀ e ∈ es, Λ.owned e) ∧
       o = es.map (fun e => LStep.xfer e e)) ∨
     (x.used = true ∧ x' = x ∧ o = [.term])
   Rest _ _ := True
@@ -213,18 +213,18 @@ theorem ΛP0_get : provGet ΛP0.priv = some [] := by rw [ΛP0_priv]; exact provG
 /-- The child's channel `(2, 0, 3)` and the granted channel `(2, 0, 4)`. -/
 def e3 : E := .alloc 2 0 3
 def f4 : E := .alloc 2 0 4
-def e3p : Ref E := ⟨e3, .pos⟩
-def e3n : Ref E := ⟨e3, .neg⟩
-def f4p : Ref E := ⟨f4, .pos⟩
-def f4n : Ref E := ⟨f4, .neg⟩
+def e3p : Endpoint E := ⟨e3, .pos⟩
+def e3n : Endpoint E := ⟨e3, .neg⟩
+def f4p : Endpoint E := ⟨f4, .pos⟩
+def f4n : Endpoint E := ⟨f4, .neg⟩
 
 /-- The access grant: a dup across `e₁⁻`, the new end `f₄⁺` transferred to the child. -/
-def gs : List (Ref E × E × Sign) := [(e1n, f4, .pos)]
+def gs : List (Endpoint E × E × Sign) := [(e1n, f4, .pos)]
 
 /-- The child's initial data: RegistryRef `Endpoint(f₄⁺)`, its granted end (E2). -/
 def xX0 : ChState := ⟨.endpoint f4p, false⟩
 def vX : D := chEnc xX0
-def xP1 : List (Msg × Option (Ref E)) := [(pr1, none)]
+def xP1 : List (Msg × Option (Endpoint E)) := [(pr1, none)]
 
 def oP1 : List (LStep E D) := ProviderParams.extFrag (provEnc xP1) vX e3 .pos gs
 
@@ -320,7 +320,7 @@ theorem lwP1_spawn {i : Nat} {v : D} {e : E} {σ : Sign}
   rcases i with _ | _ | _ | _ | _ | _ | i <;> simp [lwP1] at h
   exact ⟨h.2.1.symm, h.2.2.symm⟩
 
-theorem lwP1_xfer {j : Nat} {p q : Ref E} (h : lwP1[j]? = some (LStep.xfer p q)) :
+theorem lwP1_xfer {j : Nat} {p q : Endpoint E} (h : lwP1[j]? = some (LStep.xfer p q)) :
     p = f4p ∧ q = e3p := by
   rcases j with _ | _ | _ | _ | _ | _ | j <;> simp [lwP1] at h
   exact ⟨h.1.symm, h.2.symm⟩
@@ -437,10 +437,10 @@ theorem returned :
 
 /-- After the return the child owns nothing: from the exact initial capabilities
     (`ext_exact`, V-2) and the two returns. -/
-theorem owns_none (p : Ref E) : ownerOf k5.M p ≠ some 4 := by
+theorem owns_none (p : Endpoint E) : ownerOf k5.M p ≠ some 4 := by
   intro h
-  have hL3 : e3n.chan ∈ (apply k4.M (.xfer e3n e3n 2)).1.L ∧ e3n.chan ∈ k4.M.1.L := by decide
-  have hL4 : f4p.chan ∈ (apply k4.M (.xfer e3n e3n 2)).1.L := by decide
+  have hL3 : e3n.channel ∈ (apply k4.M (.xfer e3n e3n 2)).1.L ∧ e3n.channel ∈ k4.M.1.L := by decide
+  have hL4 : f4p.channel ∈ (apply k4.M (.xfer e3n e3n 2)).1.L := by decide
   have hk : ownerOf k5.M p = ownerOf (apply (apply k4.M (.xfer e3n e3n 2)) (.xfer f4p f4p 1)) p :=
     rfl
   rw [hk, own_xfer hL4, own_xfer hL3.2] at h
@@ -476,10 +476,10 @@ theorem ΛX2_priv : ΛX2.priv = chEnc xX1 := by decide
 /-- The observed view is closed: it is empty. -/
 theorem closedX2 : Closed ΛX2 := fun p hp => absurd hp (owns_none p)
 
-theorem owns_noneX : k5.M.1.ownedRefs 4 = ∅ := by
+theorem owns_noneX : k5.M.1.ownedEndpoints 4 = ∅ := by
   apply FinSet.ext
   intro p
-  simp only [SharedState.mem_ownedRefs_iff, FinSet.not_mem_empty, iff_false]
+  simp only [SharedState.mem_ownedEndpoints_iff, FinSet.not_mem_empty, iff_false]
   rintro ⟨hp, ho⟩
   exact owns_none p (by rw [ownerOf_eq_some]; exact ⟨hp, ho⟩)
 
@@ -529,12 +529,12 @@ theorem ΛP2_get : provGet ΛP2.priv = some [] := by rw [ΛP2_priv]; exact provG
 /-- The second child's channel `(5, 0, 3)` and its granted channel `(5, 0, 4)`. -/
 def e5 : E := .alloc 5 0 3
 def f6 : E := .alloc 5 0 4
-def e5p : Ref E := ⟨e5, .pos⟩
-def e5n : Ref E := ⟨e5, .neg⟩
-def f6p : Ref E := ⟨f6, .pos⟩
-def f6n : Ref E := ⟨f6, .neg⟩
+def e5p : Endpoint E := ⟨e5, .pos⟩
+def e5n : Endpoint E := ⟨e5, .neg⟩
+def f6p : Endpoint E := ⟨f6, .pos⟩
+def f6n : Endpoint E := ⟨f6, .neg⟩
 
-def gs2 : List (Ref E × E × Sign) := [(e1n, f6, .pos)]
+def gs2 : List (Endpoint E × E × Sign) := [(e1n, f6, .pos)]
 def xY0 : ChState := ⟨.endpoint f6p, false⟩
 def vY : D := chEnc xY0
 

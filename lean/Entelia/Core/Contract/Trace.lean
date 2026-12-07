@@ -139,11 +139,11 @@ def commitFinal (c : CommittedExecution E C) : Option (LView E C) := lviewAfter 
 /-! ## Ownership along a run -/
 
 /-- In state `s`, executor `cre` owns endpoint `p` (actual names). -/
-def OwnerIs (M0 : RawState4 U E C) (s : DState W X U E C) (cre : Cre U) (p : Ref E) : Prop :=
+def OwnerIs (M0 : RawState4 U E C) (s : DState W X U E C) (cre : Cre U) (p : Endpoint E) : Prop :=
   ∃ a, (ids M0 s.k.J).exec a = some cre ∧ ownerOf s.k.M p = some a
 
 /-- `cre` owns `p` in every state from trace index `j1` to `j2`. -/
-def HoldsDuring (M0 : RawState4 U E C) (tr : List (TraceStep W X U E C)) (cre : Cre U) (p : Ref E)
+def HoldsDuring (M0 : RawState4 U E C) (tr : List (TraceStep W X U E C)) (cre : Cre U) (p : Endpoint E)
     (j1 j2 : Nat) : Prop :=
   ∀ j, j1 ≤ j → j ≤ j2 → OwnerIs M0 (stateAt M0 tr j) cre p
 

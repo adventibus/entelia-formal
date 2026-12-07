@@ -35,7 +35,7 @@ variable {Msg : Type} [DecidableEq Msg]
 
 /-- C3.4: the outcome of an answer: the endpoints `N` it reports, or a refusal. -/
 inductive Outcome (E : Type) where
-  | ok (N : List (Ref E))
+  | ok (N : List (Endpoint E))
   | refused
 
 /-- C3.4, C3.5, C6.1: what a protocol fixes once for every program that interoperates
@@ -44,7 +44,7 @@ inductive Outcome (E : Type) where
 structure Protocol (E Msg : Type) where
   ans : Msg → Option (Msg × Outcome E)
   stop : Msg → Prop
-  env : Msg → Option (Ref E)
+  env : Msg → Option (Endpoint E)
 
 /-- C3.5: the protocol gives `Stop` no other meaning of its own: a `Stop` message is neither
     an answer nor an environment message. -/
@@ -66,28 +66,28 @@ structure MessageOccurrence (Msg : Type) where
 
 /-- A read occurrence through `cb`: the step at `mo.step` reads through `cb` a payload with more
     than `mo.copy` copies of `mo.message`. -/
-def ReadOccurrence (h : List (CommittedExecution E (Msgs Msg))) (mo : MessageOccurrence Msg) (cb : Ref E) : Prop :=
+def ReadOccurrence (h : List (CommittedExecution E (Msgs Msg))) (mo : MessageOccurrence Msg) (cb : Endpoint E) : Prop :=
   ∃ u v, stepAt h mo.step = some (.read cb u v) ∧ mo.copy < Msgs.count mo.message v
 
 /-- A write occurrence through `p`. -/
-def WriteOccurrence (h : List (CommittedExecution E (Msgs Msg))) (mo : MessageOccurrence Msg) (p : Ref E) : Prop :=
+def WriteOccurrence (h : List (CommittedExecution E (Msgs Msg))) (mo : MessageOccurrence Msg) (p : Endpoint E) : Prop :=
   ∃ d v, stepAt h mo.step = some (.write p d v) ∧ mo.copy < Msgs.count mo.message v
 
 /-- An answer occurrence through `cb`: a write occurrence of a message `μ` with
     `ans(μ) = (m, out)`. -/
-def AnswerOccurrence (π : Protocol E Msg) (h : List (CommittedExecution E (Msgs Msg))) (mo : MessageOccurrence Msg) (cb : Ref E)
+def AnswerOccurrence (π : Protocol E Msg) (h : List (CommittedExecution E (Msgs Msg))) (mo : MessageOccurrence Msg) (cb : Endpoint E)
     (m : Msg) (out : Outcome E) : Prop :=
   WriteOccurrence h mo cb ∧ π.ans mo.message = some (m, out)
 
 /-- A role's acceptance policy: request `m`, read through `cb`, on the view at the read. -/
-abbrev AcceptancePolicy (E Msg : Type) := LView E (Msgs Msg) → Ref E → Msg → Prop
+abbrev AcceptancePolicy (E Msg : Type) := LView E (Msgs Msg) → Endpoint E → Msg → Prop
 
 /-- A role's effects: `ResultOf(m, c, N, S)`, with `cb = c̄` the responder's end: the steps
     `S` (indices) of a commit with view `Λ` and steps `lw` execute request `m` received
     through `cb` and produce the endpoints `N`. What the steps are is the role's (R, P); X1
     only associates them with answers. -/
 abbrev ResultRelation (E Msg : Type) :=
-  Msg → Ref E → List (Ref E) → LView E (Msgs Msg) → List (LStep E (Msgs Msg)) → List Nat → Prop
+  Msg → Endpoint E → List (Endpoint E) → LView E (Msgs Msg) → List (LStep E (Msgs Msg)) → List Nat → Prop
 
 /-! ## X1: policy-conforming answers -/
 
@@ -131,8 +131,8 @@ theorem answers_grounded_of_no_answer {π : Protocol E Msg} {cls : Msg → Prop}
     same end, no later, accepted by the role's policy on the view at the read. -/
 theorem answer_accepted {π : Protocol E Msg} {cls : Msg → Prop} {Acc : AcceptancePolicy E Msg}
     {RO : ResultRelation E Msg} {h : List (CommittedExecution E (Msgs Msg))}
-    (hg : AnswersGrounded π cls Acc RO h) {mo : MessageOccurrence Msg} {cb : Ref E} {m : Msg}
-    {N : List (Ref E)} (ha : AnswerOccurrence π h mo cb m (.ok N)) (hc : cls m) :
+    (hg : AnswersGrounded π cls Acc RO h) {mo : MessageOccurrence Msg} {cb : Endpoint E} {m : Msg}
+    {N : List (Endpoint E)} (ha : AnswerOccurrence π h mo cb m (.ok N)) (hc : cls m) :
     ∃ ro Λ, ReadOccurrence h ro cb ∧ ro.message = m ∧ ro.step.1 ≤ mo.step.1 ∧
       viewAt h ro.step = some Λ ∧ Acc Λ cb m := by
   obtain ⟨ro, hr, hm, hle, ⟨Λ, hv, hacc⟩, -⟩ := hg mo cb m N ha hc
@@ -143,14 +143,14 @@ theorem answer_accepted {π : Protocol E Msg} {cls : Msg → Prop} {Acc : Accept
 /-- C3.6: the step `xfer e e` moves `e` to the owner of `ē`, which already holds the other end
     of that channel, and changes the owner of no other endpoint. It says nothing about the
     other steps of a commit. -/
-theorem release_step {ℓ : C → C → Prop} {M : RawState4 U E C} {e : Ref E} {b : U}
+theorem release_step {ℓ : C → C → Prop} {M : RawState4 U E C} {e : Endpoint E} {b : U}
     (hl : LegalStep ℓ M (.xfer e e b)) :
     ownerOf (apply M (.xfer e e b)) e = ownerOf M e.dual ∧
       ∀ r, r ≠ e → ownerOf (apply M (.xfer e e b)) r = ownerOf M r := by
   obtain ⟨hp, _, _, hb⟩ := hl
   refine ⟨?_, fun r hr => ?_⟩
   · rw [own_xfer hp, if_pos rfl, ← hb]
-    have hd : e.dual.chan ∈ M.1.L := hp
+    have hd : e.dual.channel ∈ M.1.L := hp
     simp only [ownerOf, dif_pos hd]
     rfl
   · rw [own_xfer hp, if_neg hr]

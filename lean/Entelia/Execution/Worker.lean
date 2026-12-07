@@ -23,12 +23,12 @@ variable {U E C : Type} [DecidableEq U] [DecidableEq E] [CommMonoid C]
 
 /-- E12 (context): `V_a(k) = (d_a, O_a, (h(p̄))_{p ∈ O_a})` of Definition 5.2, at `M`;
     `none` if `a` is not live. -/
-def ctx (M : RawState4 U E C) (a : U) : Option (LocalView E C) :=
-  (M.2.lookup a).map fun d => ⟨d, M.1.ownedRefs a, incomingRefs M.1 a⟩
+def ctx (M : RawState4 U E C) (a : U) : Option (Context E C) :=
+  (M.2.lookup a).map fun d => ⟨d, M.1.ownedEndpoints a, incomingPayloads M.1 a⟩
 
 /-- E12.3 (`V̄`): the context carried by the last record of identity `cre`; `none` if there
     is no such record or the last one is non-empty. -/
-def lastDecl (cre : Cre U) (J : List (Record U E C)) : Option (LocalView E C) :=
+def lastDecl (cre : Cre U) (J : List (Record U E C)) : Option (Context E C) :=
   J.foldl (fun acc j => if j.cre = cre then j.decl else acc) none
 
 /-- E12.3 (`Executable_EM`): `a` is live, and its current context is not the one its last
@@ -51,7 +51,7 @@ def CommitAt (ℓ : C → C → Prop) (M0 : RawState4 U E C) (k : EState U E C) 
 
 /-- E12.4: the empty proposal `(a, (), V̄, b)` under the basis condition. -/
 def CommitEmptyAt (M0 : RawState4 U E C) (k : EState U E C) (b : Nat × Nat) (a : U)
-    (V : LocalView E C) (k' : EState U E C) : Prop :=
+    (V : Context E C) (k' : EState U E C) : Prop :=
   b = Basis k ∧ CommitEmpty M0 k a V k'
 
 /-- A proposal of basis `b` is applied by the transition `k → k'`. -/

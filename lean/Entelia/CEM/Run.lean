@@ -56,8 +56,8 @@ open Entelia.CEM
 /-- Messages: the states of the four types, and the messages programs exchange. -/
 inductive Msg where
   | user
-  | root (es : List (Nat × Ref (CName Nat Nat)))
-  | prov (q : Ref (CName Nat Nat))
+  | root (es : List (Nat × Endpoint (CName Nat Nat)))
+  | prov (q : Endpoint (CName Nat Nat))
   | dev (k : Nat)
   | create (n : Nat)
   | register (n : Nat)
@@ -84,8 +84,8 @@ inductive Ty where
 /-- Their states. -/
 def St : Ty → Type
   | .user => Unit
-  | .root => List (Nat × Ref E)
-  | .prov => Ref E
+  | .root => List (Nat × Endpoint E)
+  | .prov => Endpoint E
   | .dev => Nat
 
 /-- A state as a message. -/
@@ -118,14 +118,14 @@ def Init : (τ : Ty) → St τ → Prop
   | _, _ => True
 
 /-- Root's state. -/
-def decR (d : D) : Option (List (Nat × Ref E)) :=
+def decR (d : D) : Option (List (Nat × Endpoint E)) :=
   match Msgs.theOnly d with
   | some (.root es) => some es
   | _ => none
 
-def encR (es : List (Nat × Ref E)) : D := mk [.root es]
+def encR (es : List (Nat × Endpoint E)) : D := mk [.root es]
 
-theorem decR_encR (es : List (Nat × Ref E)) : decR (encR es) = some es := rfl
+theorem decR_encR (es : List (Nat × Endpoint E)) : decR (encR es) = some es := rfl
 
 /-- The registry program of K9, with a minimal policy: providers named `7` and `8` may be
     created and looked up, and the name `9` registered. -/
@@ -141,15 +141,15 @@ def Rg : Registry Nat E D where
   child v := ∃ q, v = mk [.prov q]
 
 /-- The provider's state: its registry connection. -/
-def decP (d : D) : Option (Ref E) :=
+def decP (d : D) : Option (Endpoint E) :=
   match Msgs.theOnly d with
   | some (.prov q) => some q
   | _ => none
 
-def encP (q : Ref E) : D := mk [.prov q]
+def encP (q : Endpoint E) : D := mk [.prov q]
 
 /-- The provider's policy: on `make(k)`, a developer executor with state `k`. -/
-def Prov (_ : Ref E) (v v0 : D) : Prop := ∃ k, v = mk [.make k] ∧ v0 = mk [.dev k]
+def Prov (_ : Endpoint E) (v v0 : D) : Prop := ∃ k, v = mk [.make k] ∧ v0 = mk [.dev k]
 
 /-- A developer executor's state. -/
 def decD (d : D) : Option Nat :=
@@ -160,12 +160,12 @@ def decD (d : D) : Option Nat :=
 /-- The user program (K9): write messages it takes as external input on an endpoint, or
     read a message, keeping its state. -/
 inductive UserStep (Λ : LView E D) : List (LStep E D) → Prop
-  | send (p : Ref E) (m : D) : UserStep Λ [.comp (mk [.user] + m), .write p (mk [.user]) m]
-  | recv (p : Ref E) (u v : D) : UserStep Λ [.read p u v, .comp (mk [.user])]
+  | send (p : Endpoint E) (m : D) : UserStep Λ [.comp (mk [.user] + m), .write p (mk [.user]) m]
+  | recv (p : Endpoint E) (u v : D) : UserStep Λ [.read p u v, .comp (mk [.user])]
 
 /-- A developer program: write a message on an endpoint, keeping its state. -/
 inductive DevStep (Λ : LView E D) : List (LStep E D) → Prop
-  | send (k : Nat) (p : Ref E) (m : D) :
+  | send (k : Nat) (p : Endpoint E) (m : D) :
       decD Λ.priv = some k → DevStep Λ [.comp (mk [.dev k] + m), .write p (mk [.dev k]) m]
 
 /-- The programs, the empty execution included (S2.4): a step of the type's program that is
@@ -187,7 +187,7 @@ abbrev ℓ : D → D → Prop := I.ℓ
 theorem dec_iff (d : D) (x : Σ τ : Ty, St τ) : I.dec d = some x ↔ d = Msgs.single (enc x) :=
   cemInstance_dec_iff decM_enc enc_of_decM d x
 
-theorem typeOf_decP {d : D} {q : Ref E} (hd : decP d = some q) : typeOf I d = some .prov := by
+theorem typeOf_decP {d : D} {q : Endpoint E} (hd : decP d = some q) : typeOf I d = some .prov := by
   unfold decP at hd
   show Option.map Sigma.fst ((Msgs.theOnly d).bind decM) = _
   cases h : Msgs.theOnly d with
@@ -298,8 +298,8 @@ theorem programs : I.Programs where
 /-! ## The initial configuration -/
 
 def e0 : E := .init 0
-def e0p : Ref E := ⟨e0, .pos⟩
-def e0n : Ref E := ⟨e0, .neg⟩
+def e0p : Endpoint E := ⟨e0, .pos⟩
+def e0n : Endpoint E := ⟨e0, .neg⟩
 
 def g0 : SharedState Nat E D where
   L := ∅
@@ -332,7 +332,7 @@ theorem initNames_M0 : InitNames M0 := by
   exact ⟨0, this⟩
 
 /-- Payloads are empty in `M₀` (the hypothesis of G5). -/
-theorem pl_M0 (p : Ref E) : pl M0 p = 0 := by
+theorem pl_M0 (p : Endpoint E) : pl M0 p = 0 := by
   obtain ⟨c, sg⟩ := p
   unfold pl
   by_cases hc : c = e0
@@ -428,8 +428,8 @@ theorem interaction_req : ΛR0.inc e0n = mU1 := by decide
 
 /-- The new channel to `P`: canonical name `(1, 0, 3)`, which is its actual name. -/
 def e1 : E := .alloc 1 0 3
-def e1p : Ref E := ⟨e1, .pos⟩
-def e1n : Ref E := ⟨e1, .neg⟩
+def e1p : Endpoint E := ⟨e1, .pos⟩
+def e1n : Endpoint E := ⟨e1, .neg⟩
 
 def lwR1 : List (LStep E D) :=
   [.read e0n (mk [.data 0]) (mk [.create 7]), .comp (encR [] + mk [.prov e1n]),
@@ -599,8 +599,8 @@ theorem step11 : CStepL ℓ M0 s10 (.acquire creR 1 3) s11 :=
 
 /-- The new channel between `u` and `P`: canonical name `(3, 0, 2)`. -/
 def f : E := .alloc 3 0 2
-def fp : Ref E := ⟨f, .pos⟩
-def fn : Ref E := ⟨f, .neg⟩
+def fp : Endpoint E := ⟨f, .pos⟩
+def fn : Endpoint E := ⟨f, .neg⟩
 
 def lwR3 : List (LStep E D) :=
   connectSteps e0n (mk [.create 8]) (mk [.lookup 7]) e1p f .pos (encR [(7, e1p)])
@@ -727,11 +727,11 @@ abbrev Λa3 : LView E D :=
 abbrev Λa4 : LView E D :=
   { Λa3 with owned := fun r => Λa3.owned r ∨ r = ⟨eA, .pos⟩, inc := setAt Λa3.inc ⟨eA, .pos⟩ 0 }
 abbrev Λa5 : LView E D :=
-  { Λa4 with owned := fun r => Λa4.owned r ∧ (r ≠ ⟨fA, .pos⟩ ∨ Λa4.owned (⟨eA, .pos⟩ : Ref E).dual) }
+  { Λa4 with owned := fun r => Λa4.owned r ∧ (r ≠ ⟨fA, .pos⟩ ∨ Λa4.owned (⟨eA, .pos⟩ : Endpoint E).dual) }
 abbrev Λa6 : LView E D :=
   { Λa5 with
     owned := fun r => (Λa5.owned r ∨ r = ⟨gA, .pos⟩) ∨
-      (r = ⟨gA, Sign.pos.flip⟩ ∧ Λa5.owned (⟨eA, .pos⟩ : Ref E).dual),
+      (r = ⟨gA, Sign.pos.flip⟩ ∧ Λa5.owned (⟨eA, .pos⟩ : Endpoint E).dual),
     inc := setAt (setAt Λa5.inc ⟨gA, .pos⟩ 0) ⟨gA, Sign.pos.flip⟩ 0 }
 abbrev Λa7 : LView E D :=
   { Λa6 with owned := fun r => Λa6.owned r ∧ (r ≠ ⟨gA, .pos⟩ ∨ Λa6.owned fn.dual) }
@@ -821,11 +821,11 @@ abbrev Λb3 : LView E D :=
 abbrev Λb4 : LView E D :=
   { Λb3 with owned := fun r => Λb3.owned r ∨ r = ⟨eB, .pos⟩, inc := setAt Λb3.inc ⟨eB, .pos⟩ 0 }
 abbrev Λb5 : LView E D :=
-  { Λb4 with owned := fun r => Λb4.owned r ∧ (r ≠ ⟨fB, .pos⟩ ∨ Λb4.owned (⟨eB, .pos⟩ : Ref E).dual) }
+  { Λb4 with owned := fun r => Λb4.owned r ∧ (r ≠ ⟨fB, .pos⟩ ∨ Λb4.owned (⟨eB, .pos⟩ : Endpoint E).dual) }
 abbrev Λb6 : LView E D :=
   { Λb5 with
     owned := fun r => (Λb5.owned r ∨ r = ⟨gB, .pos⟩) ∨
-      (r = ⟨gB, Sign.pos.flip⟩ ∧ Λb5.owned (⟨eB, .pos⟩ : Ref E).dual),
+      (r = ⟨gB, Sign.pos.flip⟩ ∧ Λb5.owned (⟨eB, .pos⟩ : Endpoint E).dual),
     inc := setAt (setAt Λb5.inc ⟨gB, .pos⟩ 0) ⟨gB, Sign.pos.flip⟩ 0 }
 abbrev Λb7 : LView E D :=
   { Λb6 with owned := fun r => Λb6.owned r ∧ (r ≠ ⟨gB, .pos⟩ ∨ Λb6.owned fn.dual) }
@@ -888,8 +888,8 @@ theorem step21 : CStepL ℓ M0 s20 (.acquire creA 3 7) s21 :=
   .other (DStepL.acquire (a := 3) rfl (by decide) (exec_of (cre := creA) (by decide) (by decide) rfl)
     (by rintro (((((((h | h) | h) | h) | h) | h) | h) | h) <;> cases h)) (fun _ _ _ _ _ h => by cases h)
 
-def fAp : Ref E := ⟨fA, .pos⟩
-def fAn : Ref E := ⟨fA, .neg⟩
+def fAp : Endpoint E := ⟨fA, .pos⟩
+def fAn : Endpoint E := ⟨fA, .neg⟩
 
 def lwA1 : List (LStep E D) := [.comp (mk [.dev 1] + mk [.register 9]), .write fAp (mk [.dev 1]) (mk [.register 9])]
 def ΛA1a : LView E D := { ΛA0 with priv := mk [.dev 1] + mk [.register 9] }
@@ -1078,7 +1078,7 @@ theorem k13_M : k13.M = applyPath k0.M tAll := by
   simp only [tAll, applyPath_app]; rfl
 
 /-- After the hand-back, `P` owns no endpoint. -/
-theorem none_P (r : Ref E) : ownerOf k13.M r ≠ some 2 :=
+theorem none_P (r : Endpoint E) : ownerOf k13.M r ≠ some 2 :=
   none_of_chk k13_M ⟨by decide, by decide⟩ (by decide) r
 
 /-- What `P` handed back is Root's; `a` and `b` keep their ends, and `u` its end to `P`'s
@@ -1115,10 +1115,10 @@ theorem provP4 : ProvStep decP encP Prov id ΛP3 lwP4 := ProvStep.stop e1n (by d
 theorem lexecP4 : LExecN ℓ 0 ΛP3 lwP4 none :=
   ⟨⟨by simp [lwP4], fun r hr => none_P r hr, rfl, rfl⟩, fun _ => ⟨rfl, closedP3⟩⟩
 
-theorem owns_none_P : k13.M.1.ownedRefs 2 = ∅ := by
+theorem owns_none_P : k13.M.1.ownedEndpoints 2 = ∅ := by
   apply FinSet.ext
   intro p
-  simp only [SharedState.mem_ownedRefs_iff, FinSet.not_mem_empty, iff_false]
+  simp only [SharedState.mem_ownedEndpoints_iff, FinSet.not_mem_empty, iff_false]
   rintro ⟨hp, ho⟩
   exact none_P p (by rw [ownerOf_eq_some]; exact ⟨hp, ho⟩)
 
@@ -1155,8 +1155,8 @@ def lwA2 : List (LStep E D) :=
 def ΛA2a : LView E D := { ΛA1 with priv := mk [.dev 1] + mk [.data 1] }
 def ΛA2 : LView E D :=
   { ΛA2a with priv := mk [.dev 1],
-              inc := setAt ΛA2a.inc (⟨gA, .neg⟩ : Ref E).dual
-                (ΛA2a.inc (⟨gA, .neg⟩ : Ref E).dual + mk [.data 1]) }
+              inc := setAt ΛA2a.inc (⟨gA, .neg⟩ : Endpoint E).dual
+                (ΛA2a.inc (⟨gA, .neg⟩ : Endpoint E).dual + mk [.data 1]) }
 def tA2 : List (TStep Nat E D) :=
   [.comp 3 (mk [.dev 1] + mk [.data 1]), .write ⟨gA, .neg⟩ (mk [.dev 1]) (mk [.data 1])]
 def k15 : EState Nat E D := ⟨applyPath k14.M tA2, k14.J ++ [⟨k14.η, creA, tA2, none⟩], k14.η⟩
@@ -1209,8 +1209,8 @@ theorem step35 : CStepL ℓ M0 s34 (.commit creB 4 11 0 lwB) s35 :=
 /-! ## 10. Root creates a provider for `create(8)`; a Worker failure; a restore -/
 
 def e2 : E := .alloc 8 2 3
-def e2p : Ref E := ⟨e2, .pos⟩
-def e2n : Ref E := ⟨e2, .neg⟩
+def e2p : Endpoint E := ⟨e2, .pos⟩
+def e2n : Endpoint E := ⟨e2, .neg⟩
 
 def lwR6 : List (LStep E D) :=
   [.read e0n 0 (mk [.create 8]), .comp (encR [(9, fAn)] + mk [.prov e2n]),
@@ -1588,12 +1588,12 @@ theorem access_run : ∃ ch, ch ∉ k7.M.2.dom ∧ k8.M.2.lookup ch = some va �
     ownerOf k8.M ⟨fA, .pos⟩ = some ch ∧ ownerOf k8.M ⟨fA, Sign.pos.flip⟩ = some 1 :=
   c_access step17 canonPa (by decide)
 
-theorem keep_other {crc : Cre Nat} {c : Nat} {p : Ref E} {s s' : S} {l : Label Nat Nat Nat E D}
+theorem keep_other {crc : Cre Nat} {c : Nat} {p : Endpoint E} {s s' : S} {l : Label Nat Nat Nat E D}
     (h : CStepL ℓ M0 s l s') (hnr : ∀ i, l ≠ .restore i)
     (hl : ∀ w x n lw, l ≠ .commit crc w x n lw) : KeepStep ℓ M0 crc c p s s' :=
   ⟨l, h, hnr, fun w x n lw he => absurd he (hl w x n lw)⟩
 
-theorem keep_own {crc : Cre Nat} {c : Nat} {p : Ref E} {s s' : S} {w x n : Nat}
+theorem keep_own {crc : Cre Nat} {c : Nat} {p : Endpoint E} {s s' : S} {w x n : Nat}
     {lw : List (LStep E D)} (h : CStepL ℓ M0 s (.commit crc w x n lw) s')
     (ho : ownerOf s'.k.M p = some c) : KeepStep ℓ M0 crc c p s s' := by
   refine ⟨.commit crc w x n lw, h, ?_⟩
@@ -1651,7 +1651,7 @@ theorem access_kept :
 /-- G5 in the final state, at every prefix of its journal (the replayed history): message
     occurrences at `p` are those written there minus those read. `c_provenance` gives the
     same for every state of the run. -/
-theorem provenance_run (n : Nat) (p : Ref E) (m : Msg) :
+theorem provenance_run (n : Nat) (p : Endpoint E) (m : Msg) :
     Msgs.count m (pl (replay M0 (k18.J.take n)) p) + Msgs.count m (rdJ p (k18.J.take n)) =
       Msgs.count m (wrJ p (k18.J.take n)) :=
   c_provenance valid_M0 pl_M0 run n p m

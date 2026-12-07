@@ -75,7 +75,7 @@ theorem setAt_id_self {α : Type} [DecidableEq α] (e : α) : setAt id e e = id 
 /-- A realization from the identity renaming, with canonical local names and the prescribed
     actual names, ends with the identity renaming. -/
 theorem rpath_id {a : U} {x : X} {n : Nat} :
-    ∀ {i : Nat} {α : Ref (CName E0 X) → C} {lw : List (LStep (CName E0 X) C)}
+    ∀ {i : Nat} {α : Endpoint (CName E0 X) → C} {lw : List (LStep (CName E0 X) C)}
       {t : List (TStep U (CName E0 X) C)} {ρn : CName E0 X → CName E0 X},
       RPath a id α lw t ρn → Canonical x n i lw → PNames x n i t → ρn = id
   | _, _, [], [], _, h, _, _ => h
@@ -127,13 +127,13 @@ variable {ℓ : C → C → Prop} {M0 : RawState4 U (CName E0 X) C}
 
 /-- At the replay of `J`: every entry of the registry `creR`'s data is an endpoint it
     owns. -/
-def RegAt (M0 : RawState4 U (CName E0 X) C) (Reg : C → Ref (CName E0 X) → Prop) (creR : Cre U)
+def RegAt (M0 : RawState4 U (CName E0 X) C) (Reg : C → Endpoint (CName E0 X) → Prop) (creR : Cre U)
     (J : List (Record U (CName E0 X) C)) : Prop :=
   ∀ b d q, (ids M0 J).exec b = some creR → (replay M0 J).2.lookup b = some d → Reg d q →
     ownerOf (replay M0 J) q = some b
 
 /-- The registry's program keeps its entries among its endpoints, on its view. -/
-def RegKeep (ℓ : C → C → Prop) (Reg : C → Ref (CName E0 X) → Prop)
+def RegKeep (ℓ : C → C → Prop) (Reg : C → Endpoint (CName E0 X) → Prop)
     (Λ : LView (CName E0 X) C) (lw : List (LStep (CName E0 X) C)) : Prop :=
   ∀ Λ', LExec ℓ Λ lw (some Λ') → (∀ q, Reg Λ.priv q → Λ.owned q) →
     ∀ q, Reg Λ'.priv q → Λ'.owned q
@@ -141,7 +141,7 @@ def RegKeep (ℓ : C → C → Prop) (Reg : C → Ref (CName E0 X) → Prop)
 /-- A CEM step in which a commit of the registry keeps its entries and has canonical
     names. -/
 def RStepL (ℓ : C → C → Prop) (M0 : RawState4 U (CName E0 X) C)
-    (Reg : C → Ref (CName E0 X) → Prop) (creR : Cre U) (s : DState W X U (CName E0 X) C)
+    (Reg : C → Endpoint (CName E0 X) → Prop) (creR : Cre U) (s : DState W X U (CName E0 X) C)
     (l : Label W X U (CName E0 X) C) (s' : DState W X U (CName E0 X) C) : Prop :=
   CStepL ℓ M0 s l s' ∧
     ∀ w x n lw, l = .commit creR w x n lw → ∀ r, s.right creR = some r →
@@ -149,19 +149,19 @@ def RStepL (ℓ : C → C → Prop) (M0 : RawState4 U (CName E0 X) C)
 
 /-- The invariant: registration consistency at every journal prefix, and on the view of a
     held right of the registry. -/
-def RInv (M0 : RawState4 U (CName E0 X) C) (Reg : C → Ref (CName E0 X) → Prop) (creR : Cre U)
+def RInv (M0 : RawState4 U (CName E0 X) C) (Reg : C → Endpoint (CName E0 X) → Prop) (creR : Cre U)
     (s : DState W X U (CName E0 X) C) : Prop :=
   PrefInv (RegAt M0 Reg creR) s.k.J ∧
     ∀ r, s.right creR = some r → ∀ q, Reg r.view.priv q → r.view.owned q
 
-theorem rInv_init {Reg : C → Ref E → Prop} {creR : Cre U} (h0 : RegAt M0 Reg creR []) :
+theorem rInv_init {Reg : C → Endpoint E → Prop} {creR : Cre U} (h0 : RegAt M0 Reg creR []) :
     RInv (W := W) M0 Reg creR (dinit M0) := by
   refine ⟨fun i _ => by
     show RegAt M0 Reg creR (List.take i [])
     rw [List.take_nil]; exact h0, fun r hr => ?_⟩
   simp [dinit] at hr
 
-theorem regAt_of {Reg : C → Ref E → Prop} {creR : Cre U} {k : EState U E C}
+theorem regAt_of {Reg : C → Endpoint E → Prop} {creR : Cre U} {k : EState U E C}
     (hV : ValidE ℓ M0 k) (h : RegAt M0 Reg creR k.J) :
     ∀ b d q, (ids M0 k.J).exec b = some creR → k.M.2.lookup b = some d → Reg d q →
       ownerOf k.M q = some b := by
@@ -170,7 +170,7 @@ theorem regAt_of {Reg : C → Ref E → Prop} {creR : Cre U} {k : EState U E C}
   rwa [hV.2.2.1] at this
 
 /-- The invariant across one transition. -/
-theorem rInv_step (hv : Valid4 M0) {Reg : C → Ref E → Prop} {r0 : U}
+theorem rInv_step (hv : Valid4 M0) {Reg : C → Endpoint E → Prop} {r0 : U}
     {s s' : DState W X U E C} {l : Label W X U E C} (hs : ReachD ℓ M0 s)
     (hst : RStepL ℓ M0 Reg (.gen r0) s l s') (hI : RInv M0 Reg (.gen r0) s) :
     RInv M0 Reg (.gen r0) s' := by
@@ -319,7 +319,7 @@ theorem rInv_step (hv : Valid4 M0) {Reg : C → Ref E → Prop} {r0 : U}
     keeps its entries and uses canonical names, from an initial state where it holds, every
     entry of the registry's data is an endpoint the registry owns. Worker faults and
     restores included; nothing is assumed of other executors. -/
-theorem c_registration (hv : Valid4 M0) {Reg : C → Ref E → Prop} {r0 : U}
+theorem c_registration (hv : Valid4 M0) {Reg : C → Endpoint E → Prop} {r0 : U}
     (h0 : RegAt M0 Reg (.gen r0) []) {s : DState W X U E C}
     (hs : StateMachine.Steps ⟨fun s s' => ∃ l, RStepL ℓ M0 Reg (.gen r0) s l s'⟩ (dinit M0) s) :
     ∀ b d q, (ids M0 s.k.J).exec b = some (.gen r0) → s.k.M.2.lookup b = some d → Reg d q →

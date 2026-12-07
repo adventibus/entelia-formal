@@ -75,7 +75,7 @@ theorem discovery_correctness {N K : Type} (ℓ : C → C → Prop) (M0 : RawSta
         simp only [Moves] at hmv
         exact ⟨h0.trans hjj.symm, hmv.symm⟩
     · exact absurd hmv (hno mm sl hsl hS rr hrr)
-  have hnoclose : ∀ rr ∈ [q.dual, cb.dual, g, g.dual], ∀ t0 ∈ t, t0 ≠ .redc rr.chan := by
+  have hnoclose : ∀ rr ∈ [q.dual, cb.dual, g, g.dual], ∀ t0 ∈ t, t0 ≠ .redc rr.channel := by
     intro rr hrr t0 ht0 heq
     obtain ⟨mm, hmm⟩ := List.mem_iff_getElem?.1 ht0
     obtain ⟨h1, -⟩ := hmoves rr hrr mm t0 hmm (by rw [heq]; exact rfl)
@@ -90,7 +90,7 @@ theorem discovery_correctness {N K : Type} (ℓ : C → C → Prop) (M0 : RawSta
   rw [hc0] at ht0
   -- `g`'s channel is allocated at `i`, so it is no endpoint live before the commit
   have hfresh : ∀ rr ∈ [q.dual, cb.dual, g, g.dual], ∀ c, ownerOf st.pre.k.M rr = some c →
-      rr.chan ≠ f := fun rr hrr c hc' h =>
+      rr.channel ≠ f := fun rr hrr c hc' h =>
     alloc_ne_live hw ⟨c, hc'⟩ (hnoclose rr hrr) ht0 h.symm
   have hlive : ∀ rr ∈ [q.dual, cb.dual, g, g.dual], ∀ c, ownerOf st.pre.k.M rr = some c →
       ∀ t1 ∈ t, ¬ TMoves rr t1 := by

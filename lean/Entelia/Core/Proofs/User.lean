@@ -65,7 +65,7 @@ theorem userValid (hge : ∀ x, A.uget (A.uenc x) = some x)
     · simp [regFrag] at hs
 
 /-- Channel events leave the User's state unchanged. -/
-theorem user_chan {Λ : LView E C} {x x' : List (Item N E K)} {p : Ref E} {m : C}
+theorem user_chan {Λ : LView E C} {x x' : List (Item N E K)} {p : Endpoint E} {m : C}
     (h : (A.userP I τ).H Λ x (.chan p m) x') : x' = x := h
 
 /-- External events append their items. -/
@@ -99,7 +99,7 @@ theorem user_intake :
 /-- Every write of a User commit is on `e₀⁺`, and writes the request of an item of the state
     the commit's intake reached. -/
 theorem user_write {Λ : LView E C} {w : List (LStep E C)} (hB : (A.userP I τ).B Λ w)
-    {p : Ref E} {d v : C} (hw : LStep.write p d v ∈ w) :
+    {p : Endpoint E} {d v : C} (hw : LStep.write p d v ∈ w) :
     p = A.e0 ∧ ∃ (x0 : List (Item N E K)) (wi : List (LStep E C)) (Λk : LView E C)
       (xk : List (Item N E K)) (evs : List (Ev E C (List (Item N E K)))),
       A.uget Λ.priv = some x0 ∧ (A.userP I τ).Intake Λ x0 wi Λk xk evs ∧
@@ -139,7 +139,7 @@ theorem user_write {Λ : LView E C} {w : List (LStep E C)} (hB : (A.userP I τ).
     of an item that was in the User's decoded state or came with an external event the commit
     took in; channel events contribute no item (`user_chan`). -/
 theorem user_provenance {Λ : LView E C} {w : List (LStep E C)} (hB : (A.userP I τ).B Λ w)
-    {p : Ref E} {d v : C} (hw : LStep.write p d v ∈ w) :
+    {p : Endpoint E} {d v : C} (hw : LStep.write p d v ∈ w) :
     p = A.e0 ∧ ∃ (x0 : List (Item N E K)) (evs : List (Ev E C (List (Item N E K))))
       (i : Item N E K), A.uget Λ.priv = some x0 ∧
       (∃ wi Λk xk, (A.userP I τ).Intake Λ x0 wi Λk xk evs) ∧
@@ -166,7 +166,7 @@ theorem user_keep {Λ Λ' : LView E C} {lw : List (LStep E C)} (hB : (A.userP I 
     subst hΛ'
     have hne : A.e0 ≠ ⟨g, σ⟩ := by
       intro h
-      exact hng ⟨A.e0.sign, by rw [show (⟨g, A.e0.sign⟩ : Ref E) = A.e0 by rw [h]]; exact hi'⟩
+      exact hng ⟨A.e0.sign, by rw [show (⟨g, A.e0.sign⟩ : Endpoint E) = A.e0 by rw [h]]; exact hi'⟩
     exact ⟨Or.inl (Or.inl hi'), Or.inl hne⟩
 
 end Admin

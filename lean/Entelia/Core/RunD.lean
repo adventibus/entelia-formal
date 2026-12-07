@@ -241,8 +241,8 @@ theorem ΛR0_priv : ΛR0.priv = regEnc xR0 := by decide
 
 /-- The channel to the requester: canonical name `(1, 0, 4)`. -/
 def e2 : E := .alloc 1 0 4
-def e2p : Ref E := ⟨e2, .pos⟩
-def e2n : Ref E := ⟨e2, .neg⟩
+def e2p : Endpoint E := ⟨e2, .pos⟩
+def e2n : Endpoint E := ⟨e2, .neg⟩
 
 /-- The requester's initial data: phase `0`, RegistryRef `Endpoint(e₂⁻)` (E1). -/
 def xA0 : RqState := ⟨0, e2n, []⟩
@@ -371,15 +371,15 @@ theorem ΛR3_priv : ΛR3.priv = regEnc xR2 := by decide
 def e3 : E := .alloc 3 0 4
 def f4 : E := .alloc 3 0 5
 def f5 : E := .alloc 3 0 7
-def e3p : Ref E := ⟨e3, .pos⟩
-def e3n : Ref E := ⟨e3, .neg⟩
-def f4p : Ref E := ⟨f4, .pos⟩
-def f4n : Ref E := ⟨f4, .neg⟩
-def f5p : Ref E := ⟨f5, .pos⟩
-def f5n : Ref E := ⟨f5, .neg⟩
+def e3p : Endpoint E := ⟨e3, .pos⟩
+def e3n : Endpoint E := ⟨e3, .neg⟩
+def f4p : Endpoint E := ⟨f4, .pos⟩
+def f4n : Endpoint E := ⟨f4, .neg⟩
+def f5p : Endpoint E := ⟨f5, .pos⟩
+def f5n : Endpoint E := ⟨f5, .neg⟩
 
 /-- The access grant: a dup across `e₀⁻`, the new end `f₄⁺` transferred to the child. -/
-def gs : List (Ref E × E × Sign) := [(e0n, f4, .pos)]
+def gs : List (Endpoint E × E × Sign) := [(e0n, f4, .pos)]
 
 /-- The child's initial data: RegistryRef `Pending(f₅⁻)`, its handover end (E3). -/
 def xB0 : ChState := ⟨.pending f5n, false⟩
@@ -574,7 +574,7 @@ theorem create_registered :
     child's channels. -/
 theorem ordinary_unregistered :
     k3.M.2.lookup 1 = some (regEnc xR2) ∧ k4.M.2.lookup 1 = some (regEnc xR4) ∧
-      xR4.D = xR2.D ∧ ∀ n p, look n xR4.D = some p → p.chan ≠ e3 ∧ p.chan ≠ f4 ∧ p.chan ≠ f5 := by
+      xR4.D = xR2.D ∧ ∀ n p, look n xR4.D = some p → p.channel ≠ e3 ∧ p.channel ≠ f4 ∧ p.channel ≠ f5 := by
   refine ⟨by decide, by decide, rfl, fun n p h => ?_⟩
   simp only [xR4, look] at h
   split at h
@@ -638,7 +638,7 @@ theorem lwR2_spawn {i : Nat} {v : D} {e : E} {σ : Sign}
     simp [lwR2] at h
   exact ⟨h.2.1.symm, h.2.2.symm⟩
 
-theorem lwR2_xfer {j : Nat} {p q : Ref E} (h : lwR2[j]? = some (LStep.xfer p q)) :
+theorem lwR2_xfer {j : Nat} {p q : Endpoint E} (h : lwR2[j]? = some (LStep.xfer p q)) :
     (p = f4p ∧ q = e3p) ∨ (p = f5p ∧ q = e2p) := by
   rcases j with _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | j <;>
     simp [lwR2] at h
@@ -690,7 +690,7 @@ theorem child_exact :
       rcases lwR2_xfer hx with ⟨-, h2⟩ | ⟨h1, -⟩
       · cases h2
       · obtain ⟨hf, hσ⟩ := hd
-        simp only [Provider.Handover.requesterEnd, f5p, Ref.mk.injEq] at h1
+        simp only [Provider.Handover.requesterEnd, f5p, Endpoint.mk.injEq] at h1
         obtain ⟨rfl, rfl⟩ := h1
         exact .inr (.inr h)
   · rintro (rfl | rfl | rfl) <;> decide

@@ -27,7 +27,7 @@ variable {E C : Type} [DecidableEq E] [CommMonoid C]
 
 /-- C9.2: an event, from a channel or from outside. -/
 inductive Ev (E C In : Type) where
-  | chan (p : Ref E) (m : C)
+  | chan (p : Endpoint E) (m : C)
   | ext (i : In)
 
 /-- C9.2: a Standard Program for type `τ` of instance `I`. -/
@@ -57,7 +57,7 @@ variable (P : SProg I τ)
 inductive Intake : LView E C → P.X → List (LStep E C) → LView E C → P.X → List (Ev E C P.In) →
     Prop
   | nil (Λ : LView E C) (x : P.X) : Intake Λ x [] Λ x []
-  | chan {Λ : LView E C} {x x1 : P.X} {p : Ref E} {u m : C} {w : List (LStep E C)}
+  | chan {Λ : LView E C} {x x1 : P.X} {p : Endpoint E} {u m : C} {w : List (LStep E C)}
       {Λk : LView E C} {xk : P.X} {evs : List (Ev E C P.In)} :
       P.Admit Λ x (.chan p m) → P.H Λ x (.chan p m) x1 →
       Intake { Λ with priv := P.enc x1, inc := setAt Λ.inc p u } x1 w Λk xk evs →
@@ -113,7 +113,7 @@ def reindex (I' : Instance E C) (τ' : I'.T) : SProg I' τ' :=
 end SProg
 
 /-- The views agree after the same read. -/
-theorem agree_read {Λ1 Λ2 : LView E C} (h : Λ1.Agree Λ2) (d : C) (p : Ref E) (u : C) :
+theorem agree_read {Λ1 Λ2 : LView E C} (h : Λ1.Agree Λ2) (d : C) (p : Endpoint E) (u : C) :
     ({ Λ1 with priv := d, inc := setAt Λ1.inc p u } : LView E C).Agree
       { Λ2 with priv := d, inc := setAt Λ2.inc p u } := by
   refine ⟨rfl, h.owned, fun r hr => ?_⟩

@@ -27,7 +27,7 @@ local notation "E" => CName E0 X
 
 /-- If every move of `d` is a transfer over `g`, and nothing moves `ḡ`, the owner of `ḡ` keeps
     receiving `d`: once it holds `d`, it holds it at the end. -/
-theorem own_track_path {a : U} {d g : Ref E} {cB : U} {t : List (TStep U E C)} :
+theorem own_track_path {a : U} {d g : Endpoint E} {cB : U} {t : List (TStep U E C)} :
     ∀ {M : RawState4 U E C}, ExecPath ℓ a M t → ownerOf M d = some cB →
       ownerOf M g.dual = some cB → (∀ t0 ∈ t, ¬ TMoves g.dual t0) →
       (∀ t0 ∈ t, TMoves d t0 → ∃ c', t0 = .xfer d g c') →
@@ -53,7 +53,7 @@ theorem own_track_path {a : U} {d g : Ref E} {cB : U} {t : List (TStep U E C)} :
         rw [own_xfer hpL, if_pos rfl]
       · exact own_keep_step hl hd hx
     | redc e =>
-      by_cases hx : e = d.chan
+      by_cases hx : e = d.channel
       · obtain ⟨c', hc'⟩ := hmd _ List.mem_cons_self hx
         cases hc'
       · exact own_keep_step hl hd hx
@@ -108,7 +108,7 @@ theorem core_commit_at {ℓ : C → C → Prop} {M0 : RawState4 U E C}
 theorem no_tmoves {a : U} {lw : List (LStep E C)} {t : List (TStep U E C)}
     (h : t.length = lw.length ∧ ∀ (m : Nat) (sl : LStep E C), lw[m]? = some sl →
       ∃ t0, t[m]? = some t0 ∧ Realizes a sl t0)
-    {r : Ref E} (hn : ∀ sl ∈ lw, ¬ Moves r sl) : ∀ t0 ∈ t, ¬ TMoves r t0 := by
+    {r : Endpoint E} (hn : ∀ sl ∈ lw, ¬ Moves r sl) : ∀ t0 ∈ t, ¬ TMoves r t0 := by
   intro t0 ht0 hm
   obtain ⟨mm, hmm⟩ := List.mem_iff_getElem?.1 ht0
   obtain ⟨sl, hsl, hrz⟩ := rpath_realizes_back h hmm

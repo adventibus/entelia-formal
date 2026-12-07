@@ -29,9 +29,9 @@ theorem step_lookup_other {ℓ : C → C → Prop} {M : RawState4 U E C} {t : TS
   | read p u v =>
     obtain ⟨hp, _, d, hd⟩ := hl
     obtain ⟨_, ho⟩ := ownerOf_eq_some.1 ha
-    have hd' : m.lookup (g.o (Endpoint.dual (⟨p, hp⟩ : Endpoint g.L))) = some d := hd
+    have hd' : m.lookup (g.o (LiveEndpoint.dual (⟨p, hp⟩ : LiveEndpoint g.L))) = some d := hd
     simp only [apply, hp, ↓reduceDIte, hd', FinMap.lookup_insert]
-    have : g.o (Endpoint.dual (⟨p, hp⟩ : Endpoint g.L)) = a := ho
+    have : g.o (LiveEndpoint.dual (⟨p, hp⟩ : LiveEndpoint g.L)) = a := ho
     rw [this]; simp [hc]
   | spawn b b' v e σ =>
     obtain ⟨_, _, hb', _⟩ := hl
@@ -64,8 +64,8 @@ theorem step_dom_new {ℓ : C → C → Prop} {M : RawState4 U E C} {t : TStep U
     simp_all [apply]
   | read p u v =>
     obtain ⟨hp, _, d, hd⟩ := hl
-    have hd' : m.lookup (g.o (Endpoint.dual (⟨p, hp⟩ : Endpoint g.L))) = some d := hd
-    have : c ≠ g.o (Endpoint.dual (⟨p, hp⟩ : Endpoint g.L)) := fun hcb => by
+    have hd' : m.lookup (g.o (LiveEndpoint.dual (⟨p, hp⟩ : LiveEndpoint g.L))) = some d := hd
+    have : c ≠ g.o (LiveEndpoint.dual (⟨p, hp⟩ : LiveEndpoint g.L)) := fun hcb => by
       rw [← hcb] at hd'; simp_all
     simp only [apply, hp, ↓reduceDIte, hd', FinMap.lookup_insert, this, ite_false] at h'
     simp_all
@@ -95,7 +95,7 @@ theorem step_dom_removed {ℓ : C → C → Prop} {M : RawState4 U E C} {t : TSt
     split at h' <;> simp_all
   | read p u v =>
     obtain ⟨hp, _, d, hd⟩ := hl
-    have hd' : m.lookup (g.o (Endpoint.dual (⟨p, hp⟩ : Endpoint g.L))) = some d := hd
+    have hd' : m.lookup (g.o (LiveEndpoint.dual (⟨p, hp⟩ : LiveEndpoint g.L))) = some d := hd
     simp only [apply, hp, ↓reduceDIte, hd', FinMap.lookup_insert] at h'
     split at h' <;> simp_all
   | spawn => simp only [apply, FinMap.lookup_insert] at h'; split at h' <;> simp_all
@@ -182,7 +182,7 @@ theorem newOwner_cases (σ : Sign) (a b : U) (s : Sign) : newOwner σ a b s = a 
 
 /-- The two ends of a closable channel have the actor as owner. -/
 theorem redc_owner {ℓ : C → C → Prop} {M : RawState4 U E C} {e : E} {a : U}
-    (hl : LegalStep ℓ M (.redc e)) (ha : actor M (.redc e) = some a) (p : Ref E) (hp : p.chan = e) :
+    (hl : LegalStep ℓ M (.redc e)) (ha : actor M (.redc e) = some a) (p : Endpoint E) (hp : p.channel = e) :
     ownerOf M p = some a := by
   obtain ⟨he, ho, _, _⟩ := hl
   simp only [actor] at ha
@@ -196,9 +196,9 @@ theorem redc_owner {ℓ : C → C → Prop} {M : RawState4 U E C} {e : E} {a : U
 
 /-- An endpoint of another executor stays with it. -/
 theorem step_owner_keep {ℓ : C → C → Prop} {M : RawState4 U E C} {t : TStep U E C} {a c : U}
-    {p : Ref E} (hl : LegalStep ℓ M t) (ha : actor M t = some a) (hc : c ≠ a)
+    {p : Endpoint E} (hl : LegalStep ℓ M t) (ha : actor M t = some a) (hc : c ≠ a)
     (hp : ownerOf M p = some c) : ownerOf (apply M t) p = some c := by
-  have hL : p.chan ∈ M.1.L := ownerOf_isSome.1 (by rw [hp]; rfl)
+  have hL : p.channel ∈ M.1.L := ownerOf_isSome.1 (by rw [hp]; rfl)
   obtain ⟨g, m⟩ := M
   cases t with
   | comp => exact hp
@@ -207,7 +207,7 @@ theorem step_owner_keep {ℓ : C → C → Prop} {M : RawState4 U E C} {t : TSte
     simp only [apply, hp', ↓reduceDIte]; exact hp
   | read p' u v =>
     obtain ⟨hp', _, d, hd⟩ := hl
-    have hd' : m.lookup (g.o (Endpoint.dual (⟨p', hp'⟩ : Endpoint g.L))) = some d := hd
+    have hd' : m.lookup (g.o (LiveEndpoint.dual (⟨p', hp'⟩ : LiveEndpoint g.L))) = some d := hd
     simp only [apply, hp', ↓reduceDIte, hd']; exact hp
   | spawn =>
     simp only [apply]; rw [ownerOf_addChannelOrient]; simp only at hL; simp [hL]; exact hp
@@ -220,16 +220,16 @@ theorem step_owner_keep {ℓ : C → C → Prop} {M : RawState4 U E C} {t : TSte
     simp [this]; exact hp
   | redc e =>
     simp only [apply]; rw [ownerOf_removeChannel]
-    have : p.chan ≠ e := fun h => by
+    have : p.channel ≠ e := fun h => by
       rw [redc_owner hl ha p h] at hp; simp at hp; exact hc hp.symm
     simp [this]; exact hp
   | rede => exact hp
 
 /-- Another executor gains an endpoint only from a new channel with it, or by a transfer. -/
 theorem step_owner_gain {ℓ : C → C → Prop} {M : RawState4 U E C} {t : TStep U E C} {a c : U}
-    {p : Ref E} (hl : LegalStep ℓ M t) (ha : actor M t = some a) (hc : c ≠ a)
+    {p : Endpoint E} (hl : LegalStep ℓ M t) (ha : actor M t = some a) (hc : c ≠ a)
     (h' : ownerOf (apply M t) p = some c) (h : ownerOf M p ≠ some c) :
-    (∃ v σ, t = .spawn a c v p.chan σ) ∨ (∃ q σ, t = .dup a c q p.chan σ) ∨
+    (∃ v σ, t = .spawn a c v p.channel σ) ∨ (∃ q σ, t = .dup a c q p.channel σ) ∨
       (∃ q, t = .xfer p q c) := by
   obtain ⟨g, m⟩ := M
   cases t with
@@ -239,7 +239,7 @@ theorem step_owner_gain {ℓ : C → C → Prop} {M : RawState4 U E C} {t : TSte
     simp only [apply, hp', ↓reduceDIte] at h'; exact absurd h' h
   | read p' u v =>
     obtain ⟨hp', _, d, hd⟩ := hl
-    have hd' : m.lookup (g.o (Endpoint.dual (⟨p', hp'⟩ : Endpoint g.L))) = some d := hd
+    have hd' : m.lookup (g.o (LiveEndpoint.dual (⟨p', hp'⟩ : LiveEndpoint g.L))) = some d := hd
     simp only [apply, hp', ↓reduceDIte, hd'] at h'; exact absurd h' h
   | spawn a' b v e σ =>
     simp only [actor, Option.some.injEq] at ha; subst ha
@@ -280,10 +280,10 @@ theorem step_owner_gain {ℓ : C → C → Prop} {M : RawState4 U E C} {t : TSte
 
 /-- The incoming payload of another executor's endpoint only grows. -/
 theorem step_payload_grow {ℓ : C → C → Prop} {M : RawState4 U E C} {t : TStep U E C} {a c : U}
-    {p : Ref E} {u : C} (hl : LegalStep ℓ M t) (ha : actor M t = some a) (hc : c ≠ a)
+    {p : Endpoint E} {u : C} (hl : LegalStep ℓ M t) (ha : actor M t = some a) (hc : c ≠ a)
     (hp : ownerOf M p = some c) (hu : payloadOf M p.dual = some u) :
     ∃ x, payloadOf (apply M t) p.dual = some (u + x) := by
-  have hL : p.chan ∈ M.1.L := ownerOf_isSome.1 (by rw [hp]; rfl)
+  have hL : p.channel ∈ M.1.L := ownerOf_isSome.1 (by rw [hp]; rfl)
   obtain ⟨g, m⟩ := M
   cases t with
   | comp => exact ⟨0, by simp [apply]; exact hu⟩
@@ -298,12 +298,12 @@ theorem step_payload_grow {ℓ : C → C → Prop} {M : RawState4 U E C} {t : TS
     · exact ⟨0, by simp; exact (payloadOf_priv g m _ _).trans hu⟩
   | read p' u' v =>
     obtain ⟨hp', _, d, hd⟩ := hl
-    have hd' : m.lookup (g.o (Endpoint.dual (⟨p', hp'⟩ : Endpoint g.L))) = some d := hd
+    have hd' : m.lookup (g.o (LiveEndpoint.dual (⟨p', hp'⟩ : LiveEndpoint g.L))) = some d := hd
     simp only [apply, hp', ↓reduceDIte, hd']; rw [payloadOf_updatePayload]
     split
     · next he =>
       exfalso
-      have hpe : p = p'.dual := by rw [← Ref.dual_dual p]; exact congrArg Ref.dual he
+      have hpe : p = p'.dual := by rw [← Endpoint.dual_dual p]; exact congrArg Endpoint.dual he
       subst hpe
       simp only [actor] at ha; rw [ha] at hp; simp at hp; exact hc hp.symm
     · exact ⟨0, by simp; exact (payloadOf_priv g m _ _).trans hu⟩
@@ -323,17 +323,17 @@ theorem step_payload_grow {ℓ : C → C → Prop} {M : RawState4 U E C} {t : TS
   | redc e =>
     refine ⟨0, ?_⟩
     simp only [apply]; rw [payloadOf_removeChannel]
-    have : p.chan ≠ e := fun h => by
+    have : p.channel ≠ e := fun h => by
       rw [redc_owner hl ha p h] at hp; simp at hp; exact hc hp.symm
     simp [this]; exact hu
   | rede => exact ⟨0, by simp [apply]; exact hu⟩
 
 /-- A channel another executor owns at both ends is untouched. -/
 theorem step_payload_both {ℓ : C → C → Prop} {M : RawState4 U E C} {t : TStep U E C} {a c : U}
-    {p : Ref E} (hl : LegalStep ℓ M t) (ha : actor M t = some a) (hc : c ≠ a)
+    {p : Endpoint E} (hl : LegalStep ℓ M t) (ha : actor M t = some a) (hc : c ≠ a)
     (hp : ownerOf M p = some c) (hpd : ownerOf M p.dual = some c) :
     payloadOf (apply M t) p.dual = payloadOf M p.dual := by
-  have hL : p.chan ∈ M.1.L := ownerOf_isSome.1 (by rw [hp]; rfl)
+  have hL : p.channel ∈ M.1.L := ownerOf_isSome.1 (by rw [hp]; rfl)
   obtain ⟨g, m⟩ := M
   cases t with
   | comp => rfl
@@ -345,12 +345,12 @@ theorem step_payload_both {ℓ : C → C → Prop} {M : RawState4 U E C} {t : TS
     · exact payloadOf_priv g m _ _
   | read p' u' v =>
     obtain ⟨hp', _, d, hd⟩ := hl
-    have hd' : m.lookup (g.o (Endpoint.dual (⟨p', hp'⟩ : Endpoint g.L))) = some d := hd
+    have hd' : m.lookup (g.o (LiveEndpoint.dual (⟨p', hp'⟩ : LiveEndpoint g.L))) = some d := hd
     simp only [apply, hp', ↓reduceDIte, hd']; rw [payloadOf_updatePayload]
     split
     · next he =>
       exfalso
-      have hpe : p = p'.dual := by rw [← Ref.dual_dual p]; exact congrArg Ref.dual he
+      have hpe : p = p'.dual := by rw [← Endpoint.dual_dual p]; exact congrArg Endpoint.dual he
       subst hpe
       simp only [actor] at ha; rw [ha] at hp; simp at hp; exact hc hp.symm
     · exact payloadOf_priv g m _ _
@@ -364,7 +364,7 @@ theorem step_payload_both {ℓ : C → C → Prop} {M : RawState4 U E C} {t : TS
     · rfl
   | redc e =>
     simp only [apply]; rw [payloadOf_removeChannel]
-    have : p.chan ≠ e := fun h => by
+    have : p.channel ≠ e := fun h => by
       rw [redc_owner hl ha p h] at hp; simp at hp; exact hc hp.symm
     simp [this]
   | rede => rfl

@@ -75,7 +75,7 @@ inductive DStepL (ℓ : C → C → Prop) (M0 : RawState4 U E C) :
       NextRight w x n obs ρ r r' →
       DStepL ℓ M0 s (.commit cre w x n lw) { s with k := k', right := setAt s.right cre r' }
   | commitEmpty {s : DState W X U E C} {cre : Cre U} {w : W} {x : X} {n obs : Nat}
-      {Λ : LView E C} {a : U} {V : LocalView E C} {k' : EState U E C} :
+      {Λ : LView E C} {a : U} {V : Context E C} {k' : EState U E C} :
       s.right cre = some ⟨w, x, n, Λ, obs⟩ →
       (ids M0 s.k.J).exec a = some cre →
       Λ.Rep V →

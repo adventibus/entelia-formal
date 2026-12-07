@@ -3,7 +3,7 @@
   Source: `spec/foundations.md` §1 (Definitions 1.1, 1.2; Rule 1.3; Theorem 1.4).
 
   Sections:
-  1. Specification: State1 (G × X), ExecRel (χ), Step1, machine1
+  1. Specification: State1 (G × X), ExecutionRelation (χ), Step1, machine1
   2. Refinement: Theorem 1.4 (`M1 ≼_{id} M0`)
   3. Characteristic Structural Guarantees: Control/data execution decomposition
 -/
@@ -18,21 +18,21 @@ namespace Entelia.Foundation
 abbrev State1 (G : Type u) (X : Type v) := G × X
 
 /-- Definition 1.2 (Common execution relation): `χ ⊆ (G × X)²`. -/
-abbrev ExecRel (G : Type u) (X : Type v) := State1 G X → State1 G X → Prop
+abbrev ExecutionRelation (G : Type u) (X : Type v) := State1 G X → State1 G X → Prop
 
 /-- Rule 1.3 (Execution): `((g, x), (g', x')) ∈ χ ⟹ g; x →₁ g'; x'`. -/
-inductive Step1 {G : Type u} {X : Type v} (χ : ExecRel G X) :
+inductive Step1 {G : Type u} {X : Type v} (χ : ExecutionRelation G X) :
     State1 G X → State1 G X → Prop where
-  | exec {g g' : G} {x x' : X} : χ (g, x) (g', x') → Step1 χ (g, x) (g', x')
+  | execute {g g' : G} {x x' : X} : χ (g, x) (g', x') → Step1 χ (g, x) (g', x')
 
 /-- M1 packaged as a `StateMachine`. -/
-def machine1 (χ : ExecRel G X) : StateMachine (State1 G X) where
+def machine1 (χ : ExecutionRelation G X) : StateMachine (State1 G X) where
   δ := Step1 χ
 
 /-! ## 2. Refinement -/
 
 /-- Theorem 1.4 (State-machine realization): taking `D = D₁` and `δ = χ` yields `→₁ = δ`. -/
-theorem m1_realizes_m0 (χ : ExecRel G X) : Step1 χ = χ := by
+theorem m1_realizes_m0 (χ : ExecutionRelation G X) : Step1 χ = χ := by
   funext s t
   rcases s with ⟨g, x⟩
   rcases t with ⟨g', x'⟩
@@ -42,7 +42,7 @@ theorem m1_realizes_m0 (χ : ExecRel G X) : Step1 χ = χ := by
   · intro h; exact ⟨h⟩
 
 /-- One-step embedding refinement `M1 ≼_{id} M0` (Theorem 1.4). -/
-theorem m1_refines_m0 (χ : ExecRel G X) :
+theorem m1_refines_m0 (χ : ExecutionRelation G X) :
     Refines (machine1 χ) (⟨χ⟩ : StateMachine (State1 G X)) id where
   injective _ _ h := h
   sim := by
@@ -53,7 +53,7 @@ theorem m1_refines_m0 (χ : ExecRel G X) :
 
 /-- Execution decomposition: every `M1` transition decomposes into `(g, x) ↦ (g', x')`
     governed solely by the common relation `χ`. -/
-theorem step1_iff {χ : ExecRel G X} {s t : State1 G X} :
+theorem step1_iff {χ : ExecutionRelation G X} {s t : State1 G X} :
     Step1 χ s t ↔ χ (s.1, s.2) (t.1, t.2) := by
   rcases s with ⟨g, x⟩
   rcases t with ⟨g', x'⟩

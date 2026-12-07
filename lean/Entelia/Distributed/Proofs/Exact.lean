@@ -20,10 +20,10 @@ set_option linter.unusedSectionVars false
 variable {U E C : Type} [DecidableEq U] [DecidableEq E] [CommMonoid C]
 variable {ℓ : C → C → Prop} {M0 : RawState4 U E C}
 
-theorem mem_ownedRefs {M : RawState4 U E C} {p : Ref E} {a : U} (h : ownerOf M p = some a) :
-    p ∈ M.1.ownedRefs a := by
+theorem mem_ownedRefs {M : RawState4 U E C} {p : Endpoint E} {a : U} (h : ownerOf M p = some a) :
+    p ∈ M.1.ownedEndpoints a := by
   obtain ⟨hp, ho⟩ := ownerOf_eq_some.1 h
-  show (if hp : p.chan ∈ M.1.L then decide (M.1.o ⟨p, hp⟩ = a) else false) = true
+  show (if hp : p.channel ∈ M.1.L then decide (M.1.o ⟨p, hp⟩ = a) else false) = true
   simp [hp, ho]
 
 /-- The exactness invariant, relative to the state `k` and view `Λ` at the start. -/
@@ -32,7 +32,7 @@ structure XInv (k : EState U E C) (a : U) (Λ Λi : LView E C) (M : RawState4 U 
   fix : ∀ e, ¬ N e → ρ e = e
   keep : ∀ p, ownerOf k.M p = some a → ownerOf M p = some a ∨ Λ.owned p
   loc : ∀ r, Λi.owned r → ownerOf k.M (rn ρ r) = some a → Λ.owned (rn ρ r)
-  gone : ∀ p, ownerOf k.M p = some a → p.chan ∉ M.1.L → Λ.owned p
+  gone : ∀ p, ownerOf k.M p = some a → p.channel ∉ M.1.L → Λ.owned p
 
 section
 
@@ -46,7 +46,7 @@ theorem XInv.alloc {Λi : LView E C} {g : SharedState U E C} {m m' : FinMap U C}
                 inc := setAt (setAt Λi.inc ⟨f, σ⟩ 0) ⟨f, σ.flip⟩ 0 }
       ((g.addChannelOrient σ f' a c : SharedState U E C), m') (setAt ρ f f')
       (fun x => N x ∨ x = f) := by
-  have hold : ∀ r, Λi.owned r → r.chan ≠ f := fun r hr he => hf ⟨r.sign, by
+  have hold : ∀ r, Λi.owned r → r.channel ≠ f := fun r hr he => hf ⟨r.sign, by
     have : r = ⟨f, r.sign⟩ := ref_eq he rfl
     rw [← this]; exact hr⟩
   have hnew : ∀ s, rn (setAt ρ f f') ⟨f, s⟩ = ⟨f', s⟩ := fun s => by simp [rn, setAt]
@@ -55,7 +55,7 @@ theorem XInv.alloc {Λi : LView E C} {g : SharedState U E C} {m m' : FinMap U C}
     simp only [setAt, hef, ite_false]; exact h.fix e (fun h' => he (Or.inl h'))
   · rcases h.keep p hp with ho | ho
     · left
-      have hL : p.chan ∈ g.L := ownerOf_isSome.1 (by rw [ho]; rfl)
+      have hL : p.channel ∈ g.L := ownerOf_isSome.1 (by rw [ho]; rfl)
       rw [ownerOf_addChannelOrient]; simp only [hL, ite_true]
       exact (ownerOf_priv g m m' _).trans ho
     · exact Or.inr ho
@@ -80,7 +80,7 @@ theorem XInv.alloc1 {Λi : LView E C} {g : SharedState U E C} {m m' : FinMap U C
 
 theorem side_exact :
     ∀ (lw : List (LStep E C)) (t : List (TStep U E C)) (Λi : LView E C) (M : RawState4 U E C)
-      (ρ ρf : E → E) (α : Ref E → C) (N : E → Prop) [DecidablePred N] (r : Option (LView E C)),
+      (ρ ρf : E → E) (α : Endpoint E → C) (N : E → Prop) [DecidablePred N] (r : Option (LView E C)),
       XInv k a Λ Λi M ρ N → LExecPath ℓ Λi lw r → RPath a ρ α lw t ρf → ExecPath ℓ a M t →
       TermSide k a Λ lw
   | [], _, _, _, _, _, _, _, _, _, _, _, _, _ => trivial
@@ -103,7 +103,7 @@ theorem side_exact :
       obtain ⟨rfl, hr⟩ := hr
       simp only [lapply] at hrest
       obtain ⟨hpL, _, d, hd⟩ := hlt
-      have hd' : m.lookup (g.o (Endpoint.dual (⟨(rn ρ p).dual, hpL⟩ : Endpoint g.L))) =
+      have hd' : m.lookup (g.o (LiveEndpoint.dual (⟨(rn ρ p).dual, hpL⟩ : LiveEndpoint g.L))) =
           some d := hd
       refine side_exact lw w _ _ ρ ρf α N r ?_ hrest hr hw
       simp only [apply, hpL, ↓reduceDIte, hd']
@@ -139,7 +139,7 @@ theorem side_exact :
       obtain ⟨rfl, hr⟩ := hr
       simp only [lapply] at hrest
       obtain ⟨hpos, hneg, _, _⟩ := hll
-      have hloc : ∀ x : Ref E, x.chan = ρ e → ownerOf k.M x = some a → Λ.owned x := by
+      have hloc : ∀ x : Endpoint E, x.channel = ρ e → ownerOf k.M x = some a → Λ.owned x := by
         intro x hx hk
         obtain ⟨xc, xs⟩ := x
         simp only at hx; subst hx
@@ -155,9 +155,9 @@ theorem side_exact :
           · next hxe => exact Or.inr (hloc x hxe hx)
           · exact Or.inl ho
         · exact Or.inr ho
-      · by_cases hxe : x.chan = ρ e
+      · by_cases hxe : x.channel = ρ e
         · exact hloc x hxe hx
-        · exact h.gone x hx (fun h' => hL ((mem_L_apply (g, m) (.redc (ρ e)) x.chan).2 ⟨hxe, h'⟩))
+        · exact h.gone x hx (fun h' => hL ((mem_L_apply (g, m) (.redc (ρ e)) x.channel).2 ⟨hxe, h'⟩))
     | term =>
       obtain ⟨rfl, _⟩ := hr
       simp only [lapply] at hrest

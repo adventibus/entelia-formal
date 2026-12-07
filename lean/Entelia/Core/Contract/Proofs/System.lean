@@ -82,7 +82,7 @@ theorem retained_commitsAt {cre : Cre U} {tr : List (TraceStep W X U E C)} :
 
 /-- An endpoint has one owner, so one owning executor. -/
 theorem ownerIs_unique {M0 : RawState4 U E C} {s : DState W X U E C} {cre cre' : Cre U}
-    {p : Ref E} (h : OwnerIs M0 s cre p) (h' : OwnerIs M0 s cre' p) : cre = cre' := by
+    {p : Endpoint E} (h : OwnerIs M0 s cre p) (h' : OwnerIs M0 s cre' p) : cre = cre' := by
   obtain ⟨a, ha, ho⟩ := h
   obtain ⟨a', ha', ho'⟩ := h'
   rw [ho] at ho'
@@ -94,7 +94,7 @@ theorem ownerIs_unique {M0 : RawState4 U E C} {s : DState W X U E C} {cre cre' :
 theorem xfer_owner {ℓ : C → C → Prop} {M0 : RawState4 U E C} {tr : List (TraceStep W X U E C)}
     (hrun : RunHypotheses ℓ M0 tr) (hcan : CanonicalNamesAll tr) {t : Nat}
     {cre : Cre U} {Λ : LView E C} {lw : List (LStep E C)} (hcom : CommitsAt tr t cre Λ lw)
-    {i : Nat} {p q : Ref E} (hi : lw[i]? = some (.xfer p q)) {creO : Cre U}
+    {i : Nat} {p q : Endpoint E} (hi : lw[i]? = some (.xfer p q)) {creO : Cre U}
     (hO : OwnerIs M0 (stateAt M0 tr t) creO p) : creO = cre := by
   have hne : lw ≠ [] := fun h0 => by simp [h0] at hi
   obtain ⟨a, tt, ha, hw, -, -, ⟨-, hrz⟩, -, -, -⟩ := core_commit_at hrun (hcan cre) hcom hne
@@ -126,7 +126,7 @@ theorem system_composition {N K : Type} (I : Instance E C) (T : I.T → Prop) (M
         ro.message = mL ∧ viewAt (retainedHistory creReg (tr.take jL)) ro.step = some Λ ∧
         Rg.allow Λ cb0 mL) ∧
       OwnerIs M0 (stateAt M0 tr (jR + 1)) creA gL ∧ OwnerIs M0 (stateAt M0 tr (jR + 1)) creP gL.dual ∧
-      gL.chan ∉ (stateAt M0 tr jR).k.M.1.L := by
+      gL.channel ∉ (stateAt M0 tr jR).k.M.1.L := by
     obtain ⟨ro, hr, hm, -, ⟨Λ, hv, hacc'⟩, k, cL, S, -, -, hk, hres⟩ :=
       hRc.2.2.1 moL cb0 mL [gL] hansL (Or.inl (by rw [hreq]; intro h; cases h))
     have hal : Rg.allow Λ cb0 mL := by
@@ -168,7 +168,7 @@ theorem system_composition {N K : Type} (I : Instance E C) (T : I.T → Prop) (M
   have hAgL' : OwnerIs M0 (stateAt M0 tr cP.traceIndex) creA gL :=
     hKA (jR + 1) cP.traceIndex hRj2 (Nat.le_of_lt hltP) hAgR
   have hAgL : OwnerIs M0 (stateAt M0 tr cP.traceIndex) creA gL.dual.dual := by
-    rw [Ref.dual_dual]; exact hAgL'
+    rw [Endpoint.dual_dual]; exact hAgL'
   obtain ⟨-, -, hNg⟩ := heff.2.2.2.1
   have hg : g = hd.requesterEnd := (List.cons.inj hNg).1
   subst hg
@@ -227,7 +227,7 @@ theorem system_composition {N K : Type} (I : Instance E C) (T : I.T → Prop) (M
       subst hmv'
       exact hAB (xfer_owner hrun hcan hcomA hi0 hB4).symm
     | close e =>
-      have hmv' : e = hd.requesterEnd.chan := hmv
+      have hmv' : e = hd.requesterEnd.channel := hmv
       exact (hund _ ht).2.1 hmv'
     | _ => exact hmv
   obtain ⟨hR1, hBd1⟩ := environment_delivery_correctness (W := W) I.ℓ M0 π tr creA creR cre0 j4 ΛA lwA

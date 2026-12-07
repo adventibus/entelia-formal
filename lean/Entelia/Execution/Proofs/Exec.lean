@@ -27,7 +27,7 @@ theorem no_step_after_rede {M : RawState4 U E C} {a : U} {t : TStep U E C}
   have hown : ∀ p, ownerOf ((g, m.erase a) : RawState4 U E C) p ≠ some a := by
     intro p hp
     obtain ⟨hp, hpa⟩ := ownerOf_eq_some.1 hp
-    have : p ∈ g.ownedRefs a := SharedState.mem_ownedRefs_iff.2 ⟨hp, hpa⟩
+    have : p ∈ g.ownedEndpoints a := SharedState.mem_ownedEndpoints_iff.2 ⟨hp, hpa⟩
     rw [ho] at this; exact FinSet.not_mem_empty _ this
   simp only [apply] at hl' ha
   cases t with
@@ -98,7 +98,7 @@ theorem path_dom_removed {a c : U} :
     · exact path_dom_removed hw hd h'
     · exact (step_dom_removed hl ha h hd).2
 
-theorem path_owner_keep {a c : U} {p : Ref E} :
+theorem path_owner_keep {a c : U} {p : Endpoint E} :
     ∀ {M : RawState4 U E C} {w}, ExecPath ℓ a M w → c ≠ a → ownerOf M p = some c →
       ownerOf (applyPath M w) p = some c
   | _, [], _, _, h => h
@@ -130,10 +130,10 @@ theorem e_T4 : E_T4 (U := U) (E := E) (C := C) ℓ := by
   exact ⟨fun c h h' => path_dom_removed hw h h',
     fun e h h' => ⟨path_L_removed hw h h' .pos, path_L_removed hw h h' .neg⟩⟩
 
-theorem path_owner_gain {a c : U} {p : Ref E} (hc : c ≠ a) :
+theorem path_owner_gain {a c : U} {p : Endpoint E} (hc : c ≠ a) :
     ∀ {M : RawState4 U E C} {w}, ExecPath ℓ a M w → ownerOf (applyPath M w) p = some c →
       ownerOf M p ≠ some c →
-      (∃ v σ, TStep.spawn a c v p.chan σ ∈ w) ∨ (∃ q σ, TStep.dup a c q p.chan σ ∈ w) ∨
+      (∃ v σ, TStep.spawn a c v p.channel σ ∈ w) ∨ (∃ q σ, TStep.dup a c q p.channel σ ∈ w) ∨
         (∃ q, TStep.xfer p q c ∈ w)
   | _, [], _, h', h => absurd h' h
   | M, t :: w, ⟨hl, ha, hw⟩, h', h => by
@@ -154,7 +154,7 @@ theorem e_C : E_C (U := U) (E := E) (C := C) ℓ := by
 
 /-! ## Payloads of other executors -/
 
-theorem path_payload_grow {a c : U} {p : Ref E} (hc : c ≠ a) :
+theorem path_payload_grow {a c : U} {p : Endpoint E} (hc : c ≠ a) :
     ∀ {M : RawState4 U E C} {w} {u : C}, ExecPath ℓ a M w → ownerOf M p = some c →
       payloadOf M p.dual = some u → ∃ x, payloadOf (applyPath M w) p.dual = some (u + x)
   | _, [], u, _, _, hu => ⟨0, by simp; exact hu⟩
@@ -164,7 +164,7 @@ theorem path_payload_grow {a c : U} {p : Ref E} (hc : c ≠ a) :
     simp only [applyPath]
     exact ⟨x + y, by rw [hy, CommMonoid.add_assoc]⟩
 
-theorem path_payload_both {a c : U} {p : Ref E} (hc : c ≠ a) :
+theorem path_payload_both {a c : U} {p : Endpoint E} (hc : c ≠ a) :
     ∀ {M : RawState4 U E C} {w}, ExecPath ℓ a M w → ownerOf M p = some c →
       ownerOf M p.dual = some c → payloadOf (applyPath M w) p.dual = payloadOf M p.dual
   | _, [], _, _, _ => rfl
@@ -259,24 +259,24 @@ theorem path_ids_chan {a : U} {e : E} :
     exact hstep
 
 /-- The channel of an endpoint another executor owns keeps its identity. -/
-theorem path_ids_chan_other {a c : U} {p : Ref E} (hc : c ≠ a) :
+theorem path_ids_chan_other {a c : U} {p : Endpoint E} (hc : c ≠ a) :
     ∀ {M : RawState4 U E C} {w} {g i n : Nat} {ι : Ids U E}, ExecPath ℓ a M w →
-      ownerOf M p = some c → (idPath g i n ι w).chan p.chan = ι.chan p.chan
+      ownerOf M p = some c → (idPath g i n ι w).chan p.channel = ι.chan p.channel
   | _, [], _, _, _, _, _, _ => rfl
   | M, t :: w, g, i, n, ι, ⟨hl, ha, hw⟩, hp => by
-    have hL : p.chan ∈ M.1.L := ownerOf_isSome.1 (by rw [hp]; rfl)
-    have hstep : (idStep (C := C) g i n ι t).chan p.chan = ι.chan p.chan := by
+    have hL : p.channel ∈ M.1.L := ownerOf_isSome.1 (by rw [hp]; rfl)
+    have hstep : (idStep (C := C) g i n ι t).chan p.channel = ι.chan p.channel := by
       cases t with
       | spawn a' c' v f σ =>
         obtain ⟨_, _, _, hf⟩ := hl
-        have : p.chan ≠ f := fun h => hf (h ▸ hL)
+        have : p.channel ≠ f := fun h => hf (h ▸ hL)
         simp [idStep, upd, this]
       | dup a' c' q f σ =>
         obtain ⟨_, _, _, hf⟩ := hl
-        have : p.chan ≠ f := fun h => hf (h ▸ hL)
+        have : p.channel ≠ f := fun h => hf (h ▸ hL)
         simp [idStep, upd, this]
       | redc f =>
-        have : p.chan ≠ f := fun h => by
+        have : p.channel ≠ f := fun h => by
           rw [redc_owner hl ha p h] at hp; simp at hp; exact hc hp.symm
         simp [idStep, upd, this]
       | comp => rfl

@@ -38,35 +38,35 @@ namespace Witness
 variable {N K E Msg : Type} [DecidableEq N] [DecidableEq E] [DecidableEq Msg]
 
 /-- A job: the request, the endpoint it was read through, its sequence number. -/
-abbrev Job (E Msg : Type) := Msg × Ref E × Nat
+abbrev Job (E Msg : Type) := Msg × Endpoint E × Nat
 
 /-- The state of the registry witness: the table `D`, the reserved endpoints, the queue of
     accepted jobs, and the number of jobs ever queued. -/
 structure RState (N E Msg : Type) where
-  D : List (N × Ref E)
-  res : List (Ref E)
+  D : List (N × Endpoint E)
+  res : List (Endpoint E)
   Q : List (Job E Msg)
   nq : Nat
 
 /-- The entry of `n`: its first binding in the table. -/
-def look (n : N) : List (N × Ref E) → Option (Ref E)
+def look (n : N) : List (N × Endpoint E) → Option (Endpoint E)
   | [] => none
   | (a, p) :: D => if a = n then some p else look n D
 
 /-- The table without the bindings of `n`. -/
-def unbind (n : N) : List (N × Ref E) → List (N × Ref E)
+def unbind (n : N) : List (N × Endpoint E) → List (N × Endpoint E)
   | [] => []
   | (a, p) :: D => if a = n then unbind n D else (a, p) :: unbind n D
 
-theorem look_unbind_self (n : N) : ∀ D : List (N × Ref E), look n (unbind n D) = none
+theorem look_unbind_self (n : N) : ∀ D : List (N × Endpoint E), look n (unbind n D) = none
   | [] => rfl
   | (a, p) :: D => by
     by_cases h : a = n
     · simp only [unbind, h, ↓reduceIte]; exact look_unbind_self n D
     · simp only [unbind, h, ↓reduceIte, look]; exact look_unbind_self n D
 
-theorem look_unbind_of {n n' : N} {p : Ref E} :
-    ∀ D : List (N × Ref E), look n' (unbind n D) = some p → look n' D = some p
+theorem look_unbind_of {n n' : N} {p : Endpoint E} :
+    ∀ D : List (N × Endpoint E), look n' (unbind n D) = some p → look n' D = some p
   | [], h => h
   | (a, q) :: D, h => by
     by_cases hn : n = n'
@@ -98,15 +98,15 @@ theorem look_unbind_of {n n' : N} {p : Ref E} :
         rw [if_neg ha'] at this
         exact key (look_unbind_of D this)
 
-theorem look_cons_self (n : N) (p : Ref E) (D : List (N × Ref E)) : look n ((n, p) :: D) = some p := by
+theorem look_cons_self (n : N) (p : Endpoint E) (D : List (N × Endpoint E)) : look n ((n, p) :: D) = some p := by
   simp [look]
 
-theorem look_cons_ne {n n' : N} (p : Ref E) (D : List (N × Ref E)) (h : n ≠ n') :
+theorem look_cons_ne {n n' : N} (p : Endpoint E) (D : List (N × Endpoint E)) (h : n ≠ n') :
     look n' ((n, p) :: D) = look n' D := by
   simp [look, h]
 
 /-- Queueing a job. -/
-def RState.push (x : RState N E Msg) (μ : Msg) (p : Ref E) : RState N E Msg :=
+def RState.push (x : RState N E Msg) (μ : Msg) (p : Endpoint E) : RState N E Msg :=
   { x with Q := x.Q ++ [(μ, p, x.nq)], nq := x.nq + 1 }
 
 /-- The parameters of the registry witness: the protocol and its answer messages, the
@@ -116,7 +116,7 @@ structure RegistryParams (N K E Msg : Type) where
   π : Protocol E Msg
   role : Registry.Role N K E Msg
   ρE : EnvironmentInterpretation E (Msgs Msg)
-  okMsg : Msg → List (Ref E) → Msg
+  okMsg : Msg → List (Endpoint E) → Msg
   refMsg : Msg → Msg
   enc : RState N E Msg → Msgs Msg
   get : Msgs Msg → Option (RState N E Msg)
@@ -133,21 +133,21 @@ def provP : ProviderParams E Msg :=
   ⟨W.π, W.role.provider, W.ρE, W.okMsg, W.refMsg, fun _ => 0, fun _ => none⟩
 
 /-- The answer fragment: write `ok N` through `ρ`, then the new state. -/
-def okFrag (d' : C) (ρ : Ref E) (m : Msg) (Ns : List (Ref E)) : List (LStep E C) :=
+def okFrag (d' : C) (ρ : Endpoint E) (m : Msg) (Ns : List (Endpoint E)) : List (LStep E C) :=
   [.comp (d' + Msgs.single (W.okMsg m Ns)), .write ρ d' (Msgs.single (W.okMsg m Ns))]
 
 /-- The refusal fragment. -/
-def refFrag (d' : C) (ρ : Ref E) (m : Msg) : List (LStep E C) :=
+def refFrag (d' : C) (ρ : Endpoint E) (m : Msg) : List (LStep E C) :=
   [.comp (d' + Msgs.single (W.refMsg m)), .write ρ d' (Msgs.single (W.refMsg m))]
 
 /-- The Create fragment: spawn the child with `v` (spawn end `⟨e, σ⟩`, kept and registered),
     then answer `ok`. -/
-def createFrag (d d' v : C) (e : E) (σ : Sign) (ρ : Ref E) (m : Msg) : List (LStep E C) :=
+def createFrag (d d' v : C) (e : E) (σ : Sign) (ρ : Endpoint E) (m : Msg) : List (LStep E C) :=
   .comp (d + v) :: .spawn v e σ :: W.okFrag d' ρ m []
 
 /-- The Lookup fragment: dup across the entry `q`, transfer the new end over `ρ`, answer `ok`
     with it. -/
-def lookFrag (d' : C) (q : Ref E) (f : E) (σ : Sign) (ρ : Ref E) (m : Msg) : List (LStep E C) :=
+def lookFrag (d' : C) (q : Endpoint E) (f : E) (σ : Sign) (ρ : Endpoint E) (m : Msg) : List (LStep E C) :=
   .dup q f σ :: .xfer ⟨f, σ⟩ ρ :: W.okFrag d' ρ m [⟨f, σ⟩]
 
 /-- The transitions: the head job is dropped, refused, or executed when its conditions hold
@@ -157,7 +157,7 @@ def T (Λ : LView E C) (x : RState N E Msg) (o : List (LStep E C)) (x' : RState 
     ((o = [] ∧ x' = { x with Q := rest }) ∨
      (o = W.refFrag (W.enc x') ρ m ∧ x' = { x with Q := rest }) ∨
      (∃ n k v e σ, W.role.request m = some (.create n k) ∧ look n x.D = none ∧
-        (⟨e, σ⟩ : Ref E) ∉ x.res ∧
+        (⟨e, σ⟩ : Endpoint E) ∉ x.res ∧
         W.role.provider.prov { Λ with priv := W.enc x + v } none m v [] ∧
         CreationEnvironment W.ρE v ⟨e, σ.flip⟩ [] none ∧
         x' = { x with Q := rest, D := (n, ⟨e, σ⟩) :: x.D } ∧
@@ -201,7 +201,7 @@ def Chain : Nat → List (Job E Msg) → Nat → Prop
   | lo, [], nq => lo ≤ nq
   | lo, j :: Q, nq => lo ≤ j.2.2 ∧ Chain (j.2.2 + 1) Q nq
 
-theorem chain_push {μ : Msg} {p : Ref E} :
+theorem chain_push {μ : Msg} {p : Endpoint E} :
     ∀ {lo : Nat} {Q : List (Job E Msg)} {nq : Nat}, Chain lo Q nq → Chain lo (Q ++ [(μ, p, nq)]) (nq + 1)
   | _, [], _, h => ⟨h, Nat.le_refl _⟩
   | _, _ :: _, _, ⟨h1, h2⟩ => ⟨h1, chain_push h2⟩
@@ -313,8 +313,8 @@ theorem intake (hget : ∀ x, W.get (W.enc x) = some x) {Λ : LView E C} {x : RS
 /-! ## Commits of the registry witness -/
 
 /-- The steps of the provider part's provisioning fragment. -/
-theorem provFrag_cases {d d' v : C} {e : E} {σ : Sign} {gs : List (Ref E × E × Sign)} {f : E}
-    {τ' : Sign} {ρ : Ref E} {m : Msg} {s : LStep E C}
+theorem provFrag_cases {d d' v : C} {e : E} {σ : Sign} {gs : List (Endpoint E × E × Sign)} {f : E}
+    {τ' : Sign} {ρ : Endpoint E} {m : Msg} {s : LStep E C}
     (h : s ∈ W.provP.provFrag d d' v e σ gs f τ' ρ m) :
     s = .comp (d + v) ∨ s = .spawn v e σ ∨ (∃ k f σ, s = .dup k f σ) ∨ (∃ p q, s = .xfer p q) ∨
       s = .comp (d' + Msgs.single (W.okMsg m [⟨f, τ'⟩])) ∨
@@ -469,7 +469,7 @@ theorem headJob_of_T (hget : ∀ x, W.get (W.enc x) = some x) {c : CommittedExec
 /-! ## Reads in a commit, and the queue reads of a history -/
 
 theorem frag_no_read {Λk : LView E C} {xk x' : RState N E Msg} {o : List (LStep E C)}
-    (ht : (o = [] ∧ x' = xk) ∨ W.T Λk xk o x') (p : Ref E) (u v : C) : LStep.read p u v ∉ o := by
+    (ht : (o = [] ∧ x' = xk) ∨ W.T Λk xk o x') (p : Endpoint E) (u v : C) : LStep.read p u v ∉ o := by
   rcases ht with ⟨rfl, -⟩ | ⟨m, ρ, s, rest, -, ⟨rfl, -⟩ | ⟨rfl, -⟩ |
       ⟨_, _, _, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, rfl⟩ |
       ⟨_, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, rfl⟩⟩ <;>
@@ -481,7 +481,7 @@ theorem frag_no_read {Λk : LView E C} {xk x' : RState N E Msg} {o : List (LStep
     by the Compute of the handled state, which queues the request only if it is a registry
     request accepted by `Allow` on the view at the read. -/
 theorem read_in_commit (hget : ∀ x, W.get (W.enc x) = some x) {c : CommittedExecution E C}
-    (hB : (W.prog I τ).B c.view c.steps) {i : Nat} {p : Ref E} {u v : C}
+    (hB : (W.prog I τ).B c.view c.steps) {i : Nat} {p : Endpoint E} {u v : C}
     (hr : c.steps[i]? = some (LStep.read p u v)) :
     ∃ Λr y y1 μ, lviewAfter c.view (c.steps.take i) = some Λr ∧ W.get Λr.priv = some y ∧
       v = Msgs.single μ ∧ c.steps[i + 1]? = some (LStep.comp (W.enc y1)) ∧
@@ -694,14 +694,14 @@ theorem valid (hget : ∀ x, W.get (W.enc x) = some x) (hty : ∀ x, typeOf I (W
 /-- A commit of the witness that adds an entry `(n, p)` executes a Create of `n` with spawn
     end `p`, or a Register of `(n, p)`, on its head job. -/
 theorem adds_shape (hget : ∀ x, W.get (W.enc x) = some x) (hint : W.Interp)
-    {c : CommittedExecution E C} (hB : (W.prog I τ).B c.view c.steps) {n : N} {p : Ref E}
+    {c : CommittedExecution E C} (hB : (W.prog I τ).B c.view c.steps) {n : N} {p : Endpoint E}
     (hadd : Registry.Adds W.role c n p) :
     ∃ x0 wi Λk xk evs o x', W.get c.view.priv = some x0 ∧
       (W.prog I τ).Intake c.view x0 wi Λk xk evs ∧ c.steps = wi ++ o ++ [LStep.comp (W.enc x')] ∧
       (∃ Λ', LExec I.ℓ c.view c.steps (some Λ')) ∧
       ∃ m ρ s rest, xk.Q = (m, ρ, s) :: rest ∧
         ((∃ k v e σ, W.role.request m = some (.create n k) ∧ look n xk.D = none ∧
-            (⟨e, σ⟩ : Ref E) ∉ xk.res ∧
+            (⟨e, σ⟩ : Endpoint E) ∉ xk.res ∧
             W.role.provider.prov { Λk with priv := W.enc xk + v } none m v [] ∧
             CreationEnvironment W.ρE v ⟨e, σ.flip⟩ [] none ∧
             x' = { xk with Q := rest, D := (n, ⟨e, σ⟩) :: xk.D } ∧
@@ -914,7 +914,7 @@ theorem queueRead_unique {h : List (CommittedExecution E C)} {j1 j2 : Job E Msg}
 
 /-- A commit adds entries of one name at most. -/
 theorem adds_unique_name (hget : ∀ x, W.get (W.enc x) = some x) (hint : W.Interp)
-    {c : CommittedExecution E C} (hB : (W.prog I τ).B c.view c.steps) {n n' : N} {p p' : Ref E}
+    {c : CommittedExecution E C} (hB : (W.prog I τ).B c.view c.steps) {n n' : N} {p p' : Endpoint E}
     (ha : Registry.Adds W.role c n p) (ha' : Registry.Adds W.role c n' p') : n = n' := by
   obtain ⟨x0, wi, Λk, xk, evs, o, x', hx0, hi, hw, ⟨Λ', hl⟩, m, ρ, s, rest, -, hcase⟩ :=
     adds_shape hget hint hB ha
@@ -976,7 +976,7 @@ def spawnIndex (h : List (CommittedExecution E C)) (k : Nat) (_ : N) : Nat :=
 theorem request_spec [Inhabited Msg] (hget : ∀ x, W.get (W.enc x) = some x) (hint : W.Interp)
     {h : List (CommittedExecution E C)} (hB : ∀ c ∈ h, (W.prog I τ).B c.view c.steps)
     {k : Nat} {c : CommittedExecution E C} (hk : h[k]? = some c) (hinv : W.Inv h k c)
-    {n : N} {p : Ref E} (hadd : Registry.Adds W.role c n p) :
+    {n : N} {p : Endpoint E} (hadd : Registry.Adds W.role c n p) :
     ∃ o j, W.headJob c = some j ∧ W.request h k n = ⟨o, j.1, 0⟩ ∧ W.QueueReadB h j o = true ∧
       o.1 ≤ k := by
   obtain ⟨x, hx, hj, -⟩ := hinv
@@ -1010,7 +1010,7 @@ theorem request_spec [Inhabited Msg] (hget : ∀ x, W.get (W.enc x) = some x) (h
 /-- The Create fragment has the provisioning effect of C4.2 with no access grant and no
     handover: the spawn at `n₀ + 1`, and the child holding exactly its spawn end's dual. -/
 theorem create_effect {Λ Λk : LView E C} {wi : List (LStep E C)} {xk : RState N E Msg}
-    {d' d'' v : C} {e : E} {σ : Sign} {ρ : Ref E} {m : Msg}
+    {d' d'' v : C} {e : E} {σ : Sign} {ρ : Endpoint E} {m : Msg}
     (hwi : lviewAfter Λ wi = some Λk)
     (hprov : W.role.provider.prov { Λk with priv := W.enc xk + v } none m v [])
     (henv : CreationEnvironment W.ρE v ⟨e, σ.flip⟩ [] none) :
@@ -1039,7 +1039,7 @@ theorem create_effect {Λ Λk : LView E C} {wi : List (LStep E C)} {xk : RState 
     have n4 : wi.length + 1 + 1 + 1 + 1 ≠ wi.length + 1 :=
       Nat.ne_of_gt (Nat.lt_of_lt_of_le (Nat.lt_succ_self _) (Nat.le_add_right _ 2))
     have hc : Provider.childHeld ⟨e, σ⟩ (wi.length + 1)
-        (wi ++ W.createFrag (W.enc xk) d' v e σ ρ m ++ [LStep.comp d'']) = [(⟨e, σ⟩ : Ref E).dual] := by
+        (wi ++ W.createFrag (W.enc xk) d' v e σ ρ m ++ [LStep.comp d'']) = [(⟨e, σ⟩ : Endpoint E).dual] := by
       unfold Provider.childHeld
       rw [List.append_assoc, childFold_append,
         childFold_before _ _ 0 wi (by rw [Nat.zero_add]; exact Nat.le_succ _), Nat.zero_add]
@@ -1056,7 +1056,7 @@ theorem create_effect {Λ Λk : LView E C} {wi : List (LStep E C)} {xk : RState 
       · exact absurd ha List.not_mem_nil
       · cases hh
 
-theorem owned_okFrag {Λk Λ'' : LView E C} {d' d'' : C} {ρ : Ref E} {m : Msg} {Ns : List (Ref E)}
+theorem owned_okFrag {Λk Λ'' : LView E C} {d' d'' : C} {ρ : Endpoint E} {m : Msg} {Ns : List (Endpoint E)}
     (h : lviewAfter Λk (W.okFrag d' ρ m Ns ++ [LStep.comp d'']) = some Λ'') : Λ''.owned = Λk.owned := by
   simp only [okFrag, List.cons_append, List.nil_append, lviewAfter, lapply, Option.bind_some,
     Option.some.injEq] at h
@@ -1065,7 +1065,7 @@ theorem owned_okFrag {Λk Λ'' : LView E C} {d' d'' : C} {ρ : Ref E} {m : Msg} 
 /-- Commits that add take head jobs above the watermark of the invariant. -/
 theorem head_above (hget : ∀ x, W.get (W.enc x) = some x) (hint : W.Interp)
     {h : List (CommittedExecution E C)} {k : Nat} {c : CommittedExecution E C}
-    (hB : (W.prog I τ).B c.view c.steps) (hinv : W.Inv h k c) {n : N} {p : Ref E}
+    (hB : (W.prog I τ).B c.view c.steps) (hinv : W.Inv h k c) {n : N} {p : Endpoint E}
     (hadd : Registry.Adds W.role c n p) :
     ∃ wm, (∀ k1 < k, ∀ c1, h[k1]? = some c1 → (∃ n p, Registry.Adds W.role c1 n p) →
       ∃ j, W.headJob c1 = some j ∧ j.2.2 < wm) ∧ ∃ j, W.headJob c = some j ∧ wm ≤ j.2.2 := by
@@ -1175,7 +1175,7 @@ theorem lviewAfter_owned_rc :
 /-- The provider part's provisioning fragment keeps every endpoint owned before it: it
     transfers only endpoints it allocates. -/
 theorem provFrag_owned {ℓ : C → C → Prop} {Λk Λ' : LView E C} {d d' v c : C} {e : E} {σ : Sign}
-    {gs : List (Ref E × E × Sign)} {f : E} {τ' : Sign} {ρ : Ref E} {m : Msg}
+    {gs : List (Endpoint E × E × Sign)} {f : E} {τ' : Sign} {ρ : Endpoint E} {m : Msg}
     (hp : LExecPath ℓ Λk (W.provP.provFrag d d' v e σ gs f τ' ρ m ++ [LStep.comp c]) (some Λ')) :
     ∀ r, Λk.owned r → Λ'.owned r := by
   simp only [ProviderParams.provFrag, List.cons_append, List.append_assoc, LExecPath, lapply,

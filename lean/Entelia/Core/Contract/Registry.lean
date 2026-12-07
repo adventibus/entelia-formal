@@ -41,7 +41,7 @@ namespace Registry
 /-- C5.1: the registry requests, with names `N` and creation kinds `K`. -/
 inductive Request (N K E : Type) where
   | create (n : N) (k : K)
-  | register (n : N) (f : Ref E)
+  | register (n : N) (f : Endpoint E)
   | unregister (n : N)
   | lookup (n : N)
 
@@ -50,8 +50,8 @@ inductive Request (N K E : Type) where
     its provider part (`Prov` for Create and for ordinary provisioning). -/
 structure Role (N K E Msg : Type) where
   request : Msg → Option (Request N K E)
-  ent : Msgs Msg → N → Option (Ref E)
-  reserved : Msgs Msg → Ref E → Prop
+  ent : Msgs Msg → N → Option (Endpoint E)
+  reserved : Msgs Msg → Endpoint E → Prop
   allow : AcceptancePolicy E Msg
   provider : Provider.Role E Msg
 
@@ -60,7 +60,7 @@ variable {N K : Type}
 variable (R : Role N K E Msg)
 
 /-- `p` is designated by data `d`: an entry or reserved. -/
-def Designates (d : Msgs Msg) (p : Ref E) : Prop := (∃ n, R.ent d n = some p) ∨ R.reserved d p
+def Designates (d : Msgs Msg) (p : Endpoint E) : Prop := (∃ n, R.ent d n = some p) ∨ R.reserved d p
 
 /-- R-3: no entry is reserved. (Names are distinct because `ent` is a partial map.) -/
 def EntriesUnreserved (d : Msgs Msg) : Prop := ∀ n p, R.ent d n = some p → ¬ R.reserved d p
@@ -94,7 +94,7 @@ def Consistent (ℓ : Msgs Msg → Msgs Msg → Prop) (Λ : LView E (Msgs Msg))
     `n` in it may bind to either: which one is the program's choice, and Core claims no
     ordering between a lookup and a change in the same commit. A connection through an entry
     that exists only inside a commit is legal CEM, but it is not this contract's lookup. -/
-def LookupEffect (m : Msg) (cb : Ref E) (Ns : List (Ref E)) (Λ : LView E (Msgs Msg))
+def LookupEffect (m : Msg) (cb : Endpoint E) (Ns : List (Endpoint E)) (Λ : LView E (Msgs Msg))
     (lw : List (LStep E (Msgs Msg))) (S : List Nat) : Prop :=
   ∃ n, R.request m = some (.lookup n) ∧
     ∃ (i j : Nat), ∃ q f σ, lw[i]? = some (LStep.dup q f σ) ∧
@@ -112,7 +112,7 @@ def finalView (Λ : LView E (Msgs Msg)) (lw : List (LStep E (Msgs Msg))) :
     committed table, the entry `(n, q)` is present at the end of the commit and was not at its
     start (`q` is new, so `n` was not bound to it). -/
 def CreateEffect (ρE : EnvironmentInterpretation E (Msgs Msg)) (m : Msg) (n : N) (Λ : LView E (Msgs Msg))
-    (lw : List (LStep E (Msgs Msg))) (S : List Nat) (i : Nat) (q : Ref E) : Prop :=
+    (lw : List (LStep E (Msgs Msg))) (S : List Nat) (i : Nat) (q : Endpoint E) : Prop :=
   Provider.ProvisioningEffectAt (CreationEnvironment ρE) R.provider m none [] Λ lw S i q ∧
     ∃ Λ', finalView Λ lw = some Λ' ∧ R.ent Λ'.priv n = some q ∧ R.ent Λ.priv n ≠ some q
 
@@ -151,7 +151,7 @@ def Acceptance : AcceptancePolicy E Msg := fun Λ cb m =>
 /-! ### 2. Additions -/
 
 /-- Commit `c` adds entry `(n, p)`: it is an entry at the end and was not at the start. -/
-def Adds (c : CommittedExecution E (Msgs Msg)) (n : N) (p : Ref E) : Prop :=
+def Adds (c : CommittedExecution E (Msgs Msg)) (n : N) (p : Endpoint E) : Prop :=
   ∃ Λ', commitFinal c = some Λ' ∧ R.ent Λ'.priv n = some p ∧ R.ent c.view.priv n ≠ some p
 
 /-- A channel operation: a spawn, dup, transfer or close. One such step is one semantic object

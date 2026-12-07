@@ -21,7 +21,7 @@ theorem lastDecl_append (cre : Cre U) (J : List (Record U E C)) (r : Record U E 
   unfold lastDecl; rw [List.foldl_append]; rfl
 
 /-- An empty commit keeps the identities. -/
-theorem ids_empty {k k' : EState U E C} {a : U} {V : LocalView E C}
+theorem ids_empty {k k' : EState U E C} {a : U} {V : Context E C}
     (h : CommitEmpty M0 k a V k') : ids M0 k'.J = ids M0 k.J := by
   obtain ⟨cre, _, _, _, hJ, _⟩ := h
   rw [hJ, ids_append_single]; rfl

@@ -128,7 +128,7 @@ theorem intake_read :
     admitted: every read of a commit of `B_τ[P]` reads a channel event that `Admit` admits and a
     handler handles, on the view reached so far. -/
 theorem sprog_read (hV : P.Valid) {Λ : LView E C} {w : List (LStep E C)} (hB : P.B Λ w)
-    {p : Ref E} {u m : C} (hr : LStep.read p u m ∈ w) :
+    {p : Endpoint E} {u m : C} (hr : LStep.read p u m ∈ w) :
     ∃ (Λ' : LView E C) (x x' : P.X), P.Admit Λ' x (.chan p m) ∧ P.H Λ' x (.chan p m) x' := by
   obtain ⟨_, _, ⟨rfl, _⟩ | ⟨wi, _, _, _, o, x', f, hi, ht, hf, rfl, _⟩⟩ := hB
   · exact absurd hr List.not_mem_nil

@@ -105,7 +105,7 @@ theorem step1 : DStepL ℓ M0 s0 (.acquire cre1 1 1) s1 :=
 
 def lw1a : List (LStep Nat MaxNat) := [.write ⟨0, .neg⟩ 7 5]
 def Λ1a : LView Nat MaxNat :=
-  { Λ1 with priv := 7, inc := setAt Λ1.inc (⟨0, .neg⟩ : Ref Nat).dual (Λ1.inc ⟨0, .pos⟩ + 5) }
+  { Λ1 with priv := 7, inc := setAt Λ1.inc (⟨0, .neg⟩ : Endpoint Nat).dual (Λ1.inc ⟨0, .pos⟩ + 5) }
 def t1a : List (TStep Nat Nat MaxNat) := [.write ⟨0, .neg⟩ 7 5]
 def k1 : EState Nat Nat MaxNat := ⟨applyPath k0.M t1a, [⟨0, cre1, t1a, none⟩], 0⟩
 def s2 : S := { s1 with k := k1, right := setAt s1.right cre1 (some ⟨1, 1, 1, Λ1a, 0⟩) }
@@ -140,7 +140,7 @@ theorem both_held :
 
 def lw1b : List (LStep Nat MaxNat) := [.write ⟨0, .neg⟩ 7 3]
 def Λ1b : LView Nat MaxNat :=
-  { Λ1a with priv := 7, inc := setAt Λ1a.inc (⟨0, .neg⟩ : Ref Nat).dual (Λ1a.inc ⟨0, .pos⟩ + 3) }
+  { Λ1a with priv := 7, inc := setAt Λ1a.inc (⟨0, .neg⟩ : Endpoint Nat).dual (Λ1a.inc ⟨0, .pos⟩ + 3) }
 def t1b : List (TStep Nat Nat MaxNat) := [.write ⟨0, .neg⟩ 7 3]
 def k2 : EState Nat Nat MaxNat := ⟨applyPath k1.M t1b, k1.J ++ [⟨0, cre1, t1b, none⟩], 0⟩
 def s4 : S := { s3 with k := k2, right := setAt s3.right cre1 (some ⟨1, 1, 2, Λ1b, 0⟩) }
@@ -214,7 +214,7 @@ theorem stale_rejected (lw : List (LStep Nat MaxNat)) (s' : S) :
     the fresh `2`, and the child is `2`. -/
 def lw0b : List (LStep Nat MaxNat) := [.write ⟨0, .pos⟩ 6 2, .spawn 4 1 .pos]
 def Λ0w : LView Nat MaxNat :=
-  { Λ0' with priv := 6, inc := setAt Λ0'.inc (⟨0, .pos⟩ : Ref Nat).dual (Λ0'.inc ⟨0, .neg⟩ + 2) }
+  { Λ0' with priv := 6, inc := setAt Λ0'.inc (⟨0, .pos⟩ : Endpoint Nat).dual (Λ0'.inc ⟨0, .neg⟩ + 2) }
 def Λ0b : LView Nat MaxNat :=
   { Λ0w with owned := fun r => Λ0w.owned r ∨ r = ⟨1, .pos⟩, inc := setAt Λ0w.inc ⟨1, .pos⟩ 0 }
 def t0b : List (TStep Nat Nat MaxNat) := [.write ⟨0, .pos⟩ 6 2, .spawn 0 2 4 2 .pos]
@@ -234,7 +234,7 @@ theorem chan_k0 {c : Nat} (h : c ∈ k0.M.1.L) : c = 0 ∨ c = 1 := by
   exact hc.symm
 
 /-- `0`'s only endpoint at `k1` is `0⁺`. -/
-theorem own0 {r : Ref Nat} (h : ownerOf k1.M r = some 0) : r = ⟨0, .pos⟩ := by
+theorem own0 {r : Endpoint Nat} (h : ownerOf k1.M r = some 0) : r = ⟨0, .pos⟩ := by
   obtain ⟨c, s⟩ := r
   have hc : c ∈ k0.M.1.L := by
     have := ownerOf_isSome.1 (by rw [h]; rfl : (ownerOf k1.M ⟨c, s⟩).isSome)
@@ -311,7 +311,7 @@ theorem chan_k4 {c : Nat} (h : c ∈ k4.M.1.L) : c = 0 ∨ c = 1 ∨ c = 2 := by
     · exact Or.inr (Or.inl h)
 
 /-- `2`'s only endpoint is `2⁻`. -/
-theorem own2 {r : Ref Nat} (h : ownerOf k4.M r = some 2) : r = ⟨2, .neg⟩ := by
+theorem own2 {r : Endpoint Nat} (h : ownerOf k4.M r = some 2) : r = ⟨2, .neg⟩ := by
   obtain ⟨c, s⟩ := r
   have hc := chan_k4 (ownerOf_isSome.1 (by rw [h]; rfl))
   rcases hc with rfl | rfl | rfl <;> cases s
@@ -332,7 +332,7 @@ theorem term_refused (r : Option (LView Nat MaxNat)) :
 
 def lw2 : List (LStep Nat MaxNat) := [.xfer ⟨2, .neg⟩ ⟨2, .neg⟩]
 def Λ2x : LView Nat MaxNat :=
-  { Λ2 with owned := fun r => Λ2.owned r ∧ (r ≠ ⟨2, .neg⟩ ∨ Λ2.owned (⟨2, .neg⟩ : Ref Nat).dual) }
+  { Λ2 with owned := fun r => Λ2.owned r ∧ (r ≠ ⟨2, .neg⟩ ∨ Λ2.owned (⟨2, .neg⟩ : Endpoint Nat).dual) }
 def t2 : List (TStep Nat Nat MaxNat) := [.xfer ⟨2, .neg⟩ ⟨2, .neg⟩ 0]
 def k5 : EState Nat Nat MaxNat := ⟨applyPath k4.M t2, k4.J ++ [⟨0, cre2, t2, none⟩], 0⟩
 def s10 : S := { s9 with k := k5, right := setAt s9.right cre2 (some ⟨2, 2, 1, Λ2x, 4⟩) }
@@ -342,7 +342,7 @@ theorem lexec2 : LExecN ℓ 0 Λ2 lw2 (some Λ2x) :=
     (by decide : ownerOf k4.M ⟨2, .neg⟩ = some 2)⟩, rfl⟩, fun h => by simp [lw2] at h⟩
 
 /-- After the transfer, `2` owns nothing. -/
-theorem none2 (p : Ref Nat) : ownerOf k5.M p ≠ some 2 := by
+theorem none2 (p : Endpoint Nat) : ownerOf k5.M p ≠ some 2 := by
   intro ho'
   have hL : (2 : Nat) ∈ k4.M.1.L := by decide
   have hk : k5.M = (k4.M.1.reassign ⟨⟨2, .neg⟩, hL⟩ 0, k4.M.2) := by
@@ -353,10 +353,10 @@ theorem none2 (p : Ref Nat) : ownerOf k5.M p ≠ some 2 := by
   · cases ho'
   · next hne => exact hne (own2 ho')
 
-theorem owns_none2 : k5.M.1.ownedRefs 2 = ∅ := by
+theorem owns_none2 : k5.M.1.ownedEndpoints 2 = ∅ := by
   apply FinSet.ext
   intro p
-  simp only [SharedState.mem_ownedRefs_iff, FinSet.not_mem_empty, iff_false]
+  simp only [SharedState.mem_ownedEndpoints_iff, FinSet.not_mem_empty, iff_false]
   rintro ⟨hp, ho⟩
   exact none2 p (by rw [ownerOf_eq_some]; exact ⟨hp, ho⟩)
 
@@ -427,11 +427,11 @@ def lw0c : List (LStep Nat MaxNat) := [.dup ⟨2, .pos⟩ 3 .pos, .xfer ⟨0, .p
 def Λ0d : LView Nat MaxNat :=
   { Λ0c with
     owned := fun r => (Λ0c.owned r ∨ r = ⟨3, .pos⟩) ∨
-      (r = ⟨3, Sign.pos.flip⟩ ∧ Λ0c.owned (⟨2, .pos⟩ : Ref Nat).dual),
+      (r = ⟨3, Sign.pos.flip⟩ ∧ Λ0c.owned (⟨2, .pos⟩ : Endpoint Nat).dual),
     inc := setAt (setAt Λ0c.inc ⟨3, .pos⟩ 0) ⟨3, Sign.pos.flip⟩ 0 }
 def Λ0x : LView Nat MaxNat :=
   { Λ0d with owned := fun r =>
-      Λ0d.owned r ∧ (r ≠ ⟨0, .pos⟩ ∨ Λ0d.owned (⟨2, .pos⟩ : Ref Nat).dual) }
+      Λ0d.owned r ∧ (r ≠ ⟨0, .pos⟩ ∨ Λ0d.owned (⟨2, .pos⟩ : Endpoint Nat).dual) }
 def t0c : List (TStep Nat Nat MaxNat) := [.dup 0 0 ⟨2, .pos⟩ 3 .pos, .xfer ⟨0, .pos⟩ ⟨2, .pos⟩ 0]
 def ρc : Nat → Nat := setAt id 3 3
 def k7 : EState Nat Nat MaxNat := ⟨applyPath k6.M t0c, k6.J ++ [⟨0, cre0, t0c, none⟩], 0⟩
@@ -484,7 +484,7 @@ theorem step16 : DStepL ℓ M0 s15 (.acquire cre3 3 4) s16 :=
 theorem lookup3 : k7.M.2.lookup 3 = some 9 := by decide
 
 /-- The right's view as an EM context. -/
-def V3 : LocalView Nat MaxNat := ⟨9, k7.M.1.ownedRefs 3, incomingRefs k7.M.1 3⟩
+def V3 : Context Nat MaxNat := ⟨9, k7.M.1.ownedEndpoints 3, incomingPayloads k7.M.1 3⟩
 def k8 : EState Nat Nat MaxNat := ⟨k7.M, k7.J ++ [⟨k7.η, cre3, [], some V3⟩], k7.η⟩
 def s17 : S := { s16 with k := k8, right := setAt s16.right cre3 (some ⟨3, 4, 1, observe k7 3, 7⟩) }
 
@@ -555,7 +555,7 @@ theorem held_related : Rel M0 Λ0b'' 1 k4 cre0 := by
 
 /-- D-I on the run: the closed view of the child's second right holds all of its
     endpoints. -/
-theorem closed_exact (p : Ref Nat) (hp : ownerOf k5.M p = some 2) : Λ2e.owned p := by
+theorem closed_exact (p : Endpoint Nat) (hp : ownerOf k5.M p = some 2) : Λ2e.owned p := by
   have h12 : ReachD ℓ M0 s12 :=
     .step ⟨_, step1⟩ <| .step ⟨_, step2⟩ <| .step ⟨_, step3⟩ <| .step ⟨_, step4⟩ <|
     .step ⟨_, step5⟩ <| .step ⟨_, step6⟩ <| .step ⟨_, step7⟩ <| .step ⟨_, step8⟩ <|

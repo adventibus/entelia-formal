@@ -20,15 +20,15 @@ inductive TStep (U E C : Type) where
   /-- Rule 4.8 with result `d'`. -/
   | comp (a : U) (d' : C)
   /-- Rule 4.9 on endpoint `p` with remainder `d` and written value `v`. -/
-  | write (p : Ref E) (d v : C)
+  | write (p : Endpoint E) (d v : C)
   /-- Rule 4.10 on resource `p` with remainder `u` and consumed value `v`. -/
-  | read (p : Ref E) (u v : C)
+  | read (p : Endpoint E) (u v : C)
   /-- Rule 5.4: parent `a`, child `b` with data `v`, channel `e`, orientation `σ`. -/
   | spawn (a b : U) (v : C) (e : E) (σ : Sign)
   /-- Rule 5.5: duplicate the connection `q` between `a` and `b` into `f`. -/
-  | dup (a b : U) (q : Ref E) (f : E) (σ : Sign)
+  | dup (a b : U) (q : Endpoint E) (f : E) (σ : Sign)
   /-- Rule 5.6: move endpoint `p` across connection `q` to `b`. -/
-  | xfer (p q : Ref E) (b : U)
+  | xfer (p q : Endpoint E) (b : U)
   /-- Rule 4.14. -/
   | redc (e : E)
   /-- Rule 4.15. -/
@@ -41,39 +41,39 @@ variable {U E C : Type} [DecidableEq U] [DecidableEq E] [CommMonoid C]
 def apply (M : RawState4 U E C) : TStep U E C → RawState4 U E C
   | .comp a d' => (M.1, M.2.insert a d')
   | .write p d v =>
-      if hp : p.chan ∈ M.1.L then
+      if hp : p.channel ∈ M.1.L then
         (M.1.updatePayload ⟨p, hp⟩ (M.1.h ⟨p, hp⟩ + v), M.2.insert (M.1.o ⟨p, hp⟩) d)
       else M
   | .read p u v =>
-      if hp : p.chan ∈ M.1.L then
-        match M.2.lookup (M.1.o (Endpoint.dual (⟨p, hp⟩ : Endpoint M.1.L))) with
+      if hp : p.channel ∈ M.1.L then
+        match M.2.lookup (M.1.o (LiveEndpoint.dual (⟨p, hp⟩ : LiveEndpoint M.1.L))) with
         | some d =>
             (M.1.updatePayload ⟨p, hp⟩ u,
-             M.2.insert (M.1.o (Endpoint.dual (⟨p, hp⟩ : Endpoint M.1.L))) (d + v))
+             M.2.insert (M.1.o (LiveEndpoint.dual (⟨p, hp⟩ : LiveEndpoint M.1.L))) (d + v))
         | none => M
       else M
   | .spawn a b v e σ => (M.1.addChannelOrient σ e a b, M.2.insert b v)
   | .dup a b _ f σ => (M.1.addChannelOrient σ f a b, M.2)
   | .xfer p _ b =>
-      if hp : p.chan ∈ M.1.L then (M.1.reassign ⟨p, hp⟩ b, M.2) else M
+      if hp : p.channel ∈ M.1.L then (M.1.reassign ⟨p, hp⟩ b, M.2) else M
   | .redc e => (M.1.removeChannel e, M.2)
   | .rede a => (M.1, M.2.erase a)
 
 /-- E6.1: `LegalStep(M, t)` — the premises of the corresponding `RawStep5` rule. -/
 def LegalStep (ℓ : C → C → Prop) (M : RawState4 U E C) : TStep U E C → Prop
   | .comp a d' => ∃ d, M.2.lookup a = some d ∧ ℓ d d'
-  | .write p d v => ∃ hp : p.chan ∈ M.1.L, M.2.lookup (M.1.o ⟨p, hp⟩) = some (d + v)
-  | .read p u v => ∃ hp : p.chan ∈ M.1.L, M.1.h ⟨p, hp⟩ = u + v ∧
-      ∃ d, M.2.lookup (M.1.o (Endpoint.dual (⟨p, hp⟩ : Endpoint M.1.L))) = some d
+  | .write p d v => ∃ hp : p.channel ∈ M.1.L, M.2.lookup (M.1.o ⟨p, hp⟩) = some (d + v)
+  | .read p u v => ∃ hp : p.channel ∈ M.1.L, M.1.h ⟨p, hp⟩ = u + v ∧
+      ∃ d, M.2.lookup (M.1.o (LiveEndpoint.dual (⟨p, hp⟩ : LiveEndpoint M.1.L))) = some d
   | .spawn a b v e _ => ∃ d, M.2.lookup a = some (d + v) ∧ b ∉ M.2.dom ∧ e ∉ M.1.L
-  | .dup a b q f _ => ∃ hq : q.chan ∈ M.1.L,
-      M.1.o ⟨q, hq⟩ = a ∧ M.1.o (Endpoint.dual (⟨q, hq⟩ : Endpoint M.1.L)) = b ∧ f ∉ M.1.L
-  | .xfer p q b => ∃ (hp : p.chan ∈ M.1.L) (hq : q.chan ∈ M.1.L),
-      M.1.o ⟨q, hq⟩ = M.1.o ⟨p, hp⟩ ∧ M.1.o (Endpoint.dual (⟨q, hq⟩ : Endpoint M.1.L)) = b
+  | .dup a b q f _ => ∃ hq : q.channel ∈ M.1.L,
+      M.1.o ⟨q, hq⟩ = a ∧ M.1.o (LiveEndpoint.dual (⟨q, hq⟩ : LiveEndpoint M.1.L)) = b ∧ f ∉ M.1.L
+  | .xfer p q b => ∃ (hp : p.channel ∈ M.1.L) (hq : q.channel ∈ M.1.L),
+      M.1.o ⟨q, hq⟩ = M.1.o ⟨p, hp⟩ ∧ M.1.o (LiveEndpoint.dual (⟨q, hq⟩ : LiveEndpoint M.1.L)) = b
   | .redc e => ∃ he : e ∈ M.1.L,
       M.1.o ⟨⟨e, .pos⟩, he⟩ = M.1.o ⟨⟨e, .neg⟩, he⟩ ∧
       M.1.h ⟨⟨e, .pos⟩, he⟩ = 0 ∧ M.1.h ⟨⟨e, .neg⟩, he⟩ = 0
-  | .rede a => a ∈ M.2.dom ∧ M.1.ownedRefs a = ∅
+  | .rede a => a ∈ M.2.dom ∧ M.1.ownedEndpoints a = ∅
 
 /-- `ApplyPath(M, w)`. -/
 def applyPath (M : RawState4 U E C) : List (TStep U E C) → RawState4 U E C
@@ -96,14 +96,14 @@ theorem legalStep_rawStep5 {ℓ : C → C → Prop} {M : RawState4 U E C} {t : T
   cases t with
   | comp a d' =>
     obtain ⟨d, hd, hl⟩ := h
-    exact RawStep5.privComp hd hl
+    exact RawStep5.compute hd hl
   | write p d v =>
     obtain ⟨hp, hd⟩ := h
     simp only [apply, hp, ↓reduceDIte]
     exact RawStep5.write (p := ⟨p, hp⟩) rfl hd
   | read p u v =>
     obtain ⟨hp, hh, d, hd⟩ := h
-    have hd' : m.lookup (g.o (Endpoint.dual (⟨p, hp⟩ : Endpoint g.L))) = some d := hd
+    have hd' : m.lookup (g.o (LiveEndpoint.dual (⟨p, hp⟩ : LiveEndpoint g.L))) = some d := hd
     simp only [apply, hp, ↓reduceDIte, hd']
     exact RawStep5.read (p := ⟨p, hp⟩) rfl hh hd'
   | spawn a b v e σ =>
@@ -118,9 +118,9 @@ theorem legalStep_rawStep5 {ℓ : C → C → Prop} {M : RawState4 U E C} {t : T
     exact RawStep5.transfer (p := ⟨p, hp⟩) (q := ⟨q, hq⟩) rfl hoq hoqd
   | redc e =>
     obtain ⟨he, ho, h₁, h₂⟩ := h
-    exact RawStep5.chanReduce he ho h₁ h₂
+    exact RawStep5.close he ho h₁ h₂
   | rede a =>
-    exact RawStep5.execReduce h.1 h.2
+    exact RawStep5.terminate h.1 h.2
 
 /-- E-A2 core: a legal concrete path is a finite `M5` path, `M →₅* ApplyPath(M, w)`. -/
 theorem legalPath_steps {ℓ : C → C → Prop} :

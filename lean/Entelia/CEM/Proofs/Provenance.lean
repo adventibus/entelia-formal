@@ -30,56 +30,56 @@ variable {U E C : Type} [DecidableEq U] [DecidableEq E] [CommMonoid C]
 
 /-- The payload at `p`, and `0` when `p` is not live. A new channel starts with empty
     payloads, so adding one changes no `pl`. -/
-def pl (M : RawState4 U E C) (p : Ref E) : C :=
-  if hp : p.chan ∈ M.1.L then M.1.h ⟨p, hp⟩ else 0
+def pl (M : RawState4 U E C) (p : Endpoint E) : C :=
+  if hp : p.channel ∈ M.1.L then M.1.h ⟨p, hp⟩ else 0
 
 /-- The value a step writes at `p`. -/
-def wr (p : Ref E) : TStep U E C → C
+def wr (p : Endpoint E) : TStep U E C → C
   | .write q _ v => if q = p then v else 0
   | _ => 0
 
 /-- The value a step reads from `p`. -/
-def rd (p : Ref E) : TStep U E C → C
+def rd (p : Endpoint E) : TStep U E C → C
   | .read q _ v => if q = p then v else 0
   | _ => 0
 
 /-- The values a path writes at `p`. -/
-def wrP (p : Ref E) : List (TStep U E C) → C
+def wrP (p : Endpoint E) : List (TStep U E C) → C
   | [] => 0
   | t :: w => wr p t + wrP p w
 
 /-- The values a path reads from `p`. -/
-def rdP (p : Ref E) : List (TStep U E C) → C
+def rdP (p : Endpoint E) : List (TStep U E C) → C
   | [] => 0
   | t :: w => rd p t + rdP p w
 
 /-- `writes(p)`: the values the records of a journal write at `p`. -/
-def wrJ (p : Ref E) : List (Record U E C) → C
+def wrJ (p : Endpoint E) : List (Record U E C) → C
   | [] => 0
   | j :: J => wrP p j.steps + wrJ p J
 
 /-- `reads(p)`: the values the records of a journal read from `p`. -/
-def rdJ (p : Ref E) : List (Record U E C) → C
+def rdJ (p : Endpoint E) : List (Record U E C) → C
   | [] => 0
   | j :: J => rdP p j.steps + rdJ p J
 
 theorem pl_addChannel {M : RawState4 U E C} {m' : FinMap U C} {e : E} {a b : U}
-    (p : Ref E) : pl (M.1.addChannel e a b, m') p = pl M p := by
+    (p : Endpoint E) : pl (M.1.addChannel e a b, m') p = pl M p := by
   unfold pl
-  by_cases hp : p.chan ∈ M.1.L
-  · have hp' : p.chan ∈ (M.1.addChannel e a b).L := FinSet.mem_insert.2 (Or.inr hp)
+  by_cases hp : p.channel ∈ M.1.L
+  · have hp' : p.channel ∈ (M.1.addChannel e a b).L := FinSet.mem_insert.2 (Or.inr hp)
     rw [dif_pos hp', dif_pos hp]
-    show (if hOld : p.chan ∈ M.1.L then M.1.h ⟨p, hOld⟩ else 0) = _
+    show (if hOld : p.channel ∈ M.1.L then M.1.h ⟨p, hOld⟩ else 0) = _
     rw [dif_pos hp]
   · rw [dif_neg hp]
-    by_cases hp' : p.chan ∈ (M.1.addChannel e a b).L
+    by_cases hp' : p.channel ∈ (M.1.addChannel e a b).L
     · rw [dif_pos hp']
-      show (if hOld : p.chan ∈ M.1.L then M.1.h ⟨p, hOld⟩ else 0) = _
+      show (if hOld : p.channel ∈ M.1.L then M.1.h ⟨p, hOld⟩ else 0) = _
       rw [dif_neg hp]
     · rw [dif_neg hp']
 
 theorem pl_addChannelOrient {M : RawState4 U E C} {m' : FinMap U C} {σ : Sign} {e : E}
-    {a b : U} (p : Ref E) :
+    {a b : U} (p : Endpoint E) :
     pl (M.1.addChannelOrient σ e a b, m') p = pl M p := by
   cases σ
   · exact pl_addChannel p
@@ -87,7 +87,7 @@ theorem pl_addChannelOrient {M : RawState4 U E C} {m' : FinMap U C} {σ : Sign} 
 
 /-- One legal step keeps `h(p) + reads(p) = h₀(p) + writes(p)`. -/
 theorem pl_step {ℓ : C → C → Prop} {M : RawState4 U E C} {t : TStep U E C}
-    (h : LegalStep ℓ M t) (p : Ref E) : pl (apply M t) p + rd p t = pl M p + wr p t := by
+    (h : LegalStep ℓ M t) (p : Endpoint E) : pl (apply M t) p + rd p t = pl M p + wr p t := by
   cases t with
   | comp a d' =>
     show pl (M.1, M.2.insert a d') p + 0 = pl M p + 0
@@ -97,14 +97,14 @@ theorem pl_step {ℓ : C → C → Prop} {M : RawState4 U E C} {t : TStep U E C}
     show pl (apply M (.write q d v)) p + 0 = pl M p + (if q = p then v else 0)
     simp only [apply, dif_pos hq]
     unfold pl
-    show (if hp : p.chan ∈ M.1.L then
-        (if (⟨p, hp⟩ : Endpoint M.1.L) = ⟨q, hq⟩ then M.1.h ⟨q, hq⟩ + v else M.1.h ⟨p, hp⟩)
+    show (if hp : p.channel ∈ M.1.L then
+        (if (⟨p, hp⟩ : LiveEndpoint M.1.L) = ⟨q, hq⟩ then M.1.h ⟨q, hq⟩ + v else M.1.h ⟨p, hp⟩)
         else 0) + 0 = _
     by_cases hpq : q = p
     · subst hpq
       rw [dif_pos hq, dif_pos hq, if_pos rfl, if_pos rfl, CommMonoid.add_zero]
     · rw [if_neg hpq, CommMonoid.add_zero, CommMonoid.add_zero]
-      by_cases hp : p.chan ∈ M.1.L
+      by_cases hp : p.channel ∈ M.1.L
       · rw [dif_pos hp, dif_pos hp, if_neg (fun h => hpq (congrArg Subtype.val h).symm)]
       · rw [dif_neg hp, dif_neg hp]
   | read q u v =>
@@ -112,14 +112,14 @@ theorem pl_step {ℓ : C → C → Prop} {M : RawState4 U E C} {t : TStep U E C}
     show pl (apply M (.read q u v)) p + (if q = p then v else 0) = pl M p + 0
     simp only [apply, dif_pos hq, hd]
     unfold pl
-    show (if hp : p.chan ∈ M.1.L then
-        (if (⟨p, hp⟩ : Endpoint M.1.L) = ⟨q, hq⟩ then u else M.1.h ⟨p, hp⟩)
+    show (if hp : p.channel ∈ M.1.L then
+        (if (⟨p, hp⟩ : LiveEndpoint M.1.L) = ⟨q, hq⟩ then u else M.1.h ⟨p, hp⟩)
         else 0) + _ = _
     by_cases hpq : q = p
     · subst hpq
       rw [dif_pos hq, dif_pos hq, if_pos rfl, if_pos rfl, CommMonoid.add_zero, hh]
     · rw [if_neg hpq, CommMonoid.add_zero, CommMonoid.add_zero]
-      by_cases hp : p.chan ∈ M.1.L
+      by_cases hp : p.channel ∈ M.1.L
       · rw [dif_pos hp, dif_pos hp, if_neg (fun h => hpq (congrArg Subtype.val h).symm)]
       · rw [dif_neg hp, dif_neg hp]
   | spawn a b v e σ =>
@@ -138,9 +138,9 @@ theorem pl_step {ℓ : C → C → Prop} {M : RawState4 U E C} {t : TStep U E C}
     show pl (M.1.removeChannel e, M.2) p + 0 = pl M p + 0
     congr 1
     unfold pl
-    by_cases hpe : p.chan = e
-    · have hn : p.chan ∉ (M.1.removeChannel e).L := fun h => (FinSet.mem_erase.1 h).1 hpe
-      have hp : p.chan ∈ M.1.L := hpe ▸ he
+    by_cases hpe : p.channel = e
+    · have hn : p.channel ∉ (M.1.removeChannel e).L := fun h => (FinSet.mem_erase.1 h).1 hpe
+      have hp : p.channel ∈ M.1.L := hpe ▸ he
       rw [dif_neg hn, dif_pos hp]
       obtain ⟨c, s⟩ := p
       dsimp only at hpe
@@ -148,11 +148,11 @@ theorem pl_step {ℓ : C → C → Prop} {M : RawState4 U E C} {t : TStep U E C}
       cases s
       · exact h1.symm
       · exact h2.symm
-    · by_cases hp : p.chan ∈ M.1.L
-      · have hp' : p.chan ∈ (M.1.removeChannel e).L := FinSet.mem_erase.2 ⟨hpe, hp⟩
+    · by_cases hp : p.channel ∈ M.1.L
+      · have hp' : p.channel ∈ (M.1.removeChannel e).L := FinSet.mem_erase.2 ⟨hpe, hp⟩
         rw [dif_pos hp', dif_pos hp]
         rfl
-      · have hn : p.chan ∉ (M.1.removeChannel e).L := fun h => hp (FinSet.mem_of_mem_erase h)
+      · have hn : p.channel ∉ (M.1.removeChannel e).L := fun h => hp (FinSet.mem_of_mem_erase h)
         rw [dif_neg hn, dif_neg hp]
   | rede a =>
     show pl (M.1, M.2.erase a) p + 0 = pl M p + 0
@@ -194,7 +194,7 @@ theorem pl_journal {ℓ : C → C → Prop} :
 /-- The identity for every EM state reachable by a DEM run, at every prefix of its journal:
     `h(p) + reads(p) = h₀(p) + writes(p)` over the replayed history. -/
 theorem d_accounting {W X : Type} [DecidableEq X] {ℓ : C → C → Prop} {M0 : RawState4 U E C}
-    (hv : Valid4 M0) {s : DState W X U E C} (h : ReachD ℓ M0 s) (m : Nat) (p : Ref E) :
+    (hv : Valid4 M0) {s : DState W X U E C} (h : ReachD ℓ M0 s) (m : Nat) (p : Endpoint E) :
     pl (replay M0 (s.k.J.take m)) p + rdJ p (s.k.J.take m) = pl M0 p + wrJ p (s.k.J.take m) := by
   have hV : ValidE ℓ M0 s.k := e_S2 hv s.k (d_1_reach (W := W) (X := X) s h)
   exact pl_journal (legalFrom_take m hV.2.1) p
@@ -215,7 +215,7 @@ variable {ℓ : Msgs Msg → Msgs Msg → Prop} {M0 : RawState4 U (CName E0 X) (
     `count m (h(p)) + count m (reads(p)) = count m (writes(p))`. -/
 theorem c_provenance (hv : Valid4 M0) (h0 : ∀ p, pl M0 p = 0)
     {s : DState W X U (CName E0 X) (Msgs Msg)} (h : CReach ℓ M0 s) (n : Nat)
-    (p : Ref (CName E0 X)) (m : Msg) :
+    (p : Endpoint (CName E0 X)) (m : Msg) :
     Msgs.count m (pl (replay M0 (s.k.J.take n)) p) + Msgs.count m (rdJ p (s.k.J.take n)) =
       Msgs.count m (wrJ p (s.k.J.take n)) := by
   have := d_accounting hv h.toD n p
@@ -227,14 +227,14 @@ theorem c_provenance (hv : Valid4 M0) (h0 : ∀ p, pl M0 p = 0)
     `p`. -/
 theorem c_read_written (hv : Valid4 M0) (h0 : ∀ p, pl M0 p = 0)
     {s : DState W X U (CName E0 X) (Msgs Msg)} (h : CReach ℓ M0 s) (n : Nat)
-    (p : Ref (CName E0 X)) (m : Msg) :
+    (p : Endpoint (CName E0 X)) (m : Msg) :
     Msgs.count m (rdJ p (s.k.J.take n)) ≤ Msgs.count m (wrJ p (s.k.J.take n)) := by
   rw [← c_provenance hv h0 h n p m]
   exact Nat.le_add_left _ _
 
 /-- G5 in the current state: the payload at `p` is what was written at `p` and not read. -/
 theorem c_payload (hv : Valid4 M0) (h0 : ∀ p, pl M0 p = 0)
-    {s : DState W X U (CName E0 X) (Msgs Msg)} (h : CReach ℓ M0 s) (p : Ref (CName E0 X))
+    {s : DState W X U (CName E0 X) (Msgs Msg)} (h : CReach ℓ M0 s) (p : Endpoint (CName E0 X))
     (m : Msg) :
     Msgs.count m (pl s.k.M p) + Msgs.count m (rdJ p s.k.J) = Msgs.count m (wrJ p s.k.J) := by
   have hV : ValidE ℓ M0 s.k := e_S2 hv s.k (d_1_reach (W := W) (X := X) s h.toD)

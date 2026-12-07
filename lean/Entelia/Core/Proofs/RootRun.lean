@@ -80,7 +80,7 @@ def TRC : TStep U E C → Prop
 /-- A realization splits after an intake of reads and Computes, with the renaming and the
     arrivals unchanged. -/
 theorem rpath_rc_split {a : U} :
-    ∀ {ρ : E → E} {α : Ref E → C} {wi rest : List (LStep E C)} {t : List (TStep U E C)}
+    ∀ {ρ : E → E} {α : Endpoint E → C} {wi rest : List (LStep E C)} {t : List (TStep U E C)}
       {ρn : E → E}, RPath a ρ α (wi ++ rest) t ρn → (∀ s ∈ wi, RC s) →
       ∃ ti tr, t = ti ++ tr ∧ ti.length = wi.length ∧ (∀ s ∈ ti, TRC s) ∧ RPath a ρ α rest tr ρn
   | _, _, [], _, t, _, h, _ => ⟨[], t, rfl, rfl, fun _ h => absurd h List.not_mem_nil, h⟩
@@ -155,10 +155,10 @@ theorem canonical_drop {x : X} {n : Nat} :
     names and a request endpoint `p` that exists before the commit, gives the requester (the
     owner of `p̄`) one end of a new channel `f`, and the owner of `q̄` the other. -/
 theorem root_discovery {s s' : DState W X U E C} {cre : Cre U} {w : W} {x : X} {n : Nat}
-    {wi : List (LStep E C)} {p q : Ref E} {d' : C} {f : E} {σ : Sign}
+    {wi : List (LStep E C)} {p q : Endpoint E} {d' : C} {f : E} {σ : Sign}
     (h : CStepL ℓ M0 s (.commit cre w x n (wi ++ [.dup q f σ, .xfer ⟨f, σ⟩ p, .comp d'])) s')
     (hrc : ∀ s ∈ wi, RC s) (hc : Canonical x n 1 (wi ++ [.dup q f σ, .xfer ⟨f, σ⟩ p, .comp d']))
-    (hpL : p.chan ∈ s.k.M.1.L) :
+    (hpL : p.channel ∈ s.k.M.1.L) :
     ∃ creq cq, ownerOf s.k.M p.dual = some creq ∧ ownerOf s.k.M q.dual = some cq ∧
       f ∉ s.k.M.1.L ∧ ownerOf s'.k.M ⟨f, σ⟩ = some creq ∧
       ownerOf s'.k.M ⟨f, σ.flip⟩ = some cq := by
@@ -193,7 +193,7 @@ theorem root_discovery {s s' : DState W X U E C} {cre : Cre U} {w : W} {x : X} {
   obtain ⟨hqL, _, hq2, hfL⟩ := dup_peer hl2
   obtain ⟨_, hp3⟩ := xfer_peer hl3
   have hfL2 : f ∈ (apply M1 (.dup a c q f σ)).1.L := (mem_L_apply _ _ f).2 (Or.inl rfl)
-  have hpL1 : p.chan ∈ M1.1.L := by rw [hL1]; exact hpL
+  have hpL1 : p.channel ∈ M1.1.L := by rw [hL1]; exact hpL
   have hreq : ownerOf M1 p.dual = some c' := by
     rw [own_dup, if_pos (by exact hpL1)] at hp3
     exact hp3

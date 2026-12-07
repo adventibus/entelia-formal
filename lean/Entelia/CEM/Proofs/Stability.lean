@@ -55,7 +55,7 @@ def GStepL (I : Instance E C) (M0 : RawState4 U E C) (A : Cre U → Prop) (T : I
 /-- A realized spawn at a position is a local spawn at the same position, with the same
     data. -/
 theorem rpath_getElem_spawn {a a' b : U} {v : C} {e : E} {σ : Sign} :
-    ∀ {ρ : E → E} {α : Ref E → C} {lw : List (LStep E C)} {t : List (TStep U E C)}
+    ∀ {ρ : E → E} {α : Endpoint E → C} {lw : List (LStep E C)} {t : List (TStep U E C)}
       {ρn : E → E} {k : Nat}, RPath a ρ α lw t ρn → t[k]? = some (.spawn a' b v e σ) →
       ∃ e', lw[k]? = some (.spawn v e' σ)
   | _, _, [], [], _, _, _, h => by simp at h

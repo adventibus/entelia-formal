@@ -204,8 +204,8 @@ theorem smGraph : (Pf .sm).Graph where
 /-! ## The initial configuration -/
 
 def e0 : E := .init 0
-def e0p : Ref E := ⟨e0, .pos⟩
-def e0n : Ref E := ⟨e0, .neg⟩
+def e0p : Endpoint E := ⟨e0, .pos⟩
+def e0n : Endpoint E := ⟨e0, .neg⟩
 
 def g0 : SharedState Nat E D where
   L := ∅
@@ -450,7 +450,7 @@ theorem r_inv : ∃ x, (Pf .sm).get (mk [.sm true 1]) = some x ∧ x.2 ≤ 3 := 
 
 /-- P-3 on `r`'s commit (`sprog_read`): each of its reads takes in an admitted, handled
     channel event. -/
-theorem r_reads {p : Ref E} {u m : D} (hr : LStep.read p u m ∈ lwR) :
+theorem r_reads {p : Endpoint E} {u m : D} (hr : LStep.read p u m ∈ lwR) :
     ∃ (Λ' : LView E D) (x x' : (Pf .sm).X), (Pf .sm).Admit Λ' x (.chan p m) ∧
       (Pf .sm).H Λ' x (.chan p m) x' :=
   sprog_read (Λ := ΛR0) smValid ((congrFun (congrFun (hB .sm) ΛR0) lwR) ▸ smB) hr

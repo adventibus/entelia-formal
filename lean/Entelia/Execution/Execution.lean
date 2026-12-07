@@ -15,12 +15,12 @@ open Entelia.Foundation
 variable {U E C : Type} [DecidableEq U] [DecidableEq E] [CommMonoid C]
 
 /-- `o(p)`, if the channel of `p` is live. -/
-def ownerOf (M : RawState4 U E C) (p : Ref E) : Option U :=
-  if hp : p.chan ∈ M.1.L then some (M.1.o ⟨p, hp⟩) else none
+def ownerOf (M : RawState4 U E C) (p : Endpoint E) : Option U :=
+  if hp : p.channel ∈ M.1.L then some (M.1.o ⟨p, hp⟩) else none
 
 /-- `h(p)`, if the channel of `p` is live. -/
-def payloadOf (M : RawState4 U E C) (p : Ref E) : Option C :=
-  if hp : p.chan ∈ M.1.L then some (M.1.h ⟨p, hp⟩) else none
+def payloadOf (M : RawState4 U E C) (p : Endpoint E) : Option C :=
+  if hp : p.channel ∈ M.1.L then some (M.1.h ⟨p, hp⟩) else none
 
 /-- E1: the actor of a step, read from the state before it.
     `read p u v` reads resource `p` into the owner of `p̄`. -/

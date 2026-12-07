@@ -28,7 +28,7 @@ local notation "E" => CName E0 X
 theorem buildP [Infinite U] {a : U} {x : X} {cn : Nat}
     {Jf : List (Record U E C)} {obs : Nat} {cre : Cre U} {gi i : Nat} (hi : Jf.length ≤ i) :
     ∀ (lw : List (LStep E C)) (Λi : LView E C) (M : RawState4 U E C) (ρ τ : E → E)
-      (α : Ref E → C) (ι : Ids U E) (n : Nat) (r : Option (LView E C)),
+      (α : Endpoint E → C) (ι : Ids U E) (n : Nat) (r : Option (LView E C)),
       WInv Jf obs cre a Λi M ρ α ι → TInv a Λi M ρ τ (LStep.term ∈ lw) →
       LExecPath ℓ Λi lw r → (∀ j, n ≤ j → CName.alloc x cn j ∉ M.1.L) →
       ∃ t ρf, RPath a ρ α lw t ρf ∧ ExecPath ℓ a M t ∧ PNames x cn n t ∧
@@ -43,13 +43,13 @@ theorem buildP [Infinite U] {a : U} {x : X} {cn : Nat}
     rw [show rn τ (rn ρ r0) = r0 from ref_eq (hT.inv r0 hr0) rfl]
   | s :: lw, Λi, ⟨g, m⟩, ρ, τ, α, ι, n, r, hW, hT, hl, hF => by
     obtain ⟨hll, hrest⟩ := hl
-    have hpL : ∀ p, Λi.owned p → (rn ρ p).chan ∈ g.L := fun p hp => hW.mem_L hp
+    have hpL : ∀ p, Λi.owned p → (rn ρ p).channel ∈ g.L := fun p hp => hW.mem_L hp
     have hown : ∀ p (hp : Λi.owned p), g.o ⟨rn ρ p, hpL p hp⟩ = a := fun p hp => by
       have := hW.own p hp; rw [ownerOf_of_mem (hpL p hp)] at this; exact Option.some.inj this
     have hX : LStep.term ∈ lw → LStep.term ∈ s :: lw := List.mem_cons_of_mem _
     -- while exactness is required, the actual peer of a known `q` is `a` only if `q̄` is known
     have hself : ∀ q (hq : Λi.owned q), LStep.term ∈ lw →
-        g.o (Endpoint.dual ⟨rn ρ q, hpL q hq⟩) = a → Λi.owned q.dual := by
+        g.o (LiveEndpoint.dual ⟨rn ρ q, hpL q hq⟩) = a → Λi.owned q.dual := by
       intro q hq hx hc
       have ho : ownerOf (g, m) (rn ρ q).dual = some a := by
         rw [← hc]; exact ownerOf_of_mem (x := (rn ρ q).dual) (hpL q hq)
@@ -85,10 +85,10 @@ theorem buildP [Infinite U] {a : U} {x : X} {cn : Nat}
     | read p u v =>
       simp only [lapply] at hrest
       obtain ⟨hp, hu⟩ := id hll
-      have hq : (rn ρ p).dual.chan ∈ g.L := hpL p hp
+      have hq : (rn ρ p).dual.channel ∈ g.L := hpL p hp
       have hod : ownerOf (g, m) (rn ρ p).dual.dual = some a := by
-        rw [Ref.dual_dual]; exact hW.own p hp
-      have hoa : g.o (Endpoint.dual (⟨(rn ρ p).dual, hq⟩ : Endpoint g.L)) = a := by
+        rw [Endpoint.dual_dual]; exact hW.own p hp
+      have hoa : g.o (LiveEndpoint.dual (⟨(rn ρ p).dual, hq⟩ : LiveEndpoint g.L)) = a := by
         have := hod; rw [ownerOf_of_mem (x := (rn ρ p).dual.dual) hq] at this
         exact Option.some.inj this
       have hh : g.h ⟨(rn ρ p).dual, hq⟩ = u + α p + v := by
@@ -100,7 +100,7 @@ theorem buildP [Infinite U] {a : U} {x : X} {cn : Nat}
       have hat : actor (g, m) (.read (rn ρ p).dual (u + α p) v) = some a := hod
       have hsr : StepRel a ρ α (.read p u v) (.read (rn ρ p).dual (u + α p) v) ρ α :=
         ⟨rfl, rfl, rfl⟩
-      have hd' : m.lookup (g.o (Endpoint.dual (⟨(rn ρ p).dual, hq⟩ : Endpoint g.L))) =
+      have hd' : m.lookup (g.o (LiveEndpoint.dual (⟨(rn ρ p).dual, hq⟩ : LiveEndpoint g.L))) =
           some Λi.priv := by rw [hoa]; exact hW.priv
       have hT1 : TInv a { Λi with priv := Λi.priv + v, inc := setAt Λi.inc p u }
           (apply (g, m) (.read (rn ρ p).dual (u + α p) v)) ρ τ (LStep.term ∈ lw) := by
@@ -136,7 +136,7 @@ theorem buildP [Infinite U] {a : U} {x : X} {cn : Nat}
       obtain ⟨hq, hne⟩ := id hll
       let f' : E := CName.alloc x cn n
       have hf' : f' ∉ g.L := hF n (Nat.le_refl n)
-      let c := g.o (Endpoint.dual ⟨rn ρ q, hpL q hq⟩)
+      let c := g.o (LiveEndpoint.dual ⟨rn ρ q, hpL q hq⟩)
       have hlt : LegalStep ℓ (g, m) (.dup a c (rn ρ q) f' σ) :=
         ⟨hpL q hq, hown q hq, rfl, hf'⟩
       have hat : actor (g, m) (.dup a c (rn ρ q) f' σ) = some a := rfl
@@ -150,7 +150,7 @@ theorem buildP [Infinite U] {a : U} {x : X} {cn : Nat}
     | xfer p q =>
       simp only [lapply] at hrest
       obtain ⟨hp, hq⟩ := id hll
-      let c := g.o (Endpoint.dual ⟨rn ρ q, hpL q hq⟩)
+      let c := g.o (LiveEndpoint.dual ⟨rn ρ q, hpL q hq⟩)
       have hlt : LegalStep ℓ (g, m) (.xfer (rn ρ p) (rn ρ q) c) :=
         ⟨hpL p hp, hpL q hq, by rw [hown q hq, hown p hp], rfl⟩
       have hat : actor (g, m) (.xfer (rn ρ p) (rn ρ q) c) = some a := hW.own p hp
@@ -190,7 +190,7 @@ theorem buildP [Infinite U] {a : U} {x : X} {cn : Nat}
           rw [payloadOf_of_mem (x := ⟨ρ e, .neg⟩) hL] at h1; exact Option.some.inj h1
       have hat : actor (g, m) (.redc (ρ e)) = some a := hW.own _ hpos
       have hsr : StepRel a ρ α (.close e) (.redc (ρ e)) ρ α := ⟨rfl, rfl, rfl⟩
-      have hT1 : TInv a { Λi with owned := fun r => Λi.owned r ∧ r.chan ≠ e }
+      have hT1 : TInv a { Λi with owned := fun r => Λi.owned r ∧ r.channel ≠ e }
           (apply (g, m) (.redc (ρ e))) ρ τ (LStep.term ∈ lw) := by
         refine ⟨fun hx x hxo => ?_, fun r ⟨hr, _⟩ => hT.inv r hr⟩
         have hx' : ownerOf (g.removeChannel (ρ e), m) x = some a := hxo
@@ -208,7 +208,7 @@ theorem buildP [Infinite U] {a : U} {x : X} {cn : Nat}
       simp only [lapply] at hrest
       obtain ⟨rfl, rfl⟩ := hrest
       have hdom : a ∈ m.dom := FinMap.mem_dom.2 (by rw [hW.priv]; rfl)
-      have hempty : g.ownedRefs a = ∅ := by
+      have hempty : g.ownedEndpoints a = ∅ := by
         ext p
         refine ⟨fun hp => ?_, fun hp => absurd hp (FinSet.not_mem_empty _)⟩
         exfalso
@@ -250,7 +250,7 @@ theorem c_T_commit [Infinite U] (hv : Valid4 M0) (hN : InitNames M0)
     refine ⟨hpriv, fun r hr => by rw [rn_id]; exact (hown r hr).1,
       fun r hr => by rw [rn_id]; exact (hown r hr).2.1,
       fun r hr hd => (hown r hr).2.2 hd, fun r hr => ?_, fun r r' _ _ he => he⟩
-    have hle : max obs (allocIndex ((ids M0 s.k.J).chan r.chan)) ≤ s.k.J.length :=
+    have hle : max obs (allocIndex ((ids M0 s.k.J).chan r.channel)) ≤ s.k.J.length :=
       Nat.max_le.2 ⟨hobs, allocIndex_le⟩
     rw [rn_id, Arr_snoc _ _ _ _ _ _ hle]
     simp only [ite_true, CommMonoid.add_zero]

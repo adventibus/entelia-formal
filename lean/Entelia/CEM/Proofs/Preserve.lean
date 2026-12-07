@@ -23,7 +23,7 @@ local notation "E" => CName E0 X
 /-- At each position, a canonical local step and its prescribed realization allocate the
     same name. -/
 theorem rpath_preserve {a : U} {x : X} {n : Nat} :
-    ∀ {i : Nat} {ρ : E → E} {α : Ref E → C} {lw : List (LStep E C)} {t : List (TStep U E C)}
+    ∀ {i : Nat} {ρ : E → E} {α : Endpoint E → C} {lw : List (LStep E C)} {t : List (TStep U E C)}
       {ρn : E → E}, RPath a ρ α lw t ρn → Canonical x n i lw → PNames x n i t →
       ∀ (m : Nat) (s : LStep E C) (e : E), lw[m]? = some s → lallocName s = some e →
         ∃ t0 : TStep U E C, t[m]? = some t0 ∧ allocName t0 = some e
@@ -31,7 +31,7 @@ theorem rpath_preserve {a : U} {x : X} {n : Nat} :
   | _, _, _, _ :: _, [], _, h, _, _, _, _, _, _, _ => by
     cases ‹LStep E C› <;> simp [RPath] at h
   | i, ρ, α, s0 :: lw, t0 :: w, ρn, h, ⟨hc0, hc⟩, ⟨hp0, hp⟩, m, s, e, hs, he => by
-    have rest : ∀ {ρ' : E → E} {α' : Ref E → C}, RPath a ρ' α' lw w ρn → ∀ m' : Nat,
+    have rest : ∀ {ρ' : E → E} {α' : Endpoint E → C}, RPath a ρ' α' lw w ρn → ∀ m' : Nat,
         m = m' + 1 → ∃ t1 : TStep U E C, (t0 :: w)[m]? = some t1 ∧ allocName t1 = some e := by
       intro ρ' α' hr m' hm
       subst hm

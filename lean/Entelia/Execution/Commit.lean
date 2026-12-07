@@ -18,7 +18,7 @@ def Commit (ℓ : C → C → Prop) (M0 : RawState4 U E C) (k : EState U E C) (a
 
 /-- E12.3 (the empty execution): a live `a` declares that it has nothing to do on the
     context `V`, which its Worker processed. Only the journal changes. -/
-def CommitEmpty (M0 : RawState4 U E C) (k : EState U E C) (a : U) (V : LocalView E C)
+def CommitEmpty (M0 : RawState4 U E C) (k : EState U E C) (a : U) (V : Context E C)
     (k' : EState U E C) : Prop :=
   ∃ cre, a ∈ k.M.2.dom ∧ (ids M0 k.J).exec a = some cre ∧
     k'.M = k.M ∧ k'.J = k.J ++ [⟨k.η, cre, [], some V⟩] ∧ k'.η = k.η

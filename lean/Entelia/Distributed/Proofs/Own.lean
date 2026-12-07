@@ -18,20 +18,20 @@ set_option linter.unusedSectionVars false
 variable {U E C : Type} [DecidableEq U] [DecidableEq E] [CommMonoid C]
 variable {ℓ : C → C → Prop} {M0 : RawState4 U E C}
 
-theorem ref_eq {r p : Ref E} (h1 : r.chan = p.chan) (h2 : r.sign = p.sign) : r = p := by
+theorem ref_eq {r p : Endpoint E} (h1 : r.channel = p.channel) (h2 : r.sign = p.sign) : r = p := by
   cases r; cases p; simp only at h1 h2; subst h1; subst h2; rfl
 
-theorem ownerOf_of_mem {g : SharedState U E C} {m : FinMap U C} {x : Ref E} (hx : x.chan ∈ g.L) :
+theorem ownerOf_of_mem {g : SharedState U E C} {m : FinMap U C} {x : Endpoint E} (hx : x.channel ∈ g.L) :
     ownerOf (g, m) x = some (g.o ⟨x, hx⟩) := by simp [ownerOf, hx]
 
-theorem rn_id (r : Ref E) : rn id r = r := by cases r; rfl
+theorem rn_id (r : Endpoint E) : rn id r = r := by cases r; rfl
 
-theorem rn_dual (ρ : E → E) (r : Ref E) : (rn ρ r).dual = rn ρ r.dual := rfl
+theorem rn_dual (ρ : E → E) (r : Endpoint E) : (rn ρ r).dual = rn ρ r.dual := rfl
 
 /-- No arrivals are counted from an allocation at or after the end of the journal. -/
 theorem Arr_late {J : List (Record U E C)} {obs : Nat} {cre : Cre U}
-    {κ : E → Option (CRef E)} {p : Ref E} {g i n : Nat} (hi : J.length ≤ i)
-    (h : κ p.chan = some (.alloc g i n)) : Arr J obs cre κ p = 0 := by
+    {κ : E → Option (CRef E)} {p : Endpoint E} {g i n : Nat} (hi : J.length ≤ i)
+    (h : κ p.channel = some (.alloc g i n)) : Arr J obs cre κ p = 0 := by
   unfold Arr
   rw [h]; simp only [allocIndex]
   rw [List.drop_eq_nil_of_le (Nat.le_trans hi (Nat.le_max_right _ _))]
@@ -45,44 +45,44 @@ theorem upd_self {α β : Type} [DecidableEq α] (f : α → Option β) (x : α)
 
 /-- The walk invariant. `Jf` is the final journal and `ι` the identities so far. -/
 structure WInv (Jf : List (Record U E C)) (obs : Nat) (cre : Cre U) (a : U)
-    (Λ : LView E C) (M : RawState4 U E C) (ρ : E → E) (α : Ref E → C) (ι : Ids U E) : Prop where
+    (Λ : LView E C) (M : RawState4 U E C) (ρ : E → E) (α : Endpoint E → C) (ι : Ids U E) : Prop where
   priv : M.2.lookup a = some Λ.priv
   own : ∀ r, Λ.owned r → ownerOf M (rn ρ r) = some a
   pay : ∀ r, Λ.owned r → payloadOf M (rn ρ r).dual = some (Λ.inc r + α r)
   both : ∀ r, Λ.owned r → Λ.owned r.dual → α r = 0
   arr : ∀ r, Λ.owned r → α r = Arr Jf obs cre ι.chan (rn ρ r)
-  inj : ∀ r r', Λ.owned r → Λ.owned r' → ρ r.chan = ρ r'.chan → r.chan = r'.chan
+  inj : ∀ r r', Λ.owned r → Λ.owned r' → ρ r.channel = ρ r'.channel → r.channel = r'.channel
 
 section Walk
 
 variable {Jf : List (Record U E C)} {obs : Nat} {cre : Cre U} {a : U}
 
-theorem WInv.rn_inj {Λ : LView E C} {M : RawState4 U E C} {ρ : E → E} {α : Ref E → C}
-    {ι : Ids U E} (h : WInv Jf obs cre a Λ M ρ α ι) {r r' : Ref E} (hr : Λ.owned r)
+theorem WInv.rn_inj {Λ : LView E C} {M : RawState4 U E C} {ρ : E → E} {α : Endpoint E → C}
+    {ι : Ids U E} (h : WInv Jf obs cre a Λ M ρ α ι) {r r' : Endpoint E} (hr : Λ.owned r)
     (hr' : Λ.owned r') (he : rn ρ r = rn ρ r') : r = r' :=
-  ref_eq (h.inj r r' hr hr' (congrArg Ref.chan he)) (by have := congrArg Ref.sign he; exact this)
+  ref_eq (h.inj r r' hr hr' (congrArg Endpoint.channel he)) (by have := congrArg Endpoint.sign he; exact this)
 
-theorem WInv.rn_inj_dual {Λ : LView E C} {M : RawState4 U E C} {ρ : E → E} {α : Ref E → C}
-    {ι : Ids U E} (h : WInv Jf obs cre a Λ M ρ α ι) {r r' : Ref E} (hr : Λ.owned r)
+theorem WInv.rn_inj_dual {Λ : LView E C} {M : RawState4 U E C} {ρ : E → E} {α : Endpoint E → C}
+    {ι : Ids U E} (h : WInv Jf obs cre a Λ M ρ α ι) {r r' : Endpoint E} (hr : Λ.owned r)
     (hr' : Λ.owned r') (he : rn ρ r = rn ρ r'.dual) : r = r'.dual :=
-  ref_eq (h.inj r r' hr hr' (congrArg Ref.chan he)) (by have := congrArg Ref.sign he; exact this)
+  ref_eq (h.inj r r' hr hr' (congrArg Endpoint.channel he)) (by have := congrArg Endpoint.sign he; exact this)
 
-theorem WInv.mem_L {Λ : LView E C} {M : RawState4 U E C} {ρ : E → E} {α : Ref E → C}
-    {ι : Ids U E} (h : WInv Jf obs cre a Λ M ρ α ι) {r : Ref E} (hr : Λ.owned r) :
-    ρ r.chan ∈ M.1.L :=
+theorem WInv.mem_L {Λ : LView E C} {M : RawState4 U E C} {ρ : E → E} {α : Endpoint E → C}
+    {ι : Ids U E} (h : WInv Jf obs cre a Λ M ρ α ι) {r : Endpoint E} (hr : Λ.owned r) :
+    ρ r.channel ∈ M.1.L :=
   ownerOf_isSome.1 (by rw [h.own r hr]; rfl)
 
 /-- The actual peer of a connection `q` is `a` when `q̄` is in the view. -/
 theorem WInv.peer_self {Λ : LView E C} {g : SharedState U E C} {m : FinMap U C} {ρ : E → E}
-    {α : Ref E → C} {ι : Ids U E} (h : WInv Jf obs cre a Λ (g, m) ρ α ι) {q : Ref E} {c : U}
-    (hqL : (rn ρ q).chan ∈ g.L) (hc : g.o (Endpoint.dual ⟨rn ρ q, hqL⟩) = c) :
+    {α : Endpoint E → C} {ι : Ids U E} (h : WInv Jf obs cre a Λ (g, m) ρ α ι) {q : Endpoint E} {c : U}
+    (hqL : (rn ρ q).channel ∈ g.L) (hc : g.o (LiveEndpoint.dual ⟨rn ρ q, hqL⟩) = c) :
     Λ.owned q.dual → c = a := fun hd => by
   have h1 := h.own q.dual hd
   rw [← rn_dual, ownerOf_of_mem (x := (rn ρ q).dual) hqL] at h1
   exact hc.symm.trans (Option.some.inj h1)
 
 /-- The walk invariant depends on the view only through what agreement fixes. -/
-theorem WInv.agree {Λ Λ' : LView E C} {M : RawState4 U E C} {ρ : E → E} {α : Ref E → C}
+theorem WInv.agree {Λ Λ' : LView E C} {M : RawState4 U E C} {ρ : E → E} {α : Endpoint E → C}
     {ι : Ids U E} (h : WInv Jf obs cre a Λ M ρ α ι) (hA : Λ.Agree Λ') :
     WInv Jf obs cre a Λ' M ρ α ι := by
   have ho : ∀ r, Λ'.owned r → Λ.owned r := fun r hr => (hA.owned r).2 hr
@@ -94,7 +94,7 @@ theorem WInv.agree {Λ Λ' : LView E C} {M : RawState4 U E C} {ρ : E → E} {α
 /-- An allocation of local name `f` at actual name `f'`: the end of sign `σ` is `a`'s, and
     the other end, owned by `c`, is in the view when `P`, which requires `c = a`. -/
 theorem WInv.allocD {Λ : LView E C} {g : SharedState U E C} {m m' : FinMap U C} {ρ : E → E}
-    {α : Ref E → C} {ι ι' : Ids U E} {f f' : E} {σ : Sign} {c : U} {gi i n : Nat} {P : Prop}
+    {α : Endpoint E → C} {ι ι' : Ids U E} {f f' : E} {σ : Sign} {c : U} {gi i n : Nat} {P : Prop}
     (h : WInv Jf obs cre a Λ (g, m) ρ α ι) (hf : ¬ Λ.names f) (hf' : f' ∉ g.L)
     (hm : m'.lookup a = m.lookup a) (hi : Jf.length ≤ i)
     (hι : ι'.chan = upd ι.chan f' (some (.alloc gi i n))) (hP : P → c = a) :
@@ -102,25 +102,25 @@ theorem WInv.allocD {Λ : LView E C} {g : SharedState U E C} {m m' : FinMap U C}
       { Λ with owned := fun r => (Λ.owned r ∨ r = ⟨f, σ⟩) ∨ (r = ⟨f, σ.flip⟩ ∧ P),
                inc := setAt (setAt Λ.inc ⟨f, σ⟩ 0) ⟨f, σ.flip⟩ 0 }
       ((g.addChannelOrient σ f' a c : SharedState U E C), m') (setAt ρ f f') (zeroAt α f) ι' := by
-  have hold : ∀ r, Λ.owned r → r.chan ≠ f := fun r hr he => hf ⟨r.sign, by
+  have hold : ∀ r, Λ.owned r → r.channel ≠ f := fun r hr he => hf ⟨r.sign, by
     have : r = ⟨f, r.sign⟩ := ref_eq he rfl
     rw [← this]; exact hr⟩
   have hρ : ∀ r, Λ.owned r → rn (setAt ρ f f') r = rn ρ r := fun r hr => by
     simp [rn, setAt, hold r hr]
-  have hne' : ∀ r, Λ.owned r → ρ r.chan ≠ f' := fun r hr he => hf' (he ▸ h.mem_L hr)
+  have hne' : ∀ r, Λ.owned r → ρ r.channel ≠ f' := fun r hr he => hf' (he ▸ h.mem_L hr)
   have hnew : ∀ s, rn (setAt ρ f f') ⟨f, s⟩ = ⟨f', s⟩ := fun s => by simp [rn, setAt]
   have hz : ∀ r, Λ.owned r → zeroAt α f r = α r := fun r hr => by
     simp [zeroAt, hold r hr]
   have hzn : ∀ s, zeroAt α f ⟨f, s⟩ = 0 := fun s => by simp [zeroAt]
   have hsn : ∀ r s, Λ.owned r → r ≠ ⟨f, s⟩ := fun r s hr he => hold r hr (by rw [he])
-  have hxy : (⟨f, σ⟩ : Ref E) ≠ ⟨f, σ.flip⟩ := fun he =>
-    Sign.flip_ne_self σ (Ref.mk.inj he).2.symm
+  have hxy : (⟨f, σ⟩ : Endpoint E) ≠ ⟨f, σ.flip⟩ := fun he =>
+    Sign.flip_ne_self σ (Endpoint.mk.inj he).2.symm
   have hincx : setAt (setAt Λ.inc ⟨f, σ⟩ 0) ⟨f, σ.flip⟩ 0 ⟨f, σ⟩ = 0 := by
     rw [setAt_ne _ _ hxy, setAt_self]
   have hincy : setAt (setAt Λ.inc ⟨f, σ⟩ 0) ⟨f, σ.flip⟩ 0 ⟨f, σ.flip⟩ = 0 := setAt_self _ _ _
   have hinc : ∀ r, Λ.owned r → setAt (setAt Λ.inc ⟨f, σ⟩ 0) ⟨f, σ.flip⟩ 0 r = Λ.inc r :=
     fun r hr => by rw [setAt_ne _ _ (hsn r _ hr), setAt_ne _ _ (hsn r _ hr)]
-  have hnewL : ∀ s, ¬ (⟨f', s⟩ : Ref E).chan ∈ g.L := fun _ => hf'
+  have hnewL : ∀ s, ¬ (⟨f', s⟩ : Endpoint E).channel ∈ g.L := fun _ => hf'
   have hnewArr : ∀ s, zeroAt α f ⟨f, s⟩ = Arr Jf obs cre ι'.chan (rn (setAt ρ f f') ⟨f, s⟩) :=
     fun s => by
       rw [hzn, hnew]
@@ -128,7 +128,7 @@ theorem WInv.allocD {Λ : LView E C} {g : SharedState U E C} {m m' : FinMap U C}
   have hnewPay : ∀ s, payloadOf ((g.addChannelOrient σ f' a c : SharedState U E C), m')
       (rn (setAt ρ f f') ⟨f, s⟩).dual = some 0 := fun s => by
     rw [hnew, payloadOf_addChannelOrient]
-    simp only [Ref.dual_chan, hf', ite_false, ite_true]
+    simp only [Endpoint.dual_channel, hf', ite_false, ite_true]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
   · show m'.lookup a = some Λ.priv; rw [hm]; exact h.priv
   · rintro r ((hr | rfl) | ⟨rfl, hp⟩)
@@ -143,7 +143,7 @@ theorem WInv.allocD {Λ : LView E C} {g : SharedState U E C} {m m' : FinMap U C}
   · rintro r ((hr | rfl) | ⟨rfl, _⟩)
     · rw [hρ r hr, payloadOf_addChannelOrient]
       have hL := h.mem_L hr
-      simp only [rn, Ref.dual_chan] at hL ⊢; simp only [hL, ite_true]
+      simp only [rn, Endpoint.dual_channel] at hL ⊢; simp only [hL, ite_true]
       simp only [hinc r hr, hz r hr]
       exact (payloadOf_priv g m m' _).trans (h.pay r hr)
     · rw [hnewPay]; simp only [hincx, hzn, CommMonoid.add_zero]
@@ -152,19 +152,19 @@ theorem WInv.allocD {Λ : LView E C} {g : SharedState U E C} {m m' : FinMap U C}
     · rw [hz r hr]
       rcases hd with (hd | hd) | ⟨hd, _⟩
       · exact h.both r hr hd
-      · exact absurd (by rw [← Ref.dual_chan r, hd]) (hold r hr)
-      · exact absurd (by rw [← Ref.dual_chan r, hd]) (hold r hr)
+      · exact absurd (by rw [← Endpoint.dual_channel r, hd]) (hold r hr)
+      · exact absurd (by rw [← Endpoint.dual_channel r, hd]) (hold r hr)
     · exact hzn _
     · exact hzn _
   · rintro r ((hr | rfl) | ⟨rfl, _⟩)
     · rw [hz r hr, hρ r hr, h.arr r hr]
       apply Arr_congr
-      show ι.chan (ρ r.chan) = ι'.chan (ρ r.chan)
+      show ι.chan (ρ r.channel) = ι'.chan (ρ r.channel)
       rw [hι, upd_ne _ _ (hne' r hr)]
     · exact hnewArr _
     · exact hnewArr _
   · have hcf : ∀ r, ((Λ.owned r ∨ r = ⟨f, σ⟩) ∨ (r = ⟨f, σ.flip⟩ ∧ P)) →
-        (Λ.owned r ∨ r.chan = f) := by
+        (Λ.owned r ∨ r.channel = f) := by
       rintro r ((hr | rfl) | ⟨rfl, _⟩)
       · exact Or.inl hr
       · exact Or.inr rfl
@@ -181,18 +181,18 @@ theorem WInv.allocD {Λ : LView E C} {g : SharedState U E C} {m m' : FinMap U C}
 
 /-- An allocation whose other end is not in the view (spawn). -/
 theorem WInv.alloc {Λ : LView E C} {g : SharedState U E C} {m m' : FinMap U C} {ρ : E → E}
-    {α : Ref E → C} {ι ι' : Ids U E} {f f' : E} {σ : Sign} {c : U} {gi i n : Nat}
+    {α : Endpoint E → C} {ι ι' : Ids U E} {f f' : E} {σ : Sign} {c : U} {gi i n : Nat}
     (h : WInv Jf obs cre a Λ (g, m) ρ α ι) (hf : ¬ Λ.names f) (hf' : f' ∉ g.L)
     (hm : m'.lookup a = m.lookup a) (hi : Jf.length ≤ i)
     (hι : ι'.chan = upd ι.chan f' (some (.alloc gi i n))) :
     WInv Jf obs cre a
       { Λ with owned := fun r => Λ.owned r ∨ r = ⟨f, σ⟩, inc := setAt Λ.inc ⟨f, σ⟩ 0 }
       ((g.addChannelOrient σ f' a c : SharedState U E C), m') (setAt ρ f f') (zeroAt α f) ι' := by
-  have hold : ∀ r, Λ.owned r → r.chan ≠ f := fun r hr he => hf ⟨r.sign, by
+  have hold : ∀ r, Λ.owned r → r.channel ≠ f := fun r hr he => hf ⟨r.sign, by
     have : r = ⟨f, r.sign⟩ := ref_eq he rfl
     rw [← this]; exact hr⟩
-  have hxy : (⟨f, σ⟩ : Ref E) ≠ ⟨f, σ.flip⟩ := fun he =>
-    Sign.flip_ne_self σ (Ref.mk.inj he).2.symm
+  have hxy : (⟨f, σ⟩ : Endpoint E) ≠ ⟨f, σ.flip⟩ := fun he =>
+    Sign.flip_ne_self σ (Endpoint.mk.inj he).2.symm
   refine (h.allocD (P := False) hf hf' hm hi hι (fun h' => h'.elim)).agree
     ⟨rfl, fun r => ⟨fun h' => h'.elim id (fun h'' => h''.2.elim), Or.inl⟩, fun r hr => ?_⟩
   have hry : r ≠ ⟨f, σ.flip⟩ := by
@@ -211,8 +211,8 @@ end Walk
 
 /-- One step of the realization walk: the concrete step and the next renaming and
     arrivals. -/
-def StepRel (a : U) (ρ : E → E) (α : Ref E → C) :
-    LStep E C → TStep U E C → (E → E) → (Ref E → C) → Prop
+def StepRel (a : U) (ρ : E → E) (α : Endpoint E → C) :
+    LStep E C → TStep U E C → (E → E) → (Endpoint E → C) → Prop
   | .comp d', t, ρ1, α1 => t = .comp a d' ∧ ρ1 = ρ ∧ α1 = α
   | .write p d v, t, ρ1, α1 => t = .write (rn ρ p) d v ∧ ρ1 = ρ ∧ α1 = α
   | .read p u v, t, ρ1, α1 => t = .read (rn ρ p).dual (u + α p) v ∧ ρ1 = ρ ∧ α1 = α
@@ -224,7 +224,7 @@ def StepRel (a : U) (ρ : E → E) (α : Ref E → C) :
   | .close e, t, ρ1, α1 => t = .redc (ρ e) ∧ ρ1 = ρ ∧ α1 = α
   | .term, t, ρ1, α1 => t = .rede a ∧ ρ1 = ρ ∧ α1 = α
 
-theorem rpath_cons {a : U} {ρ ρn : E → E} {α : Ref E → C} {s : LStep E C}
+theorem rpath_cons {a : U} {ρ ρn : E → E} {α : Endpoint E → C} {s : LStep E C}
     {lw : List (LStep E C)} {t : TStep U E C} {w : List (TStep U E C)} :
     RPath a ρ α (s :: lw) (t :: w) ρn ↔
       ∃ ρ1 α1, StepRel a ρ α s t ρ1 α1 ∧ RPath a ρ1 α1 lw w ρn := by
@@ -243,7 +243,7 @@ variable {Jf : List (Record U E C)} {obs : Nat} {cre : Cre U} {a : U}
 
 /-- The walk invariant is kept by one step. -/
 theorem winv_step {gi i n : Nat} (hi : Jf.length ≤ i) {s : LStep E C} {t : TStep U E C}
-    {Λ Λ1 : LView E C} {M : RawState4 U E C} {ρ ρ1 : E → E} {α α1 : Ref E → C} {ι : Ids U E}
+    {Λ Λ1 : LView E C} {M : RawState4 U E C} {ρ ρ1 : E → E} {α α1 : Endpoint E → C} {ι : Ids U E}
     (h : WInv Jf obs cre a Λ M ρ α ι) (hll : LLegal ℓ Λ s) (hap : lapply Λ s = some Λ1)
     (hs : StepRel a ρ α s t ρ1 α1) (hlt : LegalStep ℓ M t) (hat : actor M t = some a) :
     WInv Jf obs cre a Λ1 (apply M t) ρ1 α1 (idStep gi i n ι t) := by
@@ -270,17 +270,17 @@ theorem winv_step {gi i n : Nat} (hi : Jf.length ≤ i) {s : LStep E C} {t : TSt
       split
       · next he =>
         have hrp : r = p.dual := h.rn_inj_dual hr hp (by
-          have := congrArg Ref.dual he; simp only [Ref.dual_dual] at this; exact this)
+          have := congrArg Endpoint.dual he; simp only [Endpoint.dual_dual] at this; exact this)
         subst hrp
         have hpay := h.pay p.dual hr
         have hh : payloadOf (g, m) (rn ρ p) = some (g.h ⟨rn ρ p, hpL⟩) := by
           simp [payloadOf, hpL]
-        rw [rn_dual, Ref.dual_dual] at hpay
+        rw [rn_dual, Endpoint.dual_dual] at hpay
         rw [hh, Option.some.injEq] at hpay
         simp only [setAt_self, hpay, Option.some.injEq]
         rw [CommMonoid.add_assoc, CommMonoid.add_comm (α p.dual), ← CommMonoid.add_assoc]
       · next he =>
-        have hrp : r ≠ p.dual := fun hrp => he (by subst hrp; rw [rn_dual, Ref.dual_dual])
+        have hrp : r ≠ p.dual := fun hrp => he (by subst hrp; rw [rn_dual, Endpoint.dual_dual])
         simp only [setAt_ne _ _ hrp]
         exact (payloadOf_priv g m _ _).trans (h.pay r hr)
   | read p u v =>
@@ -288,7 +288,7 @@ theorem winv_step {gi i n : Nat} (hi : Jf.length ≤ i) {s : LStep E C} {t : TSt
     simp only [lapply, Option.some.injEq] at hap; subst hap
     obtain ⟨hp, hu⟩ := hll
     obtain ⟨hpL, _, d, hd⟩ := hlt
-    have ho : g.o (Endpoint.dual (⟨(rn ρ p).dual, hpL⟩ : Endpoint g.L)) = a := by
+    have ho : g.o (LiveEndpoint.dual (⟨(rn ρ p).dual, hpL⟩ : LiveEndpoint g.L)) = a := by
       have := hat; simp only [actor] at this
       obtain ⟨_, ho⟩ := ownerOf_eq_some.1 this; exact ho
     have hma : m.lookup a = some Λ.priv := h.priv
@@ -300,7 +300,7 @@ theorem winv_step {gi i n : Nat} (hi : Jf.length ≤ i) {s : LStep E C} {t : TSt
       split
       · next he =>
         have hrp : r = p := h.rn_inj hr hp (by
-          have := congrArg Ref.dual he; simp only [Ref.dual_dual] at this; exact this)
+          have := congrArg Endpoint.dual he; simp only [Endpoint.dual_dual] at this; exact this)
         subst hrp
         simp only [setAt_self]
       · next he =>
@@ -342,7 +342,7 @@ theorem winv_step {gi i n : Nat} (hi : Jf.length ≤ i) {s : LStep E C} {t : TSt
     obtain ⟨rfl, h1, h2⟩ := hs; subst ρ1 α1
     simp only [lapply, Option.some.injEq] at hap; subst hap
     obtain ⟨hpos, _, _, _⟩ := hll
-    have hne : ∀ r, Λ.owned r → r.chan ≠ e → ρ r.chan ≠ ρ e := fun r hr hre he =>
+    have hne : ∀ r, Λ.owned r → r.channel ≠ e → ρ r.channel ≠ ρ e := fun r hr hre he =>
       hre (h.inj r ⟨e, .pos⟩ hr hpos he)
     refine ⟨h.priv, fun r ⟨hr, hre⟩ => ?_, fun r ⟨hr, hre⟩ => ?_,
       fun r ⟨hr, _⟩ ⟨hd, _⟩ => h.both r hr hd, fun r ⟨hr, hre⟩ => ?_,
@@ -352,17 +352,17 @@ theorem winv_step {gi i n : Nat} (hi : Jf.length ≤ i) {s : LStep E C} {t : TSt
       simp only [rn, hne r hr hre, ite_false]; exact h.own r hr
     · show payloadOf (g.removeChannel _, m) _ = _
       rw [payloadOf_removeChannel]
-      simp only [rn, Ref.dual_chan, hne r hr hre, ite_false]; exact h.pay r hr
+      simp only [rn, Endpoint.dual_channel, hne r hr hre, ite_false]; exact h.pay r hr
     · rw [h.arr r hr]
       apply Arr_congr
-      show ι.chan (ρ r.chan) = upd ι.chan (ρ e) none (ρ r.chan)
+      show ι.chan (ρ r.channel) = upd ι.chan (ρ e) none (ρ r.channel)
       rw [upd_ne _ _ (hne r hr hre)]
   | term => simp [lapply] at hap
 
 /-- The walk: the invariant holds after the whole commit. -/
 theorem walk_inv {gi i : Nat} (hi : Jf.length ≤ i) :
     ∀ (lw : List (LStep E C)) (t : List (TStep U E C)) (Λ Λ' : LView E C)
-      (M : RawState4 U E C) (ρ ρf : E → E) (α : Ref E → C) (ι : Ids U E) (n : Nat),
+      (M : RawState4 U E C) (ρ ρf : E → E) (α : Endpoint E → C) (ι : Ids U E) (n : Nat),
       WInv Jf obs cre a Λ M ρ α ι → LExecPath ℓ Λ lw (some Λ') → RPath a ρ α lw t ρf →
       ExecPath ℓ a M t →
       ∃ αf, WInv Jf obs cre a Λ' (applyPath M t) ρf αf (idPath gi i n ι t)
@@ -400,7 +400,7 @@ theorem d_V2 : D_V2 ℓ M0 := by
     refine ⟨hpriv, fun r hr => by rw [rn_id]; exact (hown r hr).1,
       fun r hr => by rw [rn_id]; exact (hown r hr).2.1,
       fun r hr hd => (hown r hr).2.2 hd, fun r hr => ?_, fun r r' _ _ he => he⟩
-    have hle : max obs (allocIndex ((ids M0 k.J).chan r.chan)) ≤ k.J.length :=
+    have hle : max obs (allocIndex ((ids M0 k.J).chan r.channel)) ≤ k.J.length :=
       Nat.max_le.2 ⟨hobs, allocIndex_le⟩
     rw [rn_id, hJ, Arr_snoc _ _ _ _ _ _ hle]
     simp only [ite_true, CommMonoid.add_zero]

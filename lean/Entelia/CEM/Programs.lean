@@ -83,8 +83,8 @@ section Registry
 /-- The registry program's parameters: the decoding and encoding of its state, the request
     messages, the policy on names, and the provider initial states it may spawn. -/
 structure Registry (N E C : Type) where
-  dec : C → Option (List (N × Ref E))
-  enc : List (N × Ref E) → C
+  dec : C → Option (List (N × Endpoint E))
+  enc : List (N × Endpoint E) → C
   create : N → C
   register : N → C
   lookup : N → C
@@ -96,33 +96,33 @@ structure Registry (N E C : Type) where
 variable {N : Type} (R : Registry N (CName E0 X) C)
 
 /-- The registry's entries in data `d`. -/
-def RegOf (d : C) (q : Ref (CName E0 X)) : Prop :=
+def RegOf (d : C) (q : Endpoint (CName E0 X)) : Prop :=
   ∃ st, R.dec d = some st ∧ ∃ nm, (nm, q) ∈ st
 
 /-- K9: the registry's non-empty commits from view `Λ`. -/
 inductive RegStep (Λ : LView (CName E0 X) C) : List (LStep (CName E0 X) C) → Prop
-  | create (st : List (N × Ref (CName E0 X))) (nm : N) (p : Ref (CName E0 X)) (u d1 v0 : C)
+  | create (st : List (N × Endpoint (CName E0 X))) (nm : N) (p : Endpoint (CName E0 X)) (u d1 v0 : C)
       (e : CName E0 X) (σ : Sign) :
       R.dec Λ.priv = some st → R.allowCreate nm → R.child v0 →
       RegStep Λ [.read p u (R.create nm), .comp d1, .spawn v0 e σ, .comp (R.enc ((nm, ⟨e, σ⟩) :: st))]
-  | register (st : List (N × Ref (CName E0 X))) (nm : N) (p : Ref (CName E0 X)) (u : C) :
+  | register (st : List (N × Endpoint (CName E0 X))) (nm : N) (p : Endpoint (CName E0 X)) (u : C) :
       R.dec Λ.priv = some st → R.allowRegister nm →
       RegStep Λ [.read p u (R.register nm), .comp (R.enc ((nm, p) :: st))]
-  | connect (st : List (N × Ref (CName E0 X))) (nm : N) (p : Ref (CName E0 X)) (u : C)
-      (q : Ref (CName E0 X)) (f : CName E0 X) (σ : Sign) :
+  | connect (st : List (N × Endpoint (CName E0 X))) (nm : N) (p : Endpoint (CName E0 X)) (u : C)
+      (q : Endpoint (CName E0 X)) (f : CName E0 X) (σ : Sign) :
       R.dec Λ.priv = some st → R.allowLookup nm → (nm, q) ∈ st →
       RegStep Λ (connectSteps p u (R.lookup nm) q f σ (R.enc st))
-  | reply (st : List (N × Ref (CName E0 X))) (p : Ref (CName E0 X)) (u v w : C) :
+  | reply (st : List (N × Endpoint (CName E0 X))) (p : Endpoint (CName E0 X)) (u v w : C) :
       R.dec Λ.priv = some st →
       RegStep Λ [.read p u v, .comp (R.enc st + w), .write p (R.enc st) w]
-  | unregister (st st' : List (N × Ref (CName E0 X))) :
+  | unregister (st st' : List (N × Endpoint (CName E0 X))) :
       R.dec Λ.priv = some st → (∀ x ∈ st', x ∈ st) →
       RegStep Λ [.comp (R.enc st')]
 
 variable {R}
 
-theorem regOf_enc (hdec : ∀ st, R.dec (R.enc st) = some st) {st : List (N × Ref (CName E0 X))}
-    {q : Ref (CName E0 X)} (h : RegOf R (R.enc st) q) : ∃ nm, (nm, q) ∈ st := by
+theorem regOf_enc (hdec : ∀ st, R.dec (R.enc st) = some st) {st : List (N × Endpoint (CName E0 X))}
+    {q : Endpoint (CName E0 X)} (h : RegOf R (R.enc st) q) : ∃ nm, (nm, q) ∈ st := by
   obtain ⟨st0, h0, hq⟩ := h
   rw [hdec] at h0
   cases h0
@@ -248,14 +248,14 @@ variable {S : Type} (decP : C → Option S) (encP : S → C)
 
 /-- K9: the provider's non-empty commits from view `Λ`: provision a child with data `v0`
     allowed by the policy, on a request `v` read on `p`, through its registry connection. -/
-inductive ProvStep (Prov : S → C → C → Prop) (regEnd : S → Ref (CName E0 X)) (Λ : LView (CName E0 X) C) :
+inductive ProvStep (Prov : S → C → C → Prop) (regEnd : S → Endpoint (CName E0 X)) (Λ : LView (CName E0 X) C) :
     List (LStep (CName E0 X) C) → Prop
-  | provision (st st' : S) (p : Ref (CName E0 X)) (u v v0 : C) (f e g : (CName E0 X)) (σ1 σ σ2 : Sign) :
+  | provision (st st' : S) (p : Endpoint (CName E0 X)) (u v v0 : C) (f e g : (CName E0 X)) (σ1 σ σ2 : Sign) :
       decP Λ.priv = some st → Prov st v v0 →
       ProvStep Prov regEnd Λ
         (provisionSteps p u v (encP st' + v0) (regEnd st) f σ1 v0 e σ g σ2 (encP st'))
   /-- Hand every endpoint `ps` back over the registry connection, then that one. -/
-  | handback (st : S) (ps : List (Ref (CName E0 X))) :
+  | handback (st : S) (ps : List (Endpoint (CName E0 X))) :
       decP Λ.priv = some st →
       ProvStep Prov regEnd Λ
         (ps.map (fun p => .xfer p (regEnd st)) ++ [.xfer (regEnd st) (regEnd st)])
@@ -265,7 +265,7 @@ inductive ProvStep (Prov : S → C → C → Prop) (regEnd : S → Ref (CName E0
 variable {decP encP}
 
 /-- The provider's steps read the view only through its data (SEM clause 1). -/
-theorem provStep_congr {Prov : S → C → C → Prop} {regEnd : S → Ref (CName E0 X)}
+theorem provStep_congr {Prov : S → C → C → Prop} {regEnd : S → Endpoint (CName E0 X)}
     {Λ1 Λ2 : LView (CName E0 X) C} {lw : List (LStep (CName E0 X) C)}
     (h : ProvStep decP encP Prov regEnd Λ1 lw) (hp : Λ1.priv = Λ2.priv) :
     ProvStep decP encP Prov regEnd Λ2 lw := by
@@ -275,7 +275,7 @@ theorem provStep_congr {Prov : S → C → C → Prop} {regEnd : S → Ref (CNam
   | handback st ps hd => exact .handback st ps (hp ▸ hd)
   | stop st hd => exact .stop st (hp ▸ hd)
 
-theorem lpriv_xfers (ps : List (Ref (CName E0 X))) (q : Ref (CName E0 X)) (d : C) :
+theorem lpriv_xfers (ps : List (Endpoint (CName E0 X))) (q : Endpoint (CName E0 X)) (d : C) :
     lpriv d (ps.map (fun p => LStep.xfer p q) ++ [.xfer q q]) = d := by
   induction ps with
   | nil => rfl
@@ -283,7 +283,7 @@ theorem lpriv_xfers (ps : List (Ref (CName E0 X))) (q : Ref (CName E0 X)) (d : C
 
 /-- Every non-empty commit of the provider ends with a provider state as its data, or keeps
     its data (hand-back, `term`). -/
-theorem provStep_priv {Prov : S → C → C → Prop} {regEnd : S → Ref (CName E0 X)}
+theorem provStep_priv {Prov : S → C → C → Prop} {regEnd : S → Endpoint (CName E0 X)}
     {Λ : LView (CName E0 X) C} {lw : List (LStep (CName E0 X) C)}
     (h : ProvStep decP encP Prov regEnd Λ lw) :
     (∃ st, ∀ d, lpriv d lw = encP st) ∨ ∀ d, lpriv d lw = d := by
@@ -293,7 +293,7 @@ theorem provStep_priv {Prov : S → C → C → Prop} {regEnd : S → Ref (CName
   | stop => exact Or.inr fun _ => rfl
 
 /-- The provider spawns only what its policy allows. -/
-theorem provStep_spawn {Prov : S → C → C → Prop} {regEnd : S → Ref (CName E0 X)}
+theorem provStep_spawn {Prov : S → C → C → Prop} {regEnd : S → Endpoint (CName E0 X)}
     {Λ : LView (CName E0 X) C} {lw : List (LStep (CName E0 X) C)}
     (h : ProvStep decP encP Prov regEnd Λ lw) {v : C} {e : CName E0 X} {σ : Sign}
     (hs : LStep.spawn v e σ ∈ lw) : ∃ st r, Prov st r v := by

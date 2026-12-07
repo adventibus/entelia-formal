@@ -23,7 +23,7 @@ finite set, so the view has an EM context (`Rep`). Observation gives the executo
 set of endpoints; local steps and the renaming after a commit keep finiteness. -/
 
 /-- The endpoints of `Λ` form a finite set. -/
-def LView.Fin (Λ : LView E C) : Prop := ∃ S : FinSet (Ref E), ∀ r, r ∈ S ↔ Λ.owned r
+def LView.Fin (Λ : LView E C) : Prop := ∃ S : FinSet (Endpoint E), ∀ r, r ∈ S ↔ Λ.owned r
 
 theorem rep_of_fin {Λ : LView E C} (h : Λ.Fin) : ∃ V, Λ.Rep V := by
   obtain ⟨S, hS⟩ := h
@@ -37,7 +37,7 @@ theorem rep_of_fin {Λ : LView E C} (h : Λ.Fin) : ∃ V, Λ.Rep V := by
   · show (if r ∈ S then _ else _) = _; rw [if_pos ((hS r).2 hr)]
   · show (if r ∈ S then _ else _) = _; rw [if_neg (fun h => hr ((hS r).1 h))]
 
-theorem fin_filter {Λ Λ' : LView E C} (h : Λ.Fin) (P : Ref E → Prop) [DecidablePred P]
+theorem fin_filter {Λ Λ' : LView E C} (h : Λ.Fin) (P : Endpoint E → Prop) [DecidablePred P]
     (ho : ∀ r, Λ'.owned r ↔ Λ.owned r ∧ P r) : Λ'.Fin := by
   obtain ⟨S, hS⟩ := h
   refine ⟨⟨fun r => S.mem r && decide (P r), ?_⟩, fun r => ?_⟩
@@ -83,7 +83,7 @@ theorem fin_lapply {Λ Λ' : LView E C} (h : Λ.Fin) :
         fun h' => ⟨h'.2.resolve_right (fun h'' => hq ((hS _).2 h'')), h'.1⟩⟩
   | .close e, hs => by
     simp only [lapply, Option.some.injEq] at hs; subst hs
-    exact fin_filter h (fun r => r.chan ≠ e) (fun _ => Iff.rfl)
+    exact fin_filter h (fun r => r.channel ≠ e) (fun _ => Iff.rfl)
   | .term, hs => by simp [lapply] at hs
 
 theorem fin_lexecPath {ℓ : C → C → Prop} :
@@ -123,7 +123,7 @@ theorem finInv_step {s s' : DState W X U E C} {l : Label W X U E C}
     intro c r hr
     by_cases hc : c = cre
     · subst hc; simp only [setAt_self, Option.some.injEq] at hr; subst hr
-      exact ⟨s.k.M.1.ownedRefs a, fun r => ⟨fun h => ownerOf_of_mem_ownedRefs h,
+      exact ⟨s.k.M.1.ownedEndpoints a, fun r => ⟨fun h => ownerOf_of_mem_ownedRefs h,
         fun h => mem_ownedRefs h⟩⟩
     · simp only [setAt_ne _ _ hc] at hr; exact hI c r hr
   | @release cre =>
@@ -187,17 +187,17 @@ theorem d_W : D_W (W := W) (X := X) ℓ M0 := by
 
 /-- The view observed at acquisition, as an EM context, is the executor's context. -/
 theorem rep_observe {k : EState U E C} {a : U} {d : C} (hd : k.M.2.lookup a = some d) :
-    (observe k a).Rep ⟨d, k.M.1.ownedRefs a, incomingRefs k.M.1 a⟩ := by
+    (observe k a).Rep ⟨d, k.M.1.ownedEndpoints a, incomingPayloads k.M.1 a⟩ := by
   refine ⟨by simp [observe, hd], fun r => ⟨fun h => ownerOf_of_mem_ownedRefs h,
     fun h => mem_ownedRefs h⟩, fun r => ⟨fun h => ?_, fun h => ?_⟩⟩
   · have h' : ownerOf k.M r = some a := h
     obtain ⟨hL, ho⟩ := ownerOf_eq_some.1 h'
-    show (incomingRefs k.M.1 a).lookup r = some ((payloadOf k.M r.dual).getD 0)
-    simp [incomingRefs, payloadOf, hL, ho]
+    show (incomingPayloads k.M.1 a).lookup r = some ((payloadOf k.M r.dual).getD 0)
+    simp [incomingPayloads, payloadOf, hL, ho]
   · have h' : ¬ ownerOf k.M r = some a := h
-    show (incomingRefs k.M.1 a).lookup r = none
-    unfold incomingRefs
-    by_cases hL : r.chan ∈ k.M.1.L
+    show (incomingPayloads k.M.1 a).lookup r = none
+    unfold incomingPayloads
+    by_cases hL : r.channel ∈ k.M.1.L
     · have ho : ¬ k.M.1.o ⟨r, hL⟩ = a := fun ho => h' (ownerOf_eq_some.2 ⟨hL, ho⟩)
       simp [hL, ho]
     · simp [hL]

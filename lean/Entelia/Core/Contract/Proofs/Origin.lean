@@ -37,7 +37,7 @@ local notation "C" => Msgs Msg
     comes from a write step of a commit of the record's executor, made at a trace index in
     `[t0, t)`, retained in that executor's history at `t` at the same journal position. -/
 def OriginFrom (tr : List (TraceStep W X U E C)) (t0 p0 t : Nat) (J : List (Record U E C)) : Prop :=
-  ∀ (k : Nat) r, p0 ≤ k → J[k]? = some r → ∀ (p : Ref E) μ, 0 < Msgs.count μ (wrP p r.steps) →
+  ∀ (k : Nat) r, p0 ≤ k → J[k]? = some r → ∀ (p : Endpoint E) μ, 0 < Msgs.count μ (wrP p r.steps) →
     ∃ c ∈ retainedHistory r.cre (tr.take t), c.journalPosition = k ∧ t0 ≤ c.traceIndex ∧
       c.traceIndex < t ∧
       (∃ st, tr[c.traceIndex]? = some st ∧ ∃ w x n, st.l = .commit r.cre w x n c.steps) ∧
@@ -75,7 +75,7 @@ theorem originFrom_step {ℓ : C → C → Prop} {M0 : RawState4 U E C}
     | revoke => exact hc
   -- an old record keeps its origin
   have hold : ∀ (k : Nat) r, p0 ≤ k → st.pre.k.J[k]? = some r →
-      (∀ i, st.l = .restore i → k < i) → ∀ (p : Ref E) μ, 0 < Msgs.count μ (wrP p r.steps) →
+      (∀ i, st.l = .restore i → k < i) → ∀ (p : Endpoint E) μ, 0 < Msgs.count μ (wrP p r.steps) →
       ∃ c ∈ retainedHistory r.cre (tr.take (t + 1)), c.journalPosition = k ∧ t0 ≤ c.traceIndex ∧
         c.traceIndex < t + 1 ∧
         (∃ st, tr[c.traceIndex]? = some st ∧ ∃ w x n, st.l = .commit r.cre w x n c.steps) ∧
@@ -176,7 +176,7 @@ theorem origin_from {ℓ : C → C → Prop} {M0 : RawState4 U E C} {tr : List (
 theorem payload_from_prefix {ℓ : C → C → Prop} {M0 : RawState4 U E C}
     {tr : List (TraceStep W X U E C)} (hrun : RunHypotheses ℓ M0 tr) {t0 t : Nat}
     (hpre : (stateAt M0 tr t).k.J.take (stateAt M0 tr t0).k.J.length = (stateAt M0 tr t0).k.J)
-    (p : Ref E) (μ : Msg) :
+    (p : Endpoint E) (μ : Msg) :
     Msgs.count μ (pl (stateAt M0 tr t).k.M p) ≤ Msgs.count μ (pl (stateAt M0 tr t0).k.M p) +
       Msgs.count μ (wrJ p ((stateAt M0 tr t).k.J.drop (stateAt M0 tr t0).k.J.length)) := by
   have hV := validE_at hrun t
@@ -201,7 +201,7 @@ theorem payload_from_prefix {ℓ : C → C → Prop} {M0 : RawState4 U E C}
   omega
 
 /-- An occurrence written by a journal is written by one of its records. -/
-theorem count_wrJ_pos {μ : Msg} {p : Ref E} :
+theorem count_wrJ_pos {μ : Msg} {p : Endpoint E} :
     ∀ {J : List (Record U E C)}, 0 < Msgs.count μ (wrJ p J) →
       ∃ (k : Nat), ∃ r, J[k]? = some r ∧ 0 < Msgs.count μ (wrP p r.steps)
   | [], h => absurd h (Nat.lt_irrefl _)
@@ -221,7 +221,7 @@ theorem journal_provenance {ℓ : C → C → Prop} {M0 : RawState4 U E C}
     {tr : List (TraceStep W X U E C)} (hrun : RunHypotheses ℓ M0 tr) (hcan : CanonicalNamesAll tr)
     {t0 t : Nat} (h0t : t0 ≤ t) (ht : t ≤ tr.length)
     (hpre : (stateAt M0 tr t).k.J.take (stateAt M0 tr t0).k.J.length = (stateAt M0 tr t0).k.J)
-    {p : Ref E} {μ : Msg} (h0 : Msgs.count μ (pl (stateAt M0 tr t0).k.M p) = 0)
+    {p : Endpoint E} {μ : Msg} (h0 : Msgs.count μ (pl (stateAt M0 tr t0).k.M p) = 0)
     (hpos : 0 < Msgs.count μ (pl (stateAt M0 tr t).k.M p)) :
     ∃ (k : Nat), ∃ r, (stateAt M0 tr t0).k.J.length ≤ k ∧ (stateAt M0 tr t).k.J[k]? = some r ∧
       ∃ c ∈ retainedHistory r.cre (tr.take t), c.journalPosition = k ∧ t0 ≤ c.traceIndex ∧
@@ -245,7 +245,7 @@ theorem journal_provenance {ℓ : C → C → Prop} {M0 : RawState4 U E C}
 theorem write_owner {ℓ : C → C → Prop} {M0 : RawState4 U E C} {tr : List (TraceStep W X U E C)}
     (hrun : RunHypotheses ℓ M0 tr) (hcan : CanonicalNamesAll tr) {t : Nat}
     {st : TraceStep W X U E C} {cre : Cre U} {w : W} {x : X} {n : Nat} {lw : List (LStep E C)}
-    (hst : tr[t]? = some st) (hl : st.l = .commit cre w x n lw) {i : Nat} {p : Ref E} {u v : C}
+    (hst : tr[t]? = some st) (hl : st.l = .commit cre w x n lw) {i : Nat} {p : Endpoint E} {u v : C}
     (hi : lw[i]? = some (.write p u v)) {creO : Cre U}
     (hO : OwnerIs M0 (stateAt M0 tr t) creO p) : creO = cre := by
   obtain ⟨hpre, -, hstep⟩ := core_run_at hrun.1 hst

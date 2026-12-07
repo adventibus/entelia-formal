@@ -32,7 +32,7 @@ theorem lLegal_agree {Λ1 Λ2 : LView E C} (h : Λ1.Agree Λ2) :
   | .term, hl => fun r h' => hl r ((h.owned r).2 h')
 
 /-- Adding an endpoint with payload `0` keeps agreement. -/
-theorem LView.Agree.add {Λ1 Λ2 : LView E C} (h : Λ1.Agree Λ2) (x : Ref E) :
+theorem LView.Agree.add {Λ1 Λ2 : LView E C} (h : Λ1.Agree Λ2) (x : Endpoint E) :
     LView.Agree { Λ1 with owned := fun r => Λ1.owned r ∨ r = x, inc := setAt Λ1.inc x 0 }
       { Λ2 with owned := fun r => Λ2.owned r ∨ r = x, inc := setAt Λ2.inc x 0 } := by
   refine ⟨h.priv, fun r => or_congr (h.owned r) Iff.rfl, fun r hr => ?_⟩
@@ -42,13 +42,13 @@ theorem LView.Agree.add {Λ1 Λ2 : LView E C} (h : Λ1.Agree Λ2) (x : Ref E) :
   · simp only [setAt, hx, ite_false]; exact h.inc r (hr.resolve_right hx)
 
 /-- Restricting the endpoints keeps agreement. -/
-theorem LView.Agree.restrict {Λ1 Λ2 : LView E C} (h : Λ1.Agree Λ2) (P : Ref E → Prop) :
+theorem LView.Agree.restrict {Λ1 Λ2 : LView E C} (h : Λ1.Agree Λ2) (P : Endpoint E → Prop) :
     LView.Agree { Λ1 with owned := fun r => Λ1.owned r ∧ P r }
       { Λ2 with owned := fun r => Λ2.owned r ∧ P r } :=
   ⟨h.priv, fun r => and_congr (h.owned r) Iff.rfl, fun r hr => h.inc r hr.1⟩
 
 /-- The effect of a dup keeps agreement. -/
-theorem LView.Agree.dup {Λ1 Λ2 : LView E C} (h : Λ1.Agree Λ2) (q : Ref E) (f : E) (σ : Sign) :
+theorem LView.Agree.dup {Λ1 Λ2 : LView E C} (h : Λ1.Agree Λ2) (q : Endpoint E) (f : E) (σ : Sign) :
     LView.Agree
       { Λ1 with owned := fun r => (Λ1.owned r ∨ r = ⟨f, σ⟩) ∨ (r = ⟨f, σ.flip⟩ ∧ Λ1.owned q.dual),
                 inc := setAt (setAt Λ1.inc ⟨f, σ⟩ 0) ⟨f, σ.flip⟩ 0 }
@@ -86,7 +86,7 @@ theorem lapply_agree {Λ1 Λ2 : LView E C} (h : Λ1.Agree Λ2) :
   | .dup q f σ => Or.inr ⟨_, _, rfl, rfl, h.dup q f σ⟩
   | .xfer p q => Or.inr ⟨_, _, rfl, rfl, ⟨h.priv,
       fun r => and_congr (h.owned r) (or_congr Iff.rfl (h.owned _)), fun r hr => h.inc r hr.1⟩⟩
-  | .close e => Or.inr ⟨_, _, rfl, rfl, h.restrict (fun r => r.chan ≠ e)⟩
+  | .close e => Or.inr ⟨_, _, rfl, rfl, h.restrict (fun r => r.channel ≠ e)⟩
   | .term => Or.inl ⟨rfl, rfl⟩
 
 theorem lExecPath_agree :

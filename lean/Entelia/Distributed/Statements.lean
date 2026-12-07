@@ -86,9 +86,9 @@ def D_T_empty : Prop :=
     executable again (E12.3). -/
 def D_W : Prop :=
   Valid4 M0 → ∀ s : DState W X U E C, ReachD ℓ M0 s →
-    ∀ cre r a (V : LocalView E C), s.right cre = some r → (ids M0 s.k.J).exec a = some cre →
+    ∀ cre r a (V : Context E C), s.right cre = some r → (ids M0 s.k.J).exec a = some cre →
       r.view.Rep V →
-      s.k.M.2.lookup a = some V.priv ∧
+      s.k.M.2.lookup a = some V.data ∧
       ∀ p, p ∈ V.owned → ownerOf s.k.M p = some a ∧ ∃ u, V.incoming.lookup p = some u ∧
         payloadOf s.k.M p.dual = some (u + Arr s.k.J r.obs cre (ids M0 s.k.J).chan p)
 

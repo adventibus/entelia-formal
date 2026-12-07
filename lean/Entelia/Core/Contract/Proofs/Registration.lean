@@ -141,7 +141,7 @@ theorem historyBelow_step {M0 : RawState4 U E C} {creR : Cre U}
 
 /-- `rInv_step` for a registry created in `M0` or at run time: a registry created by
     another executor's commit satisfies the invariant by `hnew`. -/
-theorem rInv_step_created {M0 : RawState4 U E C} (hv : Valid4 M0) {Reg : C → Ref E → Prop}
+theorem rInv_step_created {M0 : RawState4 U E C} (hv : Valid4 M0) {Reg : C → Endpoint E → Prop}
     {creR : Cre U} {s s' : DState W X U E C} {l : Label W X U E C} (hs : ReachD ℓ M0 s)
     (hst : CStepL ℓ M0 s l s')
     (hconf : ∀ w x n lw, l = .commit creR w x n lw → ∀ r, s.right creR = some r →

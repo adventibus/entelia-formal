@@ -76,8 +76,8 @@ def E_T4 : Prop :=
 def E_C : Prop :=
   ∀ (M M' : RawState4 U E C) a w, Exec ℓ M a w M' →
     ∀ c p, c ≠ a → ownerOf M' p = some c → ownerOf M p ≠ some c →
-      (∃ v σ, TStep.spawn a c v p.chan σ ∈ w) ∨
-      (∃ q σ, TStep.dup a c q p.chan σ ∈ w) ∨
+      (∃ v σ, TStep.spawn a c v p.channel σ ∈ w) ∨
+      (∃ q σ, TStep.dup a c q p.channel σ ∈ w) ∨
       (∃ q, TStep.xfer p q c ∈ w)
 
 /-- E-D1 (view monotonicity): for every other executor `c`, a commit keeps its data, its
@@ -89,7 +89,7 @@ def E_E1 : Prop :=
       k'.M.2.lookup c = k.M.2.lookup c ∧
       ∀ p, ownerOf k.M p = some c →
         ownerOf k'.M p = some c ∧
-        (ids M0 k'.J).chan p.chan = (ids M0 k.J).chan p.chan ∧
+        (ids M0 k'.J).chan p.channel = (ids M0 k.J).chan p.channel ∧
         (∃ u x, payloadOf k.M p.dual = some u ∧ payloadOf k'.M p.dual = some (u + x)) ∧
         (ownerOf k.M p.dual = some c → payloadOf k'.M p.dual = payloadOf k.M p.dual)
 

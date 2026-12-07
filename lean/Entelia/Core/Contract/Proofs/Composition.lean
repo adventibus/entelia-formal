@@ -40,7 +40,7 @@ variable {U E C : Type} [DecidableEq U] [DecidableEq E] [CommMonoid C] {ℓ : C 
 
 /-- An actor writes only through endpoints it owns: a path of `a` writes nothing at an
     endpoint another executor owns. -/
-theorem wrP_other {a c : U} {r : Ref E} :
+theorem wrP_other {a c : U} {r : Endpoint E} :
     ∀ {M : RawState4 U E C} {t : List (TStep U E C)},
       ExecPath ℓ a M t → ownerOf M r = some c → c ≠ a → wrP r t = 0
   | _, [], _, _, _ => rfl
@@ -119,7 +119,7 @@ section Counting
 variable {U E Msg : Type} [DecidableEq U] [DecidableEq E] [DecidableEq Msg]
 
 /-- An occurrence written by a path is written by one of its steps. -/
-theorem count_wrP_pos {μ : Msg} {g : Ref E} :
+theorem count_wrP_pos {μ : Msg} {g : Endpoint E} :
     ∀ {t : List (TStep U E (Msgs Msg))}, 0 < Msgs.count μ (wrP g t) →
       ∃ (m : Nat), ∃ d v, t[m]? = some (TStep.write g d v) ∧ 0 < Msgs.count μ v
   | [], h => absurd h (Nat.lt_irrefl _)
@@ -148,7 +148,7 @@ theorem count_wrP_pos {μ : Msg} {g : Ref E} :
       exact ⟨m + 1, d, v, by simpa using hm, hv⟩
 
 /-- No record writes an occurrence of `μ` at `g`: the journal writes none. -/
-theorem count_wrJ_zero {μ : Msg} {g : Ref E} :
+theorem count_wrJ_zero {μ : Msg} {g : Endpoint E} :
     ∀ {J : List (Record U E (Msgs Msg))},
       (∀ (k : Nat) r, J[k]? = some r → Msgs.count μ (wrP g r.steps) = 0) →
       Msgs.count μ (wrJ g J) = 0
@@ -196,21 +196,21 @@ local notation "C" => Msgs Msg
 /-- Provenance of the occurrences the records from position `p0` on write at `g`: each is
     written by a write step of a commit of `creA`, made after `j2` and before `t`, retained in
     `h` at the same journal position. -/
-def WritesFrom (tr : List (TraceStep W X U E C)) (creA : Cre U) (g : Ref E) (j2 p0 t : Nat)
+def WritesFrom (tr : List (TraceStep W X U E C)) (creA : Cre U) (g : Endpoint E) (j2 p0 t : Nat)
     (J : List (Record U E C)) (h : List (CommittedExecution E C)) : Prop :=
   ∀ (k : Nat) r, p0 ≤ k → J[k]? = some r → ∀ μ, 0 < Msgs.count μ (wrP g r.steps) →
     ∃ c ∈ h, c.journalPosition = k ∧ j2 < c.traceIndex ∧ c.traceIndex < t ∧
       (∃ st, tr[c.traceIndex]? = some st ∧ ∃ w x n, st.l = .commit creA w x n c.steps) ∧
       ∃ (i : Nat), ∃ u v, c.steps[i]? = some (LStep.write g u v) ∧ 0 < Msgs.count μ v
 
-theorem writesFrom_mono {tr : List (TraceStep W X U E C)} {creA : Cre U} {g : Ref E}
+theorem writesFrom_mono {tr : List (TraceStep W X U E C)} {creA : Cre U} {g : Endpoint E}
     {j2 p0 t : Nat} {J : List (Record U E C)} {h : List (CommittedExecution E C)}
     (hI : WritesFrom tr creA g j2 p0 t J h) : WritesFrom tr creA g j2 p0 (t + 1) J h := by
   intro k r hk hr μ hμ
   obtain ⟨c, hc, h1, h2, h3, h4, h5⟩ := hI k r hk hr μ hμ
   exact ⟨c, hc, h1, h2, Nat.lt_succ_of_lt h3, h4, h5⟩
 
-theorem writesFrom_append {tr : List (TraceStep W X U E C)} {creA : Cre U} {g : Ref E}
+theorem writesFrom_append {tr : List (TraceStep W X U E C)} {creA : Cre U} {g : Endpoint E}
     {j2 p0 t : Nat} {J : List (Record U E C)} {h h' : List (CommittedExecution E C)}
     {r0 : Record U E C} (hI : WritesFrom tr creA g j2 p0 t J h) (hsub : ∀ c ∈ h, c ∈ h')
     (hnew : ∀ μ, 0 < Msgs.count μ (wrP g r0.steps) →
@@ -233,7 +233,7 @@ theorem writesFrom_append {tr : List (TraceStep W X U E C)} {creA : Cre U} {g : 
     · rw [List.getElem?_eq_none (by simp; omega)] at hr
       cases hr
 
-theorem writesFrom_restore {tr : List (TraceStep W X U E C)} {creA : Cre U} {g : Ref E}
+theorem writesFrom_restore {tr : List (TraceStep W X U E C)} {creA : Cre U} {g : Endpoint E}
     {j2 p0 t : Nat} {J : List (Record U E C)} {h : List (CommittedExecution E C)}
     (hI : WritesFrom tr creA g j2 p0 t J h) (i : Nat) :
     WritesFrom tr creA g j2 p0 (t + 1) (J.take i)
@@ -249,7 +249,7 @@ theorem writesFrom_restore {tr : List (TraceStep W X U E C)} {creA : Cre U} {g :
   exact ⟨c, List.mem_filter.2 ⟨hc, by simp [h1, hki]⟩, h1, h2, Nat.lt_succ_of_lt h3, h4, h5⟩
 
 /-- A realized write is the local write. -/
-theorem realizes_write {a : U} {sl : LStep E C} {p : Ref E} {d v : C}
+theorem realizes_write {a : U} {sl : LStep E C} {p : Endpoint E} {d v : C}
     (h : Realizes a sl (.write p d v)) : sl = .write p d v := by
   cases sl with
   | write p' d' v' =>
@@ -267,7 +267,7 @@ theorem realizes_write {a : U} {sl : LStep E C} {p : Ref E} {d v : C}
 /-- `WritesFrom` across one transition of the run at trace index `t > j2`, while `A` owns
     `g` at its source. -/
 theorem writesFrom_step {ℓ : C → C → Prop} {M0 : RawState4 U E C}
-    {tr : List (TraceStep W X U E C)} {creA : Cre U} {g : Ref E} {j2 p0 t : Nat}
+    {tr : List (TraceStep W X U E C)} {creA : Cre U} {g : Endpoint E} {j2 p0 t : Nat}
     {st : TraceStep W X U E C} (hst : tr[t]? = some st)
     (hstep : CStepL ℓ M0 st.pre st.l st.post) (hcan : CanonicalNamesFor creA tr)
     (hA : ∃ aA, (ids M0 st.pre.k.J).exec aA = some creA ∧ ownerOf st.pre.k.M g = some aA)
@@ -396,7 +396,7 @@ theorem composition_unit (ℓ : C → C → Prop) (M0 : RawState4 U E C) (π : P
     hAg, ⟨ΛA, lwA, r, hcomA, hdel, -, -⟩, hH2, hBh, hconfB,
     ⟨ΛB, lwB, hcomB, hpendB, hendB⟩, hRd, hBd, hkept⟩ := hH
   have hgh : hd.childEnd.dual = hd.requesterEnd := by
-    show (⟨hd.f, hd.σ.flip.flip⟩ : Ref E) = ⟨hd.f, hd.σ⟩
+    show (⟨hd.f, hd.σ.flip.flip⟩ : Endpoint E) = ⟨hd.f, hd.σ⟩
     rw [Sign.flip_flip]
   -- the provisioning commit at `j2`
   have hcomP' := hcomP
@@ -521,7 +521,7 @@ theorem composition_unit (ℓ : C → C → Prop) (M0 : RawState4 U E C) (π : P
     obtain ⟨_, _, _, hfL⟩ := hleg0
     have hz : pl (applyPath (stateAt M0 tr j2).k.M (tP.take hd.j1)) hd.requesterEnd = 0 := by
       unfold pl
-      rw [dif_neg (show ¬ hd.requesterEnd.chan ∈ _ from hfL)]
+      rw [dif_neg (show ¬ hd.requesterEnd.channel ∈ _ from hfL)]
     have hz' := pl_step hleg hd.requesterEnd
     have hdup : pl (apply (applyPath (stateAt M0 tr j2).k.M (tP.take hd.j1))
         (.dup aP c0 q hd.f hd.σ)) hd.requesterEnd = 0 := by
@@ -636,8 +636,8 @@ theorem composition_unit (ℓ : C → C → Prop) (M0 : RawState4 U E C) (π : P
       obtain ⟨_, ho⟩ := hleg
       change ownerOf (apply _ (TStep.rede b1)) hd.childEnd = some b1 at hb1own
       rw [Provider.own_rede] at hb1own
-      have hmem : hd.childEnd ∈ (applyPath (stateAt M0 tr j5).k.M (tB.take mm)).1.ownedRefs b1 :=
-        SharedState.mem_ownedRefs_iff.2 (ownerOf_eq_some.1 hb1own)
+      have hmem : hd.childEnd ∈ (applyPath (stateAt M0 tr j5).k.M (tB.take mm)).1.ownedEndpoints b1 :=
+        SharedState.mem_ownedEndpoints_iff.2 (ownerOf_eq_some.1 hb1own)
       rw [ho] at hmem
       exact FinSet.not_mem_empty _ hmem
     | some Λ' =>

@@ -46,12 +46,12 @@ theorem concrete_full_lifecycle_to_empty :
   -- Step 2: Private computation at `0`: `10 ↦ 11`
   have hLook0_s1 : s1.val.2.lookup 0 = some 10 := rfl
   have r2 : RawStep5 incRel s1.val (s1.val.1, s1.val.2.insert 0 11) :=
-    .privComp hLook0_s1 rfl
+    .compute hLook0_s1 rfl
   let s2 : State5 Nat Nat Nat := ⟨_, step5_preserves_valid s1.property r2⟩
 
   -- Step 3: Write `5` by `0` into `0⁺` (`11 = 6 + 5`)
   have he0_s2 : (0 : Nat) ∈ s2.val.1.L := FinSet.mem_insert.mpr (Or.inl rfl)
-  let e0Pos_s2 : Endpoint s2.val.1.L := ⟨⟨0, .pos⟩, he0_s2⟩
+  let e0Pos_s2 : LiveEndpoint s2.val.1.L := ⟨⟨0, .pos⟩, he0_s2⟩
   have hOwn0Pos_s2 : s2.val.1.o e0Pos_s2 = 0 := rfl
   have hLook0_s2 : s2.val.2.lookup 0 = some (6 + 5) := rfl
   have r3 : RawStep5 incRel s2.val
@@ -60,8 +60,8 @@ theorem concrete_full_lifecycle_to_empty :
   let s3 : State5 Nat Nat Nat := ⟨_, step5_preserves_valid s2.property r3⟩
 
   -- Step 4: Read `5` by `1` from `0⁺` (`5 = 0 + 5`)
-  let e0Pos_s3 : Endpoint s3.val.1.L := ⟨⟨0, .pos⟩, he0_s2⟩
-  have hOwnDual_s3 : s3.val.1.o (Endpoint.dual e0Pos_s3) = 1 := rfl
+  let e0Pos_s3 : LiveEndpoint s3.val.1.L := ⟨⟨0, .pos⟩, he0_s2⟩
+  have hOwnDual_s3 : s3.val.1.o (LiveEndpoint.dual e0Pos_s3) = 1 := rfl
   have hh0Pos_s3 : s3.val.1.h e0Pos_s3 = 0 + 5 := rfl
   have hLook1_s3 : s3.val.2.lookup 1 = some 4 := rfl
   have r4 : RawStep5 incRel s3.val
@@ -70,9 +70,9 @@ theorem concrete_full_lifecycle_to_empty :
   let s4 : State5 Nat Nat Nat := ⟨_, step5_preserves_valid s3.property r4⟩
 
   -- Step 5: Self-transfer (`p = q = 0⁺`) from `0` to `1`
-  let e0Pos_s4 : Endpoint s4.val.1.L := ⟨⟨0, .pos⟩, he0_s2⟩
+  let e0Pos_s4 : LiveEndpoint s4.val.1.L := ⟨⟨0, .pos⟩, he0_s2⟩
   have hOwn0Pos_s4 : s4.val.1.o e0Pos_s4 = 0 := rfl
-  have hDual_s4 : s4.val.1.o (Endpoint.dual e0Pos_s4) = 1 := rfl
+  have hDual_s4 : s4.val.1.o (LiveEndpoint.dual e0Pos_s4) = 1 := rfl
   have r5 : RawStep5 incRel s4.val (s4.val.1.reassign e0Pos_s4 1, s4.val.2) :=
     .transfer hOwn0Pos_s4 hOwn0Pos_s4 hDual_s4
   let s5 : State5 Nat Nat Nat := ⟨_, step5_preserves_valid s4.property r5⟩
@@ -80,11 +80,11 @@ theorem concrete_full_lifecycle_to_empty :
   -- Step 6: Executor reduction of `0` (`O_0 = ∅`)
   have h0InDom_s5 : (0 : Nat) ∈ s5.val.2.dom := by
     rw [FinMap.mem_dom_iff_exists]; exact ⟨6, rfl⟩
-  have h0Empty_s5 : s5.val.1.ownedRefs 0 = ∅ := by
+  have h0Empty_s5 : s5.val.1.ownedEndpoints 0 = ∅ := by
     ext p
-    simp only [SharedState.mem_ownedRefs_iff, FinSet.not_mem_empty, iff_false]
+    simp only [SharedState.mem_ownedEndpoints_iff, FinSet.not_mem_empty, iff_false]
     rintro ⟨hp, hop⟩
-    have hp0 : p.chan = 0 := by
+    have hp0 : p.channel = 0 := by
       rcases FinSet.mem_insert.mp hp with h | h
       · exact h
       · exact False.elim (FinSet.not_mem_empty _ h)
@@ -94,7 +94,7 @@ theorem concrete_full_lifecycle_to_empty :
     · change (1 : Nat) = 0 at hop; cases hop
     · change (1 : Nat) = 0 at hop; cases hop
   have r6 : RawStep5 incRel s5.val (s5.val.1, s5.val.2.erase 0) :=
-    .execReduce h0InDom_s5 h0Empty_s5
+    .terminate h0InDom_s5 h0Empty_s5
   let s6 : State5 Nat Nat Nat := ⟨_, step5_preserves_valid s5.property r6⟩
 
   -- Step 7: Empty channel reduction of co-located channel `0` on `1`
@@ -103,22 +103,22 @@ theorem concrete_full_lifecycle_to_empty :
   have hhPos_s6 : s6.val.1.h ⟨⟨0, .pos⟩, he0_s6⟩ = 0 := rfl
   have hhNeg_s6 : s6.val.1.h ⟨⟨0, .neg⟩, he0_s6⟩ = 0 := rfl
   have r7 : RawStep5 incRel s6.val (s6.val.1.removeChannel 0, s6.val.2) :=
-    .chanReduce he0_s6 hoEq_s6 hhPos_s6 hhNeg_s6
+    .close he0_s6 hoEq_s6 hhPos_s6 hhNeg_s6
   let s7 : State5 Nat Nat Nat := ⟨_, step5_preserves_valid s6.property r7⟩
 
   -- Step 8: Executor reduction of `1` (`O_1 = ∅` since `L = ∅`)
   have h1InDom_s7 : (1 : Nat) ∈ s7.val.2.dom := by
     rw [FinMap.mem_dom_iff_exists]; exact ⟨9, rfl⟩
-  have h1Empty_s7 : s7.val.1.ownedRefs 1 = ∅ := by
+  have h1Empty_s7 : s7.val.1.ownedEndpoints 1 = ∅ := by
     ext p
-    simp only [SharedState.mem_ownedRefs_iff, FinSet.not_mem_empty, iff_false]
+    simp only [SharedState.mem_ownedEndpoints_iff, FinSet.not_mem_empty, iff_false]
     rintro ⟨hp, _⟩
     rcases FinSet.mem_erase.mp hp with ⟨hne, hp'⟩
     rcases FinSet.mem_insert.mp hp' with hEq | hEmp
     · exact hne hEq
     · exact FinSet.not_mem_empty _ hEmp
   have r8 : RawStep5 incRel s7.val (s7.val.1, s7.val.2.erase 1) :=
-    .execReduce h1InDom_s7 h1Empty_s7
+    .terminate h1InDom_s7 h1Empty_s7
   let s8 : State5 Nat Nat Nat := ⟨_, step5_preserves_valid s7.property r8⟩
 
   -- Verify `s8 = emptyState5` via `empty_state5_unique`
@@ -176,8 +176,8 @@ theorem concrete_derived_connection_witness :
 /-! ## 2. Comprehensive Axiom Dependency Audit -/
 
 -- Supporting Resource Algebra
-#print axioms Res.single_zero_ne_empty
-#print axioms Res.disjoint_single_iff
+#print axioms ResourceConfiguration.single_zero_ne_empty
+#print axioms ResourceConfiguration.disjoint_single_iff
 
 -- M0: Refinement Composition & Invariant Pullback
 #print axioms Refines.trans
@@ -198,8 +198,8 @@ theorem concrete_derived_connection_witness :
 #print axioms m3_realizes_m2
 #print axioms m3_refines_m2
 #print axioms private_data_isolation
-#print axioms private_exec_independence
-#print axioms private_alloc_independence
+#print axioms private_execution_independence
+#print axioms private_allocation_independence
 
 -- M4: Validity Preservation, M4 ≼ M3, Linear Ownership, Data-Space Decomposition & Directed Access
 #print axioms step4_preserves_valid
@@ -207,8 +207,8 @@ theorem concrete_derived_connection_witness :
 #print axioms m4_linear_ownership
 #print axioms m4_unique_live_owner
 #print axioms m4_paired_channel_endpoints
-#print axioms payload_decomp_equiv
-#print axioms in_inter_out_eq_private
+#print axioms payloadDecomposition
+#print axioms readable_inter_writable_eq_self
 #print axioms write_uniform_in_outgoing_buffer
 #print axioms read_requires_complementary_ownership
 
@@ -217,9 +217,9 @@ theorem concrete_derived_connection_witness :
 #print axioms step5_preserves_valid
 #print axioms m5_refines_m4
 #print axioms m5_linear_ownership
-#print axioms m5_paired_endpoints
+#print axioms m5_paired_channel_endpoints
 #print axioms m5_private_isolation
-#print axioms local_view_sufficiency
+#print axioms context_sufficiency
 #print axioms structural_locality_new_channel
 #print axioms structural_locality_transfer
 #print axioms component_isolation
@@ -236,9 +236,9 @@ theorem concrete_derived_connection_witness :
 #print axioms m5_refines_m1
 #print axioms m5_refines_m0
 #print axioms m0_invariant_to_m5
-#print axioms kernel_inherits_m5_inductive
-#print axioms kernel_inherits_m5_invariant
-#print axioms kernel_inherits_component_isolation
+#print axioms simulation_inherits_m5_inductive
+#print axioms simulation_inherits_m5_invariant
+#print axioms simulation_inherits_component_isolation
 
 -- Concrete End-to-End Execution Witnesses
 #print axioms concrete_full_lifecycle_to_empty

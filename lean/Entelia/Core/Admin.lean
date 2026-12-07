@@ -36,7 +36,7 @@ set_option linter.unusedSectionVars false
 /-- Root's requests (C11.2.2). -/
 inductive RReq (N E K : Type) where
   | create (n : N) (k : K)
-  | register (n : N) (f : Ref E)
+  | register (n : N) (f : Endpoint E)
   | unregister (n : N)
   | lookup (n : N)
   deriving DecidableEq
@@ -44,32 +44,32 @@ inductive RReq (N E K : Type) where
 /-- The User's administrative items (C11.1). -/
 inductive Item (N E K : Type) where
   | send (r : RReq N E K)
-  | regVia (n : N) (p : Ref E)
+  | regVia (n : N) (p : Endpoint E)
   deriving DecidableEq
 
 /-- Root's accepted work (C11.2.2). -/
 inductive Job (N E K : Type) where
   | create (n : N) (k : K)
-  | connect (n : N) (p : Ref E)
+  | connect (n : N) (p : Endpoint E)
   deriving DecidableEq
 
 /-- The parameters User and Root share. -/
 structure Admin (N E K C : Type) where
   /-- `u`'s administrative endpoint `e₀⁺`; Root reads configuration through `e₀⁻`. -/
-  e0 : Ref E
+  e0 : Endpoint E
   msg : RReq N E K → C
   req : C → Option (RReq N E K)
   /-- The initial data of a child Root creates. -/
   init : K → C
   uenc : List (Item N E K) → C
   uget : C → Option (List (Item N E K))
-  renc : List (N × Ref E) × List (Job N E K) → C
-  rget : C → Option (List (N × Ref E) × List (Job N E K))
+  renc : List (N × Endpoint E) × List (Job N E K) → C
+  rget : C → Option (List (N × Endpoint E) × List (Job N E K))
 
 variable {N E K C : Type} [DecidableEq N] [DecidableEq E] [CommMonoid C]
 
 /-- The names of a registry. -/
-def regNames (D : List (N × Ref E)) : List N := D.map Prod.fst
+def regNames (D : List (N × Endpoint E)) : List N := D.map Prod.fst
 
 namespace Admin
 
@@ -81,7 +81,7 @@ def sendFrag (d : C) : List (RReq N E K) → List (LStep E C)
   | r :: rs => .comp (d + A.msg r) :: .write A.e0 d (A.msg r) :: sendFrag d rs
 
 /-- The register path's fragment (C11.1, C11.2.2). -/
-def regFrag (d : C) (n : N) (p : Ref E) (g : E) (σ : Sign) : List (LStep E C) :=
+def regFrag (d : C) (n : N) (p : Endpoint E) (g : E) (σ : Sign) : List (LStep E C) :=
   [.dup p g σ, .xfer ⟨g, σ⟩ A.e0, .comp (d + A.msg (.register n ⟨g, σ⟩)),
     .write A.e0 d (A.msg (.register n ⟨g, σ⟩))]
 
@@ -106,12 +106,12 @@ def userP (I : Instance E C) (τ : I.T) : SProg I τ where
   Rh _ _ := True
 
 /-- C11.2.2: `RegisterAllowed(Λ, n, f)`. -/
-def RegisterAllowed (Λ : LView E C) (D : List (N × Ref E)) (n : N) (f : Ref E) : Prop :=
+def RegisterAllowed (Λ : LView E C) (D : List (N × Endpoint E)) (n : N) (f : Endpoint E) : Prop :=
   Λ.owned f ∧ f ≠ A.e0.dual ∧ n ∉ regNames D
 
 /-- C11.2: Root's handlers, for a message `m` read through `p`. -/
-def RootH (Λ : LView E C) (x : List (N × Ref E) × List (Job N E K)) (p : Ref E) (m : C)
-    (x' : List (N × Ref E) × List (Job N E K)) : Prop :=
+def RootH (Λ : LView E C) (x : List (N × Endpoint E) × List (Job N E K)) (p : Endpoint E) (m : C)
+    (x' : List (N × Endpoint E) × List (Job N E K)) : Prop :=
   x' = x ∨
   (p = A.e0.dual ∧ ∃ n k, A.req m = some (.create n k) ∧ x' = (x.1, x.2 ++ [.create n k])) ∨
   (p = A.e0.dual ∧ ∃ n f, A.req m = some (.register n f) ∧ A.RegisterAllowed Λ x.1 n f ∧
@@ -121,8 +121,8 @@ def RootH (Λ : LView E C) (x : List (N × Ref E) × List (Job N E K)) (p : Ref 
   (∃ n, A.req m = some (.lookup n) ∧ x' = (x.1, x.2 ++ [.connect n p]))
 
 /-- C11.2: Root's transitions. -/
-def RootT (x : List (N × Ref E) × List (Job N E K)) (o : List (LStep E C))
-    (x' : List (N × Ref E) × List (Job N E K)) : Prop :=
+def RootT (x : List (N × Endpoint E) × List (Job N E K)) (o : List (LStep E C))
+    (x' : List (N × Endpoint E) × List (Job N E K)) : Prop :=
   (∃ j js, x.2 = j :: js ∧ o = [] ∧ x' = (x.1, js)) ∨
   (∃ n k js e σ, x.2 = .create n k :: js ∧ n ∉ regNames x.1 ∧
     o = [.comp (A.renc x + A.init k), .spawn (A.init k) e σ] ∧ x' = ((n, ⟨e, σ⟩) :: x.1, js)) ∨
@@ -131,7 +131,7 @@ def RootT (x : List (N × Ref E) × List (Job N E K)) (o : List (LStep E C))
 
 /-- C11.2: the Root program. -/
 def rootP (I : Instance E C) (τ : I.T) : SProg I τ where
-  X := List (N × Ref E) × List (Job N E K)
+  X := List (N × Endpoint E) × List (Job N E K)
   Ctl := Unit
   ctl _ := ()
   In := Empty

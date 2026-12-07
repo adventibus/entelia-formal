@@ -57,18 +57,18 @@ def ConformsThroughout (P : List (CommittedExecution E C) → Prop) (cre : Cre U
   ∀ j ≤ tr.length, P (retainedHistory cre (tr.take j))
 
 /-- An endpoint is moved by a step: transferred, or its channel closed. -/
-def Moves (r : Ref E) : LStep E C → Prop
+def Moves (r : Endpoint E) : LStep E C → Prop
   | .xfer p _ => p = r
-  | .close e => e = r.chan
+  | .close e => e = r.channel
   | _ => False
 
 /-- No step of `lw` outside `S` moves an endpoint of `rs` (the no-later-move condition). -/
-def NoOtherMove (lw : List (LStep E C)) (S : List Nat) (rs : List (Ref E)) : Prop :=
+def NoOtherMove (lw : List (LStep E C)) (S : List Nat) (rs : List (Endpoint E)) : Prop :=
   ∀ (j : Nat), ∀ t, lw[j]? = some t → j ∉ S → ∀ r ∈ rs, ¬ Moves r t
 
 /-- The no-later-move condition of a delivery commit: nothing moves `d̄`, `g` or `r̄`, and `d`
     moves only by its transfer over `g`. -/
-def DeliveryUndisturbed (lw : List (LStep E C)) (g : Ref E) (r : Option (Ref E)) (d : Ref E) : Prop :=
+def DeliveryUndisturbed (lw : List (LStep E C)) (g : Endpoint E) (r : Option (Endpoint E)) (d : Endpoint E) : Prop :=
   ∀ t ∈ lw, ¬ Moves d.dual t ∧ ¬ Moves g t ∧ (Moves d t → t = .xfer d g) ∧
     ∀ r0, r = some r0 → ¬ Moves r0.dual t
 
@@ -88,7 +88,7 @@ def RunHypotheses (ℓ : C → C → Prop) (M0 : RawState4 U E C) (tr : List (Tr
 
 /-- No step of `lw` after index `j` moves an endpoint of `rs`, whether or not it is an effect
     step. -/
-def NoMoveAfter (lw : List (LStep E C)) (j : Nat) (rs : List (Ref E)) : Prop :=
+def NoMoveAfter (lw : List (LStep E C)) (j : Nat) (rs : List (Endpoint E)) : Prop :=
   ∀ (j' : Nat), ∀ t, j < j' → lw[j']? = some t → ∀ r ∈ rs, ¬ Moves r t
 
 /-! ## Registry (C5.2) -/
@@ -144,7 +144,7 @@ def DiscoveryCorrectness {N K : Type} (ℓ : C → C → Prop) (M0 : RawState4 U
     NoOtherMove lw S [q.dual, cb.dual, g, g.dual] →
     OwnerIs M0 (stateAt M0 tr j) creA cb.dual → OwnerIs M0 (stateAt M0 tr j) creP q.dual →
     OwnerIs M0 (stateAt M0 tr (j + 1)) creA g ∧ OwnerIs M0 (stateAt M0 tr (j + 1)) creP g.dual ∧
-      g.chan ∉ (stateAt M0 tr j).k.M.1.L
+      g.channel ∉ (stateAt M0 tr j).k.M.1.L
 
 /-! ## Provider (C4.2) -/
 
@@ -219,7 +219,7 @@ def EnvironmentDeliveryCorrectness (ℓ : C → C → Prop) (M0 : RawState4 U E 
     holds `d`, and from `B`'s acceptance (after `ja`) its RegistryRef is `Endpoint(d)`. These
     are hypotheses, not contracts. -/
 theorem persistent_access_of_retention {M0 : RawState4 U E C} {ρE : EnvironmentInterpretation E C}
-    {tr : List (TraceStep W X U E C)} {creB creR : Cre U} {d : Ref E} {jd ja j : Nat}
+    {tr : List (TraceStep W X U E C)} {creB creR : Cre U} {d : Endpoint E} {jd ja j : Nat}
     (hR : HoldsDuring M0 tr creR d.dual (jd + 1) j) (hB : HoldsDuring M0 tr creB d (jd + 1) j)
     (href : ∀ j', ja < j' → j' ≤ j → ∀ b dB,
       (ids M0 (stateAt M0 tr j').k.J).exec b = some creB →
@@ -236,7 +236,7 @@ theorem persistent_access_of_retention {M0 : RawState4 U E C} {ρE : Environment
     owns `d̄` in the actual state (with canonical names), so its persistent access to any
     other registry through `d` fails. The converse does not hold. -/
 def ObservedOwnership (ℓ : C → C → Prop) (M0 : RawState4 U E C) : Prop :=
-  ∀ (tr : List (TraceStep W X U E C)) creB j r (p : Ref E),
+  ∀ (tr : List (TraceStep W X U E C)) creB j r (p : Endpoint E),
     RunHypotheses ℓ M0 tr → CanonicalNamesFor creB tr → (stateAt M0 tr j).right creB = some r →
     r.view.owned p → OwnerIs M0 (stateAt M0 tr j) creB p
 
@@ -253,7 +253,7 @@ def ObservedOwnership (ℓ : C → C → Prop) (M0 : RawState4 U E C) : Prop :=
     and `d̄`; `B` keeps its reference. -/
 def CompositionHypotheses (M0 : RawState4 U E C) (π : Protocol E Msg) (ρE : EnvironmentInterpretation E C) (P : Provider.Role E Msg)
     (tr : List (TraceStep W X U E C)) (creA creP creB creR : Cre U) (j2 j4 j5 j : Nat)
-    (cb : Ref E) (v : C) (hd : Provider.Handover E) (d : Ref E) : Prop :=
+    (cb : Endpoint E) (v : C) (hd : Provider.Handover E) (d : Endpoint E) : Prop :=
   j2 < j4 ∧ j4 < j5 ∧ j5 < j ∧
   -- provisioning (V-1, V-2) with E3
   (∃ ΛP lwP m S i q acc, CommitsAt tr j2 creP ΛP lwP ∧
@@ -282,7 +282,7 @@ def CompositionHypotheses (M0 : RawState4 U E C) (π : Protocol E Msg) (ρE : En
     holds `g` with `ḡ = h` held by `B`, and `B` has persistent access to `R` through the
     endpoint `A` delivered. -/
 def CompositionConclusion (M0 : RawState4 U E C) (ρE : EnvironmentInterpretation E C) (tr : List (TraceStep W X U E C))
-    (creA creB creR : Cre U) (j2 j : Nat) (v : C) (hd : Provider.Handover E) (d : Ref E) : Prop :=
+    (creA creB creR : Cre U) (j2 j : Nat) (v : C) (hd : Provider.Handover E) (d : Endpoint E) : Prop :=
   (∃ b, (ids M0 (stateAt M0 tr (j2 + 1)).k.J).exec b = some creB ∧
     (stateAt M0 tr (j2 + 1)).k.M.2.lookup b = some v) ∧
   OwnerIs M0 (stateAt M0 tr j) creA hd.requesterEnd ∧ OwnerIs M0 (stateAt M0 tr j) creB hd.childEnd ∧
@@ -306,14 +306,14 @@ def CompositionUnit (ℓ : C → C → Prop) (M0 : RawState4 U E C) (π : Protoc
 
 /-- Retention: whenever `cre` owns `p` at some state up to `j2`, it owns it from then to
     `j2`. It does not say that `cre` ever owns `p`. -/
-def Keeps (M0 : RawState4 U E C) (tr : List (TraceStep W X U E C)) (cre : Cre U) (p : Ref E)
+def Keeps (M0 : RawState4 U E C) (tr : List (TraceStep W X U E C)) (cre : Cre U) (p : Endpoint E)
     (j2 : Nat) : Prop :=
   ∀ j j', j ≤ j' → j' ≤ j2 → OwnerIs M0 (stateAt M0 tr j) cre p →
     OwnerIs M0 (stateAt M0 tr j') cre p
 
 /-- Retention by whoever holds `p`: every executor that owns `p` at a state up to `j2` keeps
     it to `j2` (H3 for the handover end, whoever the child is). -/
-def KeptByHolder (M0 : RawState4 U E C) (tr : List (TraceStep W X U E C)) (p : Ref E) (j2 : Nat) :
+def KeptByHolder (M0 : RawState4 U E C) (tr : List (TraceStep W X U E C)) (p : Endpoint E) (j2 : Nat) :
     Prop :=
   ∀ cre, Keeps M0 tr cre p j2
 
@@ -325,7 +325,7 @@ def KeptByHolder (M0 : RawState4 U E C) (tr : List (TraceStep W X U E C)) (p : R
     Excluded: lookups executed while the requester does not hold its end, or while the
     service does not hold its entry. -/
 def LookupConditions {N K : Type} (M0 : RawState4 U E C) (Rg : Registry.Role N K E Msg)
-    (tr : List (TraceStep W X U E C)) (creA creP : Cre U) (m : Msg) (cb gL : Ref E)
+    (tr : List (TraceStep W X U E C)) (creA creP : Cre U) (m : Msg) (cb gL : Endpoint E)
     (h : List (CommittedExecution E C)) : Prop :=
   ∀ c ∈ h, ∀ S, Registry.LookupEffect Rg m cb [gL] c.view c.steps S →
     OwnerIs M0 (stateAt M0 tr c.traceIndex) creA cb.dual ∧
@@ -344,7 +344,7 @@ def LookupConditions {N K : Type} (M0 : RawState4 U E C) (Rg : Registry.Role N K
     the provider may transfer `g` over `ḡL` before handing `gL` to the requester, and `g` then
     does not reach the requester). -/
 def ProvisioningConditions (π : Protocol E Msg) (ρE : EnvironmentInterpretation E C)
-    (P : Provider.Role E Msg) (jL : Nat) (m : Msg) (cb g : Ref E)
+    (P : Provider.Role E Msg) (jL : Nat) (m : Msg) (cb g : Endpoint E)
     (h : List (CommittedExecution E C)) : Prop :=
   ∀ c ∈ h, ∀ S i q v acc hd,
     Provider.ProvisioningEffect (ProvisioningEnvironment ρE) P m (some cb) [g] c.view c.steps S i q v acc (some hd) →
@@ -410,7 +410,7 @@ def SystemComposition {N K : Type} (I : Instance E C) (T : I.T → Prop) (M0 : R
       (∃ (ro : MessageOccurrence Msg), ∃ Λ, ReadOccurrence (retainedHistory creReg (tr.take jL)) ro cb0 ∧
         ro.message = mL ∧ viewAt (retainedHistory creReg (tr.take jL)) ro.step = some Λ ∧ Rg.allow Λ cb0 mL) ∧
       OwnerIs M0 (stateAt M0 tr (jR + 1)) creA gL ∧ OwnerIs M0 (stateAt M0 tr (jR + 1)) creP gL.dual ∧
-      gL.chan ∉ (stateAt M0 tr jR).k.M.1.L ∧
+      gL.channel ∉ (stateAt M0 tr jR).k.M.1.L ∧
       OwnerIs M0 (stateAt M0 tr j2) creA gL ∧
       (∃ (ro : MessageOccurrence Msg), ∃ Λ, ReadOccurrence (retainedHistory creP (tr.take jP)) ro gL.dual ∧
         ro.message = mP ∧ viewAt (retainedHistory creP (tr.take jP)) ro.step = some Λ ∧ P.accepts Λ gL.dual mP) ∧

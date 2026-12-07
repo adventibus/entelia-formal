@@ -76,10 +76,10 @@ theorem commit5 : Commit inc M0 k4 0 w5 k5 := by
   exact ⟨⟨6, rfl, by decide, by decide⟩, rfl, trivial⟩
 
 /-- After the transfer, `1` owns no endpoint. -/
-theorem owns_none : (apply k5.M (.xfer ⟨0, .neg⟩ ⟨0, .neg⟩ 0)).1.ownedRefs 1 = ∅ := by
+theorem owns_none : (apply k5.M (.xfer ⟨0, .neg⟩ ⟨0, .neg⟩ 0)).1.ownedEndpoints 1 = ∅ := by
   apply FinSet.ext
   intro p
-  simp only [SharedState.mem_ownedRefs_iff, FinSet.not_mem_empty, iff_false]
+  simp only [SharedState.mem_ownedEndpoints_iff, FinSet.not_mem_empty, iff_false]
   rintro ⟨hp, ho⟩
   obtain ⟨c, s⟩ := p
   have hc : c = 0 ∨ c = 1 := by
@@ -140,7 +140,7 @@ theorem final_ids :
 /-! ## Worker semantics (E12): an empty execution, then a change by another executor -/
 
 /-- The context of `3` at `k6`: data `0`, endpoint `1⁺`, nothing incoming. -/
-def V3 : LocalView Nat Nat := ⟨0, k6.M.1.ownedRefs 3, incomingRefs k6.M.1 3⟩
+def V3 : Context Nat Nat := ⟨0, k6.M.1.ownedEndpoints 3, incomingPayloads k6.M.1 3⟩
 
 def k7 : EState Nat Nat Nat := ⟨k6.M, k6.J ++ [⟨1, .alloc 1 3 2, [], some V3⟩], 1⟩
 
@@ -162,7 +162,7 @@ theorem run8_valid : ValidE inc M0 k8 := e_S2 valid_M0 k8 run8
 /-- Before its empty commit, `3` is executable: it has no record. -/
 theorem executable6 : Executable M0 k6 3 :=
   ⟨.alloc 1 3 2, by decide, rfl, fun V h => by
-    have : lastDecl (.alloc 1 3 2) k6.J = (none : Option (LocalView Nat Nat)) := rfl
+    have : lastDecl (.alloc 1 3 2) k6.J = (none : Option (Context Nat Nat)) := rfl
     rw [this] at h; cases h⟩
 
 /-- After it, `3` is not executable: its context is the declared one (E-X1). -/
@@ -174,10 +174,10 @@ theorem executable8 : Executable M0 k8 3 := by
   refine ⟨.alloc 1 3 2, by decide, rfl, fun V h hc => ?_⟩
   have hl : lastDecl (.alloc 1 3 2) k8.J = some V3 := rfl
   rw [hl] at h; cases h
-  have h1 := congrArg (Option.map fun v : LocalView Nat Nat => v.incoming.lookup ⟨1, .pos⟩) hc
-  have h2 : Option.map (fun v : LocalView Nat Nat => v.incoming.lookup ⟨1, .pos⟩)
+  have h1 := congrArg (Option.map fun v : Context Nat Nat => v.incoming.lookup ⟨1, .pos⟩) hc
+  have h2 : Option.map (fun v : Context Nat Nat => v.incoming.lookup ⟨1, .pos⟩)
       (ctx k8.M 3) = some (some 2) := by decide
-  have h3 : Option.map (fun v : LocalView Nat Nat => v.incoming.lookup ⟨1, .pos⟩)
+  have h3 : Option.map (fun v : Context Nat Nat => v.incoming.lookup ⟨1, .pos⟩)
       (some V3) = some (some 0) := by decide
   rw [h2, h3] at h1; cases h1
 

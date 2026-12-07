@@ -77,7 +77,7 @@ theorem idPath_exec_cases {g i : Nat} {b : U} {c : Cre U} :
 
 /-- A realized spawn is a local spawn with the same data. -/
 theorem rpath_spawn {a a' b : U} {v : C} {e : E} {σ : Sign} :
-    ∀ {ρ : E → E} {α : Ref E → C} {lw : List (LStep E C)} {t : List (TStep U E C)}
+    ∀ {ρ : E → E} {α : Endpoint E → C} {lw : List (LStep E C)} {t : List (TStep U E C)}
       {ρn : E → E}, RPath a ρ α lw t ρn → TStep.spawn a' b v e σ ∈ t →
       ∃ e', LStep.spawn v e' σ ∈ lw
   | _, _, [], [], _, _, h => by simp at h
@@ -114,7 +114,7 @@ theorem rpath_spawn {a a' b : U} {v : C} {e : E} {σ : Sign} :
 
 /-- A local `term` is realized by `rede` of the actor. -/
 theorem rpath_term {a : U} :
-    ∀ {ρ : E → E} {α : Ref E → C} {lw : List (LStep E C)} {t : List (TStep U E C)}
+    ∀ {ρ : E → E} {α : Endpoint E → C} {lw : List (LStep E C)} {t : List (TStep U E C)}
       {ρn : E → E}, RPath a ρ α lw t ρn → LStep.term ∈ lw → TStep.rede a ∈ t
   | _, _, [], _, _, _, h => by simp at h
   | _, _, _ :: _, [], _, h, _ => by cases ‹LStep E C› <;> simp [RPath] at h

@@ -17,7 +17,7 @@ open Entelia.Foundation Entelia.Execution
 variable {U E C : Type} [DecidableEq U] [DecidableEq E] [CommMonoid C]
 
 /-- The values written to resource `q` by the steps of an execution. -/
-def writesTo (q : Ref E) : List (TStep U E C) → C
+def writesTo (q : Endpoint E) : List (TStep U E C) → C
   | [] => 0
   | .write q' _ v :: w => (if q' = q then v else 0) + writesTo q w
   | _ :: w => writesTo q w
@@ -28,11 +28,11 @@ def allocIndex : Option (CRef E) → Nat
   | _ => 0
 
 /-- D4: the values that other executors wrote to `h(p̄)` in records numbered after `j` and
-    after the allocation `κ(p.chan)`. `Arr_J(j, cre, p)` is `Arr J j cre CId_J p`: the
+    after the allocation `κ(p.channel)`. `Arr_J(j, cre, p)` is `Arr J j cre CId_J p`: the
     allocation is read from the identities of the current journal. -/
 def Arr (J : List (Record U E C)) (obs : Nat) (cre : Cre U) (κ : E → Option (CRef E))
-    (p : Ref E) : C :=
-  ((J.drop (max obs (allocIndex (κ p.chan)))).map
+    (p : Endpoint E) : C :=
+  ((J.drop (max obs (allocIndex (κ p.channel)))).map
     (fun j => if j.cre = cre then 0 else writesTo p.dual j.steps)).foldr (· + ·) 0
 
 /-- D4: `Rel(Λ, j, k, cre)`; `j` is the journal length at observation. A channel known at
@@ -46,17 +46,17 @@ def Rel (M0 : RawState4 U E C) (Λ : LView E C) (obs : Nat) (k : EState U E C) (
       (Λ.owned p.dual → Arr k.J obs cre (ids M0 k.J).chan p = 0)
 
 /-- `ρ p`: the channel of `p` renamed. -/
-def rn (ρ : E → E) (p : Ref E) : Ref E := ⟨ρ p.chan, p.sign⟩
+def rn (ρ : E → E) (p : Endpoint E) : Endpoint E := ⟨ρ p.channel, p.sign⟩
 
 /-- Arrivals reset on a new allocation of local name `e`: a new channel has none. -/
-def zeroAt (α : Ref E → C) (e : E) : Ref E → C := fun r => if r.chan = e then 0 else α r
+def zeroAt (α : Endpoint E → C) (e : E) : Endpoint E → C := fun r => if r.channel = e then 0 else α r
 
 /-- D5: the realization walk. Each local step corresponds to one concrete step of actor
     `a` under the current renaming `ρ`; a read leaves the local residual plus the recorded
     arrivals; an allocation maps its local name to the actual fresh name. The last
     argument is the final renaming. -/
 def RPath (a : U) :
-    (E → E) → (Ref E → C) → List (LStep E C) → List (TStep U E C) → (E → E) → Prop
+    (E → E) → (Endpoint E → C) → List (LStep E C) → List (TStep U E C) → (E → E) → Prop
   | ρ, _, [], [], ρn => ρn = ρ
   | ρ, α, .comp d' :: lw, t :: w, ρn => t = .comp a d' ∧ RPath a ρ α lw w ρn
   | ρ, α, .write p d v :: lw, t :: w, ρn => t = .write (rn ρ p) d v ∧ RPath a ρ α lw w ρn

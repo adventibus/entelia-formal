@@ -39,7 +39,7 @@ theorem provisioning_correctness (I : Instance E C) (T : I.T → Prop) (M0 : Raw
     hcan st (List.mem_of_getElem? hj) w x n lw hl _ hR
   refine ⟨heff.2.1, ?_, ?_⟩
   · obtain ⟨τ, _, -, hT, hB⟩ := hconf r (hpre ▸ hr)
-    exact hch τ hT _ lw v q.chan q.sign hB (List.mem_of_getElem? hi)
+    exact hch τ hT _ lw v q.channel q.sign hB (List.mem_of_getElem? hi)
   · have hV : Valid4 st.pre.k.M := hpre ▸ core_run_valid hrun.1 hrun.2.1 j
     obtain ⟨b, hbM, hq, hd, hall⟩ := Provider.spawned_child hstep hc hV hi
     rw [← hpre, ← hpost]

@@ -19,7 +19,7 @@
   `(m, ext)` with no acceptance check at intake (the policy for an external request is `Prov`
   with `ρ = ext`, judged at execution). An external job is executed by spawning the child and
   the access grants, with no handover and no answer, or dropped. A job's endpoint is
-  `Option (Ref E)`, `none` for external. Whether a deployment exposes this ingress to the
+  `Option (Endpoint E)`, `none` for external. Whether a deployment exposes this ingress to the
   outside is the External API's configuration (CEM K4), not a property of every provider.
   Contract P does not constrain external provisioning; this witness's external commits have
   the effect of C4.2 with `ρ = ext` (`ext_effect`), so V-1/V-2 apply to them.
@@ -48,22 +48,22 @@ structure ProviderParams (E Msg : Type) where
   π : Protocol E Msg
   role : Provider.Role E Msg
   ρE : EnvironmentInterpretation E (Msgs Msg)
-  okMsg : Msg → List (Ref E) → Msg
+  okMsg : Msg → List (Endpoint E) → Msg
   refMsg : Msg → Msg
-  enc : List (Msg × Option (Ref E)) → Msgs Msg
-  get : Msgs Msg → Option (List (Msg × Option (Ref E)))
+  enc : List (Msg × Option (Endpoint E)) → Msgs Msg
+  get : Msgs Msg → Option (List (Msg × Option (Endpoint E)))
 
 /-- The steps of access grants `(k, f, σ)`: dup across `k` allocating `f` with sign `σ`, then
     transfer of the new end `⟨f, σ⟩` over `q` (C4.1 step 2). -/
-def grantSteps (q : Ref E) : List (Ref E × E × Sign) → List (LStep E C)
+def grantSteps (q : Endpoint E) : List (Endpoint E × E × Sign) → List (LStep E C)
   | [] => []
   | (k, f, σ) :: gs => .dup k f σ :: .xfer ⟨f, σ⟩ q :: grantSteps q gs
 
 /-- The child's end of a grant. -/
-def grantEnd (g : Ref E × E × Sign) : Ref E := ⟨g.2.1, g.2.2⟩
+def grantEnd (g : Endpoint E × E × Sign) : Endpoint E := ⟨g.2.1, g.2.2⟩
 
 /-- The grants as `Provider.AccessGrant`s, the first dup at index `j`. -/
-def grants (j : Nat) : List (Ref E × E × Sign) → List (Provider.AccessGrant E)
+def grants (j : Nat) : List (Endpoint E × E × Sign) → List (Provider.AccessGrant E)
   | [] => []
   | (k, f, σ) :: gs => ⟨k, j, j + 1, f, σ⟩ :: grants (j + 2) gs
 
@@ -73,7 +73,7 @@ variable (W : ProviderParams E Msg)
 
 /-- The handover and the answer: dup across the spawn end `⟨e, σ⟩` allocating `⟨f, τ⟩`,
     transfer it over `ρ`, write `ok [⟨f, τ⟩]` through `ρ`. -/
-def hoFrag (d' : C) (e : E) (σ : Sign) (f : E) (τ : Sign) (ρ : Ref E) (m : Msg) :
+def hoFrag (d' : C) (e : E) (σ : Sign) (f : E) (τ : Sign) (ρ : Endpoint E) (m : Msg) :
     List (LStep E C) :=
   [.dup ⟨e, σ⟩ f τ, .xfer ⟨f, τ⟩ ρ,
     .comp (d' + Msgs.single (W.okMsg m [⟨f, τ⟩])), .write ρ d' (Msgs.single (W.okMsg m [⟨f, τ⟩]))]
@@ -81,24 +81,24 @@ def hoFrag (d' : C) (e : E) (σ : Sign) (f : E) (τ : Sign) (ρ : Ref E) (m : Ms
 /-- The provisioning fragment for job `(m, ρ)` from data `d` (queue before) to `d'` (queue
     after): spawn the child with `v` (spawn end `⟨e, σ⟩`), the access grants `gs`, the
     handover and the answer. -/
-def provFrag (d d' v : C) (e : E) (σ : Sign) (gs : List (Ref E × E × Sign)) (f : E) (τ : Sign)
-    (ρ : Ref E) (m : Msg) : List (LStep E C) :=
+def provFrag (d d' v : C) (e : E) (σ : Sign) (gs : List (Endpoint E × E × Sign)) (f : E) (τ : Sign)
+    (ρ : Endpoint E) (m : Msg) : List (LStep E C) :=
   .comp (d + v) :: .spawn v e σ :: (grantSteps ⟨e, σ⟩ gs ++ W.hoFrag d' e σ f τ ρ m)
 
 /-- The refusal fragment: write `refused` through `ρ`. -/
-def refFrag (d' : C) (ρ : Ref E) (m : Msg) : List (LStep E C) :=
+def refFrag (d' : C) (ρ : Endpoint E) (m : Msg) : List (LStep E C) :=
   [.comp (d' + Msgs.single (W.refMsg m)), .write ρ d' (Msgs.single (W.refMsg m))]
 
 /-- The external provisioning fragment from data `d`: spawn the child with `v` (spawn end
     `⟨e, σ⟩`) and the access grants `gs`; no handover, no answer. -/
-def extFrag (d v : C) (e : E) (σ : Sign) (gs : List (Ref E × E × Sign)) : List (LStep E C) :=
+def extFrag (d v : C) (e : E) (σ : Sign) (gs : List (Endpoint E × E × Sign)) : List (LStep E C) :=
   .comp (d + v) :: .spawn v e σ :: grantSteps ⟨e, σ⟩ gs
 
 /-- The transitions: the head job is executed, refused or dropped. A channel job `(m, ρ)`
     is refused with a written refusal or provisioned with a handover and an answer; an
     external job `(m, ext)` is provisioned with no handover and no answer, or dropped. -/
-def T (Λ : LView E C) (x : List (Msg × Option (Ref E))) (o : List (LStep E C))
-    (x' : List (Msg × Option (Ref E))) : Prop :=
+def T (Λ : LView E C) (x : List (Msg × Option (Endpoint E))) (o : List (LStep E C))
+    (x' : List (Msg × Option (Endpoint E))) : Prop :=
   (∃ m ρ, x = (m, some ρ) :: x' ∧
     (o = [] ∨ o = W.refFrag (W.enc x') ρ m ∨
      ∃ v e σ gs f τ, Λ.owned ρ ∧ (∀ g ∈ gs, Λ.owned g.1) ∧
@@ -114,7 +114,7 @@ def T (Λ : LView E C) (x : List (Msg × Option (Ref E))) (o : List (LStep E C))
 
 /-- C4.1: the provider witness for type `τ` of instance `I`. -/
 def prog (I : Instance E C) (τ : I.T) : SProg I τ where
-  X := List (Msg × Option (Ref E))
+  X := List (Msg × Option (Endpoint E))
   Ctl := Unit
   ctl _ := ()
   In := Msg
@@ -182,8 +182,8 @@ variable {W : ProviderParams E Msg} {I : Instance E (Msgs Msg)} {τ : I.T}
     jobs, each a channel job from a read of its single message through its endpoint, accepted
     on the view at that read, or an external job of a provisioning request; and it writes
     nothing, dups nothing and transfers nothing. -/
-def IntakeFacts (W : ProviderParams E Msg) (Λ : LView E C) (x : List (Msg × Option (Ref E)))
-    (wi : List (LStep E C)) (Λk : LView E C) (xk : List (Msg × Option (Ref E))) : Prop :=
+def IntakeFacts (W : ProviderParams E Msg) (Λ : LView E C) (x : List (Msg × Option (Endpoint E)))
+    (wi : List (LStep E C)) (Λk : LView E C) (xk : List (Msg × Option (Endpoint E))) : Prop :=
   lviewAfter Λ wi = some Λk ∧ (∀ p d v, LStep.write p d v ∉ wi) ∧
   (∀ s ∈ wi, ∀ q f σ, s ≠ LStep.dup q f σ) ∧ (∀ s ∈ wi, ∀ p r, s ≠ LStep.xfer p r) ∧
   ∃ new, xk = x ++ new ∧ ∀ j ∈ new,
@@ -192,8 +192,8 @@ def IntakeFacts (W : ProviderParams E Msg) (Λ : LView E C) (x : List (Msg × Op
       W.role.isRequest j.1 ∧ W.role.accepts Λr ρ j.1) ∨
     (j.2 = none ∧ W.role.isRequest j.1)
 
-theorem intake {Λ : LView E C} {x : List (Msg × Option (Ref E))} {wi : List (LStep E C)}
-    {Λk : LView E C} {xk : List (Msg × Option (Ref E))} {evs : List (Ev E C (W.prog I τ).In)}
+theorem intake {Λ : LView E C} {x : List (Msg × Option (Endpoint E))} {wi : List (LStep E C)}
+    {Λk : LView E C} {xk : List (Msg × Option (Endpoint E))} {evs : List (Ev E C (W.prog I τ).In)}
     (hi : (W.prog I τ).Intake Λ x wi Λk xk evs) : W.IntakeFacts Λ x wi Λk xk := by
   refine SProg.Intake.rec
     (motive := fun Λ x wi Λk xk _ _ => W.IntakeFacts Λ x wi Λk xk) ?_ ?_ ?_ hi
@@ -249,7 +249,7 @@ theorem intake {Λ : LView E C} {x : List (Msg × Option (Ref E))} {wi : List (L
     rcases hx1 with rfl | ⟨hreq, hacc, rfl⟩
     · exact ⟨new, hxk, shift⟩
     · refine ⟨(μ, some p) :: new, ?_, fun j hj => ?_⟩
-      · rw [hxk]; exact List.append_assoc (α := Msg × Option (Ref E)) x [(μ, some p)] new
+      · rw [hxk]; exact List.append_assoc (α := Msg × Option (Endpoint E)) x [(μ, some p)] new
       rcases List.mem_cons.1 hj with rfl | hj
       · exact .inl ⟨p, rfl, 0, u, Λ, Nat.zero_lt_succ _, rfl, rfl, hreq, hacc⟩
       · exact shift j hj
@@ -279,7 +279,7 @@ theorem intake {Λ : LView E C} {x : List (Msg × Option (Ref E))} {wi : List (L
       · cases hs
       · exact h4 _ hs p r rfl
     refine ⟨(i, none) :: new, ?_, fun j hj => ?_⟩
-    · rw [hxk]; exact List.append_assoc (α := Msg × Option (Ref E)) x [(i, none)] new
+    · rw [hxk]; exact List.append_assoc (α := Msg × Option (Endpoint E)) x [(i, none)] new
     rcases List.mem_cons.1 hj with rfl | hj
     · exact .inr ⟨rfl, hreq⟩
     rcases hnew j hj with ⟨ρ, hρ, k, u', Λr, hlt, hi', hv, hreq', hacc⟩ | hext
@@ -288,8 +288,8 @@ theorem intake {Λ : LView E C} {x : List (Msg × Option (Ref E))} {wi : List (L
       exact hv
     · exact .inr hext
 
-theorem grantSteps_mem {q : Ref E} :
-    ∀ {gs : List (Ref E × E × Sign)} {s : LStep E C}, s ∈ grantSteps q gs →
+theorem grantSteps_mem {q : Endpoint E} :
+    ∀ {gs : List (Endpoint E × E × Sign)} {s : LStep E C}, s ∈ grantSteps q gs →
       (∃ k f σ, s = LStep.dup k f σ) ∨ ∃ p, s = LStep.xfer p q
   | [], _, h => absurd h List.not_mem_nil
   | (k, f, σ) :: gs, s, h => by
@@ -300,7 +300,7 @@ theorem grantSteps_mem {q : Ref E} :
     · exact grantSteps_mem h
 
 /-- No fragment of the witness ends the executor, or writes outside its last two steps. -/
-theorem frag_no_term {Λk : LView E C} {xk x' : List (Msg × Option (Ref E))} {o : List (LStep E C)}
+theorem frag_no_term {Λk : LView E C} {xk x' : List (Msg × Option (Endpoint E))} {o : List (LStep E C)}
     (ht : (o = [] ∧ x' = xk) ∨ W.T Λk xk o x') : LStep.term ∉ o := by
   rcases ht with ⟨rfl, -⟩ | ⟨m, ρ, -, rfl | rfl | ⟨_, _, _, _, _, _, _, _, _, _, rfl⟩⟩ |
       ⟨m, -, rfl | ⟨_, _, _, _, _, _, _, rfl⟩⟩
@@ -335,13 +335,13 @@ theorem commit_shape {Λ : LView E C} {w : List (LStep E C)} (hB : (W.prog I τ)
     · exact absurd (ho ▸ List.mem_append_right o' (List.mem_singleton_self _)) (frag_no_term ht')
 
 /-- The view after a non-empty commit of the witness holds the new queue. -/
-theorem final_priv {Λ Λ' : LView E C} {wi o : List (LStep E C)} {x' : List (Msg × Option (Ref E))}
+theorem final_priv {Λ Λ' : LView E C} {wi o : List (LStep E C)} {x' : List (Msg × Option (Endpoint E))}
     (hl : LExec I.ℓ Λ (wi ++ o ++ [LStep.comp (W.enc x')]) (some Λ')) : Λ'.priv = W.enc x' := by
   rw [CEM.lexec_priv hl, lpriv_append_comp]
 
 /-- The witness's commits do not end the executor. -/
 theorem no_term {Λ : LView E C} {wi o : List (LStep E C)} {Λk : LView E C}
-    {xk x' : List (Msg × Option (Ref E))} {x0 : List (Msg × Option (Ref E))} {evs : List (Ev E C (W.prog I τ).In)}
+    {xk x' : List (Msg × Option (Endpoint E))} {x0 : List (Msg × Option (Endpoint E))} {evs : List (Ev E C (W.prog I τ).In)}
     (hi : (W.prog I τ).Intake Λ x0 wi Λk xk evs) (ht : (o = [] ∧ x' = xk) ∨ W.T Λk xk o x')
     {r : Option (LView E C)} (hl : LExec I.ℓ Λ (wi ++ o ++ [LStep.comp (W.enc x')]) r) :
     ∃ Λ', r = some Λ' := by
@@ -356,8 +356,8 @@ theorem no_term {Λ : LView E C} {wi o : List (LStep E C)} {Λk : LView E C}
       · exact frag_no_term ht hterm
     · simp at hterm
 where
-  intake_no_term : ∀ {Λ : LView E C} {x : List (Msg × Option (Ref E))} {wi : List (LStep E C)}
-      {Λk : LView E C} {xk : List (Msg × Option (Ref E))} {evs : List (Ev E C (W.prog I τ).In)},
+  intake_no_term : ∀ {Λ : LView E C} {x : List (Msg × Option (Endpoint E))} {wi : List (LStep E C)}
+      {Λk : LView E C} {xk : List (Msg × Option (Endpoint E))} {evs : List (Ev E C (W.prog I τ).In)},
       (W.prog I τ).Intake Λ x wi Λk xk evs → LStep.term ∉ wi := by
     intro Λ x wi Λk xk evs hi
     refine SProg.Intake.rec (motive := fun _ _ wi _ _ _ _ => LStep.term ∉ wi) ?_ ?_ ?_ hi
@@ -373,25 +373,25 @@ where
     commit before `k`, and accepted by the policy on the view at that read. External jobs
     have no read occurrence and no constraint here. -/
 def Jobs (W : ProviderParams E Msg) (h : List (CommittedExecution E C)) (k : Nat)
-    (x : List (Msg × Option (Ref E))) : Prop :=
+    (x : List (Msg × Option (Endpoint E))) : Prop :=
   ∀ j ∈ x, ∀ ρ, j.2 = some ρ → ∃ ro : MessageOccurrence Msg, ro.step.1 < k ∧
     ReadOccurrence h ro ρ ∧ ro.message = j.1 ∧ ∃ Λ, viewAt h ro.step = some Λ ∧
       W.role.accepts Λ ρ j.1
 
-theorem jobs_mono {h : List (CommittedExecution E C)} {k k' : Nat} {x : List (Msg × Option (Ref E))}
+theorem jobs_mono {h : List (CommittedExecution E C)} {k k' : Nat} {x : List (Msg × Option (Endpoint E))}
     (hj : W.Jobs h k x) (hk : k ≤ k') : W.Jobs h k' x := by
   intro j hm ρ hρ
   obtain ⟨ro, hlt, hr⟩ := hj j hm ρ hρ
   exact ⟨ro, Nat.lt_of_lt_of_le hlt hk, hr⟩
 
-theorem jobs_sub {h : List (CommittedExecution E C)} {k : Nat} {x y : List (Msg × Option (Ref E))}
+theorem jobs_sub {h : List (CommittedExecution E C)} {k : Nat} {x y : List (Msg × Option (Endpoint E))}
     (hj : W.Jobs h k x) (hs : ∀ j ∈ y, j ∈ x) : W.Jobs h k y :=
   fun j hm => hj j (hs j hm)
 
 /-- The intake of commit `k` keeps the invariant, with the jobs it queues read in commit `k`. -/
 theorem jobs_intake {h : List (CommittedExecution E C)} {k : Nat} {c : CommittedExecution E C}
     (hk : h[k]? = some c) {wi rest : List (LStep E C)} (hw : c.steps = wi ++ rest)
-    {x : List (Msg × Option (Ref E))} {Λk : LView E C} {xk : List (Msg × Option (Ref E))}
+    {x : List (Msg × Option (Endpoint E))} {Λk : LView E C} {xk : List (Msg × Option (Endpoint E))}
     {evs : List (Ev E C (W.prog I τ).In)} (hi : (W.prog I τ).Intake c.view x wi Λk xk evs)
     (hj : W.Jobs h k x) : W.Jobs h (k + 1) xk := by
   obtain ⟨-, -, -, -, new, hxk, hnew⟩ := intake hi
@@ -466,8 +466,8 @@ theorem take_mid {α : Type} (wi L M : List α) {i : Nat} (hi : i ≤ L.length) 
   rw [List.append_assoc, List.take_append, Nat.add_sub_cancel_left, List.take_append_of_le_length hi,
     List.take_of_length_le (Nat.le_add_right _ _)]
 
-theorem childFold_append (q : Ref E) (i : Nat) :
-    ∀ (j : Nat) (Ch : List (Ref E)) (w1 w2 : List (LStep E C)),
+theorem childFold_append (q : Endpoint E) (i : Nat) :
+    ∀ (j : Nat) (Ch : List (Endpoint E)) (w1 w2 : List (LStep E C)),
       Provider.childFold q i j Ch (w1 ++ w2) =
         Provider.childFold q i (j + w1.length) (Provider.childFold q i j Ch w1) w2
   | _, _, [], _ => rfl
@@ -476,7 +476,7 @@ theorem childFold_append (q : Ref E) (i : Nat) :
     rw [childFold_append q i (j + 1) _ w1 w2, List.length_cons, Nat.add_assoc, Nat.add_comm 1]
     rfl
 
-theorem childFold_before (q : Ref E) (i : Nat) :
+theorem childFold_before (q : Endpoint E) (i : Nat) :
     ∀ (j : Nat) (w : List (LStep E C)), j + w.length ≤ i → Provider.childFold q i j [] w = []
   | _, [], _ => rfl
   | j, t :: w, h => by
@@ -486,30 +486,30 @@ theorem childFold_before (q : Ref E) (i : Nat) :
     have h' : j + 1 + w.length ≤ i := by rw [Nat.add_assoc, Nat.add_comm 1]; exact h
     show Provider.childFold q i (j + 1) (if j = i then [q.dual] else Provider.childStep [] t) w = []
     simp only [hj, ↓reduceIte]
-    have : Provider.childStep ([] : List (Ref E)) t = [] := by cases t <;> simp [Provider.childStep]
+    have : Provider.childStep ([] : List (Endpoint E)) t = [] := by cases t <;> simp [Provider.childStep]
     rw [this]
     exact childFold_before q i (j + 1) w h'
 
 /-! ## Access grants -/
 
-theorem length_grantSteps (q : Ref E) :
-    ∀ gs : List (Ref E × E × Sign), (grantSteps q gs : List (LStep E C)).length = 2 * gs.length
+theorem length_grantSteps (q : Endpoint E) :
+    ∀ gs : List (Endpoint E × E × Sign), (grantSteps q gs : List (LStep E C)).length = 2 * gs.length
   | [] => rfl
   | _ :: gs => by
     simp only [grantSteps, List.length_cons, length_grantSteps q gs]; omega
 
-theorem grants_map_k : ∀ (j : Nat) (gs : List (Ref E × E × Sign)),
+theorem grants_map_k : ∀ (j : Nat) (gs : List (Endpoint E × E × Sign)),
     (grants j gs).map (·.k) = gs.map (·.1)
   | _, [] => rfl
   | j, (k, f, σ) :: gs => by simp only [grants, List.map_cons, grants_map_k (j + 2) gs]
 
-theorem grants_map_end : ∀ (j : Nat) (gs : List (Ref E × E × Sign)),
+theorem grants_map_end : ∀ (j : Nat) (gs : List (Endpoint E × E × Sign)),
     (grants j gs).map (·.childEnd) = gs.map grantEnd
   | _, [] => rfl
   | j, (k, f, σ) :: gs => by
     simp only [grants, List.map_cons, grants_map_end (j + 2) gs]; rfl
 
-theorem mem_grants_end {r : Ref E} : ∀ (j : Nat) (gs : List (Ref E × E × Sign)),
+theorem mem_grants_end {r : Endpoint E} : ∀ (j : Nat) (gs : List (Endpoint E × E × Sign)),
     (∃ a ∈ grants j gs, r = a.childEnd) ↔ ∃ g ∈ gs, r = grantEnd g := by
   intro j gs
   have := grants_map_end j gs
@@ -524,7 +524,7 @@ theorem mem_grants_end {r : Ref E} : ∀ (j : Nat) (gs : List (Ref E × E × Sig
     exact ⟨a, ha, he.symm⟩
 
 /-- The positions of the grant steps. -/
-theorem grants_idx (q : Ref E) : ∀ (gs : List (Ref E × E × Sign)) (A B : List (LStep E C)),
+theorem grants_idx (q : Endpoint E) : ∀ (gs : List (Endpoint E × E × Sign)) (A B : List (LStep E C)),
     ∀ a ∈ grants A.length gs,
       (A ++ grantSteps q gs ++ B)[a.d]? = some (LStep.dup a.k a.f a.σ) ∧
       (A ++ grantSteps q gs ++ B)[a.x]? = some (LStep.xfer a.childEnd q) ∧
@@ -536,15 +536,15 @@ theorem grants_idx (q : Ref E) : ∀ (gs : List (Ref E × E × Sign)) (A B : Lis
       simp [grantSteps]
     rcases List.mem_cons.1 ha with rfl | ha
     · rw [heq]
-      have h1 := getElem?_mid A [LStep.dup k f σ, LStep.xfer (⟨f, σ⟩ : Ref E) q] (grantSteps q gs ++ B)
+      have h1 := getElem?_mid A [LStep.dup k f σ, LStep.xfer (⟨f, σ⟩ : Endpoint E) q] (grantSteps q gs ++ B)
         (i := 0) (by simp)
-      have h2 := getElem?_mid A [LStep.dup k f σ, LStep.xfer (⟨f, σ⟩ : Ref E) q] (grantSteps q gs ++ B)
+      have h2 := getElem?_mid A [LStep.dup k f σ, LStep.xfer (⟨f, σ⟩ : Endpoint E) q] (grantSteps q gs ++ B)
         (i := 1) (by simp)
       simp only [List.append_assoc] at h1 h2 ⊢
       refine ⟨h1, h2, Nat.le_refl _, Nat.lt_succ_self _, ?_⟩
       show A.length + 1 < A.length + 2 * (gs.length + 1)
       omega
-    · have hA : (A ++ [LStep.dup k f σ, LStep.xfer (⟨f, σ⟩ : Ref E) q]).length = A.length + 2 := by simp
+    · have hA : (A ++ [LStep.dup k f σ, LStep.xfer (⟨f, σ⟩ : Endpoint E) q]).length = A.length + 2 := by simp
       obtain ⟨h1, h2, h3, h4, h5⟩ := grants_idx q gs (A ++ [LStep.dup k f σ, LStep.xfer ⟨f, σ⟩ q]) B a
         (by rw [hA]; exact ha)
       rw [heq]
@@ -552,7 +552,7 @@ theorem grants_idx (q : Ref E) : ∀ (gs : List (Ref E × E × Sign)) (A B : Lis
       refine ⟨h1, h2, by omega, h4, ?_⟩
       simp only [List.length_cons]; omega
 
-theorem childFold_after (q : Ref E) {i j : Nat} (Ch : List (Ref E)) (t : LStep E C)
+theorem childFold_after (q : Endpoint E) {i j : Nat} (Ch : List (Endpoint E)) (t : LStep E C)
     (w : List (LStep E C)) (h : j ≠ i) :
     Provider.childFold q i j Ch (t :: w) = Provider.childFold q i (j + 1) (Provider.childStep Ch t) w := by
   show Provider.childFold q i (j + 1) (if j = i then [q.dual] else Provider.childStep Ch t) w = _
@@ -560,8 +560,8 @@ theorem childFold_after (q : Ref E) {i j : Nat} (Ch : List (Ref E)) (t : LStep E
 
 /-- The child's endpoints through the grant steps: each transfer over `q` gives it the grant's
     new end, and no dup across an access endpoint gives it anything. -/
-theorem childFold_grants (q : Ref E) {i : Nat} : ∀ (gs : List (Ref E × E × Sign)) (j : Nat)
-    (Ch : List (Ref E)), i < j → q.dual ∈ Ch →
+theorem childFold_grants (q : Endpoint E) {i : Nat} : ∀ (gs : List (Endpoint E × E × Sign)) (j : Nat)
+    (Ch : List (Endpoint E)), i < j → q.dual ∈ Ch →
     (∀ g ∈ gs, g.1.dual ∉ Ch ∧ ∀ g' ∈ gs, g.1.dual ≠ grantEnd g') →
     ∀ r, r ∈ Provider.childFold q i j Ch (grantSteps q gs : List (LStep E C)) ↔
       r ∈ Ch ∨ ∃ g ∈ gs, r = grantEnd g
@@ -601,18 +601,18 @@ theorem childFold_grants (q : Ref E) {i : Nat} : ∀ (gs : List (Ref E × E × S
 
 /-- Along the grant steps, every endpoint owned before stays owned, and its channel is none of
     the grants' new channels. -/
-theorem grants_path {ℓ : C → C → Prop} (q : Ref E) : ∀ (gs : List (Ref E × E × Sign))
+theorem grants_path {ℓ : C → C → Prop} (q : Endpoint E) : ∀ (gs : List (Endpoint E × E × Sign))
     {Λ : LView E C} {rest : List (LStep E C)} {r' : Option (LView E C)},
     LExecPath ℓ Λ (grantSteps q gs ++ rest) r' →
     ∃ Λ2, LExecPath ℓ Λ2 rest r' ∧ lviewAfter Λ (grantSteps q gs) = some Λ2 ∧
-      ∀ r, Λ.owned r → Λ2.owned r ∧ ∀ g ∈ gs, r.chan ≠ g.2.1
+      ∀ r, Λ.owned r → Λ2.owned r ∧ ∀ g ∈ gs, r.channel ≠ g.2.1
   | [], Λ, _, _, hp => ⟨Λ, hp, rfl, fun _ h => ⟨h, fun _ hg => absurd hg List.not_mem_nil⟩⟩
   | (k, f, σ) :: gs, Λ, rest, r', hp => by
     simp only [grantSteps, List.cons_append, LExecPath, lapply, LLegal] at hp
     obtain ⟨⟨-, hfresh⟩, -, hp⟩ := hp
     obtain ⟨Λ2, hp2, hv2, hown2⟩ := grants_path q gs hp
     refine ⟨Λ2, hp2, hv2, fun r hr => ?_⟩
-    have hrf : r.chan ≠ f := fun he => hfresh ⟨r.sign, by rw [← he]; exact hr⟩
+    have hrf : r.channel ≠ f := fun he => hfresh ⟨r.sign, by rw [← he]; exact hr⟩
     obtain ⟨h1, h2⟩ := hown2 r ⟨.inl (.inl hr), .inl fun he => hrf (by rw [he])⟩
     refine ⟨h1, fun g hg => ?_⟩
     rcases List.mem_cons.1 hg with rfl | hg
@@ -627,11 +627,11 @@ variable {W : ProviderParams E Msg} {I : Instance E (Msgs Msg)} {τ : I.T}
 
 /-- The child's endpoints through the handover and the answer: the dup across the spawn end
     gives it `⟨f, τ.flip⟩`; nothing else gives it anything. -/
-theorem childFold_ho {d' c : C} {e : E} {σ : Sign} {f : E} {τ' : Sign} {ρ : Ref E} {m : Msg}
-    {i j : Nat} {Ch : List (Ref E)} (hij : i < j) (hq : (⟨e, σ⟩ : Ref E).dual ∈ Ch)
-    (hρ : ρ.dual ∉ (⟨f, τ'.flip⟩ : Ref E) :: Ch) :
+theorem childFold_ho {d' c : C} {e : E} {σ : Sign} {f : E} {τ' : Sign} {ρ : Endpoint E} {m : Msg}
+    {i j : Nat} {Ch : List (Endpoint E)} (hij : i < j) (hq : (⟨e, σ⟩ : Endpoint E).dual ∈ Ch)
+    (hρ : ρ.dual ∉ (⟨f, τ'.flip⟩ : Endpoint E) :: Ch) :
     Provider.childFold ⟨e, σ⟩ i j Ch (W.hoFrag d' e σ f τ' ρ m ++ [LStep.comp c]) =
-      (⟨f, τ'.flip⟩ : Ref E) :: Ch := by
+      (⟨f, τ'.flip⟩ : Endpoint E) :: Ch := by
   simp only [hoFrag, List.cons_append, List.nil_append]
   have l1 := Nat.lt_succ_of_lt hij
   have l2 := Nat.lt_succ_of_lt l1
@@ -641,11 +641,11 @@ theorem childFold_ho {d' c : C} {e : E} {σ : Sign} {f : E} {τ' : Sign} {ρ : R
     childFold_after _ _ _ _ (Nat.ne_of_gt l2), childFold_after _ _ _ _ (Nat.ne_of_gt l3),
     childFold_after _ _ _ _ (Nat.ne_of_gt l4)]
   have e1 : Provider.childStep Ch (LStep.dup ⟨e, σ⟩ f τ' : LStep E C) = ⟨f, τ'.flip⟩ :: Ch := by
-    show (if (⟨e, σ⟩ : Ref E).dual ∈ Ch then _ else Ch) = _
+    show (if (⟨e, σ⟩ : Endpoint E).dual ∈ Ch then _ else Ch) = _
     rw [if_pos hq]
-  have e2 : Provider.childStep ((⟨f, τ'.flip⟩ : Ref E) :: Ch) (LStep.xfer ⟨f, τ'⟩ ρ : LStep E C) =
-      (⟨f, τ'.flip⟩ : Ref E) :: Ch := by
-    show (if ρ.dual ∈ (⟨f, τ'.flip⟩ : Ref E) :: Ch then _ else _) = _
+  have e2 : Provider.childStep ((⟨f, τ'.flip⟩ : Endpoint E) :: Ch) (LStep.xfer ⟨f, τ'⟩ ρ : LStep E C) =
+      (⟨f, τ'.flip⟩ : Endpoint E) :: Ch := by
+    show (if ρ.dual ∈ (⟨f, τ'.flip⟩ : Endpoint E) :: Ch then _ else _) = _
     rw [if_neg hρ]
   rw [e1, e2]
   rfl
@@ -653,11 +653,11 @@ theorem childFold_ho {d' c : C} {e : E} {σ : Sign} {f : E} {τ' : Sign} {ρ : R
 /-- The local legality of the provisioning fragment: the child's channel, the grants' channels
     and the handover channel are fresh, so none of them is the channel of `ρ` or of an access
     endpoint, which the provider owns on the transition's view. -/
-theorem prov_fresh {Λk : LView E C} {d d' v : C} {e : E} {σ : Sign} {gs : List (Ref E × E × Sign)}
-    {f : E} {τ' : Sign} {ρ : Ref E} {m : Msg} {c : C} {r : Option (LView E C)} {ℓ : C → C → Prop}
+theorem prov_fresh {Λk : LView E C} {d d' v : C} {e : E} {σ : Sign} {gs : List (Endpoint E × E × Sign)}
+    {f : E} {τ' : Sign} {ρ : Endpoint E} {m : Msg} {c : C} {r : Option (LView E C)} {ℓ : C → C → Prop}
     (hp : LExecPath ℓ Λk (W.provFrag d d' v e σ gs f τ' ρ m ++ [LStep.comp c]) r)
     (hown : Λk.owned ρ) (hG : ∀ g ∈ gs, Λk.owned g.1) :
-    (∀ r0, Λk.owned r0 → r0.chan ≠ e ∧ ∀ g ∈ gs, r0.chan ≠ g.2.1) ∧ ρ.chan ≠ f := by
+    (∀ r0, Λk.owned r0 → r0.channel ≠ e ∧ ∀ g ∈ gs, r0.channel ≠ g.2.1) ∧ ρ.channel ≠ f := by
   simp only [provFrag, List.cons_append, List.append_assoc, LExecPath, lapply, LLegal] at hp
   obtain ⟨-, ⟨-, hsp⟩, hp⟩ := hp
   obtain ⟨Λ3, hp3, -, hown3⟩ := grants_path _ gs hp
@@ -674,10 +674,10 @@ theorem prov_fresh {Λk : LView E C} {d d' v : C} {e : E} {σ : Sign} {gs : List
     `n₀ + 1`, the grants from `n₀ + 2`, the handover after them, and the child holding exactly
     its spawn end's dual, the grants' ends and its handover end. -/
 theorem prov_effect_data {Λ Λk : LView E C} {wi : List (LStep E C)} {dk d' : C}
-    {v : C} {e : E} {σ : Sign} {gs : List (Ref E × E × Sign)} {f : E} {τ' : Sign} {ρ : Ref E}
+    {v : C} {e : E} {σ : Sign} {gs : List (Endpoint E × E × Sign)} {f : E} {τ' : Sign} {ρ : Endpoint E}
     {m : Msg} (hwi : lviewAfter Λ wi = some Λk)
-    (hρe : ρ.chan ≠ e) (hρg : ∀ g ∈ gs, ρ.chan ≠ g.2.1) (hρf : ρ.chan ≠ f)
-    (hke : ∀ g ∈ gs, g.1.chan ≠ e) (hkg : ∀ g ∈ gs, ∀ g' ∈ gs, g.1.chan ≠ g'.2.1)
+    (hρe : ρ.channel ≠ e) (hρg : ∀ g ∈ gs, ρ.channel ≠ g.2.1) (hρf : ρ.channel ≠ f)
+    (hke : ∀ g ∈ gs, g.1.channel ≠ e) (hkg : ∀ g ∈ gs, ∀ g' ∈ gs, g.1.channel ≠ g'.2.1)
     (hprov : W.role.prov { Λk with priv := dk + v } (some ρ) m v (gs.map (·.1)))
     (henv : ProvisioningEnvironment W.ρE v ⟨e, σ.flip⟩ (gs.map grantEnd) (some ⟨f, τ'.flip⟩)) :
     Provider.ProvisioningResult (ProvisioningEnvironment W.ρE) W.role m (some ρ) [⟨f, τ'⟩] Λ
@@ -685,16 +685,16 @@ theorem prov_effect_data {Λ Λk : LView E C} {wi : List (LStep E C)} {dk d' : C
       ((wi.length + 1) :: ((grants (wi.length + 2) gs).flatMap (fun a => [a.d, a.x]) ++
         [wi.length + 2 + 2 * gs.length, wi.length + 2 + 2 * gs.length + 1])) := by
   have hlw : wi ++ W.provFrag dk d' v e σ gs f τ' ρ m ++ [LStep.comp d'] =
-      (wi ++ [LStep.comp (dk + v), LStep.spawn v e σ]) ++ grantSteps (⟨e, σ⟩ : Ref E) gs ++ (W.hoFrag d' e σ f τ' ρ m ++ [LStep.comp d']) := by
+      (wi ++ [LStep.comp (dk + v), LStep.spawn v e σ]) ++ grantSteps (⟨e, σ⟩ : Endpoint E) gs ++ (W.hoFrag d' e σ f τ' ρ m ++ [LStep.comp d']) := by
     simp [provFrag, List.append_assoc]
   have hAl : (wi ++ [LStep.comp (dk + v), LStep.spawn v e σ]).length = wi.length + 2 := by simp
-  have hAG : ((wi ++ [LStep.comp (dk + v), LStep.spawn v e σ]) ++ grantSteps (⟨e, σ⟩ : Ref E) gs).length = wi.length + 2 + 2 * gs.length := by
+  have hAG : ((wi ++ [LStep.comp (dk + v), LStep.spawn v e σ]) ++ grantSteps (⟨e, σ⟩ : Endpoint E) gs).length = wi.length + 2 + 2 * gs.length := by
     rw [List.length_append, hAl, length_grantSteps]
-  have hho : ∀ i, ((wi ++ [LStep.comp (dk + v), LStep.spawn v e σ]) ++ grantSteps (⟨e, σ⟩ : Ref E) gs ++ (W.hoFrag d' e σ f τ' ρ m ++ [LStep.comp d']))[wi.length + 2 + 2 * gs.length + i]? = (W.hoFrag d' e σ f τ' ρ m ++ [LStep.comp d'])[i]? := by
+  have hho : ∀ i, ((wi ++ [LStep.comp (dk + v), LStep.spawn v e σ]) ++ grantSteps (⟨e, σ⟩ : Endpoint E) gs ++ (W.hoFrag d' e σ f τ' ρ m ++ [LStep.comp d']))[wi.length + 2 + 2 * gs.length + i]? = (W.hoFrag d' e σ f τ' ρ m ++ [LStep.comp d'])[i]? := by
     intro i
     rw [List.getElem?_append_right (by rw [hAG]; exact Nat.le_add_right _ _), hAG,
       Nat.add_sub_cancel_left]
-  refine ⟨wi.length + 1, (⟨e, σ⟩ : Ref E), v, grants (wi.length + 2) gs,
+  refine ⟨wi.length + 1, (⟨e, σ⟩ : Endpoint E), v, grants (wi.length + 2) gs,
     some ⟨wi.length + 2 + 2 * gs.length, wi.length + 2 + 2 * gs.length + 1, f, τ'⟩,
     ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [getElem?_mid _ _ _ (by simp [provFrag])]; rfl
@@ -704,7 +704,7 @@ theorem prov_effect_data {Λ Λk : LView E C} {wi : List (LStep E C)} {dk d' : C
   · intro a ha
     rw [hlw]
     rw [← hAl] at ha
-    obtain ⟨h1, h2, -⟩ := grants_idx (⟨e, σ⟩ : Ref E) gs (wi ++ [LStep.comp (dk + v), LStep.spawn v e σ]) (W.hoFrag d' e σ f τ' ρ m ++ [LStep.comp d']) a ha
+    obtain ⟨h1, h2, -⟩ := grants_idx (⟨e, σ⟩ : Endpoint E) gs (wi ++ [LStep.comp (dk + v), LStep.spawn v e σ]) (W.hoFrag d' e σ f τ' ρ m ++ [LStep.comp d']) a ha
     exact ⟨h1, h2⟩
   · refine ⟨?_, ?_, rfl⟩
     · rw [hlw, ← Nat.add_zero (wi.length + 2 + 2 * gs.length), hho]; rfl
@@ -744,34 +744,34 @@ theorem prov_effect_data {Λ Λk : LView E C} {wi : List (LStep E C)} {dk d' : C
     -- the child's endpoints, step by step
     have hlt : ∀ k, wi.length + 1 < wi.length + 2 + k := fun k =>
       Nat.lt_of_lt_of_le (Nat.lt_succ_self _) (Nat.le_add_right _ _)
-    have hg := childFold_grants (Msg := Msg) (⟨e, σ⟩ : Ref E) gs (wi.length + 2) [(⟨e, σ⟩ : Ref E).dual] (hlt 0) List.mem_cons_self
+    have hg := childFold_grants (Msg := Msg) (⟨e, σ⟩ : Endpoint E) gs (wi.length + 2) [(⟨e, σ⟩ : Endpoint E).dual] (hlt 0) List.mem_cons_self
       (fun g hgs => ⟨fun hm => by
           rcases List.mem_cons.1 hm with hm | hm
-          · exact hke g hgs (congrArg Ref.chan hm)
+          · exact hke g hgs (congrArg Endpoint.channel hm)
           · exact absurd hm List.not_mem_nil,
-        fun g' hg' hm => hkg g hgs g' hg' (congrArg Ref.chan hm)⟩)
-    have hqC : (⟨e, σ⟩ : Ref E).dual ∈ (Provider.childFold (⟨e, σ⟩ : Ref E) (wi.length + 1) (wi.length + 2) [(⟨e, σ⟩ : Ref E).dual] (grantSteps (⟨e, σ⟩ : Ref E) gs : List (LStep E C))) := (hg (⟨e, σ⟩ : Ref E).dual).2 (.inl List.mem_cons_self)
-    have hρC : ρ.dual ∉ (⟨f, τ'.flip⟩ : Ref E) :: (Provider.childFold (⟨e, σ⟩ : Ref E) (wi.length + 1) (wi.length + 2) [(⟨e, σ⟩ : Ref E).dual] (grantSteps (⟨e, σ⟩ : Ref E) gs : List (LStep E C))) := by
+        fun g' hg' hm => hkg g hgs g' hg' (congrArg Endpoint.channel hm)⟩)
+    have hqC : (⟨e, σ⟩ : Endpoint E).dual ∈ (Provider.childFold (⟨e, σ⟩ : Endpoint E) (wi.length + 1) (wi.length + 2) [(⟨e, σ⟩ : Endpoint E).dual] (grantSteps (⟨e, σ⟩ : Endpoint E) gs : List (LStep E C))) := (hg (⟨e, σ⟩ : Endpoint E).dual).2 (.inl List.mem_cons_self)
+    have hρC : ρ.dual ∉ (⟨f, τ'.flip⟩ : Endpoint E) :: (Provider.childFold (⟨e, σ⟩ : Endpoint E) (wi.length + 1) (wi.length + 2) [(⟨e, σ⟩ : Endpoint E).dual] (grantSteps (⟨e, σ⟩ : Endpoint E) gs : List (LStep E C))) := by
       intro hm
       rcases List.mem_cons.1 hm with hm | hm
-      · exact hρf (congrArg Ref.chan hm)
+      · exact hρf (congrArg Endpoint.channel hm)
       rcases (hg ρ.dual).1 hm with hm | ⟨g, hgs, hm⟩
       · rcases List.mem_cons.1 hm with hm | hm
-        · exact hρe (congrArg Ref.chan hm)
+        · exact hρe (congrArg Endpoint.channel hm)
         · exact absurd hm List.not_mem_nil
-      · exact hρg g hgs (congrArg Ref.chan hm)
-    have hc : Provider.childHeld (⟨e, σ⟩ : Ref E) (wi.length + 1)
+      · exact hρg g hgs (congrArg Endpoint.channel hm)
+    have hc : Provider.childHeld (⟨e, σ⟩ : Endpoint E) (wi.length + 1)
         (wi ++ W.provFrag dk d' v e σ gs f τ' ρ m ++ [LStep.comp d']) =
-        (⟨f, τ'.flip⟩ : Ref E) :: (Provider.childFold (⟨e, σ⟩ : Ref E) (wi.length + 1) (wi.length + 2) [(⟨e, σ⟩ : Ref E).dual] (grantSteps (⟨e, σ⟩ : Ref E) gs : List (LStep E C))) := by
+        (⟨f, τ'.flip⟩ : Endpoint E) :: (Provider.childFold (⟨e, σ⟩ : Endpoint E) (wi.length + 1) (wi.length + 2) [(⟨e, σ⟩ : Endpoint E).dual] (grantSteps (⟨e, σ⟩ : Endpoint E) gs : List (LStep E C))) := by
       unfold Provider.childHeld
       rw [List.append_assoc, childFold_append,
         childFold_before _ _ 0 wi (by rw [Nat.zero_add]; exact Nat.le_succ _), Nat.zero_add]
       simp only [provFrag, List.cons_append, List.append_assoc]
       rw [childFold_after _ _ _ _ (Nat.ne_of_lt (Nat.lt_succ_self _))]
-      have e0 : Provider.childStep ([] : List (Ref E)) (LStep.comp (dk + v) : LStep E C) = [] := rfl
+      have e0 : Provider.childStep ([] : List (Endpoint E)) (LStep.comp (dk + v) : LStep E C) = [] := rfl
       rw [e0]
-      show Provider.childFold (⟨e, σ⟩ : Ref E) (wi.length + 1) (wi.length + 1 + 1)
-        (if wi.length + 1 = wi.length + 1 then [(⟨e, σ⟩ : Ref E).dual] else _) _ = _
+      show Provider.childFold (⟨e, σ⟩ : Endpoint E) (wi.length + 1) (wi.length + 1 + 1)
+        (if wi.length + 1 = wi.length + 1 then [(⟨e, σ⟩ : Endpoint E).dual] else _) _ = _
       rw [if_pos rfl, childFold_append]
       exact childFold_ho (Nat.lt_of_lt_of_le (hlt 0) (Nat.le_add_right _ _)) hqC hρC
     rw [hc]
@@ -792,11 +792,11 @@ theorem prov_effect_data {Λ Λk : LView E C} {wi : List (LStep E C)} {dk d' : C
 /-- The commit of a provisioning transition has the effect of contract P (C4.2): the spawn at
     `n₀ + 1`, the grants from `n₀ + 2`, the handover after them, and the child holding exactly
     its spawn end's dual, the grants' ends and its handover end. -/
-theorem prov_effect {Λ Λk : LView E C} {wi : List (LStep E C)} {xk x' : List (Msg × Option (Ref E))}
-    {v : C} {e : E} {σ : Sign} {gs : List (Ref E × E × Sign)} {f : E} {τ' : Sign} {ρ : Ref E}
+theorem prov_effect {Λ Λk : LView E C} {wi : List (LStep E C)} {xk x' : List (Msg × Option (Endpoint E))}
+    {v : C} {e : E} {σ : Sign} {gs : List (Endpoint E × E × Sign)} {f : E} {τ' : Sign} {ρ : Endpoint E}
     {m : Msg} (hwi : lviewAfter Λ wi = some Λk)
-    (hρe : ρ.chan ≠ e) (hρg : ∀ g ∈ gs, ρ.chan ≠ g.2.1) (hρf : ρ.chan ≠ f)
-    (hke : ∀ g ∈ gs, g.1.chan ≠ e) (hkg : ∀ g ∈ gs, ∀ g' ∈ gs, g.1.chan ≠ g'.2.1)
+    (hρe : ρ.channel ≠ e) (hρg : ∀ g ∈ gs, ρ.channel ≠ g.2.1) (hρf : ρ.channel ≠ f)
+    (hke : ∀ g ∈ gs, g.1.channel ≠ e) (hkg : ∀ g ∈ gs, ∀ g' ∈ gs, g.1.channel ≠ g'.2.1)
     (hprov : W.role.prov { Λk with priv := W.enc xk + v } (some ρ) m v (gs.map (·.1)))
     (henv : ProvisioningEnvironment W.ρE v ⟨e, σ.flip⟩ (gs.map grantEnd) (some ⟨f, τ'.flip⟩)) :
     Provider.ProvisioningResult (ProvisioningEnvironment W.ρE) W.role m (some ρ) [⟨f, τ'⟩] Λ
@@ -810,10 +810,10 @@ theorem prov_effect {Λ Λk : LView E C} {wi : List (LStep E C)} {xk x' : List (
 /-- The local legality of the external fragment: the child's channel and the grants'
     channels are fresh, so none of them is the channel of an endpoint the provider owns on
     the transition's view. -/
-theorem ext_fresh {Λk : LView E C} {d v : C} {e : E} {σ : Sign} {gs : List (Ref E × E × Sign)}
+theorem ext_fresh {Λk : LView E C} {d v : C} {e : E} {σ : Sign} {gs : List (Endpoint E × E × Sign)}
     {c : C} {r : Option (LView E C)} {ℓ : C → C → Prop}
     (hp : LExecPath ℓ Λk (extFrag d v e σ gs ++ [LStep.comp c]) r) :
-    ∀ r0, Λk.owned r0 → r0.chan ≠ e ∧ ∀ g ∈ gs, r0.chan ≠ g.2.1 := by
+    ∀ r0, Λk.owned r0 → r0.channel ≠ e ∧ ∀ g ∈ gs, r0.channel ≠ g.2.1 := by
   simp only [extFrag, List.cons_append, LExecPath, lapply, LLegal] at hp
   obtain ⟨-, ⟨-, hsp⟩, hp⟩ := hp
   obtain ⟨Λ3, -, -, hown3⟩ := grants_path _ gs hp
@@ -824,20 +824,20 @@ theorem ext_fresh {Λk : LView E C} {d v : C} {e : E} {σ : Sign} {gs : List (Re
     `n₀ + 2`, no handover, `N = []`, and the child holding exactly its spawn end's dual and the
     grants' ends. -/
 theorem ext_effect_data {Λ Λk : LView E C} {wi : List (LStep E C)} {dk d' : C}
-    {v : C} {e : E} {σ : Sign} {gs : List (Ref E × E × Sign)} {m : Msg}
+    {v : C} {e : E} {σ : Sign} {gs : List (Endpoint E × E × Sign)} {m : Msg}
     (hwi : lviewAfter Λ wi = some Λk)
-    (hke : ∀ g ∈ gs, g.1.chan ≠ e) (hkg : ∀ g ∈ gs, ∀ g' ∈ gs, g.1.chan ≠ g'.2.1)
+    (hke : ∀ g ∈ gs, g.1.channel ≠ e) (hkg : ∀ g ∈ gs, ∀ g' ∈ gs, g.1.channel ≠ g'.2.1)
     (hprov : W.role.prov { Λk with priv := dk + v } none m v (gs.map (·.1)))
     (henv : ProvisioningEnvironment W.ρE v ⟨e, σ.flip⟩ (gs.map grantEnd) none) :
     Provider.ProvisioningResult (ProvisioningEnvironment W.ρE) W.role m none [] Λ
       (wi ++ extFrag dk v e σ gs ++ [LStep.comp d'])
       ((wi.length + 1) :: (grants (wi.length + 2) gs).flatMap (fun a => [a.d, a.x])) := by
   have hlw : wi ++ extFrag dk v e σ gs ++ [LStep.comp d'] =
-      (wi ++ [LStep.comp (dk + v), LStep.spawn v e σ]) ++ grantSteps (⟨e, σ⟩ : Ref E) gs ++
+      (wi ++ [LStep.comp (dk + v), LStep.spawn v e σ]) ++ grantSteps (⟨e, σ⟩ : Endpoint E) gs ++
         [LStep.comp d'] := by
     simp [extFrag, List.append_assoc]
   have hAl : (wi ++ [LStep.comp (dk + v), LStep.spawn v e σ]).length = wi.length + 2 := by simp
-  refine ⟨wi.length + 1, (⟨e, σ⟩ : Ref E), v, grants (wi.length + 2) gs, none,
+  refine ⟨wi.length + 1, (⟨e, σ⟩ : Endpoint E), v, grants (wi.length + 2) gs, none,
     ?_, ?_, ?_, rfl, ?_, ?_, ?_⟩
   · rw [getElem?_mid _ _ _ (by simp [extFrag])]; rfl
   · refine ⟨{ Λk with priv := dk + v }, ?_, by rw [grants_map_k]; exact hprov⟩
@@ -846,7 +846,7 @@ theorem ext_effect_data {Λ Λk : LView E C} {wi : List (LStep E C)} {dk d' : C}
   · intro a ha
     rw [hlw]
     rw [← hAl] at ha
-    obtain ⟨h1, h2, -⟩ := grants_idx (⟨e, σ⟩ : Ref E) gs
+    obtain ⟨h1, h2, -⟩ := grants_idx (⟨e, σ⟩ : Endpoint E) gs
       (wi ++ [LStep.comp (dk + v), LStep.spawn v e σ]) [LStep.comp d'] a ha
     exact ⟨h1, h2⟩
   · rw [grants_map_end]; exact henv
@@ -872,26 +872,26 @@ theorem ext_effect_data {Λ Λk : LView E C} {wi : List (LStep E C)} {dk d' : C}
   · intro r
     have hlt : ∀ k, wi.length + 1 < wi.length + 2 + k := fun k =>
       Nat.lt_of_lt_of_le (Nat.lt_succ_self _) (Nat.le_add_right _ _)
-    have hg := childFold_grants (Msg := Msg) (⟨e, σ⟩ : Ref E) gs (wi.length + 2)
-      [(⟨e, σ⟩ : Ref E).dual] (hlt 0) List.mem_cons_self
+    have hg := childFold_grants (Msg := Msg) (⟨e, σ⟩ : Endpoint E) gs (wi.length + 2)
+      [(⟨e, σ⟩ : Endpoint E).dual] (hlt 0) List.mem_cons_self
       (fun g hgs => ⟨fun hm => by
           rcases List.mem_cons.1 hm with hm | hm
-          · exact hke g hgs (congrArg Ref.chan hm)
+          · exact hke g hgs (congrArg Endpoint.channel hm)
           · exact absurd hm List.not_mem_nil,
-        fun g' hg' hm => hkg g hgs g' hg' (congrArg Ref.chan hm)⟩)
-    have hc : Provider.childHeld (⟨e, σ⟩ : Ref E) (wi.length + 1)
+        fun g' hg' hm => hkg g hgs g' hg' (congrArg Endpoint.channel hm)⟩)
+    have hc : Provider.childHeld (⟨e, σ⟩ : Endpoint E) (wi.length + 1)
         (wi ++ extFrag dk v e σ gs ++ [LStep.comp d']) =
-        Provider.childFold (⟨e, σ⟩ : Ref E) (wi.length + 1) (wi.length + 2)
-          [(⟨e, σ⟩ : Ref E).dual] (grantSteps (⟨e, σ⟩ : Ref E) gs : List (LStep E C)) := by
+        Provider.childFold (⟨e, σ⟩ : Endpoint E) (wi.length + 1) (wi.length + 2)
+          [(⟨e, σ⟩ : Endpoint E).dual] (grantSteps (⟨e, σ⟩ : Endpoint E) gs : List (LStep E C)) := by
       unfold Provider.childHeld
       rw [List.append_assoc, childFold_append,
         childFold_before _ _ 0 wi (by rw [Nat.zero_add]; exact Nat.le_succ _), Nat.zero_add]
       simp only [extFrag, List.cons_append, List.append_assoc]
       rw [childFold_after _ _ _ _ (Nat.ne_of_lt (Nat.lt_succ_self _))]
-      have e0 : Provider.childStep ([] : List (Ref E)) (LStep.comp (dk + v) : LStep E C) = [] := rfl
+      have e0 : Provider.childStep ([] : List (Endpoint E)) (LStep.comp (dk + v) : LStep E C) = [] := rfl
       rw [e0]
-      show Provider.childFold (⟨e, σ⟩ : Ref E) (wi.length + 1) (wi.length + 1 + 1)
-        (if wi.length + 1 = wi.length + 1 then [(⟨e, σ⟩ : Ref E).dual] else _) _ = _
+      show Provider.childFold (⟨e, σ⟩ : Endpoint E) (wi.length + 1) (wi.length + 1 + 1)
+        (if wi.length + 1 = wi.length + 1 then [(⟨e, σ⟩ : Endpoint E).dual] else _) _ = _
       rw [if_pos rfl, childFold_append]
       rw [childFold_after _ _ _ _ (Nat.ne_of_gt (Nat.lt_of_lt_of_le (hlt 0) (Nat.le_add_right _ _)))]
       rfl
@@ -915,7 +915,7 @@ theorem ext_effect_data {Λ Λk : LView E C} {wi : List (LStep E C)} {dk d' : C}
     with no handover end, give the existing `ProvisioningEffect` with no handover and
     `N = []`. With `provisioning_correctness` this gives V-1/V-2 for the child. -/
 theorem ext_effect {Λ Λk : LView E C} {wi : List (LStep E C)} {dk d' : C}
-    {v : C} {e : E} {σ : Sign} {gs : List (Ref E × E × Sign)} {m : Msg} {r : Option (LView E C)}
+    {v : C} {e : E} {σ : Sign} {gs : List (Endpoint E × E × Sign)} {m : Msg} {r : Option (LView E C)}
     {ℓ : C → C → Prop} (hwi : lviewAfter Λ wi = some Λk)
     (hp : LExecPath ℓ Λk (extFrag dk v e σ gs ++ [LStep.comp d']) r)
     (hG : ∀ g ∈ gs, Λk.owned g.1)

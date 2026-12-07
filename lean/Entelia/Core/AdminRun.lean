@@ -47,7 +47,7 @@ abbrev Jb := Job Nat E Nat
 /-- Messages: the states of the three types, and requests. -/
 inductive Msg where
   | user (l : List It)
-  | root (es : List (Nat × Ref E)) (js : List Jb)
+  | root (es : List (Nat × Endpoint E)) (js : List Jb)
   | svc (sent : Bool)
   | req (r : Req)
   deriving DecidableEq
@@ -66,7 +66,7 @@ inductive Ty where
 
 def St : Ty → Type
   | .user => List It
-  | .root => List (Nat × Ref E) × List Jb
+  | .root => List (Nat × Endpoint E) × List Jb
   | .svc => Bool
 
 def enc : (Σ τ : Ty, St τ) → Msg
@@ -211,8 +211,8 @@ theorem initAgree : ∀ τ, InitAgree I τ (Pf τ)
 /-! ## The initial configuration -/
 
 def e0 : E := .init 0
-def e0p : Ref E := ⟨e0, .pos⟩
-def e0n : Ref E := ⟨e0, .neg⟩
+def e0p : Endpoint E := ⟨e0, .pos⟩
+def e0n : Endpoint E := ⟨e0, .neg⟩
 
 theorem A_e0 : A.e0 = e0p := rfl
 theorem A_e0d : A.e0.dual = e0n := rfl
@@ -242,7 +242,7 @@ theorem valid_M0 : Valid4 M0 := by
       FinSet.not_mem_empty, dite_false] <;> decide
 
 /-- Payloads are empty in `M₀` (the hypothesis of G5). -/
-theorem pl_M0 (p : Ref E) : pl M0 p = 0 := by
+theorem pl_M0 (p : Endpoint E) : pl M0 p = 0 := by
   obtain ⟨c, sg⟩ := p
   unfold pl
   by_cases hc : c = e0
@@ -358,10 +358,10 @@ theorem ΛR0_priv : ΛR0.priv = mk [.root [] []] := by decide
 
 /-- The channel to the service: canonical name `(1, 0, 8)`. -/
 def e1 : E := .alloc 1 0 8
-def e1p : Ref E := ⟨e1, .pos⟩
-def e1n : Ref E := ⟨e1, .neg⟩
+def e1p : Endpoint E := ⟨e1, .pos⟩
+def e1n : Endpoint E := ⟨e1, .neg⟩
 
-abbrev X := List (Nat × Ref E) × List Jb
+abbrev X := List (Nat × Endpoint E) × List Jb
 def x1 : X := ([], [.create 7 1])
 def x2 : X := ([], [.create 7 1, .connect 7 e0n])
 def x4 : X := ([(7, e1p)], [.connect 7 e0n])
@@ -432,8 +432,8 @@ theorem created :
 
 /-- The new channel: canonical name `(1, 1, 1)`. -/
 def f : E := .alloc 1 1 1
-def fp : Ref E := ⟨f, .pos⟩
-def fn : Ref E := ⟨f, .neg⟩
+def fp : Endpoint E := ⟨f, .pos⟩
+def fn : Endpoint E := ⟨f, .neg⟩
 
 def x5 : X := ([(7, e1p)], [])
 
@@ -537,8 +537,8 @@ theorem sees_f : ΛU2.owned fp := (by decide : ownerOf k4.M fp = some 0)
 
 /-- The registered channel: canonical name `(3, 0, 2)`. -/
 def g : E := .alloc 3 0 2
-def gp : Ref E := ⟨g, .pos⟩
-def gn : Ref E := ⟨g, .neg⟩
+def gp : Endpoint E := ⟨g, .pos⟩
+def gn : Endpoint E := ⟨g, .neg⟩
 
 def r5 : Req := .register 10 gp
 def m5 : D := A.msg r5
@@ -792,7 +792,7 @@ theorem provenance_run :
       ∃ (Λ : LView E D) (lw : List (LStep E D)) (d v' : D),
         (A.userP I Ty.user).B Λ lw ∧ LStep.write A.e0 d v' ∈ lw ∧ 0 < Msgs.count (.req r5) v' ∧
         (∃ J0, (J0 ++ [rec']) <+: k6.J ∧ (replay M0 J0).2.lookup 0 = some Λ.priv ∧
-          ∃ (α : Ref E → D) (ρn : E → E), RPath 0 id α lw rec'.steps ρn) ∧
+          ∃ (α : Endpoint E → D) (ρn : E → E), RPath 0 id α lw rec'.steps ρn) ∧
         ∃ (x0 : List It) (evs : List (Ev E D (List It))) (i : It), A.uget Λ.priv = some x0 ∧
           (∃ wi Λk xk, (A.userP I Ty.user).Intake Λ x0 wi Λk xk evs) ∧
           (i ∈ x0 ∨ ∃ l, Ev.ext l ∈ evs ∧ i ∈ l) ∧ A.ReqOf i v' := by
@@ -818,7 +818,7 @@ theorem discovery_run :
 theorem req_msg (r : Req) : A.req (A.msg r) = some r := rfl
 
 /-- `register(n, e₀⁻)` is refused: every handler edge for it leaves Root's state unchanged. -/
-theorem refuse_e0 (Λ : LView E D) (x : X) (n : Nat) (p : Ref E) (x' : X)
+theorem refuse_e0 (Λ : LView E D) (x : X) (n : Nat) (p : Endpoint E) (x' : X)
     (h : A.RootH Λ x p (A.msg (.register n A.e0.dual)) x') : x' = x := by
   rcases h with h | ⟨_, n', k, hq, _⟩ | ⟨_, n', f', hq, ⟨_, hne, _⟩, _⟩ | ⟨_, n', hq, _⟩ |
     ⟨n', hq, _⟩
@@ -830,7 +830,7 @@ theorem refuse_e0 (Λ : LView E D) (x : X) (n : Nat) (p : Ref E) (x' : X)
 
 /-- A configuration request through a non-administrative endpoint is refused: every handler
     edge for `create(n, k)` read through `p ≠ e₀⁻` leaves Root's state unchanged. -/
-theorem refuse_nonadmin (Λ : LView E D) (x : X) (n k : Nat) (p : Ref E) (hp : p ≠ A.e0.dual)
+theorem refuse_nonadmin (Λ : LView E D) (x : X) (n k : Nat) (p : Endpoint E) (hp : p ≠ A.e0.dual)
     (x' : X) (h : A.RootH Λ x p (A.msg (.create n k)) x') : x' = x := by
   rcases h with h | ⟨hp', _⟩ | ⟨hp', _⟩ | ⟨hp', _⟩ | ⟨n', hq, _⟩
   · exact h
