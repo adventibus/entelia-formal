@@ -1092,6 +1092,14 @@ Then the Core closing review and the four gates. SEL formalization starts only a
 
 **R-1 proved 2026-12-07** (`Contract/Proofs/Registration.lean`, `registration_consistency`), as stated, for a registry of $M_0$ or created at run time: the CEM invariant (`RInv`) with two added facts, that every commit of the registry is in its retained history right after it, and that a registry created by another executor's commit has an empty retained history there (a retained commit sits no lower in the journal than the record that created its identity).
 
+**C6.4 steps 2–5 proved 2026-12-07** (`Contract/Proofs/Composition.lean`, `composition_unit`), as stated, with no new hypothesis. The child's data and the two ends of $g$ come from V-1 and the hypotheses; persistent access from X4.2. The one derived fact is that the `env` occurrence $B$ accepts is $\mathsf{env}(d)$. It is G5 provenance with multiset occurrences and no message identities, over the journal of the state $B$'s commit starts from:
+- the journal starts with the journal right after the provisioning commit, because $B$, created there, exists until the acceptance (H3), so no restore goes below that record;
+- in the provisioning commit, $g$'s channel is new at the dup that allocates it, and the later steps write no `env` occurrence on $g$ (H2);
+- a later retained record that writes at $g$ is a commit of $A$, because $A$ holds $g$ at every commit boundary (H1) and an actor writes only through endpoints it owns. That commit is in $A$'s history retained at the acceptance, at the same journal position, so H2 or the delivery's single $\mathsf{env}(d)$ applies;
+- in $B$'s commit, the steps before the read write nothing at $g$.
+
+Restored records are never sources, and no final history is used for an earlier observation.
+
 ### C12.4 Four answers
 
 **For C4.1, C5.1 and C6.1 (formerly C10.7).**

@@ -27,3 +27,4 @@ import Entelia.Core.Contract.Proofs.Discovery
 import Entelia.Core.Contract.Proofs.Delivery
 import Entelia.Core.Contract.Proofs.Observed
 import Entelia.Core.Contract.Proofs.Registration
+import Entelia.Core.Contract.Proofs.Composition
