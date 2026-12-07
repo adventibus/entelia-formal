@@ -12,8 +12,9 @@
   `Contract/Proofs/Provisioning.lean`, V-2′ (`ChildCounterparts`) in `Contract/Proofs/Counterparts.lean`,
   R-5/R-5′ (`DiscoveryCorrectness`) in `Contract/Proofs/Discovery.lean`, X4.1
   (`EnvironmentDeliveryCorrectness`) in `Contract/Proofs/Delivery.lean`, X4.3 (`ObservedOwnership`) in
-  `Contract/Proofs/Observed.lean`. The others are open
-  (C12.3 steps 2–4): X-1 (`RequestResultAssociation`, `ResultHandover`), R-1, C6.4 steps 2–5 (`CompositionUnit`) and steps 1–5
+  `Contract/Proofs/Observed.lean`, R-1 (`RegistrationConsistency`) in `Contract/Proofs/Registration.lean`.
+  The others are open
+  (C12.3 steps 2–4): X-1 (`RequestResultAssociation`, `ResultHandover`), C6.4 steps 2–5 (`CompositionUnit`) and steps 1–5
   (`SystemComposition`). X-1 is split: `RequestResultAssociation` is the association X1 gives for any effects, and
   `ResultHandover` adds ownership of the reported endpoints from a property of the role's effects
   (`ResultRelation.TransfersResults`). Inherited and not restated: T2 (`d_T_commit`, `c_T_commit`), K7 for

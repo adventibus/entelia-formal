@@ -26,3 +26,4 @@ import Entelia.Core.Contract.Proofs.Counterparts
 import Entelia.Core.Contract.Proofs.Discovery
 import Entelia.Core.Contract.Proofs.Delivery
 import Entelia.Core.Contract.Proofs.Observed
+import Entelia.Core.Contract.Proofs.Registration

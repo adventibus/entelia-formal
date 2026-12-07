@@ -1090,6 +1090,8 @@ Then the Core closing review and the four gates. SEL formalization starts only a
 
 **X4.3 proved 2026-12-07** (`Contract/Proofs/Observed.lean`, `observed_ownership`), from the DEM simulation invariant (`Rel`, D-4); its CanonicalNames hypothesis is not used.
 
+**R-1 proved 2026-12-07** (`Contract/Proofs/Registration.lean`, `registration_consistency`), as stated, for a registry of $M_0$ or created at run time: the CEM invariant (`RInv`) with two added facts, that every commit of the registry is in its retained history right after it, and that a registry created by another executor's commit has an empty retained history there (a retained commit sits no lower in the journal than the record that created its identity).
+
 ### C12.4 Four answers
 
 **For C4.1, C5.1 and C6.1 (formerly C10.7).**
