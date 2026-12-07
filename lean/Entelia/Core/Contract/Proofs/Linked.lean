@@ -15,7 +15,7 @@
   its prefix, which are a prefix of the history.
 -/
 
-import Entelia.Core.Contract.Proofs.Composition
+import Entelia.Core.Contract.Proofs.CompositionUnit
 
 namespace Entelia.Core
 

@@ -13,10 +13,10 @@
   V-1/V-2 (`ProvisioningCorrectness`, with SEM typed initialization) is proved in
   `Contract/Proofs/Provisioning.lean`, V-2′ (`ChildCounterparts`) in `Contract/Proofs/Counterparts.lean`,
   R-5/R-5′ (`DiscoveryCorrectness`) in `Contract/Proofs/Discovery.lean`, X4.1
-  (`EnvironmentDeliveryCorrectness`) in `Contract/Proofs/Delivery.lean`, X4.3 (`ObservedOwnership`) in
-  `Contract/Proofs/Observed.lean`, R-1 (`RegistrationConsistency`) in `Contract/Proofs/Registration.lean`,
-  C6.4 steps 2–5 (`CompositionUnit`) in `Contract/Proofs/Composition.lean`, and C6.4 steps 1–5
-  (`SystemComposition`) in `Contract/Proofs/System.lean`.
+  (`EnvironmentDeliveryCorrectness`) in `Contract/Proofs/EnvironmentDelivery.lean`, X4.3 (`ObservedOwnership`) in
+  `Contract/Proofs/ObservedOwnership.lean`, R-1 (`RegistrationConsistency`) in `Contract/Proofs/Registration.lean`,
+  C6.4 steps 2–5 (`CompositionUnit`) in `Contract/Proofs/CompositionUnit.lean`, and C6.4 steps 1–5
+  (`SystemComposition`) in `Contract/Proofs/SystemComposition.lean`.
 
   X1 is policy conformance only (simplification approved 2026-12-07): the composition theorem
   finds the registry's and the provider's effect commits from their own ok-answers in their

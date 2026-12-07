@@ -17,11 +17,11 @@
   No message provenance is used: nothing is said of who wrote a request or reads an answer.
 -/
 
-import Entelia.Core.Contract.Proofs.Composition
+import Entelia.Core.Contract.Proofs.CompositionUnit
 import Entelia.Core.Contract.Proofs.Discovery
 import Entelia.Core.Contract.Proofs.Provisioning
 import Entelia.Core.Contract.Proofs.Counterparts
-import Entelia.Core.Contract.Proofs.Delivery
+import Entelia.Core.Contract.Proofs.EnvironmentDelivery
 
 namespace Entelia.Core
 

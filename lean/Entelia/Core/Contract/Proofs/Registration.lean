@@ -11,7 +11,7 @@
   no smaller than the creating record of the identity it was made under.
 -/
 
-import Entelia.Core.Contract.Proofs.Delivery
+import Entelia.Core.Contract.Proofs.EnvironmentDelivery
 
 namespace Entelia.Core
 

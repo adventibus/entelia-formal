@@ -41,7 +41,7 @@
 
 import Entelia.Core.Witness.Registry
 import Entelia.Core.Bootstrap.Proofs.User
-import Entelia.Core.Contract.Proofs.System
+import Entelia.Core.Contract.Proofs.SystemComposition
 
 namespace Entelia.Core.RunC
 

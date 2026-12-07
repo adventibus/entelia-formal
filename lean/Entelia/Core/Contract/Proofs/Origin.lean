@@ -18,7 +18,7 @@
   Together they give the actual writer of an occurrence read at `t` (`journal_provenance`).
 -/
 
-import Entelia.Core.Contract.Proofs.Composition
+import Entelia.Core.Contract.Proofs.CompositionUnit
 
 namespace Entelia.Core
 

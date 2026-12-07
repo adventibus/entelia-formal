@@ -11,7 +11,7 @@
 -/
 
 import Entelia.Core.Contract.Statements
-import Entelia.Core.Contract.ChildHeld
+import Entelia.Core.Contract.Proofs.ChildHeld
 import Entelia.Core.Contract.Proofs.Trace
 import Entelia.Core.Bootstrap.Proofs.RootRun
 
