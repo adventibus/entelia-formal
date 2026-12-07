@@ -26,7 +26,7 @@
 
 import Entelia.Core.StandardProgram.Proofs.History
 
-namespace Entelia.Core.Run
+namespace Entelia.Core.Runs.ProgramRun
 
 open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Specialized
 open Entelia.CEM Entelia.Core
@@ -455,4 +455,4 @@ theorem r_reads {p : Endpoint E} {u m : D} (hr : LocalStep.read p u m ∈ lwR) :
       (programOf .sm).H Λ' x (.channel p m) x' :=
   StandardProgram.translation_read_handled (Λ := ΛR0) sm_wellFormed ((congrFun (congrFun (program_eq .sm) ΛR0) lwR) ▸ sm_translation) hr
 
-end Entelia.Core.Run
+end Entelia.Core.Runs.ProgramRun

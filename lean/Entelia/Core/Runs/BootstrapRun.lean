@@ -31,7 +31,7 @@
 import Entelia.Core.Bootstrap.Proofs.UserRoot
 import Entelia.Core.StandardProgram.Proofs.History
 
-namespace Entelia.Core.AdminRun
+namespace Entelia.Core.Runs.BootstrapRun
 
 open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Specialized
 open Entelia.CEM Entelia.Core
@@ -848,4 +848,4 @@ theorem refusals_run :
       k6.M.2.lookup 1 = some (A.rootEnc x6) ∧ (∀ n, (n, A.e0.dual) ∉ x6.1) ∧ x6.2 = [] :=
   ⟨by simp [lwR1], rfl, by simp [lwR3], rfl, by decide, final_root, configuration_endpoint_run.2.2, rfl⟩
 
-end Entelia.Core.AdminRun
+end Entelia.Core.Runs.BootstrapRun

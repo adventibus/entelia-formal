@@ -27,14 +27,14 @@
      handover of `f₅⁺` to `A` over `e₂⁺`, the answer `ok [f₅⁺]`; Root's table is unchanged.
 -/
 
-import Entelia.Core.RunC
+import Entelia.Core.Runs.Composition
 import Entelia.Core.Contract.Proofs.Roles
 
-namespace Entelia.Core.RunD
+namespace Entelia.Core.Runs.CombinedRoles
 
 open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Specialized
 open Entelia.CEM Entelia.Core Entelia.Core.Witness
-open Entelia.Core.RunC (E Msg D S mk Ty St enc decM decM_enc enc_of_decM Init I0 e0 e0p e0n π
+open Entelia.Core.Runs.Composition (E Msg D S mk Ty St enc decM decM_enc enc_of_decM Init I0 e0 e0p e0n π
   regOf toReq regEnc regGet regGet_enc rqEnc chEnc RqState ChState envRef ρE A pr1 pr1s chP
   WP provGet provGet_enc g0 xR0 M0 creU creR k0 s0 valid_M0 executable_of updR_id lrun payload_M0_empty
   ΛU0 ΛU0_data s1 r2 μ2 m2 It)
@@ -695,4 +695,4 @@ theorem child_exact :
         exact .inr (.inr h)
   · rintro (rfl | rfl | rfl) <;> decide
 
-end Entelia.Core.RunD
+end Entelia.Core.Runs.CombinedRoles

@@ -31,7 +31,7 @@ import Entelia.Core.Witness.GenericRegistry
 import Entelia.Core.Bootstrap.Proofs.User
 import Entelia.Core.Contract.Proofs.Provisioning
 
-namespace Entelia.Core.RunA
+namespace Entelia.Core.Runs.Provisioning
 
 open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Specialized
 open Entelia.CEM Entelia.Core Entelia.Core.Witness
@@ -1457,4 +1457,4 @@ theorem child_exact : ∀ r, ownerOf k7.M r = some 4 ↔ r = e3n ∨ r = f4p ∨
         exact .inr (.inr h)
   · rintro (rfl | rfl | rfl) <;> decide
 
-end Entelia.Core.RunA
+end Entelia.Core.Runs.Provisioning

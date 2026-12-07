@@ -29,18 +29,18 @@
   14–15. `P` takes another external request `prov(1)` and provisions `Y` in the same way.
 -/
 
-import Entelia.Core.RunD
+import Entelia.Core.Runs.CombinedRoles
 
-namespace Entelia.Core.RunE
+namespace Entelia.Core.Runs.ExternalProvisioning
 
 open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Specialized
 open Entelia.CEM Entelia.Core Entelia.Core.Witness
-open Entelia.Core.RunC (E Msg D S mk Ty St enc decM decM_enc enc_of_decM Init I0 e0 e0p e0n π
+open Entelia.Core.Runs.Composition (E Msg D S mk Ty St enc decM decM_enc enc_of_decM Init I0 e0 e0p e0n π
   regEnc regGet regGet_enc chEnc ChState envRef ρE A regRole WR provEnc provGet provGet_enc
   M0 creU creR creP creA k0 k1 k2 k3 s0 s1 s2 s3 s4 s5 valid_M0 executable_of updR_id lrun payload_M0_empty
   xR0 xR3 ΛU0 ΛR0 ΛR1 ΛU0_data ΛR0_data ΛR1_data lwU1 lwR1 lwR2 user_conforms_1 root_conforms_1 root_conforms_2
   step1 step2 step3 step4 step5 e1 e1p e1n vP xA0 pr1)
-open Entelia.Core.RunD (rqD)
+open Entelia.Core.Runs.CombinedRoles (rqD)
 
 /-! ## The provider's role and the child -/
 
@@ -184,14 +184,14 @@ theorem keptFor_all : TypeKeptFor I (fun _ => True) :=
 
 /-! ## 1–5. Run C's first five transitions -/
 
-theorem user_program_of_instance {Λ : LocalView E D} {lw : List (LocalStep E D)} (h : (A.userProgram RunC.I Ty.user).Translation Λ lw) :
+theorem user_program_of_instance {Λ : LocalView E D} {lw : List (LocalStep E D)} (h : (A.userProgram Composition.I Ty.user).Translation Λ lw) :
     (A.userProgram I Ty.user).Translation Λ lw := by
-  rw [← StandardProgram.reindex_translation (P := A.userProgram RunC.I Ty.user) (I' := I) (τ' := Ty.user) rfl] at h
+  rw [← StandardProgram.reindex_translation (P := A.userProgram Composition.I Ty.user) (I' := I) (τ' := Ty.user) rfl] at h
   exact h
 
-theorem root_program_of_instance {Λ : LocalView E D} {lw : List (LocalStep E D)} (h : (WR.program RunC.I Ty.root).Translation Λ lw) :
+theorem root_program_of_instance {Λ : LocalView E D} {lw : List (LocalStep E D)} (h : (WR.program Composition.I Ty.root).Translation Λ lw) :
     (WR.program I Ty.root).Translation Λ lw := by
-  rw [← StandardProgram.reindex_translation (P := WR.program RunC.I Ty.root) (I' := I) (τ' := Ty.root) rfl] at h
+  rw [← StandardProgram.reindex_translation (P := WR.program Composition.I Ty.root) (I' := I) (τ' := Ty.root) rfl] at h
   exact h
 
 /-! ## 6–7. The provider provisions `X` from an external request (E2) -/
@@ -730,4 +730,4 @@ theorem provider_satisfies_contract_throughout : SatisfiedThroughout (Provider.C
     at `6` and `14` (computed). -/
 theorem histP : retainedHistory creP tr = [⟨6, 3, ΛP0, lwP1⟩, ⟨14, 6, ΛP2, lwP2⟩] := rfl
 
-end Entelia.Core.RunE
+end Entelia.Core.Runs.ExternalProvisioning

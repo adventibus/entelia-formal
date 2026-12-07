@@ -43,7 +43,7 @@ import Entelia.Core.Witness.GenericRegistry
 import Entelia.Core.Bootstrap.Proofs.User
 import Entelia.Core.Contract.Proofs.SystemComposition
 
-namespace Entelia.Core.RunC
+namespace Entelia.Core.Runs.Composition
 
 open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Specialized
 open Entelia.CEM Entelia.Core Entelia.Core.Witness
@@ -1692,4 +1692,4 @@ theorem composed :
       fun ΛB' h => ⟨ddp, by rw [viewAfterSteps_B] at h; cases h; rfl⟩⟩
     (keptByHolder_ddn creR) (keptByHolder_ddp creB) registryRef_kept
 
-end Entelia.Core.RunC
+end Entelia.Core.Runs.Composition

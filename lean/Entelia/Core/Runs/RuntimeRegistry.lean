@@ -4,7 +4,7 @@
   A registry created at run time by an ordinary provider, with a non-empty initial table, and a
   restore with a Worker replacement around the registry's lookup.
 
-  The instance has the five types of run A (`Core/RunA.lean`); only two programs differ, both
+  The instance has the five types of run A (`Core/Runs/Provisioning.lean`); only two programs differ, both
   witness choices: the provider's `Prov` allows registry data whose table has one entry (for
   `prov(2)`, with any access grants), and the scripted client writes `lookup(1)`, `prov(2)` and
   `lookup(7)`, each through an endpoint it owns. The child registry is an executor of the
@@ -30,15 +30,15 @@
   24. `C` acquires and holds `h₂⁺`, whose peer Root holds.
 -/
 
-import Entelia.Core.RunA
+import Entelia.Core.Runs.Provisioning
 import Entelia.Core.Contract.Proofs.Discovery
 import Entelia.Core.Contract.Proofs.Registration
 
-namespace Entelia.Core.RunB
+namespace Entelia.Core.Runs.RuntimeRegistry
 
 open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Specialized
 open Entelia.CEM Entelia.Core Entelia.Core.Witness
-open Entelia.Core.RunA (E Msg D S mk Ty St enc decM decM_enc enc_of_decM Init I0 e0 e0p e0n π
+open Entelia.Core.Runs.Provisioning (E Msg D S mk Ty St enc decM decM_enc enc_of_decM Init I0 e0 e0p e0n π
   regEnc regGet regGet_enc initOf envRef regRole ρE WR provEnc provGet provGet_enc A childP M0
   creU creR creP creC valid_M0 executable_of updR_id lrun xR0 xR3 xR4 interpretsState payload_M0_empty lk1 lk1s
   e1 e1p e1n e2 e2p e2n g gp gn vP k0 k1 k2 k3 k4 k5 s0 s1 s2 s3 s4 s5 s6 s7 s8 s9 s10 s11 s12
@@ -194,14 +194,14 @@ theorem keptFor_all : TypeKeptFor I (fun _ => True) :=
 
 /-- Run A's conformance of the User and of Root carries over: the programs are the same, and
     the two instances have the same `ℓ` (`reindex_translation`). -/
-theorem user_program_of_instance {Λ : LocalView E D} {lw : List (LocalStep E D)} (h : (A.userProgram RunA.I Ty.user).Translation Λ lw) :
+theorem user_program_of_instance {Λ : LocalView E D} {lw : List (LocalStep E D)} (h : (A.userProgram Provisioning.I Ty.user).Translation Λ lw) :
     (A.userProgram I Ty.user).Translation Λ lw := by
-  rw [← StandardProgram.reindex_translation (P := A.userProgram RunA.I Ty.user) (I' := I) (τ' := Ty.user) rfl] at h
+  rw [← StandardProgram.reindex_translation (P := A.userProgram Provisioning.I Ty.user) (I' := I) (τ' := Ty.user) rfl] at h
   exact h
 
-theorem root_program_of_instance {Λ : LocalView E D} {lw : List (LocalStep E D)} (h : (WR.program RunA.I Ty.root).Translation Λ lw) :
+theorem root_program_of_instance {Λ : LocalView E D} {lw : List (LocalStep E D)} (h : (WR.program Provisioning.I Ty.root).Translation Λ lw) :
     (WR.program I Ty.root).Translation Λ lw := by
-  rw [← StandardProgram.reindex_translation (P := WR.program RunA.I Ty.root) (I' := I) (τ' := Ty.root) rfl] at h
+  rw [← StandardProgram.reindex_translation (P := WR.program Provisioning.I Ty.root) (I' := I) (τ' := Ty.root) rfl] at h
   exact h
 
 theorem client_conforms_1 : cliP.Translation ΛC0 lwC1 :=
@@ -984,4 +984,4 @@ theorem discovered_Q :
     ⟨3, (by decide : (identities M0 k10.J).executor 3 = some creC), (by decide : ownerOf k10.M f5p = some 3)⟩
     ⟨1, (by decide : (identities M0 k10.J).executor 1 = some creR), (by decide : ownerOf k10.M f4n = some 1)⟩
 
-end Entelia.Core.RunB
+end Entelia.Core.Runs.RuntimeRegistry
