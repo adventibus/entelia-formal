@@ -22,3 +22,4 @@ import Entelia.Core.Contract.Registry
 import Entelia.Core.Contract.Statements
 import Entelia.Core.Contract.Proofs.Trace
 import Entelia.Core.Contract.Proofs.Provisioning
+import Entelia.Core.Contract.Proofs.Counterparts

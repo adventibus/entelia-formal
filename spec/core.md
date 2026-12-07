@@ -310,7 +310,7 @@ together with the environment clause of C6.1. The provider's own environment, an
     - of $h$, the owner of $g$;
     - of $f_k$, the owner of the dup's other new end.
 
-    These are the provider, $o(\bar\rho)$ at the transfer, and $o(\bar k)$ at the dup, respectively, **if** the provider does not move $q$, $g$ or those ends later in the same commit. That condition holds for the witness. In general it is a hypothesis, since the provider's other steps are free.
+    These are the provider, $o(\bar\rho)$ at the transfer, and $o(\bar k)$ at the dup, respectively, **if** the provider does not move $q$, $g$ or those ends later in the same commit. That condition holds for the witness. In general it is a hypothesis, since the provider's other steps are free. For $g$, "later" means every later step of the commit, effect steps included (`NoMoveAfter` after the transfer, as in `ResultHandover`): in a self-request the provider receives $g$, and an access step with $k=q$ may transfer it on to the child, so a condition only on steps outside $S$ is not enough (Lean statement corrected 2026-12-07, in line with this text). For $q$ and the access ends the condition outside $S$ suffices: the steps of $S$ move only endpoints allocated in the commit, which canonical names and liveness keep apart from them.
   - **Retention after the commit:** a composition hypothesis on the provider, the requester and the child.
   - **Refusal:** an answer $\mathsf{refused}$ has no effect steps assigned, so the refused request produces no child and no endpoint for the requester. Other steps of the same commit (other requests, returns) are unaffected and unconstrained.
 - **Ending.** A provider ends like any executor (K7). The release lemma is a witness strategy, and Core does not require a provider to stop provisioning before ending.
@@ -1081,6 +1081,8 @@ Then the Core closing review and the four gates. SEL formalization starts only a
 **childHeld correspondence, proved 2026-12-07** (`Contract/ChildHeld.lean`): in a CEM commit with canonical names whose step $i$ spawns with spawn end $q$, the child $b$ is new, owns $\bar q$, and owns after the commit exactly `Provider.childHeld q i lw` (`Provider.childHeld_owner`, from `Provider.childFold_owner` along the realization). This is the ownership part of V-2: the contract's exactness, stated over `childHeld`, is exactness over actual ownership, under legality and CanonicalNames only.
 
 **V-1/V-2 proved 2026-12-07** (`Contract/Proofs/Provisioning.lean`, `provisioning_correctness`): three facts derived separately: the child's data allowed by $\operatorname{Prov}$ (contract P), a typed initial state (SEM clause 4 for the provider's type, `ChildrenFor`), and the child new, with that data, owning exactly $\{\bar q\}\cup\{f_k\}\cup\{h\}$ (`Provider.spawned_child` and P's exactness). No hypothesis beyond the statement's.
+
+**V-2′ proved 2026-12-07** (`Contract/Proofs/Counterparts.lean`, `child_counterparts`), with the no-later-move condition on $g$ after its transfer (see V-2′ above).
 
 ### C12.4 Four answers
 

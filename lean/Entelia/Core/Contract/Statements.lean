@@ -9,8 +9,9 @@
 
   Proved here, because they are projections of the contracts or combinations of their
   hypotheses: R-4 (`additions_accepted`) and persistent access (`persistent_access_of_retention`). V-1/V-2 (`ProvisioningCorrectness`, with SEM typed initialization) is proved in
-  `Contract/Proofs/Provisioning.lean`. The others are open
-  (C12.3 steps 2–4): X-1 (`RequestResultAssociation`, `ResultHandover`), R-1, R-5/R-5′, V-2′, X4.1, X4.3, C6.4 steps 2–5 (`CompositionUnit`) and steps 1–5
+  `Contract/Proofs/Provisioning.lean`, V-2′ (`ChildCounterparts`) in `Contract/Proofs/Counterparts.lean`.
+  The others are open
+  (C12.3 steps 2–4): X-1 (`RequestResultAssociation`, `ResultHandover`), R-1, R-5/R-5′, X4.1, X4.3, C6.4 steps 2–5 (`CompositionUnit`) and steps 1–5
   (`SystemComposition`). X-1 is split: `RequestResultAssociation` is the association X1 gives for any effects, and
   `ResultHandover` adds ownership of the reported endpoints from a property of the role's effects
   (`ResultRelation.TransfersResults`). Inherited and not restated: T2 (`d_T_commit`, `c_T_commit`), K7 for
@@ -227,7 +228,12 @@ def ProvisioningCorrectness (I : Instance E C) (T : I.T → Prop) (M0 : RawState
     counterparts of the child's endpoints at the end of the creating commit are: of `q̄`, the
     provider; of `h`, the owner of `ρ̄` at the commit; of the access end for `k`, the owner of
     `k̄` at the commit. The condition also keeps `k̄` and `ρ̄` in place within the commit (they
-    move only if the provider holds them). -/
+    move only if the provider holds them).
+
+    For `h`, the transfer of `g` over `ρ` gives `g` to the owner of `ρ̄` at that step; it is
+    still theirs after the commit only if no later step moves `g`, in `S` or not (review
+    correction 2026-12-07): in a self-request the provider receives `g` and an access step of
+    `S` with `k = q` may transfer it on to the child (`NoMoveAfter`, as in `ResultHandover`). -/
 def ChildCounterparts (ℓ : C → C → Prop) (M0 : RawState4 U E C) (env : EnvironmentClause E C) (P : Provider.Role E Msg) :
     Prop :=
   ∀ (tr : List (TraceStep W X U E C)) creP j Λ lw m ρ Ns S i q v acc hand,
@@ -239,8 +245,8 @@ def ChildCounterparts (ℓ : C → C → Prop) (M0 : RawState4 U E C) (env : Env
     let s' := stateAt M0 tr (j + 1)
     OwnerIs M0 s' creP q ∧
     (∀ a ∈ acc, ∀ cre, OwnerIs M0 s cre a.k.dual → OwnerIs M0 s' cre a.childEnd.dual) ∧
-    (∀ hd cb, hand = some hd → ρ = some cb → ∀ cre, OwnerIs M0 s cre cb.dual →
-      OwnerIs M0 s' cre hd.requesterEnd)
+    (∀ hd cb, hand = some hd → ρ = some cb → NoMoveAfter lw hd.j2 [hd.requesterEnd] →
+      ∀ cre, OwnerIs M0 s cre cb.dual → OwnerIs M0 s' cre hd.requesterEnd)
 
 /-! ## Environments (C6.1, C6.2) -/
 
