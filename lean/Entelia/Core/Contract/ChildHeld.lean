@@ -11,7 +11,7 @@
 -/
 
 import Entelia.Core.Contract.Provider
-import Entelia.Specialized.Proofs.Path
+import Entelia.Specialized.Proofs.ExecutionPaths
 
 namespace Entelia.Core
 

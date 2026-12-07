@@ -7,6 +7,6 @@
 
 import Entelia.Specialized.Instance
 import Entelia.Specialized.Statements
-import Entelia.Specialized.Proofs.Path
-import Entelia.Specialized.Proofs.Stability
+import Entelia.Specialized.Proofs.ExecutionPaths
+import Entelia.Specialized.Proofs.Guarantees
 import Entelia.Specialized.Run

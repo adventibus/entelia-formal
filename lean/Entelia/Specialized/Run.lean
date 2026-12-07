@@ -13,7 +13,7 @@
   it, the child is created typed (S-2), and `1`'s data are untouched by `0`'s commit (S-3).
 -/
 
-import Entelia.Specialized.Proofs.Stability
+import Entelia.Specialized.Proofs.Guarantees
 
 namespace Entelia.Specialized.Run
 

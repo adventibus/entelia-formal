@@ -6,7 +6,7 @@
   device; it adds nothing to the SEM.
 -/
 
-import Entelia.Specialized.Proofs.Path
+import Entelia.Specialized.Proofs.ExecutionPaths
 
 namespace Entelia.Specialized
 
