@@ -1088,6 +1088,8 @@ Then the Core closing review and the four gates. SEL formalization starts only a
 
 **X4.1 proved 2026-12-07** (`Contract/Proofs/Delivery.lean`, `environment_delivery_correctness`). The registry part is C6.2's statement, as stated. The Lean statement's second part, that the owner of $\bar g$ at the commit receives $d$, now assumes that nothing in the delivery commit moves $\bar g$ (the part of H3 this commit needs): if $A$ itself held $\bar g$, it could transfer it away before transferring $d$ (review correction 2026-12-07).
 
+**X4.3 proved 2026-12-07** (`Contract/Proofs/Observed.lean`, `observed_ownership`), from the DEM simulation invariant (`Rel`, D-4); its CanonicalNames hypothesis is not used.
+
 ### C12.4 Four answers
 
 **For C4.1, C5.1 and C6.1 (formerly C10.7).**
