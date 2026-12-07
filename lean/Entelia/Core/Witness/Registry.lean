@@ -583,6 +583,59 @@ structure Interp (W : RegistryParams N K E Msg) : Prop where
   ent : ∀ d x n, W.get d = some x → W.role.ent d n = look n x.D
   reserved : ∀ d x p, W.get d = some x → (W.role.reserved d p ↔ p ∈ x.res)
 
+/-! ## Validity as an SEM program (C9 clauses 2–4) -/
+
+/-- The policies of a registry role read only what a Worker observes (`LView.Agree`). -/
+structure Observable (W : RegistryParams N K E Msg) : Prop where
+  allow : ∀ Λ1 Λ2 : LView E C, Λ1.Agree Λ2 → ∀ p μ, W.role.allow Λ1 p μ → W.role.allow Λ2 p μ
+  prov : ∀ Λ1 Λ2 : LView E C, Λ1.Agree Λ2 → ∀ r m v ks,
+    W.role.provider.prov Λ1 r m v ks → W.role.provider.prov Λ2 r m v ks
+
+/-- C9 validity of the registry witness: the encoding decodes and is typed, the policies are
+    observable, and Create's `Prov` allows only typed initial data. -/
+theorem valid (hget : ∀ x, W.get (W.enc x) = some x) (hty : ∀ x, typeOf I (W.enc x) = some τ)
+    (hobs : W.Observable)
+    (hinit : ∀ Λ r m v ks, W.role.provider.prov Λ r m v ks → TypedInit I v) :
+    (W.prog I τ).Valid where
+  get_enc := hget
+  typed := hty
+  admit_agree _ _ _ _ _ h := h
+  h_agree := by
+    rintro Λ1 Λ2 hA x e x' ⟨p, μ, rfl, h | ⟨hr, ha, hx⟩⟩
+    · exact ⟨p, μ, rfl, .inl h⟩
+    · exact ⟨p, μ, rfl, .inr ⟨hr, hobs.allow _ _ hA _ _ ha, hx⟩⟩
+  t_agree := by
+    rintro Λ1 Λ2 hA x o x' ⟨m, ρ, s, rest, hq, h | h |
+      ⟨n, k, v, e, σ, hr, hn, hres, hp, henv, hx, ho⟩ | ⟨n, f, hr, hf, hres, hn, hx, ho⟩ | h |
+      ⟨n, q, f, σ, hr, hl, hq', hρ, hx, ho⟩⟩
+    · exact ⟨m, ρ, s, rest, hq, .inl h⟩
+    · exact ⟨m, ρ, s, rest, hq, .inr (.inl h)⟩
+    · exact ⟨m, ρ, s, rest, hq, .inr (.inr (.inl ⟨n, k, v, e, σ, hr, hn, hres,
+        hobs.prov _ _ (ProviderParams.agree_priv hA _) _ _ _ _ hp, henv, hx, ho⟩))⟩
+    · exact ⟨m, ρ, s, rest, hq, .inr (.inr (.inr (.inl ⟨n, f, hr, (hA.owned f).1 hf, hres, hn,
+        hx, ho⟩)))⟩
+    · exact ⟨m, ρ, s, rest, hq, .inr (.inr (.inr (.inr (.inl h))))⟩
+    · exact ⟨m, ρ, s, rest, hq, .inr (.inr (.inr (.inr (.inr ⟨n, q, f, σ, hr, hl,
+        (hA.owned q).1 hq', (hA.owned ρ).1 hρ, hx, ho⟩))))⟩
+  rest_agree _ _ _ _ h := h
+  children := by
+    rintro Λ x o x' v' e' σ' ⟨m, ρ, s, rest, -, ⟨rfl, -⟩ | ⟨rfl, -⟩ |
+      ⟨n, k, v, e, σ, -, -, -, hp, -, -, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, rfl⟩ |
+      ⟨_, _, _, _, _, _, _, _, _, rfl⟩⟩ hs
+    · exact absurd hs List.not_mem_nil
+    · simp [refFrag] at hs
+    · simp only [createFrag, okFrag, List.mem_cons, List.mem_nil_iff, or_false] at hs
+      rcases hs with h1 | h1 | h1 | h1
+      · cases h1
+      · injection h1 with h1; subst h1; exact hinit _ _ _ _ _ hp
+      all_goals cases h1
+    · simp [okFrag] at hs
+    · simp [okFrag] at hs
+    · simp [lookFrag, okFrag] at hs
+  noRead := by
+    rintro Λ x o x' p u v' ⟨m, ρ, s, rest, hq, ht⟩ hs
+    exact W.frag_no_read (Or.inr ⟨m, ρ, s, rest, hq, ht⟩) p u v' hs
+
 /-! ## Commits that add an entry -/
 
 /-- A commit of the witness that adds an entry `(n, p)` executes a Create of `n` with spawn

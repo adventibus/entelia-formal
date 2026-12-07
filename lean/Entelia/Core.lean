@@ -32,3 +32,4 @@ import Entelia.Core.Contract.Proofs.System
 import Entelia.Core.Contract.Proofs.Linked
 import Entelia.Core.Witness.Provider
 import Entelia.Core.Witness.Registry
+import Entelia.Core.RunA

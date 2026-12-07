@@ -711,6 +711,61 @@ theorem prov_effect {Λ Λk : LView E C} {wi : List (LStep E C)} {xk x' : List (
       · exact List.mem_cons_of_mem _ ((hg r).2 (.inr ((mem_grants_end _ gs).1 h)))
       · cases hh; rw [h]; exact List.mem_cons_self
 
+/-! ## Validity as an SEM program (C9 clauses 2–4) -/
+
+/-- Changing the data of two agreeing views keeps them agreeing. -/
+theorem agree_priv {Λ1 Λ2 : LView E C} (h : Λ1.Agree Λ2) (d : C) :
+    ({ Λ1 with priv := d } : LView E C).Agree { Λ2 with priv := d } :=
+  ⟨rfl, h.owned, h.inc⟩
+
+/-- The policies of a provider role read only what a Worker observes (`LView.Agree`). -/
+structure Observable (W : ProviderParams E Msg) : Prop where
+  accepts : ∀ Λ1 Λ2 : LView E C, Λ1.Agree Λ2 → ∀ p μ, W.role.accepts Λ1 p μ → W.role.accepts Λ2 p μ
+  prov : ∀ Λ1 Λ2 : LView E C, Λ1.Agree Λ2 → ∀ r m v ks, W.role.prov Λ1 r m v ks → W.role.prov Λ2 r m v ks
+
+/-- C9 validity of the provider witness: the encoding decodes and is typed, the policies are
+    observable, and `Prov` allows only typed initial data. -/
+theorem valid (hget : ∀ x, W.get (W.enc x) = some x) (hty : ∀ x, typeOf I (W.enc x) = some τ)
+    (hobs : W.Observable)
+    (hinit : ∀ Λ r m v ks, W.role.prov Λ r m v ks → TypedInit I v) : (W.prog I τ).Valid where
+  get_enc := hget
+  typed := hty
+  admit_agree _ _ _ _ _ h := h
+  h_agree := by
+    rintro Λ1 Λ2 hA x e x' ⟨p, μ, rfl, h | ⟨hr, ha, hx⟩⟩
+    · exact ⟨p, μ, rfl, .inl h⟩
+    · exact ⟨p, μ, rfl, .inr ⟨hr, hobs.accepts _ _ hA _ _ ha, hx⟩⟩
+  t_agree := by
+    rintro Λ1 Λ2 hA x o x' ⟨m, ρ, hx, h | h | ⟨v, e, σ, gs, f, τ', ho, hG, hp, henv, ho'⟩⟩
+    · exact ⟨m, ρ, hx, .inl h⟩
+    · exact ⟨m, ρ, hx, .inr (.inl h)⟩
+    · exact ⟨m, ρ, hx, .inr (.inr ⟨v, e, σ, gs, f, τ', (hA.owned ρ).1 ho,
+        fun g hg => (hA.owned g.1).1 (hG g hg),
+        hobs.prov _ _ (agree_priv hA _) _ _ _ _ hp, henv, ho'⟩)⟩
+  rest_agree _ _ _ _ h := h
+  children := by
+    rintro Λ x o x' v' e' σ' ⟨m, ρ, -, h | h | ⟨v, e, σ, gs, f, τ', -, -, hp, -, rfl⟩⟩ hs
+    · subst h; exact absurd hs List.not_mem_nil
+    · subst h; simp [refFrag] at hs
+    · simp only [provFrag, hoFrag, List.mem_cons, List.mem_append, List.mem_nil_iff,
+        or_false] at hs
+      rcases hs with h1 | h1 | h1 | h1 | h1 | h1 | h1
+      · cases h1
+      · injection h1 with h1; subst h1; exact hinit _ _ _ _ _ hp
+      · rcases grantSteps_mem h1 with ⟨_, _, _, h2⟩ | ⟨_, h2⟩ <;> cases h2
+      all_goals cases h1
+  noRead := by
+    rintro Λ x o x' p u v' ⟨m, ρ, -, h | h | ⟨v, e, σ, gs, f, τ', -, -, -, -, rfl⟩⟩ hs
+    · subst h; exact absurd hs List.not_mem_nil
+    · subst h; simp [refFrag] at hs
+    · simp only [provFrag, hoFrag, List.mem_cons, List.mem_append, List.mem_nil_iff,
+        or_false] at hs
+      rcases hs with h1 | h1 | h1 | h1 | h1 | h1 | h1
+      · cases h1
+      · cases h1
+      · rcases grantSteps_mem h1 with ⟨_, _, _, h2⟩ | ⟨_, h2⟩ <;> cases h2
+      all_goals cases h1
+
 /-! ## Conformance to contract P -/
 
 /-- The answer messages of the witness are the protocol's answers: `ok N` and `refused`. -/
@@ -721,7 +776,7 @@ structure Answers (W : ProviderParams E Msg) : Prop where
 /-- X1 for the provider witness: on a linked history of its commits from an empty queue,
     every ok-answer to one of its requests is grounded in an accepted read of that request
     (acceptance at intake) and in a commit with the effect of contract P (eligibility and
-    `Prov` at execution, `G = ∅`, with the handover). -/
+    `Prov` at execution, with the access grants and the handover). -/
 theorem answers_grounded (hans : W.Answers) (hget : ∀ x, W.get (W.enc x) = some x) {d0 : C}
     (h0 : W.get d0 = some []) {h : List (CommittedExecution E C)} (hl : Linked (some d0) h)
     (hB : ∀ c ∈ h, (W.prog I τ).B c.view c.steps) :
@@ -802,6 +857,77 @@ section Run
 
 variable {Wk X U E0 : Type} [DecidableEq U] [DecidableEq E0] [DecidableEq X]
 variable {ℓ : Msgs Msg → Msgs Msg → Prop}
+
+/-- A property of every commit of `cre` under its right holds of every retained commit, at
+    every point of the trace (restores only drop commits). -/
+theorem historyFrom_all {E1 Cc : Type} [CommMonoid Cc] {P : LView E1 Cc → List (LStep E1 Cc) → Prop} {cre : Cre U} :
+    ∀ (tr : List (TraceStep Wk X U E1 Cc)) (j : Nat) (h : List (CommittedExecution E1 Cc)),
+      (∀ c ∈ h, P c.view c.steps) →
+      (∀ st ∈ tr, ∀ a rid n lw r, st.l = .commit cre a rid n lw → st.pre.right cre = some r →
+        P r.view lw) →
+      ∀ c ∈ historyFrom cre j h tr, P c.view c.steps
+  | [], _, _, hh, _ => hh
+  | st :: tr, j, h, hh, hc => by
+    refine historyFrom_all tr (j + 1) _ ?_ (fun st' hs => hc st' (List.mem_cons_of_mem _ hs))
+    unfold historyStep
+    split
+    · rename_i c a rid n lw hl
+      by_cases hce : c = cre
+      · subst hce
+        rw [if_pos rfl]
+        cases hr : st.pre.right c with
+        | none => exact hh
+        | some r =>
+          intro c' hc'
+          rcases List.mem_append.1 hc' with hc' | hc'
+          · exact hh c' hc'
+          · rw [List.mem_singleton] at hc'; subst hc'
+            exact hc st List.mem_cons_self a rid n lw r hl hr
+      · rw [if_neg hce]; exact hh
+    · intro c' hc'; exact hh c' (List.mem_filter.1 hc').1
+    · exact hh
+
+/-- Conformance throughout a trace, from conformance of each commit of `cre` under its right. -/
+theorem conformsThroughout_of_commits {P : LView (CName E0 X) (Msgs Msg) → List (LStep (CName E0 X) (Msgs Msg)) → Prop}
+    {cre : Cre U} {tr : List (TraceStep Wk X U (CName E0 X) (Msgs Msg))}
+    (hc : ∀ st ∈ tr, ∀ a rid n lw r, st.l = .commit cre a rid n lw → st.pre.right cre = some r →
+      P r.view lw) :
+    ConformsThroughout (fun h => ∀ c ∈ h, P c.view c.steps) cre tr := fun t _ =>
+  historyFrom_all (tr.take t) 0 [] (fun _ h => absurd h List.not_mem_nil)
+    (fun st hs => hc st (List.mem_of_mem_take hs))
+
+/-- Along a trace whose transitions only extend the journal (no restore), the journal at an
+    earlier point is a prefix of the journal at a later one. -/
+theorem stateFrom_journal {M0 : RawState4 U (CName E0 X) (Msgs Msg)} :
+    ∀ (s : DState Wk X U (CName E0 X) (Msgs Msg)) (tr : List (TraceStep Wk X U (CName E0 X) (Msgs Msg))),
+      TraceFrom ℓ M0 s tr → (∀ st ∈ tr, st.pre.k.J <+: st.post.k.J) →
+      ∀ t t', t ≤ t' → (stateFrom s tr t).k.J <+: (stateFrom s tr t').k.J
+  | _, [], _, _, _, _, _ => List.prefix_refl _
+  | s, st :: tr, _, hp, 0, 0, _ => List.prefix_refl _
+  | s, st :: tr, ⟨h0, _, htr⟩, hp, 0, t' + 1, _ => by
+    have ih := stateFrom_journal st.post tr htr (fun st' hs => hp st' (List.mem_cons_of_mem _ hs))
+      0 t' (Nat.zero_le _)
+    show s.k.J <+: (stateFrom st.post tr t').k.J
+    rw [← h0]
+    exact (hp st List.mem_cons_self).trans (by cases tr <;> exact ih)
+  | s, st :: tr, ⟨_, _, htr⟩, hp, t + 1, t' + 1, h =>
+    stateFrom_journal st.post tr htr (fun st' hs => hp st' (List.mem_cons_of_mem _ hs))
+      t t' (Nat.le_of_succ_le_succ h)
+
+/-- Creation data read from a journal stays in every extension of it. -/
+theorem creData_prefix {E1 Cc : Type} [CommMonoid Cc] {M0 : RawState4 U E1 Cc} {J J' : List (Record U E1 Cc)}
+    (hp : J <+: J') {c : Cre U} {d : Cc} (h : creData M0 J c = some d) : creData M0 J' c = some d := by
+  obtain ⟨L, rfl⟩ := hp
+  cases c with
+  | gen a => exact h
+  | alloc g i n =>
+    simp only [creData] at h ⊢
+    cases hj : J[i - 1]? with
+    | none => rw [hj] at h; cases h
+    | some j =>
+      rw [hj] at h
+      rw [List.getElem?_append_left (List.getElem?_eq_some_iff.1 hj).1, hj]
+      exact h
 
 /-- C4.2 along a Core run: a provider executor `cre` whose commits follow the witness
     (conformance, a Worker contract, SEM S3) and whose creation data decode to an empty queue
