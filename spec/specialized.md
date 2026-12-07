@@ -70,7 +70,7 @@ SEM fixes the parameters that the lower models leave open. The EM and the DEM ar
 
 $$\tau=(S_\tau,\ \operatorname{Init}_\tau,\ \mathcal B_\tau),\qquad \mathcal B_\tau\subseteq\mathit{View}\times\mathit{LocalExecution}.$$
 
-$\mathcal B_\tau$ is the type's program: from the observed view, which local executions it may commit. It is a relation, so nondeterminism and external input (S6) are part of it. It must satisfy four clauses:
+$\mathit{View}$ is the set of DEM local views (D2). $\mathcal B_\tau$ is the type's program: from the observed view, which local executions it may commit. It is a relation, so nondeterminism and external input (S6) are part of it. It must satisfy four clauses:
 
 1. **Observable input only.** If $\Lambda_1\sim\Lambda_2$ (DEM D2), then $(\Lambda_1,\hat w)\in\mathcal B_\tau\iff(\Lambda_2,\hat w)\in\mathcal B_\tau$.
 2. **Locally legal.** $(\Lambda,\hat w)\in\mathcal B_\tau\Rightarrow\exists\Lambda'.\ \operatorname{LExec}(\Lambda,\hat w,\Lambda')$. The DEM's commit additionally requires $\operatorname{LExec}_n$: a $\mathsf{term}$ only at $n=0$ from a closed view (DEM D3). The Worker checks it from its right and view. The executions committable for a program under a right $(w,x,n,\Lambda,j)$ are the intersection $\{\hat w\mid(\Lambda,\hat w)\in\mathcal B_\tau\land\exists\Lambda'.\ \operatorname{LExec}_n(\Lambda,\hat w,\Lambda')\}$, and the SEM assumes no progress beyond it. If the intersection is empty, no conforming non-empty commit exists under that right; nothing guarantees that the program splits its execution, or that a later activation offers a committable $\mathsf{term}$.
@@ -169,6 +169,22 @@ External input is nondeterminism of a program: $\mathcal B_\tau$ allows several 
 - **S-3.** Stated as the fact behind it: a commit of one executor, empty or not, conforming or not, leaves every other live executor live with the same identity and data. It needs neither conformance nor reachability.
 
 The concrete run reads the DEM run (`Distributed/Run.lean`) under a parity instance: data $d\neq0$ have type even or odd, $0$ is untyped, initial states are $\le 9$, and each program allows $()$ and every execution that keeps its type and spawns typed initial states. $A=\{1,3,2\}$. Executor $0$ is outside $A$ and does not conform: its read and compute turn $5$ (odd) into $6$ (even) (`executor0_not_conforming`, `executor0_type_changed`). Its commit that creates the child conforms. The run conforms for $A$ through the empty commit of $3$ and the restore (`run_conforming`). S-1 holds after the restore (`typed_run`) and for the live child (`child_typed`); the child is created typed (`child_created`, S-2); and $0$'s non-conforming commit leaves $1$ unchanged (`others_kept`, S-3).
+
+**S8.2 Lean names.**
+
+| Specification | Lean |
+|---|---|
+| S-1 | `TypeStability`, `type_stability` |
+| S-2 | `TypedCreation`, `typed_creation` |
+| S-3 | `OtherExecutorsPreserved`, `other_executors_preserved` |
+| the instance $(C,\ell,\mathcal T,\operatorname{dec})$ with $S_\tau$, $\operatorname{Init}_\tau$, $\mathcal B_\tau$ | `Instance` (fields `ℓ`, `T`, `S`, `dec`, `Init`, `program`) |
+| $\operatorname{type}(d)$; a typed initial state | `typeOf`; `TypedInitialData` |
+| clauses 1–4 | `Instance.WellFormed` (fields `observable`, `legal`, `typeKept`, `childrenTyped`) |
+| the common program relation $\mathcal B$ (S2.3) | `DispatchedProgram` |
+| conforming commit (S3.1) | `ConformingCommit` |
+| conforming run for $A$ (S3.2) | `ConformingStep`, `Creates`, `sem`, `ConformingReachable` |
+| the condition on $M_0$ | `InitiallyTyped` |
+| the type of its creation | `creationData` |
 
 ## S9. Review notes
 
