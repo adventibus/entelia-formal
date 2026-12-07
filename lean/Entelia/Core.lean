@@ -36,3 +36,4 @@ import Entelia.Core.Witness.Registry
 import Entelia.Core.RunA
 import Entelia.Core.RunB
 import Entelia.Core.RunC
+import Entelia.Core.RunD

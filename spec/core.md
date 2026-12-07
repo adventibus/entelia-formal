@@ -1167,6 +1167,26 @@ Composition conditions, each on one party: `LookupConditions` (on every registry
 - `provider_of_registry` (`Contract/Proofs/Roles.lean`): contract R for a registry on a retained history gives contract P for its provider part on the same history, if the provider part's requests are not registry requests. Disjointness is a sufficient hypothesis of this theorem only, not a restriction on programs or execution; a role whose classes overlap is legal and its contract P is shown directly.
 - Runs A–C: only mechanical proof updates (the acceptance at intake through `Registry.Acceptance`, one more transition disjunct, the third `Observable` field); no statement, hypothesis or execution changed. Their Root has no provisioning requests (`isRequest = False`), so the new case never applies there.
 
+**Acceptance run D, done 2026-12-07** (`Core/RunD.lean`): registry and ordinary provider roles in one executor. The instance reuses run C's messages, types, User, encodings, environment interpretation and child program. It makes two witness choices, which are not Core concepts. Root's provider part allows Create of a requester and the ordinary provisioning of `prov(1)` with a child `Pending(h)`; its request classes are disjoint (`req` and `provReq` messages). A requester `A` writes `prov(1)` through its RegistryRef endpoint, to Root itself. Nine CEM steps from the bootstrap, no restore:
+1. `u` writes `create(2,2)` on `e₀⁺`.
+2. Root creates `A` (registered creation: entry `2 ↦ e₂⁺`, RegistryRef `Endpoint(e₂⁻)`).
+3. `A` writes `prov(1)` through `e₂⁻`.
+4. Root reads it through `e₂⁺` and provisions `B` (ordinary provisioning): data `Pending(f₅⁻)`, an access grant of `f₄⁺` (a dup across `e₀⁻`, so `u` holds `f₄⁻`), the handover of `f₅⁺` to `A` over `e₂⁺`, and the answer `ok [f₅⁺]`.
+
+*Computed on the run:*
+- `histR`: Root's retained history holds the Create (at 3) and the ordinary provisioning (at 8).
+- `create_registered`: the Create adds `2 ↦ e₂⁺` to an empty table.
+- `ordinary_unregistered`: the table is the same before and after the provisioning commit (only the sequence number advances), and no entry designates an endpoint of the child's channels.
+- `provisioned`: `B` holds `e₃⁻`, `f₄⁺`, `f₅⁻`; Root holds `e₃⁺`, `u` holds `f₄⁻`, `A` holds `f₅⁺`.
+
+*Applications of the general theorems:*
+- P-1 (`programs`, with Root's `Prov` typed for both creation kinds), S-1 (`typed_run`).
+- Contract R for Root at every prefix (`registry_run`, from `registry_conforms`).
+- Contract P for Root's provider part on the same retained histories (`provider_run`, from `provider_of_registry` with `disjoint`). Both together: `roles_together`.
+- V-1/V-2, exactly, for the ordinarily provisioned child with a non-empty grant (`child_exact`, from `provisioning_correctness`). The effect comes from `prov_effect_data` on the registry's provider fragment (`effR`).
+
+V-2′ (`child_counterparts`) is not applied: its no-other-move hypotheses add nothing this run exercises, and the counterparts are computed (`provisioned`). The requester does not read the answer; reading and using answers is run C's.
+
 ### C12.4 Four answers
 
 **For C4.1, C5.1 and C6.1 (formerly C10.7).**
