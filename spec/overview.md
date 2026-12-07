@@ -1,6 +1,6 @@
 # Entelia — Overview
 
-**Formal specification v0.1.0 (2026-12-07): Foundations, EM, DEM, SEM, CEM and Entelia-Core; Entelia-SEL not included · Verification roadmap** · Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
+**Formal specification v0.1.0 (2026-12-08): Foundations, EM, DEM, SEM, CEM and Entelia-Core; Entelia-SEL not included · Verification roadmap** · Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
 
 ## 1. Purpose and the mathematical models
 

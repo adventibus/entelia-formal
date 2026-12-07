@@ -1,6 +1,6 @@
 # Entelia — Formal Specification & Verification
 
-**Version 0.1.0, release candidate.** The first v0.1.0 (2026-12-07) was withdrawn the same day; its replacement follows the terminology and naming refactor (`reports/naming/proposal.md`) and its closing review, and is published only after approval. Contents: the Mathematical Foundations, EM, DEM, SEM, CEM and Entelia-Core, specified, mechanized in Lean and closed: the mathematical execution foundation and the system composition contracts of Entelia, the reference specification for the Rust engine and SDKs. Entelia-SEL is not part of this version. Release notes (to be dated at release): [`docs/releases/0.1.0.md`](docs/releases/0.1.0.md).
+**Version 0.1.0** (2026-12-08; it replaces the first v0.1.0 of 2026-12-07, withdrawn the same day, and follows the terminology and naming refactor, `reports/naming/proposal.md`): the Mathematical Foundations, EM, DEM, SEM, CEM and Entelia-Core, specified, mechanized in Lean and closed: the mathematical execution foundation and the system composition contracts of Entelia, the reference specification for the Rust engine and SDKs. Entelia-SEL is not part of this version. Release notes: [`docs/releases/0.1.0.md`](docs/releases/0.1.0.md).
 
 Mechanized formal specification and structural safety verification of Entelia in **Lean 4 (`v4.35.0`)** with zero external dependencies.
 

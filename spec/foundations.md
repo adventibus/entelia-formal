@@ -1,6 +1,6 @@
 # Entelia — Mathematical Foundations ($\mathsf M_0$–$\mathsf M_5$)
 
-**Released in v0.1.0 (2026-12-07).** **Mathematical specification**
+**Released in v0.1.0 (2026-12-08).** **Mathematical specification**
 
 $$\mathsf M_0\ \longrightarrow\ \mathsf M_1\ \longrightarrow\ \mathsf M_2\ \longrightarrow\ \mathsf M_3\ \longrightarrow\ \mathsf M_4\ \longrightarrow\ \mathsf M_5$$
 
