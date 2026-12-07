@@ -89,7 +89,10 @@ def Consist (ℓ : Msgs Msg → Msgs Msg → Prop) (Λ : LView E (Msgs Msg))
 /-- C5.2 (3): `ResultOf(lookup(n), c, {g}, S)`: `S` is a dup across `q`, with `(n, q)` an
     entry of a committed table of that commit (at its start, or at its end), and the transfer
     of its new end `g` over `cb = c̄`. An entry that exists only inside the commit is not
-    registry state. -/
+    registry state. If the commit changes the binding of `n` from `q₁` to `q₂`, a lookup of
+    `n` in it may bind to either: which one is the program's choice, and Core claims no
+    ordering between a lookup and a change in the same commit. A connection through an entry
+    that exists only inside a commit is legal CEM, but it is not this contract's lookup. -/
 def LookupEff (m : Msg) (cb : Ref E) (Ns : List (Ref E)) (Λ : LView E (Msgs Msg))
     (lw : List (LStep E (Msgs Msg))) (S : List Nat) : Prop :=
   ∃ n, R.req m = some (.lookup n) ∧
