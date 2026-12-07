@@ -1,5 +1,5 @@
 /-
-  Entelia-Core — Acceptance run D (`spec/core.md` C12, witness extension 1)
+  Entelia-Core — Realization run D (`spec/core.md` C12, witness extension 1)
 
   One executor with the registry role and the ordinary provider role: Root is the Generic
   Registry witness, one ordinary Standard Program, whose provider part also accepts ordinary

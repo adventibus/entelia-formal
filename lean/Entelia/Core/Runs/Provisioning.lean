@@ -1,5 +1,5 @@
 /-
-  Entelia-Core — Acceptance run A (`spec/core.md` C12.3 step 5)
+  Entelia-Core — Realization run A (`spec/core.md` C12.3 step 5)
 
   A concrete CEM instance whose five types are Standard Programs: the approved User (C11.1,
   `UserRootParams.userProgram`), the Generic Registry witness as Root (`Witness/GenericRegistry.lean`), the Generic

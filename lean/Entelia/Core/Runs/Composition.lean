@@ -1,5 +1,5 @@
 /-
-  Entelia-Core — Acceptance run C (`spec/core.md` C12)
+  Entelia-Core — Realization run C (`spec/core.md` C12)
 
   The whole composition of C6.4 on a concrete run: discovery, provisioning with a handover,
   E3 delivery by inheritance, environment acceptance and persistent access, with a requester

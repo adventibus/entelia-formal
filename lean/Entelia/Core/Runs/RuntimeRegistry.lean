@@ -1,5 +1,5 @@
 /-
-  Entelia-Core — Acceptance run B (`spec/core.md` C12)
+  Entelia-Core — Realization run B (`spec/core.md` C12)
 
   A registry created at run time by an ordinary provider, with a non-empty initial table, and a
   restore with a Worker replacement around the registry's lookup.

@@ -1,5 +1,5 @@
 /-
-  Entelia-Core — Acceptance run E (`spec/core.md` C12.3, final completion scope)
+  Entelia-Core — Realization run E (`spec/core.md` C12.3, final completion scope)
 
   External provisioning and independent decomposition. The Generic Provider witness, exposed
   through the External API (a deployment-level exposure, CEM K4; not a property of every
