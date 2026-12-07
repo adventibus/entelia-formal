@@ -6,17 +6,19 @@
 
   1. consistency, per commit, on the local view: designated endpoints owned stay owned, and
      `ran(ent) ∩ Res = ∅` is kept. `RInit` is its local part on initial data;
-  2. additions, on the history: an entry is added only by effect steps for an accepted
-     `create` or `register`, with disjoint step sets assigned as in X1. Removals are free;
-  3. lookup is fresh binding: a dup across `q`, with `(n, q)` an entry at that step, and the
-     transfer of its new end over `c̄`.
+  2. additions, on the history: an entry is added only for an accepted `create` or
+     `register`, assigned injectively as in X1. Removals are free;
+  3. lookup is fresh binding: a dup across `q`, with `(n, q)` an entry of a committed table
+     of that commit (at its start or at its end), and the transfer of its new end over `c̄`.
 
-  An ok-answer is grounded in the execution, not only in acceptance: its `ResultOf` contains
-  the step that makes the requested change of the table. `create(n, k)`: the provisioning
-  steps and a step after which `ent(n)` is the spawn end; `register(n, f)`: a step, with the
-  conditions on the view before it, after which `ent(n) = f`; `unregister(n)`: a step after
-  which `n` has no entry. Accepted work whose conditions fail is answered `refused` or not at
-  all. (Correction pending approval, 2026-12-07.)
+  An ok-answer is grounded in the execution, not only in acceptance, and in the *committed*
+  table: the data at the end of the effect commit, which is what other executors can observe.
+  Intermediate data inside a commit is free. `create(n, k)`: the provisioning steps, and the
+  commit adds the entry `(n, q)` with `q` the spawn end; `register(n, f)`: the commit adds
+  `(n, f)` with `f` owned and not reserved at its end; `unregister(n)`: `n` has no entry at
+  its end. Register and Unregister have no effect steps of their own: one computation may
+  apply several requests (X1 keeps only channel operations exclusive). (Approved in meaning
+  2026-12-07.)
 
   Nothing is said about other steps: a registry may return, close or transfer any
   non-designated endpoint, and may use its services as a client.
@@ -85,48 +87,51 @@ def Consist (ℓ : Msgs Msg → Msgs Msg → Prop) (Λ : LView E (Msgs Msg))
 /-! ### 3. Lookup is fresh binding -/
 
 /-- C5.2 (3): `ResultOf(lookup(n), c, {g}, S)`: `S` is a dup across `q`, with `(n, q)` an
-    entry on the view at that step, and the transfer of its new end `g` over `cb = c̄`. -/
+    entry of a committed table of that commit (at its start, or at its end), and the transfer
+    of its new end `g` over `cb = c̄`. An entry that exists only inside the commit is not
+    registry state. -/
 def LookupEff (m : Msg) (cb : Ref E) (Ns : List (Ref E)) (Λ : LView E (Msgs Msg))
     (lw : List (LStep E (Msgs Msg))) (S : List Nat) : Prop :=
   ∃ n, R.req m = some (.lookup n) ∧
-    ∃ (i j : Nat), ∃ q f σ Λi, lw[i]? = some (LStep.dup q f σ) ∧
-      lviewAfter Λ (lw.take i) = some Λi ∧ R.ent Λi.priv n = some q ∧
+    ∃ (i j : Nat), ∃ q f σ, lw[i]? = some (LStep.dup q f σ) ∧
+      (R.ent Λ.priv n = some q ∨ ∃ Λ', lviewAfter Λ lw = some Λ' ∧ R.ent Λ'.priv n = some q) ∧
       lw[j]? = some (LStep.xfer ⟨f, σ⟩ cb) ∧ Ns = [⟨f, σ⟩] ∧ (∀ x, x ∈ S ↔ x = i ∨ x = j)
 
-/-- Step `j` of `lw` takes the view `Λj` before it to `Λj'` after it. -/
-def StepViews (Λ : LView E (Msgs Msg)) (lw : List (LStep E (Msgs Msg))) (j : Nat)
-    (Λj Λj' : LView E (Msgs Msg)) : Prop :=
-  ∃ t, lw[j]? = some t ∧ lviewAfter Λ (lw.take j) = some Λj ∧ lapply Λj t = some Λj'
+/-- The table at the end of a commit with view `Λ` and steps `lw`, if it does not end the
+    registry. -/
+def FinalView (Λ : LView E (Msgs Msg)) (lw : List (LStep E (Msgs Msg))) :
+    Option (LView E (Msgs Msg)) :=
+  lviewAfter Λ lw
 
 /-- The effects of a registry Create: provisioning by its provider part with no handover
-    (environment clause E0 or E1), spawn at index `i`, spawn end `q`, steps `Sp`; `n` is not
-    an entry on the view at the spawn; and the recording step `jr`, after which `ent(n) = q`.
-    `S` is `Sp` with `jr`. -/
+    (environment clause E0 or E1), spawn at index `i`, spawn end `q`, steps `S`; and, on the
+    committed table, the entry `(n, q)` is present at the end of the commit and was not at its
+    start (`q` is new, so `n` was not bound to it). -/
 def CreateEffAt (ρE : EnvRep E (Msgs Msg)) (m : Msg) (n : N) (Λ : LView E (Msgs Msg))
     (lw : List (LStep E (Msgs Msg))) (S : List Nat) (i : Nat) (q : Ref E) : Prop :=
-  ∃ Sp jr, ProvEffAt (EnvCreate ρE) R.prov m none [] Λ lw Sp i q ∧
-    (∃ Λi, lviewAfter Λ (lw.take i) = some Λi ∧ R.ent Λi.priv n = none) ∧
-    (∃ Λj Λj', StepViews Λ lw jr Λj Λj' ∧ R.ent Λj'.priv n = some q) ∧
-    (∀ x, x ∈ S ↔ x ∈ Sp ∨ x = jr)
+  ProvEffAt (EnvCreate ρE) R.prov m none [] Λ lw S i q ∧
+    ∃ Λ', FinalView Λ lw = some Λ' ∧ R.ent Λ'.priv n = some q ∧ R.ent Λ.priv n ≠ some q
 
-/-- `ResultOf(register(n, f), c, ∅, [j])`: on the view before step `j`, `f` is owned and not
-    reserved and `n` has no entry; after it, `ent(n) = f`. -/
+/-- `ResultOf(register(n, f), c, ∅, ∅)`, on the committed table: at the end of the commit
+    `ent(n) = f` with `f` owned and not reserved, and `(n, f)` was not an entry at its start. -/
 def RegisterEff (m : Msg) (Λ : LView E (Msgs Msg)) (lw : List (LStep E (Msgs Msg)))
     (S : List Nat) : Prop :=
-  ∃ n f, R.req m = some (.register n f) ∧ ∃ (j : Nat), ∃ Λj Λj', S = [j] ∧
-    StepViews Λ lw j Λj Λj' ∧ Λj.owned f ∧ ¬ R.Res Λj.priv f ∧ R.ent Λj.priv n = none ∧
-    R.ent Λj'.priv n = some f
+  ∃ n f, R.req m = some (.register n f) ∧ S = [] ∧
+    ∃ Λ', FinalView Λ lw = some Λ' ∧ R.ent Λ'.priv n = some f ∧ Λ'.owned f ∧
+      ¬ R.Res Λ'.priv f ∧ R.ent Λ.priv n ≠ some f
 
-/-- `ResultOf(unregister(n), c, ∅, [j])`: after step `j`, `n` has no entry. -/
+/-- `ResultOf(unregister(n), c, ∅, ∅)`, on the committed table: `n` has no entry at the end
+    of the commit. -/
 def UnregisterEff (m : Msg) (Λ : LView E (Msgs Msg)) (lw : List (LStep E (Msgs Msg)))
     (S : List Nat) : Prop :=
-  ∃ n, R.req m = some (.unregister n) ∧ ∃ (j : Nat), ∃ Λj Λj', S = [j] ∧
-    StepViews Λ lw j Λj Λj' ∧ R.ent Λj'.priv n = none
+  ∃ n, R.req m = some (.unregister n) ∧ S = [] ∧
+    ∃ Λ', FinalView Λ lw = some Λ' ∧ R.ent Λ'.priv n = none
 
 /-- `ResultOf` of the registry role, for X1: a lookup is fresh binding; an ok-answer to a
-    Create reports nothing and has the Create's steps, its recording step included; Register
-    and Unregister have the step that changes the table; ordinary provisioning is the
-    provider part's `ResultOf` (C5.1 table). -/
+    Create reports nothing and has the Create's provisioning steps and its committed entry;
+    Register and Unregister have their committed change of the table; ordinary provisioning
+    is the
+    provider part's `ResultOf` (C5.1 table). All judged on the committed table. -/
 def Eff (ρE : EnvRep E (Msgs Msg)) : Effects E Msg := fun m cb Ns Λ lw S =>
   R.LookupEff m cb Ns Λ lw S ∨
   (∃ n k i q, R.req m = some (.create n k) ∧ Ns = [] ∧ R.CreateEffAt ρE m n Λ lw S i q) ∨
@@ -145,9 +150,11 @@ def Acc : Policy E Msg := fun Λ cb m =>
 def Added (c : LCommit E (Msgs Msg)) (n : N) (p : Ref E) : Prop :=
   ∃ Λ', cfinal c = some Λ' ∧ R.ent Λ'.priv n = some p ∧ R.ent c.view.priv n ≠ some p
 
-/-- C5.2 (2): the assignment of additions on a history `h`: each addition `(k, n)` (commit
-    `k`, name `n`) gets a read occurrence of an accepted request, in commit `k` or earlier,
-    and, for a Create, its effect steps `cs k n` with spawn index `sp k n` in commit `k`. -/
+/-- C5.2 (2): the assignment of additions on a history `h`, judged on committed tables: each
+    addition `(k, n)` (commit `k` adds an entry of name `n`) gets a read occurrence of an
+    accepted request, in commit `k` or earlier, and, for a Create, its effect steps `cs k n`
+    with spawn index `sp k n` in commit `k`; a Register adds an endpoint owned and not
+    reserved at the end of commit `k`. Different Creates share no channel operation. -/
 structure AddAsg (ρE : EnvRep E (Msgs Msg)) (h : List (LCommit E (Msgs Msg))) where
   rd : Nat → N → MOcc Msg
   sp : Nat → N → Nat
@@ -158,12 +165,11 @@ structure AddAsg (ρE : EnvRep E (Msgs Msg)) (h : List (LCommit E (Msgs Msg))) w
       ((∃ κ, R.req (rd k n).msg = some (.create n κ) ∧
           R.CreateEffAt ρE (rd k n).msg n c.view c.steps (cs k n) (sp k n) p) ∨
        (R.req (rd k n).msg = some (.register n p) ∧
-          ∃ (i : Nat), ∃ Λi, i ≤ c.steps.length ∧ cview c i = some Λi ∧
-            R.ent Λi.priv n = none ∧ Λi.owned p ∧ ¬ R.Res Λi.priv p))
+          ∃ Λ', cfinal c = some Λ' ∧ Λ'.owned p ∧ ¬ R.Res Λ'.priv p))
   inj : ∀ k k' c c' n n' p p', h[k]? = some c → h[k']? = some c' → R.Added c n p →
     R.Added c' n' p' → (k, n) ≠ (k', n') → rd k n ≠ rd k' n'
   disj : ∀ k c n n' p p', h[k]? = some c → R.Added c n p → R.Added c n' p' → n ≠ n' →
-    ∀ i, i ∈ cs k n → i ∉ cs k n'
+    ∀ (i : Nat), ∀ t, c.steps[i]? = some t → ChanOp t → i ∈ cs k n → i ∉ cs k n'
 
 /-- C5.2 (contract R) on the registry's retained history: consistency in every commit,
     additions only from accepted requests, X1 with fresh-binding lookup, and X2 for its

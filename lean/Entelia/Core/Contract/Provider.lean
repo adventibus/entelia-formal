@@ -14,7 +14,7 @@
   (Rules 5.5, 5.6). `childHeld` computes this set on the local steps, with no list of
   permitted paths; exactness says it ends equal to `{q̄} ∪ {f_k} ∪ {h}`. C4.2's parenthetical
   names only `q`, which misses `g` before its transfer and far access ends the provider holds
-  itself. (Correction pending approval, 2026-12-07.)
+  itself. (Approved 2026-12-07.)
 -/
 
 import Entelia.Core.Contract.Environment

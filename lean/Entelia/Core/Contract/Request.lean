@@ -5,8 +5,10 @@
     history, an injective assignment maps each answer occurrence written through `c̄` to a
     read occurrence of its request through `c̄`, in the same commit or an earlier one. An
     ok-answer's read was accepted by the role's policy on the view at that read, and some
-    commit between them contains a step set `S` with `ResultOf`; the step sets of different
-    answers are disjoint, several may lie in one commit. A refusal needs nothing. Order inside
+    commit between them contains a step set `S` with `ResultOf`; different answers share no
+    channel operation (`ChanOp`) of their step sets, while data steps may be shared, so one
+    computation may apply several requests. Several answers may lie in one commit. A refusal
+    needs nothing. Order inside
     a commit is free.
   * X2 (C3.5): one protocol-fixed class `Stop`; no role gives it another meaning. No
     obligation.
@@ -98,6 +100,14 @@ def Effects.Transfers (RO : Effects E Msg) : Prop :=
 
 /-! ## X1 -/
 
+/-- A channel operation: a step that creates an executor or a channel, or moves or removes an
+    endpoint. One such step is one semantic object (a child, a new channel, a delivered
+    endpoint), so two answers cannot both claim it (counterexample #2). Data steps (`comp`,
+    `read`, `write`) are not: one computation may apply several requests at once. -/
+def ChanOp : LStep E C → Prop
+  | .spawn .. | .dup .. | .xfer .. | .close .. => True
+  | _ => False
+
 /-- C3.4: the assignment of X1 on a history `h`: `asg` sends an answer occurrence to the read
     occurrence of its request; `eff` gives an ok-answer its commit and step set. -/
 structure X1Asg (π : Protocol E Msg) (Acc : Policy E Msg) (RO : Effects E Msg)
@@ -114,7 +124,8 @@ structure X1Asg (π : Protocol E Msg) (Acc : Policy E Msg) (RO : Effects E Msg)
     mo ≠ mo' → asg mo ≠ asg mo'
   disj : ∀ mo mo' cb cb' m m' N N', AnsOcc π h mo cb m (.ok N) →
     AnsOcc π h mo' cb' m' (.ok N') → mo ≠ mo' → (eff mo).1 = (eff mo').1 →
-    ∀ i, i ∈ (eff mo).2 → i ∉ (eff mo').2
+    ∀ c, h[(eff mo).1]? = some c → ∀ (i : Nat), ∀ t, c.steps[i]? = some t → ChanOp t →
+      i ∈ (eff mo).2 → i ∉ (eff mo').2
 
 /-- C3.4 (X1): the executor contract on the responder's retained history. -/
 def X1 (π : Protocol E Msg) (Acc : Policy E Msg) (RO : Effects E Msg)

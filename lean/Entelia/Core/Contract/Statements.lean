@@ -78,9 +78,9 @@ def RunHyp (ℓ : C → C → Prop) (M0 : RawState4 U E C) (tr : List (TrStep W 
 
 /-! ## X-1 (C3.4) -/
 
-/-- The common hypotheses of X-1: `A` holds `c` and the conforming responder `R` holds `c̄`
-    from the allocation of their channel (after `j1`) until `A`'s commit at `jv` (H1,
-    H-resp), canonical names; that commit reads through `c` a payload with an occurrence of
+/-- The common hypotheses of X-1: their channel is allocated by the transition at `j1` (not
+    live before it); `A` holds `c` and the conforming responder `R` holds `c̄` from then until
+    `A`'s commit at `jv` (H1, H-resp), canonical names; that commit reads through `c` a payload with an occurrence of
     `μ`, `ans(μ) = (m, ok N)`. -/
 def X1Hyp (ℓ : C → C → Prop) (M0 : RawState4 U E C) (π : Protocol E Msg) (Acc : Policy E Msg)
     (RO : Effects E Msg) (tr : List (TrStep W X U E C)) (creA creR : Cre U) (c : Ref E)
@@ -94,8 +94,10 @@ def X1Hyp (ℓ : C → C → Prop) (M0 : RawState4 U E C) (π : Protocol E Msg) 
 /-- C3.4, Theorem X-1, the association, for any effects `RO`. Under `X1Hyp`, `R`'s retained
     history has a read occurrence of `m` through `c̄`, accepted at its view, and `A`'s has a
     write occurrence of `m` through `c` before it; a commit `cE` of `R` between that read and
-    `jv` has effect steps `S` with `ResultOf(m, c, N, S)`. X1 alone says nothing about who
-    owns `N`: that depends on what `RO` is (`X1OwnStmt`). -/
+    `jv` has effect steps `S` with `ResultOf(m, c, N, S)`. The bounds are `≤`: the commit
+    that allocates the channel may also write the request (and, for a self-channel, read and
+    answer it). X1 alone says nothing about who owns `N`: that depends on what `RO` is
+    (`X1OwnStmt`). -/
 def X1Stmt (ℓ : C → C → Prop) (M0 : RawState4 U E C) (π : Protocol E Msg) (Acc : Policy E Msg)
     (RO : Effects E Msg) : Prop :=
   ∀ (tr : List (TrStep W X U E C)) creA creR (c : Ref E) j1 jv m Ns,
@@ -103,26 +105,35 @@ def X1Stmt (ℓ : C → C → Prop) (M0 : RawState4 U E C) (π : Protocol E Msg)
     let hR := hist creR (tr.take (jv + 1))
     let hA := hist creA (tr.take (jv + 1))
     ∃ (mo : MOcc Msg), ∃ cR cE, ∃ (S : List Nat), ∃ Λo,
-      ReadOcc hR mo c.dual ∧ mo.msg = m ∧ hR[mo.o.1]? = some cR ∧ j1 < cR.idx ∧
+      ReadOcc hR mo c.dual ∧ mo.msg = m ∧ hR[mo.o.1]? = some cR ∧ j1 ≤ cR.idx ∧
       viewAt hR mo.o = some Λo ∧ Acc Λo c.dual m ∧
       (∃ (oA : MOcc Msg), ∃ cA, WriteOcc hA oA c ∧ oA.msg = m ∧ hA[oA.o.1]? = some cA ∧
-        j1 < cA.idx ∧ cA.idx ≤ cR.idx) ∧
+        j1 ≤ cA.idx ∧ cA.idx ≤ cR.idx) ∧
       cE ∈ hR ∧ cR.idx ≤ cE.idx ∧ cE.idx ≤ jv ∧ RO m c.dual Ns cE.view cE.steps S
 
-/-- C3.4, Theorem X-1, capability handover. For effects that transfer every reported endpoint
-    over `c̄` (`Effects.Transfers`, a property of R's lookup and P's handover), the association
-    of `X1Stmt` holds with a commit `cE` whose steps outside `S` move no endpoint of `N`, and
-    then every endpoint of `N` is `A`'s right after `cE`. The no-move condition is a
-    hypothesis on `R`'s other steps, which X1 leaves free. -/
+/-- No step of `lw` after index `j` moves an endpoint of `rs`, whether or not it is an effect
+    step. -/
+def NoMoveAfter (lw : List (LStep E C)) (j : Nat) (rs : List (Ref E)) : Prop :=
+  ∀ (j' : Nat), ∀ t, j < j' → lw[j']? = some t → ∀ r ∈ rs, ¬ Moves r t
+
+/-- C3.4, Theorem X-1, capability handover, for effects that transfer every reported endpoint
+    over `c̄` (`Effects.Transfers`, a property of R's lookup and P's handover). Two facts, kept
+    apart:
+    * at the transfer: the effect commit `cE` has, for each `g ∈ N`, a step `xfer g c̄` at
+      some `j`, and `A` owns `c` in the state that commit is applied to, so that step moves
+      `g` to `A` (Rule 5.6);
+    * after the commit: if no later step of `cE` moves `g` (in `S` or not; in a self-request
+      `R` still holds `g` and may move it again), `A` owns `g` right after `cE`. -/
 def X1OwnStmt (ℓ : C → C → Prop) (M0 : RawState4 U E C) (π : Protocol E Msg) (Acc : Policy E Msg)
     (RO : Effects E Msg) : Prop :=
   RO.Transfers →
   ∀ (tr : List (TrStep W X U E C)) creA creR (c : Ref E) j1 jv m Ns,
     X1Hyp ℓ M0 π Acc RO tr creA creR c j1 jv m Ns →
     let hR := hist creR (tr.take (jv + 1))
-    ∃ cE, ∃ (S : List Nat), cE ∈ hR ∧ j1 < cE.idx ∧ cE.idx ≤ jv ∧
-      RO m c.dual Ns cE.view cE.steps S ∧
-      (NoMove cE.steps S Ns → ∀ g ∈ Ns, OwnerIs M0 (stateAt M0 tr (cE.idx + 1)) creA g)
+    ∃ cE, ∃ (S : List Nat), cE ∈ hR ∧ j1 ≤ cE.idx ∧ cE.idx ≤ jv ∧
+      RO m c.dual Ns cE.view cE.steps S ∧ OwnerIs M0 (stateAt M0 tr cE.idx) creA c ∧
+      ∀ g ∈ Ns, ∃ j ∈ S, cE.steps[j]? = some (LStep.xfer g c.dual) ∧
+        (NoMoveAfter cE.steps j [g] → OwnerIs M0 (stateAt M0 tr (cE.idx + 1)) creA g)
 
 /-! ## Registry (C5.2) -/
 
@@ -267,8 +278,11 @@ def X43Stmt (ℓ : C → C → Prop) (M0 : RawState4 U E C) : Prop :=
 /-- The composition conditions of C6.4 after binding: `A` (holding `cb̄` at `j2`) requests `B`
     from `P`: at `j2` `P` provisions with `Pending(h)` and hands `g` to `A`; at `j4` `A`
     delivers `d` into `R` (inheritance through `r`, or framing with `R = A`); at `j5` `B`,
-    still pending, becomes ready. H1: `A` keeps `g`; H2: no other `env` occurrence on `g`
-    until acceptance; H3: `B` conforms to the child's clause and keeps `h`; retention of `d`
+    still pending, becomes ready. H1: `A` keeps `g`; H2: no `env` occurrence on `g` from the
+    allocation of the handover channel to acceptance other than `A`'s delivery: none in the
+    provisioning commit (written by `P` before it transfers `g`), and none in `A`'s other
+    commits up to `j5` in `A`'s history retained at `j5` (`A` holds `g` from `j2 + 1`, so no
+    one else writes on it); H3: `B` conforms to the child's clause and keeps `h`; retention of `d`
     and `d̄`; `B` keeps its reference. -/
 def CompHyp (M0 : RawState4 U E C) (π : Protocol E Msg) (ρE : EnvRep E C) (P : PRole E Msg)
     (tr : List (TrStep W X U E C)) (creA creP creB creR : Cre U) (j2 j4 j5 j : Nat)
@@ -277,7 +291,7 @@ def CompHyp (M0 : RawState4 U E C) (π : Protocol E Msg) (ρE : EnvRep E C) (P :
   -- provisioning (V-1, V-2) with E3
   (∃ ΛP lwP m S i q acc, CommitAt tr j2 creP ΛP lwP ∧
     ProvEffWith (EnvProv ρE) P m (some cb) [hd.g] ΛP lwP S i q v acc (some hd) ∧
-    ρE.ref v = some (.pending hd.h) ∧
+    ρE.ref v = some (.pending hd.h) ∧ NoEnvOn π hd.g lwP ∧
     NoMove lwP S (provEnds q acc (some hd) ++ [cb.dual]) ∧
     OwnerIs M0 (stateAt M0 tr (j2 + 1)) creB q.dual) ∧
   -- delivery (C6.1 E3) with H1 and H2
@@ -287,7 +301,8 @@ def CompHyp (M0 : RawState4 U E C) (π : Protocol E Msg) (ρE : EnvRep E C) (P :
     (match r with
      | some r0 => OwnerIs M0 (stateAt M0 tr j4) creR r0.dual
      | none => creR = creA)) ∧
-  (∀ c ∈ hist creA tr, c.idx ≠ j4 → j2 < c.idx → c.idx ≤ j5 → NoEnvOn π hd.g c.steps) ∧
+  (∀ c ∈ hist creA (tr.take (j5 + 1)), c.idx ≠ j4 → j2 < c.idx → c.idx ≤ j5 →
+    NoEnvOn π hd.g c.steps) ∧
   -- acceptance (H3)
   HoldsOn M0 tr creB hd.h (j2 + 1) j ∧ ConformsOn (ChildOK π ρE) creB tr ∧
   (∃ ΛB lwB, CommitAt tr j5 creB ΛB lwB ∧ ρE.ref ΛB.priv = some (.pending hd.h) ∧

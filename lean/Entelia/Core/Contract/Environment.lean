@@ -6,10 +6,9 @@
   machine relation. This file gives:
 
   * the environment clause of standard provisioning (E0–E3), on the child's initial data;
-  * the child's side for `Pending`: acceptance of `env(d)`, judged at every step, so no
-    temporary change of the representation inside a commit can leave `Pending(h)` except by
-    acceptance. While pending the executor has no environment endpoint, so it can do no
-    environment-dependent work; every other legal step is free;
+  * the child's side for `Pending`: acceptance of `env(d)`, judged on the committed result of
+    each commit. Data inside a commit is free (SEM keeps the type only at commit boundaries);
+    keeping the environment afterwards is a composition hypothesis, not a contract;
   * the requester's E3 delivery commit (inheritance, Self, framing, substitution);
   * persistent access, a statement about a state.
 -/
@@ -71,29 +70,24 @@ def EnvIn (π : Protocol E Msg) (v : Msgs Msg) (d : Ref E) : Prop :=
 /-- `v` carries some environment message. -/
 def AnyEnvIn (π : Protocol E Msg) (v : Msgs Msg) : Prop := ∃ d, EnvIn π v d
 
-/-- C6.1, acceptance, at step `i` of a local execution, from the view `Λi` before it to the
-    view `Λi'` after it:
-    * from `Pending(h)`, the step keeps `Pending(h)` or sets `Endpoint(d)`, where `env(d)` was
-      read through `h` by a step at or before `i` in this execution, `d` is owned and not an
-      entry after the step, and a registry has `d` reserved;
-    * from `Endpoint(d)`, a step that reads an `env` message keeps `Endpoint(d)`.
-    Other changes of the representation are the program's own. -/
-def AcceptStep (π : Protocol E Msg) (ρ : EnvRep E (Msgs Msg)) (lw : List (LStep E (Msgs Msg)))
-    (i : Nat) (t : LStep E (Msgs Msg)) (Λi Λi' : LView E (Msgs Msg)) : Prop :=
-  (∀ h, ρ.ref Λi.priv = some (.pending h) →
-    ρ.ref Λi'.priv = some (.pending h) ∨
-    ∃ d, ρ.ref Λi'.priv = some (.endpoint d) ∧ Λi'.owned d ∧ ¬ ρ.entry Λi'.priv d ∧
-      (ρ.isReg Λi'.priv → ρ.res Λi'.priv d) ∧
-      ∃ (i' : Nat), ∃ u v, i' ≤ i ∧ lw[i']? = some (LStep.read h u v) ∧ EnvIn π v d) ∧
-  (∀ d, ρ.ref Λi.priv = some (.endpoint d) → (∃ p u v, t = .read p u v ∧ AnyEnvIn π v) →
-    ρ.ref Λi'.priv = some (.endpoint d))
-
-/-- C6.1, acceptance on one local execution: every step satisfies `AcceptStep`. A step that
-    ends the executor has no view after it and is unconstrained. -/
+/-- C6.1, acceptance, on the committed result of one local execution from `Λ` to `Λ'` (a
+    commit that ends the executor is unconstrained):
+    * from `Pending(h)`, the commit ends in `Pending(h)`, or in `Endpoint(d)` where it read an
+      occurrence of `env(d)` through `h`, and at its end `d` is owned and not an entry, and a
+      registry has `d` reserved;
+    * from `Endpoint(d)`, a commit that reads an `env` message ends in `Endpoint(d)`.
+    Intermediate data is not constrained. -/
 def Accepts (π : Protocol E Msg) (ρ : EnvRep E (Msgs Msg)) (Λ : LView E (Msgs Msg))
     (lw : List (LStep E (Msgs Msg))) : Prop :=
-  ∀ (i : Nat), ∀ t Λi Λi', lw[i]? = some t → lviewAfter Λ (lw.take i) = some Λi →
-    lapply Λi t = some Λi' → AcceptStep π ρ lw i t Λi Λi'
+  ∀ Λ', lviewAfter Λ lw = some Λ' →
+    (∀ h, ρ.ref Λ.priv = some (.pending h) →
+      ρ.ref Λ'.priv = some (.pending h) ∨
+      ∃ d, ρ.ref Λ'.priv = some (.endpoint d) ∧ Λ'.owned d ∧ ¬ ρ.entry Λ'.priv d ∧
+        (ρ.isReg Λ'.priv → ρ.res Λ'.priv d) ∧
+        ∃ (i : Nat), ∃ u v, lw[i]? = some (LStep.read h u v) ∧ EnvIn π v d) ∧
+    (∀ d, ρ.ref Λ.priv = some (.endpoint d) →
+      (∃ (i : Nat), ∃ p u v, lw[i]? = some (LStep.read p u v) ∧ AnyEnvIn π v) →
+      ρ.ref Λ'.priv = some (.endpoint d))
 
 /-- The child's clause (H3, conformance part) on its retained history. -/
 def ChildOK (π : Protocol E Msg) (ρ : EnvRep E (Msgs Msg)) (h : List (LCommit E (Msgs Msg))) :

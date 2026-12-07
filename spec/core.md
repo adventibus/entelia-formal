@@ -187,16 +187,19 @@ No contract refers to a counterpart's ownership, data or program. Every conditio
     - Because $\operatorname{ans}$ is a function of $v$, the requester identifies the request from the message alone.
     - Requests that are equal as messages are interchangeable. A requester that needs to tell two apart makes them different, for example with a tag of its own inside $m$.
   - **Effects.** The role fixes $\operatorname{ResultOf}(m,c,N,S)$: a set $S$ of steps of one commit that executes request $m$ received through $\bar c$, produces the endpoints $N$, and transfers them over $\bar c$ (R and P below).
+  - **Occurrences** are message occurrences, as in G5 (`c_provenance`): a payload is a multiset, and a read or write step carries every copy of every message in it. One read may take in several requests and one write may carry several answers; each is an occurrence of its own (`MOcc`). (Review correction 2026-12-07.)
   - **Executor contract**, on the responder's committed history. There is an injective assignment from the answer occurrences it writes through $\bar c$, with $\operatorname{ans}(v)=(m,\mathit{out})$, to read occurrences of $m$ through $\bar c$, each read in the same commit as its answer or in an earlier one, such that:
-    - if $\mathit{out}=\mathsf{ok}(N)$, the read was accepted by the role's policy on the view at that read, and some commit between the read and the answer (inclusive) contains a step set $S$ with $\operatorname{ResultOf}(m,c,N,S)$. The step sets assigned to different answers are disjoint; several may lie in one commit;
+    - if $\mathit{out}=\mathsf{ok}(N)$, the read was accepted by the role's policy on the view at that read, and some commit between the read and the answer (inclusive) contains a step set $S$ with $\operatorname{ResultOf}(m,c,N,S)$. Different answers share no channel operation of their step sets (spawn, dup, xfer, close: each is one semantic object, a child, a channel or a delivered endpoint). Data steps may be shared: one computation may apply several requests, which are answered together. Several answers may lie in one commit;
     - if $\mathit{out}=\mathsf{refused}$, nothing more is required: a refused request need not have been accepted.
   - Within a commit, the order of steps is free. One commit may read, execute and answer several requests.
-- **Restriction.** Ok-answers must be grounded in an accepted read and a disjoint set of effect steps. Without this, counterexample #2 occurs. Requiring only that the endpoint was already transferred is too weak.
+- **Restriction.** Ok-answers must be grounded in an accepted read and effect steps whose channel operations are their own. Without this, counterexample #2 occurs. Requiring only that the endpoint was already transferred is too weak.
 - **Assumption.** The responder conforms. It holds $\bar c$ from the read to the answer (H-resp). $h=0$ in $M_0$. CanonicalNames for the commits that allocate the names in $N$ (G4); without it the names in an answer need not be actual (`cem.md` K3.2).
 - **Theorem X-1.** Suppose the requester holds $c$ from writing $m$ to reading $v$ (H1), and reads $v$ through $c$ with $\operatorname{ans}(v)=(m,\mathsf{ok}(N))$. Then:
   - an occurrence of $m$ written by the requester was accepted;
-  - a disjoint set of effect steps produced exactly $N$;
+  - a set of effect steps, sharing no channel operation with another answer's, produced exactly $N$;
   - the endpoints of $N$ were transferred to the requester.
+
+  Formally two statements (review correction 2026-12-07): the *association* holds for any $\operatorname{ResultOf}$ (`X1Stmt`); *handover* needs a property of the role's effects, that each endpoint of $N$ is transferred over $\bar c$ by a step of $S$ (R's lookup, P's handover), and is two facts: at that step the endpoint moves to the requester, and it is still the requester's after the commit if no later step of that commit moves it (in a self-request the responder still holds it) (`X1OwnStmt`). The channel's allocation, the request's write and, for a self-channel, its read and answer may all be in one commit.
 
   Distinct answers correspond to distinct request occurrences. The association is historical, from the assignment, and identifiable, from $\operatorname{ans}$ and the requester's own choice of distinct messages.
 - **Witness.** Accepted-work and result fields in the Standard Programs. This is one sufficient strategy.
@@ -292,12 +295,12 @@ together with the environment clause of C6.1. The provider's own environment, an
   - for the $G$ that $\operatorname{Prov}$ chose, a dup across each $k\in G$ with the transfer of its new end over $q$;
   - if $\rho\neq\mathsf{ext}$, a dup across $q$ whose new end $g$ is transferred over $\rho$.
 
-  And, in the commit containing $S$, the endpoints given to $b$ (transferred over $q$ or allocated across $q$) are exactly those of $S$.
+  And, in the commit containing $S$, the endpoints given to $b$ are exactly those of $S$: $\bar e$, $h$ and the $f_k$. "Given to $b$" is read semantically, whatever steps do it (approved 2026-12-07): $b$ holds $\bar e$ from the spawn, and a step gives it one more endpoint exactly when it transfers over, or dups across, an endpoint whose dual $b$ already holds (Rules 5.5, 5.6); $b$ takes no step in that commit and loses nothing. This set is computed from the commit's steps (`childHeld`), with no list of permitted paths. The earlier parenthetical "transferred over $q$ or allocated across $q$" missed $g$ before its transfer and far access ends the provider holds itself. V-2 is proved from it through the correspondence of `childHeld` with the actual ownership after the commit, under legality and CanonicalNames.
 
   Spawns that are not provisioning effects, for example a provider's own helpers, are unconstrained.
 - **Restriction and why.** "Exactly" is needed for V-2's equality: without it a provider could give a child capabilities its policy did not choose. It excludes only other transfers to that child in its creating commit.
 - **Theorems.** Three statements, kept apart because nothing obliges the provider to keep its ends:
-  - **V-1:** $b$ is new, $\Gamma'(b)=\{\langle\tau,s_0\rangle\}$, $s_0\in\operatorname{Init}_\tau$ (`c_provision`, S-2).
+  - **V-1:** $b$ is new, $\Gamma'(b)=\{\langle\tau,s_0\rangle\}$, $s_0\in\operatorname{Init}_\tau$ (`c_provision`, S-2). Two facts kept apart: $\operatorname{Prov}$ allowed $\langle\tau,s_0\rangle$ (contract P), and $s_0\in\operatorname{Init}_\tau$, from the provider's commit conforming with a type whose children are typed (SEM clause 4, `c_S2`), not from P.
   - **V-2, the exact initial set:** at the end of the creating commit, $O_b=\{\bar e\}\cup\{h:\rho\neq\mathsf{ext}\}\cup\{f_k:k\in G\}$. This follows from the contract and Rules 5.5 and 5.6: a new executor receives endpoints only over or across its spawn channel, in its creating commit, and it takes no step there.
   - **V-2′, the counterparts at the end of that commit:**
     - of $\bar e$, the owner of $q$;
@@ -399,12 +402,16 @@ The empty table is the special case. A Session (SEL3) is a registry created with
   - Children are created by policy.
 - **Definition.** Interpretations $\operatorname{ent}$ and $\mathrm{Res}$, and the registry's policies $\operatorname{Allow}$ and $\operatorname{Prov}$:
   1. **Consistency**, in every commit: if $\operatorname{ran}(\operatorname{ent})\cup\mathrm{Res}\subseteq O^\Lambda$, then $\operatorname{ran}(\operatorname{ent})\cup\mathrm{Res}\subseteq O^{\Lambda'}$, on the local view and its local names. Distinct names and $\operatorname{ran}(\operatorname{ent})\cap\mathrm{Res}=\varnothing$ are kept. $\operatorname{RInit}$ holds of the initial state.
-  2. **Additions**, on the registry's history. An entry is added only by effect steps for an accepted request, read with $\operatorname{Allow}$ true at that read, with disjoint step sets assigned as in X1:
-     - $\mathsf{create}(n,k)$: a spawn with an initial state allowed by $\operatorname{Prov}$ (E0 or E1), $n\notin\operatorname{dom}$, and the entry is its spawn end;
-     - $\mathsf{register}(n,f)$: $f\in O^\Lambda$, $f\notin\mathrm{Res}$, $n\notin\operatorname{dom}$.
+  2. **Additions**, on the registry's history and its *committed* tables (the data at commit boundaries, which is what other executors observe; data inside a commit is free). An entry added by a commit is assigned, injectively as in X1, an accepted request, read with $\operatorname{Allow}$ true at that read:
+     - $\mathsf{create}(n,k)$: a spawn with an initial state allowed by $\operatorname{Prov}$ (E0 or E1), and the entry is its spawn end; different Creates share no channel operation;
+     - $\mathsf{register}(n,f)$: at the end of the adding commit, $f\in O^{\Lambda'}$ and $f\notin\mathrm{Res}$.
+
+     $n\notin\operatorname{dom}$ is a condition of the Generic Registry witness (C5.1), not of the contract: $\operatorname{ent}$ is a function, so names stay distinct, and one commit may unregister and register a name together.
 
      Removals are free: unregister, cleanup or ending, as the registry's policy decides.
-  3. **Lookup is fresh binding.** $\operatorname{ResultOf}(\mathsf{lookup}(n),c,\{g\},S)$ holds when $S$ consists of a dup across $q$, with $(n,q)$ an entry at that step, and the transfer of its new end $g$ over $\bar c$.
+
+     **Ok-answers are executed requests** (approved in meaning 2026-12-07), on the committed table of the effect commit: $\mathsf{ok}$ to $\mathsf{create}(n,k)$ means its provisioning steps and that the commit adds $(n,q)$, $q$ the spawn end; to $\mathsf{register}(n,f)$, that the commit adds $(n,f)$ with $f$ owned and not reserved at its end; to $\mathsf{unregister}(n)$, that $n$ has no entry at its end. Register and Unregister have no effect steps of their own, so one computation may apply several and they may be answered together. Accepted work whose conditions fail is refused or not answered.
+  3. **Lookup is fresh binding.** $\operatorname{ResultOf}(\mathsf{lookup}(n),c,\{g\},S)$ holds when $S$ consists of a dup across $q$, with $(n,q)$ an entry of a committed table of that commit (at its start or at its end), and the transfer of its new end $g$ over $\bar c$. An entry that exists only inside a commit is not registry state.
      - **Why fresh binding is part of the contract.** Discovery alone could be provided otherwise, for example by handing over an existing endpoint. Core's lookup is defined as fresh binding for two reasons:
        - the registration stays usable for any number of binds, since the entry is never handed away;
        - each requester's channel is independent of every other requester's, so one client transferring or closing its channel affects no other.
@@ -491,13 +498,8 @@ Registry Create chooses, by its policy and the child's type, E0 (an independent 
 - A conforming requester writes exactly one $\mathsf{env}$ message on $g$. This matters because payloads are unordered multisets (C3.2): with two messages pending, the child could read either.
 
 **The child's side: Pending, delivery and readiness.** This is a clause of every type that uses a registry and may be created with $\mathsf{Pending}$.
-- **Acceptance.** While $\mathsf{Pending}(h)$, a handler that reads $\mathsf{env}(d)$ through $h$, with $d\in O^\Lambda$ and $d$ not an entry, sets RegistryRef $=\mathsf{Endpoint}(d)$. If the type is a registry, $d$ joins $\mathrm{Res}$. Other $\mathsf{env}$ messages are ignored, and once set, the environment is never changed by an $\mathsf{env}$ message.
-- **Pending is committed program state.** While pending, the program's edges are limited to:
-  - the acceptance handler;
-  - deferral of other input: left unread, or recorded as work (C9 P-3);
-  - its own ending (`cem.md` K7).
-
-  No edge looks up or delivers its environment. That is, no environment-dependent work happens before readiness.
+- **Acceptance**, judged on each commit's committed result (review correction 2026-12-07). A commit that starts in $\mathsf{Pending}(h)$ ends in $\mathsf{Pending}(h)$, or in $\mathsf{Endpoint}(d)$ where it read an occurrence of $\mathsf{env}(d)$ through $h$ and, at its end, $d\in O^{\Lambda'}$ and $d$ is not an entry; if the type is a registry, $d\in\mathrm{Res}$ at its end. A commit that starts in $\mathsf{Endpoint}(d)$ and reads an $\mathsf{env}$ message ends in $\mathsf{Endpoint}(d)$. Data inside a commit is free (SEM keeps the type only at commit boundaries).
+- **Pending is committed program state**, and nothing more: a pending program may take any legal step (approved 2026-12-07; the earlier list of permitted edges is removed). Keeping the environment after acceptance is a composition hypothesis (C6.2), not a contract.
 - **Rest.** A pending program waits for a channel message, so it may rest (E12.3): the delivery changes its context. A program that also waits for external input keeps the rule that it does not rest while doing so (`cem.md` K4).
 - **No liveness.** Nothing guarantees that a requester delivers, or that a child accepts. A child may stay pending forever.
 
@@ -522,7 +524,7 @@ A restore to a journal prefix gives exactly the fact that prefix contains: no $B
    - For E3, when $B$ accepts $\mathsf{env}(d)$, that message occurrence was written at $g$ by $g$'s owner at the time of writing (G5).
    - G5 alone does not make that writer the original requester, nor make $d$ the right endpoint. Hypotheses:
      - (H1) $A$ holds $g$ from the handover commit until its delivery commit, and does not transfer $g$ before delivering;
-     - (H2) $A$'s delivery commit is a conforming E3 execution, and its $\mathsf{env}$ message is the only one written at $g$ from the allocation of the handover channel until $B$'s acceptance. Uniqueness only until delivery would not do: a later $\mathsf{env}$ written before acceptance could be read first, since payloads are unordered;
+     - (H2) $A$'s delivery commit is a conforming E3 execution, and its $\mathsf{env}$ message is the only $\mathsf{env}$ occurrence written at $g$ from the allocation of the handover channel until $B$'s acceptance: none in the provisioning commit, and none in $A$'s other commits up to the acceptance, in $A$'s history retained at the acceptance. Uniqueness only until delivery would not do: a later $\mathsf{env}$ written before acceptance could be read first, since payloads are unordered;
      - (H3) $B$ conforms to the acceptance clause and keeps $h$ until acceptance.
 
      Under H1–H3, the message $B$ accepts is $A$'s delivery message, and $B$'s environment is the endpoint $A$ delivered.
@@ -1070,6 +1072,8 @@ Then the Core closing review and the four gates. SEL formalization starts only a
    - decomposition: a provider ends while its child continues; a registry ends; observed return;
    - Worker replacement and restores around each phase.
 6. Closing review and the four gates.
+
+**Statements after the review corrections of 2026-12-07** (Lean, `Contract/Statements.lean`): `X1Stmt` (association), `X1OwnStmt` (handover at the transfer, and after the commit if nothing later moves the endpoint), R-1, R-4 (`r4`, proved), R-5/R-5′, V-1/V-2 (`V12Stmt`, with SEM typed initialization), V-2′, X4.1, X4.2 (`x4_persistent`, proved), X4.3, C6.4 steps 2–5 (`CompositionStmt`) and steps 1–5 with discovery (`SystemStmt`).
 
 ### C12.4 Four answers
 
