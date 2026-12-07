@@ -14,7 +14,13 @@
     dropped;
   * the reserved endpoints are fixed in the state (`Res` may depend on the state; this witness
     does not change it); the table is a list read by its first binding.
-  The witness has no ordinary provisioning (its provider part is used only by Create).
+  * ordinary provisioning (extension approved 2026-12-07): a message that is not a registry
+    request but a provisioning request of the provider part, accepted by its `accepts`
+    (`Registry.Acceptance`), is queued like a registry request; executing it runs the Generic
+    Provider witness's fragment (spawn, access grants, handover over `ρ`, `ok [g]`) when, on the
+    transition's view, `ρ` and the access endpoints are owned and the provider part's `Prov`
+    allows the child (environment E0, E2 or E3). The table is not changed: the child is handed
+    over, not registered. Create is unchanged (no handover, registered, E0 or E1).
   The queue, the sequence numbers and their invariants are local to this witness.
 -/
 
@@ -121,6 +127,11 @@ variable (W : RegistryParams N K E Msg)
 
 local notation "C" => Msgs Msg
 
+/-- The provider part as provider-witness parameters, for its provisioning fragment (the
+    encoding of a provider queue is not used). -/
+def provP : ProviderParams E Msg :=
+  ⟨W.π, W.role.provider, W.ρE, W.okMsg, W.refMsg, fun _ => 0, fun _ => none⟩
+
 /-- The answer fragment: write `ok N` through `ρ`, then the new state. -/
 def okFrag (d' : C) (ρ : Ref E) (m : Msg) (Ns : List (Ref E)) : List (LStep E C) :=
   [.comp (d' + Msgs.single (W.okMsg m Ns)), .write ρ d' (Msgs.single (W.okMsg m Ns))]
@@ -157,7 +168,12 @@ def T (Λ : LView E C) (x : RState N E Msg) (o : List (LStep E C)) (x' : RState 
      (∃ n, W.role.request m = some (.unregister n) ∧
         x' = { x with Q := rest, D := unbind n x.D } ∧ o = W.okFrag (W.enc x') ρ m []) ∨
      (∃ n q f σ, W.role.request m = some (.lookup n) ∧ look n x.D = some q ∧ Λ.owned q ∧
-        Λ.owned ρ ∧ x' = { x with Q := rest } ∧ o = W.lookFrag (W.enc x') q f σ ρ m))
+        Λ.owned ρ ∧ x' = { x with Q := rest } ∧ o = W.lookFrag (W.enc x') q f σ ρ m) ∨
+     (∃ v e σ gs f τ', W.role.request m = none ∧ W.role.provider.isRequest m ∧ Λ.owned ρ ∧
+        (∀ g ∈ gs, Λ.owned g.1) ∧
+        W.role.provider.prov { Λ with priv := W.enc x + v } (some ρ) m v (gs.map (·.1)) ∧
+        ProvisioningEnvironment W.ρE v ⟨e, σ.flip⟩ (gs.map grantEnd) (some ⟨f, τ'.flip⟩) ∧
+        x' = { x with Q := rest } ∧ o = W.provP.provFrag (W.enc x) (W.enc x') v e σ gs f τ' ρ m))
 
 /-- C5.1: the registry witness for type `τ` of instance `I`. -/
 def prog (I : Instance E C) (τ : I.T) : SProg I τ where
@@ -170,7 +186,7 @@ def prog (I : Instance E C) (τ : I.T) : SProg I τ where
   Init x := x.Q = [] ∧ x.nq = 0
   Admit _ _ e := ∃ p μ, e = .chan p (Msgs.single μ)
   H Λ x e x' := ∃ p μ, e = .chan p (Msgs.single μ) ∧
-    (x' = x ∨ (W.role.request μ ≠ none ∧ W.role.allow Λ p μ ∧ x' = x.push μ p))
+    (x' = x ∨ (Registry.Acceptance W.role Λ p μ ∧ x' = x.push μ p))
   T := W.T
   Rest _ _ := True
   Rt _ _ := True
@@ -225,12 +241,12 @@ def IntakeFacts (W : RegistryParams N K E Msg) (Λ : LView E C) (x : RState N E 
     (∀ (i : Nat) p u v, wi[i]? = some (LStep.read p u v) →
       ∃ Λr y y1 μ, lviewAfter Λ (wi.take i) = some Λr ∧ W.get Λr.priv = some y ∧
         v = Msgs.single μ ∧ wi[i + 1]? = some (LStep.comp (W.enc y1)) ∧
-        (y1 = y ∨ (W.role.request μ ≠ none ∧ W.role.allow Λr p μ ∧ y1 = y.push μ p))) ∧
+        (y1 = y ∨ (Registry.Acceptance W.role Λr p μ ∧ y1 = y.push μ p))) ∧
     ∃ new, xk.Q = x.Q ++ new ∧ ∀ j ∈ new, ∃ (i : Nat), ∃ u Λr y,
       wi[i]? = some (LStep.read j.2.1 u (Msgs.single j.1)) ∧
       lviewAfter Λ (wi.take i) = some Λr ∧ W.get Λr.priv = some y ∧ y.nq = j.2.2 ∧
       wi[i + 1]? = some (LStep.comp (W.enc (y.push j.1 j.2.1))) ∧
-      W.role.request j.1 ≠ none ∧ W.role.allow Λr j.2.1 j.1)
+      Registry.Acceptance W.role Λr j.2.1 j.1)
 
 theorem intake (hget : ∀ x, W.get (W.enc x) = some x) {Λ : LView E C} {x : RState N E Msg}
     {wi : List (LStep E C)} {Λk : LView E C} {xk : RState N E Msg}
@@ -249,7 +265,7 @@ theorem intake (hget : ∀ x, W.get (W.enc x) = some x) {Λ : LView E C} {x : RS
     injection he with hp hm
     subst hp hm
     have hD : x1.D = x.D ∧ x1.res = x.res ∧ (∀ wm, Chain wm x.Q x.nq → Chain wm x1.Q x1.nq) := by
-      rcases hx1 with rfl | ⟨-, -, rfl⟩
+      rcases hx1 with rfl | ⟨-, rfl⟩
       · exact ⟨rfl, rfl, fun _ h => h⟩
       · exact ⟨rfl, rfl, fun _ h => chain_push h⟩
     refine ⟨h1, ?_, h3.trans hD.1, h4.trans hD.2.1, fun wm h => h5 wm (hD.2.2 wm h), fun hx => ?_⟩
@@ -280,28 +296,50 @@ theorem intake (hget : ∀ x, W.get (W.enc x) = some x) {Λ : LView E C} {x : RS
             = some Λr ∧ W.get Λr.priv = some y ∧ y.nq = j.2.2 ∧
           (LStep.read p u (Msgs.single μ) :: LStep.comp ((W.prog I τ).enc x1) :: w)[i + 1]? =
             some (LStep.comp (W.enc (y.push j.1 j.2.1))) ∧
-          W.role.request j.1 ≠ none ∧ W.role.allow Λr j.2.1 j.1 := by
+          Registry.Acceptance W.role Λr j.2.1 j.1 := by
         intro j hj
-        obtain ⟨i, u', Λr, y, hr, hv, hy, hn, hc, hq, ha⟩ := g2 j hj
+        obtain ⟨i, u', Λr, y, hr, hv, hy, hn, hc, ha⟩ := g2 j hj
         exact ⟨i + 2, u', Λr, y, hr, by rw [List.take_succ_cons, List.take_succ_cons]; exact hv,
-          hy, hn, hc, hq, ha⟩
-      rcases hx1 with rfl | ⟨hreq, hacc, rfl⟩
+          hy, hn, hc, ha⟩
+      rcases hx1 with rfl | ⟨hacc, rfl⟩
       · exact ⟨new, hnew, shift⟩
       · refine ⟨(μ, p, x.nq) :: new, ?_, fun j hj => ?_⟩
         · rw [hnew]; exact List.append_assoc x.Q [(μ, p, x.nq)] new
         rcases List.mem_cons.1 hj with rfl | hj
-        · exact ⟨0, u, Λ, x, rfl, rfl, hx, rfl, rfl, hreq, hacc⟩
+        · exact ⟨0, u, Λ, x, rfl, rfl, hx, rfl, rfl, hacc⟩
         · exact shift j hj
   · intro _ _ _ i; exact Empty.elim (i : Empty)
 
 /-! ## Commits of the registry witness -/
 
+/-- The steps of the provider part's provisioning fragment. -/
+theorem provFrag_cases {d d' v : C} {e : E} {σ : Sign} {gs : List (Ref E × E × Sign)} {f : E}
+    {τ' : Sign} {ρ : Ref E} {m : Msg} {s : LStep E C}
+    (h : s ∈ W.provP.provFrag d d' v e σ gs f τ' ρ m) :
+    s = .comp (d + v) ∨ s = .spawn v e σ ∨ (∃ k f σ, s = .dup k f σ) ∨ (∃ p q, s = .xfer p q) ∨
+      s = .comp (d' + Msgs.single (W.okMsg m [⟨f, τ'⟩])) ∨
+      s = .write ρ d' (Msgs.single (W.okMsg m [⟨f, τ'⟩])) := by
+  simp only [ProviderParams.provFrag, ProviderParams.hoFrag, List.mem_cons, List.mem_append,
+    List.mem_nil_iff, or_false] at h
+  rcases h with h | h | h | h | h | h | h
+  · exact .inl h
+  · exact .inr (.inl h)
+  · rcases ProviderParams.grantSteps_mem h with ⟨k, f, σ, h⟩ | ⟨p, h⟩
+    · exact .inr (.inr (.inl ⟨k, f, σ, h⟩))
+    · exact .inr (.inr (.inr (.inl ⟨p, _, h⟩)))
+  · exact .inr (.inr (.inl ⟨_, _, _, h⟩))
+  · exact .inr (.inr (.inr (.inl ⟨_, _, h⟩)))
+  · exact .inr (.inr (.inr (.inr (.inl h))))
+  · exact .inr (.inr (.inr (.inr (.inr h))))
+
 theorem frag_no_term {Λk : LView E C} {xk x' : RState N E Msg} {o : List (LStep E C)}
     (ht : (o = [] ∧ x' = xk) ∨ W.T Λk xk o x') : LStep.term ∉ o := by
   rcases ht with ⟨rfl, -⟩ | ⟨m, ρ, s, rest, -, ⟨rfl, -⟩ | ⟨rfl, -⟩ |
       ⟨_, _, _, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, rfl⟩ |
-      ⟨_, _, _, _, _, _, _, _, _, rfl⟩⟩ <;>
-    simp [refFrag, okFrag, createFrag, lookFrag]
+      ⟨_, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, rfl⟩⟩ <;>
+    first
+    | simp [refFrag, okFrag, createFrag, lookFrag]
+    | (intro h; rcases provFrag_cases h with h | h | ⟨_, _, _, h⟩ | ⟨_, _, h⟩ | h | h <;> cases h)
 
 /-- The shape of a non-empty commit of the registry witness. -/
 theorem commit_shape {Λ : LView E C} {w : List (LStep E C)} (hB : (W.prog I τ).B Λ w)
@@ -387,7 +425,7 @@ theorem firstQ_intake (hget : ∀ x, W.get (W.enc x) = some x) {Λ : LView E C}
     obtain ⟨⟨new, hnew⟩, ih2⟩ := ih
     obtain ⟨p', μ, -, hx1⟩ := hh
     have hx1Q : ∃ a, x1.Q = x.Q ++ a := by
-      rcases hx1 with rfl | ⟨-, -, rfl⟩
+      rcases hx1 with rfl | ⟨-, rfl⟩
       · exact ⟨[], (List.append_nil _).symm⟩
       · exact ⟨_, rfl⟩
     obtain ⟨a, ha⟩ := hx1Q
@@ -395,7 +433,7 @@ theorem firstQ_intake (hget : ∀ x, W.get (W.enc x) = some x) {Λ : LView E C}
     show W.firstQ (LStep.read p u m :: LStep.comp (W.enc x1) :: (w ++ rest)) = _
     have hg : W.get (W.enc x1) = some x1 := hget x1
     simp only [firstQ, hg]
-    rcases hx1 with rfl | ⟨-, -, rfl⟩
+    rcases hx1 with rfl | ⟨-, rfl⟩
     · rw [h0]; exact ih2 h0 rest
     · simp only [RState.push, h0, List.nil_append]
       rw [hnew]
@@ -434,8 +472,10 @@ theorem frag_no_read {Λk : LView E C} {xk x' : RState N E Msg} {o : List (LStep
     (ht : (o = [] ∧ x' = xk) ∨ W.T Λk xk o x') (p : Ref E) (u v : C) : LStep.read p u v ∉ o := by
   rcases ht with ⟨rfl, -⟩ | ⟨m, ρ, s, rest, -, ⟨rfl, -⟩ | ⟨rfl, -⟩ |
       ⟨_, _, _, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, rfl⟩ |
-      ⟨_, _, _, _, _, _, _, _, _, rfl⟩⟩ <;>
-    simp [refFrag, okFrag, createFrag, lookFrag]
+      ⟨_, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, rfl⟩⟩ <;>
+    first
+    | simp [refFrag, okFrag, createFrag, lookFrag]
+    | (intro h; rcases provFrag_cases h with h | h | ⟨_, _, _, h⟩ | ⟨_, _, h⟩ | h | h <;> cases h)
 
 /-- Every read in a commit of the witness is a handler's read: of a single message, followed
     by the Compute of the handled state, which queues the request only if it is a registry
@@ -445,7 +485,7 @@ theorem read_in_commit (hget : ∀ x, W.get (W.enc x) = some x) {c : CommittedEx
     (hr : c.steps[i]? = some (LStep.read p u v)) :
     ∃ Λr y y1 μ, lviewAfter c.view (c.steps.take i) = some Λr ∧ W.get Λr.priv = some y ∧
       v = Msgs.single μ ∧ c.steps[i + 1]? = some (LStep.comp (W.enc y1)) ∧
-      (y1 = y ∨ (W.role.request μ ≠ none ∧ W.role.allow Λr p μ ∧ y1 = y.push μ p)) := by
+      (y1 = y ∨ (Registry.Acceptance W.role Λr p μ ∧ y1 = y.push μ p)) := by
   have hne : c.steps ≠ [] := fun he => by rw [he] at hr; simp at hr
   obtain ⟨x0, wi, Λk, xk, evs, o, x', hx0, hi, ht, hw, -⟩ := commit_shape hB hne
   obtain ⟨-, -, -, -, -, hchar⟩ := intake hget hi
@@ -483,7 +523,7 @@ theorem queueRead_sound (hget : ∀ x, W.get (W.enc x) = some x)
     {h : List (CommittedExecution E C)} (hB : ∀ c ∈ h, (W.prog I τ).B c.view c.steps)
     {j : Job E Msg} {o : StepOccurrence} (hq : W.QueueReadB h j o = true) :
     ReadOccurrence h ⟨o, j.1, 0⟩ j.2.1 ∧
-      ∃ Λ, viewAt h o = some Λ ∧ W.role.allow Λ j.2.1 j.1 ∧ W.role.request j.1 ≠ none := by
+      ∃ Λ, viewAt h o = some Λ ∧ Registry.Acceptance W.role Λ j.2.1 j.1 := by
   unfold QueueReadB at hq
   cases hs : stepAt h o with
   | none => rw [hs] at hq; cases hq
@@ -525,11 +565,11 @@ theorem queueRead_sound (hget : ∀ x, W.get (W.enc x) = some x)
         rw [this, hc'] at hs1; injection hs1 with hs1; injection hs1 with hs1; exact hs1.symm
       subst hd
       rw [hget] at hy1; injection hy1 with hy1; subst hy1
-      rcases hb with rfl | ⟨hreq, hacc, rfl⟩
+      rcases hb with rfl | ⟨hacc, rfl⟩
       · rw [hn] at hn1; exact absurd hn1 (Nat.succ_ne_self _).symm
       · simp only [RState.push, List.getLast?_concat, Option.some.injEq] at hl
         subst hl
-        refine ⟨⟨u, v, hs, ?_⟩, Λr', rfl, hacc, hreq⟩
+        refine ⟨⟨u, v, hs, ?_⟩, Λr', rfl, hacc⟩
         show 0 < Msgs.count μ v
         rw [hvμ, count_single_self]; exact Nat.one_pos
     | _ => rw [hs, hv, hs1] at hq; cases hq
@@ -588,6 +628,8 @@ structure Interp (W : RegistryParams N K E Msg) : Prop where
 /-- The policies of a registry role read only what a Worker observes (`LView.Agree`). -/
 structure Observable (W : RegistryParams N K E Msg) : Prop where
   allow : ∀ Λ1 Λ2 : LView E C, Λ1.Agree Λ2 → ∀ p μ, W.role.allow Λ1 p μ → W.role.allow Λ2 p μ
+  accepts : ∀ Λ1 Λ2 : LView E C, Λ1.Agree Λ2 → ∀ p μ,
+    W.role.provider.accepts Λ1 p μ → W.role.provider.accepts Λ2 p μ
   prov : ∀ Λ1 Λ2 : LView E C, Λ1.Agree Λ2 → ∀ r m v ks,
     W.role.provider.prov Λ1 r m v ks → W.role.provider.prov Λ2 r m v ks
 
@@ -601,13 +643,17 @@ theorem valid (hget : ∀ x, W.get (W.enc x) = some x) (hty : ∀ x, typeOf I (W
   typed := hty
   admit_agree _ _ _ _ _ h := h
   h_agree := by
-    rintro Λ1 Λ2 hA x e x' ⟨p, μ, rfl, h | ⟨hr, ha, hx⟩⟩
+    rintro Λ1 Λ2 hA x e x' ⟨p, μ, rfl, h | ⟨hr, hx⟩⟩
     · exact ⟨p, μ, rfl, .inl h⟩
-    · exact ⟨p, μ, rfl, .inr ⟨hr, hobs.allow _ _ hA _ _ ha, hx⟩⟩
+    · refine ⟨p, μ, rfl, .inr ⟨?_, hx⟩⟩
+      rcases hr with ⟨hr, ha⟩ | ⟨hr, hi, ha⟩
+      · exact .inl ⟨hr, hobs.allow _ _ hA _ _ ha⟩
+      · exact .inr ⟨hr, hi, hobs.accepts _ _ hA _ _ ha⟩
   t_agree := by
     rintro Λ1 Λ2 hA x o x' ⟨m, ρ, s, rest, hq, h | h |
       ⟨n, k, v, e, σ, hr, hn, hres, hp, henv, hx, ho⟩ | ⟨n, f, hr, hf, hres, hn, hx, ho⟩ | h |
-      ⟨n, q, f, σ, hr, hl, hq', hρ, hx, ho⟩⟩
+      ⟨n, q, f, σ, hr, hl, hq', hρ, hx, ho⟩ |
+      ⟨v, e, σ, gs, f, τ', hr, hi, hρ, hG, hp, henv, hx, ho⟩⟩
     · exact ⟨m, ρ, s, rest, hq, .inl h⟩
     · exact ⟨m, ρ, s, rest, hq, .inr (.inl h)⟩
     · exact ⟨m, ρ, s, rest, hq, .inr (.inr (.inl ⟨n, k, v, e, σ, hr, hn, hres,
@@ -615,13 +661,16 @@ theorem valid (hget : ∀ x, W.get (W.enc x) = some x) (hty : ∀ x, typeOf I (W
     · exact ⟨m, ρ, s, rest, hq, .inr (.inr (.inr (.inl ⟨n, f, hr, (hA.owned f).1 hf, hres, hn,
         hx, ho⟩)))⟩
     · exact ⟨m, ρ, s, rest, hq, .inr (.inr (.inr (.inr (.inl h))))⟩
-    · exact ⟨m, ρ, s, rest, hq, .inr (.inr (.inr (.inr (.inr ⟨n, q, f, σ, hr, hl,
-        (hA.owned q).1 hq', (hA.owned ρ).1 hρ, hx, ho⟩))))⟩
+    · exact ⟨m, ρ, s, rest, hq, .inr (.inr (.inr (.inr (.inr (.inl ⟨n, q, f, σ, hr, hl,
+        (hA.owned q).1 hq', (hA.owned ρ).1 hρ, hx, ho⟩)))))⟩
+    · exact ⟨m, ρ, s, rest, hq, .inr (.inr (.inr (.inr (.inr (.inr ⟨v, e, σ, gs, f, τ', hr, hi,
+        (hA.owned ρ).1 hρ, fun g hg => (hA.owned g.1).1 (hG g hg),
+        hobs.prov _ _ (ProviderParams.agree_priv hA _) _ _ _ _ hp, henv, hx, ho⟩)))))⟩
   rest_agree _ _ _ _ h := h
   children := by
     rintro Λ x o x' v' e' σ' ⟨m, ρ, s, rest, -, ⟨rfl, -⟩ | ⟨rfl, -⟩ |
       ⟨n, k, v, e, σ, -, -, -, hp, -, -, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, rfl⟩ |
-      ⟨_, _, _, _, _, _, _, _, _, rfl⟩⟩ hs
+      ⟨_, _, _, _, _, _, _, _, _, rfl⟩ | ⟨v, e, σ, gs, f, τ', -, -, -, -, hp, -, -, rfl⟩⟩ hs
     · exact absurd hs List.not_mem_nil
     · simp [refFrag] at hs
     · simp only [createFrag, okFrag, List.mem_cons, List.mem_nil_iff, or_false] at hs
@@ -632,6 +681,10 @@ theorem valid (hget : ∀ x, W.get (W.enc x) = some x) (hty : ∀ x, typeOf I (W
     · simp [okFrag] at hs
     · simp [okFrag] at hs
     · simp [lookFrag, okFrag] at hs
+    · rcases provFrag_cases hs with h1 | h1 | ⟨_, _, _, h1⟩ | ⟨_, _, h1⟩ | h1 | h1
+      · cases h1
+      · injection h1 with h1; subst h1; exact hinit _ _ _ _ _ hp
+      all_goals cases h1
   noRead := by
     rintro Λ x o x' p u v' ⟨m, ρ, s, rest, hq, ht⟩ hs
     exact W.frag_no_read (Or.inr ⟨m, ρ, s, rest, hq, ht⟩) p u v' hs
@@ -680,7 +733,8 @@ theorem adds_shape (hget : ∀ x, W.get (W.enc x) = some x) (hint : W.Interp)
   refine ⟨m, ρ, s, rest, hq, ?_⟩
   rcases ht with ⟨-, rfl⟩ | ⟨-, rfl⟩ |
       ⟨n', k, v, e, σ, hreq, hn, hres, hprov, henv, rfl, ho⟩ | ⟨n', f, hreq, hown, hres, hn, rfl, ho⟩ |
-      ⟨n', hreq, rfl, -⟩ | ⟨_, _, _, _, _, _, _, _, rfl, -⟩
+      ⟨n', hreq, rfl, -⟩ | ⟨_, _, _, _, _, _, _, _, rfl, -⟩ |
+      ⟨_, _, _, _, _, _, _, _, _, _, _, _, rfl, -⟩
   · exact absurd hend hstart
   · exact absurd hend hstart
   · by_cases hnn : n' = n
@@ -697,6 +751,7 @@ theorem adds_shape (hget : ∀ x, W.get (W.enc x) = some x) (hint : W.Interp)
       exact .inr ⟨hreq, hown, hres, hn, rfl, ho⟩
     · rw [look_cons_ne _ _ hnn] at hend; exact absurd hend hstart
   · exact absurd (look_unbind_of _ hend) hstart
+  · exact absurd hend hstart
   · exact absurd hend hstart
 
 /-! ## The queue invariant (local to the witness) -/
@@ -719,7 +774,7 @@ theorem jobs_intake (hget : ∀ x, W.get (W.enc x) = some x) {h : List (Committe
   rcases List.mem_append.1 hm with hm | hm
   · obtain ⟨o, ho, hq⟩ := hj j hm
     exact ⟨o, Nat.lt_succ_of_lt ho, hq⟩
-  · obtain ⟨i, u, Λr, y, hr, hv, hy, hn, hc, -, -⟩ := hjobs j hm
+  · obtain ⟨i, u, Λr, y, hr, hv, hy, hn, hc, -⟩ := hjobs j hm
     have hlt : i < wi.length := (List.getElem?_eq_some_iff.1 hr).1
     have hlt' : i + 1 < wi.length := (List.getElem?_eq_some_iff.1 hc).1
     refine ⟨(k, i), Nat.lt_succ_self k, ?_⟩
@@ -811,7 +866,8 @@ theorem invariant (hget : ∀ x, W.get (W.enc x) = some x) (hint : W.Interp) {d0
         obtain ⟨hws, hchr⟩ := hchk
         have hx'Q : x'.Q = rest ∧ x'.nq = xk.nq := by
           rcases hT with ⟨-, rfl⟩ | ⟨-, rfl⟩ | ⟨_, _, _, _, _, _, _, _, _, _, rfl, -⟩ |
-              ⟨_, _, _, _, _, _, rfl, -⟩ | ⟨_, _, rfl, -⟩ | ⟨_, _, _, _, _, _, _, _, rfl, -⟩ <;>
+              ⟨_, _, _, _, _, _, rfl, -⟩ | ⟨_, _, rfl, -⟩ | ⟨_, _, _, _, _, _, _, _, rfl, -⟩ |
+              ⟨_, _, _, _, _, _, _, _, _, _, _, _, rfl, -⟩ <;>
             exact ⟨rfl, rfl⟩
         refine ⟨x', hx', fun j hm => hjk j (by rw [hq, ← hx'Q.1]; exact List.mem_cons_of_mem _ hm),
           s + 1, by rw [hx'Q.1, hx'Q.2]; exact hchr, fun k1 hk1 c1 hc1 hadd => ?_⟩
@@ -1035,7 +1091,7 @@ theorem addition_assignment [Inhabited Msg] (hget : ∀ x, W.get (W.enc x) = som
   · intro k c n p hk hadd
     have hBc := hB c (List.mem_of_getElem? hk)
     obtain ⟨o1, j, hhead, hreq, hqr, hle⟩ := request_spec hget hint hB hk (hinv k c hk) hadd
-    obtain ⟨⟨u, v, hs, hcnt⟩, Λ, hv, hallow, -⟩ := queueRead_sound hget hB hqr
+    obtain ⟨⟨u, v, hs, hcnt⟩, Λ, hv, hacc⟩ := queueRead_sound hget hB hqr
     obtain ⟨x0, wi, Λk, xk, evs, o, x', hx0, hi, hw, ⟨Λ', hl'⟩, m, ρ, s, rest, hq, hcase⟩ :=
       adds_shape hget hint hBc hadd
     have hhead' : W.headJob c = some (m, ρ, s) :=
@@ -1043,6 +1099,12 @@ theorem addition_assignment [Inhabited Msg] (hget : ∀ x, W.get (W.enc x) = som
     rw [hhead] at hhead'; injection hhead' with hj; subst hj
     obtain ⟨hwi, honly, -, hres, -, -⟩ := intake hget hi
     rw [hreq]
+    have hrn : W.role.request m ≠ none := by
+      rcases hcase with ⟨_, _, _, _, hreqm, _⟩ | ⟨hreqm, _⟩ <;> rw [hreqm] <;> intro h <;> cases h
+    have hallow : W.role.allow Λ ρ m := by
+      rcases hacc with ⟨-, h⟩ | ⟨h, -⟩
+      · exact h
+      · exact absurd h hrn
     refine ⟨ρ, ⟨u, v, hs, hcnt⟩, hle, ⟨Λ, hv, hallow⟩, ?_⟩
     obtain ⟨Λa, hfa, hea, hsa⟩ := hadd
     rcases hcase with ⟨κ, w, e, σ, hreqm, -, -, hprov, henv, hx', ho, rfl⟩ |
@@ -1110,6 +1172,24 @@ theorem lviewAfter_owned_rc :
     · have := lviewAfter_owned_rc w (fun s hs => hrc s (List.mem_cons_of_mem _ hs)) h
       exact this
 
+/-- The provider part's provisioning fragment keeps every endpoint owned before it: it
+    transfers only endpoints it allocates. -/
+theorem provFrag_owned {ℓ : C → C → Prop} {Λk Λ' : LView E C} {d d' v c : C} {e : E} {σ : Sign}
+    {gs : List (Ref E × E × Sign)} {f : E} {τ' : Sign} {ρ : Ref E} {m : Msg}
+    (hp : LExecPath ℓ Λk (W.provP.provFrag d d' v e σ gs f τ' ρ m ++ [LStep.comp c]) (some Λ')) :
+    ∀ r, Λk.owned r → Λ'.owned r := by
+  simp only [ProviderParams.provFrag, List.cons_append, List.append_assoc, LExecPath, lapply,
+    LLegal] at hp
+  obtain ⟨-, -, hp⟩ := hp
+  obtain ⟨Λ3, hp3, -, hown3⟩ := grants_path _ gs hp
+  simp only [ProviderParams.hoFrag, List.cons_append, List.nil_append, LExecPath, lapply, LLegal,
+    Option.some.injEq] at hp3
+  obtain ⟨⟨-, hfresh⟩, -, -, -, -, rfl⟩ := hp3
+  intro r hr
+  have h3 := (hown3 r (.inl hr)).1
+  refine ⟨.inl (.inl h3), .inl fun he => hfresh ⟨r.sign, ?_⟩⟩
+  subst he; exact h3
+
 /-- What a transition's fragment does to ownership, the reserved list and the table: it keeps
     every endpoint owned, keeps `Res`, and every entry afterwards is an old entry or an
     endpoint owned at the end and not reserved. -/
@@ -1120,7 +1200,8 @@ theorem frag_owned {ℓ : C → C → Prop} {Λk Λ' : LView E C} {xk x' : RStat
       ∀ n p, look n x'.D = some p → look n xk.D = some p ∨ (Λ'.owned p ∧ p ∉ xk.res) := by
   rcases ht with ⟨rfl, rfl⟩ | ⟨m, ρ, s, rest, -, ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
       ⟨n0, k, v, e, σ, -, -, hres, -, -, rfl, rfl⟩ | ⟨n0, f, -, hown, hres, -, rfl, rfl⟩ |
-      ⟨n0, -, rfl, rfl⟩ | ⟨n0, q, f, σ, -, -, -, -, rfl, rfl⟩⟩
+      ⟨n0, -, rfl, rfl⟩ | ⟨n0, q, f, σ, -, -, -, -, rfl, rfl⟩ |
+      ⟨v, e, σ, gs, f, τ', -, -, -, -, -, -, rfl, rfl⟩⟩
   · simp only [List.nil_append, LExecPath, lapply, Option.some.injEq] at hp
     obtain ⟨-, rfl⟩ := hp
     exact ⟨fun _ h => h, rfl, fun _ _ h => .inl h⟩
@@ -1157,6 +1238,7 @@ theorem frag_owned {ℓ : C → C → Prop} {Λk Λ' : LView E C} {xk x' : RStat
     refine ⟨fun r hr => ⟨.inl (.inl hr), .inl fun he => hfresh ⟨r.sign, ?_⟩⟩, rfl,
       fun _ _ h => .inl h⟩
     subst he; exact hr
+  · exact ⟨W.provFrag_owned hp, rfl, fun _ _ h => .inl h⟩
 
 /-- C5.2 (1) for the registry witness: every commit is consistent. -/
 theorem consistent (hget : ∀ x, W.get (W.enc x) = some x) (hint : W.Interp) {ℓ : C → C → Prop}
@@ -1236,7 +1318,7 @@ theorem answers_grounded (hans : W.Answers) (hget : ∀ x, W.get (W.enc x) = som
   · cases hmem
   -- the head job's accepted read
   obtain ⟨o1, ho1, hq1⟩ := hjk (m0, ρ, s) (by rw [hq]; exact List.mem_cons_self)
-  obtain ⟨hread, Λr, hv, hallow, hreq⟩ := queueRead_sound hget hB hq1
+  obtain ⟨hread, Λr, hv, hacc⟩ := queueRead_sound hget hB hq1
   have hle : o1.1 ≤ mo.step.1 := Nat.le_of_lt_succ ho1
   -- an ok-answer of a fragment is the answer to the head job
   have okAns : ∀ Ns0, v = Msgs.single (W.okMsg m0 Ns0) → m = m0 ∧ Ns = Ns0 := by
@@ -1253,7 +1335,8 @@ theorem answers_grounded (hans : W.Answers) (hget : ∀ x, W.get (W.enc x) = som
   rcases hT with ⟨rfl, -⟩ | ⟨rfl, -⟩ |
       ⟨n, κ, w, e, σ, hreqm, hn, -, hprov, henv, hx', rfl⟩ |
       ⟨n, f, hreqm, hown, hnres, hn, hx', rfl⟩ | ⟨n, hreqm, hx', rfl⟩ |
-      ⟨n, q, f, σ, hreqm, hq', -, -, hx', rfl⟩
+      ⟨n, q, f, σ, hreqm, hq', -, -, hx', rfl⟩ |
+      ⟨v', e, σ, gs, f, τ', hrn, hisr, hown, hG, hprov, henv, hx', rfl⟩
   · cases hmem
   · simp only [refFrag, List.mem_cons, LStep.write.injEq, List.mem_nil_iff, or_false,
       reduceCtorEq, false_or] at hmem
@@ -1264,7 +1347,7 @@ theorem answers_grounded (hans : W.Answers) (hget : ∀ x, W.get (W.enc x) = som
       reduceCtorEq, false_or] at hmem
     obtain ⟨rfl, -, hv0⟩ := hmem
     obtain ⟨rfl, rfl⟩ := okAns [] hv0
-    refine ⟨⟨o1, m, 0⟩, hread, rfl, hle, ⟨Λr, hv, .inl ⟨hreq, hallow⟩⟩, mo.step.1, c,
+    refine ⟨⟨o1, m, 0⟩, hread, rfl, hle, ⟨Λr, hv, hacc⟩, mo.step.1, c,
       [wi.length + 1], hle, Nat.le_refl _, hk, .inr (.inl ⟨n, κ, wi.length + 1, ⟨e, σ⟩, hreqm, rfl,
         ?_, Λ', hfin, ?_, ?_⟩)⟩
     · rw [hw]; exact create_effect hwi hprov henv
@@ -1274,7 +1357,7 @@ theorem answers_grounded (hans : W.Answers) (hget : ∀ x, W.get (W.enc x) = som
       reduceCtorEq, false_or] at hmem
     obtain ⟨rfl, -, hv0⟩ := hmem
     obtain ⟨rfl, rfl⟩ := okAns [] hv0
-    refine ⟨⟨o1, m, 0⟩, hread, rfl, hle, ⟨Λr, hv, .inl ⟨hreq, hallow⟩⟩, mo.step.1, c,
+    refine ⟨⟨o1, m, 0⟩, hread, rfl, hle, ⟨Λr, hv, hacc⟩, mo.step.1, c,
       [], hle, Nat.le_refl _, hk, .inr (.inr (.inl ⟨rfl, n, f, hreqm, rfl, Λ', hfin, ?_, ?_, ?_, ?_⟩))⟩
     · rw [stop, hx']; exact look_cons_self _ _ _
     · rw [owned_okFrag hfk]; exact hown
@@ -1284,20 +1367,43 @@ theorem answers_grounded (hans : W.Answers) (hget : ∀ x, W.get (W.enc x) = som
       reduceCtorEq, false_or] at hmem
     obtain ⟨rfl, -, hv0⟩ := hmem
     obtain ⟨rfl, rfl⟩ := okAns [] hv0
-    refine ⟨⟨o1, m, 0⟩, hread, rfl, hle, ⟨Λr, hv, .inl ⟨hreq, hallow⟩⟩, mo.step.1, c,
+    refine ⟨⟨o1, m, 0⟩, hread, rfl, hle, ⟨Λr, hv, hacc⟩, mo.step.1, c,
       [], hle, Nat.le_refl _, hk, .inr (.inr (.inr (.inl ⟨rfl, n, hreqm, rfl, Λ', hfin, ?_⟩)))⟩
     rw [stop, hx']; exact look_unbind_self _ _
   · simp only [lookFrag, okFrag, List.mem_cons, LStep.write.injEq, List.mem_nil_iff, or_false,
       reduceCtorEq, false_or] at hmem
     obtain ⟨rfl, -, hv0⟩ := hmem
     obtain ⟨rfl, rfl⟩ := okAns [⟨f, σ⟩] hv0
-    refine ⟨⟨o1, m, 0⟩, hread, rfl, hle, ⟨Λr, hv, .inl ⟨hreq, hallow⟩⟩, mo.step.1, c,
+    refine ⟨⟨o1, m, 0⟩, hread, rfl, hle, ⟨Λr, hv, hacc⟩, mo.step.1, c,
       [wi.length + 0, wi.length + 1], hle, Nat.le_refl _, hk,
       .inl ⟨n, hreqm, wi.length + 0, wi.length + 1, q, f, σ, ?_, .inl (by rw [start]; exact hq'),
         ?_, rfl, fun j => ?_⟩⟩
     · rw [hw, getElem?_mid _ _ _ (by simp [lookFrag, okFrag])]; rfl
     · rw [hw, getElem?_mid _ _ _ (by simp [lookFrag, okFrag])]; rfl
     · simp only [List.mem_cons, List.mem_nil_iff, or_false]
+  · -- ordinary provisioning by the provider part: `ProvisioningResult`, through the Generic
+    -- Provider witness's fragment and its effect
+    have hmem' : LStep.write cb d v =
+        (LStep.write ρ (W.enc x') (Msgs.single (W.okMsg m0 [⟨f, τ'⟩])) : LStep E C) := by
+      rcases provFrag_cases hmem with h1 | h1 | ⟨_, _, _, h1⟩ | ⟨_, _, h1⟩ | h1 | h1
+      · cases h1
+      · cases h1
+      · cases h1
+      · cases h1
+      · cases h1
+      · exact h1
+    injection hmem' with hcb _ hv0
+    subst hcb
+    obtain ⟨rfl, rfl⟩ := okAns [⟨f, τ'⟩] hv0
+    refine ⟨⟨o1, m, 0⟩, hread, rfl, hle, ⟨Λr, hv, hacc⟩, mo.step.1, c,
+      (wi.length + 1) :: ((grants (wi.length + 2) gs).flatMap (fun a => [a.d, a.x]) ++
+        [wi.length + 2 + 2 * gs.length, wi.length + 2 + 2 * gs.length + 1]),
+      hle, Nat.le_refl _, hk, .inr (.inr (.inr (.inr ⟨hrn, hisr, ?_⟩)))⟩
+    have hp := lexecPath_append (by rw [hw, List.append_assoc] at hlx; exact hlx.2) hwi
+    obtain ⟨hfr, hff⟩ := ProviderParams.prov_fresh (W := W.provP) hp hown hG
+    rw [hw]
+    exact ProviderParams.prov_effect_data (W := W.provP) hwi (hfr _ hown).1 (hfr _ hown).2 hff
+      (fun g hgs => (hfr g.1 (hG g hgs)).1) (fun g hgs => (hfr g.1 (hG g hgs)).2) hprov henv
 
 /-- C5.2 (contract R) for the registry witness, on a linked history of its commits from an
     empty queue: consistency, additions with their assignment, X1 and X2. -/

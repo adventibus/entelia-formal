@@ -534,6 +534,7 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Core.Witness.grants_path
 #print axioms Entelia.Core.Witness.ProviderParams.childFold_ho
 #print axioms Entelia.Core.Witness.ProviderParams.prov_fresh
+#print axioms Entelia.Core.Witness.ProviderParams.prov_effect_data
 #print axioms Entelia.Core.Witness.ProviderParams.prov_effect
 #print axioms Entelia.Core.Witness.ProviderParams.answers_grounded
 #print axioms Entelia.Core.Witness.ProviderParams.provider_contract
@@ -561,6 +562,9 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Core.Witness.RegistryParams.answers_grounded
 #print axioms Entelia.Core.Witness.RegistryParams.registry_contract
 #print axioms Entelia.Core.Witness.RegistryParams.registry_conforms
+#print axioms Entelia.Core.Witness.RegistryParams.provFrag_cases
+#print axioms Entelia.Core.Witness.RegistryParams.provFrag_owned
+#print axioms Entelia.Core.Registry.provider_of_registry
 #print axioms Entelia.Core.Witness.ProviderParams.valid
 #print axioms Entelia.Core.Witness.RegistryParams.valid
 #print axioms Entelia.Core.Witness.historyFrom_all

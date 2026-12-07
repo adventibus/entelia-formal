@@ -592,27 +592,30 @@ theorem prov_fresh {Λk : LView E C} {d d' v : C} {e : E} {σ : Sign} {gs : List
     (hown3 r0 (.inl hr0)).2⟩, fun hf => hdup ⟨ρ.sign, ?_⟩⟩
   rw [← hf]; exact (hown3 ρ (.inl hown)).1
 
-/-- The commit of a provisioning transition has the effect of contract P (C4.2): the spawn at
+/-- The provisioning fragment, from any data `dk` (before) to `d'` (after), has the effect of
+    contract P (C4.2). Generic in the data, so that another witness (the registry's provider
+    part) uses the same fragment.
+    The commit of a provisioning transition has the effect of contract P (C4.2): the spawn at
     `n₀ + 1`, the grants from `n₀ + 2`, the handover after them, and the child holding exactly
     its spawn end's dual, the grants' ends and its handover end. -/
-theorem prov_effect {Λ Λk : LView E C} {wi : List (LStep E C)} {xk x' : List (Msg × Ref E)}
+theorem prov_effect_data {Λ Λk : LView E C} {wi : List (LStep E C)} {dk d' : C}
     {v : C} {e : E} {σ : Sign} {gs : List (Ref E × E × Sign)} {f : E} {τ' : Sign} {ρ : Ref E}
     {m : Msg} (hwi : lviewAfter Λ wi = some Λk)
     (hρe : ρ.chan ≠ e) (hρg : ∀ g ∈ gs, ρ.chan ≠ g.2.1) (hρf : ρ.chan ≠ f)
     (hke : ∀ g ∈ gs, g.1.chan ≠ e) (hkg : ∀ g ∈ gs, ∀ g' ∈ gs, g.1.chan ≠ g'.2.1)
-    (hprov : W.role.prov { Λk with priv := W.enc xk + v } (some ρ) m v (gs.map (·.1)))
+    (hprov : W.role.prov { Λk with priv := dk + v } (some ρ) m v (gs.map (·.1)))
     (henv : ProvisioningEnvironment W.ρE v ⟨e, σ.flip⟩ (gs.map grantEnd) (some ⟨f, τ'.flip⟩)) :
     Provider.ProvisioningResult (ProvisioningEnvironment W.ρE) W.role m (some ρ) [⟨f, τ'⟩] Λ
-      (wi ++ W.provFrag (W.enc xk) (W.enc x') v e σ gs f τ' ρ m ++ [LStep.comp (W.enc x')])
+      (wi ++ W.provFrag dk d' v e σ gs f τ' ρ m ++ [LStep.comp d'])
       ((wi.length + 1) :: ((grants (wi.length + 2) gs).flatMap (fun a => [a.d, a.x]) ++
         [wi.length + 2 + 2 * gs.length, wi.length + 2 + 2 * gs.length + 1])) := by
-  have hlw : wi ++ W.provFrag (W.enc xk) (W.enc x') v e σ gs f τ' ρ m ++ [LStep.comp (W.enc x')] =
-      (wi ++ [LStep.comp (W.enc xk + v), LStep.spawn v e σ]) ++ grantSteps (⟨e, σ⟩ : Ref E) gs ++ (W.hoFrag (W.enc x') e σ f τ' ρ m ++ [LStep.comp (W.enc x')]) := by
+  have hlw : wi ++ W.provFrag dk d' v e σ gs f τ' ρ m ++ [LStep.comp d'] =
+      (wi ++ [LStep.comp (dk + v), LStep.spawn v e σ]) ++ grantSteps (⟨e, σ⟩ : Ref E) gs ++ (W.hoFrag d' e σ f τ' ρ m ++ [LStep.comp d']) := by
     simp [provFrag, List.append_assoc]
-  have hAl : (wi ++ [LStep.comp (W.enc xk + v), LStep.spawn v e σ]).length = wi.length + 2 := by simp
-  have hAG : ((wi ++ [LStep.comp (W.enc xk + v), LStep.spawn v e σ]) ++ grantSteps (⟨e, σ⟩ : Ref E) gs).length = wi.length + 2 + 2 * gs.length := by
+  have hAl : (wi ++ [LStep.comp (dk + v), LStep.spawn v e σ]).length = wi.length + 2 := by simp
+  have hAG : ((wi ++ [LStep.comp (dk + v), LStep.spawn v e σ]) ++ grantSteps (⟨e, σ⟩ : Ref E) gs).length = wi.length + 2 + 2 * gs.length := by
     rw [List.length_append, hAl, length_grantSteps]
-  have hho : ∀ i, ((wi ++ [LStep.comp (W.enc xk + v), LStep.spawn v e σ]) ++ grantSteps (⟨e, σ⟩ : Ref E) gs ++ (W.hoFrag (W.enc x') e σ f τ' ρ m ++ [LStep.comp (W.enc x')]))[wi.length + 2 + 2 * gs.length + i]? = (W.hoFrag (W.enc x') e σ f τ' ρ m ++ [LStep.comp (W.enc x')])[i]? := by
+  have hho : ∀ i, ((wi ++ [LStep.comp (dk + v), LStep.spawn v e σ]) ++ grantSteps (⟨e, σ⟩ : Ref E) gs ++ (W.hoFrag d' e σ f τ' ρ m ++ [LStep.comp d']))[wi.length + 2 + 2 * gs.length + i]? = (W.hoFrag d' e σ f τ' ρ m ++ [LStep.comp d'])[i]? := by
     intro i
     rw [List.getElem?_append_right (by rw [hAG]; exact Nat.le_add_right _ _), hAG,
       Nat.add_sub_cancel_left]
@@ -620,13 +623,13 @@ theorem prov_effect {Λ Λk : LView E C} {wi : List (LStep E C)} {xk x' : List (
     some ⟨wi.length + 2 + 2 * gs.length, wi.length + 2 + 2 * gs.length + 1, f, τ'⟩,
     ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [getElem?_mid _ _ _ (by simp [provFrag])]; rfl
-  · refine ⟨{ Λk with priv := W.enc xk + v }, ?_, by rw [grants_map_k]; exact hprov⟩
+  · refine ⟨{ Λk with priv := dk + v }, ?_, by rw [grants_map_k]; exact hprov⟩
     rw [take_mid _ _ _ (by simp [provFrag]), lviewAfter_append, hwi]
     rfl
   · intro a ha
     rw [hlw]
     rw [← hAl] at ha
-    obtain ⟨h1, h2, -⟩ := grants_idx (⟨e, σ⟩ : Ref E) gs (wi ++ [LStep.comp (W.enc xk + v), LStep.spawn v e σ]) (W.hoFrag (W.enc x') e σ f τ' ρ m ++ [LStep.comp (W.enc x')]) a ha
+    obtain ⟨h1, h2, -⟩ := grants_idx (⟨e, σ⟩ : Ref E) gs (wi ++ [LStep.comp (dk + v), LStep.spawn v e σ]) (W.hoFrag d' e σ f τ' ρ m ++ [LStep.comp d']) a ha
     exact ⟨h1, h2⟩
   · refine ⟨?_, ?_, rfl⟩
     · rw [hlw, ← Nat.add_zero (wi.length + 2 + 2 * gs.length), hho]; rfl
@@ -683,14 +686,14 @@ theorem prov_effect {Λ Λk : LView E C} {wi : List (LStep E C)} {xk x' : List (
         · exact absurd hm List.not_mem_nil
       · exact hρg g hgs (congrArg Ref.chan hm)
     have hc : Provider.childHeld (⟨e, σ⟩ : Ref E) (wi.length + 1)
-        (wi ++ W.provFrag (W.enc xk) (W.enc x') v e σ gs f τ' ρ m ++ [LStep.comp (W.enc x')]) =
+        (wi ++ W.provFrag dk d' v e σ gs f τ' ρ m ++ [LStep.comp d']) =
         (⟨f, τ'.flip⟩ : Ref E) :: (Provider.childFold (⟨e, σ⟩ : Ref E) (wi.length + 1) (wi.length + 2) [(⟨e, σ⟩ : Ref E).dual] (grantSteps (⟨e, σ⟩ : Ref E) gs : List (LStep E C))) := by
       unfold Provider.childHeld
       rw [List.append_assoc, childFold_append,
         childFold_before _ _ 0 wi (by rw [Nat.zero_add]; exact Nat.le_succ _), Nat.zero_add]
       simp only [provFrag, List.cons_append, List.append_assoc]
       rw [childFold_after _ _ _ _ (Nat.ne_of_lt (Nat.lt_succ_self _))]
-      have e0 : Provider.childStep ([] : List (Ref E)) (LStep.comp (W.enc xk + v) : LStep E C) = [] := rfl
+      have e0 : Provider.childStep ([] : List (Ref E)) (LStep.comp (dk + v) : LStep E C) = [] := rfl
       rw [e0]
       show Provider.childFold (⟨e, σ⟩ : Ref E) (wi.length + 1) (wi.length + 1 + 1)
         (if wi.length + 1 = wi.length + 1 then [(⟨e, σ⟩ : Ref E).dual] else _) _ = _
@@ -710,6 +713,22 @@ theorem prov_effect {Λ Λk : LView E C} {wi : List (LStep E C)} {xk x' : List (
       · exact List.mem_cons_of_mem _ ((hg r).2 (.inl (h ▸ List.mem_cons_self)))
       · exact List.mem_cons_of_mem _ ((hg r).2 (.inr ((mem_grants_end _ gs).1 h)))
       · cases hh; rw [h]; exact List.mem_cons_self
+
+/-- The commit of a provisioning transition has the effect of contract P (C4.2): the spawn at
+    `n₀ + 1`, the grants from `n₀ + 2`, the handover after them, and the child holding exactly
+    its spawn end's dual, the grants' ends and its handover end. -/
+theorem prov_effect {Λ Λk : LView E C} {wi : List (LStep E C)} {xk x' : List (Msg × Ref E)}
+    {v : C} {e : E} {σ : Sign} {gs : List (Ref E × E × Sign)} {f : E} {τ' : Sign} {ρ : Ref E}
+    {m : Msg} (hwi : lviewAfter Λ wi = some Λk)
+    (hρe : ρ.chan ≠ e) (hρg : ∀ g ∈ gs, ρ.chan ≠ g.2.1) (hρf : ρ.chan ≠ f)
+    (hke : ∀ g ∈ gs, g.1.chan ≠ e) (hkg : ∀ g ∈ gs, ∀ g' ∈ gs, g.1.chan ≠ g'.2.1)
+    (hprov : W.role.prov { Λk with priv := W.enc xk + v } (some ρ) m v (gs.map (·.1)))
+    (henv : ProvisioningEnvironment W.ρE v ⟨e, σ.flip⟩ (gs.map grantEnd) (some ⟨f, τ'.flip⟩)) :
+    Provider.ProvisioningResult (ProvisioningEnvironment W.ρE) W.role m (some ρ) [⟨f, τ'⟩] Λ
+      (wi ++ W.provFrag (W.enc xk) (W.enc x') v e σ gs f τ' ρ m ++ [LStep.comp (W.enc x')])
+      ((wi.length + 1) :: ((grants (wi.length + 2) gs).flatMap (fun a => [a.d, a.x]) ++
+        [wi.length + 2 + 2 * gs.length, wi.length + 2 + 2 * gs.length + 1])) :=
+  prov_effect_data hwi hρe hρg hρf hke hkg hprov henv
 
 /-! ## Validity as an SEM program (C9 clauses 2–4) -/
 

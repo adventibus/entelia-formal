@@ -143,7 +143,7 @@ theorem userV : (A.userP I Ty.user).Valid :=
 
 theorem rootV : (WR.prog I Ty.root).Valid :=
   WR.valid regGet_enc (fun x => typed_of ⟨.root, x⟩)
-    ⟨fun _ _ _ _ _ h => h, fun _ _ _ _ _ _ _ h => h⟩
+    ⟨fun _ _ _ _ _ h => h, fun _ _ _ _ _ h => h, fun _ _ _ _ _ _ _ h => h⟩
     (fun _ _ _ _ _ ⟨_, _, _, k, _, _, hv⟩ => hv ▸ init_typed k)
 
 theorem provV : (WP.prog I Ty.prov).Valid :=
@@ -460,12 +460,12 @@ theorem regB1 : (WR.prog I Ty.root).B ΛQ0 lwQ1 := by
     lrun ΛQ0 (lwQ1.take 2), xQ1, [.chan f5n lk7s],
     [.dup f4p h1 .pos, .xfer h1p f5n, .comp (regEnc xQ2 + okQ1), .write f5n (regEnc xQ2) okQ1],
     xQ2, [.comp (regEnc xQ2)], ?_,
-    Or.inr ⟨lk7, f5n, 0, [], rfl, Or.inr (Or.inr (Or.inr (Or.inr (Or.inr
+    Or.inr ⟨lk7, f5n, 0, [], rfl, Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl
       ⟨7, f4p, h1, .pos, rfl, rfl, (by decide : ownerOf k8.M f4p = some 4),
-        (by decide : ownerOf k8.M f5n = some 4), rfl, rfl⟩))))⟩,
+        (by decide : ownerOf k8.M f5n = some 4), rfl, rfl⟩)))))⟩,
     Or.inl ⟨rfl, by simp⟩, rfl, _, lexecQ1.1⟩⟩
   refine SProg.Intake.chan (P := WR.prog I Ty.root) (x1 := xQ1) ⟨f5n, lk7, rfl⟩
-    ⟨f5n, lk7, rfl, Or.inr ⟨by decide, trivial, rfl⟩⟩ ?_
+    ⟨f5n, lk7, rfl, Or.inr ⟨Or.inl ⟨by decide, trivial⟩, rfl⟩⟩ ?_
   exact .nil _ _
 
 theorem execQ1 : Exec ℓ k8.M 4 tQ1 (applyPath k8.M tQ1) :=
@@ -550,12 +550,12 @@ theorem regB2 : (WR.prog I Ty.root).B ΛQ2 lwQ2 := by
     lrun ΛQ2 (lwQ2.take 2), xQ1, [.chan f5n lk7s],
     [.dup f4p h2 .pos, .xfer h2p f5n, .comp (regEnc xQ2 + okQ2), .write f5n (regEnc xQ2) okQ2],
     xQ2, [.comp (regEnc xQ2)], ?_,
-    Or.inr ⟨lk7, f5n, 0, [], rfl, Or.inr (Or.inr (Or.inr (Or.inr (Or.inr
+    Or.inr ⟨lk7, f5n, 0, [], rfl, Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl
       ⟨7, f4p, h2, .pos, rfl, rfl, (by decide : ownerOf k10.M f4p = some 4),
-        (by decide : ownerOf k10.M f5n = some 4), rfl, rfl⟩))))⟩,
+        (by decide : ownerOf k10.M f5n = some 4), rfl, rfl⟩)))))⟩,
     Or.inl ⟨rfl, by simp⟩, rfl, _, lexecQ2.1⟩⟩
   refine SProg.Intake.chan (P := WR.prog I Ty.root) (x1 := xQ1) ⟨f5n, lk7, rfl⟩
-    ⟨f5n, lk7, rfl, Or.inr ⟨by decide, trivial, rfl⟩⟩ ?_
+    ⟨f5n, lk7, rfl, Or.inr ⟨Or.inl ⟨by decide, trivial⟩, rfl⟩⟩ ?_
   exact .nil _ _
 
 theorem execQ2 : Exec ℓ k10.M 4 tQ2 (applyPath k10.M tQ2) :=

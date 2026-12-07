@@ -456,7 +456,7 @@ theorem userV : (A.userP I Ty.user).Valid :=
 
 theorem rootV : (WR.prog I Ty.root).Valid := by
   refine WR.valid regGet_enc (fun x => typed_of ⟨.root, x⟩)
-    ⟨fun _ _ _ _ _ h => h, fun _ _ _ _ _ _ _ h => h⟩ ?_
+    ⟨fun _ _ _ _ _ h => h, fun _ _ _ _ _ h => h, fun _ _ _ _ _ _ _ h => h⟩ ?_
   rintro _ _ _ _ _ ⟨-, -, n, k, -, ⟨-, rfl⟩ | ⟨-, p, rfl⟩⟩
   · exact ⟨.prov, [], rfl, rfl⟩
   · exact ⟨.requester, ⟨0, p, []⟩, (dec_iff _ ⟨.requester, ⟨0, p, []⟩⟩).2 rfl, ⟨rfl, rfl⟩⟩
@@ -682,9 +682,9 @@ theorem rootB1 : (WR.prog I Ty.root).B ΛR0 lwR1 := by
         Or.inl (by decide), rfl, rfl⟩))⟩,
     Or.inl ⟨rfl, by simp⟩, rfl, _, lexecR1.1⟩⟩
   refine SProg.Intake.chan (P := WR.prog I Ty.root) (x1 := xR1) ⟨e0n, μ1, rfl⟩
-    ⟨e0n, μ1, rfl, Or.inr ⟨by decide, rfl, rfl⟩⟩ ?_
+    ⟨e0n, μ1, rfl, Or.inr ⟨Or.inl ⟨by decide, rfl⟩, rfl⟩⟩ ?_
   refine SProg.Intake.chan (P := WR.prog I Ty.root) (x1 := xR2) ⟨e0n, μ2, rfl⟩
-    ⟨e0n, μ2, rfl, Or.inr ⟨by decide, rfl, rfl⟩⟩ ?_
+    ⟨e0n, μ2, rfl, Or.inr ⟨Or.inl ⟨by decide, rfl⟩, rfl⟩⟩ ?_
   exact .nil _ _
 
 theorem execR1 : Exec ℓ k1.M 1 tR1 (applyPath k1.M tR1) :=
@@ -855,12 +855,12 @@ theorem rootB3 : (WR.prog I Ty.root).B ΛR3 lwR3 := by
     lrun ΛR3 (lwR3.take 2), xR5, [.chan e2p lk1s],
     [.dup e1p g .pos, .xfer gp e2p, .comp (regEnc xR6 + okL1), .write e2p (regEnc xR6) okL1],
     xR6, [.comp (regEnc xR6)], ?_,
-    Or.inr ⟨lk1, e2p, 2, [], rfl, Or.inr (Or.inr (Or.inr (Or.inr (Or.inr
+    Or.inr ⟨lk1, e2p, 2, [], rfl, Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl
       ⟨1, e1p, g, .pos, rfl, rfl, (by decide : ownerOf k4.M e1p = some 1),
-        (by decide : ownerOf k4.M e2p = some 1), rfl, rfl⟩))))⟩,
+        (by decide : ownerOf k4.M e2p = some 1), rfl, rfl⟩)))))⟩,
     Or.inl ⟨rfl, by simp⟩, rfl, _, lexecR3.1⟩⟩
   refine SProg.Intake.chan (P := WR.prog I Ty.root) (x1 := xR5) ⟨e2p, lk1, rfl⟩
-    ⟨e2p, lk1, rfl, Or.inr ⟨by decide, trivial, rfl⟩⟩ ?_
+    ⟨e2p, lk1, rfl, Or.inr ⟨Or.inl ⟨by decide, trivial⟩, rfl⟩⟩ ?_
   exact .nil _ _
 
 theorem execR3 : Exec ℓ k4.M 1 tR3 (applyPath k4.M tR3) :=

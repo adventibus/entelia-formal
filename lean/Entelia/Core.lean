@@ -29,6 +29,7 @@ import Entelia.Core.Contract.Proofs.Observed
 import Entelia.Core.Contract.Proofs.Registration
 import Entelia.Core.Contract.Proofs.Composition
 import Entelia.Core.Contract.Proofs.System
+import Entelia.Core.Contract.Proofs.Roles
 import Entelia.Core.Contract.Proofs.Linked
 import Entelia.Core.Witness.Provider
 import Entelia.Core.Witness.Registry
