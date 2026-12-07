@@ -13,8 +13,22 @@
 
 **Contents of this folder.**
 - `proposal.md`: this document (conventions, glossary, decisions, modules, specifications, procedure, audit).
-- `correspondence.tsv`: the complete old→new correspondence. It has one row for every Lean declaration (3,160 from the declaration scan, plus anonymous instances, fields and constructors that change: 3,290 rows). Columns: layer, file, line, kind, old, new, category, reason.
+- `correspondence.tsv`: the complete old→new correspondence, **regenerated after the refactor from the audited name map** (§7): one row for every declaration written in the sources before the refactor, compiler-generated declarations excluded. Columns: layer, kind, old, new (full names), status (renamed, module moved, kept, removed), module before, module after, category, reason (category and reason from the proposal's rows; *namespace* marks a name whose last component is kept and which follows its type or namespace).
 - `foundation-notes.md`, `em-notes.md`, `dem-sem-notes.md`, `cem-notes.md`, `core-program-notes.md`, `core-contract-notes.md`: the per-layer reviews (module tables, specification terminology by section, ambiguous concepts, flags).
+
+**After the refactor** (from `correspondence.tsv`):
+
+| Layer | Rows | Renamed | Same name, new module | Kept | Removed |
+|---|---|---|---|---|---|
+| Foundation | 321 | 98 | 126 | 97 | 0 |
+| EM | 257 | 140 | 40 | 76 | 1 |
+| DEM | 328 | 170 | 18 | 140 | 0 |
+| SEM | 76 | 51 | 3 | 21 | 1 |
+| CEM | 571 | 171 | 8 | 389 | 3 |
+| Core | 2,007 | 1,759 | 54 | 194 | 0 |
+| **Total** | **3,560** | **2,389** | **249** | **917** | **5** |
+
+**At the proposal** (the declaration scan; the categories below are of these rows):
 
 | Layer | Rows | Renamed | Kept |
 |---|---|---|---|
@@ -221,3 +235,19 @@ The checks are in a scratch Lean file run against the tree before the removal. C
 - One leanchecker failure (exit 1) came from stale `.olean` files of moved modules, not from the sources. The gate script now deletes build artifacts that have no source and fails loudly.
 - Generic run lemmas went to `Core/Contract/Proofs/RunCorollaries.lean`, not `Contract/Proofs/Trace.lean`. Their binder order follows the run statements, not the trace lemmas.
 - `Core/Witness/Lists.lean` keeps the names `Entelia.Core.Witness.*`. Other generic lemmas stay where they are.
+
+**Specification stage (§5), choices made within the approved scope.**
+- **EM identities.** $\mathit{Ref}_E$ is dropped: the channel identities are $\mathit{Cre}_E$, beside the executor identities $\mathit{Cre}$. $\mathit{Cre}$, $\mathrm{cre}$, $\mathsf{gen}$ and $\mathsf{at}$ stay as notation, because the DEM, the SEM and the CEM use them. E4 is titled "Identities"; E-D3 is "identity safety", matching `identity_safety`.
+- **DEM.** $\operatorname{TermSide}$ is renamed $\operatorname{TermCond}$, after `TerminationCondition`; "Side" was left over from the removed $\operatorname{SideOK}$. $\operatorname{LExec}_n$ is `LocalExecutionAtCount`, the name the Lean has. The step symbols ($\mathsf{comp}$, $\mathsf{dup}$, …) stay as notation, with the `LocalStep` constructors listed once.
+- **Core labels.** R1–R3, P and E0–E3 keep their spelling. A label note in C2.3 tells them apart from R-1–R-6, $\mathsf P$, P-1–P-7 and the X4 statements. The X-series name of X4 is kept.
+- **Correspondence tables added.** These are new: `execution.md` E8 (Lean names), `distributed.md` D10 (Lean names, with notation), `specialized.md` S8.2, `cem.md` K10 (Lean names, with G1–G6 named by meaning). `core.md` C12.3 already had its table; its names were updated in the rename commits.
+- **Comment corrections.**
+  - The `ContextMonotonicity` doc comment was labelled E-D1; it is now E-E1.
+  - The DEM's `→_E`/`Reach_E` are now `→_D`/`Reach_D`.
+  - The EM's `Valid_K` is now `Valid_E`, as the specification writes it.
+  - `C_Core`/`ℓ_Core`/`dec_Core`/`E_Core` in the CEM are now `…_CEM`.
+  - The SEM's $\mathcal I_{\mathrm{Core}}$ is now $\mathcal I_{\mathrm{CEM}}$.
+  - The layers' root-module headers named modules from before the refactor; they now name the current modules.
+- **E11 `atomicCommits`** was no longer in the text when this stage started. Nothing remained to change.
+- **Release statements.** README now says "release candidate". The documents' "Released in v0.1.0 (2026-12-07)" headers and `docs/releases/0.1.0.md` are left for the release commit: that commit dates the replacement release, after approval.
+- **Stale names found by scanning.** The documents' backticked identifiers were checked against the declaration dumps before and after the refactor. Every name that named a pre-refactor declaration and no current one was replaced.
