@@ -2,8 +2,8 @@
   Entelia-Core — Acceptance run A (`spec/core.md` C12.3 step 5)
 
   A concrete CEM instance whose five types are Standard Programs: the approved User (C11.1,
-  `UserRootParams.userProgram`), the Generic Registry witness as Root (`Witness/Registry.lean`), the Generic
-  Provider witness (`Witness/Provider.lean`), and two scripted programs that exist only to
+  `UserRootParams.userProgram`), the Generic Registry witness as Root (`Witness/GenericRegistry.lean`), the Generic
+  Provider witness (`Witness/GenericProvider.lean`), and two scripted programs that exist only to
   exercise the run, a client `cli` and the provisioned `child`. The instance and the scripts
   are witness choices, not Core concepts.
 
@@ -27,7 +27,7 @@
   Releases and reacquisitions let Root, `C` and `P` observe new arrivals.
 -/
 
-import Entelia.Core.Witness.Registry
+import Entelia.Core.Witness.GenericRegistry
 import Entelia.Core.Bootstrap.Proofs.User
 import Entelia.Core.Contract.Proofs.Provisioning
 

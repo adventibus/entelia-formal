@@ -39,7 +39,7 @@
      through `d⁺`, which reaches Root.
 -/
 
-import Entelia.Core.Witness.Registry
+import Entelia.Core.Witness.GenericRegistry
 import Entelia.Core.Bootstrap.Proofs.User
 import Entelia.Core.Contract.Proofs.SystemComposition
 

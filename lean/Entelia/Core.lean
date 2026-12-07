@@ -31,8 +31,10 @@ import Entelia.Core.Contract.Proofs.CompositionUnit
 import Entelia.Core.Contract.Proofs.SystemComposition
 import Entelia.Core.Contract.Proofs.Roles
 import Entelia.Core.Contract.Proofs.Linked
-import Entelia.Core.Witness.Provider
-import Entelia.Core.Witness.Registry
+import Entelia.Core.Contract.Proofs.RunCorollaries
+import Entelia.Core.Witness.Lists
+import Entelia.Core.Witness.GenericProvider
+import Entelia.Core.Witness.GenericRegistry
 import Entelia.Core.RunA
 import Entelia.Core.RunB
 import Entelia.Core.RunC

@@ -24,7 +24,7 @@
   The queue, the sequence numbers and their invariants are local to this witness.
 -/
 
-import Entelia.Core.Witness.Provider
+import Entelia.Core.Witness.GenericProvider
 import Entelia.Core.Contract.Registry
 
 namespace Entelia.Core

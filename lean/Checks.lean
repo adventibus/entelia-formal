@@ -570,10 +570,10 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Core.Registry.provider_of_registry
 #print axioms Entelia.Core.Witness.GenericProvider.wellFormed
 #print axioms Entelia.Core.Witness.GenericRegistry.wellFormed
-#print axioms Entelia.Core.Witness.historyFrom_all
-#print axioms Entelia.Core.Witness.satisfiedThroughout_of_commits
-#print axioms Entelia.Core.Witness.stateFrom_journal_prefix
-#print axioms Entelia.Core.Witness.creData_prefix
+#print axioms Entelia.Core.historyFrom_all
+#print axioms Entelia.Core.satisfiedThroughout_of_commits
+#print axioms Entelia.Core.stateFrom_journal_prefix
+#print axioms Entelia.Core.creData_prefix
 #print axioms Entelia.Core.RunA.programs
 #print axioms Entelia.Core.RunA.keptFor_all
 #print axioms Entelia.Core.RunA.initAgree
