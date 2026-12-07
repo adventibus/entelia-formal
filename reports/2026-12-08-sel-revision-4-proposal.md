@@ -1,0 +1,222 @@
+# Entelia-SEL revision 4: scope proposal (Workspace, Sandbox, Skills, Discovery, Provisioning)
+
+**Proposal for review, 2026-12-08, on `docs/sel-spec`. Not approved; no Lean for the added scope before approval.** It revises the scope of [`spec/sel.md`](../spec/sel.md) revision 3 (approved 2026-12-07), as the user asked on 2026-12-08: Workspace and Sandbox are standard functionality; Skills are not Tools; discovery, provisioning of standard executors, MCP, delegation and workflows must be covered. Revision 3's SEL1–SEL5, the L1 definitions (`ea1cf05`, approved with corrections `d6816fc`) and the planned L2 theorems (SEL-3, SEL-4) are kept unchanged, with one small extension (§4.1, descriptions in the Session table). Core, CEM and the lower models are unchanged (v0.1.0).
+
+Method (CLAUDE.md rules 0–2, `DESIGN_PRINCIPLES.md` §0, §3): each requirement below is one the user established. For each, the question is whether independently developed programs must agree on something Core and revision 3 do not already give. Where they need not, the item is a derivation, a template, or SDK work, and gets no SEL definition. Each proposed definition has its four answers.
+
+## 1. Requirements derived from the intended systems
+
+The reference harnesses (Pi, OpenClaude, OpenCode, Codex, Hermes, as the user listed them) are requirement sources, not architectures. What they share, and what Entelia must therefore let independent programs compose:
+
+| # | Requirement | Source of the need |
+|---|---|---|
+| Q1 | Interchangeable Agent harnesses and model implementations | every harness separates the loop from the model backend |
+| Q2 | Tools with results and effects under failure | revision 3 (SEL4) |
+| Q3 | Persistent Workspaces, shared by Agents, Tools and Sandboxes, each within its own scope | files, source code, memory, artifacts live outside the agent |
+| Q4 | Sandboxes: isolated external execution with direct, authorized Workspace attachment | `git`, builds and interpreters need a real filesystem |
+| Q5 | Skills, instructions and memory as knowledge, not execution authority | Skills are procedures; running their scripts needs a Sandbox or Tool |
+| Q6 | Discovery of available Tools, Agents, Providers and resources, apart from access | an Agent may not know names in advance |
+| Q7 | Provisioning of every standard executor with its initial state, resources and access | an Agent is a program plus the environment it starts with |
+| Q8 | MCP import and export | external interoperability |
+| Q9 | Delegation, and deterministic and agentic workflows | subagents; graph-shaped flows whose nodes are functions, Tools, Agents, humans, workflows |
+| Q10 | Develop, register, discover and provision custom programs | the development loop |
+| Q11 | Restore does not undo external state; the contracts say what holds instead | Entelia's restore is internal |
+
+## 2. Standard assets and their relationships
+
+Design categories, not new machine types: every executor below is an ordinary executor (`cem.md` K4); every resource is outside the state.
+
+| Category | Assets | Mathematical status |
+|---|---|---|
+| Executor programs | Session Provider, Session, Agent, Tool, Workspace service, Sandbox, Catalogue (a registry), Workflow, Providers | SEM programs; standard ones meet SEL contracts |
+| External resources | Workspace resource, Sandbox runtime, MCP servers, model backends, identity providers | external functionality $\mathcal F$ and assumptions $H_{\mathcal F}$ (`core.md` C3.7) |
+| Knowledge assets | Skills, instructions, memory | data: Workspace content or initial data. Data carries no authority |
+| Interoperability contracts | Authorization (SEL1), Call (SEL3), Discovery (§4.1), Tool (SEL4), Agent (SEL5), Workspace scopes (§4.2), Attachment (§4.3), Sandbox (§4.4), configured provisioning (§4.5) | SEL definitions |
+| Generic templates | Generic Provider and Registry (Core), Generic Tool, Generic Agent, Workspace service, Sandbox service, Catalogue | Standard Programs (C9) meeting the contracts; L3 witnesses |
+| Adapters and implementations | MCP adapters, model APIs, filesystems, object storage, Docker or VM sandboxes, Pi/Codex/Hermes adapters | SDK and integrations; outside the model |
+
+Relationships (one system, all edges are channels or external configuration):
+
+```
+external user ──(credential)──▶ Session Provider ──provisions──▶ Session (registry: name ↦ endpoint, description)
+Session ──E3 delivery──▶ Agent / Workflow  (their environment: lookup and list through the Session)
+Agent ──call──▶ Tool, Model Tool, MCP-import Tool          (Call protocol, SEL3/SEL4)
+Agent ──call──▶ Workspace service ──external──▶ Workspace resource     (access pattern A)
+Agent ──narrowed Workspace endpoint──▶ Sandbox ──attach──▶ Workspace service
+Sandbox runtime ──credential (external, direct)──▶ Workspace resource  (access pattern B)
+Agent / Workflow ──provisioning request──▶ Provider ──▶ subagent, Sandbox, Tool (configured provisioning)
+```
+
+## 3. What is derived, with no new definition
+
+| Requirement | Why Core and revision 3 already give it |
+|---|---|
+| Q1 harnesses | SEL5: any harness is $\mathcal F_A$; a harness choice is the child's type or its $\mathcal F_A$ parameter, chosen by a provider policy (§4.5) |
+| Q1 models | a model backend is a Tool with the read-only class: the recorded result (SEL-3) makes a nondeterministic answer stable under replay and restore of the retained history. The request schema is an interface description (§4.1), agreed in the SDK, not in SEL |
+| Q5 non-authority of Skills | authority is held endpoints; ownership changes only by spawn, dup, xfer and close (M5), never by data a program reads. A Skill in data can give no endpoint. Running a Skill's script needs a Sandbox or Tool endpoint the Agent holds. Limit: a credential written inside data is a bearer secret (§4.3) |
+| Q5 instructions, memory | Agent initial data ($h_0$) or Workspace content; memory algorithms are the harness's |
+| Q8 MCP import | a Tool whose $\mathcal F_T$ is the MCP server (adapter); MCP `tools/list` maps to that Tool's description or to Catalogue entries. No contract beyond SEL3/SEL4 |
+| Q8 MCP export | the External API (`cem.md` K4) exposing a Session; the adapter maps MCP request ids to keys $\kappa$ and credentials to $\operatorname{cred}$; the Session's external-input obligation (SEL2.2) applies |
+| Q9 delegation | provisioning with E3 delivery (`core.md` C6.1) and calls (SEL3): `system_composition` and SEL-4. A subagent is an Agent; no Subagent type |
+| Q9 workflows | a Workflow is a Standard Program (C9); a deterministic node is a transition, a Tool or Agent node a call, an agentic node a provisioning then a call, a human node external input through the Session, a sub-workflow a call. Parallel nodes are distinguished by keys (SEL-4). No graph machine |
+| Q10 custom programs | registration is of an endpoint (Core C5); provisioning needs a program type the deployment has installed (CEM open types). Turning source code into an installed type is the implementation's program management, outside the model |
+| Q11 restore | stated per contract: Tool effect classes (SEL4, recorded derivations), Workspace (§4.2 limits), Sandbox (§4.4 limits) |
+
+## 4. Minimal interoperability contracts (proposed)
+
+### 4.1 Discovery: descriptions and listing
+
+**Requirement Q6.** Core's lookup needs a known name (`core.md` C5.1). An Agent must be able to find what exists, with enough description to choose, before it binds.
+
+**Definition.**
+- A **description** is data $\delta\in\mathrm{Desc}$ attached to a registry entry: kind, interface identifier, human-readable text. SEL fixes no schema; interface identifiers and schemas are the SDK's.
+- **Listing** is a call (SEL3) answered by a registry: $\mathsf{call}(\kappa,\mathsf{list}(\varphi))$ with a filter $\varphi$, and $\mathsf{reply}(\kappa,\mathsf{ok}(L))$ with $L$ a list of (name, description).
+- **Listing contract (D1).** $\operatorname{KeyedGrounded}$ with $\operatorname{RS}_{\mathrm{list}}(\kappa,\mathsf{list}(\varphi),L,\mathit{cm})$: every $(n,\delta)\in L$ is an entry of the table committed at the end of $\mathit{cm}$, with description $\delta$, matching $\varphi$.
+- **Session extension (SEL2.1).** $D_{SP}$ gets descriptions: $\Delta_{SP}:\mathrm{Name}\rightharpoonup\mathrm{Desc}$, and the Session's table carries $\Delta_{SP}(n)$ for each $n\in A(u,c,\Lambda)$. The grants, $A$ and `TableGranted` are unchanged.
+
+Discovery is not authorization: a listed name gives no endpoint; access is the lookup, accepted by the registry's policy ($\operatorname{Allow}_{\mathrm{Session}}$).
+
+- **Why necessary.** Q6; without listing an Agent can use only names written into its definition.
+- **Why SEL.** It is an agreement between independently written registries and clients; Core's protocol is name-based.
+- **Why not derived.** Core's registry has no descriptions and no enumeration; contract R leaves other messages free, so listing can be added without changing R.
+- **What it excludes.** Search semantics, ranking, schemas, a global directory, freshness across registries (a listing is grounded in one registry's committed table, nothing more).
+
+### 4.2 Workspace: resource, service and scopes
+
+**Requirement Q3.** Agents, Tools and Sandboxes share a persistent workspace, each within its own scope, by channel access (pattern A) or directly (pattern B).
+
+**What is separate.**
+- The **Workspace resource** is external: an identifier $w$ and a resource state, with semantics $\mathcal F_W$ (operations on files and objects) and assumptions $H_W$. Persistence, consistency and isolation are $H_W$'s.
+- The **Workspace service** is an ordinary executor exposing $w$: a Tool (SEL4, contract T0–T3 for its operations) whose state also records a **scope** for each of its service ends.
+- **Workspace access** is holding an endpoint into the service; its scope is the service's record for the far end.
+
+**Scopes.** A preorder $(\mathrm{Scope},\sqsubseteq)$, a parameter (for example path prefixes × {read, read-write}); SEL fixes no structure.
+
+**Contract W** (on the service's retained history, in addition to T0–T3):
+- **(W0) Scope record.** The state records $\mathit{scope}(\bar c)$ for each service end $\bar c$, fixed once set; initial ends have initial scopes in $\operatorname{Init}$.
+- **(W1) Narrowing.** A new service end is made only for an accepted $\mathsf{call}(\kappa,\mathsf{narrow}(\sigma'))$ read through $\bar c$, by a dup across $\bar c$ (the caller receives the far end, as in lookup), with $\mathit{scope}=\sigma'\sqsubseteq\mathit{scope}(\bar c)$.
+- **(W2) Operations within scope.** An operation is applied to $w$ (its $\mathcal F_W$ step, T2) for a call read through $\bar c$ only if it lies in $\mathit{scope}(\bar c)$.
+- **(W3) Attachment credentials.** An ok-reply to $\mathsf{attach}(\sigma')$ through $\bar c$ carries a credential $k_w$ for $(w,\sigma')$ with $\sigma'\sqsubseteq\mathit{scope}(\bar c)$, grounded by $\operatorname{KeyedGrounded}$.
+
+Sharing is holding endpoints into the same service, or credentials for the same $w$. Several services may expose one $w$ only if $H_W$ says so; SEL relates them by $w$ and nothing else.
+
+- **Why necessary.** Q3 needs a scope that every path (channel, narrowed endpoint, direct credential) respects; endpoints alone give all-or-nothing access to the service.
+- **Why SEL.** Agents, Tools and Sandboxes from different developers must agree on narrowing and attachment.
+- **Why not derived.** Core has no notion of a sub-capability of a service; SEL4 has no scopes.
+- **What it excludes.** Storage technology, file formats, mount paths, versioning and snapshots as SEL semantics (an implementation may offer them as operations of $\mathcal F_W$), revocation of issued scopes or credentials, any coupling of Entelia restore to the resource.
+
+**Concurrency and consistency.** SEL claims only what the model gives: the service's commits are totally ordered in the journal, so pattern-A operations through one service are applied in commit order (T2, under $H_{\mathrm{NR}}$ for non-repeatable operations). Direct access (pattern B) and several services on one $w$ are ordered only by $H_W$. The minimum $H_W$ a shared workspace needs, and the one the guarantees below assume: an acknowledged write is durable and visible to later operations on the same object through any attachment of $w$ (per-object linearizability). Conditional writes and snapshots are operations an implementation may provide, not SEL requirements.
+
+**Restore.** Entelia restore drops commits; it does not revert $w$. Writes are non-repeatable, or deduplicated when the storage accepts the key $(\bar c,\kappa)$; the recorded derivations of SEL6 apply unchanged.
+
+### 4.3 Attachment discipline (direct access)
+
+**Requirement Q4, and Q3 pattern B.** A Sandbox, or any Tool that touches storage directly, configures its external implementation with workspace access. That access must stay within what it was given in Entelia.
+
+**Contract K** (on an executor $b$ whose implementation uses direct access): every credential with which $b$ configures its implementation was read by $b$ in an ok-reply to $\mathsf{attach}$ through an endpoint $c$ that $b$ held, from a Workspace service.
+
+Authority stays on endpoints inside Entelia: a credential is obtained only through a held Workspace endpoint, and its scope is bounded by W3. The credential is a bearer secret between the service and the resource; that it is not leaked or forged, and that the resource enforces its scope, is $H_W$.
+
+- **Why necessary.** Without K, a Sandbox could mount anything its implementation can reach; no Entelia fact would bound direct access.
+- **Why SEL.** It is the agreement between independently written Sandboxes or Tools and Workspace services.
+- **Why not derived.** Configuration of an external implementation is Compute; nothing in Core relates it to endpoints held.
+- **What it excludes.** Credentials from anywhere other than an attach reply (for example in a Skill file or initial data). A deployment that wants pre-configured access gives the executor a Workspace endpoint instead.
+
+### 4.4 Sandbox
+
+**Requirement Q4.** Isolated external execution with workspace attachment.
+
+**Definition.** A Sandbox is a Tool (SEL4) whose $\mathcal F_S$ runs commands in an external runtime, with:
+- a **runtime configuration** in its initial data (runtime, network policy, resource limits, lifecycle policy), decided by its provider's policy (§4.5); SEL treats it as opaque data;
+- contract K for its attachments; it receives Workspace endpoints by provisioning grant or by ordinary transfer after creation, and attaches through them;
+- **runtime identity**: the runtime is created and destroyed as an external effect keyed by the Sandbox's creation identity (unique, CEM G3), so creation is create-if-absent under $H_S$.
+
+**$H_S$ (isolation, the runtime's assumption).** The runtime's effects on workspaces are within its attached credentials' scopes; its network and resources are within its configuration; it has no other access. Lean does not verify an operating system: these are hypotheses.
+
+- **Why necessary.** Q4: callers must know what a Sandbox can touch.
+- **Why SEL.** Agents and Sandboxes from different developers interoperate through it.
+- **Why not derived.** It is SEL4 plus K plus a configuration; the only new content is the configuration in initial data and $H_S$.
+- **What it excludes.** Container technology, mount paths, image formats, guarantees about the runtime beyond $H_S$, atomicity of runtime creation with the commit.
+
+### 4.5 Configured provisioning (Agent, Tool, Sandbox, Workspace service)
+
+**Requirement Q7.** Every standard executor is created with its initial state and resources; an Agent with a harness, model, workspace, sandbox, tools, skills, memory and further services. One provider may create several types.
+
+**Definition.** One policy shape for the Generic Provider (`core.md` C4.1), not one provider kind per executor:
+
+$$\operatorname{Prov}_{\mathrm{cfg}}[\mathcal T,\operatorname{init},\operatorname{Ok}](\Lambda,\rho,m,v,G)\iff \exists\,\tau\in\mathcal T,\ \mathit{def}.\ m=\mathsf{prov}(\tau,\mathit{def})\ \wedge\ \operatorname{Ok}(\Lambda,\tau,\mathit{def},G)\ \wedge\ v=\operatorname{init}_\tau(\mathit{def}).$$
+
+$\mathit{def}$ is the requester's definition, $\operatorname{init}_\tau$ the type's initial state from it, and $\operatorname{Ok}$ the provider's own admission (allowed types, allowed configurations, which of its endpoints it grants). The environment clause is E3 by default: the child inherits the requester's registry (`core.md` C6.1), so its access to services is what that registry allows.
+
+**Agent definition** (what SEL fixes; the rest is $h_0$, the harness's):
+
+| Field | Where it goes |
+|---|---|
+| harness | the child's type $\tau$ (one Agent program per harness adapter) |
+| instructions, skills, memory | references in $h_0$: Workspace locations and descriptions; Skills are data |
+| model, tools, MCP, delegation targets, workspace, sandbox | names in $x_0$, looked up (or listed) in the environment; or endpoints the provider holds and grants ($G$) |
+| policy | the environment registry's table and its $\operatorname{Allow}$; the provider's $\operatorname{Ok}$ |
+
+Workspace-aware provisioning needs no new operation: a provider grants a Workspace endpoint it holds (in $G$), or the requester narrows its own endpoint (W1) and transfers it after the handover; a Sandbox then attaches (K).
+
+- **Why necessary.** Q7: requesters and providers written independently must agree on what a definition produces.
+- **Why SEL.** Core gives the Generic Provider and $\operatorname{Prov}$ as a parameter; the standard definition shape for SEL's executors is SEL's.
+- **Why not derived.** $\operatorname{Prov}$ is free in Core.
+- **What it excludes.** A provider type per executor, Agent Providers as a kind, configuration languages, SDK syntax, provisioning of external resources atomically with the commit.
+
+## 5. Generic templates (L3 witnesses, only as the runs need)
+
+| Template | Standard Program (C9) | Parameters | Meets |
+|---|---|---|---|
+| Generic Provider | Core C4.1 witness | $\operatorname{Prov}_{\mathrm{cfg}}$, $\operatorname{Prov}_{\mathrm{Session}}$ (+`TableGranted`) | P; SEL2.1 effect obligation |
+| Session | Generic Registry witness + requester part + listing | $T$, $\Delta$, $\operatorname{Allow}_{\mathrm{Session}}$ | R, D1, SEL2.2 |
+| Generic Tool | intake of calls, record, reply | $\mathcal F_T$, effect class | T0–T3 |
+| Workspace service | Generic Tool + scope record, narrow, attach | $\mathcal F_W$, scopes | T0–T3, W0–W3 |
+| Sandbox service | Generic Tool + attachments | $\mathcal F_S$, configuration | T0–T3, K |
+| Generic Agent | harness step as a transition | $\mathcal F_A$ | A1–A2, A3 |
+| Workflow | none needed in SEL | — | (Example System) |
+
+MCP adapters, model adapters and harness adapters are SDK implementations of these templates.
+
+## 6. General guarantees and their hypotheses
+
+Revision 3's SEL-1–SEL-5 stay as stated. Added:
+
+| | Statement (hypotheses) | Status |
+|---|---|---|
+| SEL-6 Scope attenuation | for a Workspace service meeting W0–W3 from initial scopes $\Sigma_0$: every recorded scope and every issued credential's scope is $\sqsubseteq$ the scope of the end it was requested through, hence $\sqsubseteq$ some $\sigma_0\in\Sigma_0$; over the retained history, restores included | Lean (induction over the retained history, as SEL-3) |
+| SEL-7 Listing grounded | a listed $(n,\delta)$ is an entry of the registry's committed table at the reply; for a Session, $n\in A(u,c,\Lambda)$, so listing reveals only allowed names, and a later lookup of $n$ succeeds while the table is unchanged | derived (D1, `KeyedGrounded`; SEL-1 for the table) |
+| SEL-8 Workspace binding | a K-conforming executor's attachments are credentials for $(w,\sigma)$ with $\sigma\sqsubseteq$ the scope of a Workspace endpoint it held: SEL-4 (the reply it read was written by the service and grounded) with W3 and SEL-6. Under $H_W$ and $H_S$, its direct access stays within $\sigma$ | derived (SEL-4, SEL-6); the external part a recorded derivation |
+| SEL-9 Configured provisioning | the child's initial data is $\operatorname{init}_\tau(\mathit{def})$ with $\operatorname{Ok}$, its endpoints exactly V-2's, its environment the requester's delivery | derived (`provisioning_correctness`, X4.1), as SEL-1 |
+
+Not claimed: isolation of an operating system, correctness of $\mathcal F$, revocation, exactly-once effects, consistency beyond $H_W$, rollback of external state on restore.
+
+## 7. Representative composition runs
+
+- **S1** (revision 3, extended): add a listing by the Agent before its lookup (SEL-7).
+- **S2** (revision 3): recovery, unchanged.
+- **S3, coding agent in a workflow** (new): a user's Session; a Workflow provisioned with E3; for its agentic node it asks a provider ($\operatorname{Prov}_{\mathrm{cfg}}$) for a Coding Agent with a harness type, a skill reference and service names. The Agent lists its environment, looks up the Workspace service and a Sandbox provider, narrows its Workspace endpoint to read-write on the project scope, provisions a Sandbox, transfers the narrowed endpoint, the Sandbox attaches; the Agent calls the Sandbox to run tests and replies to the Workflow, which moves to its next state. A reviewer subagent gets a read-only narrowed endpoint. Applied: SEL-1, SEL-4, SEL-6, SEL-7, SEL-8, SEL-9, Core P/R/X4.1. Computed: the reviewer's credentials are read-only; the Sandbox holds no endpoint outside its grants and transfers.
+
+## 8. SEL, SDK, integrations and the Example System
+
+| Layer | Contains |
+|---|---|
+| SEL (formal) | contracts SEL1–SEL5, D1, W0–W3, K, Sandbox, $\operatorname{Prov}_{\mathrm{cfg}}$; theorems SEL-1–SEL-9; templates as witnesses; runs S1–S3 |
+| SDK (`entelia`) | template implementations, interface schemas (model, file, command), description formats, Agent definition syntax, key and credential handling |
+| Integrations | MCP import and export adapters, model APIs, storage backends, sandbox runtimes, harness adapters (Pi, Codex, Hermes, …) |
+| Example System | concrete Agents and Workflows, Skills and their formats, memory algorithms, sharing and conflict policies, the Graph Engineering Agent, UI |
+
+## 9. Effect on the plan
+
+- L1 (done, approved): kept. Extension for §4.1: descriptions in `SessionProvider` and the Session's initial state.
+- L2: SEL-3 and SEL-4 as planned, then SEL-6.
+- L3: the templates of §5 that the runs need.
+- L4: runs S1–S3, closing review, four gates.
+
+## 10. Questions for review
+
+1. Scopes as a parameter preorder (§4.2), with no structure fixed by SEL.
+2. Contract K, which excludes credentials obtained other than by an attach reply.
+3. The minimum $H_W$ of per-object linearizability for shared workspaces; snapshots, versions and conditional writes left to $\mathcal F_W$.
+4. One configured-provisioning policy shape for all standard executors, E3 by default, instead of per-executor provider kinds.
+5. Descriptions added to the Session table (a small extension of the approved SEL2.1 and L1).
