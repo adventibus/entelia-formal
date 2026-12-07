@@ -54,7 +54,7 @@ def init (M0 : RawState4 U E C) : EMState U E C := ⟨M0, [], 0⟩
 def EMReachable (ℓ : C → C → Prop) (M0 : RawState4 U E C) (k : EMState U E C) : Prop :=
   (em ℓ M0).Steps (init M0) k
 
-/-- E7: `Valid_K`. -/
+/-- E7: `Valid_E`. -/
 def ValidE (ℓ : C → C → Prop) (M0 : RawState4 U E C) (k : EMState U E C) : Prop :=
   Valid4 k.M ∧
   LegalHistory ℓ M0 k.J ∧ replay M0 k.J = k.M ∧

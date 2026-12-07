@@ -1,8 +1,8 @@
 /-
   Entelia EM — Actor and execution (`spec/execution.md` E1, E2)
 
-  The actor of a concrete step is read from the state before it; it is not new state.
-  An execution of `a` is a nonempty concrete path whose every step is legal in turn and
+  The actor of a global step is read from the state before it; it is not new state.
+  An execution of `a` is a nonempty global path whose every step is legal in turn and
   has actor `a`. Nothing else is required.
 -/
 

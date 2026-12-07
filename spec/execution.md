@@ -14,7 +14,7 @@ The earlier EM, with thirteen result kinds, is in the Git history at `4ff51d2`. 
 | Role | the subject of computation | the realization of that computation |
 | State | private data, endpoints, ownership | the temporary state of a running computation, not part of the machine |
 | Lifetime | Spawn to termination | started, fails, is replaced |
-| Identity | a logical reference in the machine | an interchangeable resource, with no identity in the model |
+| Identity | a logical identity derived from the journal | an interchangeable resource, with no identity in the model |
 
 An executor exists without a Worker, and its committed state survives every Worker failure. A Worker is not modelled as a CPU or a process: it is a computing resource that may fail and be replaced.
 
@@ -40,8 +40,7 @@ $$D_E=D_5,\qquad {\to_E}\subseteq{\to_5^{*}}.$$
 - Executions: finite legal paths of one executor's steps.
 - Commit: one execution applied atomically.
 - The journal, the restore generation, replay and prefix restore.
-- References to allocations.
-- Executor and channel identity derived from the journal.
+- Executor and channel identities: allocations named by their position in the journal, and derived from it by replay.
 
 **Not in the EM.** Interpretation of executor data, observation, execution rights and durability. Anything else not listed above is not in the EM either.
 
@@ -75,7 +74,7 @@ The $+$ between resources is disjoint union; the $+$ inside a resource is the mo
 
 Access is Foundation Definition 4.7: $I_a=\{a\}\sqcup\overline{O_a}$ and $W_a=\{a\}\sqcup O_a$. The incoming payload of $p\in O_a$ is $h(\bar p)$.
 
-**Concrete steps.** A step $t$ fixes every choice of one $\mathsf M_5$ rule: names, decompositions and computation results. The steps, $\operatorname{Apply}(M,t)$ and $\operatorname{LegalStep}(M,t)$, are those of `GlobalStep.lean`, and $\operatorname{LegalStep}(M,t)\Rightarrow M\to_5\operatorname{Apply}(M,t)$ is proved (`legalStep_rawStep5`).
+**Global steps.** A step $t$ fixes every choice of one $\mathsf M_5$ rule: names, decompositions and computation results. The steps, $\operatorname{Apply}(M,t)$ and $\operatorname{LegalStep}(M,t)$, are those of `GlobalStep.lean`, and $\operatorname{LegalStep}(M,t)\Rightarrow M\to_5\operatorname{Apply}(M,t)$ is proved (`legalStep_rawStep5`).
 
 **Actor.** Each step has an actor, read from the state before it:
 
@@ -155,7 +154,7 @@ $$k=(M,J,\eta).$$
 - $J$ is the journal, a list of records.
 - $\eta\in\mathbb N$ is the restore generation.
 
-A record is $j=(\eta_j,\mathrm{cre}_j,\varepsilon_j)$: its generation, its actor's identity (E4) and its concrete steps. Its index is its position in $J$, counted from 1.
+A record is $j=(\eta_j,\mathrm{cre}_j,\varepsilon_j)$: its generation, its actor's identity (E4) and its global steps. An empty record also names the context it declares, $\bar V_j$ (E12.3). Its index is its position in $J$, counted from 1.
 
 **Initial state.** $k_0=(M_0,[\,],0)$ for a valid $\mathsf M_5$ state $M_0$. It is a parameter: any valid state.
 
@@ -171,18 +170,18 @@ Rules that follow from this definition:
 
 **Freshness.** Each Spawn or Duplicate picks names absent from the state just before that step. Names may be reused after a reduction. Identity never relies on names (E4).
 
-## E4. References and identity
+## E4. Identities
 
-### E4.1 References
+### E4.1 Allocation identities
 
-References are positions in the history, with one type for executors and one for channels:
+Identities are positions in the history, with one type for executors and one for channels:
 
-$$\mathit{Cre}::=\mathsf{gen}(a)\mid\mathsf{at}(\eta,i,n),\qquad \mathit{Ref}_E::=\mathsf{gen}(e)\mid\mathsf{at}(\eta,i,n).$$
+$$\mathit{Cre}::=\mathsf{gen}(a)\mid\mathsf{at}(\eta,i,n),\qquad \mathit{Cre}_E::=\mathsf{gen}(e)\mid\mathsf{at}(\eta,i,n).$$
 
 - **Genesis.** $\mathsf{gen}(a)$ for $a\in A_{M_0}$, and $\mathsf{gen}(e)$ for $e\in L_{M_0}$.
 - **Allocation.** $\mathsf{at}(\eta,i,n)$ names what step $n$ of record $i$, of generation $\eta$, allocated:
-  - a $\mathsf{spawn}$ allocates an executor reference and a channel reference with the same triple;
-  - a $\mathsf{dup}$ allocates a channel reference.
+  - a $\mathsf{spawn}$ allocates an executor identity and a channel identity with the same triple;
+  - a $\mathsf{dup}$ allocates a channel identity.
 
   The two types keep the two allocations of one Spawn apart.
 
@@ -190,7 +189,7 @@ $$\mathit{Cre}::=\mathsf{gen}(a)\mid\mathsf{at}(\eta,i,n),\qquad \mathit{Ref}_E:
 
 Replay along the journal computes two partial maps:
 
-$$\operatorname{Id}_J:A\rightharpoonup\mathit{Cre},\qquad \operatorname{CId}_J:L\rightharpoonup\mathit{Ref}_E.$$
+$$\operatorname{Id}_J:A\rightharpoonup\mathit{Cre},\qquad \operatorname{CId}_J:L\rightharpoonup\mathit{Cre}_E.$$
 
 | Event | $\operatorname{Id}$ | $\operatorname{CId}$ |
 |---|---|---|
@@ -207,9 +206,9 @@ Other steps change neither map. Nothing is stored in private data.
 - $\operatorname{Live}(k,\mathrm{cre})=a$ if and only if $\operatorname{Id}_J(a)=\mathrm{cre}$.
 - $\operatorname{Chan}(k,r)=e$ if and only if $\operatorname{CId}_J(e)=r$.
 
-A reference therefore never retargets to a later resource that reuses a name.
+An identity therefore never retargets to a later resource that reuses a name.
 
-**Purpose of identity.** Identity serves lifecycle tracking, replay and reference safety. It is not an addressing mechanism. An executor reaches another executor only through endpoints it owns (E-C), never through an identity, so the EM has no reason to connect identities to private data.
+**Purpose of identity.** Identity serves lifecycle tracking, replay and identity safety. It is not an addressing mechanism. An executor reaches another executor only through endpoints it owns (E-C), never through an identity, so the EM has no reason to connect identities to private data.
 
 ## E5. Replay and history legality
 
@@ -228,7 +227,7 @@ Replay re-applies the recorded steps. It never re-runs a computation or re-choos
 $$\frac{i\le|J|}{(M,J,\eta)\xrightarrow{\ \mathsf{restore}(i)\ }_E\bigl(\operatorname{Replay}(M_0,J_{\le i}),\ J_{\le i},\ \eta+1\bigr)}$$
 
 - **What returns.** Restore returns the whole resource state, including private data, both payloads of every channel and ownership, to a committed boundary.
-- **Generations.** Records of the prefix keep their generations, and later records get $\eta+1$. The generation never decreases, so references allocated on a discarded branch are distinguished from later ones.
+- **Generations.** Records of the prefix keep their generations, and later records get $\eta+1$. The generation never decreases, so identities allocated on a discarded branch are distinguished from later ones.
 - **Not a forward commit.** Restore is not a forward commit and not an $\mathsf M_5$ path.
 - **No authorization in the EM.** Who may restore, and when, is not an EM concern.
 
@@ -272,14 +271,14 @@ The others are lemmas toward these or corollaries of them: E-T2, E-T3, E-T3 prov
 | E-T3 (creation) | Every executor of $A'\setminus A$ was spawned by a step of $\varepsilon$. Provenance: in every reachable state, every live executor is a genesis executor or was spawned by the step its $\operatorname{Id}$ names. |
 | E-T4 (removal) | $A\setminus A'\subseteq\{a\}$, and a channel live at $M$ and not at $M'$ had both ends owned by $a$ at $M$. That $a$ owned no endpoint at its $\mathsf{rede}$ step, and that both payloads were empty when the channel was removed, are the premises of those steps (E2), not part of this theorem. |
 | E-C (capability) | That every step uses only endpoints its actor owns at that step is a premise of the step (E2). For $c\ne a$, every endpoint in $O'_c\setminus O_c$ is one of: $c$'s end of a channel that $\varepsilon$ created with $c$ (Spawn of $c$, or Duplicate along a channel joining $a$ and $c$); or an endpoint that $\varepsilon$ transferred along a channel joining $a$ and $c$. |
-| **E-E1 (view monotonicity)** | For every $c\in A\setminus\{a\}$: $\Gamma'(c)=\Gamma(c)$; $O_c\subseteq O'_c$; for every $p\in O_c$, $\operatorname{CId}'(p.\mathrm{chan})=\operatorname{CId}(p.\mathrm{chan})$ and $h'(\bar p)=h(\bar p)+w_p$ for some $w_p$. If $c$ owns both ends of a channel at $M$, both payloads are unchanged. |
+| **E-E1 (context monotonicity)** | For every $c\in A\setminus\{a\}$: $\Gamma'(c)=\Gamma(c)$; $O_c\subseteq O'_c$; for every $p\in O_c$, $\operatorname{CId}'(p.\mathrm{chan})=\operatorname{CId}(p.\mathrm{chan})$ and $h'(\bar p)=h(\bar p)+w_p$ for some $w_p$. If $c$ owns both ends of a channel at $M$, both payloads are unchanged. |
 | **S. Invariant** | |
 | E-S1 (preservation) | $\operatorname{Valid}_E$ is preserved by commit and by restore. |
 | E-S2 (safety) | $\operatorname{Reach}(k)\Rightarrow\operatorname{Valid}_E(k)$. |
-| **D. History and recovery** | |
+| **D. History and restore** | |
 | E-D1 (replay) | $\operatorname{Reach}(M,J,\eta)\Rightarrow\operatorname{LegalHistory}(J)\land\operatorname{Replay}(M_0,J)=M$. |
-| E-D2 (prefix recovery) | A restore yields $\operatorname{Valid}_E$, a legal prefix, and exactly the state committed at that boundary. |
-| E-D3 (reference safety) | In every reachable state, a resolved reference $\mathrm{at}(g,i,n)$ denotes what step $n$ of record $i$ created, and record $i$ has generation $g$. Along any run from a reachable state, including restores and name reuse, a record index and a generation determine the record: if $k\to_E^{*}k'$ and both journals have a record at index $i$ of the same generation, it is the same record. Hence a reference resolved in two states of a run denotes the same allocation, and distinct allocations never share a reference. |
+| E-D2 (prefix restore) | A restore yields $\operatorname{Valid}_E$, a legal prefix, and exactly the state committed at that boundary. |
+| E-D3 (identity safety) | In every reachable state, a resolved identity $\mathrm{at}(g,i,n)$ denotes what step $n$ of record $i$ created, and record $i$ has generation $g$. Along any run from a reachable state, including restores and name reuse, a record index and a generation determine the record: if $k\to_E^{*}k'$ and both journals have a record at index $i$ of the same generation, it is the same record. Hence a reference resolved in two states of a run denotes the same allocation, and distinct allocations never share a reference. |
 | **P. Restriction** | |
 | E-P | If a higher model restricts commits to a subrelation ${\to'}\subseteq{\to_E^{\mathrm{commit}}}$, every state it reaches is $\operatorname{Reach}$-able, so E-S, E-D and every per-execution statement hold for it. Existence results (E-A1, E-A3) do not carry over: the restriction may forbid the execution. |
 
@@ -295,6 +294,30 @@ The others are lemmas toward these or corollaries of them: E-T2, E-T3, E-T3 prov
 - **E-T1 and E-D3.** They follow from the definition of $\operatorname{Id}$ and $\operatorname{CId}$ by replay, and from freshness in the source state of each allocating step.
 - **E-A3.** It needs only $\operatorname{act}$ to be live on a legal step.
 
+### Lean names
+
+Each statement is a proposition in `Execution/Statements.lean` and a theorem of the same name in snake case:
+
+| Label | Proposition | Theorem |
+|---|---|---|
+| E-A1 | `InitialValidity` | `initial_validity` |
+| E-A2 | `CommitRefinesM5` | `commit_refines_m5` |
+| E-A3 | `ReverseRefinement` | stated only (optional) |
+| E-T1 | `CommitIdentities` | `commit_identities` |
+| E-T2 | `ExecutionIsolation` | `execution_isolation` |
+| E-T3 | `CreationBySpawn`; provenance `ExecutorProvenance` | `creation_by_spawn`, `executor_provenance` |
+| E-T4 | `RemovalByActor` | `removal_by_actor` |
+| E-C | `CapabilityGain` | `capability_gain` |
+| E-E1 | `ContextMonotonicity` | `context_monotonicity` |
+| E-S1 | `ValidityPreserved` | `validity_preserved` |
+| E-S2 | `ReachableValid` | `reachable_valid` |
+| E-D1 | `ReplayCorrect` | `replay_correct` |
+| E-D2 | `RestoreCorrect` | `restore_correct` |
+| E-D3 | `IdentitySafety` | `identity_safety`; third part `record_determined_by_generation` |
+| E-P | `RestrictionReachable` | `restriction_reachable` |
+
+The E12 statements are in E12.6.
+
 ## E9. Sufficiency and minimality
 
 Each definition the EM adds, and why it is needed:
@@ -305,22 +328,22 @@ Each definition the EM adds, and why it is needed:
 | Execution | the atomic unit | a predicate on $\mathsf M_5$ paths |
 | Commit and record | atomicity; history explains every state | the record is the execution itself |
 | Journal $J$ | replay, restore, identity | new state, the purpose of the model |
-| Generation $\eta$ | distinguishing references across restores (E-D3) | new state, one number |
-| References and $\operatorname{Id}$, $\operatorname{CId}$ | identity across name reuse; resolution | derived from $J$ |
+| Generation $\eta$ | distinguishing identities across restores (E-D3) | new state, one number |
+| Identities and $\operatorname{Id}$, $\operatorname{CId}$ | identity across name reuse; resolution | derived from $J$ |
 | Restore | the purpose of the model | a relation, not a forward commit |
 
 What the EM does not do:
 
 - **It restricts nothing.** There is no restriction beyond $\mathsf M_5$ legality and one actor per commit, and E-A3, if proved, shows that no $\mathsf M_5$ behaviour is lost.
 - **It adds no restriction for higher models.** None is placed on data, types, creation, termination, recipients or commit size.
-- **Identity is not given to executors.** Interaction goes through owned endpoints, and private data are the executor's own computation data. The three are not linked: no reference substitution, no rule on how commits are split.
+- **Identity is not given to executors.** Interaction goes through owned endpoints, and private data are the executor's own computation data. The three are not linked: no identity substitution, no rule on how commits are split.
 
 ## E10. Lean plan
 
 | Stage | Work |
 |---|---|
 | E-L1 | Replace the earlier EM and DEM code: keep `Witness` (now `GlobalStep`); the rest stays in Git history at `4ff51d2` |
-| E-L2 | Definitions on `GlobalStep`: actor, `Execution`, records, references, $\operatorname{Id}$ and $\operatorname{CId}$ by replay, `Replay`, `LegalHistory`, commit, restore, `EMReachable`, $\operatorname{Valid}_E$; the statements of E8 as propositions |
+| E-L2 | Definitions on `GlobalStep`: actor, `Execution`, records, identities, $\operatorname{Id}$ and $\operatorname{CId}$ by replay, `Replay`, `LegalHistory`, commit, restore, `EMReachable`, $\operatorname{Valid}_E$; the statements of E8 as propositions |
 | E-L3 | Per-step lemmas and their lifting: E-T1–T4, E-C, E-E1 |
 | E-L4 | E-S1, E-S2, E-D1–D3, E-A1, E-A2, E-P; E-A3 only if it follows without additions |
 | E-L5 | A concrete run (`Execution/Run.lean`): genesis; one execution that spawns, duplicates, computes and writes; a read and a transfer in one execution; close and reuse of a channel name; restore; reuse of the name in the next generation; leave. Every state is $\operatorname{Valid}_E$, the name carries three references, and the discarded one never resolves again |
@@ -334,7 +357,7 @@ The final review of the EM, against its purpose.
 
 | Check | Result |
 |---|---|
-| Every primitive step is exactly an $\mathsf M_5$ step | `LegalStep` restates the premises of the eight `RawStep5` rules, and `apply` their effects. `legalStep_rawStep5` proves that each legal concrete step is the corresponding `RawStep5` step. No operation kind is added. |
+| Every primitive step is exactly an $\mathsf M_5$ step | `LegalStep` restates the premises of the eight `RawStep5` rules, and `apply` their effects. `legalStep_rawStep5` proves that each legal global step is the corresponding `RawStep5` step. No operation kind is added. |
 | Every commit refines a legal $\mathsf M_5$ path | E-A2. |
 | The required theorems are proved, under the intended assumptions | E-A1, E-A2, E-S1, E-E1, E-D1, E-D2, E-T1, E-D3, with the lemmas E-T2–T4, E-T3 provenance, E-C, E-S2 and E-P. The only assumption is a valid $M_0$, where the statement needs it (E-A1, E-S1, E-S2, E-D1–D3). Axioms: `propext` and `Quot.sound`. E-A3 is optional and not proved. |
 | Replay, restore and allocation identity are correct | E-D1, E-D2, E-T1 and E-D3, and the run. |
@@ -493,7 +516,7 @@ The position alone is not enough: after $\lvert J\rvert=5\xrightarrow{\text{comm
   1. For $w\ne()$, a commit of $(a,w,\operatorname{Basis}(k))$ from $k$ to $k'$ exists exactly when the current commit of $(a,w)$ from $k$ to $k'$ exists. The commit relation is not guarded by $\operatorname{Executable}$, so the runs without empty commits are exactly the existing runs.
   2. An empty commit changes only $J$, appending $(a,(),\bar V)$: $M$ and $\eta$ are unchanged, and so are replay, identities and $\operatorname{Valid}_E$.
   3. **Resource states are preserved:** the resource states of reachable states are the same as before.
-  4. **Journal traces are not.** Positions, restore positions and the index component of references $\mathsf{at}(\eta,i,n)$ count empty records. The correspondence drops empty records, mapping $\mathsf{restore}(i)$ to the restore at the number of non-empty records in $J_{\le i}$. It preserves the resource state, the generation, the sequence of non-empty records, and which references resolve to what, up to that renumbering.
+  4. **Journal traces are not.** Positions, restore positions and the index component of identities $\mathsf{at}(\eta,i,n)$ count empty records. The correspondence drops empty records, mapping $\mathsf{restore}(i)$ to the restore at the number of non-empty records in $J_{\le i}$. It preserves the resource state, the generation, the sequence of non-empty records, and which references resolve to what, up to that renumbering.
   5. Every theorem of E8 holds, with positions in the extended journal.
 
   The proofs are re-checked for $n\ge0$.
@@ -530,7 +553,7 @@ Definitions in `lean/Entelia/Execution/` (`History`, `Commit`, `Worker`); proofs
 | Specification | Lean |
 |---|---|
 | the empty record $(a,(),\bar V)$ | `Record.declaredContext`: `some V̄` on a record with no steps, `none` on a non-empty record |
-| one record kind, $n\ge0$ (decision 4) | `LegalFrom`: each record is a legal sequence of $n\ge0$ steps of one actor, live if $n=0$, and carries a declared context exactly when it is empty (`decl.isSome = steps.isEmpty`); so every valid, hence every reachable, journal has this form |
+| one record kind, $n\ge0$ (decision 4) | `LegalFrom`: each record is a legal sequence of $n\ge0$ steps of one actor, live if $n=0$, and carries a declared context exactly when it is empty (`declaredContext.isSome = steps.isEmpty`); so every valid, hence every reachable, journal has this form |
 | the empty commit | `EmptyCommit`; `EMStep` is commit, empty commit or restore; `EMStepNonEmpty`/`emNonEmpty` is the EM before E12 |
 | $V_a(k)$, $\bar V_a(k)$, $\operatorname{Executable}$ | `context`, `lastDeclaredContext` (by the identity `actorIdentity`, so "since its allocation"), `Executable` |
 | $\operatorname{Basis}$, the basis condition | `Basis`, `BasisLt` (lexicographic); `CommitAt`, `EmptyCommitAt`: a proposal of basis $b$ applied only at a state of basis $b$, otherwise the existing commit |
@@ -541,4 +564,4 @@ Definitions in `lean/Entelia/Execution/` (`History`, `Commit`, `Worker`); proofs
 | E-B | `basis_increases` (every transition increases the basis), `transition_bases_distinct` (two transitions of a run start from different bases), `applied_at_most_once` (proposals of one basis are applied at most once in total, along any run with restores) |
 | concrete run | `Run`: steps 7 and 8 extend the run with an empty commit of `3` and a write by `0` to `3`; `3` is executable, then not (`not_executable7`), then executable again (`executable8`) |
 
-Not formalized: the selection contract, opportunity fairness, E-F and quiescence are contracts on Workers, which are not modelled (E12.1); stating E-F as a theorem would need assumptions on abstract runs, not a Worker model. E-SP 4 (references renumbered) is a remark, not a proved theorem; E-SP 3 proves the resource-state part.
+Not formalized: the selection contract, opportunity fairness, E-F and quiescence are contracts on Workers, which are not modelled (E12.1); stating E-F as a theorem would need assumptions on abstract runs, not a Worker model. E-SP 4 (identities renumbered) is a remark, not a proved theorem; E-SP 3 proves the resource-state part.

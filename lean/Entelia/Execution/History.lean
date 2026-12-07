@@ -1,7 +1,7 @@
 /-
-  Entelia EM — State, references, identity, replay (`spec/execution.md` E3–E5)
+  Entelia EM — State, identities, replay (`spec/execution.md` E3–E5)
 
-  References are positions in the history. Executor and channel identity are partial maps
+  Identities are positions in the history. Executor and channel identities are partial maps
   computed by replay along the journal; nothing is stored in private data.
 -/
 
@@ -11,13 +11,13 @@ namespace Entelia.Execution
 
 open Entelia.Foundation
 
-/-- E4.1: executor references, `gen(a) | at(η, i, n)`. -/
+/-- E4.1: executor identities, `gen(a) | at(η, i, n)`. -/
 inductive ExecutorIdentity (U : Type) where
   | initial (a : U)
   | allocated (g i n : Nat)
   deriving DecidableEq
 
-/-- E4.1: channel references, `gen(e) | at(η, i, n)`. -/
+/-- E4.1: channel identities, `gen(e) | at(η, i, n)`. -/
 inductive ChannelIdentity (E : Type) where
   | initial (e : E)
   | allocated (g i n : Nat)

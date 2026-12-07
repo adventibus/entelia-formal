@@ -80,7 +80,7 @@ def CapabilityGain : Prop :=
       (∃ q σ, GlobalStep.duplicate a c q p.channel σ ∈ w) ∨
       (∃ q, GlobalStep.transfer p q c ∈ w)
 
-/-- E-D1 (view monotonicity): for every other executor `c`, a commit keeps its data, its
+/-- E-E1 (context monotonicity): for every other executor `c`, a commit keeps its data, its
     endpoints and their channel identities, only adds to its incoming payloads, and leaves
     channels it owns at both ends unchanged. -/
 def ContextMonotonicity : Prop :=
@@ -95,7 +95,7 @@ def ContextMonotonicity : Prop :=
 
 /-! ## S. Invariant -/
 
-/-- E-S1: `Valid_K` is preserved by commit and by restore. `M0` is valid, as everywhere
+/-- E-S1: `Valid_E` is preserved by commit and by restore. `M0` is valid, as everywhere
     (`spec/execution.md` E8): a restore to the empty prefix returns to `M0`. -/
 def ValidityPreserved : Prop :=
   Valid4 M0 → ∀ k k' : EMState U E C, ValidE ℓ M0 k → EMStep ℓ M0 k k' → ValidE ℓ M0 k'
@@ -103,21 +103,21 @@ def ValidityPreserved : Prop :=
 /-- E-S2 (safety). -/
 def ReachableValid : Prop := Valid4 M0 → ∀ k : EMState U E C, EMReachable ℓ M0 k → ValidE ℓ M0 k
 
-/-! ## D. History and recovery -/
+/-! ## D. History and restore -/
 
 /-- E-D1 (replay). -/
 def ReplayCorrect : Prop :=
   Valid4 M0 → ∀ k : EMState U E C, EMReachable ℓ M0 k → LegalHistory ℓ M0 k.J ∧ replay M0 k.J = k.M
 
-/-- E-D2 (prefix recovery). -/
+/-- E-D2 (prefix restore). -/
 def RestoreCorrect : Prop :=
   Valid4 M0 → ∀ (k k' : EMState U E C) i, ValidE ℓ M0 k → Restore M0 k i k' →
     ValidE ℓ M0 k' ∧ LegalHistory ℓ M0 (k.J.take i) ∧ k'.M = replay M0 (k.J.take i)
 
-/-- E-D3 (reference safety): a resolved reference denotes what its allocating step created,
+/-- E-D3 (identity safety): a resolved identity denotes what its allocating step created,
     in the record of that index and generation of the current journal; and along any run
     from a reachable state, including restores, an index and a generation determine the
-    record, so no reference is reused for another allocation. -/
+    record, so no identity is reused for another allocation. -/
 def IdentitySafety : Prop :=
   Valid4 M0 → ∀ k : EMState U E C, EMReachable ℓ M0 k →
     (∀ c g i n, (identities M0 k.J).executor c = some (.allocated g i n) →

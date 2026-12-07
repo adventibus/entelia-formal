@@ -2,7 +2,7 @@
   Entelia EM — Concrete steps (`spec/execution.md` E1)
   Source: `spec/execution.md` E1, E5.
 
-  A concrete step fixes every choice of one `RawStep5` instance (names, decompositions,
+  A global step fixes every choice of one `RawStep5` instance (names, decompositions,
   computation results), so a recorded path can be re-applied exactly (replay) without
   re-running any specification. `apply` is a total function on raw states; `LegalStep`
   is the proposition that the step is a real `M5` step. The two are linked by
@@ -15,7 +15,7 @@ namespace Entelia.Execution
 
 open Entelia.Foundation
 
-/-- E6.1: one concrete `M5` step, every choice fixed. -/
+/-- E6.1: one global `M5` step, every choice fixed. -/
 inductive GlobalStep (U E C : Type) where
   /-- Rule 4.8 with result `d'`. -/
   | compute (a : U) (d' : C)
@@ -122,14 +122,14 @@ theorem legalStep_rawStep5 {ℓ : C → C → Prop} {M : RawState4 U E C} {t : G
   | terminate a =>
     exact RawStep5.terminate h.1 h.2
 
-/-- E-A2 core: a legal concrete path is a finite `M5` path, `M →₅* ApplyPath(M, w)`. -/
+/-- E-A2 core: a legal global path is a finite `M5` path, `M →₅* ApplyPath(M, w)`. -/
 theorem legalPath_steps {ℓ : C → C → Prop} :
     ∀ {M : RawState4 U E C} {w : List (GlobalStep U E C)},
       LegalPath ℓ M w → (rawMachine5 ℓ).Steps M (applyPath M w)
   | _, [], _ => .refl _
   | _, _ :: _, ⟨h, hw⟩ => .step (legalStep_rawStep5 h) (legalPath_steps hw)
 
-/-- A legal concrete path preserves `M4/M5` validity (`im(o) ⊆ dom(Γ)`). -/
+/-- A legal global path preserves `M4/M5` validity (`im(o) ⊆ dom(Γ)`). -/
 theorem legalPath_valid {ℓ : C → C → Prop} :
     ∀ {M : RawState4 U E C} {w : List (GlobalStep U E C)},
       Valid4 M → LegalPath ℓ M w → Valid4 (applyPath M w)

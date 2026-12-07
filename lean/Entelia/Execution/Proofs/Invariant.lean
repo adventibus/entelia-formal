@@ -17,14 +17,14 @@ set_option linter.unusedSectionVars false
 variable {U E C : Type} [DecidableEq U] [DecidableEq E] [CommMonoid C]
 variable {ℓ : C → C → Prop} {M0 : RawState4 U E C}
 
-/-- The identity part of `Valid_K` for a state and identity maps. -/
+/-- The identity part of `Valid_E` for a state and identity maps. -/
 def IdentitiesValid (M : RawState4 U E C) (ι : Identities U E) : Prop :=
   (∀ a, (ι.executor a).isSome = true ↔ a ∈ M.2.dom) ∧
   (∀ a b c, ι.executor a = some c → ι.executor b = some c → a = b) ∧
   (∀ e, (ι.channel e).isSome = true ↔ e ∈ M.1.L) ∧
   (∀ e f r, ι.channel e = some r → ι.channel f = some r → e = f)
 
-/-- Every allocated reference in `ι` is before position `(i, n)`. -/
+/-- Every allocated identity in `ι` is before position `(i, n)`. -/
 def AllocatedBefore (i n : Nat) (ι : Identities U E) : Prop :=
   (∀ x g i' n', ι.executor x = some (.allocated g i' n') → i' < i ∨ (i' = i ∧ n' < n)) ∧
   (∀ x g i' n', ι.channel x = some (.allocated g i' n') → i' < i ∨ (i' = i ∧ n' < n))
@@ -271,7 +271,7 @@ theorem legalFrom_take :
   | _, _, _, _, _ :: _, 0, _ => trivial
   | _, _, _, _, _ :: _, m + 1, ⟨hg, hd, hex, hrest⟩ => ⟨hg, hd, hex, legalFrom_take m hrest⟩
 
-/-- `Valid_K` from a legal history, its replay and the generation bound. -/
+/-- `Valid_E` from a legal history, its replay and the generation bound. -/
 theorem validE_of_legalHistory (hv : Valid4 M0) {k : EMState U E C} (hJ : LegalHistory ℓ M0 k.J)
     (hr : replay M0 k.J = k.M) (hg : ∀ j ∈ k.J, j.generation ≤ k.η) : ValidE ℓ M0 k := by
   obtain ⟨hv', h1, h2, h3, h4⟩ := valid_of_legal hv hJ
@@ -323,7 +323,7 @@ theorem replay_correct : ReplayCorrect ℓ M0 := by
   obtain ⟨_, hJ, hr, _⟩ := reachable_valid hv k hk
   exact ⟨hJ, hr⟩
 
-/-- E-D2 (prefix recovery). -/
+/-- E-D2 (prefix restore). -/
 theorem restore_correct : RestoreCorrect ℓ M0 := by
   intro hv k k' i hk hres
   refine ⟨validity_preserved hv k k' hk (Or.inr (Or.inr ⟨i, hres⟩)), legalFrom_take i hk.2.1, ?_⟩

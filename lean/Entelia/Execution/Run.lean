@@ -10,8 +10,8 @@
   6. `1` gives up its last endpoint and leaves.
   7. `3` finds nothing to do and commits the empty execution on its context (E12.3).
   8. `0` writes `2` toward `3`.
-  The run is `EMReachable` and every state is `Valid_K` (E-S2). The channel name `1` carries
-  three different references, and the discarded one is never resolved again.
+  The run is `EMReachable` and every state is `Valid_E` (E-S2). The channel name `1` carries
+  three different identities, and the discarded one is never resolved again.
 -/
 
 import Entelia.Execution.Proofs.Worker
@@ -112,7 +112,7 @@ theorem run : (em inc M0).Steps (init M0) k6 :=
 /-- Every state of the run is valid (E-S2, non-vacuously). -/
 theorem run_valid : ValidE inc M0 k6 := reachable_valid valid_M0 k6 run
 
-/-- The name `1` denotes three different channels, with three references: the first
+/-- The name `1` denotes three different channels, with three identities: the first
     channel's (record 1, step 2), the discarded record 3's, and the record 3 of generation 1. -/
 theorem name_reuse :
     (identities M0 k1.J).channel 1 = some (.allocated 0 1 2) ∧
@@ -120,7 +120,7 @@ theorem name_reuse :
     (identities M0 k5.J).channel 1 = some (.allocated 1 3 2) := by
   refine ⟨rfl, rfl, rfl⟩
 
-/-- After the restore, the discarded reference resolves to nothing; record 3 now has
+/-- After the restore, the discarded identity resolves to nothing; record 3 now has
     generation `1`, so `at(0, 3, 2)` cannot denote its allocation (E-D3). -/
 theorem discarded_unresolved : ∀ e, (identities M0 k6.J).channel e ≠ some (.allocated 0 3 2) := by
   intro e h
