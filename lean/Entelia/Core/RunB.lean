@@ -1,0 +1,987 @@
+/-
+  Entelia-Core — Acceptance run B (`spec/core.md` C12)
+
+  A registry created at run time by an ordinary provider, with a non-empty initial table, and a
+  restore with a Worker replacement around the registry's lookup.
+
+  The instance has the five types of run A (`Core/RunA.lean`); only two programs differ, both
+  witness choices: the provider's `Prov` allows registry data whose table has one entry (for
+  `prov(2)`, with any access grants), and the scripted client writes `lookup(1)`, `prov(2)` and
+  `lookup(7)`, each through an endpoint it owns. The child registry is an executor of the
+  registry type with the registry witness and Root's role (Lookup through any endpoint).
+  Environment interpretation as in run A: registry data has RegistryRef `Self` (E0, an
+  independent registry); every other type has none (the clause is void, which is not E0).
+
+  `M₀ = {u, r}` (C7), as in run A. The run (24 CEM transitions):
+  1–12. as run A's first twelve transitions (`u` writes `create(1,1)` and `create(2,2)`; Root
+     creates the provider `P` and the client `C`; `C` writes `lookup(1)`; Root answers it by
+     fresh binding, `g⁺` to `C` and `g⁻` to `P`; `C` releases and reacquires);
+  13. `C` writes `prov(2)` through `g⁺`;
+  14–15. `P` reads it through `g⁻` and provisions the registry `Q` (address `4`) with the
+     initial table `{7 ↦ f₄⁺}` and one access grant: a dup across `e₁⁻` (its endpoint to Root)
+     whose new end `f₄⁺` goes to `Q`; it hands `f₅⁺` to `C` and answers `ok [f₅⁺]`. The entry
+     names `f₄⁺` by its canonical name, fixed by the provider's right;
+  16–18. `C` reacquires and writes `lookup(7)` through `f₅⁺`;
+  19–20. `Q` reads it through `f₅⁻` and answers it by fresh binding across its entry `f₄⁺`:
+     `C` gets `h₁⁺`, Root `h₁⁻`;
+  21. a restore to the journal prefix of length `8`, before `Q`'s commit: every right ends;
+  22–23. `Q` is acquired by another Worker (`9`) under a new right and answers `lookup(7)`
+     again, with new canonical names `h₂`;
+  24. `C` acquires and holds `h₂⁺`, whose peer Root holds.
+-/
+
+import Entelia.Core.RunA
+import Entelia.Core.Contract.Proofs.Discovery
+import Entelia.Core.Contract.Proofs.Registration
+
+namespace Entelia.Core.RunB
+
+open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Specialized
+open Entelia.CEM Entelia.Core Entelia.Core.Witness
+open Entelia.Core.RunA (E Msg D S mk Ty St enc decM decM_enc enc_of_decM Init I0 e0 e0p e0n π
+  regEnc regGet regGet_enc initOf envRef regRole ρE WR provEnc provGet provGet_enc A childP M0
+  creU creR creP creC valid_M0 exec_of updR_id lrun xR0 xR3 xR4 interp pl_M0 lk1 lk1s
+  e1 e1p e1n e2 e2p e2n g gp gn vP k0 k1 k2 k3 k4 k5 s0 s1 s2 s3 s4 s5 s6 s7 s8 s9 s10 s11 s12
+  ΛU0 ΛR0 ΛR1 ΛR3 ΛC0 ΛC2 ΛU0_priv ΛR0_priv ΛR1_priv ΛR3_priv ΛC0_priv ΛC2_priv
+  lwU1 lwR1 lwR2 lwR3 lwC1 lexecC1 userB1 rootB1 rootB2 rootB3
+  step1 step2 step3 step4 step5 step6 step7 step8 step9 step10 step11 step12)
+
+/-! ## The two programs that differ from run A -/
+
+def pr2 : Msg := .provReq 2
+def pr2s : D := Msgs.single pr2
+def lk7 : Msg := .req (.lookup 7)
+def lk7s : D := Msgs.single lk7
+
+/-- The provider's role: every provisioning request is accepted at intake; `Prov` allows, for
+    `prov(2)` only, registry data whose table has one entry and nothing reserved, with any
+    access grants. -/
+def provRole : Provider.Role E Msg where
+  isRequest m := ∃ k, m = .provReq k
+  accepts _ _ _ := True
+  prov _ _ m v _ := m = .provReq 2 ∧ ∃ n p, v = regEnc ⟨[(n, p)], [], [], 0⟩
+
+def WP : ProviderParams E Msg where
+  π := π
+  role := provRole
+  ρE := ρE
+  okMsg := .ok
+  refMsg := .refused
+  enc := provEnc
+  get := provGet
+
+/-- The client: `lookup(1)`, then `prov(2)`, then `lookup(7)`, each through an endpoint it
+    owns. -/
+def cliP : SProg I0 Ty.cli where
+  X := Nat
+  Ctl := Nat
+  ctl k := k
+  In := Empty
+  get d := match Msgs.theOnly d with
+    | some (.cli k) => some k
+    | _ => none
+  enc k := mk [.cli k]
+  Init k := k = 0
+  Admit _ _ _ := False
+  H _ _ _ _ := False
+  T _ x o x' :=
+    (x = 0 ∧ x' = 1 ∧ ∃ p, o = [.comp (mk [.cli 0] + lk1s), .write p (mk [.cli 0]) lk1s]) ∨
+    (x = 1 ∧ x' = 2 ∧ ∃ p, o = [.comp (mk [.cli 1] + pr2s), .write p (mk [.cli 1]) pr2s]) ∨
+    (x = 2 ∧ x' = 3 ∧ ∃ p, o = [.comp (mk [.cli 2] + lk7s), .write p (mk [.cli 2]) lk7s])
+  Rest _ _ := True
+  Rt a b := b = a + 1
+  Rh _ _ := False
+
+def B : Ty → LView E D → List (LStep E D) → Prop
+  | .user => (A.userP I0 Ty.user).B
+  | .root => (WR.prog I0 Ty.root).B
+  | .prov => (WP.prog I0 Ty.prov).B
+  | .cli => cliP.B
+  | .child => childP.B
+
+/-- The CEM instance of the run. -/
+abbrev I : Instance E D := cemInstance E Msg Ty St Init B decM
+
+abbrev ℓ : D → D → Prop := I.ℓ
+
+def Pf : (τ : I.T) → SProg I τ
+  | .user => A.userP I Ty.user
+  | .root => WR.prog I Ty.root
+  | .prov => WP.prog I Ty.prov
+  | .cli => cliP.reindex I Ty.cli
+  | .child => childP.reindex I Ty.child
+
+theorem hB : ∀ τ, I.B τ = (Pf τ).B
+  | .user => (reindex_B (P := A.userP I0 Ty.user) (I' := I) (τ' := Ty.user) rfl).symm
+  | .root => (reindex_B (P := WR.prog I0 Ty.root) (I' := I) (τ' := Ty.root) rfl).symm
+  | .prov => (reindex_B (P := WP.prog I0 Ty.prov) (I' := I) (τ' := Ty.prov) rfl).symm
+  | .cli => (reindex_B (P := cliP) (I' := I) (τ' := Ty.cli) rfl).symm
+  | .child => (reindex_B (P := childP) (I' := I) (τ' := Ty.child) rfl).symm
+
+theorem dec_iff (d : D) (x : Σ τ : Ty, St τ) : I.dec d = some x ↔ d = Msgs.single (enc x) :=
+  cemInstance_dec_iff decM_enc enc_of_decM d x
+
+/-! ## P-1: the five are valid Standard Programs, hence SEM types -/
+
+theorem typed_of (x : Σ τ : Ty, St τ) : typeOf I (Msgs.single (enc x)) = some x.1 := by
+  show ((Msgs.theOnly (Msgs.single (enc x))).bind decM).map Sigma.fst = _
+  rw [Msgs.theOnly_single, Option.bind_some, decM_enc]; rfl
+
+theorem init_typed (k : Nat) : TypedInit I (initOf k) := by
+  match k with
+  | 0 => exact ⟨.child, false, rfl, rfl⟩
+  | 1 => exact ⟨.prov, [], rfl, rfl⟩
+  | 2 => exact ⟨.cli, (0 : Nat), rfl, rfl⟩
+  | _ + 3 => exact ⟨.child, false, rfl, rfl⟩
+
+/-- Registry data with a one-entry table and an empty queue is a typed initial state. -/
+theorem regInit_typed (n : Nat) (p : Ref E) : TypedInit I (regEnc ⟨[(n, p)], [], [], 0⟩) :=
+  ⟨.root, ⟨[(n, p)], [], [], 0⟩, (dec_iff _ ⟨.root, ⟨[(n, p)], [], [], 0⟩⟩).2 rfl, ⟨rfl, rfl⟩⟩
+
+theorem userV : (A.userP I Ty.user).Valid :=
+  A.userValid (fun _ => rfl) (fun l => typed_of ⟨.user, l⟩)
+
+theorem rootV : (WR.prog I Ty.root).Valid :=
+  WR.valid regGet_enc (fun x => typed_of ⟨.root, x⟩)
+    ⟨fun _ _ _ _ _ h => h, fun _ _ _ _ _ _ _ h => h⟩
+    (fun _ _ _ _ _ ⟨_, _, _, k, _, _, hv⟩ => hv ▸ init_typed k)
+
+theorem provV : (WP.prog I Ty.prov).Valid :=
+  WP.valid provGet_enc (fun x => typed_of ⟨.prov, x⟩)
+    ⟨fun _ _ _ _ _ h => h, fun _ _ _ _ _ _ _ h => h⟩
+    (fun _ _ _ _ _ ⟨_, n, p, hv⟩ => hv ▸ regInit_typed n p)
+
+theorem cliV : (Pf .cli).Valid where
+  get_enc _ := rfl
+  typed k := typed_of ⟨.cli, k⟩
+  admit_agree _ _ _ _ _ h := h
+  h_agree _ _ _ _ _ _ h := h
+  t_agree _ _ _ _ _ _ h := h
+  rest_agree _ _ _ _ h := h
+  children := by
+    rintro _ x o _ v e σ (⟨_, _, p, rfl⟩ | ⟨_, _, p, rfl⟩ | ⟨_, _, p, rfl⟩) hs <;> simp at hs
+  noRead := by
+    rintro _ x o _ p u v (⟨_, _, q, rfl⟩ | ⟨_, _, q, rfl⟩ | ⟨_, _, q, rfl⟩) hs <;> simp at hs
+
+theorem childV : (Pf .child).Valid where
+  get_enc _ := rfl
+  typed b := typed_of ⟨.child, b⟩
+  admit_agree _ _ _ _ _ h := h
+  h_agree _ _ _ _ _ _ h := h
+  t_agree _ _ _ _ _ _ h := h
+  rest_agree _ _ _ _ h := h
+  children := by
+    rintro _ x o _ v e σ ⟨_, _, p, rfl⟩ hs
+    simp at hs
+  noRead := by
+    rintro _ x o _ p u v ⟨_, _, q, rfl⟩ hs
+    simp at hs
+
+theorem valid : ∀ τ, (Pf τ).Valid
+  | .user => userV
+  | .root => rootV
+  | .prov => provV
+  | .cli => cliV
+  | .child => childV
+
+/-- P-1 for this instance: the five types are SEM types (S2.2, clauses 1–4). -/
+theorem programs : I.Programs := programs_of Pf hB valid
+
+theorem kept : KeptFor I (fun _ => True) :=
+  keptFor_of (fun τ _ => Pf τ) (fun τ _ => hB τ) (fun τ _ => valid τ)
+
+/-! ## 1–12. As run A; the client's first commit is a step of this run's client -/
+
+/-- Run A's conformance of the User and of Root carries over: the programs are the same, and
+    the two instances have the same `ℓ` (`reindex_B`). -/
+theorem userB_of {Λ : LView E D} {lw : List (LStep E D)} (h : (A.userP RunA.I Ty.user).B Λ lw) :
+    (A.userP I Ty.user).B Λ lw := by
+  rw [← reindex_B (P := A.userP RunA.I Ty.user) (I' := I) (τ' := Ty.user) rfl] at h
+  exact h
+
+theorem rootB_of {Λ : LView E D} {lw : List (LStep E D)} (h : (WR.prog RunA.I Ty.root).B Λ lw) :
+    (WR.prog I Ty.root).B Λ lw := by
+  rw [← reindex_B (P := WR.prog RunA.I Ty.root) (I' := I) (τ' := Ty.root) rfl] at h
+  exact h
+
+theorem cliB1 : cliP.B ΛC0 lwC1 :=
+  ⟨(0 : Nat), by rw [ΛC0_priv]; rfl, Or.inr ⟨[], ΛC0, (0 : Nat), [],
+    [.comp (mk [.cli 0] + lk1s), .write e2n (mk [.cli 0]) lk1s], (1 : Nat),
+    [.comp (mk [.cli 1])], .nil _ _, Or.inr (Or.inl ⟨rfl, rfl, e2n, rfl⟩), Or.inl ⟨rfl, by simp⟩,
+    rfl, _, lexecC1.1⟩⟩
+
+/-! ## 13. The client writes `prov(2)` through `g⁺` -/
+
+def lwC2 : List (LStep E D) :=
+  [.comp (mk [.cli 1] + pr2s), .write gp (mk [.cli 1]) pr2s, .comp (mk [.cli 2])]
+def ΛC3 : LView E D := lrun ΛC2 lwC2
+def tC2 : List (TStep Nat E D) :=
+  [.comp 3 (mk [.cli 1] + pr2s), .write gp (mk [.cli 1]) pr2s, .comp 3 (mk [.cli 2])]
+def k6 : EState Nat E D := ⟨applyPath k5.M tC2, k5.J ++ [⟨k5.η, creC, tC2, none⟩], k5.η⟩
+def s13 : S := { s12 with k := k6, right := setAt s12.right creC (some ⟨3, 4, 1, ΛC3, 5⟩) }
+
+theorem lexecC2 : LExecN ℓ 0 ΛC2 lwC2 (some ΛC3) :=
+  ⟨⟨by simp [lwC2], trivial, ⟨(by decide : ownerOf k5.M gp = some 3), rfl⟩, trivial, rfl⟩,
+    fun h => by simp [lwC2] at h⟩
+
+theorem cliB2 : cliP.B ΛC2 lwC2 :=
+  ⟨(1 : Nat), by rw [ΛC2_priv]; rfl, Or.inr ⟨[], ΛC2, (1 : Nat), [],
+    [.comp (mk [.cli 1] + pr2s), .write gp (mk [.cli 1]) pr2s], (2 : Nat),
+    [.comp (mk [.cli 2])], .nil _ _, Or.inr (Or.inr (Or.inl ⟨rfl, rfl, gp, rfl⟩)), Or.inl ⟨rfl, by simp⟩,
+    rfl, _, lexecC2.1⟩⟩
+
+theorem execC2 : Exec ℓ k5.M 3 tC2 (applyPath k5.M tC2) :=
+  ⟨by simp [tC2], ⟨⟨mk [.cli 1], by decide, trivial⟩, rfl, ⟨by decide, by decide⟩, by decide,
+    ⟨mk [.cli 1], by decide, trivial⟩, rfl, trivial⟩, rfl⟩
+
+theorem step13 : CStepL ℓ M0 s12 (.commit creC 3 4 0 lwC2) s13 :=
+  CStepL.commit (a := 3) (ρ := id) (t := tC2) (r := some ΛC3) rfl (by decide) lexecC2
+    ⟨⟨rfl, rfl, rfl, rfl⟩, execC2⟩ ⟨creC, execC2, by decide, rfl, rfl⟩ ⟨ΛC3, updR_id _, rfl⟩
+    (by simp [tC2, PNames, allocName])
+
+/-! ## 14–15. The provider provisions the registry `Q` with a non-empty initial table -/
+
+def ΛP0 : LView E D := observe k6 2
+def s14 : S :=
+  { s13 with right := setAt s13.right creP (some ⟨2, 5, 0, ΛP0, 6⟩),
+             issued := fun y => s13.issued y ∨ y = 5 }
+
+theorem step14 : CStepL ℓ M0 s13 (.acquire creP 2 5) s14 :=
+  .other (DStepL.acquire (a := 2) rfl (by decide)
+    (exec_of (cre := creP) (by decide) (by decide) rfl)
+    (by rintro (((((h | h) | h) | h) | h) | h) <;> cases h)) (fun _ _ _ _ _ h => by cases h)
+
+theorem arrived : ΛP0.inc gn = pr2s := by decide
+
+theorem ΛP0_priv : ΛP0.priv = provEnc [] := by decide
+
+/-- `Q`'s channel `(5, 0, 4)`, the granted channel `(5, 0, 5)` and the handover channel
+    `(5, 0, 7)`: canonical names of the provider's right `5`. -/
+def e3 : E := .alloc 5 0 4
+def f4 : E := .alloc 5 0 5
+def f5 : E := .alloc 5 0 7
+def e3p : Ref E := ⟨e3, .pos⟩
+def e3n : Ref E := ⟨e3, .neg⟩
+def f4p : Ref E := ⟨f4, .pos⟩
+def f4n : Ref E := ⟨f4, .neg⟩
+def f5p : Ref E := ⟨f5, .pos⟩
+def f5n : Ref E := ⟨f5, .neg⟩
+
+/-- `Q`'s initial state: the table `{7 ↦ f₄⁺}`, nothing reserved, no jobs. -/
+def xQ0 : RState Nat E Msg := ⟨[(7, f4p)], [], [], 0⟩
+def vQ : D := regEnc xQ0
+def xP1 : List (Msg × Ref E) := [(pr2, gn)]
+def okP : D := Msgs.single (.ok pr2 [f5p])
+
+/-- The one access grant: a dup across `e₁⁻`, the provider's endpoint to Root. -/
+def gs : List (Ref E × E × Sign) := [(e1n, f4, .pos)]
+
+def oP1 : List (LStep E D) := WP.provFrag (provEnc xP1) (provEnc []) vQ e3 .pos gs f5 .pos gn pr2
+
+def lwP1 : List (LStep E D) :=
+  [.read gn 0 pr2s, .comp (provEnc xP1), .comp (provEnc xP1 + vQ), .spawn vQ e3 .pos,
+    .dup e1n f4 .pos, .xfer f4p e3p, .dup e3p f5 .pos, .xfer f5p gn, .comp (provEnc [] + okP),
+    .write gn (provEnc []) okP, .comp (provEnc [])]
+def ΛP1 : LView E D := lrun ΛP0 lwP1
+def tP1 : List (TStep Nat E D) :=
+  [.read gp 0 pr2s, .comp 2 (provEnc xP1), .comp 2 (provEnc xP1 + vQ), .spawn 2 4 vQ e3 .pos,
+    .dup 2 1 e1n f4 .pos, .xfer f4p e3p 4, .dup 2 4 e3p f5 .pos, .xfer f5p gn 3,
+    .comp 2 (provEnc [] + okP), .write gn (provEnc []) okP, .comp 2 (provEnc [])]
+def k7 : EState Nat E D := ⟨applyPath k6.M tP1, k6.J ++ [⟨k6.η, creP, tP1, none⟩], k6.η⟩
+def s15 : S := { s14 with k := k7, right := setAt s14.right creP (some ⟨2, 5, 1, ΛP1, 6⟩) }
+
+theorem lexecP1 : LExecN ℓ 0 ΛP0 lwP1 (some ΛP1) := by
+  refine ⟨⟨by simp [lwP1], ⟨(by decide : ownerOf k6.M gn = some 2), by decide⟩, trivial, trivial,
+    ⟨⟨provEnc xP1, rfl⟩, ?_⟩,
+    ⟨Or.inl (by decide : ownerOf k6.M e1n = some 2), ?_⟩,
+    ⟨Or.inl (Or.inr rfl), Or.inl (Or.inl (Or.inr rfl))⟩,
+    ⟨⟨Or.inl (Or.inl (Or.inr rfl)), Or.inl (by decide)⟩, ?_⟩,
+    ⟨Or.inl (Or.inr rfl),
+      Or.inl (Or.inl ⟨Or.inl (Or.inl (Or.inl (by decide : ownerOf k6.M gn = some 2))),
+        Or.inl (by decide)⟩)⟩, trivial,
+    ⟨⟨Or.inl (Or.inl ⟨Or.inl (Or.inl (Or.inl (by decide : ownerOf k6.M gn = some 2))),
+        Or.inl (by decide)⟩), Or.inl (by decide)⟩, rfl⟩, trivial, rfl⟩,
+    fun h => by simp [lwP1] at h⟩
+  all_goals
+    rintro ⟨s, h⟩
+    cases s <;> simp only [ΛP0, observe] at h <;> revert h <;> decide
+
+theorem ΛP0_get : provGet ΛP0.priv = some [] := by rw [ΛP0_priv]; exact provGet_enc []
+
+/-- The provider's commit is a step of the provider witness: `prov(2)` read through `g⁻` and
+    accepted, then provisioned with registry data `{7 ↦ f₄⁺}` (E0: `Self`), the access grant
+    `(e₁⁻, f₄, +)`, the handover of `f₅⁺` over `g⁻` and the answer `ok [f₅⁺]`. -/
+theorem provB1 : (WP.prog I Ty.prov).B ΛP0 lwP1 := by
+  refine ⟨[], ΛP0_get, Or.inr ⟨lwP1.take 2, lrun ΛP0 (lwP1.take 2), xP1,
+    [.chan gn pr2s], oP1, [], [.comp (provEnc [])], ?_,
+    Or.inr ⟨pr2, gn, rfl, Or.inr (Or.inr ⟨vQ, e3, .pos, gs, f5, .pos,
+      (by decide : ownerOf k6.M gn = some 2), ?_, ⟨rfl, 7, f4p, rfl⟩,
+      Or.inr (Or.inl ⟨by decide, trivial⟩), rfl⟩)⟩,
+    Or.inl ⟨rfl, by simp [oP1, ProviderParams.provFrag, ProviderParams.hoFrag, grantSteps, gs]⟩, rfl,
+    _, lexecP1.1⟩⟩
+  · refine SProg.Intake.chan (P := WP.prog I Ty.prov) (x1 := xP1) ⟨gn, pr2, rfl⟩
+      ⟨gn, pr2, rfl, Or.inr ⟨⟨2, rfl⟩, trivial, rfl⟩⟩ ?_
+    exact .nil _ _
+  · intro g hg
+    rw [gs, List.mem_singleton] at hg
+    subst hg
+    exact (by decide : ownerOf k6.M e1n = some 2)
+
+theorem execP1 : Exec ℓ k6.M 2 tP1 (applyPath k6.M tP1) :=
+  ⟨by simp [tP1], ⟨⟨by decide, by decide, provEnc [], by decide⟩, by decide,
+    ⟨provEnc [] + pr2s, by decide, trivial⟩, rfl,
+    ⟨provEnc xP1, by decide, trivial⟩, rfl,
+    ⟨provEnc xP1, by decide, by decide, by decide⟩, rfl,
+    ⟨by decide, by decide, by decide, by decide⟩, rfl,
+    ⟨by decide, by decide, by decide, by decide⟩, by decide,
+    ⟨by decide, by decide, by decide, by decide⟩, rfl,
+    ⟨by decide, by decide, by decide, by decide⟩, by decide,
+    ⟨provEnc xP1 + vQ, by decide, trivial⟩, rfl,
+    ⟨by decide, by decide⟩, by decide,
+    ⟨provEnc [], by decide, trivial⟩, rfl, trivial⟩, rfl⟩
+
+theorem step15 : CStepL ℓ M0 s14 (.commit creP 2 5 0 lwP1) s15 :=
+  CStepL.commit (a := 2) (ρ := id) (t := tP1) (r := some ΛP1) rfl (by decide) lexecP1
+    ⟨⟨rfl, rfl, rfl, 4, e3, rfl, 1, f4, rfl, 4, rfl, 4, f5, rfl, 3, rfl, rfl, rfl, rfl,
+      by rw [setAt_id_self, setAt_id_self, setAt_id_self]; rfl⟩, execP1⟩
+    ⟨creP, execP1, by decide, rfl, rfl⟩ ⟨ΛP1, updR_id _, rfl⟩
+    (by simp [tP1, PNames, allocName, e3, f4, f5])
+
+/-- The registry `Q` (address `4`), created by the provider's record `7` at its step `4`. -/
+def creQ : Cre Nat := .alloc 0 7 4
+
+/-- A registry created at run time: `Q` is new, has the initial table `{7 ↦ f₄⁺}`, and owns
+    the entry `f₄⁺`, whose peer `f₄⁻` Root owns; the client holds `f₅⁺`, the peer of `Q`'s
+    handover end. -/
+theorem registry_created :
+    (ids M0 k7.J).exec 4 = some creQ ∧ k7.M.2.lookup 4 = some vQ ∧
+      ownerOf k7.M f4p = some 4 ∧ ownerOf k7.M f4n = some 1 ∧
+      ownerOf k7.M f5n = some 4 ∧ ownerOf k7.M f5p = some 3 ∧ ownerOf k7.M e3n = some 4 := by
+  decide
+
+/-! ## 16–18. The client reacquires and writes `lookup(7)` through `f₅⁺` -/
+
+def s16 : S := { s15 with right := setAt s15.right creC none }
+
+theorem step16 : CStepL ℓ M0 s15 (.release creC 3 4) s16 :=
+  .other (DStepL.release rfl) (fun _ _ _ _ _ h => by cases h)
+
+def ΛC4 : LView E D := observe k7 3
+def s17 : S :=
+  { s16 with right := setAt s16.right creC (some ⟨3, 6, 0, ΛC4, 7⟩),
+             issued := fun y => s16.issued y ∨ y = 6 }
+
+theorem step17 : CStepL ℓ M0 s16 (.acquire creC 3 6) s17 :=
+  .other (DStepL.acquire (a := 3) rfl (by decide)
+    (exec_of (cre := creC) (by decide) (by decide) rfl)
+    (by rintro ((((((h | h) | h) | h) | h) | h) | h) <;> cases h)) (fun _ _ _ _ _ h => by cases h)
+
+/-- The provisioning answer, seen by the client: `ok [f₅⁺]` on `g⁺`, and it owns `f₅⁺`. -/
+theorem answered : ΛC4.inc gp = okP ∧ ΛC4.owned f5p :=
+  ⟨by decide, (by decide : ownerOf k7.M f5p = some 3)⟩
+
+theorem ΛC4_priv : ΛC4.priv = mk [.cli 2] := by decide
+
+def lwC3 : List (LStep E D) :=
+  [.comp (mk [.cli 2] + lk7s), .write f5p (mk [.cli 2]) lk7s, .comp (mk [.cli 3])]
+def ΛC5 : LView E D := lrun ΛC4 lwC3
+def tC3 : List (TStep Nat E D) :=
+  [.comp 3 (mk [.cli 2] + lk7s), .write f5p (mk [.cli 2]) lk7s, .comp 3 (mk [.cli 3])]
+def k8 : EState Nat E D := ⟨applyPath k7.M tC3, k7.J ++ [⟨k7.η, creC, tC3, none⟩], k7.η⟩
+def s18 : S := { s17 with k := k8, right := setAt s17.right creC (some ⟨3, 6, 1, ΛC5, 7⟩) }
+
+theorem lexecC3 : LExecN ℓ 0 ΛC4 lwC3 (some ΛC5) :=
+  ⟨⟨by simp [lwC3], trivial, ⟨(by decide : ownerOf k7.M f5p = some 3), rfl⟩, trivial, rfl⟩,
+    fun h => by simp [lwC3] at h⟩
+
+theorem cliB3 : cliP.B ΛC4 lwC3 :=
+  ⟨(2 : Nat), by rw [ΛC4_priv]; rfl, Or.inr ⟨[], ΛC4, (2 : Nat), [],
+    [.comp (mk [.cli 2] + lk7s), .write f5p (mk [.cli 2]) lk7s], (3 : Nat),
+    [.comp (mk [.cli 3])], .nil _ _, Or.inr (Or.inr (Or.inr ⟨rfl, rfl, f5p, rfl⟩)),
+    Or.inl ⟨rfl, by simp⟩, rfl, _, lexecC3.1⟩⟩
+
+theorem execC3 : Exec ℓ k7.M 3 tC3 (applyPath k7.M tC3) :=
+  ⟨by simp [tC3], ⟨⟨mk [.cli 2], by decide, trivial⟩, rfl, ⟨by decide, by decide⟩, by decide,
+    ⟨mk [.cli 2], by decide, trivial⟩, rfl, trivial⟩, rfl⟩
+
+theorem step18 : CStepL ℓ M0 s17 (.commit creC 3 6 0 lwC3) s18 :=
+  CStepL.commit (a := 3) (ρ := id) (t := tC3) (r := some ΛC5) rfl (by decide) lexecC3
+    ⟨⟨rfl, rfl, rfl, rfl⟩, execC3⟩ ⟨creC, execC3, by decide, rfl, rfl⟩ ⟨ΛC5, updR_id _, rfl⟩
+    (by simp [tC3, PNames, allocName])
+
+/-! ## 19–20. `Q` answers `lookup(7)` by fresh binding across its initial entry -/
+
+def ΛQ0 : LView E D := observe k8 4
+def s19 : S :=
+  { s18 with right := setAt s18.right creQ (some ⟨4, 7, 0, ΛQ0, 8⟩),
+             issued := fun y => s18.issued y ∨ y = 7 }
+
+theorem step19 : CStepL ℓ M0 s18 (.acquire creQ 4 7) s19 :=
+  .other (DStepL.acquire (a := 4) rfl (by decide)
+    (exec_of (cre := creQ) (by decide) (by decide) rfl)
+    (by rintro (((((((h | h) | h) | h) | h) | h) | h) | h) <;> cases h))
+    (fun _ _ _ _ _ h => by cases h)
+
+theorem ΛQ0_priv : ΛQ0.priv = vQ := by decide
+
+/-- The channel `Q` binds: canonical name `(7, 0, 3)`. -/
+def h1 : E := .alloc 7 0 3
+def h1p : Ref E := ⟨h1, .pos⟩
+def h1n : Ref E := ⟨h1, .neg⟩
+
+def xQ1 : RState Nat E Msg := xQ0.push lk7 f5n
+def xQ2 : RState Nat E Msg := ⟨[(7, f4p)], [], [], 1⟩
+def okQ1 : D := Msgs.single (.ok lk7 [h1p])
+
+def lwQ1 : List (LStep E D) :=
+  [.read f5n 0 lk7s, .comp (regEnc xQ1), .dup f4p h1 .pos, .xfer h1p f5n,
+    .comp (regEnc xQ2 + okQ1), .write f5n (regEnc xQ2) okQ1, .comp (regEnc xQ2)]
+def ΛQ1 : LView E D := lrun ΛQ0 lwQ1
+def tQ1 : List (TStep Nat E D) :=
+  [.read f5p 0 lk7s, .comp 4 (regEnc xQ1), .dup 4 1 f4p h1 .pos, .xfer h1p f5n 3,
+    .comp 4 (regEnc xQ2 + okQ1), .write f5n (regEnc xQ2) okQ1, .comp 4 (regEnc xQ2)]
+def k9 : EState Nat E D := ⟨applyPath k8.M tQ1, k8.J ++ [⟨k8.η, creQ, tQ1, none⟩], k8.η⟩
+def s20 : S := { s19 with k := k9, right := setAt s19.right creQ (some ⟨4, 7, 1, ΛQ1, 8⟩) }
+
+theorem lexecQ1 : LExecN ℓ 0 ΛQ0 lwQ1 (some ΛQ1) := by
+  refine ⟨⟨by simp [lwQ1], ⟨(by decide : ownerOf k8.M f5n = some 4), by decide⟩, trivial,
+    ⟨(by decide : ownerOf k8.M f4p = some 4), ?_⟩,
+    ⟨Or.inl (Or.inr rfl), Or.inl (Or.inl (by decide : ownerOf k8.M f5n = some 4))⟩, trivial,
+    ⟨⟨Or.inl (Or.inl (by decide : ownerOf k8.M f5n = some 4)), Or.inl (by decide)⟩, rfl⟩,
+    trivial, rfl⟩, fun h => by simp [lwQ1] at h⟩
+  rintro ⟨s, h⟩
+  cases s <;> simp only [ΛQ0, observe] at h <;> revert h <;> decide
+
+/-- `Q`'s commit is a step of the registry witness: `lookup(7)` read through `f₅⁻`, accepted
+    (Lookup through any endpoint), and executed by fresh binding across the entry `f₄⁺` of its
+    initial table. -/
+theorem regB1 : (WR.prog I Ty.root).B ΛQ0 lwQ1 := by
+  refine ⟨xQ0, by rw [ΛQ0_priv]; exact regGet_enc xQ0, Or.inr ⟨lwQ1.take 2,
+    lrun ΛQ0 (lwQ1.take 2), xQ1, [.chan f5n lk7s],
+    [.dup f4p h1 .pos, .xfer h1p f5n, .comp (regEnc xQ2 + okQ1), .write f5n (regEnc xQ2) okQ1],
+    xQ2, [.comp (regEnc xQ2)], ?_,
+    Or.inr ⟨lk7, f5n, 0, [], rfl, Or.inr (Or.inr (Or.inr (Or.inr (Or.inr
+      ⟨7, f4p, h1, .pos, rfl, rfl, (by decide : ownerOf k8.M f4p = some 4),
+        (by decide : ownerOf k8.M f5n = some 4), rfl, rfl⟩))))⟩,
+    Or.inl ⟨rfl, by simp⟩, rfl, _, lexecQ1.1⟩⟩
+  refine SProg.Intake.chan (P := WR.prog I Ty.root) (x1 := xQ1) ⟨f5n, lk7, rfl⟩
+    ⟨f5n, lk7, rfl, Or.inr ⟨by decide, trivial, rfl⟩⟩ ?_
+  exact .nil _ _
+
+theorem execQ1 : Exec ℓ k8.M 4 tQ1 (applyPath k8.M tQ1) :=
+  ⟨by simp [tQ1], ⟨⟨by decide, by decide, vQ, by decide⟩, by decide,
+    ⟨vQ + lk7s, by decide, trivial⟩, rfl,
+    ⟨by decide, by decide, by decide, by decide⟩, rfl,
+    ⟨by decide, by decide, by decide, by decide⟩, by decide,
+    ⟨regEnc xQ1, by decide, trivial⟩, rfl,
+    ⟨by decide, by decide⟩, by decide,
+    ⟨regEnc xQ2, by decide, trivial⟩, rfl, trivial⟩, rfl⟩
+
+theorem step20 : CStepL ℓ M0 s19 (.commit creQ 4 7 0 lwQ1) s20 :=
+  CStepL.commit (a := 4) (ρ := id) (t := tQ1) (r := some ΛQ1) rfl (by decide) lexecQ1
+    ⟨⟨rfl, rfl, 1, h1, rfl, 3, rfl, rfl, rfl, rfl, (setAt_id_self h1).symm⟩, execQ1⟩
+    ⟨creQ, execQ1, by decide, rfl, rfl⟩ ⟨ΛQ1, updR_id _, rfl⟩
+    (by simp [tQ1, PNames, allocName, h1])
+
+/-- The first answer: the client would hold `h₁⁺` and Root `h₁⁻`. -/
+theorem bound1 : ownerOf k9.M h1p = some 3 ∧ ownerOf k9.M h1n = some 1 := by decide
+
+/-! ## 21. A restore before `Q`'s commit -/
+
+/-- A restore to the journal prefix of length `8`: `Q`'s commit is lost, every right ends. -/
+def k10 : EState Nat E D := ⟨replay M0 (k9.J.take 8), k9.J.take 8, k9.η + 1⟩
+def s21 : S := { k := k10, right := fun _ => none, issued := s20.issued }
+
+theorem step21 : CStepL ℓ M0 s20 (.restore 8) s21 :=
+  .other (DStepL.restore ⟨by decide, rfl⟩) (fun _ _ _ _ _ h => by cases h)
+
+/-- After the restore, `Q` exists with its initial table and still owns its entry; the
+    client's `lookup(7)` is again unread on `f₅⁻`; the channel `h₁` does not exist; no right
+    is held. -/
+theorem restored :
+    (ids M0 k10.J).exec 4 = some creQ ∧ k10.M.2.lookup 4 = some vQ ∧
+      ownerOf k10.M f4p = some 4 ∧ (observe k10 4).inc f5n = lk7s ∧ ownerOf k10.M h1p = none ∧
+      ∀ cre, s21.right cre = none :=
+  ⟨by decide, by decide, by decide, by decide, by decide, fun _ => rfl⟩
+
+/-! ## 22–23. Another Worker acquires `Q` and answers `lookup(7)` again -/
+
+def ΛQ2 : LView E D := observe k10 4
+def s22 : S :=
+  { s21 with right := setAt s21.right creQ (some ⟨9, 8, 0, ΛQ2, 8⟩),
+             issued := fun y => s21.issued y ∨ y = 8 }
+
+theorem step22 : CStepL ℓ M0 s21 (.acquire creQ 9 8) s22 :=
+  .other (DStepL.acquire (a := 4) rfl (by decide)
+    (exec_of (cre := creQ) (by decide) (by decide) rfl)
+    (by rintro ((((((((h | h) | h) | h) | h) | h) | h) | h) | h) <;> cases h))
+    (fun _ _ _ _ _ h => by cases h)
+
+theorem ΛQ2_priv : ΛQ2.priv = vQ := by decide
+
+/-- The channel `Q` binds under the new right: canonical name `(8, 0, 3)`. -/
+def h2 : E := .alloc 8 0 3
+def h2p : Ref E := ⟨h2, .pos⟩
+def h2n : Ref E := ⟨h2, .neg⟩
+
+def okQ2 : D := Msgs.single (.ok lk7 [h2p])
+
+def lwQ2 : List (LStep E D) :=
+  [.read f5n 0 lk7s, .comp (regEnc xQ1), .dup f4p h2 .pos, .xfer h2p f5n,
+    .comp (regEnc xQ2 + okQ2), .write f5n (regEnc xQ2) okQ2, .comp (regEnc xQ2)]
+def ΛQ3 : LView E D := lrun ΛQ2 lwQ2
+def tQ2 : List (TStep Nat E D) :=
+  [.read f5p 0 lk7s, .comp 4 (regEnc xQ1), .dup 4 1 f4p h2 .pos, .xfer h2p f5n 3,
+    .comp 4 (regEnc xQ2 + okQ2), .write f5n (regEnc xQ2) okQ2, .comp 4 (regEnc xQ2)]
+def k11 : EState Nat E D := ⟨applyPath k10.M tQ2, k10.J ++ [⟨k10.η, creQ, tQ2, none⟩], k10.η⟩
+def s23 : S := { s22 with k := k11, right := setAt s22.right creQ (some ⟨9, 8, 1, ΛQ3, 8⟩) }
+
+theorem lexecQ2 : LExecN ℓ 0 ΛQ2 lwQ2 (some ΛQ3) := by
+  refine ⟨⟨by simp [lwQ2], ⟨(by decide : ownerOf k10.M f5n = some 4), by decide⟩, trivial,
+    ⟨(by decide : ownerOf k10.M f4p = some 4), ?_⟩,
+    ⟨Or.inl (Or.inr rfl), Or.inl (Or.inl (by decide : ownerOf k10.M f5n = some 4))⟩, trivial,
+    ⟨⟨Or.inl (Or.inl (by decide : ownerOf k10.M f5n = some 4)), Or.inl (by decide)⟩, rfl⟩,
+    trivial, rfl⟩, fun h => by simp [lwQ2] at h⟩
+  rintro ⟨s, h⟩
+  cases s <;> simp only [ΛQ2, observe] at h <;> revert h <;> decide
+
+theorem regB2 : (WR.prog I Ty.root).B ΛQ2 lwQ2 := by
+  refine ⟨xQ0, by rw [ΛQ2_priv]; exact regGet_enc xQ0, Or.inr ⟨lwQ2.take 2,
+    lrun ΛQ2 (lwQ2.take 2), xQ1, [.chan f5n lk7s],
+    [.dup f4p h2 .pos, .xfer h2p f5n, .comp (regEnc xQ2 + okQ2), .write f5n (regEnc xQ2) okQ2],
+    xQ2, [.comp (regEnc xQ2)], ?_,
+    Or.inr ⟨lk7, f5n, 0, [], rfl, Or.inr (Or.inr (Or.inr (Or.inr (Or.inr
+      ⟨7, f4p, h2, .pos, rfl, rfl, (by decide : ownerOf k10.M f4p = some 4),
+        (by decide : ownerOf k10.M f5n = some 4), rfl, rfl⟩))))⟩,
+    Or.inl ⟨rfl, by simp⟩, rfl, _, lexecQ2.1⟩⟩
+  refine SProg.Intake.chan (P := WR.prog I Ty.root) (x1 := xQ1) ⟨f5n, lk7, rfl⟩
+    ⟨f5n, lk7, rfl, Or.inr ⟨by decide, trivial, rfl⟩⟩ ?_
+  exact .nil _ _
+
+theorem execQ2 : Exec ℓ k10.M 4 tQ2 (applyPath k10.M tQ2) :=
+  ⟨by simp [tQ2], ⟨⟨by decide, by decide, vQ, by decide⟩, by decide,
+    ⟨vQ + lk7s, by decide, trivial⟩, rfl,
+    ⟨by decide, by decide, by decide, by decide⟩, rfl,
+    ⟨by decide, by decide, by decide, by decide⟩, by decide,
+    ⟨regEnc xQ1, by decide, trivial⟩, rfl,
+    ⟨by decide, by decide⟩, by decide,
+    ⟨regEnc xQ2, by decide, trivial⟩, rfl, trivial⟩, rfl⟩
+
+theorem step23 : CStepL ℓ M0 s22 (.commit creQ 9 8 0 lwQ2) s23 :=
+  CStepL.commit (a := 4) (ρ := id) (t := tQ2) (r := some ΛQ3) rfl (by decide) lexecQ2
+    ⟨⟨rfl, rfl, 1, h2, rfl, 3, rfl, rfl, rfl, rfl, (setAt_id_self h2).symm⟩, execQ2⟩
+    ⟨creQ, execQ2, by decide, rfl, rfl⟩ ⟨ΛQ3, updR_id _, rfl⟩
+    (by simp [tQ2, PNames, allocName, h2])
+
+/-! ## 24. The client acquires and holds the endpoint `Q` bound -/
+
+def ΛC6 : LView E D := observe k11 3
+def s24 : S :=
+  { s23 with right := setAt s23.right creC (some ⟨3, 9, 0, ΛC6, 9⟩),
+             issued := fun y => s23.issued y ∨ y = 9 }
+
+theorem step24 : CStepL ℓ M0 s23 (.acquire creC 3 9) s24 :=
+  .other (DStepL.acquire (a := 3) rfl (by decide)
+    (exec_of (cre := creC) (by decide) (by decide) rfl)
+    (by rintro (((((((((h | h) | h) | h) | h) | h) | h) | h) | h) | h) <;> cases h))
+    (fun _ _ _ _ _ h => by cases h)
+
+/-- Lookup through a registry created at run time, after the restore: the client holds `h₂⁺`
+    with `Q`'s answer on `f₅⁺`, and Root, the entry's counterpart, holds `h₂⁻`. -/
+theorem found : ΛC6.owned h2p ∧ ΛC6.inc f5p = okQ2 ∧ ownerOf k11.M h2n = some 1 :=
+  ⟨(by decide : ownerOf k11.M h2p = some 3), by decide, by decide⟩
+
+/-! ## The run conforms: a typed CEM run (S-1), restore included -/
+
+def Aset (c : Cre Nat) : Prop := c = creU ∨ c = creR ∨ c = creP ∨ c = creC ∨ c = creQ
+
+theorem initTyped : InitTypedIn I (fun _ => True) M0 Aset := by
+  intro a d hd hA
+  rcases hA with h | h | h | h | h <;> cases h
+  · have h0 : M0.2.lookup 0 = some (mk [.user []]) := by decide
+    rw [h0] at hd; cases hd
+    exact ⟨.user, [], rfl, trivial, rfl⟩
+  · have h1 : M0.2.lookup 1 = some (regEnc xR0) := by decide
+    rw [h1] at hd; cases hd
+    exact ⟨.root, xR0, decM_enc ⟨.root, xR0⟩, trivial, ⟨rfl, rfl⟩⟩
+
+def CS (s s' : S) : Prop := ∃ l, CSStepL I M0 Aset (fun _ => True) s l s'
+
+theorem cs_other {s s' : S} {l : Label Nat Nat Nat E D} (h : CStepL ℓ M0 s l s')
+    (hl : ∀ cre w x n lw, l ≠ .commit cre w x n lw) : CS s s' :=
+  ⟨l, h, fun cre w x n lw he => absurd he (hl cre w x n lw)⟩
+
+theorem cs_conf {s s' : S} {cre : Cre Nat} {w x n : Nat} {lw : List (LStep E D)}
+    {r0 : Right Nat Nat E D} (h : CStepL ℓ M0 s (.commit cre w x n lw) s')
+    (hR : s.right cre = some r0) {τ : Ty} {st : St τ}
+    (hd : (Msgs.theOnly r0.view.priv).bind decM = some ⟨τ, st⟩)
+    (hB : I.B τ r0.view lw) : CS s s' := by
+  refine ⟨_, h, fun cre' w' x' n' lw' he => ?_⟩
+  injection he with h1 h2 h3 h4 h5
+  subst h1 h2 h3 h4 h5
+  refine ⟨fun _ r hr => by rw [hR] at hr; cases hr; exact ⟨τ, st, hd, hB⟩, ?_⟩
+  intro _ _ _ _ v e σ hm
+  obtain ⟨τ', s0, h1, h2⟩ := programs.children τ _ lw v e σ hB (List.mem_of_getElem? hm)
+  exact ⟨τ', s0, h1, trivial, h2⟩
+
+theorem bu {Λ : LView E D} {lw : List (LStep E D)} (h : (A.userP I Ty.user).B Λ lw) :
+    I.B .user Λ lw := by rw [hB .user]; exact h
+theorem br {Λ : LView E D} {lw : List (LStep E D)} (h : (WR.prog I Ty.root).B Λ lw) :
+    I.B .root Λ lw := by rw [hB .root]; exact h
+theorem bp {Λ : LView E D} {lw : List (LStep E D)} (h : (WP.prog I Ty.prov).B Λ lw) :
+    I.B .prov Λ lw := by rw [hB .prov]; exact h
+theorem bc {Λ : LView E D} {lw : List (LStep E D)} (h : cliP.B Λ lw) : I.B .cli Λ lw := h
+
+theorem runCS : StateMachine.Steps ⟨CS⟩ s0 s24 :=
+  .step (cs_other step1 (fun _ _ _ _ _ h => by cases h)) <|
+  .step (cs_conf step2 rfl (τ := .user) (st := []) (by rw [ΛU0_priv]; rfl) (bu (userB_of userB1))) <|
+  .step (cs_other step3 (fun _ _ _ _ _ h => by cases h)) <|
+  .step (cs_conf step4 rfl (τ := .root) (st := xR0) (by rw [ΛR0_priv]; exact decM_enc ⟨.root, xR0⟩) (br (rootB_of rootB1))) <|
+  .step (cs_conf step5 rfl (τ := .root) (st := xR3) (by rw [ΛR1_priv]; exact decM_enc ⟨.root, xR3⟩) (br (rootB_of rootB2))) <|
+  .step (cs_other step6 (fun _ _ _ _ _ h => by cases h)) <|
+  .step (cs_conf step7 rfl (τ := .cli) (st := (0 : Nat)) (by rw [ΛC0_priv]; rfl) (bc cliB1)) <|
+  .step (cs_other step8 (fun _ _ _ _ _ h => by cases h)) <|
+  .step (cs_other step9 (fun _ _ _ _ _ h => by cases h)) <|
+  .step (cs_conf step10 rfl (τ := .root) (st := xR4) (by rw [ΛR3_priv]; exact decM_enc ⟨.root, xR4⟩) (br (rootB_of rootB3))) <|
+  .step (cs_other step11 (fun _ _ _ _ _ h => by cases h)) <|
+  .step (cs_other step12 (fun _ _ _ _ _ h => by cases h)) <|
+  .step (cs_conf step13 rfl (τ := .cli) (st := (1 : Nat)) (by rw [ΛC2_priv]; rfl) (bc cliB2)) <|
+  .step (cs_other step14 (fun _ _ _ _ _ h => by cases h)) <|
+  .step (cs_conf step15 rfl (τ := .prov) (st := ([] : List (Msg × Ref E))) (by rw [ΛP0_priv]; exact decM_enc ⟨.prov, []⟩) (bp provB1)) <|
+  .step (cs_other step16 (fun _ _ _ _ _ h => by cases h)) <|
+  .step (cs_other step17 (fun _ _ _ _ _ h => by cases h)) <|
+  .step (cs_conf step18 rfl (τ := .cli) (st := (2 : Nat)) (by rw [ΛC4_priv]; rfl) (bc cliB3)) <|
+  .step (cs_other step19 (fun _ _ _ _ _ h => by cases h)) <|
+  .step (cs_conf step20 rfl (τ := .root) (st := xQ0) (by rw [ΛQ0_priv]; exact decM_enc ⟨.root, xQ0⟩) (br regB1)) <|
+  .step (cs_other step21 (fun _ _ _ _ _ h => by cases h)) <|
+  .step (cs_other step22 (fun _ _ _ _ _ h => by cases h)) <|
+  .step (cs_conf step23 rfl (τ := .root) (st := xQ0) (by rw [ΛQ2_priv]; exact decM_enc ⟨.root, xQ0⟩) (br regB2)) <|
+  .single (cs_other step24 (fun _ _ _ _ _ h => by cases h))
+
+/-- S-1 on the run, after the restore: every executor of the conforming set holds data of the
+    type of its initial state. -/
+theorem typed_run : ∀ b c d, (ids M0 k11.J).exec b = some c → Aset c → k11.M.2.lookup b = some d →
+    ∃ d0 τ st, creData M0 k11.J c = some d0 ∧ I.dec d0 = some ⟨τ, st⟩ ∧ True ∧
+      I.Init τ st ∧ typeOf I d = some τ :=
+  c_S1 valid_M0 kept initTyped runCS
+
+/-! ## The run as a Core run -/
+
+def tr : List (TraceStep Nat Nat Nat E D) :=
+  [⟨s0, .acquire creU 0 0, s1⟩,
+   ⟨s1, .commit creU 0 0 0 lwU1, s2⟩,
+   ⟨s2, .acquire creR 1 1, s3⟩,
+   ⟨s3, .commit creR 1 1 0 lwR1, s4⟩,
+   ⟨s4, .commit creR 1 1 1 lwR2, s5⟩,
+   ⟨s5, .acquire creC 3 2, s6⟩,
+   ⟨s6, .commit creC 3 2 0 lwC1, s7⟩,
+   ⟨s7, .release creR 1 1, s8⟩,
+   ⟨s8, .acquire creR 1 3, s9⟩,
+   ⟨s9, .commit creR 1 3 0 lwR3, s10⟩,
+   ⟨s10, .release creC 3 2, s11⟩,
+   ⟨s11, .acquire creC 3 4, s12⟩,
+   ⟨s12, .commit creC 3 4 0 lwC2, s13⟩,
+   ⟨s13, .acquire creP 2 5, s14⟩,
+   ⟨s14, .commit creP 2 5 0 lwP1, s15⟩,
+   ⟨s15, .release creC 3 4, s16⟩,
+   ⟨s16, .acquire creC 3 6, s17⟩,
+   ⟨s17, .commit creC 3 6 0 lwC3, s18⟩,
+   ⟨s18, .acquire creQ 4 7, s19⟩,
+   ⟨s19, .commit creQ 4 7 0 lwQ1, s20⟩,
+   ⟨s20, .restore 8, s21⟩,
+   ⟨s21, .acquire creQ 9 8, s22⟩,
+   ⟨s22, .commit creQ 9 8 0 lwQ2, s23⟩,
+   ⟨s23, .acquire creC 3 9, s24⟩]
+
+theorem hrun : CoreRun ℓ M0 tr :=
+  ⟨rfl, step1, rfl, step2, rfl, step3, rfl, step4, rfl, step5, rfl, step6, rfl, step7, rfl, step8,
+    rfl, step9, rfl, step10, rfl, step11, rfl, step12, rfl, step13, rfl, step14, rfl, step15,
+    rfl, step16, rfl, step17, rfl, step18, rfl, step19, rfl, step20, rfl, step21, rfl, step22,
+    rfl, step23, rfl, step24, trivial⟩
+
+theorem runHyp : RunHypotheses ℓ M0 tr := ⟨hrun, valid_M0, pl_M0⟩
+
+/-! ## Creation data along a run with a restore -/
+
+/-- Every state of a trace is its start or the target of one of its transitions. -/
+theorem stateFrom_mem (s : S) : ∀ (tr : List (TraceStep Nat Nat Nat E D)) (t : Nat),
+    stateFrom s tr t = s ∨ ∃ st ∈ tr, stateFrom s tr t = st.post
+  | [], _ => .inl rfl
+  | _ :: _, 0 => .inl rfl
+  | st :: tr, t + 1 => by
+    rcases stateFrom_mem st.post tr t with h | ⟨st', hm, h⟩
+    · exact .inr ⟨st, List.mem_cons_self, h⟩
+    · exact .inr ⟨st', List.mem_cons_of_mem _ hm, h⟩
+
+theorem cd_none {J : List (Record Nat E D)} {c : Cre Nat} {d v : D} (h : creData M0 J c = none)
+    (hd : creData M0 J c = some d) : d = v := by rw [h] at hd; cases hd
+
+theorem cd_some {J : List (Record Nat E D)} {c : Cre Nat} {d v : D} (h : creData M0 J c = some v)
+    (hd : creData M0 J c = some d) : d = v := Option.some.inj (hd.symm.trans h)
+
+/-- Creation data of an executor created at run time, along the run: the restore keeps the
+    creating record, so the data is the same wherever it is defined. -/
+theorem creData_run {c : Cre Nat} {v : D}
+    (h : ∀ st ∈ tr, ∀ d, creData M0 st.post.k.J c = some d → d = v) (hc : ∃ g i n, c = .alloc g i n)
+    (t : Nat) (d : D) (hd : creData M0 (stateAt M0 tr t).k.J c = some d) : d = v := by
+  rcases stateFrom_mem (dinit M0) tr t with he | ⟨st, hm, he⟩
+  · obtain ⟨g, i, n, rfl⟩ := hc
+    change creData M0 (stateFrom (dinit M0) tr t).k.J _ = some d at hd
+    rw [he] at hd
+    simp [dinit, init, creData] at hd
+  · change creData M0 (stateFrom (dinit M0) tr t).k.J c = some d at hd
+    rw [he] at hd
+    exact h st hm d hd
+
+theorem creData_P : ∀ st ∈ tr, ∀ d, creData M0 st.post.k.J creP = some d → d = vP := by
+  intro st hst d hd
+  simp only [tr, List.mem_cons, List.not_mem_nil, or_false] at hst
+  rcases hst with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  all_goals first | exact cd_none (by decide) hd | exact cd_some (by decide) hd
+
+theorem creData_Q : ∀ st ∈ tr, ∀ d, creData M0 st.post.k.J creQ = some d → d = vQ := by
+  intro st hst d hd
+  simp only [tr, List.mem_cons, List.not_mem_nil, or_false] at hst
+  rcases hst with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  all_goals first | exact cd_none (by decide) hd | exact cd_some (by decide) hd
+
+/-! ## The witnesses' contracts on the run, restore included (applications of the general
+    theorems) -/
+
+/-- C4.2 on the run: the provider satisfies contract P on its retained history at every
+    prefix of the run, across the restore (`provider_conforms`). -/
+theorem provider_run : ConformsThroughout (Provider.Contract π ρE provRole) creP tr := by
+  refine WP.provider_conforms (I := I) (τ := Ty.prov) hrun valid_M0 ⟨fun _ _ => rfl, fun _ => rfl⟩
+    (fun _ h => h.elim) provGet_enc ?_ ?_
+  · intro t _ d hd
+    rw [creData_run creData_P ⟨0, 2, 6, rfl⟩ t d hd]
+    rfl
+  · refine conformsThroughout_of_commits ?_
+    intro st hst a rid n lw r hl hr
+    simp only [tr, List.mem_cons, List.not_mem_nil, or_false] at hst
+    rcases hst with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    all_goals first | (cases hl; done) | skip
+    · cases hl
+      obtain rfl := Option.some.inj (hr.symm.trans (rfl : s14.right creP = some ⟨2, 5, 0, ΛP0, 6⟩))
+      exact provB1
+
+/-- C5.2 on the run: Root satisfies contract R at every prefix (`registry_conforms`). -/
+theorem registry_run : ConformsThroughout (Registry.Contract regRole π ρE ℓ) creR tr := by
+  refine WR.registry_conforms (I := I) (τ := Ty.root) hrun valid_M0 ⟨fun _ _ => rfl, fun _ => rfl⟩
+    (fun _ h => h.elim) regGet_enc interp ?_ ?_
+  · intro t _ d hd
+    have hd' : d = regEnc xR0 := by
+      have h1 : M0.2.lookup 1 = some (regEnc xR0) := by decide
+      exact Option.some.inj (hd.symm.trans h1)
+    subst hd'
+    exact ⟨xR0, regGet_enc xR0, rfl⟩
+  · refine conformsThroughout_of_commits ?_
+    intro st hst a rid n lw r hl hr
+    simp only [tr, List.mem_cons, List.not_mem_nil, or_false] at hst
+    rcases hst with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    all_goals first | (cases hl; done) | skip
+    · cases hl
+      obtain rfl := Option.some.inj (hr.symm.trans (rfl : s3.right creR = some ⟨1, 1, 0, ΛR0, 1⟩))
+      exact rootB_of rootB1
+    · cases hl
+      obtain rfl := Option.some.inj (hr.symm.trans (rfl : s4.right creR = some ⟨1, 1, 1, ΛR1, 1⟩))
+      exact rootB_of rootB2
+    · cases hl
+      obtain rfl := Option.some.inj (hr.symm.trans (rfl : s9.right creR = some ⟨1, 3, 0, ΛR3, 4⟩))
+      exact rootB_of rootB3
+
+/-- C5.2 on the run for the registry created at run time: `Q` satisfies contract R on its
+    retained history at every prefix of the run, across the restore that drops its first
+    commit (`registry_conforms`, from its creation data `{7 ↦ f₄⁺}` with an empty queue). -/
+theorem registry_run_Q : ConformsThroughout (Registry.Contract regRole π ρE ℓ) creQ tr := by
+  refine WR.registry_conforms (I := I) (τ := Ty.root) hrun valid_M0 ⟨fun _ _ => rfl, fun _ => rfl⟩
+    (fun _ h => h.elim) regGet_enc interp ?_ ?_
+  · intro t _ d hd
+    rw [creData_run creData_Q ⟨0, 7, 4, rfl⟩ t d hd]
+    exact ⟨xQ0, regGet_enc xQ0, rfl⟩
+  · refine conformsThroughout_of_commits ?_
+    intro st hst a rid n lw r hl hr
+    simp only [tr, List.mem_cons, List.not_mem_nil, or_false] at hst
+    rcases hst with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    all_goals first | (cases hl; done) | skip
+    · cases hl
+      obtain rfl := Option.some.inj (hr.symm.trans (rfl : s19.right creQ = some ⟨4, 7, 0, ΛQ0, 8⟩))
+      exact regB1
+    · cases hl
+      obtain rfl := Option.some.inj (hr.symm.trans (rfl : s22.right creQ = some ⟨9, 8, 0, ΛQ2, 8⟩))
+      exact regB2
+
+/-! ## Canonical names -/
+
+theorem canP : CanonicalNamesFor creP tr := by
+  intro st hst w x n lw hl r hr
+  simp only [tr, List.mem_cons, List.not_mem_nil, or_false] at hst
+  rcases hst with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  all_goals first | (cases hl; done) | skip
+  · cases hl
+    obtain rfl := Option.some.inj (hr.symm.trans (rfl : s14.right creP = some ⟨2, 5, 0, ΛP0, 6⟩))
+    simp [Canonical, lallocName, lwP1, e3, f4, f5]
+
+theorem canQ : CanonicalNamesFor creQ tr := by
+  intro st hst w x n lw hl r hr
+  simp only [tr, List.mem_cons, List.not_mem_nil, or_false] at hst
+  rcases hst with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  all_goals first | (cases hl; done) | skip
+  · cases hl
+    obtain rfl := Option.some.inj (hr.symm.trans (rfl : s19.right creQ = some ⟨4, 7, 0, ΛQ0, 8⟩))
+    simp [Canonical, lallocName, lwQ1, h1]
+  · cases hl
+    obtain rfl := Option.some.inj (hr.symm.trans (rfl : s22.right creQ = some ⟨9, 8, 0, ΛQ2, 8⟩))
+    simp [Canonical, lallocName, lwQ2, h2]
+
+/-! ## V-1/V-2: the registry child's exact initial capabilities -/
+
+theorem lwP1_spawn {i : Nat} {v : D} {e : E} {σ : Sign}
+    (h : lwP1[i]? = some (LStep.spawn v e σ)) : e = e3 ∧ σ = .pos := by
+  rcases i with _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | i <;>
+    simp [lwP1] at h
+  exact ⟨h.2.1.symm, h.2.2.symm⟩
+
+theorem lwP1_xfer {j : Nat} {p q : Ref E} (h : lwP1[j]? = some (LStep.xfer p q)) :
+    (p = f4p ∧ q = e3p) ∨ (p = f5p ∧ q = gn) := by
+  rcases j with _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | j <;>
+    simp [lwP1] at h
+  · exact .inl ⟨h.1.symm, h.2.symm⟩
+  · exact .inr ⟨h.1.symm, h.2.symm⟩
+
+/-- The provisioning commit's effect (C4.2), from the witness's `prov_effect`. -/
+theorem effP : Provider.ProvisioningResult (ProvisioningEnvironment ρE) provRole pr2 (some gn) [f5p]
+    ΛP0 lwP1 ((2 + 1) :: ((grants (2 + 2) gs).flatMap (fun a => [a.d, a.x]) ++
+      [2 + 2 + 2 * gs.length, 2 + 2 + 2 * gs.length + 1])) :=
+  ProviderParams.prov_effect (W := WP) (wi := lwP1.take 2) (Λk := lrun ΛP0 (lwP1.take 2))
+    (xk := xP1) (x' := []) (v := vQ) (e := e3) (σ := .pos) (gs := gs) (f := f5) (τ' := .pos)
+    (ρ := gn) (m := pr2) rfl (by decide) (by decide) (by decide) (by decide) (by decide)
+    ⟨rfl, 7, f4p, rfl⟩ (Or.inr (Or.inl ⟨by decide, trivial⟩))
+
+/-- V-1/V-2 for a registry child, exactly: right after the provisioning commit, `Q` is new,
+    its data `{7 ↦ f₄⁺}` was allowed by `Prov` and is a typed initial state, and it owns
+    exactly `e₃⁻`, the granted end `f₄⁺` and the handover end `f₅⁻`
+    (`provisioning_correctness`). -/
+theorem registry_child_exact :
+    TypedInit I vQ ∧ ∀ r, ownerOf k7.M r = some 4 ↔ r = e3n ∨ r = f4p ∨ r = f5n := by
+  obtain ⟨i, q, v, acc, hand, heff⟩ := effP
+  obtain ⟨-, hty, b, hq, -, hv, hall⟩ := provisioning_correctness I (fun _ => True) M0
+    (ProvisioningEnvironment ρE) provRole tr creP 14 ΛP0 lwP1 pr2 (some gn) [f5p] _ i q v acc hand
+    runHyp canP ⟨_, 2, 5, 0, _, rfl, rfl, rfl, rfl⟩ heff
+    (fun τ _ Λ w v e σ hb hs => programs.children τ Λ w v e σ hb hs)
+    (fun r hr => by
+      obtain rfl := Option.some.inj (hr.symm.trans (rfl : s14.right creP = some ⟨2, 5, 0, ΛP0, 6⟩))
+      exact ⟨.prov, [], by rw [ΛP0_priv]; exact decM_enc ⟨.prov, []⟩, trivial, bp provB1⟩)
+  obtain ⟨hq1, hq2⟩ := lwP1_spawn heff.1
+  obtain ⟨qc, qs⟩ := q
+  cases hq1; cases hq2
+  have hs15 : (stateAt M0 tr (14 + 1)).k = k7 := rfl
+  rw [hs15] at hq hall hv
+  have hb : b = 4 := Option.some.inj (hq.symm.trans (by decide : ownerOf k7.M e3n = some 4))
+  subst hb
+  have hvQ : v = vQ := Option.some.inj (hv.symm.trans (by decide : k7.M.2.lookup 4 = some vQ))
+  subst hvQ
+  refine ⟨hty, fun r => ⟨fun h => ?_, ?_⟩⟩
+  · rcases (hall r).1 h with h | ⟨a, ha, h⟩ | ⟨hd, hh, h⟩
+    · exact .inl h
+    · rcases lwP1_xfer (heff.2.2.1 a ha).2 with ⟨h1, -⟩ | ⟨-, h2⟩
+      · exact .inr (.inl (h.trans h1))
+      · cases h2
+    · subst hh
+      have hx := heff.2.2.2.1.2.1
+      rcases lwP1_xfer hx with ⟨-, h2⟩ | ⟨h1, -⟩
+      · cases h2
+      · obtain ⟨hf, hσ⟩ := hd
+        simp only [Provider.Handover.requesterEnd, f5p, Ref.mk.injEq] at h1
+        obtain ⟨rfl, rfl⟩ := h1
+        exact .inr (.inr h)
+  · rintro (rfl | rfl | rfl) <;> decide
+
+/-! ## R-1 for the registry created at run time -/
+
+/-- Every endpoint designated by `Q`'s data is owned by `Q`: the statement R-1 concludes. -/
+def QOwns (s : S) : Prop :=
+  ∀ b d, (ids M0 s.k.J).exec b = some creQ → s.k.M.2.lookup b = some d →
+    ∀ p, Registry.Designates regRole d p → ownerOf s.k.M p = some b
+
+/-- `Q`'s initial data designates exactly its entry `f₄⁺` (nothing is reserved). -/
+theorem designates_vQ {p : Ref E} (h : Registry.Designates regRole vQ p) : p = f4p := by
+  rcases h with ⟨n, hn⟩ | ⟨x, hx, hp⟩
+  · change (regGet vQ).bind (fun x => look n x.D) = some p at hn
+    rw [show regGet vQ = some xQ0 from regGet_enc xQ0] at hn
+    simp only [Option.bind_some, xQ0, look] at hn
+    split at hn
+    · exact (Option.some.inj hn).symm
+    · cases hn
+  · rw [show regGet vQ = some xQ0 from regGet_enc xQ0] at hx
+    cases hx
+    simp [xQ0] at hp
+
+/-- The provider's record that creates `Q`. -/
+def recP : Record Nat E D := ⟨k6.η, creP, tP1, none⟩
+
+theorem qOwns_absent {s : S} (hJ : s.k.J[7 - 1]? = none) : QOwns s := by
+  intro b d hb
+  obtain ⟨j, hj, -⟩ := ids_exec_alloc hb
+  rw [hJ] at hj
+  cases hj
+
+theorem qOwns_present {s : S} (hJ : s.k.J[7 - 1]? = some recP) (hd : s.k.M.2.lookup 4 = some vQ)
+    (ho : ownerOf s.k.M f4p = some 4) : QOwns s := by
+  intro b d hb hbd p hp
+  obtain ⟨j, hj, -, a, v, e, σ, hs⟩ := ids_exec_alloc hb
+  rw [hJ] at hj
+  cases hj
+  have hb4 : b = 4 := by
+    simp only [recP, tP1] at hs
+    cases hs
+    rfl
+  subst hb4
+  rw [hd] at hbd
+  cases hbd
+  rw [designates_vQ hp]
+  exact ho
+
+/-- R-1's hypothesis on initial data, where `Q`'s retained history is empty: before `Q`
+    exists it is void; from its creation to its first commit, and again from the restore that
+    drops that commit to its next one, `Q` holds its initial table and owns its entry. -/
+theorem q_initial : ∀ j ≤ tr.length,
+    (retainedHistory creQ (tr.take j) : List (CommittedExecution E D)) = [] →
+      QOwns (stateAt M0 tr j) := by
+  intro j hj
+  rcases j with _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | j
+  all_goals first
+    | exact fun _ => qOwns_absent rfl
+    | exact fun _ => qOwns_present rfl (by decide) (by decide)
+    | exact fun h => absurd (congrArg List.length h) (by decide)
+    | (simp [tr] at hj)
+
+/-- R-1 for a registry created at run time (`registration_consistency`), across the restore:
+    at every point of the run, every endpoint designated by `Q`'s data is owned by `Q`. -/
+theorem registration_Q : ∀ j ≤ tr.length, QOwns (stateAt M0 tr j) :=
+  registration_consistency ℓ M0 regRole tr creQ runHyp canQ
+    (fun j hj => (registry_run_Q j hj).1) q_initial
+
+/-! ## R-5 through the registry created at run time -/
+
+theorem noOtherMove_Q2 : NoOtherMove lwQ2 [2, 3] [f4n, f5p, h2p, h2n] := by
+  intro j t ht hj r _ hm
+  rcases j with _ | _ | _ | _ | _ | _ | _ | j
+  all_goals simp [lwQ2] at ht
+  all_goals first | (subst ht; exact hm) | exact absurd (by simp) hj
+
+/-- R-5 for the lookup `Q` executes after the restore (`discovery_correctness`): the client,
+    which owns `f₅⁺` at the commit, holds `h₂⁺` after it, and Root, which owns `f₄⁻` (the
+    peer of `Q`'s initial entry), holds `h₂⁻`; `h₂` is new. -/
+theorem discovered_Q :
+    OwnerIs M0 (stateAt M0 tr 23) creC h2p ∧ OwnerIs M0 (stateAt M0 tr 23) creR h2n ∧
+      h2 ∉ (stateAt M0 tr 22).k.M.1.L :=
+  discovery_correctness ℓ M0 regRole tr creQ 22 ΛQ2 lwQ2 lk7 f5n h2p [2, 3] 7 2 3 f4p h2 .pos
+    creC creR runHyp canQ ⟨_, 9, 8, 0, _, rfl, rfl, rfl, rfl⟩ rfl
+    ⟨7, rfl, 2, 3, f4p, h2, .pos, rfl, Or.inl (by rw [ΛQ2_priv]; decide), rfl, rfl,
+      fun x => by simp⟩
+    rfl rfl (by simp) (by simp) noOtherMove_Q2
+    ⟨3, (by decide : (ids M0 k10.J).exec 3 = some creC), (by decide : ownerOf k10.M f5p = some 3)⟩
+    ⟨1, (by decide : (ids M0 k10.J).exec 1 = some creR), (by decide : ownerOf k10.M f4n = some 1)⟩
+
+end Entelia.Core.RunB
