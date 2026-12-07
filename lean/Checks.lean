@@ -518,3 +518,7 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Core.ownerIs_unique
 #print axioms Entelia.Core.xfer_owner
 #print axioms Entelia.Core.system_composition
+#print axioms Entelia.Core.linked_append
+#print axioms Entelia.Core.filter_prefix
+#print axioms Entelia.Core.lInv_step
+#print axioms Entelia.Core.retained_linked
