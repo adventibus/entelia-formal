@@ -1,6 +1,6 @@
 # Entelia-SEL (Standard Executor Library)
 
-**Not part of v0.1.0. Proposal 2026-12-07, revision 2 (review corrections ①–⑥ of 2026-12-07), for review; not approved; developed on `docs/sel-spec` for a later version.** The minimal direction (revision 1) is approved; this revision corrects its definitions and theorem statements. This is SEL's specification phase: no Lean before approval. Standard functionality over Entelia-Core ([`core.md`](core.md), v0.1.0) and CEM ([`cem.md`](cem.md)), both used unchanged, and through them over the SEM, the DEM and the EM. Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md). The broader Example System is a separate design document, [`example-system.md`](example-system.md), outside SEL's completion.
+**Not part of v0.1.0. Proposal 2026-12-07, revision 3 (review corrections ①–⑥ and four precision corrections, SEL9); substance approved, final specification not yet approved; developed on `docs/sel-spec` for a later version.** The minimal direction (revision 1) is approved; this revision corrects its definitions and theorem statements. This is SEL's specification phase: no Lean before approval. Standard functionality over Entelia-Core ([`core.md`](core.md), v0.1.0) and CEM ([`cem.md`](cem.md)), both used unchanged, and through them over the SEM, the DEM and the EM. Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md). The broader Example System is a separate design document, [`example-system.md`](example-system.md), outside SEL's completion.
 
 Items marked **(derived)** add no definition: they show how Core and CEM semantics give the result. Items marked **(proposed)** add a definition, a program contract or an assumption, each with the four answers (why necessary, why SEL, why not derived, what it excludes). Core's definitions, contracts and theorem statements are fixed (v0.1.0); nothing here changes them.
 
@@ -138,8 +138,8 @@ It constrains ok-replies only, like X1; $\mathsf{uncertain}$ is constrained by T
 T0 is what T2 alone lacked: without it, $\mathsf{intent};\mathsf{done}(r_1);\text{delete};\mathsf{done}(r_2)$ would conform. Uniqueness of the current map's entry is a fact about one state; SEL-3 is uniqueness over the retained history, which needs T0.
 
 **Non-repeatable invocation (implementation hypothesis $H_{\mathrm{NR}}$; resolves ④).** A view with $\mathsf{intent}(q)$ and no $\mathsf{done}$ arises both on the normal path, right after the intent commit, and in recovery by a replacement Worker. The state cannot tell them apart, and SEL does not make it: the distinction is the Worker's own knowledge of its activation (DEM: $\mathsf{acquire};\mathsf{commit}_1;\dots;\mathsf{commit}_n$, ended by release, terminating commit, revoke or restore). $H_{\mathrm{NR}}$, a hypothesis on the Tool's Workers:
-1. A Worker invokes the implementation for $(\bar c,\kappa)$ only in an activation that itself committed $\mathit{rec}(\bar c,\kappa)=\mathsf{intent}(q)$, in a local execution after that commit.
-2. It does so at most once per such intent commit.
+1. A Worker invokes the implementation for $(\bar c,\kappa)$ only in the activation whose commit **introduced** the entry: the commit whose view has no entry for $(\bar c,\kappa)$ and whose final record has $\mathit{rec}(\bar c,\kappa)=\mathsf{intent}(q)$. It invokes in a local execution of that activation after that commit. A commit that only keeps an existing intent does not qualify its activation.
+2. It does so at most once per introducing commit.
 3. A Worker whose activation has ended starts no invocation. An invocation already under way when the activation ends is the one of item 2.
 4. Any other execution that finds $\mathsf{intent}$ without $\mathsf{done}$ does not invoke. It may answer $\mathsf{uncertain}$ (T3) or leave the entry.
 
@@ -179,21 +179,23 @@ The DEM gives what the done commit needs: a commit under a held right is applica
 Common setting of SEL0. Each statement names its Lean status. "Derived" means no new general Lean: the result is an application of existing theorems, made in the runs.
 
 **SEL-1 Authorized Session provisioning (derived).** Let $\mathit{sp}$ be a Session Provider, $\mathit{cm}\in\mathcal H_{\mathit{sp}}(t)$ the commit at journal position $j$ that spawns $b$ at step index $i$ for the external request $m$, with $\operatorname{cred}(m)=k$. Assume:
+- (H0) **run:** `RunHypotheses` for $tr$, and $\mathit{cm}$ is the commit of $\mathit{sp}$ at journal position $j$ (`CommitsAt`);
 - (H1) **effect:** the steps of $\mathit{cm}$ satisfy `Provider.ProvisioningEffect` with $\rho=\mathsf{ext}$, no handover, $N=[]$, and $\operatorname{Prov}_{\mathrm{Session}}$ on the view at index $i$ (the effect obligation of SEL2.1; VerifiedAuth for its Worker);
-- (H2) canonical names in the run.
+- (H2) **canonical names** for $\mathit{sp}$ (`CanonicalNamesFor`);
+- (H3) **SEM conformance and typed children:** $\mathit{cm}$ conforms to the SEM program of $\mathit{sp}$'s type, which lies in a set $\mathcal T'$ of types (`ConfCommitIn` $I$ $\mathcal T'$), and every type in $\mathcal T'$ satisfies SEM clause 4, children typed (`ChildrenFor` $I$ $\mathcal T'$).
 
 Then there are $u,c$ with:
 1. $\operatorname{Auth}(k)=(u,c)$ and $\operatorname{Allow}(u,c,\mathsf{createSession})$;
-2. in the state after $\mathit{cm}$, $b$ is typed Session with data $\operatorname{init}(u,c,T)$, $T$ per name as in SEL2.1 (V-1, with SEM `TypedInit`);
+2. $b$ is new, its data in the state after $\mathit{cm}$ is $v$, and $v$ is a typed initial state (`TypedInit`, V-1, from H3) that decodes to $\langle\mathrm{Session},\operatorname{init}(u,c,T)\rangle$ with $T$ per name as in SEL2.1 (policy clause 3);
 3. $O_b=\{\bar q\}\cup\{f_{D_{SP}(n)}:n\in A(u,c,\Lambda_i)\}$ exactly, with $\bar q$ the child's end of the spawn channel (V-2);
 4. every name in $T$ is allowed: $(n,f)\in T\Rightarrow\operatorname{Allow}(u,c,\mathsf{access}(n))$, and $f$ is an actual endpoint of $b$, by canonical names.
 
-*Derivation:* item 1 is clause 1 of $\operatorname{Prov}_{\mathrm{Session}}$ in (H1); (H1) is the premise of `provisioning_correctness`, whose V-1 and V-2 give items 2 and 3; item 4 is clause 3 of the policy with canonical names. Applied in run S1 to both users. Contract P is not used.
+*Derivation:* (H0)–(H3) are exactly the premises of `provisioning_correctness` (`ProvisioningCorrectness`) with the role's policy $\operatorname{Prov}_{\mathrm{Session}}$. Its first conclusion gives the policy at the spawn, hence item 1 (clause 1) and the decoding in item 2 (clause 3); its `TypedInit` conclusion and its ownership conclusion give items 2 and 3; item 4 is policy clause 3 with canonical names. Contract P is not used. Applied in run S1 to both users.
 
 **SEL-2 Authorized answers (derived).** For a program whose retained history $h$ satisfies Core's `AnswersGrounded` $\pi$ $\mathit{cls}$ $\operatorname{Acc}$ $\operatorname{RO}$ $h$, or SEL3's $\operatorname{KeyedGrounded}(\bar c,\operatorname{Acc},\operatorname{RS},h)$, with $\operatorname{Acc}(\Lambda,\bar c,m)=\operatorname{Authorized}(m)$: every ok-answer (ok-reply) in $h$ to a request $m$ through $\bar c$ comes from a read occurrence of a request $m$ through $\bar c$ no later in $h$ with $\operatorname{Authorized}(m)$, so $\operatorname{Auth}(\operatorname{cred}(m))$ is defined and allows $\operatorname{dec}(m)$. *Derivation:* `answer_accepted`, or the definition of $\operatorname{KeyedGrounded}$. Nothing is claimed about internal acceptance or about unanswered effects (SEL1 table).
 
 **SEL-3 Tool record (proposed theorem, Lean).** Let $b$ be a Tool whose every commit in $h=\mathcal H_b(t)$ satisfies T0–T3, starting from the empty record. For every end $\bar c$ and key $\kappa$:
-1. **at most one result:** at most one commit of $h$ changes $\mathit{rec}(\bar c,\kappa)$ to a $\mathsf{done}$ entry; call it $h_d$, with entry $\mathsf{done}(q,r)$;
+1. **at most one introduction:** at most one commit of $h$ introduces an entry for $(\bar c,\kappa)$ (its view has none, its final record has one), and at most one commit of $h$ changes $\mathit{rec}(\bar c,\kappa)$ to a $\mathsf{done}$ entry; call the latter $h_d$, with entry $\mathsf{done}(q,r)$;
 2. **stable result:** in every commit of $h$ from $h_d$ on, $\mathit{rec}(\bar c,\kappa)=\mathsf{done}(q,r)$ at the end;
 3. **replies agree:** every write occurrence of $\mathsf{reply}(\kappa,\mathsf{ok}(r'))$ through $\bar c$ in $h$ is in $h_d$ or later and has $r'=r$;
 4. **intent first:** for the non-repeatable class, some commit of $h$ before $h_d$ introduces $\mathsf{intent}(q)$ for $(\bar c,\kappa)$, with the same $q$;
@@ -206,7 +208,10 @@ Since $h$ is the retained history, the statement holds after restores: a restore
 - (C2) **conforming replier:** every commit in $J_t$ that writes an occurrence of a $\mathsf{reply}(\kappa,\cdot)$ through $\bar c$ is a commit of an executor $S$ whose retained history $\mathcal H_S(t)$ satisfies $\operatorname{KeyedGrounded}(\bar c,\operatorname{Acc}_S,\operatorname{RS}_S,\cdot)$;
 - (C3) **key uniqueness:** every write occurrence through $c$ in $J_t$ of a call with key $\kappa$ is an occurrence of $\mathsf{call}(\kappa,q)$.
 
-Then $\mathcal H_S(t)$ contains a commit $h_k$ writing a $\mathsf{reply}(\kappa,\mathsf{ok}(r))$ through $\bar c$, a read occurrence of $\mathsf{call}(\kappa,q)$ through $\bar c$ at or before $h_k$ accepted by $\operatorname{Acc}_S$, and $\operatorname{RS}_S(\kappa,q,r,h_k)$. For a Tool, $\mathsf{done}(q,r)$ is recorded with $(s,q,s',r)\in\mathcal F_T$; for an Agent, the reply is an $\mathcal F_A$ output of an advancing commit. If moreover (C3′) every such call occurrence is written by $A$, the call $S$ answered is $A$'s.
+Then $\mathcal H_S(t)$ contains a commit $h_k$ writing a $\mathsf{reply}(\kappa,\mathsf{ok}(r))$ through $\bar c$, a read occurrence of $\mathsf{call}(\kappa,q)$ through $\bar c$ at or before $h_k$ accepted by $\operatorname{Acc}_S$, and $\operatorname{RS}_S(\kappa,q,r,h_k)$.
+- **For a Tool** ($S$ satisfies T0–T3): $\operatorname{RS}_T$ says only that the final record of $h_k$ has $\mathsf{done}(q,r)$. The external function was applied in the commit $h_d$ that **introduced** that result, which may be earlier than $h_k$ when $h_k$ repeats a recorded result. By SEL-3, $h_d\le h_k$ is unique in $\mathcal H_S(t)$, and by T2 its state change satisfies $(s,q,s',r)\in\mathcal F_T$.
+- **For an Agent:** $h_k$ is advancing, and the reply is an output of its $\mathcal F_A$ step.
+- **Request content and caller, not occurrence.** (C3) determines the request content $q$ of the call $S$ read. If moreover (C3′) every call occurrence with key $\kappa$ written through $c$ in $J_t$ is written by $A$, the call occurrence $S$ read was written by $A$. When several write occurrences carry $\mathsf{call}(\kappa,q)$, the statement does not say which of them $S$ read; nothing needs it.
 
 What the hypotheses exclude:
 - **Restore-dropped history:** everything is over $J_t$. G5 is a statement about the replayed history, so an occurrence written or read only in an abandoned branch plays no part.
@@ -215,12 +220,12 @@ What the hypotheses exclude:
 
 Holding $c$ throughout is not needed; it is one way to ensure (C3′). *Proof plan:* G5 (`c_provenance`, `journal_provenance`): the reply occurrence read through $c$ was written through $\bar c$ by a commit in $J_t$, retained in its writer's history (`origin_from`); (C2) and $\operatorname{KeyedGrounded}$ give the read of $\mathsf{call}(\kappa,q')$ through $\bar c$; G5 again gives its write through $c$ in $J_t$; (C3) gives $q'=q$.
 
-**SEL-5 Agent work state (derived).** Let $b$ be an Agent whose commits in $h=\mathcal H_b(t)=\mathit{cm}_1\dots\mathit{cm}_n$ satisfy A1, created with $h_0$. Then there are $h_1,\dots,h_n$ such that, for each $i$: if $\mathit{cm}_i$ is advancing, $(h_{i-1},\iota_i,h_i,o_i)\in\mathcal F_A$ with $\iota_i,o_i$ as in A1; otherwise $h_i=h_{i-1}$. The work state of $b$ in the state at $t$ is $h_n$, or $h_0$ if $n=0$. After a restore it is the work state of the last advancing commit retained, or $h_0$. *Derivation:* `retained_linked` with C9 P-2 (`state_follows_graph`, with the projection to $H_A$ and the stutter edges); applied in run S2.
+**SEL-5 Agent work state (derived).** Let $b$ be an Agent whose commits in $h=\mathcal H_b(t)=\mathit{cm}_1\dots\mathit{cm}_n$ satisfy A1, created with $h_0$. Then there are $h_1,\dots,h_n$ such that, for each $i$: if $\mathit{cm}_i$ is advancing, $(h_{i-1},\iota_i,h_i,o_i)\in\mathcal F_A$ with $\iota_i,o_i$ as in A1; otherwise $h_i=h_{i-1}$. If $b$ exists in the state at $t$ (it is in the state's executor domain), its work state there is $h_n$, or $h_0$ if $n=0$; after a restore, it is the work state of the last retained advancing commit, or $h_0$. If $b$ does not exist at $t$ (not yet created in the retained journal, or ended), the sequence statement still holds of $h$ and nothing is said about a current state. *Derivation:* `retained_linked` with C9 P-2 (`state_follows_graph`, with the projection to $H_A$ and the stutter edges); applied in run S2.
 
 **Recorded derivations, no Lean** (effects are hypotheses, not modelled):
 - read-only, idempotent: repetition after Worker failure or restore is harmless, by $H_{\mathcal F_T}$;
 - deduplicated: at most one effect per key, if the key given to the implementation is $(\bar c,\kappa)$, committed before the invocation and retained (SEL-3), by $H_{\mathcal F_T}$;
-- non-repeatable: under $H_{\mathrm{NR}}$, at most one invocation per intent commit, so at most one per key while the intent commit is retained (SEL-3 item 1 with T0). A restore that drops the intent commit puts the call back (the reading commit is dropped), and a new intent and invocation may follow. No guarantee then.
+- non-repeatable: under $H_{\mathrm{NR}}$, at most one invocation per introducing commit, so at most one per key while the introducing commit is retained: by SEL-3 item 1, a retained history has at most one commit introducing an entry for $(\bar c,\kappa)$. A restore that drops the intent commit puts the call back (the reading commit is dropped), and a new intent and invocation may follow. No guarantee then.
 
 **Limits.** No exactly-once effect; no correctness of $\mathcal F$; no revocation; no isolation theorem in general (computed in run S1); name-level authorization constrains the Session table, not use of a granted endpoint.
 
@@ -272,6 +277,8 @@ The Example System is designed in [`example-system.md`](example-system.md). It i
 | ④ | $H_{\mathrm{NR}}$: invocation only in the activation that committed the intent; others never invoke | SEL4 |
 | ⑤ | per-name allowed set $A$ and table $T$; aliases; SEL-1 from the effect obligation, not contract P | SEL2.1, SEL-1 |
 | ⑥ | initial work state, advancing and stuttering commits, retained advancing steps | SEL5 A1, SEL-5 |
+
+**Revision 3 (2026-12-07), precision corrections; substance approved.** SEL-1 states the SEM conformance and typed-children premises (H0, H3) of `provisioning_correctness`; SEL-4 separates the commit introducing a Tool result from later commits repeating it, and says that (C3)/(C3′) fix request content and caller, not a unique write occurrence; $H_{\mathrm{NR}}$ refers to the activation of the commit introducing the intent, and SEL-3 item 1 adds the uniqueness of that introduction (a consequence of T0); SEL-5's conclusion on the current state requires that the Agent exists then.
 
 Theorem labels: revision 1's SEL-3 (grounded replies) is now the definition $\operatorname{KeyedGrounded}$ in T1/A2; its SEL-4 (Tool record) is SEL-3, its SEL-5 (call correspondence) is SEL-4, and its SEL-6 (Agent recovery) is SEL-5.
 
