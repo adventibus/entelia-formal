@@ -6,7 +6,7 @@
   - `CommMonoid C`: commutative monoid with zero cancellation, ordering, or DecidableEq requirements.
   - `Infinite α`: unbounded fresh-name availability for finite sets/maps.
   - `FinSet α` and `FinMap α β`: extensional finite sets and partial maps (`@[ext]`).
-  - `Res R C`: resource configuration algebra with partial disjoint union (`r[0_C] ≠ 0`).
+  - `ResourceConfiguration R C`: resource configuration algebra with partial disjoint union (`r[0_C] ≠ 0`).
 -/
 
 namespace Entelia.Foundation
@@ -456,21 +456,21 @@ end FinMap
 /-! ## Resource Configuration Algebra (Definition 4.2) -/
 
 /-- Resource configuration `Res(R, C) = R ⇀_fin C` with partial disjoint union. -/
-abbrev Res (R : Type u) (C : Type v) := FinMap R C
+abbrev ResourceConfiguration (R : Type u) (C : Type v) := FinMap R C
 
-namespace Res
+namespace ResourceConfiguration
 
 /-- Definedness predicate for partial resource composition `m₁ + m₂`. -/
-def Defined (m₁ m₂ : Res R C) : Prop :=
+def Defined (m₁ m₂ : ResourceConfiguration R C) : Prop :=
   FinMap.Disjoint m₁ m₂
 
 /-- Partial composition by disjoint union, defined whenever `Defined m₁ m₂` holds. -/
-def add (m₁ m₂ : Res R C) (_h : Defined m₁ m₂) : Res R C :=
+def add (m₁ m₂ : ResourceConfiguration R C) (_h : Defined m₁ m₂) : ResourceConfiguration R C :=
   m₁.union m₂
 
 /-- Resource existence is independent of nonzero payload: `r[0_C] ≠ 0` (Definition 4.2). -/
 theorem single_zero_ne_empty [DecidableEq R] [Zero C] (r : R) :
-    (FinMap.single r (0 : C) : Res R C) ≠ (∅ : Res R C) := by
+    (FinMap.single r (0 : C) : ResourceConfiguration R C) ≠ (∅ : ResourceConfiguration R C) := by
   intro h
   have := congrArg (fun m => m.lookup r) h
   simp at this
@@ -487,6 +487,6 @@ theorem disjoint_single_iff [DecidableEq R] (r s : R) (d v : C) :
     simp at hxr hxs
     exact hne (hxr.symm.trans hxs)
 
-end Res
+end ResourceConfiguration
 
 end Entelia.Foundation

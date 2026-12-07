@@ -1,13 +1,13 @@
 /-
   CEM — The instance (`spec/cem.md` K2)
 
-  `C_Core`: finite multisets of messages, as lists up to permutation (K2.1). `ℓ_Core = C × C`
+  `C_CEM`: finite multisets of messages, as lists up to permutation (K2.1). `ℓ_CEM = C × C`
   (K2.2). Types are a parameter (K2.3): a state of type `τ` is the singleton
-  `{⟨τ, s⟩}`, through an encoding of states as messages. `dec_Core(d) = (τ, s)` exactly when
+  `{⟨τ, s⟩}`, through an encoding of states as messages. `dec_CEM(d) = (τ, s)` exactly when
   `d` is that singleton. CEM fixes no type.
 -/
 
-import Entelia.CEM.Names
+import Entelia.CEM.ChannelNames
 
 namespace Entelia.CEM
 
@@ -16,24 +16,24 @@ open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Specialize
 set_option linter.unusedSectionVars false
 
 /-- K2.1: finite multisets of messages, `ℕ^(M)`. -/
-def Msgs (M : Type) : Type := Quotient (List.isSetoid M)
+def MessageMultiset (M : Type) : Type := Quotient (List.isSetoid M)
 
-namespace Msgs
+namespace MessageMultiset
 
 variable {M : Type}
 
 /-- The multiset of a list. -/
-def mk (l : List M) : Msgs M := Quotient.mk (List.isSetoid M) l
+def mk (l : List M) : MessageMultiset M := Quotient.mk (List.isSetoid M) l
 
 /-- `{m}`. -/
-def single (m : M) : Msgs M := mk [m]
+def single (m : M) : MessageMultiset M := mk [m]
 
 /-- `d ⊎ d'`. -/
-def add (d d' : Msgs M) : Msgs M :=
+def add (d d' : MessageMultiset M) : MessageMultiset M :=
   Quotient.lift₂ (fun l l' => mk (l ++ l'))
     (fun _ _ _ _ h1 h2 => Quotient.sound (List.Perm.append h1 h2)) d d'
 
-instance : CommMonoid (Msgs M) where
+instance : CommMonoid (MessageMultiset M) where
   zero := mk []
   add := add
   add_zero := by
@@ -73,47 +73,47 @@ theorem perm_eraseOne {a : M} : ∀ {l : List M}, a ∈ l → l.Perm (a :: erase
         · exact h
       exact ((perm_eraseOne ha).cons b).trans (List.Perm.swap a b _)
 
-def permB : List M → List M → Bool
+def isPerm : List M → List M → Bool
   | [], l' => l'.isEmpty
-  | a :: l, l' => if a ∈ l' then permB l (eraseOne a l') else false
+  | a :: l, l' => if a ∈ l' then isPerm l (eraseOne a l') else false
 
-theorem permB_sound : ∀ {l l' : List M}, permB l l' = true → l.Perm l'
+theorem isPerm_sound : ∀ {l l' : List M}, isPerm l l' = true → l.Perm l'
   | [], l', h => by
     cases l' with
     | nil => exact List.Perm.refl _
-    | cons _ _ => simp [permB] at h
+    | cons _ _ => simp [isPerm] at h
   | a :: l, l', h => by
-    unfold permB at h
+    unfold isPerm at h
     by_cases ha : a ∈ l'
     · rw [if_pos ha] at h
-      exact ((permB_sound h).cons a).trans (perm_eraseOne ha).symm
+      exact ((isPerm_sound h).cons a).trans (perm_eraseOne ha).symm
     · rw [if_neg ha] at h; cases h
 
-theorem permB_complete : ∀ {l l' : List M}, l.Perm l' → permB l l' = true
+theorem isPerm_complete : ∀ {l l' : List M}, l.Perm l' → isPerm l l' = true
   | [], l', h => by
     rw [← List.Perm.nil_eq h]; rfl
   | a :: l, l', h => by
-    unfold permB
+    unfold isPerm
     have ha : a ∈ l' := h.subset List.mem_cons_self
     rw [if_pos ha]
-    exact permB_complete ((h.trans (perm_eraseOne ha)).cons_inv)
+    exact isPerm_complete ((h.trans (perm_eraseOne ha)).cons_inv)
 
 /-- Equality of multisets is decidable: lists up to permutation, checked without choice. -/
-instance : DecidableEq (Msgs M) := fun a b =>
+instance : DecidableEq (MessageMultiset M) := fun a b =>
   Quotient.recOnSubsingleton₂ a b fun l l' =>
-    decidable_of_iff (permB l l' = true)
-      ⟨fun h => Quotient.sound (permB_sound h), fun h => permB_complete (Quotient.exact h)⟩
+    decidable_of_iff (isPerm l l' = true)
+      ⟨fun h => Quotient.sound (isPerm_sound h), fun h => isPerm_complete (Quotient.exact h)⟩
 
 /-- The number of occurrences of `m`. -/
-def count (m : M) (d : Msgs M) : Nat :=
+def count (m : M) (d : MessageMultiset M) : Nat :=
   Quotient.lift (fun l : List M => l.count m) (fun _ _ h => List.Perm.count_eq h m) d
 
-theorem count_add (m : M) (d d' : Msgs M) : count m (d + d') = count m d + count m d' := by
+theorem count_add (m : M) (d d' : MessageMultiset M) : count m (d + d') = count m d + count m d' := by
   induction d using Quotient.ind with
   | _ l => induction d' using Quotient.ind with
     | _ l' => exact List.count_append
 
-theorem count_zero (m : M) : count m (0 : Msgs M) = 0 := rfl
+theorem count_zero (m : M) : count m (0 : MessageMultiset M) = 0 := rfl
 
 /-- The only message of a singleton, if it is one. -/
 def only : List M → Option M
@@ -134,7 +134,7 @@ theorem only_perm : ∀ {l l' : List M}, l.Perm l' → only l = only l'
   | _ :: _ :: _, _ :: _ :: _, _ => rfl
 
 /-- The message of a singleton multiset. -/
-def theOnly (d : Msgs M) : Option M :=
+def theOnly (d : MessageMultiset M) : Option M :=
   Quotient.lift only (fun _ _ h => only_perm h) d
 
 theorem theOnly_single (m : M) : theOnly (single m) = some m := rfl
@@ -145,50 +145,50 @@ theorem only_eq_some : ∀ {l : List M} {m : M}, only l = some m → l = [m]
   | _ :: _ :: _, _, h => by cases h
 
 /-- A multiset whose only message is `m` is `{m}`. -/
-theorem theOnly_eq_some {d : Msgs M} {m : M} (h : theOnly d = some m) : d = single m := by
+theorem theOnly_eq_some {d : MessageMultiset M} {m : M} (h : theOnly d = some m) : d = single m := by
   induction d using Quotient.ind with
   | _ l => exact congrArg mk (only_eq_some h)
 
-end Msgs
+end MessageMultiset
 
-/-- The CEM instance: data `C_Core`, unrestricted computation, the open types `T` with their
+/-- The CEM instance: data `C_CEM`, unrestricted computation, the open types `T` with their
     states, initial states and programs, and an encoding of states as messages with its
     partial inverse. -/
 def cemInstance (E Msg : Type) [DecidableEq Msg] (T : Type) (S : T → Type)
-    (Init : (τ : T) → S τ → Prop) (B : T → LView E (Msgs Msg) → List (LStep E (Msgs Msg)) → Prop)
-    (decM : Msg → Option (Σ τ : T, S τ)) : Instance E (Msgs Msg) where
+    (Init : (τ : T) → S τ → Prop) (B : T → LocalView E (MessageMultiset Msg) → List (LocalStep E (MessageMultiset Msg)) → Prop)
+    (decM : Msg → Option (Σ τ : T, S τ)) : Instance E (MessageMultiset Msg) where
   ℓ _ _ := True
   T := T
   S := S
-  dec d := (Msgs.theOnly d).bind decM
+  dec d := (MessageMultiset.theOnly d).bind decM
   Init := Init
-  B := B
+  program := B
 
-/-- K2.3: `dec_Core(d) = (τ, s)` exactly on the singleton `{⟨τ, s⟩}`. -/
-theorem cemInstance_dec {E Msg : Type} [DecidableEq Msg] {T : Type} {S : T → Type}
-    {Init : (τ : T) → S τ → Prop} {B : T → LView E (Msgs Msg) → List (LStep E (Msgs Msg)) → Prop}
+/-- K2.3: `dec_CEM(d) = (τ, s)` exactly on the singleton `{⟨τ, s⟩}`. -/
+theorem cemInstance_dec_single {E Msg : Type} [DecidableEq Msg] {T : Type} {S : T → Type}
+    {Init : (τ : T) → S τ → Prop} {B : T → LocalView E (MessageMultiset Msg) → List (LocalStep E (MessageMultiset Msg)) → Prop}
     {decM : Msg → Option (Σ τ : T, S τ)} {enc : (Σ τ : T, S τ) → Msg}
     (henc : ∀ x, decM (enc x) = some x) (x : Σ τ : T, S τ) :
-    (cemInstance E Msg T S Init B decM).dec (Msgs.single (enc x)) = some x :=
+    (cemInstance E Msg T S Init B decM).dec (MessageMultiset.single (enc x)) = some x :=
   henc x
 
 /-- K2.3, both directions: when `decM` is the partial inverse of the encoding (it decodes
-    exactly the encoded states), `dec_Core(d) = (τ, s)` if and only if `d = {⟨τ, s⟩}`. -/
+    exactly the encoded states), `dec_CEM(d) = (τ, s)` if and only if `d = {⟨τ, s⟩}`. -/
 theorem cemInstance_dec_iff {E Msg : Type} [DecidableEq Msg] {T : Type} {S : T → Type}
-    {Init : (τ : T) → S τ → Prop} {B : T → LView E (Msgs Msg) → List (LStep E (Msgs Msg)) → Prop}
+    {Init : (τ : T) → S τ → Prop} {B : T → LocalView E (MessageMultiset Msg) → List (LocalStep E (MessageMultiset Msg)) → Prop}
     {decM : Msg → Option (Σ τ : T, S τ)} {enc : (Σ τ : T, S τ) → Msg}
     (henc : ∀ x, decM (enc x) = some x) (hdec : ∀ m x, decM m = some x → m = enc x)
-    (d : Msgs Msg) (x : Σ τ : T, S τ) :
-    (cemInstance E Msg T S Init B decM).dec d = some x ↔ d = Msgs.single (enc x) := by
+    (d : MessageMultiset Msg) (x : Σ τ : T, S τ) :
+    (cemInstance E Msg T S Init B decM).dec d = some x ↔ d = MessageMultiset.single (enc x) := by
   constructor
   · intro h
-    show d = Msgs.single (enc x)
-    have h' : (Msgs.theOnly d).bind decM = some x := h
-    cases hd : Msgs.theOnly d with
+    show d = MessageMultiset.single (enc x)
+    have h' : (MessageMultiset.theOnly d).bind decM = some x := h
+    cases hd : MessageMultiset.theOnly d with
     | none => rw [hd] at h'; cases h'
     | some m =>
       rw [hd] at h'
-      rw [Msgs.theOnly_eq_some hd, hdec m x h']
+      rw [MessageMultiset.theOnly_eq_some hd, hdec m x h']
   · rintro rfl; exact henc x
 
 end Entelia.CEM

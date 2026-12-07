@@ -14,7 +14,7 @@ namespace Entelia.Foundation.Checks
 /-- Simple concrete private computation relation on `Nat`: increment by 1. -/
 def incRel (d d' : Nat) : Prop := d' = d + 1
 
-/-- Valid initial `M5` configuration with a single root occurrence `0` holding payload `10`
+/-- Valid initial `M5` configuration with a single executor `0` holding payload `10`
     and no channels. -/
 def initSeed : State5 Nat Nat Nat :=
   ⟨({ L := ∅,
@@ -46,12 +46,12 @@ theorem concrete_full_lifecycle_to_empty :
   -- Step 2: Private computation at `0`: `10 ↦ 11`
   have hLook0_s1 : s1.val.2.lookup 0 = some 10 := rfl
   have r2 : RawStep5 incRel s1.val (s1.val.1, s1.val.2.insert 0 11) :=
-    .privComp hLook0_s1 rfl
+    .compute hLook0_s1 rfl
   let s2 : State5 Nat Nat Nat := ⟨_, step5_preserves_valid s1.property r2⟩
 
   -- Step 3: Write `5` by `0` into `0⁺` (`11 = 6 + 5`)
   have he0_s2 : (0 : Nat) ∈ s2.val.1.L := FinSet.mem_insert.mpr (Or.inl rfl)
-  let e0Pos_s2 : Endpoint s2.val.1.L := ⟨⟨0, .pos⟩, he0_s2⟩
+  let e0Pos_s2 : LiveEndpoint s2.val.1.L := ⟨⟨0, .pos⟩, he0_s2⟩
   have hOwn0Pos_s2 : s2.val.1.o e0Pos_s2 = 0 := rfl
   have hLook0_s2 : s2.val.2.lookup 0 = some (6 + 5) := rfl
   have r3 : RawStep5 incRel s2.val
@@ -60,8 +60,8 @@ theorem concrete_full_lifecycle_to_empty :
   let s3 : State5 Nat Nat Nat := ⟨_, step5_preserves_valid s2.property r3⟩
 
   -- Step 4: Read `5` by `1` from `0⁺` (`5 = 0 + 5`)
-  let e0Pos_s3 : Endpoint s3.val.1.L := ⟨⟨0, .pos⟩, he0_s2⟩
-  have hOwnDual_s3 : s3.val.1.o (Endpoint.dual e0Pos_s3) = 1 := rfl
+  let e0Pos_s3 : LiveEndpoint s3.val.1.L := ⟨⟨0, .pos⟩, he0_s2⟩
+  have hOwnDual_s3 : s3.val.1.o (LiveEndpoint.dual e0Pos_s3) = 1 := rfl
   have hh0Pos_s3 : s3.val.1.h e0Pos_s3 = 0 + 5 := rfl
   have hLook1_s3 : s3.val.2.lookup 1 = some 4 := rfl
   have r4 : RawStep5 incRel s3.val
@@ -70,9 +70,9 @@ theorem concrete_full_lifecycle_to_empty :
   let s4 : State5 Nat Nat Nat := ⟨_, step5_preserves_valid s3.property r4⟩
 
   -- Step 5: Self-transfer (`p = q = 0⁺`) from `0` to `1`
-  let e0Pos_s4 : Endpoint s4.val.1.L := ⟨⟨0, .pos⟩, he0_s2⟩
+  let e0Pos_s4 : LiveEndpoint s4.val.1.L := ⟨⟨0, .pos⟩, he0_s2⟩
   have hOwn0Pos_s4 : s4.val.1.o e0Pos_s4 = 0 := rfl
-  have hDual_s4 : s4.val.1.o (Endpoint.dual e0Pos_s4) = 1 := rfl
+  have hDual_s4 : s4.val.1.o (LiveEndpoint.dual e0Pos_s4) = 1 := rfl
   have r5 : RawStep5 incRel s4.val (s4.val.1.reassign e0Pos_s4 1, s4.val.2) :=
     .transfer hOwn0Pos_s4 hOwn0Pos_s4 hDual_s4
   let s5 : State5 Nat Nat Nat := ⟨_, step5_preserves_valid s4.property r5⟩
@@ -80,11 +80,11 @@ theorem concrete_full_lifecycle_to_empty :
   -- Step 6: Executor reduction of `0` (`O_0 = ∅`)
   have h0InDom_s5 : (0 : Nat) ∈ s5.val.2.dom := by
     rw [FinMap.mem_dom_iff_exists]; exact ⟨6, rfl⟩
-  have h0Empty_s5 : s5.val.1.ownedRefs 0 = ∅ := by
+  have h0Empty_s5 : s5.val.1.ownedEndpoints 0 = ∅ := by
     ext p
-    simp only [SharedState.mem_ownedRefs_iff, FinSet.not_mem_empty, iff_false]
+    simp only [SharedState.mem_ownedEndpoints_iff, FinSet.not_mem_empty, iff_false]
     rintro ⟨hp, hop⟩
-    have hp0 : p.chan = 0 := by
+    have hp0 : p.channel = 0 := by
       rcases FinSet.mem_insert.mp hp with h | h
       · exact h
       · exact False.elim (FinSet.not_mem_empty _ h)
@@ -94,7 +94,7 @@ theorem concrete_full_lifecycle_to_empty :
     · change (1 : Nat) = 0 at hop; cases hop
     · change (1 : Nat) = 0 at hop; cases hop
   have r6 : RawStep5 incRel s5.val (s5.val.1, s5.val.2.erase 0) :=
-    .execReduce h0InDom_s5 h0Empty_s5
+    .terminate h0InDom_s5 h0Empty_s5
   let s6 : State5 Nat Nat Nat := ⟨_, step5_preserves_valid s5.property r6⟩
 
   -- Step 7: Empty channel reduction of co-located channel `0` on `1`
@@ -103,22 +103,22 @@ theorem concrete_full_lifecycle_to_empty :
   have hhPos_s6 : s6.val.1.h ⟨⟨0, .pos⟩, he0_s6⟩ = 0 := rfl
   have hhNeg_s6 : s6.val.1.h ⟨⟨0, .neg⟩, he0_s6⟩ = 0 := rfl
   have r7 : RawStep5 incRel s6.val (s6.val.1.removeChannel 0, s6.val.2) :=
-    .chanReduce he0_s6 hoEq_s6 hhPos_s6 hhNeg_s6
+    .close he0_s6 hoEq_s6 hhPos_s6 hhNeg_s6
   let s7 : State5 Nat Nat Nat := ⟨_, step5_preserves_valid s6.property r7⟩
 
   -- Step 8: Executor reduction of `1` (`O_1 = ∅` since `L = ∅`)
   have h1InDom_s7 : (1 : Nat) ∈ s7.val.2.dom := by
     rw [FinMap.mem_dom_iff_exists]; exact ⟨9, rfl⟩
-  have h1Empty_s7 : s7.val.1.ownedRefs 1 = ∅ := by
+  have h1Empty_s7 : s7.val.1.ownedEndpoints 1 = ∅ := by
     ext p
-    simp only [SharedState.mem_ownedRefs_iff, FinSet.not_mem_empty, iff_false]
+    simp only [SharedState.mem_ownedEndpoints_iff, FinSet.not_mem_empty, iff_false]
     rintro ⟨hp, _⟩
     rcases FinSet.mem_erase.mp hp with ⟨hne, hp'⟩
     rcases FinSet.mem_insert.mp hp' with hEq | hEmp
     · exact hne hEq
     · exact FinSet.not_mem_empty _ hEmp
   have r8 : RawStep5 incRel s7.val (s7.val.1, s7.val.2.erase 1) :=
-    .execReduce h1InDom_s7 h1Empty_s7
+    .terminate h1InDom_s7 h1Empty_s7
   let s8 : State5 Nat Nat Nat := ⟨_, step5_preserves_valid s7.property r8⟩
 
   -- Verify `s8 = emptyState5` via `empty_state5_unique`
@@ -176,8 +176,8 @@ theorem concrete_derived_connection_witness :
 /-! ## 2. Comprehensive Axiom Dependency Audit -/
 
 -- Supporting Resource Algebra
-#print axioms Res.single_zero_ne_empty
-#print axioms Res.disjoint_single_iff
+#print axioms ResourceConfiguration.single_zero_ne_empty
+#print axioms ResourceConfiguration.disjoint_single_iff
 
 -- M0: Refinement Composition & Invariant Pullback
 #print axioms Refines.trans
@@ -198,8 +198,8 @@ theorem concrete_derived_connection_witness :
 #print axioms m3_realizes_m2
 #print axioms m3_refines_m2
 #print axioms private_data_isolation
-#print axioms private_exec_independence
-#print axioms private_alloc_independence
+#print axioms private_execution_independence
+#print axioms private_allocation_independence
 
 -- M4: Validity Preservation, M4 ≼ M3, Linear Ownership, Data-Space Decomposition & Directed Access
 #print axioms step4_preserves_valid
@@ -207,19 +207,19 @@ theorem concrete_derived_connection_witness :
 #print axioms m4_linear_ownership
 #print axioms m4_unique_live_owner
 #print axioms m4_paired_channel_endpoints
-#print axioms payload_decomp_equiv
-#print axioms in_inter_out_eq_private
+#print axioms payloadDecomposition
+#print axioms readable_inter_writable_eq_self
 #print axioms write_uniform_in_outgoing_buffer
 #print axioms read_requires_complementary_ownership
 
--- M5: Validity Preservation, M5 ≼ M4, Linear Ownership, Private Isolation, View Sufficiency,
+-- M5: Validity Preservation, M5 ≼ M4, Linear Ownership, Private Isolation, Context Sufficiency,
 --     Structural Locality & Disjoint-Configuration Component Isolation
 #print axioms step5_preserves_valid
 #print axioms m5_refines_m4
 #print axioms m5_linear_ownership
-#print axioms m5_paired_endpoints
+#print axioms m5_paired_channel_endpoints
 #print axioms m5_private_isolation
-#print axioms local_view_sufficiency
+#print axioms context_sufficiency
 #print axioms structural_locality_new_channel
 #print axioms structural_locality_transfer
 #print axioms component_isolation
@@ -236,9 +236,9 @@ theorem concrete_derived_connection_witness :
 #print axioms m5_refines_m1
 #print axioms m5_refines_m0
 #print axioms m0_invariant_to_m5
-#print axioms kernel_inherits_m5_inductive
-#print axioms kernel_inherits_m5_invariant
-#print axioms kernel_inherits_component_isolation
+#print axioms simulation_inherits_m5_inductive
+#print axioms simulation_inherits_m5_invariant
+#print axioms simulation_inherits_component_isolation
 
 -- Concrete End-to-End Execution Witnesses
 #print axioms concrete_full_lifecycle_to_empty
@@ -258,42 +258,42 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Execution.legalPath_valid
 
 -- E-L3
-#print axioms Entelia.Execution.e_T1
-#print axioms Entelia.Execution.e_T2
-#print axioms Entelia.Execution.e_T3
-#print axioms Entelia.Execution.e_T4
-#print axioms Entelia.Execution.e_C
-#print axioms Entelia.Execution.e_E1
+#print axioms Entelia.Execution.commit_identities
+#print axioms Entelia.Execution.execution_isolation
+#print axioms Entelia.Execution.creation_by_spawn
+#print axioms Entelia.Execution.removal_by_actor
+#print axioms Entelia.Execution.capability_gain
+#print axioms Entelia.Execution.context_monotonicity
 
 -- E-L4
-#print axioms Entelia.Execution.e_A1
-#print axioms Entelia.Execution.e_A2
-#print axioms Entelia.Execution.a_T3_prov
-#print axioms Entelia.Execution.e_S1
-#print axioms Entelia.Execution.e_S2
-#print axioms Entelia.Execution.e_D1
-#print axioms Entelia.Execution.e_D2
-#print axioms Entelia.Execution.e_D3
-#print axioms Entelia.Execution.e_P
+#print axioms Entelia.Execution.initial_validity
+#print axioms Entelia.Execution.commit_refines_m5
+#print axioms Entelia.Execution.executor_provenance
+#print axioms Entelia.Execution.validity_preserved
+#print axioms Entelia.Execution.reachable_valid
+#print axioms Entelia.Execution.replay_correct
+#print axioms Entelia.Execution.restore_correct
+#print axioms Entelia.Execution.identity_safety
+#print axioms Entelia.Execution.restriction_reachable
 
 -- E-L5: concrete run
 #print axioms Entelia.Execution.Run.run
 #print axioms Entelia.Execution.Run.run_valid
 #print axioms Entelia.Execution.Run.name_reuse
 #print axioms Entelia.Execution.Run.discarded_unresolved
-#print axioms Entelia.Execution.Run.final_ids
+#print axioms Entelia.Execution.Run.final_identities
 
 -- E12 (Worker semantics): E-SP, E-X1, E-X2, E-B, and the concrete run with an empty commit
-#print axioms Entelia.Execution.e_SP1
-#print axioms Entelia.Execution.e_SP2
-#print axioms Entelia.Execution.e_SP3
-#print axioms Entelia.Execution.e_X1_commit
-#print axioms Entelia.Execution.e_X1_empty
-#print axioms Entelia.Execution.e_X1_other
-#print axioms Entelia.Execution.e_X2
-#print axioms Entelia.Execution.e_B_step
-#print axioms Entelia.Execution.e_B
-#print axioms Entelia.Execution.e_B_proposal
+#print axioms Entelia.Execution.existing_steps_preserved
+#print axioms Entelia.Execution.emptyCommit_journal_only
+#print axioms Entelia.Execution.resource_states_preserved
+#print axioms Entelia.Execution.executable_after_commit
+#print axioms Entelia.Execution.executable_after_empty_commit
+#print axioms Entelia.Execution.other_declaration_kept
+#print axioms Entelia.Execution.no_silent_removal
+#print axioms Entelia.Execution.basis_increases
+#print axioms Entelia.Execution.transition_bases_distinct
+#print axioms Entelia.Execution.applied_at_most_once
 #print axioms Entelia.Execution.Run.run8_valid
 #print axioms Entelia.Execution.Run.executable6
 #print axioms Entelia.Execution.Run.not_executable7
@@ -301,24 +301,24 @@ every DEM theorem of D4, D5 and D8. -/
 
 /-! ## DEM proofs (`spec/distributed.md` D10) -/
 
-#print axioms Entelia.Distributed.d_O
-#print axioms Entelia.Distributed.d_1
-#print axioms Entelia.Distributed.d_1_reach
-#print axioms Entelia.Distributed.d_2
-#print axioms Entelia.Distributed.d_3
-#print axioms Entelia.Distributed.d_5
-#print axioms Entelia.Distributed.d_V1
-#print axioms Entelia.Distributed.rel_observe
-#print axioms Entelia.Distributed.d_V2
-#print axioms Entelia.Distributed.d_4
-#print axioms Entelia.Distributed.d_T_exact
-#print axioms Entelia.Distributed.d_T
-#print axioms Entelia.Distributed.d_I
-#print axioms Entelia.Distributed.d_T_commit
-#print axioms Entelia.Distributed.d_T_empty
-#print axioms Entelia.Distributed.reachD_finInv
-#print axioms Entelia.Distributed.d_W
-#print axioms Entelia.Distributed.rep_observe
+#print axioms Entelia.Distributed.observation_suffices
+#print axioms Entelia.Distributed.em_projection
+#print axioms Entelia.Distributed.projects_to_em_reachable
+#print axioms Entelia.Distributed.exclusive_rights
+#print axioms Entelia.Distributed.at_most_once
+#print axioms Entelia.Distributed.restore_ends_rights
+#print axioms Entelia.Distributed.other_commit_keeps_related
+#print axioms Entelia.Distributed.viewRelated_observe
+#print axioms Entelia.Distributed.own_commit_keeps_related
+#print axioms Entelia.Distributed.held_views_related
+#print axioms Entelia.Distributed.termination_condition_necessary
+#print axioms Entelia.Distributed.local_execution_realizable
+#print axioms Entelia.Distributed.closed_observed_view_exact
+#print axioms Entelia.Distributed.commit_applicable
+#print axioms Entelia.Distributed.empty_commit_applicable
+#print axioms Entelia.Distributed.finiteViewsInvariant_of_reachable
+#print axioms Entelia.Distributed.held_view_is_context
+#print axioms Entelia.Distributed.asContext_observe
 #print axioms Entelia.Distributed.Run.run
 #print axioms Entelia.Distributed.Run.not_cancellative
 #print axioms Entelia.Distributed.Run.both_held
@@ -327,77 +327,77 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Distributed.Run.stale_rejected
 #print axioms Entelia.Distributed.Run.retried_rejected
 #print axioms Entelia.Distributed.Run.renamed
-#print axioms Entelia.Distributed.Run.term_ends
+#print axioms Entelia.Distributed.Run.terminate_ends_right
 #print axioms Entelia.Distributed.Run.restore_ends
 #print axioms Entelia.Distributed.Run.held_related
-#print axioms Entelia.Distributed.Run.term_refused
-#print axioms Entelia.Distributed.Run.term_refused1
+#print axioms Entelia.Distributed.Run.terminate_refused_open_view
+#print axioms Entelia.Distributed.Run.terminate_refused_continued
 #print axioms Entelia.Distributed.Run.self_targets
 #print axioms Entelia.Distributed.Run.closed_exact
 #print axioms Entelia.Distributed.Run.step17
 #print axioms Entelia.Distributed.Run.not_executable3
 #print axioms Entelia.Distributed.Run.acquire_refused
-#print axioms Entelia.Specialized.s_1
-#print axioms Entelia.Specialized.s_2
-#print axioms Entelia.Specialized.s_3
-#print axioms Entelia.Specialized.Run.programs
-#print axioms Entelia.Specialized.Run.sem_run
-#print axioms Entelia.Specialized.Run.typed_run
+#print axioms Entelia.Specialized.type_stability
+#print axioms Entelia.Specialized.typed_creation
+#print axioms Entelia.Specialized.other_executors_preserved
+#print axioms Entelia.Specialized.Run.wellFormed
+#print axioms Entelia.Specialized.Run.run_conforming
+#print axioms Entelia.Specialized.Run.type_stable_after_restore
 #print axioms Entelia.Specialized.Run.child_typed
 #print axioms Entelia.Specialized.Run.child_created
 #print axioms Entelia.Specialized.Run.others_kept
-#print axioms Entelia.Specialized.Run.not_conf5
-#print axioms Entelia.Specialized.Run.changed0
-#print axioms Entelia.Specialized.Run.conf17
+#print axioms Entelia.Specialized.Run.executor0_not_conforming
+#print axioms Entelia.Specialized.Run.executor0_type_changed
+#print axioms Entelia.Specialized.Run.empty_commit_conforms
 -- CEM: G2–G6, composition lemmas and witness runs (`spec/cem.md` K8–K10)
-#print axioms Entelia.CEM.c_fresh
-#print axioms Entelia.CEM.c_T_commit
-#print axioms Entelia.CEM.c_preserve
-#print axioms Entelia.CEM.g_S1
-#print axioms Entelia.CEM.c_S1
-#print axioms Entelia.CEM.c_S2
-#print axioms Entelia.CEM.c_S3
-#print axioms Entelia.CEM.cemInstance_dec
-#print axioms Entelia.CEM.Msgs.count_add
-#print axioms Entelia.CEM.pl_journal
-#print axioms Entelia.CEM.d_accounting
-#print axioms Entelia.CEM.c_provenance
-#print axioms Entelia.CEM.c_read_written
-#print axioms Entelia.CEM.c_payload
-#print axioms Entelia.CEM.rpath_id
-#print axioms Entelia.CEM.c_registration
-#print axioms Entelia.CEM.c_discovery
-#print axioms Entelia.CEM.c_provision
-#print axioms Entelia.CEM.regStep_keep
-#print axioms Entelia.CEM.c_registration_prog
+#print axioms Entelia.CEM.prescribed_names_fresh
+#print axioms Entelia.CEM.prescribed_name_realizability
+#print axioms Entelia.CEM.name_preservation
+#print axioms Entelia.CEM.type_stability_of_kept_types
+#print axioms Entelia.CEM.type_stability_in
+#print axioms Entelia.CEM.typed_creation_in
+#print axioms Entelia.CEM.others_preserved_in
+#print axioms Entelia.CEM.cemInstance_dec_single
+#print axioms Entelia.CEM.MessageMultiset.count_add
+#print axioms Entelia.CEM.payload_accounting_journal
+#print axioms Entelia.CEM.payload_accounting
+#print axioms Entelia.CEM.message_provenance
+#print axioms Entelia.CEM.read_occurrences_written
+#print axioms Entelia.CEM.payload_provenance
+#print axioms Entelia.CEM.rpath_id_of_canonical
+#print axioms Entelia.CEM.registry_entries_owned
+#print axioms Entelia.CEM.lookup_connects_requester
+#print axioms Entelia.CEM.provision_connects_child
+#print axioms Entelia.CEM.registryStep_keepsEntriesOwned
+#print axioms Entelia.CEM.registry_program_entries_owned
 #print axioms Entelia.CEM.cemInstance_dec_iff
-#print axioms Entelia.CEM.c_access
-#print axioms Entelia.CEM.c_owner_step
-#print axioms Entelia.CEM.c_owner_kept
-#print axioms Entelia.CEM.c_alloc_once
-#print axioms Entelia.CEM.c_new_names
-#print axioms Entelia.CEM.c_alloc_unique
-#print axioms Entelia.CEM.c_restore_replay
-#print axioms Entelia.CEM.pNames_get
-#print axioms Entelia.CEM.c_allocOcc_of_step
-#print axioms Entelia.CEM.allocOcc_name
-#print axioms Entelia.CEM.c_allocOcc_same_step
-#print axioms Entelia.CEM.c_allocOcc_unique
-#print axioms Entelia.CEM.lexec_priv
-#print axioms Entelia.CEM.regStep_priv
-#print axioms Entelia.CEM.regStep_spawn
-#print axioms Entelia.CEM.provStep_priv
-#print axioms Entelia.CEM.provStep_spawn
+#print axioms Entelia.CEM.provisioned_child_reaches_registry
+#print axioms Entelia.CEM.owner_kept_step
+#print axioms Entelia.CEM.owner_kept_along_segment
+#print axioms Entelia.CEM.commit_at_most_once
+#print axioms Entelia.CEM.newly_live_name_cases
+#print axioms Entelia.CEM.allocated_name_never_reallocated
+#print axioms Entelia.CEM.restore_allocates_nothing
+#print axioms Entelia.CEM.prescribedNames_getElem
+#print axioms Entelia.CEM.allocationOccurrence_of_commit
+#print axioms Entelia.CEM.allocationOccurrence_name
+#print axioms Entelia.CEM.allocationOccurrence_same_position
+#print axioms Entelia.CEM.allocationOccurrence_unique
+#print axioms Entelia.CEM.localExecution_data
+#print axioms Entelia.CEM.registryStep_data
+#print axioms Entelia.CEM.registryStep_spawn
+#print axioms Entelia.CEM.providerStep_data
+#print axioms Entelia.CEM.providerStep_spawn
 #print axioms Entelia.CEM.Run.dec_iff
 #print axioms Entelia.CEM.Run.kept
 #print axioms Entelia.CEM.Run.children
-#print axioms Entelia.CEM.Run.initTyped
-#print axioms Entelia.CEM.Run.pl_M0
+#print axioms Entelia.CEM.Run.initTypedIn_M0
+#print axioms Entelia.CEM.Run.payloadAt_M0
 #print axioms Entelia.CEM.Run.valid_M0
-#print axioms Entelia.CEM.Run.initNames_M0
+#print axioms Entelia.CEM.Run.initialNames_M0
 #print axioms Entelia.CEM.Run.executable_init
-#print axioms Entelia.CEM.Run.interaction_req
-#print axioms Entelia.CEM.Run.interaction_resp
+#print axioms Entelia.CEM.Run.interaction_request
+#print axioms Entelia.CEM.Run.interaction_response
 #print axioms Entelia.CEM.Run.reply_hidden
 #print axioms Entelia.CEM.Run.created_P
 #print axioms Entelia.CEM.Run.discovered
@@ -406,7 +406,7 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.CEM.Run.provisioned_b
 #print axioms Entelia.CEM.Run.run
 #print axioms Entelia.CEM.Run.runCS
-#print axioms Entelia.CEM.Run.typed_run
+#print axioms Entelia.CEM.Run.type_stability_after_restore
 #print axioms Entelia.CEM.Run.a_typed
 #print axioms Entelia.CEM.Run.b_typed
 #print axioms Entelia.CEM.Run.b_violates
@@ -427,72 +427,72 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.CEM.Run.restored
 #print axioms Entelia.CEM.Run.provenance_run
 #print axioms Entelia.CEM.Run.restore_replays
-#print axioms Entelia.CEM.regStep_congr
-#print axioms Entelia.CEM.provStep_congr
+#print axioms Entelia.CEM.registryStep_congr
+#print axioms Entelia.CEM.providerStep_congr
 #print axioms Entelia.CEM.Run.programs
-#print axioms Entelia.CEM.Run.typed_despite_b
+#print axioms Entelia.CEM.Run.type_stability_despite_b
 #print axioms Entelia.CEM.Run.runCS35
 #print axioms Entelia.CEM.Run.runR35
 
 -- Entelia-Core: the Standard Program Model (C9), User and Root (C11.1, C11.2)
-#print axioms Entelia.Core.sprog_obs
-#print axioms Entelia.Core.sprog_legal
-#print axioms Entelia.Core.sprog_kept
-#print axioms Entelia.Core.sprog_children
-#print axioms Entelia.Core.programs_of
-#print axioms Entelia.Core.keptFor_of
-#print axioms Entelia.Core.sprog_expansion
-#print axioms Entelia.Core.chain_graph
-#print axioms Entelia.Core.chain_refine
-#print axioms Entelia.Core.chain_inv
-#print axioms Entelia.Core.core_history
-#print axioms Entelia.Core.core_history_cem
-#print axioms Entelia.Core.core_graph
-#print axioms Entelia.Core.core_refine
-#print axioms Entelia.Core.core_inv
-#print axioms Entelia.Core.reindex_B
-#print axioms Entelia.Core.Run.programs
-#print axioms Entelia.Core.Run.typed_run
-#print axioms Entelia.Core.Run.r_history
-#print axioms Entelia.Core.Run.r_graph
-#print axioms Entelia.Core.Run.r_inv
-#print axioms Entelia.Core.sprog_read
-#print axioms Entelia.Core.Run.r_reads
-#print axioms Entelia.Core.Admin.userValid
-#print axioms Entelia.Core.Admin.user_provenance
-#print axioms Entelia.Core.Admin.user_keep
-#print axioms Entelia.Core.core_retention
-#print axioms Entelia.Core.Admin.rootValid
-#print axioms Entelia.Core.Admin.root_config
-#print axioms Entelia.Core.Admin.root_T_entries
-#print axioms Entelia.Core.Admin.root_keep
-#print axioms Entelia.Core.Admin.root_nodup_H
-#print axioms Entelia.Core.Admin.root_nodup_T
-#print axioms Entelia.Core.core_registry
-#print axioms Entelia.Core.root_discovery
-#print axioms Entelia.Core.user_noterm
-#print axioms Entelia.Core.core_user_owner
-#print axioms Entelia.Core.core_config_endpoint
-#print axioms Entelia.Core.core_writes
-#print axioms Entelia.Core.core_provenance
-#print axioms Entelia.Core.core_names
-#print axioms Entelia.Core.AdminRun.programs
-#print axioms Entelia.Core.AdminRun.typed_run
-#print axioms Entelia.Core.AdminRun.created
-#print axioms Entelia.Core.AdminRun.connected
-#print axioms Entelia.Core.AdminRun.final_root
-#print axioms Entelia.Core.AdminRun.user_owner_run
-#print axioms Entelia.Core.AdminRun.config_run
-#print axioms Entelia.Core.AdminRun.names_run
-#print axioms Entelia.Core.AdminRun.provenance_run
-#print axioms Entelia.Core.AdminRun.discovery_run
-#print axioms Entelia.Core.AdminRun.refuse_e0
-#print axioms Entelia.Core.AdminRun.refuse_nonadmin
-#print axioms Entelia.Core.AdminRun.refusals_run
+#print axioms Entelia.Core.StandardProgram.translation_agree_iff
+#print axioms Entelia.Core.StandardProgram.translation_legal
+#print axioms Entelia.Core.StandardProgram.translation_keeps_type
+#print axioms Entelia.Core.StandardProgram.translation_spawns_typed
+#print axioms Entelia.Core.StandardProgram.programs_of_wellFormed
+#print axioms Entelia.Core.StandardProgram.keptFor_of_wellFormed
+#print axioms Entelia.Core.StandardProgram.commit_expansion
+#print axioms Entelia.Core.StandardProgram.expansion_follows_graph
+#print axioms Entelia.Core.StandardProgram.expansion_refines
+#print axioms Entelia.Core.StandardProgram.expansion_preserves_invariant
+#print axioms Entelia.Core.StandardProgram.history_expansion
+#print axioms Entelia.Core.StandardProgram.history_expansion_cem
+#print axioms Entelia.Core.StandardProgram.history_follows_graph
+#print axioms Entelia.Core.StandardProgram.history_refines
+#print axioms Entelia.Core.StandardProgram.history_preserves_invariant
+#print axioms Entelia.Core.StandardProgram.reindex_translation
+#print axioms Entelia.Core.Runs.ProgramRun.programs
+#print axioms Entelia.Core.Runs.ProgramRun.typed_run
+#print axioms Entelia.Core.Runs.ProgramRun.r_history
+#print axioms Entelia.Core.Runs.ProgramRun.r_graph
+#print axioms Entelia.Core.Runs.ProgramRun.r_inv
+#print axioms Entelia.Core.StandardProgram.translation_read_handled
+#print axioms Entelia.Core.Runs.ProgramRun.r_reads
+#print axioms Entelia.Core.Bootstrap.UserRootParams.user_wellFormed
+#print axioms Entelia.Core.Bootstrap.UserRootParams.user_provenance
+#print axioms Entelia.Core.Bootstrap.UserRootParams.user_keeps_e0
+#print axioms Entelia.Core.Bootstrap.user_retention
+#print axioms Entelia.Core.Bootstrap.UserRootParams.root_wellFormed
+#print axioms Entelia.Core.Bootstrap.UserRootParams.root_admin_only_configuration
+#print axioms Entelia.Core.Bootstrap.UserRootParams.root_transition_entries
+#print axioms Entelia.Core.Bootstrap.UserRootParams.root_keeps_held
+#print axioms Entelia.Core.Bootstrap.UserRootParams.root_handler_names_nodup
+#print axioms Entelia.Core.Bootstrap.UserRootParams.root_transition_names_nodup
+#print axioms Entelia.Core.Bootstrap.root_ownership_consistency
+#print axioms Entelia.Core.Bootstrap.root_discovery
+#print axioms Entelia.Core.Bootstrap.user_no_term
+#print axioms Entelia.Core.Bootstrap.user_live_retains_e0
+#print axioms Entelia.Core.Bootstrap.root_configuration_endpoint
+#print axioms Entelia.Core.Bootstrap.e0_writes_by_user
+#print axioms Entelia.Core.Bootstrap.request_provenance
+#print axioms Entelia.Core.Bootstrap.root_names_unique
+#print axioms Entelia.Core.Runs.BootstrapRun.programs
+#print axioms Entelia.Core.Runs.BootstrapRun.typed_run
+#print axioms Entelia.Core.Runs.BootstrapRun.created
+#print axioms Entelia.Core.Runs.BootstrapRun.connected
+#print axioms Entelia.Core.Runs.BootstrapRun.final_root
+#print axioms Entelia.Core.Runs.BootstrapRun.user_retention_run
+#print axioms Entelia.Core.Runs.BootstrapRun.configuration_endpoint_run
+#print axioms Entelia.Core.Runs.BootstrapRun.names_run
+#print axioms Entelia.Core.Runs.BootstrapRun.provenance_run
+#print axioms Entelia.Core.Runs.BootstrapRun.discovery_run
+#print axioms Entelia.Core.Runs.BootstrapRun.refuse_register_e0n
+#print axioms Entelia.Core.Runs.BootstrapRun.refuse_nonadmin
+#print axioms Entelia.Core.Runs.BootstrapRun.refusals_run
 
 -- Entelia-Core: contracts (C3.4–C3.6, C4.2, C5.2, C6.1–C6.2) and the C8.4 statements
-#print axioms Entelia.Core.core_run_reachable
-#print axioms Entelia.Core.core_run_reachable_dem
+#print axioms Entelia.Core.coreRun_reachable
+#print axioms Entelia.Core.coreRun_reachable_distributed
 #print axioms Entelia.Core.answers_grounded_of_no_answer
 #print axioms Entelia.Core.answer_accepted
 #print axioms Entelia.Core.release_step
@@ -501,8 +501,8 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Core.Provider.childFold_owner
 #print axioms Entelia.Core.Provider.childHeld_owner
 #print axioms Entelia.Core.Provider.spawned_child
-#print axioms Entelia.Core.core_run_at
-#print axioms Entelia.Core.core_run_valid
+#print axioms Entelia.Core.coreRun_at
+#print axioms Entelia.Core.coreRun_valid
 #print axioms Entelia.Core.provisioning_correctness
 #print axioms Entelia.Core.child_counterparts
 #print axioms Entelia.Core.discovery_correctness
@@ -510,192 +510,192 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Core.observed_ownership
 #print axioms Entelia.Core.registration_consistency
 #print axioms Entelia.Core.composition_unit
-#print axioms Entelia.Core.origin_from
+#print axioms Entelia.Core.originFrom_of_run
 #print axioms Entelia.Core.payload_from_prefix
 #print axioms Entelia.Core.journal_provenance
 #print axioms Entelia.Core.write_owner
 #print axioms Entelia.Core.retained_commitsAt
 #print axioms Entelia.Core.ownerIs_unique
-#print axioms Entelia.Core.xfer_owner
+#print axioms Entelia.Core.transfer_by_owner
 #print axioms Entelia.Core.system_composition
 #print axioms Entelia.Core.linked_append
-#print axioms Entelia.Core.filter_prefix
-#print axioms Entelia.Core.lInv_step
+#print axioms Entelia.Core.filter_journalPosition_prefix
+#print axioms Entelia.Core.linkedInvariantAt_step
 #print axioms Entelia.Core.retained_linked
-#print axioms Entelia.Core.linked_get
-#print axioms Entelia.Core.Witness.ProviderParams.intake
-#print axioms Entelia.Core.Witness.ProviderParams.commit_shape
-#print axioms Entelia.Core.Witness.ProviderParams.no_term
-#print axioms Entelia.Core.Witness.ProviderParams.jobs_invariant
-#print axioms Entelia.Core.Witness.ProviderParams.grantSteps_mem
+#print axioms Entelia.Core.linked_getElem
+#print axioms Entelia.Core.Witness.GenericProvider.intake_facts
+#print axioms Entelia.Core.Witness.GenericProvider.commit_shape
+#print axioms Entelia.Core.Witness.GenericProvider.commit_not_terminate
+#print axioms Entelia.Core.Witness.GenericProvider.jobsRead_invariant
+#print axioms Entelia.Core.Witness.GenericProvider.mem_grantSteps
 #print axioms Entelia.Core.Witness.childFold_after
-#print axioms Entelia.Core.Witness.childFold_grants
-#print axioms Entelia.Core.Witness.grants_idx
-#print axioms Entelia.Core.Witness.grants_path
-#print axioms Entelia.Core.Witness.ProviderParams.childFold_ho
-#print axioms Entelia.Core.Witness.ProviderParams.prov_fresh
-#print axioms Entelia.Core.Witness.ProviderParams.prov_effect_data
-#print axioms Entelia.Core.Witness.ProviderParams.ext_fresh
-#print axioms Entelia.Core.Witness.ProviderParams.ext_effect_data
-#print axioms Entelia.Core.Witness.ProviderParams.ext_effect
-#print axioms Entelia.Core.Witness.ProviderParams.prov_effect
-#print axioms Entelia.Core.Witness.ProviderParams.answers_grounded
-#print axioms Entelia.Core.Witness.ProviderParams.provider_contract
-#print axioms Entelia.Core.Witness.ProviderParams.provider_conforms
-#print axioms Entelia.Core.Witness.look_unbind_of
-#print axioms Entelia.Core.Witness.chain_bound
-#print axioms Entelia.Core.Witness.RegistryParams.intake
-#print axioms Entelia.Core.Witness.RegistryParams.commit_shape
-#print axioms Entelia.Core.Witness.RegistryParams.no_term
-#print axioms Entelia.Core.Witness.RegistryParams.firstQ_intake
-#print axioms Entelia.Core.Witness.RegistryParams.headJob_of_T
-#print axioms Entelia.Core.Witness.RegistryParams.read_in_commit
-#print axioms Entelia.Core.Witness.RegistryParams.queueRead_sound
-#print axioms Entelia.Core.Witness.RegistryParams.adds_shape
-#print axioms Entelia.Core.Witness.RegistryParams.jobs_intake
-#print axioms Entelia.Core.Witness.RegistryParams.invariant
-#print axioms Entelia.Core.Witness.RegistryParams.queueRead_unique
-#print axioms Entelia.Core.Witness.RegistryParams.adds_unique_name
-#print axioms Entelia.Core.Witness.RegistryParams.request_spec
-#print axioms Entelia.Core.Witness.RegistryParams.create_effect
-#print axioms Entelia.Core.Witness.RegistryParams.head_above
-#print axioms Entelia.Core.Witness.RegistryParams.addition_assignment
-#print axioms Entelia.Core.Witness.RegistryParams.frag_owned
-#print axioms Entelia.Core.Witness.RegistryParams.consistent
-#print axioms Entelia.Core.Witness.RegistryParams.answers_grounded
-#print axioms Entelia.Core.Witness.RegistryParams.registry_contract
-#print axioms Entelia.Core.Witness.RegistryParams.registry_conforms
-#print axioms Entelia.Core.Witness.RegistryParams.provFrag_cases
-#print axioms Entelia.Core.Witness.RegistryParams.provFrag_owned
+#print axioms Entelia.Core.Witness.childFold_grantSteps
+#print axioms Entelia.Core.Witness.accessGrants_indices
+#print axioms Entelia.Core.Witness.grantSteps_keep_owned
+#print axioms Entelia.Core.Witness.GenericProvider.childFold_handoverSteps
+#print axioms Entelia.Core.Witness.GenericProvider.provisioningSteps_fresh
+#print axioms Entelia.Core.Witness.GenericProvider.provisioningSteps_effect
+#print axioms Entelia.Core.Witness.GenericProvider.externalProvisioningSteps_fresh
+#print axioms Entelia.Core.Witness.GenericProvider.externalProvisioningSteps_effect
+#print axioms Entelia.Core.Witness.GenericProvider.external_provisioning_effect
+#print axioms Entelia.Core.Witness.GenericProvider.provisioning_effect
+#print axioms Entelia.Core.Witness.GenericProvider.answers_grounded
+#print axioms Entelia.Core.Witness.GenericProvider.satisfies_contract
+#print axioms Entelia.Core.Witness.GenericProvider.satisfies_contract_throughout
+#print axioms Entelia.Core.Witness.entryOf_unbind_of
+#print axioms Entelia.Core.Witness.sequenceChain_bound
+#print axioms Entelia.Core.Witness.GenericRegistry.intake_facts
+#print axioms Entelia.Core.Witness.GenericRegistry.commit_shape
+#print axioms Entelia.Core.Witness.GenericRegistry.commit_not_terminate
+#print axioms Entelia.Core.Witness.GenericRegistry.firstQueuedJob_intake
+#print axioms Entelia.Core.Witness.GenericRegistry.headJob_of_transition
+#print axioms Entelia.Core.Witness.GenericRegistry.read_in_commit
+#print axioms Entelia.Core.Witness.GenericRegistry.isQueueRead_sound
+#print axioms Entelia.Core.Witness.GenericRegistry.adds_shape
+#print axioms Entelia.Core.Witness.GenericRegistry.jobsRead_intake
+#print axioms Entelia.Core.Witness.GenericRegistry.queueInvariant
+#print axioms Entelia.Core.Witness.GenericRegistry.isQueueRead_unique
+#print axioms Entelia.Core.Witness.GenericRegistry.adds_unique_name
+#print axioms Entelia.Core.Witness.GenericRegistry.assignedRequest_spec
+#print axioms Entelia.Core.Witness.GenericRegistry.create_effect
+#print axioms Entelia.Core.Witness.GenericRegistry.head_above
+#print axioms Entelia.Core.Witness.GenericRegistry.addition_assignment
+#print axioms Entelia.Core.Witness.GenericRegistry.transition_keeps_owned
+#print axioms Entelia.Core.Witness.GenericRegistry.consistent
+#print axioms Entelia.Core.Witness.GenericRegistry.answers_grounded
+#print axioms Entelia.Core.Witness.GenericRegistry.satisfies_contract
+#print axioms Entelia.Core.Witness.GenericRegistry.satisfies_contract_throughout
+#print axioms Entelia.Core.Witness.GenericRegistry.mem_providerPart_provisioningSteps
+#print axioms Entelia.Core.Witness.GenericRegistry.providerPart_steps_keep_owned
 #print axioms Entelia.Core.Registry.provider_of_registry
-#print axioms Entelia.Core.Witness.ProviderParams.valid
-#print axioms Entelia.Core.Witness.RegistryParams.valid
-#print axioms Entelia.Core.Witness.historyFrom_all
-#print axioms Entelia.Core.Witness.conformsThroughout_of_commits
-#print axioms Entelia.Core.Witness.stateFrom_journal
-#print axioms Entelia.Core.Witness.creData_prefix
-#print axioms Entelia.Core.RunA.programs
-#print axioms Entelia.Core.RunA.kept
-#print axioms Entelia.Core.RunA.initAgree
-#print axioms Entelia.Core.RunA.created
-#print axioms Entelia.Core.RunA.discovered
-#print axioms Entelia.Core.RunA.provisioned
-#print axioms Entelia.Core.RunA.answered
-#print axioms Entelia.Core.RunA.child_view
-#print axioms Entelia.Core.RunA.arrived4
-#print axioms Entelia.Core.RunA.child_connected
-#print axioms Entelia.Core.RunA.step21
-#print axioms Entelia.Core.RunA.runCS
-#print axioms Entelia.Core.RunA.typed_run
-#print axioms Entelia.Core.RunA.hrun
-#print axioms Entelia.Core.RunA.journal_ext
-#print axioms Entelia.Core.RunA.provider_run
-#print axioms Entelia.Core.RunA.interp
-#print axioms Entelia.Core.RunA.registry_run
-#print axioms Entelia.Core.RunA.canP
-#print axioms Entelia.Core.RunA.effP
-#print axioms Entelia.Core.RunA.child_exact
-#print axioms Entelia.Core.RunB.programs
-#print axioms Entelia.Core.RunB.kept
-#print axioms Entelia.Core.RunB.userB_of
-#print axioms Entelia.Core.RunB.rootB_of
-#print axioms Entelia.Core.RunB.step15
-#print axioms Entelia.Core.RunB.registry_created
-#print axioms Entelia.Core.RunB.answered
-#print axioms Entelia.Core.RunB.step20
-#print axioms Entelia.Core.RunB.bound1
-#print axioms Entelia.Core.RunB.step21
-#print axioms Entelia.Core.RunB.restored
-#print axioms Entelia.Core.RunB.step23
-#print axioms Entelia.Core.RunB.found
-#print axioms Entelia.Core.RunB.runCS
-#print axioms Entelia.Core.RunB.typed_run
-#print axioms Entelia.Core.RunB.hrun
-#print axioms Entelia.Core.RunB.creData_run
-#print axioms Entelia.Core.RunB.provider_run
-#print axioms Entelia.Core.RunB.registry_run
-#print axioms Entelia.Core.RunB.registry_run_Q
-#print axioms Entelia.Core.RunB.canP
-#print axioms Entelia.Core.RunB.canQ
-#print axioms Entelia.Core.RunB.effP
-#print axioms Entelia.Core.RunB.registry_child_exact
-#print axioms Entelia.Core.RunB.designates_vQ
-#print axioms Entelia.Core.RunB.q_initial
-#print axioms Entelia.Core.RunB.registration_Q
-#print axioms Entelia.Core.RunB.noOtherMove_Q2
-#print axioms Entelia.Core.RunB.discovered_Q
-#print axioms Entelia.Core.RunC.programs
-#print axioms Entelia.Core.RunC.created
-#print axioms Entelia.Core.RunC.arrivedL
-#print axioms Entelia.Core.RunC.arrivedP
-#print axioms Entelia.Core.RunC.provisioned
-#print axioms Entelia.Core.RunC.arrivedA
-#print axioms Entelia.Core.RunC.delivered
-#print axioms Entelia.Core.RunC.used
-#print axioms Entelia.Core.RunC.runCS
-#print axioms Entelia.Core.RunC.typed_run
-#print axioms Entelia.Core.RunC.hrun
-#print axioms Entelia.Core.RunC.runHyp
-#print axioms Entelia.Core.RunC.provider_run
-#print axioms Entelia.Core.RunC.registry_run
-#print axioms Entelia.Core.RunC.canAll
-#print axioms Entelia.Core.RunC.histR10
-#print axioms Entelia.Core.RunC.histP15
-#print axioms Entelia.Core.RunC.histA20
-#print axioms Entelia.Core.RunC.movesR3
-#print axioms Entelia.Core.RunC.movesP1
-#print axioms Entelia.Core.RunC.kept_of
-#print axioms Entelia.Core.RunC.keep_gp
-#print axioms Entelia.Core.RunC.keep_f5p
-#print axioms Entelia.Core.RunC.keep_f5n
-#print axioms Entelia.Core.RunC.keep_ddn
-#print axioms Entelia.Core.RunC.keep_ddp
-#print axioms Entelia.Core.RunC.lookupCond
-#print axioms Entelia.Core.RunC.provCond
-#print axioms Entelia.Core.RunC.confP
-#print axioms Entelia.Core.RunC.delivery
-#print axioms Entelia.Core.RunC.undisturbed
-#print axioms Entelia.Core.RunC.otherCommitsA
-#print axioms Entelia.Core.RunC.acceptsB
-#print axioms Entelia.Core.RunC.acceptB
-#print axioms Entelia.Core.RunC.exec_B
-#print axioms Entelia.Core.RunC.refKept
-#print axioms Entelia.Core.RunC.composed
-#print axioms Entelia.Core.RunD.disjoint
-#print axioms Entelia.Core.RunD.rootV
-#print axioms Entelia.Core.RunD.programs
-#print axioms Entelia.Core.RunD.step9
-#print axioms Entelia.Core.RunD.rootB1
-#print axioms Entelia.Core.RunD.rootB2
-#print axioms Entelia.Core.RunD.provisioned
-#print axioms Entelia.Core.RunD.typed_run
-#print axioms Entelia.Core.RunD.hrun
-#print axioms Entelia.Core.RunD.histR
-#print axioms Entelia.Core.RunD.create_registered
-#print axioms Entelia.Core.RunD.ordinary_unregistered
-#print axioms Entelia.Core.RunD.registry_run
-#print axioms Entelia.Core.RunD.provider_run
-#print axioms Entelia.Core.RunD.roles_together
-#print axioms Entelia.Core.RunD.canR
-#print axioms Entelia.Core.RunD.effR
-#print axioms Entelia.Core.RunD.child_exact
-#print axioms Entelia.Core.RunE.programs
-#print axioms Entelia.Core.RunE.step7
-#print axioms Entelia.Core.RunE.provB1
-#print axioms Entelia.Core.RunE.provisioned
-#print axioms Entelia.Core.RunE.effP
-#print axioms Entelia.Core.RunE.ext_exact
-#print axioms Entelia.Core.RunE.step10
-#print axioms Entelia.Core.RunE.lfB1
-#print axioms Entelia.Core.RunE.returned
-#print axioms Entelia.Core.RunE.owns_none
-#print axioms Entelia.Core.RunE.step13
-#print axioms Entelia.Core.RunE.lfB2
-#print axioms Entelia.Core.RunE.ended
-#print axioms Entelia.Core.RunE.step15
-#print axioms Entelia.Core.RunE.provB2
-#print axioms Entelia.Core.RunE.provisioned2
-#print axioms Entelia.Core.RunE.typed_run
-#print axioms Entelia.Core.RunE.hrun
-#print axioms Entelia.Core.RunE.provider_run
-#print axioms Entelia.Core.RunE.histP
+#print axioms Entelia.Core.Witness.GenericProvider.wellFormed
+#print axioms Entelia.Core.Witness.GenericRegistry.wellFormed
+#print axioms Entelia.Core.historyFrom_all
+#print axioms Entelia.Core.satisfiedThroughout_of_commits
+#print axioms Entelia.Core.stateFrom_journal_prefix
+#print axioms Entelia.Core.creData_prefix
+#print axioms Entelia.Core.Runs.Provisioning.programs
+#print axioms Entelia.Core.Runs.Provisioning.keptFor_all
+#print axioms Entelia.Core.Runs.Provisioning.initAgree
+#print axioms Entelia.Core.Runs.Provisioning.created
+#print axioms Entelia.Core.Runs.Provisioning.discovered
+#print axioms Entelia.Core.Runs.Provisioning.provisioned
+#print axioms Entelia.Core.Runs.Provisioning.answered
+#print axioms Entelia.Core.Runs.Provisioning.child_view
+#print axioms Entelia.Core.Runs.Provisioning.arrived4
+#print axioms Entelia.Core.Runs.Provisioning.child_connected
+#print axioms Entelia.Core.Runs.Provisioning.step21
+#print axioms Entelia.Core.Runs.Provisioning.conforming_run
+#print axioms Entelia.Core.Runs.Provisioning.typed_run
+#print axioms Entelia.Core.Runs.Provisioning.coreRun
+#print axioms Entelia.Core.Runs.Provisioning.journal_extends
+#print axioms Entelia.Core.Runs.Provisioning.provider_satisfies_contract_throughout
+#print axioms Entelia.Core.Runs.Provisioning.interpretsState
+#print axioms Entelia.Core.Runs.Provisioning.registry_satisfies_contract_throughout
+#print axioms Entelia.Core.Runs.Provisioning.canonicalNames_P
+#print axioms Entelia.Core.Runs.Provisioning.provisioning_effect_P
+#print axioms Entelia.Core.Runs.Provisioning.child_exact
+#print axioms Entelia.Core.Runs.RuntimeRegistry.programs
+#print axioms Entelia.Core.Runs.RuntimeRegistry.keptFor_all
+#print axioms Entelia.Core.Runs.RuntimeRegistry.user_program_of_instance
+#print axioms Entelia.Core.Runs.RuntimeRegistry.root_program_of_instance
+#print axioms Entelia.Core.Runs.RuntimeRegistry.step15
+#print axioms Entelia.Core.Runs.RuntimeRegistry.registry_created
+#print axioms Entelia.Core.Runs.RuntimeRegistry.answered
+#print axioms Entelia.Core.Runs.RuntimeRegistry.step20
+#print axioms Entelia.Core.Runs.RuntimeRegistry.bound_before_restore
+#print axioms Entelia.Core.Runs.RuntimeRegistry.step21
+#print axioms Entelia.Core.Runs.RuntimeRegistry.restored
+#print axioms Entelia.Core.Runs.RuntimeRegistry.step23
+#print axioms Entelia.Core.Runs.RuntimeRegistry.found
+#print axioms Entelia.Core.Runs.RuntimeRegistry.conforming_run
+#print axioms Entelia.Core.Runs.RuntimeRegistry.typed_run
+#print axioms Entelia.Core.Runs.RuntimeRegistry.coreRun
+#print axioms Entelia.Core.Runs.RuntimeRegistry.creData_constant
+#print axioms Entelia.Core.Runs.RuntimeRegistry.provider_satisfies_contract_throughout
+#print axioms Entelia.Core.Runs.RuntimeRegistry.registry_satisfies_contract_throughout
+#print axioms Entelia.Core.Runs.RuntimeRegistry.registry_Q_satisfies_contract_throughout
+#print axioms Entelia.Core.Runs.RuntimeRegistry.canonicalNames_P
+#print axioms Entelia.Core.Runs.RuntimeRegistry.canonicalNames_Q
+#print axioms Entelia.Core.Runs.RuntimeRegistry.provisioning_effect_P
+#print axioms Entelia.Core.Runs.RuntimeRegistry.registry_child_exact
+#print axioms Entelia.Core.Runs.RuntimeRegistry.designates_vQ
+#print axioms Entelia.Core.Runs.RuntimeRegistry.Q_initial_owned
+#print axioms Entelia.Core.Runs.RuntimeRegistry.registration_consistency_Q
+#print axioms Entelia.Core.Runs.RuntimeRegistry.noOtherMove_Q2
+#print axioms Entelia.Core.Runs.RuntimeRegistry.discovered_Q
+#print axioms Entelia.Core.Runs.Composition.programs
+#print axioms Entelia.Core.Runs.Composition.created
+#print axioms Entelia.Core.Runs.Composition.arrivedL
+#print axioms Entelia.Core.Runs.Composition.arrivedP
+#print axioms Entelia.Core.Runs.Composition.provisioned
+#print axioms Entelia.Core.Runs.Composition.arrivedA
+#print axioms Entelia.Core.Runs.Composition.delivered
+#print axioms Entelia.Core.Runs.Composition.used
+#print axioms Entelia.Core.Runs.Composition.conforming_run
+#print axioms Entelia.Core.Runs.Composition.typed_run
+#print axioms Entelia.Core.Runs.Composition.coreRun
+#print axioms Entelia.Core.Runs.Composition.runHypotheses
+#print axioms Entelia.Core.Runs.Composition.provider_satisfies_contract_throughout
+#print axioms Entelia.Core.Runs.Composition.registry_satisfies_contract_throughout
+#print axioms Entelia.Core.Runs.Composition.canonicalNames_all
+#print axioms Entelia.Core.Runs.Composition.histR10
+#print axioms Entelia.Core.Runs.Composition.histP15
+#print axioms Entelia.Core.Runs.Composition.histA20
+#print axioms Entelia.Core.Runs.Composition.movesR3
+#print axioms Entelia.Core.Runs.Composition.movesP1
+#print axioms Entelia.Core.Runs.Composition.keptByHolder_of
+#print axioms Entelia.Core.Runs.Composition.keptByHolder_gp
+#print axioms Entelia.Core.Runs.Composition.keptByHolder_f5p
+#print axioms Entelia.Core.Runs.Composition.keptByHolder_f5n
+#print axioms Entelia.Core.Runs.Composition.keptByHolder_ddn
+#print axioms Entelia.Core.Runs.Composition.keptByHolder_ddp
+#print axioms Entelia.Core.Runs.Composition.lookup_conditions
+#print axioms Entelia.Core.Runs.Composition.provisioning_conditions
+#print axioms Entelia.Core.Runs.Composition.provider_conforms_each_commit
+#print axioms Entelia.Core.Runs.Composition.delivery
+#print axioms Entelia.Core.Runs.Composition.undisturbed
+#print axioms Entelia.Core.Runs.Composition.noEnvironmentMessage_other_commits_A
+#print axioms Entelia.Core.Runs.Composition.child_accepts_environment
+#print axioms Entelia.Core.Runs.Composition.child_acceptance_throughout
+#print axioms Entelia.Core.Runs.Composition.creB_executor
+#print axioms Entelia.Core.Runs.Composition.registryRef_kept
+#print axioms Entelia.Core.Runs.Composition.composed
+#print axioms Entelia.Core.Runs.CombinedRoles.request_classes_disjoint
+#print axioms Entelia.Core.Runs.CombinedRoles.root_wellFormed
+#print axioms Entelia.Core.Runs.CombinedRoles.programs
+#print axioms Entelia.Core.Runs.CombinedRoles.step9
+#print axioms Entelia.Core.Runs.CombinedRoles.root_conforms_1
+#print axioms Entelia.Core.Runs.CombinedRoles.root_conforms_2
+#print axioms Entelia.Core.Runs.CombinedRoles.provisioned
+#print axioms Entelia.Core.Runs.CombinedRoles.typed_run
+#print axioms Entelia.Core.Runs.CombinedRoles.coreRun
+#print axioms Entelia.Core.Runs.CombinedRoles.histR
+#print axioms Entelia.Core.Runs.CombinedRoles.create_registered
+#print axioms Entelia.Core.Runs.CombinedRoles.ordinary_unregistered
+#print axioms Entelia.Core.Runs.CombinedRoles.registry_satisfies_contract_throughout
+#print axioms Entelia.Core.Runs.CombinedRoles.provider_satisfies_contract_throughout
+#print axioms Entelia.Core.Runs.CombinedRoles.roles_together
+#print axioms Entelia.Core.Runs.CombinedRoles.canonicalNames_R
+#print axioms Entelia.Core.Runs.CombinedRoles.provisioning_effect_R
+#print axioms Entelia.Core.Runs.CombinedRoles.child_exact
+#print axioms Entelia.Core.Runs.ExternalProvisioning.programs
+#print axioms Entelia.Core.Runs.ExternalProvisioning.step7
+#print axioms Entelia.Core.Runs.ExternalProvisioning.provider_conforms_1
+#print axioms Entelia.Core.Runs.ExternalProvisioning.provisioned
+#print axioms Entelia.Core.Runs.ExternalProvisioning.provisioning_effect_P
+#print axioms Entelia.Core.Runs.ExternalProvisioning.external_child_exact
+#print axioms Entelia.Core.Runs.ExternalProvisioning.step10
+#print axioms Entelia.Core.Runs.ExternalProvisioning.endingChild_conforms_1
+#print axioms Entelia.Core.Runs.ExternalProvisioning.returned
+#print axioms Entelia.Core.Runs.ExternalProvisioning.child_owns_nothing
+#print axioms Entelia.Core.Runs.ExternalProvisioning.step13
+#print axioms Entelia.Core.Runs.ExternalProvisioning.endingChild_conforms_2
+#print axioms Entelia.Core.Runs.ExternalProvisioning.ended
+#print axioms Entelia.Core.Runs.ExternalProvisioning.step15
+#print axioms Entelia.Core.Runs.ExternalProvisioning.provider_conforms_2
+#print axioms Entelia.Core.Runs.ExternalProvisioning.provisioned2
+#print axioms Entelia.Core.Runs.ExternalProvisioning.typed_run
+#print axioms Entelia.Core.Runs.ExternalProvisioning.coreRun
+#print axioms Entelia.Core.Runs.ExternalProvisioning.provider_satisfies_contract_throughout
+#print axioms Entelia.Core.Runs.ExternalProvisioning.histP
