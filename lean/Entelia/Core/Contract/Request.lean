@@ -16,12 +16,12 @@
   scope): every other step of the executor is free. They are predicates on a history, never
   premises of a transition.
 
-  Occurrences are steps: a request occurrence is a read step consuming exactly the request,
-  an answer occurrence a write step writing exactly the answer. A read of several messages at
-  once is legal; its messages are not request occurrences. Rule 4.10 reads any sub-multiset,
-  so a responder can always read requests one per step.
+  Occurrences are message occurrences, as in G5 (`c_provenance`): payloads are multisets in the
+  free payload monoid `Msgs Msg`, and a read or write step carries every message occurrence of
+  its payload. A message occurrence is a step occurrence, a message `μ`, and a copy index
+  `n < count μ v` of the step's payload `v`. So one read may take in several requests, and one
+  write may carry several answers; each is an occurrence of its own.
 -/
-
 import Entelia.Core.Contract.Trace
 
 namespace Entelia.Core
@@ -31,6 +31,7 @@ open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.CEM
 set_option linter.unusedSectionVars false
 
 variable {U E C : Type} [DecidableEq U] [DecidableEq E] [CommMonoid C]
+variable {Msg : Type} [DecidableEq Msg]
 
 /-! ## The protocol -/
 
@@ -40,78 +41,95 @@ inductive Out (E : Type) where
   | refused
 
 /-- C3.4, C3.5, C6.1: what a protocol fixes once for every program that interoperates
-    through it: the answer function `ans(v) = (m, out)`, the class `Stop`, and the
-    environment message `env(d)`. Their encodings are the protocol's. -/
-structure Protocol (E C : Type) where
-  ans : C → Option (C × Out E)
-  stop : C → Prop
-  env : C → Option (Ref E)
+    through it, on single messages: the answer function `ans(v) = (m, out)`, the class
+    `Stop`, and the environment message `env(d)`. Their encodings are the protocol's. -/
+structure Protocol (E Msg : Type) where
+  ans : Msg → Option (Msg × Out E)
+  stop : Msg → Prop
+  env : Msg → Option (Ref E)
 
 /-- C3.5: the protocol gives `Stop` no other meaning of its own: a `Stop` message is neither
     an answer nor an environment message. -/
-def Protocol.StopOnly (π : Protocol E C) : Prop :=
+def Protocol.StopOnly (π : Protocol E Msg) : Prop :=
   ∀ v, π.stop v → π.ans v = none ∧ π.env v = none
 
 /-- C3.5 (X2) for a role: the messages the role interprets (`cls`, for example its requests)
     contain no `Stop` message. Acting on `Stop` is the receiver's policy; there is no
     obligation and no required ending state. -/
-def X2 (π : Protocol E C) (cls : C → Prop) : Prop := ∀ v, π.stop v → ¬ cls v
+def X2 (π : Protocol E Msg) (cls : Msg → Prop) : Prop := ∀ v, π.stop v → ¬ cls v
 
-/-! ## Occurrences -/
+/-! ## Message occurrences (G5) -/
 
-/-- An answer occurrence: a write through `cb` of a message `v` with `ans(v) = (m, out)`. -/
-def AnsOcc (π : Protocol E C) (h : List (LCommit E C)) (o : Occ) (cb : Ref E) (m : C)
-    (out : Out E) : Prop :=
-  ∃ d v, stepAt h o = some (.write cb d v) ∧ π.ans v = some (m, out)
+/-- A message occurrence: copy `n` of message `msg` in the payload of the step at `o`. -/
+structure MOcc (Msg : Type) where
+  o : Occ
+  msg : Msg
+  n : Nat
 
-/-- A read occurrence of `m` through `cb`. -/
-def ReadOcc (h : List (LCommit E C)) (o : Occ) (cb : Ref E) (m : C) : Prop :=
-  ∃ u, stepAt h o = some (.read cb u m)
+/-- A read occurrence through `cb`: the step at `mo.o` reads through `cb` a payload with more
+    than `mo.n` copies of `mo.msg`. -/
+def ReadOcc (h : List (LCommit E (Msgs Msg))) (mo : MOcc Msg) (cb : Ref E) : Prop :=
+  ∃ u v, stepAt h mo.o = some (.read cb u v) ∧ mo.n < Msgs.count mo.msg v
 
-/-- A write occurrence of `v` through `p`. -/
-def WriteOcc (h : List (LCommit E C)) (o : Occ) (p : Ref E) (v : C) : Prop :=
-  ∃ d, stepAt h o = some (.write p d v)
+/-- A write occurrence through `p`. -/
+def WriteOcc (h : List (LCommit E (Msgs Msg))) (mo : MOcc Msg) (p : Ref E) : Prop :=
+  ∃ d v, stepAt h mo.o = some (.write p d v) ∧ mo.n < Msgs.count mo.msg v
+
+/-- An answer occurrence through `cb`: a write occurrence of a message `μ` with
+    `ans(μ) = (m, out)`. -/
+def AnsOcc (π : Protocol E Msg) (h : List (LCommit E (Msgs Msg))) (mo : MOcc Msg) (cb : Ref E)
+    (m : Msg) (out : Out E) : Prop :=
+  WriteOcc h mo cb ∧ π.ans mo.msg = some (m, out)
 
 /-- A role's acceptance policy: request `m`, read through `cb`, on the view at the read. -/
-abbrev Policy (E C : Type) := LView E C → Ref E → C → Prop
+abbrev Policy (E Msg : Type) := LView E (Msgs Msg) → Ref E → Msg → Prop
 
 /-- A role's effects: `ResultOf(m, c, N, S)`, with `cb = c̄` the responder's end: the steps
     `S` (indices) of a commit with view `Λ` and steps `lw` execute request `m` received
-    through `cb`, produce the endpoints `N` and transfer them over `cb`. -/
-abbrev Effects (E C : Type) :=
-  C → Ref E → List (Ref E) → LView E C → List (LStep E C) → List Nat → Prop
+    through `cb` and produce the endpoints `N`. What the steps are is the role's (R, P); X1
+    only associates them with answers. -/
+abbrev Effects (E Msg : Type) :=
+  Msg → Ref E → List (Ref E) → LView E (Msgs Msg) → List (LStep E (Msgs Msg)) → List Nat → Prop
+
+/-- A property of a role's effects, not of X1: every reported endpoint is transferred over
+    `cb` by a step of `S`. The effects of R (lookup) and P (handover) have it. -/
+def Effects.Transfers (RO : Effects E Msg) : Prop :=
+  ∀ m cb N Λ lw S, RO m cb N Λ lw S → ∀ g ∈ N, ∃ j ∈ S, lw[j]? = some (LStep.xfer g cb)
 
 /-! ## X1 -/
 
 /-- C3.4: the assignment of X1 on a history `h`: `asg` sends an answer occurrence to the read
     occurrence of its request; `eff` gives an ok-answer its commit and step set. -/
-structure X1Asg (π : Protocol E C) (Acc : Policy E C) (RO : Effects E C)
-    (h : List (LCommit E C)) where
-  asg : Occ → Occ
-  eff : Occ → Nat × List Nat
-  read : ∀ o cb m out, AnsOcc π h o cb m out → ReadOcc h (asg o) cb m ∧ (asg o).1 ≤ o.1
-  ok : ∀ o cb m N, AnsOcc π h o cb m (.ok N) →
-    (∃ Λ, viewAt h (asg o) = some Λ ∧ Acc Λ cb m) ∧
-    (asg o).1 ≤ (eff o).1 ∧ (eff o).1 ≤ o.1 ∧
-    ∃ c, h[(eff o).1]? = some c ∧ RO m cb N c.view c.steps (eff o).2
-  inj : ∀ o o' cb cb' m m' out out', AnsOcc π h o cb m out → AnsOcc π h o' cb' m' out' →
-    o ≠ o' → asg o ≠ asg o'
-  disj : ∀ o o' cb cb' m m' N N', AnsOcc π h o cb m (.ok N) → AnsOcc π h o' cb' m' (.ok N') →
-    o ≠ o' → (eff o).1 = (eff o').1 → ∀ i, i ∈ (eff o).2 → i ∉ (eff o').2
+structure X1Asg (π : Protocol E Msg) (Acc : Policy E Msg) (RO : Effects E Msg)
+    (h : List (LCommit E (Msgs Msg))) where
+  asg : MOcc Msg → MOcc Msg
+  eff : MOcc Msg → Nat × List Nat
+  read : ∀ mo cb m out, AnsOcc π h mo cb m out →
+    ReadOcc h (asg mo) cb ∧ (asg mo).msg = m ∧ (asg mo).o.1 ≤ mo.o.1
+  ok : ∀ mo cb m N, AnsOcc π h mo cb m (.ok N) →
+    (∃ Λ, viewAt h (asg mo).o = some Λ ∧ Acc Λ cb m) ∧
+    (asg mo).o.1 ≤ (eff mo).1 ∧ (eff mo).1 ≤ mo.o.1 ∧
+    ∃ c, h[(eff mo).1]? = some c ∧ RO m cb N c.view c.steps (eff mo).2
+  inj : ∀ mo mo' cb cb' m m' out out', AnsOcc π h mo cb m out → AnsOcc π h mo' cb' m' out' →
+    mo ≠ mo' → asg mo ≠ asg mo'
+  disj : ∀ mo mo' cb cb' m m' N N', AnsOcc π h mo cb m (.ok N) →
+    AnsOcc π h mo' cb' m' (.ok N') → mo ≠ mo' → (eff mo).1 = (eff mo').1 →
+    ∀ i, i ∈ (eff mo).2 → i ∉ (eff mo').2
 
 /-- C3.4 (X1): the executor contract on the responder's retained history. -/
-def X1 (π : Protocol E C) (Acc : Policy E C) (RO : Effects E C) (h : List (LCommit E C)) :
-    Prop :=
+def X1 (π : Protocol E Msg) (Acc : Policy E Msg) (RO : Effects E Msg)
+    (h : List (LCommit E (Msgs Msg))) : Prop :=
   Nonempty (X1Asg π Acc RO h)
 
 /-- X1 constrains only answers: a history with no answer occurrence conforms, whatever else
     it contains (operation scope). -/
-theorem x1_of_noAnswer {π : Protocol E C} {Acc : Policy E C} {RO : Effects E C}
-    {h : List (LCommit E C)} (hn : ∀ o cb m out, ¬ AnsOcc π h o cb m out) : X1 π Acc RO h :=
-  ⟨⟨id, fun _ => (0, []), fun o cb m out ha => absurd ha (hn o cb m out),
-    fun o cb m _N ha => absurd ha (hn o cb m _),
-    fun o _ cb _ m _ out _ ha => absurd ha (hn o cb m out),
-    fun o _ cb _ m _ _N _ ha => absurd ha (hn o cb m _)⟩⟩
+theorem x1_of_noAnswer {π : Protocol E Msg} {Acc : Policy E Msg} {RO : Effects E Msg}
+    {h : List (LCommit E (Msgs Msg))} (hn : ∀ mo cb m out, ¬ AnsOcc π h mo cb m out) :
+    X1 π Acc RO h :=
+  ⟨⟨id, fun _ => (0, []), fun mo cb m out ha => absurd ha (hn mo cb m out),
+    fun mo cb m _N ha => absurd ha (hn mo cb m _),
+    fun mo _ cb _ m _ out _ ha => absurd ha (hn mo cb m out),
+    fun mo _ cb _ m _ _N _ ha => absurd ha (hn mo cb m _)⟩⟩
 
 /-! ## X3: the release lemma (about the step) -/
 

@@ -6,8 +6,10 @@
   machine relation. This file gives:
 
   * the environment clause of standard provisioning (E0–E3), on the child's initial data;
-  * the child's side for `Pending`: acceptance of `env(d)` and no environment-dependent work
-    before readiness;
+  * the child's side for `Pending`: acceptance of `env(d)`, judged at every step, so no
+    temporary change of the representation inside a commit can leave `Pending(h)` except by
+    acceptance. While pending the executor has no environment endpoint, so it can do no
+    environment-dependent work; every other legal step is free;
   * the requester's E3 delivery commit (inheritance, Self, framing, substitution);
   * persistent access, a statement about a state.
 -/
@@ -21,6 +23,7 @@ open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.CEM
 set_option linter.unusedSectionVars false
 
 variable {U E C : Type} [DecidableEq U] [DecidableEq E] [CommMonoid C]
+variable {Msg : Type} [DecidableEq Msg]
 
 /-- C6.0: `RegistryRef`. -/
 inductive RegRef (E : Type) where
@@ -61,53 +64,70 @@ abbrev EnvClause (E C : Type) := C → Ref E → List (Ref E) → Option (Ref E)
 
 /-! ## The child's side of `Pending` (C6.1) -/
 
-/-- C6.1, acceptance, on one local execution: from `Pending(h)`, the execution ends the
-    executor, stays pending, or becomes `Endpoint(d)` after reading `env(d)` through `h` with
-    `d` owned and not an entry at that read; a registry adds `d` to its reserved endpoints.
-    Once set, the environment is not changed by a commit that reads an `env` message. -/
-def Accepts (π : Protocol E C) (ρ : EnvRep E C) (Λ : LView E C) (lw : List (LStep E C)) :
-    Prop :=
-  (∀ h, ρ.ref Λ.priv = some (.pending h) → ∀ Λ', lviewAfter Λ lw = some Λ' →
-    ρ.ref Λ'.priv = some (.pending h) ∨
-    ∃ d, ρ.ref Λ'.priv = some (.endpoint d) ∧ (ρ.isReg Λ'.priv → ρ.res Λ'.priv d) ∧
-      ∃ (i : Nat), ∃ u m Λi, lw[i]? = some (LStep.read h u m) ∧ π.env m = some d ∧
-        lviewAfter Λ (lw.take i) = some Λi ∧ Λi.owned d ∧ ¬ ρ.entry Λi.priv d) ∧
-  (∀ d, ρ.ref Λ.priv = some (.endpoint d) →
-    (∃ (i : Nat), ∃ p u m, lw[i]? = some (LStep.read p u m) ∧ π.env m ≠ none) →
-    ∀ Λ', lviewAfter Λ lw = some Λ' → ρ.ref Λ'.priv = some (.endpoint d))
+/-- An occurrence of an environment message `env(d)` in the payload `v`. -/
+def EnvIn (π : Protocol E Msg) (v : Msgs Msg) (d : Ref E) : Prop :=
+  ∃ μ, π.env μ = some d ∧ 0 < Msgs.count μ v
 
-/-- C6.1, Pending is committed program state: a step taken while the view is still pending
-    is a read (the acceptance, or deferral of other input) or a computation (recording
-    work), unless the execution ends the executor. So no environment-dependent work happens
-    before readiness. -/
-def PendingOK (ρ : EnvRep E C) (Λ : LView E C) (lw : List (LStep E C)) : Prop :=
-  LStep.term ∉ lw → ∀ (i : Nat), ∀ t Λi h, lw[i]? = some t → lviewAfter Λ (lw.take i) = some Λi →
-    ρ.ref Λi.priv = some (.pending h) → (∃ p u v, t = .read p u v) ∨ (∃ d, t = .comp d)
+/-- `v` carries some environment message. -/
+def AnyEnvIn (π : Protocol E Msg) (v : Msgs Msg) : Prop := ∃ d, EnvIn π v d
+
+/-- C6.1, acceptance, at step `i` of a local execution, from the view `Λi` before it to the
+    view `Λi'` after it:
+    * from `Pending(h)`, the step keeps `Pending(h)` or sets `Endpoint(d)`, where `env(d)` was
+      read through `h` by a step at or before `i` in this execution, `d` is owned and not an
+      entry after the step, and a registry has `d` reserved;
+    * from `Endpoint(d)`, a step that reads an `env` message keeps `Endpoint(d)`.
+    Other changes of the representation are the program's own. -/
+def AcceptStep (π : Protocol E Msg) (ρ : EnvRep E (Msgs Msg)) (lw : List (LStep E (Msgs Msg)))
+    (i : Nat) (t : LStep E (Msgs Msg)) (Λi Λi' : LView E (Msgs Msg)) : Prop :=
+  (∀ h, ρ.ref Λi.priv = some (.pending h) →
+    ρ.ref Λi'.priv = some (.pending h) ∨
+    ∃ d, ρ.ref Λi'.priv = some (.endpoint d) ∧ Λi'.owned d ∧ ¬ ρ.entry Λi'.priv d ∧
+      (ρ.isReg Λi'.priv → ρ.res Λi'.priv d) ∧
+      ∃ (i' : Nat), ∃ u v, i' ≤ i ∧ lw[i']? = some (LStep.read h u v) ∧ EnvIn π v d) ∧
+  (∀ d, ρ.ref Λi.priv = some (.endpoint d) → (∃ p u v, t = .read p u v ∧ AnyEnvIn π v) →
+    ρ.ref Λi'.priv = some (.endpoint d))
+
+/-- C6.1, acceptance on one local execution: every step satisfies `AcceptStep`. A step that
+    ends the executor has no view after it and is unconstrained. -/
+def Accepts (π : Protocol E Msg) (ρ : EnvRep E (Msgs Msg)) (Λ : LView E (Msgs Msg))
+    (lw : List (LStep E (Msgs Msg))) : Prop :=
+  ∀ (i : Nat), ∀ t Λi Λi', lw[i]? = some t → lviewAfter Λ (lw.take i) = some Λi →
+    lapply Λi t = some Λi' → AcceptStep π ρ lw i t Λi Λi'
 
 /-- The child's clause (H3, conformance part) on its retained history. -/
-def ChildOK (π : Protocol E C) (ρ : EnvRep E C) (h : List (LCommit E C)) : Prop :=
-  ∀ c ∈ h, Accepts π ρ c.view c.steps ∧ PendingOK ρ c.view c.steps
+def ChildOK (π : Protocol E Msg) (ρ : EnvRep E (Msgs Msg)) (h : List (LCommit E (Msgs Msg))) :
+    Prop :=
+  ∀ c ∈ h, Accepts π ρ c.view c.steps
 
 /-! ## The requester's E3 delivery (C6.1) -/
 
-/-- The number of `env` messages written through `g` in `lw`. -/
-def envWrites (π : Protocol E C) (g : Ref E) (lw : List (LStep E C)) : Nat :=
-  (lw.filter fun t => match t with
-    | .write p _ v => decide (p = g) && (π.env v).isSome
-    | _ => false).length
+/-- No `env` message occurrence is written through `g` in `lw` (H2 for other commits). -/
+def NoEnvOn (π : Protocol E Msg) (g : Ref E) (lw : List (LStep E (Msgs Msg))) : Prop :=
+  ∀ (j : Nat), ∀ u v, lw[j]? = some (LStep.write g u v) → ¬ AnyEnvIn π v
+
+/-- Exactly one `env` message occurrence is written through `g` in `lw`: copy 0 of `μ`, with
+    `env(μ) = d`, in the write at `i`. -/
+def OneEnvOn (π : Protocol E Msg) (g : Ref E) (d : Ref E) (lw : List (LStep E (Msgs Msg))) :
+    Prop :=
+  ∃ (i : Nat), ∃ u v μ, lw[i]? = some (LStep.write g u v) ∧ π.env μ = some d ∧
+    Msgs.count μ v = 1 ∧
+    ∀ (j : Nat), ∀ u' v' μ', lw[j]? = some (LStep.write g u' v') → π.env μ' ≠ none →
+      0 < Msgs.count μ' v' → j = i ∧ μ' = μ
 
 /-- C6.1, E3 delivery: one commit of the requester holding the handover end `g` gives the
-    child the endpoint `d` and writes exactly one `env(d)` on `g`:
+    child the endpoint `d` and writes exactly one `env(d)` occurrence on `g`:
     * inheritance or substitution: a dup across `r` (`r_A` or `r'`), whose new end `d` is
       transferred over `g`; the other new end goes to the owner of `r̄`;
     * Self or framing: a dup across `g`, which gives the child `d` directly; the requester
       keeps `d̄`.
     `r = none` is the second case. -/
-def Delivery (π : Protocol E C) (g : Ref E) (r : Option (Ref E)) (d : Ref E)
-    (lw : List (LStep E C)) : Prop :=
-  envWrites π g lw = 1 ∧ (∃ (i : Nat), ∃ u v, lw[i]? = some (LStep.write g u v) ∧ π.env v = some d) ∧
+def Delivery (π : Protocol E Msg) (g : Ref E) (r : Option (Ref E)) (d : Ref E)
+    (lw : List (LStep E (Msgs Msg))) : Prop :=
+  OneEnvOn π g d lw ∧
   match r with
-  | some r => ∃ (i j : Nat), ∃ f σ, lw[i]? = some (LStep.dup r f σ) ∧ d = ⟨f, σ⟩ ∧ lw[j]? = some (LStep.xfer d g)
+  | some r => ∃ (i j : Nat), ∃ f σ, lw[i]? = some (LStep.dup r f σ) ∧ d = ⟨f, σ⟩ ∧
+      lw[j]? = some (LStep.xfer d g)
   | none => ∃ (i : Nat), ∃ f σ, lw[i]? = some (LStep.dup g f σ) ∧ d = ⟨f, σ.flip⟩
 
 /-! ## Persistent access (C6.2 X4.2) -/
