@@ -1,9 +1,9 @@
 /-
   CEM — The instance (`spec/cem.md` K2)
 
-  `C_Core`: finite multisets of messages, as lists up to permutation (K2.1). `ℓ_Core = C × C`
+  `C_CEM`: finite multisets of messages, as lists up to permutation (K2.1). `ℓ_CEM = C × C`
   (K2.2). Types are a parameter (K2.3): a state of type `τ` is the singleton
-  `{⟨τ, s⟩}`, through an encoding of states as messages. `dec_Core(d) = (τ, s)` exactly when
+  `{⟨τ, s⟩}`, through an encoding of states as messages. `dec_CEM(d) = (τ, s)` exactly when
   `d` is that singleton. CEM fixes no type.
 -/
 
@@ -151,7 +151,7 @@ theorem theOnly_eq_some {d : MessageMultiset M} {m : M} (h : theOnly d = some m)
 
 end MessageMultiset
 
-/-- The CEM instance: data `C_Core`, unrestricted computation, the open types `T` with their
+/-- The CEM instance: data `C_CEM`, unrestricted computation, the open types `T` with their
     states, initial states and programs, and an encoding of states as messages with its
     partial inverse. -/
 def cemInstance (E Msg : Type) [DecidableEq Msg] (T : Type) (S : T → Type)
@@ -164,7 +164,7 @@ def cemInstance (E Msg : Type) [DecidableEq Msg] (T : Type) (S : T → Type)
   Init := Init
   program := B
 
-/-- K2.3: `dec_Core(d) = (τ, s)` exactly on the singleton `{⟨τ, s⟩}`. -/
+/-- K2.3: `dec_CEM(d) = (τ, s)` exactly on the singleton `{⟨τ, s⟩}`. -/
 theorem cemInstance_dec_single {E Msg : Type} [DecidableEq Msg] {T : Type} {S : T → Type}
     {Init : (τ : T) → S τ → Prop} {B : T → LocalView E (MessageMultiset Msg) → List (LocalStep E (MessageMultiset Msg)) → Prop}
     {decM : Msg → Option (Σ τ : T, S τ)} {enc : (Σ τ : T, S τ) → Msg}
@@ -173,7 +173,7 @@ theorem cemInstance_dec_single {E Msg : Type} [DecidableEq Msg] {T : Type} {S : 
   henc x
 
 /-- K2.3, both directions: when `decM` is the partial inverse of the encoding (it decodes
-    exactly the encoded states), `dec_Core(d) = (τ, s)` if and only if `d = {⟨τ, s⟩}`. -/
+    exactly the encoded states), `dec_CEM(d) = (τ, s)` if and only if `d = {⟨τ, s⟩}`. -/
 theorem cemInstance_dec_iff {E Msg : Type} [DecidableEq Msg] {T : Type} {S : T → Type}
     {Init : (τ : T) → S τ → Prop} {B : T → LocalView E (MessageMultiset Msg) → List (LocalStep E (MessageMultiset Msg)) → Prop}
     {decM : Msg → Option (Σ τ : T, S τ)} {enc : (Σ τ : T, S τ) → Msg}

@@ -34,7 +34,7 @@ Every model below uses one common relation for all executors: $\chi$ in $\mathsf
 | | Contains |
 |---|---|
 | Model (this document) | interfaces, their semantics, their realization through the DEM, and the guarantees that follow |
-| CEM ([`cem.md`](cem.md)) and Entelia-Core ([`core.md`](core.md)) | one instance $\mathcal I_{\mathrm{Core}}$: its data, its types and programs, its initial state, its Worker contract, and the system invariants proved for it |
+| CEM ([`cem.md`](cem.md)) and Entelia-Core ([`core.md`](core.md)) | one instance $\mathcal I_{\mathrm{CEM}}$: its data, its types and programs, its initial state, its Worker contract, and the system invariants proved for it |
 | SDK | programming interfaces corresponding to the model |
 | Implementation | concrete realizations: credential formats, authentication mechanisms, policy languages, agent algorithms, program loading, processes |
 
@@ -114,7 +114,7 @@ What is partitioned is the logical execution semantics, not the EM state or the 
 |---|---|
 | EM, DEM | start an execution only for an executable executor (selection contract, E12; acquire premise, D12); hold a valid right and propose an execution with $\operatorname{LExec}_n$ (checked) |
 | SEM | propose an execution of the executor's program, $(\Lambda,\hat w)\in\mathcal B_\tau$ (assumed, for the executors named) |
-| CEM | the Core Worker's behaviour and failure semantics, for the instance $\mathcal I_{\mathrm{Core}}$ ([`cem.md`](cem.md)) |
+| CEM | the CEM Worker's behaviour and failure semantics, for the instance $\mathcal I_{\mathrm{CEM}}$ ([`cem.md`](cem.md)) |
 | Implementation | select and run the right program correctly |
 
 Every SEM theorem names the set $A$ whose Workers it assumes conform. Nothing is assumed of executors outside $A$. **A Worker that does not conform, holding a right of an executor in $A$, voids every guarantee that depends on that executor.** Supporting such Workers is not a requirement, so the DEM's commit rule is unchanged.
@@ -139,7 +139,7 @@ Every SEM theorem names the set $A$ whose Workers it assumes conform. Nothing is
 
 ## S5. Programs of a particular system
 
-The SEM specifies no particular type. The CEM fixes no type either: its types are open, and its registry and provider programs are witnesses (`cem.md` K9). User, Root and the Generic Provider are Entelia-Core's ([`core.md`](core.md)); Session, Agent, Tool and the other standard executors are in Entelia-SEL. All are on the instance $\mathcal I_{\mathrm{Core}}$ ([`cem.md`](cem.md)). Every SEM result holds for that instance.
+The SEM specifies no particular type. The CEM fixes no type either: its types are open, and its registry and provider programs are witnesses (`cem.md` K9). User, Root and the Generic Provider are Entelia-Core's ([`core.md`](core.md)); Session, Agent, Tool and the other standard executors are in Entelia-SEL. All are on the instance $\mathcal I_{\mathrm{CEM}}$ ([`cem.md`](cem.md)). Every SEM result holds for that instance.
 
 ## S6. External input and boundaries
 

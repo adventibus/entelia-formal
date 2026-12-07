@@ -9,7 +9,7 @@
   The actual CEM instance (K2) with four types: `user`, `root` (the registry program of
   K9), `prov` (the provider program of K9) and `dev` (a developer program). Data and
   payloads are the free monoid `MessageMultiset Msg`; a state of type `τ` is the singleton
-  `{⟨τ, s⟩}`, and `dec_Core(d) = (τ, s)` exactly then (`dec_iff`). Every type keeps its
+  `{⟨τ, s⟩}`, and `dec_CEM(d) = (τ, s)` exactly then (`dec_iff`). Every type keeps its
   type (`kept`), and the registry and provider spawn only typed initial states (`children`).
 
   `M₀ = {u, r}` (K5): `u = 0` with `{user}`, Root `r = 1` with `{root []}`, one channel
@@ -180,7 +180,7 @@ def B : Ty → LocalView E D → List (LocalStep E D) → Prop
 /-- The CEM instance of this run. -/
 abbrev I : Instance E D := cemInstance E Msg Ty St Init B decM
 
-/-- `ℓ_Core`: computation is unrestricted. -/
+/-- `ℓ_CEM`: computation is unrestricted. -/
 abbrev ℓ : D → D → Prop := I.ℓ
 
 /-- K2.3, both directions, for this instance. -/

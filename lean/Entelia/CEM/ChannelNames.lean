@@ -1,7 +1,7 @@
 /-
   CEM — Channel names from rights (`spec/cem.md` K3.1, K3.2)
 
-  `E_Core = E₀ ⊔ (X × ℕ × ℕ)`: the initial names, and the allocation names `(x, n, i)`. A
+  `E_CEM = E₀ ⊔ (X × ℕ × ℕ)`: the initial names, and the allocation names `(x, n, i)`. A
   realized execution has prescribed names under the right `(x, n)` when its `i`-th step,
   if it allocates, allocates `(x, n, i)`; a local execution has canonical names when its
   `i`-th step, if it allocates, uses the local name `(x, n, i)`. Steps are numbered from
@@ -14,7 +14,7 @@ namespace Entelia.CEM
 
 open Entelia.Foundation Entelia.Execution Entelia.Distributed
 
-/-- K3.1: `E_Core = E₀ ⊔ (X × ℕ × ℕ)`. -/
+/-- K3.1: `E_CEM = E₀ ⊔ (X × ℕ × ℕ)`. -/
 inductive ChannelName (E0 X : Type) where
   | initial (e : E0)
   | allocated (x : X) (n i : Nat)
