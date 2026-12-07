@@ -5,11 +5,11 @@
   (`AdminStep`), from `M₀` where `u₀` owns `e₀⁺` and Root `e₀⁻`, in every state, Worker
   faults and restores included:
 
-  * the User never ends, and owns `e₀⁺` (`sel_user_owner`, from `sel_retention`);
+  * the User never ends, and owns `e₀⁺` (`core_user_owner`, from `core_retention`);
   * Root's entries are endpoints it owns, Root keeps `e₀⁻`, and `e₀⁻` is never an entry
-    (`sel_config_endpoint`): the administrative configuration endpoint itself is never
+    (`core_config_endpoint`): the administrative configuration endpoint itself is never
     registered;
-  * request provenance (`sel_provenance`), in the free payload monoid: every message
+  * request provenance (`core_provenance`), in the free payload monoid: every message
     occurrence read from `e₀⁺`'s payload in the replayed history (Root's reads through `e₀⁻`
     are these) was written at `e₀⁺` by a commit of the User, earlier in that history, whose
     local execution is a step of `B_User` from a view holding the User's data at that point of
@@ -18,7 +18,7 @@
     (`user_provenance`). Structural part: retention and G5; program part: the User's
     handlers and transitions. `H_admin` (the External API of `u` is the administrator's)
     is the external assumption that makes those external events administrative inputs.
-  * name uniqueness over a run (`sel_names`, P-6).
+  * name uniqueness over a run (`core_names`, P-6).
 -/
 
 import Entelia.Core.Proofs.RootRun
@@ -174,7 +174,7 @@ theorem lj_step (A : Admin N E K C) {τ : I.T} (hv : Valid4 M0) {u0 : U}
 /-- The User never ends and owns `e₀⁺` (C11.1): in every state of a CEM run in which the User
     conforms with canonical names, from `M₀` where it is live and owns `e₀⁺`. Worker faults
     and restores included. -/
-theorem sel_user_owner (A : Admin N E K C) {τ : I.T} (hv : Valid4 M0) {u0 : U}
+theorem core_user_owner (A : Admin N E K C) {τ : I.T} (hv : Valid4 M0) {u0 : U}
     (hu0 : u0 ∈ M0.2.dom) (h0 : ownerOf M0 A.e0 = some u0) {s : DState W X U E C}
     (hs : StateMachine.Steps ⟨fun s s' => ∃ l, CStepL I.ℓ M0 s l s' ∧
       ConfBy (A.userP I τ) (.gen u0) s l⟩ (dinit M0) s) :
@@ -203,13 +203,13 @@ theorem sel_user_owner (A : Admin N E K C) {τ : I.T} (hv : Valid4 M0) {u0 : U}
   have hfull := prefInv_full hI
   have hd : u0 ∈ s.k.M.2.dom := by rw [← hV.2.2.1]; exact hfull.1
   obtain ⟨d, hdd⟩ := FinMap.mem_dom_iff_exists.1 hd
-  exact ⟨hd, hfull.2, sel_retention A hv h0 hs u0 d hfull.2 hdd⟩
+  exact ⟨hd, hfull.2, core_retention A hv h0 hs u0 d hfull.2 hdd⟩
 
 /-! ## The configuration endpoint is never registered -/
 
 /-- C11.2, configuration endpoint: in every state of a run in which the User and Root conform,
     Root keeps `e₀⁻`, every entry is an endpoint Root owns, and `e₀⁻` is never an entry. -/
-theorem sel_config_endpoint (A : Admin N E K C) {τu τr : I.T} (hv : Valid4 M0)
+theorem core_config_endpoint (A : Admin N E K C) {τu τr : I.T} (hv : Valid4 M0)
     (hge : ∀ x, A.rget (A.renc x) = some x) {u0 r0 : U} (hne : u0 ≠ r0) (hu0 : u0 ∈ M0.2.dom)
     (h0u : ownerOf M0 A.e0 = some u0) {d0 : C} (hd0 : M0.2.lookup r0 = some d0)
     (hx0 : A.rget d0 = some ([], [])) (h0r : ownerOf M0 A.e0.dual = some r0)
@@ -220,9 +220,9 @@ theorem sel_config_endpoint (A : Admin N E K C) {τu τr : I.T} (hv : Valid4 M0)
       A.rget d = some x →
       ownerOf s.k.M A.e0.dual = some b ∧ (∀ n q, (n, q) ∈ x.1 → ownerOf s.k.M q = some b) ∧
         ∀ n, (n, A.e0.dual) ∉ x.1 := by
-  have hR := sel_registry A hv hge hd0 hx0 h0r
+  have hR := core_registry A hv hge hd0 hx0 h0r
     (steps_mono (fun _ _ ⟨l, h1, _, h3⟩ => ⟨l, h1, h3⟩) hs)
-  obtain ⟨_, hex, hown⟩ := sel_user_owner A hv hu0 h0u
+  obtain ⟨_, hex, hown⟩ := core_user_owner A hv hu0 h0u
     (steps_mono (fun _ _ ⟨l, h1, h2, _⟩ => ⟨l, h1, h2⟩) hs)
   intro b d x hb hd hx
   refine ⟨hR b d hb hd _ (Or.inl rfl), fun n q h => hR b d hb hd q (Or.inr ⟨x, hx, Or.inl ⟨n, h⟩⟩),
@@ -343,7 +343,7 @@ theorem wj_step (A : Admin N E K C) {τu τr : I.T} (hv : Valid4 M0) {u0 r0 : U}
     (hst : AdminStep A I τu τr M0 u0 r0 s l s') (hW : PrefInv (WLast A I τu M0 u0) s.k.J) :
     PrefInv (WLast A I τu M0 u0) s'.k.J := by
   obtain ⟨hst, hconf, _⟩ := hst
-  obtain ⟨_, hex, hown⟩ := sel_user_owner A hv hu0 h0u
+  obtain ⟨_, hex, hown⟩ := core_user_owner A hv hu0 h0u
     (steps_mono (fun _ _ ⟨l, h1, h2, _⟩ => ⟨l, h1, h2⟩) hs)
   have hreach : ReachD I.ℓ M0 s :=
     CReach.toD (steps_mono (fun _ _ ⟨l, h, _⟩ => ⟨l, h⟩) hs : CReach I.ℓ M0 s)
@@ -395,7 +395,7 @@ theorem wj_step (A : Admin N E K C) {τu τr : I.T} (hv : Valid4 M0) {u0 r0 : U}
 
 /-- Every record of the history writes at `e₀⁺` only by the User, in a step of its program,
     realized from a view whose data is the User's data after the records before it. -/
-theorem sel_writes (A : Admin N E K C) {τu τr : I.T} (hv : Valid4 M0) {u0 r0 : U}
+theorem core_writes (A : Admin N E K C) {τu τr : I.T} (hv : Valid4 M0) {u0 r0 : U}
     (hu0 : u0 ∈ M0.2.dom) (h0u : ownerOf M0 A.e0 = some u0) {s : DState W X U E C}
     (hs : StateMachine.Steps ⟨fun s s' => ∃ l, AdminStep A I τu τr M0 u0 r0 s l s'⟩
       (dinit M0) s) :
@@ -490,7 +490,7 @@ variable {Im : Instance (CName E0 X) (Msgs Msg)} {M0m : RawState4 U (CName E0 X)
     is the request of an item that was in the User's state or came with an external event of
     the commit (program level). With `H_admin`, those external events are the administrator's
     inputs. -/
-theorem sel_provenance (A : Admin N E K (Msgs Msg)) {τu τr : Im.T} (hv : Valid4 M0m)
+theorem core_provenance (A : Admin N E K (Msgs Msg)) {τu τr : Im.T} (hv : Valid4 M0m)
     (hpl : ∀ p, pl M0m p = 0) {u0 r0 : U} (hu0 : u0 ∈ M0m.2.dom)
     (h0u : ownerOf M0m A.e0 = some u0) {s : DState W X U E (Msgs Msg)}
     (hs : StateMachine.Steps ⟨fun s s' => ∃ l, AdminStep A Im τu τr M0m u0 r0 s l s'⟩
@@ -511,7 +511,7 @@ theorem sel_provenance (A : Admin N E K (Msgs Msg)) {τu τr : Im.T} (hv : Valid
   have hg5 := c_read_written hv hpl hreach n A.e0 m
   have hrd := rdJ_ge (m := m) hr hrec
   obtain ⟨rec', hr', d, v', hw, hv'⟩ := wrJ_pos (p := A.e0) (m := m) (J := s.k.J.take n) (by omega)
-  obtain ⟨J0, hpre, hW⟩ := prefInv_mem (prefInv_take (sel_writes A hv hu0 h0u hs) n) hr'
+  obtain ⟨J0, hpre, hW⟩ := prefInv_mem (prefInv_take (core_writes A hv hu0 h0u hs) n) hr'
   obtain ⟨hcre, Λ, lw, α, ρn, hB, hwl, hlk, hrp⟩ := hW J0 rec' rfl d v' hw
   obtain ⟨_, x0, evs, i, h0, hi, hx, hReq⟩ := A.user_provenance hB hwl
   exact ⟨rec', hr', hcre, Λ, lw, d, v', hB, hwl, hv', ⟨J0, hpre, hlk, α, ρn, hrp⟩,
@@ -523,7 +523,7 @@ end Messages
 
 /-- P-6 for Root (C11.2): in every state of a conforming run, Root's data decodes to entries with
     distinct names. -/
-theorem sel_names (A : Admin N E K C) {τr : I.T} (hv : Valid4 M0)
+theorem core_names (A : Admin N E K C) {τr : I.T} (hv : Valid4 M0)
     (hB : I.B τr = (A.rootP I τr).B) (hVal : (A.rootP I τr).Valid)
     (hIA : InitAgree I τr (A.rootP I τr)) {Aset : Cre U → Prop} {T : I.T → Prop}
     (hinit : InitTypedIn I T M0 Aset) {s : DState W X U E C}
@@ -532,7 +532,7 @@ theorem sel_names (A : Admin N E K C) {τr : I.T} (hv : Valid4 M0)
     (hd : s.k.M.2.lookup b = some d) (hc : creData M0 s.k.J c = some d0)
     (hty : typeOf I d0 = some τr) :
     ∃ x : List (N × Ref E) × List (Job N E K), A.rget d = some x ∧ (regNames x.1).Nodup :=
-  sel_inv hv hB hVal hIA (fun x : List (N × Ref E) × List (Job N E K) => (regNames x.1).Nodup)
+  core_inv hv hB hVal hIA (fun x : List (N × Ref E) × List (Job N E K) => (regNames x.1).Nodup)
     (fun x hx => by
       have hx' : (x : List (N × Ref E) × List (Job N E K)) = ([], []) := hx
       rw [hx']; exact List.nodup_nil)

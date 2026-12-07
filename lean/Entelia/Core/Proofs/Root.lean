@@ -8,7 +8,7 @@
   * Root's commits keep, on its view, the entry relation `RReg`: its entries, `e₀⁻`, and
     `e₀⁺` whenever `e₀⁻` is an entry (`root_keep`). An entry is added by `register` only
     when `RegisterAllowed` (in the view, not `e₀⁻`), or by creation with a fresh name.
-  * Over a run, by CEM's `c_registration` (`sel_registry`): every entry is an endpoint Root
+  * Over a run, by CEM's `c_registration` (`core_registry`): every entry is an endpoint Root
     owns (ownership consistency), Root keeps `e₀⁻`, and `e₀⁺` is Root's whenever `e₀⁻` is an
     entry; with the User's retention, `e₀⁻` is never an entry (`Compose.lean`).
   * Name uniqueness, per edge (`root_nodup_H`, `root_nodup_T`), for P-6.

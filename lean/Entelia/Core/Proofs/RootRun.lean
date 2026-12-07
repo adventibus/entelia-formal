@@ -1,7 +1,7 @@
 /-
   Entelia-Core — Proofs: Root over a CEM run (`spec/core.md` C11.2)
 
-  * `sel_registry`: in every state of a CEM run in which Root conforms with canonical names,
+  * `core_registry`: in every state of a CEM run in which Root conforms with canonical names,
     restores included, Root owns every endpoint of `RReg` of its data: its entries
     (ownership consistency), `e₀⁻` (Root keeps its configuration endpoint), and `e₀⁺`
     whenever `e₀⁻` is an entry. From CEM's `c_registration` with `root_keep`.
@@ -27,7 +27,7 @@ variable {I : Instance (CName E0 X) C} {M0 : RawState4 U (CName E0 X) C}
 local notation "E" => CName E0 X
 
 /-- Root over a run (C11.2): Root owns every endpoint of `RReg` of its data. -/
-theorem sel_registry (A : Admin N E K C) {τ : I.T} (hv : Valid4 M0)
+theorem core_registry (A : Admin N E K C) {τ : I.T} (hv : Valid4 M0)
     (hge : ∀ x, A.rget (A.renc x) = some x) {r0 : U} {d0 : C}
     (hd0 : M0.2.lookup r0 = some d0) (hx0 : A.rget d0 = some ([], []))
     (he0 : ownerOf M0 A.e0.dual = some r0) {s : DState W X U E C}

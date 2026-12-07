@@ -128,7 +128,7 @@ theorem nInv_step {s s' : DState W X U (CName E0 X) C} {l : Label W X U (CName E
 
 /-- The invariant holds along every CEM run. -/
 theorem cReach_nInv {s : DState W X U (CName E0 X) C} (h : CReach ℓ M0 s) : NInv s := by
-  suffices hs : ∀ s1 s2 : DState W X U (CName E0 X) C, (core ℓ M0).Steps s1 s2 →
+  suffices hs : ∀ s1 s2 : DState W X U (CName E0 X) C, (cem ℓ M0).Steps s1 s2 →
       ReachD ℓ M0 s1 → NInv s1 → NInv s2 from hs _ _ h (.refl _) nInv_init
   intro s1 s2 hs
   induction hs with
@@ -158,8 +158,8 @@ theorem c_fresh (hv : Valid4 M0) (hN : InitNames M0) {s : DState W X U (CName E0
 theorem c_alloc_once {s0 s1 s2 s3 : DState W X U (CName E0 X) C} {cre cre' : Cre U}
     {w w' : W} {x : X} {n : Nat} {lw lw' : List (LStep (CName E0 X) C)}
     (h0 : CReach ℓ M0 s0) (h1 : CStepL ℓ M0 s0 (.commit cre w x n lw) s1)
-    (hs : (core ℓ M0).Steps s1 s2) : ¬ CStepL ℓ M0 s2 (.commit cre' w' x n lw') s3 :=
-  fun h2 => d_3 s0 s1 s2 s3 cre cre' w w' x n lw lw' h0.toD h1.toD (core_steps_toD hs) h2.toD
+    (hs : (cem ℓ M0).Steps s1 s2) : ¬ CStepL ℓ M0 s2 (.commit cre' w' x n lw') s3 :=
+  fun h2 => d_3 s0 s1 s2 s3 cre cre' w w' x n lw lw' h0.toD h1.toD (cem_steps_toD hs) h2.toD
 
 /-- The names a CEM step makes live: a new allocation `(x, n, i)` of a non-empty commit
     under `(x, n)`, or, by a restore, a name of the initial state or one allocated by a
@@ -199,7 +199,7 @@ theorem c_new_names {s s' : DState W X U (CName E0 X) C} {l : Label W X U (CName
 theorem c_alloc_unique {s0 s1 s2 s3 : DState W X U (CName E0 X) C} {cre cre' : Cre U}
     {w w' : W} {x x' : X} {n n' : Nat} {lw lw' : List (LStep (CName E0 X) C)}
     (h0 : CReach ℓ M0 s0) (h1 : CStepL ℓ M0 s0 (.commit cre w x n lw) s1)
-    (hs : (core ℓ M0).Steps s1 s2) (h2 : CStepL ℓ M0 s2 (.commit cre' w' x' n' lw') s3)
+    (hs : (cem ℓ M0).Steps s1 s2) (h2 : CStepL ℓ M0 s2 (.commit cre' w' x' n' lw') s3)
     {e : CName E0 X} (he0 : e ∉ s0.k.M.1.L) (he1 : e ∈ s1.k.M.1.L) (he2 : e ∉ s2.k.M.1.L)
     (he3 : e ∈ s3.k.M.1.L) : False := by
   rcases c_new_names h1 he0 he1 with ⟨_, _, _, _, _, i, hl, _, rfl⟩ | ⟨_, hl, _⟩
@@ -296,7 +296,7 @@ theorem c_allocOcc_same_step {s s' : DState W X U (CName E0 X) C}
     branches, other executors' commits), even if neither channel stays live. -/
 theorem c_allocOcc_unique {s0 s1 s2 s3 : DState W X U (CName E0 X) C}
     {l1 l2 : Label W X U (CName E0 X) C} {e : CName E0 X} {j j' : Nat}
-    (h0 : CReach ℓ M0 s0) (h1 : CStepL ℓ M0 s0 l1 s1) (hs : (core ℓ M0).Steps s1 s2)
+    (h0 : CReach ℓ M0 s0) (h1 : CStepL ℓ M0 s0 l1 s1) (hs : (cem ℓ M0).Steps s1 s2)
     (h2 : CStepL ℓ M0 s2 l2 s3) (ho1 : AllocOcc ℓ M0 s0 l1 s1 e j)
     (ho2 : AllocOcc ℓ M0 s2 l2 s3 e j') : False := by
   obtain ⟨_, _, x, n, _, rfl, rfl⟩ := allocOcc_name ho1

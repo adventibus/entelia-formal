@@ -54,7 +54,7 @@ def stateAt (M0 : RawState4 U E C) (tr : List (TraceStep W X U E C)) (j : Nat) :
 
 theorem trace_from_steps {ℓ : C → C → Prop} {M0 : RawState4 U (CName E0 X) C} :
     ∀ {s : DState W X U (CName E0 X) C} {tr : List (TraceStep W X U (CName E0 X) C)},
-      TraceFrom ℓ M0 s tr → ∀ j, (core ℓ M0).Steps s (stateFrom s tr j)
+      TraceFrom ℓ M0 s tr → ∀ j, (cem ℓ M0).Steps s (stateFrom s tr j)
   | _, [], _, _ => .refl _
   | _, _ :: _, _, 0 => .refl _
   | _, _ :: _, ⟨hs, hst, htr⟩, j + 1 => by

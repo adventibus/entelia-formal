@@ -94,7 +94,7 @@ def Init : (τ : Ty) → St τ → Prop
   | .svc, b => b = false
 
 /-- The instance without programs, over which the Standard Programs are written. -/
-abbrev I0 : Instance E D := coreInstance E Msg Ty St Init (fun _ _ _ => False) decM
+abbrev I0 : Instance E D := cemInstance E Msg Ty St Init (fun _ _ _ => False) decM
 
 /-! ## User and Root (C11.1, C11.2) and the service -/
 
@@ -144,7 +144,7 @@ def B : Ty → LView E D → List (LStep E D) → Prop
   | .svc => svcP.B
 
 /-- The CEM instance of this run. -/
-abbrev I : Instance E D := coreInstance E Msg Ty St Init B decM
+abbrev I : Instance E D := cemInstance E Msg Ty St Init B decM
 
 abbrev ℓ : D → D → Prop := I.ℓ
 
@@ -163,7 +163,7 @@ theorem hBu : I.B Ty.user = (A.userP I Ty.user).B := hB .user
 theorem hBr : I.B Ty.root = (A.rootP I Ty.root).B := hB .root
 
 theorem dec_iff (d : D) (x : Σ τ : Ty, St τ) : I.dec d = some x ↔ d = Msgs.single (enc x) :=
-  coreInstance_dec_iff decM_enc enc_of_decM d x
+  cemInstance_dec_iff decM_enc enc_of_decM d x
 
 /-! ## P-1: the three are valid Standard Programs, hence SEM types -/
 
@@ -762,27 +762,27 @@ theorem h0u : ownerOf M0 A.e0 = some 0 := by decide
 theorem h0r : ownerOf M0 A.e0.dual = some 1 := by decide
 theorem hd0 : M0.2.lookup 1 = some (mk [.root [] []]) := by decide
 
-/-- Retention on the run (`sel_user_owner`): the User is live with its initial identity and
+/-- Retention on the run (`core_user_owner`): the User is live with its initial identity and
     owns `e₀⁺` at the end. -/
 theorem user_owner_run :
     (0 : Nat) ∈ k6.M.2.dom ∧ (ids M0 k6.J).exec 0 = some (.gen 0) ∧ ownerOf k6.M A.e0 = some 0 :=
-  sel_user_owner A (τ := Ty.user) valid_M0 hu0 h0u
+  core_user_owner A (τ := Ty.user) valid_M0 hu0 h0u
     (steps_mono (fun _ _ ⟨l, h, hu, _⟩ => ⟨l, h, hu⟩) runAS)
 
-/-- The configuration endpoint on the run (`sel_config_endpoint`): at the end, Root keeps
+/-- The configuration endpoint on the run (`core_config_endpoint`): at the end, Root keeps
     `e₀⁻`, every entry is an endpoint Root owns, and `e₀⁻` is not an entry. -/
 theorem config_run :
     ownerOf k6.M A.e0.dual = some 1 ∧ (∀ n q, (n, q) ∈ x6.1 → ownerOf k6.M q = some 1) ∧
       ∀ n, (n, A.e0.dual) ∉ x6.1 :=
-  sel_config_endpoint A valid_M0 rge (by decide) hu0 h0u hd0 rfl h0r runAS 1 _ x6
+  core_config_endpoint A valid_M0 rge (by decide) hu0 h0u hd0 rfl h0r runAS 1 _ x6
     (by decide) final_root rfl
 
-/-- Name uniqueness on the run (`sel_names`, P-6). -/
+/-- Name uniqueness on the run (`core_names`, P-6). -/
 theorem names_run : ∃ x, A.rget (A.renc x6) = some x ∧ (regNames x.1).Nodup :=
-  sel_names A valid_M0 hBr rootV (initAgree .root) initTyped runG (b := 1) (c := creR) (d0 := mk [.root [] []])
+  core_names A valid_M0 hBr rootV (initAgree .root) initTyped runG (b := 1) (c := creR) (d0 := mk [.root [] []])
     (by decide) (Or.inr (Or.inl rfl)) final_root (by decide) rfl
 
-/-- Request provenance on the run (`sel_provenance`): `register(10, g⁺)`, which Root read
+/-- Request provenance on the run (`core_provenance`): `register(10, g⁺)`, which Root read
     from `e₀⁺`'s payload in its last commit, was written at `e₀⁺` by a commit of the User
     that is a step of `B_User` from a view whose data is the User's data just before that
     commit in the history, realized by that record, as the request of an item that was in
@@ -796,7 +796,7 @@ theorem provenance_run :
         ∃ (x0 : List It) (evs : List (Ev E D (List It))) (i : It), A.uget Λ.priv = some x0 ∧
           (∃ wi Λk xk, (A.userP I Ty.user).Intake Λ x0 wi Λk xk evs) ∧
           (i ∈ x0 ∨ ∃ l, Ev.ext l ∈ evs ∧ i ∈ l) ∧ A.ReqOf i v' := by
-  obtain ⟨rec', hr', h⟩ := sel_provenance A (Im := I) (τu := Ty.user) (τr := Ty.root)
+  obtain ⟨rec', hr', h⟩ := core_provenance A (Im := I) (τu := Ty.user) (τr := Ty.root)
     valid_M0 pl_M0 hu0 h0u runAS 6 (rec := ⟨k5.η, creR, tR3, none⟩) (u := 0) (v := m5)
     (m := .req r5) (by rw [List.take_of_length_le (by decide : s13.k.J.length ≤ 6)]
                        exact List.mem_append_right k5.J (List.mem_singleton_self _))

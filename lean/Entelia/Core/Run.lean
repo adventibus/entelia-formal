@@ -83,7 +83,7 @@ def Init : (τ : Ty) → St τ → Prop
   | .sm, x => x = (false, 0)
 
 /-- The instance without programs, over which the two Standard Programs are written. -/
-abbrev I0 : Instance E D := coreInstance E Msg Ty St Init (fun _ _ _ => False) decM
+abbrev I0 : Instance E D := cemInstance E Msg Ty St Init (fun _ _ _ => False) decM
 
 /-! ## The two Standard Programs (C9.2) -/
 
@@ -135,7 +135,7 @@ def B : Ty → LView E D → List (LStep E D) → Prop
   | .sm => smP.B
 
 /-- The CEM instance of this run. -/
-abbrev I : Instance E D := coreInstance E Msg Ty St Init B decM
+abbrev I : Instance E D := cemInstance E Msg Ty St Init B decM
 
 abbrev ℓ : D → D → Prop := I.ℓ
 
@@ -149,7 +149,7 @@ theorem hB : ∀ τ, I.B τ = (Pf τ).B
   | .sm => (reindex_B (P := smP) (I' := I) (τ' := Ty.sm) rfl).symm
 
 theorem dec_iff (d : D) (x : Σ τ : Ty, St τ) : I.dec d = some x ↔ d = Msgs.single (enc x) :=
-  coreInstance_dec_iff decM_enc enc_of_decM d x
+  cemInstance_dec_iff decM_enc enc_of_decM d x
 
 /-! ## P-1: both are valid Standard Programs, hence SEM types -/
 
@@ -405,12 +405,12 @@ theorem r_facts : (ids M0 k2.J).exec 1 = some creR ∧ k2.M.2.lookup 1 = some (m
 /-- `r` ends in `(true, 1)`: both signals were handled. -/
 theorem r_final : (Pf .sm).get (mk [.sm true 1]) = some (true, 1) := rfl
 
-/-- P-2 and P-6 over the run's history (`sel_history_core`): `r`'s state is reached from
+/-- P-2 and P-6 over the run's history (`core_history_cem`): `r`'s state is reached from
     its initial state by a chain of handler and transition edges, and keeps its type. -/
 theorem r_history : ∃ x0 x, (Pf .sm).get (mk [.sm false 0]) = some x0 ∧ (Pf .sm).Init x0 ∧
     (Pf .sm).get (mk [.sm true 1]) = some x ∧ (Pf .sm).Chain x0 x ∧
     typeOf I (mk [.sm true 1]) = some .sm :=
-  sel_history_core valid_M0 (hB .sm) smValid (initAgree .sm) initTyped (hmapG runCS)
+  core_history_cem valid_M0 (hB .sm) smValid (initAgree .sm) initTyped (hmapG runCS)
     1 creR _ _ r_facts.1 (Or.inr rfl) r_facts.2.1 r_facts.2.2 rfl
 where
   hmapG : ∀ {s1 s2 : S}, StateMachine.Steps ⟨CS⟩ s1 s2 →
@@ -427,19 +427,19 @@ theorem runG : StateMachine.Steps ⟨fun s s' => ∃ l, GStepL I M0 A (fun _ => 
     | step hst _ ih => obtain ⟨l, h1, h2⟩ := hst; exact .step ⟨l, h1.toD, h2⟩ ih
   exact hmap _ _ runCS
 
-/-- P-2 over the run (graph conformance, `sel_graph`): `r`'s control part went from `false` to
+/-- P-2 over the run (graph conformance, `core_graph`): `r`'s control part went from `false` to
     `true` along handler and transition edges of the intended graph. -/
 theorem r_graph : Star (fun a b => (Pf .sm).Rh a b ∨ (Pf .sm).Rt a b) false true := by
-  obtain ⟨x0, x, h0, _, hx, hs⟩ := sel_graph valid_M0 (hB .sm) smValid (initAgree .sm) smGraph
+  obtain ⟨x0, x, h0, _, hx, hs⟩ := core_graph valid_M0 (hB .sm) smValid (initAgree .sm) smGraph
     initTyped runG r_facts.1 (Or.inr rfl) r_facts.2.1 r_facts.2.2 rfl
   have e0 : x0 = (false, 0) := (Option.some.inj h0).symm
   have e1 : x = (true, 1) := (Option.some.inj hx).symm
   subst e0 e1
   exact hs
 
-/-- P-6 over the run (invariant preservation, `sel_inv`): the counter stays within its bound. -/
+/-- P-6 over the run (invariant preservation, `core_inv`): the counter stays within its bound. -/
 theorem r_inv : ∃ x, (Pf .sm).get (mk [.sm true 1]) = some x ∧ x.2 ≤ 3 := by
-  refine sel_inv valid_M0 (hB .sm) smValid (initAgree .sm) (fun x : Bool × Nat => x.2 ≤ 3)
+  refine core_inv valid_M0 (hB .sm) smValid (initAgree .sm) (fun x : Bool × Nat => x.2 ≤ 3)
     ?_ ?_ (fun _ _ _ _ h => h.elim) initTyped runG r_facts.1 (Or.inr rfl) r_facts.2.1
     r_facts.2.2 rfl
   · rintro x rfl; decide

@@ -154,7 +154,7 @@ end Msgs
 /-- The CEM instance: data `C_Core`, unrestricted computation, the open types `T` with their
     states, initial states and programs, and an encoding of states as messages with its
     partial inverse. -/
-def coreInstance (E Msg : Type) [DecidableEq Msg] (T : Type) (S : T → Type)
+def cemInstance (E Msg : Type) [DecidableEq Msg] (T : Type) (S : T → Type)
     (Init : (τ : T) → S τ → Prop) (B : T → LView E (Msgs Msg) → List (LStep E (Msgs Msg)) → Prop)
     (decM : Msg → Option (Σ τ : T, S τ)) : Instance E (Msgs Msg) where
   ℓ _ _ := True
@@ -165,21 +165,21 @@ def coreInstance (E Msg : Type) [DecidableEq Msg] (T : Type) (S : T → Type)
   B := B
 
 /-- K2.3: `dec_Core(d) = (τ, s)` exactly on the singleton `{⟨τ, s⟩}`. -/
-theorem coreInstance_dec {E Msg : Type} [DecidableEq Msg] {T : Type} {S : T → Type}
+theorem cemInstance_dec {E Msg : Type} [DecidableEq Msg] {T : Type} {S : T → Type}
     {Init : (τ : T) → S τ → Prop} {B : T → LView E (Msgs Msg) → List (LStep E (Msgs Msg)) → Prop}
     {decM : Msg → Option (Σ τ : T, S τ)} {enc : (Σ τ : T, S τ) → Msg}
     (henc : ∀ x, decM (enc x) = some x) (x : Σ τ : T, S τ) :
-    (coreInstance E Msg T S Init B decM).dec (Msgs.single (enc x)) = some x :=
+    (cemInstance E Msg T S Init B decM).dec (Msgs.single (enc x)) = some x :=
   henc x
 
 /-- K2.3, both directions: when `decM` is the partial inverse of the encoding (it decodes
     exactly the encoded states), `dec_Core(d) = (τ, s)` if and only if `d = {⟨τ, s⟩}`. -/
-theorem coreInstance_dec_iff {E Msg : Type} [DecidableEq Msg] {T : Type} {S : T → Type}
+theorem cemInstance_dec_iff {E Msg : Type} [DecidableEq Msg] {T : Type} {S : T → Type}
     {Init : (τ : T) → S τ → Prop} {B : T → LView E (Msgs Msg) → List (LStep E (Msgs Msg)) → Prop}
     {decM : Msg → Option (Σ τ : T, S τ)} {enc : (Σ τ : T, S τ) → Msg}
     (henc : ∀ x, decM (enc x) = some x) (hdec : ∀ m x, decM m = some x → m = enc x)
     (d : Msgs Msg) (x : Σ τ : T, S τ) :
-    (coreInstance E Msg T S Init B decM).dec d = some x ↔ d = Msgs.single (enc x) := by
+    (cemInstance E Msg T S Init B decM).dec d = some x ↔ d = Msgs.single (enc x) := by
   constructor
   · intro h
     show d = Msgs.single (enc x)

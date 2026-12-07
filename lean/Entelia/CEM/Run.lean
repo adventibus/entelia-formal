@@ -178,14 +178,14 @@ def B : Ty → LView E D → List (LStep E D) → Prop
   | .dev, Λ, lw => lw = [] ∨ (DevStep Λ lw ∧ ∃ r, LExec (fun _ _ => True) Λ lw r)
 
 /-- The CEM instance of this run. -/
-abbrev I : Instance E D := coreInstance E Msg Ty St Init B decM
+abbrev I : Instance E D := cemInstance E Msg Ty St Init B decM
 
 /-- `ℓ_Core`: computation is unrestricted. -/
 abbrev ℓ : D → D → Prop := I.ℓ
 
 /-- K2.3, both directions, for this instance. -/
 theorem dec_iff (d : D) (x : Σ τ : Ty, St τ) : I.dec d = some x ↔ d = Msgs.single (enc x) :=
-  coreInstance_dec_iff decM_enc enc_of_decM d x
+  cemInstance_dec_iff decM_enc enc_of_decM d x
 
 theorem typeOf_decP {d : D} {q : Ref E} (hd : decP d = some q) : typeOf I d = some .prov := by
   unfold decP at hd

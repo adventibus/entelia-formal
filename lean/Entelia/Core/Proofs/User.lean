@@ -9,7 +9,7 @@
     of that state (`user_write`, `user_provenance`).
   * Retention: the User's commits keep `e₀⁺` (`user_keep`), so in every state of a CEM run in
     which the User conforms with canonical names, restores included, the User owns `e₀⁺`
-    (`sel_retention`, from CEM's `c_registration` with the constant entry `e₀⁺`).
+    (`core_retention`, from CEM's `c_registration` with the constant entry `e₀⁺`).
 -/
 
 import Entelia.Core.Admin
@@ -190,7 +190,7 @@ def ConfBy {τ : I.T} (P : SProg I τ) (c : Cre U) (s : DState W X U (CName E0 X
 /-- Retention (C11.1): in every state of a CEM run in which the User `u₀` conforms with
     canonical names, from an initial state where it owns `e₀⁺`, the User owns `e₀⁺` while it
     is live. Worker faults and restores included; nothing is assumed of other executors. -/
-theorem sel_retention (A : Admin N (CName E0 X) K C) {τ : I.T} (hv : Valid4 M0) {u0 : U}
+theorem core_retention (A : Admin N (CName E0 X) K C) {τ : I.T} (hv : Valid4 M0) {u0 : U}
     (h0 : ownerOf M0 A.e0 = some u0) {s : DState W X U (CName E0 X) C}
     (hs : StateMachine.Steps ⟨fun s s' => ∃ l, CStepL I.ℓ M0 s l s' ∧
       ConfBy (A.userP I τ) (.gen u0) s l⟩ (dinit M0) s) :

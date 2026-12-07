@@ -45,17 +45,17 @@ theorem CStepL.toD {ℓ : C → C → Prop} {M0 : RawState4 U (CName E0 X) C}
   | commit hR ha hlx hreal hc hn _ => exact DStepL.commit hR ha hlx hreal hc hn
 
 /-- CEM runs, as a state machine. -/
-def core (ℓ : C → C → Prop) (M0 : RawState4 U (CName E0 X) C) :
+def cem (ℓ : C → C → Prop) (M0 : RawState4 U (CName E0 X) C) :
     StateMachine (DState W X U (CName E0 X) C) where
   δ s s' := ∃ l, CStepL ℓ M0 s l s'
 
 /-- `s` is reached by a CEM run. -/
 def CReach (ℓ : C → C → Prop) (M0 : RawState4 U (CName E0 X) C)
     (s : DState W X U (CName E0 X) C) : Prop :=
-  (core ℓ M0).Steps (dinit M0) s
+  (cem ℓ M0).Steps (dinit M0) s
 
-theorem core_steps_toD {ℓ : C → C → Prop} {M0 : RawState4 U (CName E0 X) C}
-    {s1 s2 : DState W X U (CName E0 X) C} (h : (core ℓ M0).Steps s1 s2) :
+theorem cem_steps_toD {ℓ : C → C → Prop} {M0 : RawState4 U (CName E0 X) C}
+    {s1 s2 : DState W X U (CName E0 X) C} (h : (cem ℓ M0).Steps s1 s2) :
     (distributed ℓ M0).Steps s1 s2 := by
   induction h with
   | refl => exact .refl _
@@ -64,6 +64,6 @@ theorem core_steps_toD {ℓ : C → C → Prop} {M0 : RawState4 U (CName E0 X) C
 /-- CEM runs are DEM runs. -/
 theorem CReach.toD {ℓ : C → C → Prop} {M0 : RawState4 U (CName E0 X) C}
     {s : DState W X U (CName E0 X) C} (h : CReach ℓ M0 s) : ReachD ℓ M0 s :=
-  core_steps_toD h
+  cem_steps_toD h
 
 end Entelia.CEM
