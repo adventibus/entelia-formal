@@ -19,3 +19,7 @@ import Entelia.Specialized
 
 import Entelia.CEM
 import Entelia.Core
+
+-- General message provenance over a run: a consequence of the CEM, stated over Core's run
+-- vocabulary; no Core theorem depends on it.
+import Entelia.Core.Contract.Proofs.Origin

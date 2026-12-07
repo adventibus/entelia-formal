@@ -9,12 +9,15 @@
     channel; V-1/V-2 (`provisioning_correctness`) and V-2′ (`child_counterparts`) give the
     child, its data and the handover end; X4.1 (`environment_delivery_correctness`) gives the
     delivered endpoints; `composition_unit` gives the rest;
+  * discovery feeds provisioning: the requester receives `gL` in the lookup commit, which
+    precedes the provisioning commit (temporal order), and keeps it (retention), so it holds
+    `gL` when the provider transfers `g` over `ḡL`;
   * the child is identified as `B` by retention of the handover end, and it is not the
     requester, whose identity exists before the provisioning commit allocates the child's.
   No message provenance is used: nothing is said of who wrote a request or reads an answer.
 -/
 
-import Entelia.Core.Contract.Proofs.Origin
+import Entelia.Core.Contract.Proofs.Composition
 import Entelia.Core.Contract.Proofs.Discovery
 import Entelia.Core.Contract.Proofs.Provisioning
 import Entelia.Core.Contract.Proofs.Counterparts
@@ -115,7 +118,7 @@ theorem system_composition {N K : Type} (I : Instance E C) (T : I.T → Prop) (M
     (π : Protocol E Msg) (ρE : EnvironmentInterpretation E C) (Rg : Registry.Role N K E Msg)
     (P : Provider.Role E Msg) : SystemComposition (W := W) I T M0 π ρE Rg P := by
   intro tr creA creReg creP creB creR cb0 jL mL nL gL jP mP g j4 j5 j d hrun hcan hRc hreq
-    ⟨moL, hansL⟩ hLC hPc hPreq ⟨moP, hansP⟩ hPC hch hconf hP4 h45 h5j hAg hdel hH2 hKB hB5
+    ⟨moL, hansL⟩ hLC hPc hPreq ⟨moP, hansP⟩ hPC hKA hch hconf hP4 h45 h5j hAg hdel hH2 hKB hB5
     hconfB hacc hRd hBd hkept
   -- 1. discovery: the registry's own answer, grounded (X1), and R-5/R-5′
   have hdisc : ∃ jR, jR < jL ∧
@@ -150,7 +153,7 @@ theorem system_composition {N K : Type} (I : Instance E C) (T : I.T → Prop) (M
       ⟨n, hreqn, i, i', q, f, σ, hi, hent, hi', hNs, hS⟩ hi hi'' hiS hi'S (hno i q f σ hi hiS) hAcb
       (hPent n q hreqn hent)
     exact ⟨cL.traceIndex, hltL, ⟨ro, Λ, hr, hm, hv, hal⟩, h1, h2, h3⟩
-  refine ⟨hdisc, ?_⟩
+  obtain ⟨jR, hRL, hreadL, hAgR, hPgR, hfresh⟩ := hdisc
   -- 2. provisioning: the provider's own answer, grounded (X1)
   obtain ⟨ro, hr, hm, -, ⟨Λ, hv, hacc2⟩, k, cP, S, -, -, hk, i, q, v, acc, hand, heff⟩ :=
     hPc.1 moP gL.dual mP [g] hansP hPreq
@@ -159,7 +162,13 @@ theorem system_composition {N K : Type} (I : Instance E C) (T : I.T → Prop) (M
   | some hd =>
   have hcP : cP ∈ retainedHistory creP (tr.take jP) := List.mem_of_getElem? hk
   obtain ⟨hcomP, hltP⟩ := retained_commitsAt jP hcP
-  obtain ⟨hAgL, hpend, hnoenv, hnoP, hnomv⟩ := hPC cP hcP S i q v acc hd heff
+  obtain ⟨hLj2, hpend, hnoenv, hnoP, hnomv⟩ := hPC cP hcP S i q v acc hd heff
+  -- discovery feeds provisioning: `A` got `gL` at `jR + 1 ≤ jL ≤ j2` and keeps it to `jP`
+  have hRj2 : jR + 1 ≤ cP.traceIndex := Nat.le_trans hRL hLj2
+  have hAgL' : OwnerIs M0 (stateAt M0 tr cP.traceIndex) creA gL :=
+    hKA (jR + 1) cP.traceIndex hRj2 (Nat.le_of_lt hltP) hAgR
+  have hAgL : OwnerIs M0 (stateAt M0 tr cP.traceIndex) creA gL.dual.dual := by
+    rw [Ref.dual_dual]; exact hAgL'
   obtain ⟨-, -, hNg⟩ := heff.2.2.2.1
   have hg : g = hd.requesterEnd := (List.cons.inj hNg).1
   subst hg
@@ -240,7 +249,8 @@ theorem system_composition {N K : Type} (I : Instance E C) (T : I.T → Prop) (M
      hconfB, hacc, fun t h1 h2 => hRd (j4 + 1) t h1 h2 hR1,
      fun t h1 h2 => hBd (j4 + 1) t h1 h2 hBd1', hkept⟩
   obtain ⟨Λi, -, hp⟩ := hprov
-  exact ⟨cP.traceIndex, v, hltP, ⟨ro, Λ, hr, hm, hv, hacc2⟩, ⟨Λi, _, hp⟩, htyped,
+  exact ⟨jR, cP.traceIndex, v, hRL, hLj2, hltP, hreadL, hAgR, hPgR, hfresh, hAgL',
+    ⟨ro, Λ, hr, hm, hv, hacc2⟩, ⟨Λi, _, hp⟩, htyped,
     ⟨b, hcre0, hbdom, hbv⟩, hAj, hBj, hPA⟩
 
 end System

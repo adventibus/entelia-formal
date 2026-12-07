@@ -371,6 +371,22 @@ theorem getElem?_isSome_lt {α : Type} {l : List α} {j : Nat} {a : α} (h : l[j
   · exact h1
   · simp [List.getElem?_eq_none h1] at h
 
+/-- The actor of a step of a path is the path's actor. -/
+theorem path_actor {ℓ : C → C → Prop} {a : U} {M : RawState4 U E C} {t : List (TStep U E C)}
+    {m : Nat} {t0 : TStep U E C} (hw : ExecPath ℓ a M t) (ht : t[m]? = some t0) :
+    actor (applyPath M (t.take m)) t0 = some a := by
+  have hlt : m < t.length := getElem?_isSome_lt ht
+  have hd : t.drop m = t0 :: t.drop (m + 1) := by
+    rw [List.drop_eq_getElem_cons hlt]
+    congr
+    exact Option.some.inj ((List.getElem?_eq_getElem hlt).symm.trans ht)
+  have ht' : t = t.take m ++ t0 :: t.drop (m + 1) := by
+    rw [← hd, List.take_append_drop]
+  have hw' := hw
+  rw [ht'] at hw'
+  obtain ⟨_, ⟨_, hact, _⟩⟩ := execPath_append hw'
+  exact hact
+
 /-- C6.4, steps 2–5 (`CompositionUnit`). -/
 theorem composition_unit (ℓ : C → C → Prop) (M0 : RawState4 U E C) (π : Protocol E Msg)
     (ρE : EnvironmentInterpretation E C) (P : Provider.Role E Msg) :

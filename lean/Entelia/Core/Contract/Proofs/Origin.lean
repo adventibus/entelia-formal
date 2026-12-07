@@ -239,22 +239,6 @@ theorem journal_provenance {ℓ : C → C → Prop} {M0 : RawState4 U E C}
   rw [show t0 + (t - t0) = t by omega] at hO
   exact ⟨_, r, Nat.le_add_right _ _, hr, hO _ r (Nat.le_add_right _ _) hr p μ hk⟩
 
-/-- The actor of a step of a path is the path's actor. -/
-theorem path_actor {ℓ : C → C → Prop} {a : U} {M : RawState4 U E C} {t : List (TStep U E C)}
-    {m : Nat} {t0 : TStep U E C} (hw : ExecPath ℓ a M t) (ht : t[m]? = some t0) :
-    actor (applyPath M (t.take m)) t0 = some a := by
-  have hlt : m < t.length := getElem?_isSome_lt ht
-  have hd : t.drop m = t0 :: t.drop (m + 1) := by
-    rw [List.drop_eq_getElem_cons hlt]
-    congr
-    exact Option.some.inj ((List.getElem?_eq_getElem hlt).symm.trans ht)
-  have ht' : t = t.take m ++ t0 :: t.drop (m + 1) := by
-    rw [← hd, List.take_append_drop]
-  have hw' := hw
-  rw [ht'] at hw'
-  obtain ⟨_, ⟨_, hact, _⟩⟩ := execPath_append hw'
-  exact hact
-
 /-- Attribution: a write through `p` in a commit is by the executor that owns
     `p` at the commit's start. Only the actor acts in a commit, so an endpoint another
     executor owns stays with it, and a write needs its endpoint. -/
