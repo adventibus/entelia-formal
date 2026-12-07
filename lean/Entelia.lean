@@ -6,12 +6,12 @@
 -/
 
 import Entelia.Foundation.Preliminaries
-import Entelia.Foundation.M0_StateMachine
-import Entelia.Foundation.M1_ExecutorMachine
-import Entelia.Foundation.M2_ConcurrentMachine
-import Entelia.Foundation.M3_PrivateMachine
-import Entelia.Foundation.M4_ChannelMachine
-import Entelia.Foundation.M5_CapabilityMachine
+import Entelia.Foundation.StateMachine
+import Entelia.Foundation.ExecutorMachine
+import Entelia.Foundation.ConcurrentMachine
+import Entelia.Foundation.PrivateMachine
+import Entelia.Foundation.ChannelMachine
+import Entelia.Foundation.CapabilityMachine
 import Entelia.Foundation.Hierarchy
 import Entelia.Execution
 import Entelia.Distributed

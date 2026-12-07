@@ -8,7 +8,7 @@
   3. Characteristic Structural Guarantees: Control/data execution decomposition
 -/
 
-import Entelia.Foundation.M0_StateMachine
+import Entelia.Foundation.StateMachine
 
 namespace Entelia.Foundation
 

@@ -9,7 +9,7 @@
   3. Transitive Invariant Transfer & Future EM Bridge (`K ≼* M5`)
 -/
 
-import Entelia.Foundation.M5_CapabilityMachine
+import Entelia.Foundation.CapabilityMachine
 
 namespace Entelia.Foundation
 

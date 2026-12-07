@@ -18,7 +18,7 @@
      - Empty Configuration Terminality (Corollary 5.14)
 -/
 
-import Entelia.Foundation.M4_ChannelMachine
+import Entelia.Foundation.ChannelMachine
 
 namespace Entelia.Foundation
 

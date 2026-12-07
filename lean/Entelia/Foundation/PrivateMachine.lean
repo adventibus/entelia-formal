@@ -9,7 +9,7 @@
      - Private Data Isolation & Execution Independence (Corollary 3.4)
 -/
 
-import Entelia.Foundation.M2_ConcurrentMachine
+import Entelia.Foundation.ConcurrentMachine
 
 namespace Entelia.Foundation
 

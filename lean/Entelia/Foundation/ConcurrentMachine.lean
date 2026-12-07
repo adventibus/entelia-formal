@@ -12,7 +12,7 @@
 -/
 
 import Entelia.Foundation.Preliminaries
-import Entelia.Foundation.M1_ExecutorMachine
+import Entelia.Foundation.ExecutorMachine
 
 namespace Entelia.Foundation
 

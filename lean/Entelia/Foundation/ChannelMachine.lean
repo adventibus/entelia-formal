@@ -15,7 +15,7 @@
 -/
 
 import Entelia.Foundation.Preliminaries
-import Entelia.Foundation.M3_PrivateMachine
+import Entelia.Foundation.PrivateMachine
 
 namespace Entelia.Foundation
 

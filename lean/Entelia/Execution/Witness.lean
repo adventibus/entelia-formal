@@ -9,7 +9,7 @@
   `legalStep_rawStep5`, which checks that these definitions match the Foundation.
 -/
 
-import Entelia.Foundation.M5_CapabilityMachine
+import Entelia.Foundation.CapabilityMachine
 
 namespace Entelia.Execution
 
