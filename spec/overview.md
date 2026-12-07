@@ -1,6 +1,6 @@
 # Entelia — Overview
 
-**Formal specification · Verification roadmap** · Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
+**Formal specification v0.1.0 (2026-12-07): Foundations, EM, DEM, SEM, CEM and Entelia-Core; Entelia-SEL not included · Verification roadmap** · Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
 
 ## 1. Purpose and the mathematical models
 
@@ -25,7 +25,7 @@ Entelia is specified as four general mathematical models, the concrete machine t
 | **Specialized Executor Machine** (SEM) | What does each executor compute? | The execution semantics of developer-defined programs, selected by the type carried in executor data: specialization and conformance only | [`specialized.md`](specialized.md) | `Entelia/Specialized/` |
 | **Concrete Executor Machine** (CEM) | On which machine does the actual system run? | The SEM instantiated as a common execution environment: data representation, open types, the uniform execution contract, interfaces, conditions on an initial configuration; registration, discovery and provisioning shown expressible by witness programs | [`cem.md`](cem.md) | `Entelia/CEM/` |
 | **Entelia-Core** (formal specification) | How is the actual system composed? | The Standard Program Model, interaction and external implementation contracts, the bootstrap ($u$ and Root), and the system programs User, Root and Generic Provider | [`core.md`](core.md) | `Entelia/Core/` |
-| **Entelia-SEL** (formal contracts) | Which standard functionality does Entelia provide? | The contracts of Session, Agent, Tool, Workspace, Sandbox and Model with external implementations | [`sel.md`](sel.md) (draft) | not yet |
+| **Entelia-SEL** (formal contracts) | Which standard functionality does Entelia provide? | The contracts of Session, Agent, Tool, Workspace, Sandbox and Model with external implementations | [`sel.md`](sel.md) (draft, not in v0.1.0) | not yet |
 
 **Executor and Worker.** An executor is the logical subject of computation: it exists in the machine, from Spawn to termination, with private data, endpoints and ownership. A Worker is the physical realization of that computation, abstracted: it may fail and be replaced, and its temporary state is not part of the machine. $\mathsf M_0$–$\mathsf M_5$ define the executors' computations; the EM is the first model with a Worker. Its question is how the semantics of the logical machine is kept against the behaviour and failure of physical Workers; atomicity, durability and robustness are the guarantees that separation needs.
 
@@ -132,9 +132,9 @@ Statements and sections are labelled by model: E-… and E0–E12 for the EM, D-
 | 6 | SEM Lean, concrete run, review | Done 2026-12-06 ([`specialized.md`](specialized.md) S8) |
 | 7 | CEM specification (formerly Entelia-Core) | Approved 2026-12-06, rewritten after review ([`cem.md`](cem.md) K11) |
 | 8 | CEM Lean, concrete run, review | Done and closed 2026-12-06 ([`cem.md`](cem.md) K10) |
-| 9 | Entelia-Core specification and Lean | Restructured 2026-12-07 ([`core.md`](core.md)): reordered 2026-12-07 into System Model (C0–C8), Programming Model (C9), Interfaces (C10), witnesses and records (C11, C12); C9 closed; C2–C6 contracts approved; C-L1–C-L7 done; formalization of the contracts next (C12.3) |
+| 9 | Entelia-Core specification and Lean | Restructured 2026-12-07 ([`core.md`](core.md)): reordered 2026-12-07 into System Model (C0–C8), Programming Model (C9), Interfaces (C10), witnesses and records (C11, C12); C9 closed; C2–C6 contracts approved; contracts, witnesses and acceptance runs A–E formalized; closed 2026-12-07 after the closing review (C12.3); released in v0.1.0 |
 | 10 | Core API specification | After the Core formal specification |
-| 11 | Entelia-SEL formal contracts | After Core ([`sel.md`](sel.md), draft) |
+| 11 | Entelia-SEL formal contracts | Next version; not in v0.1.0 ([`sel.md`](sel.md), draft) |
 
 Every Lean change keeps the gates of `CLAUDE.md`: a clean build, no `sorry`, `admit` or `axiom`, `#print axioms` limited to `propext` and `Quot.sound`, and `leanchecker`.
 
