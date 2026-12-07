@@ -33,6 +33,15 @@ The workspace rules in `../CLAUDE.md` also apply:
 - **No gaps.** No `sorry`, `admit` or `axiom`.
 - **Commit.** One commit per stage, ending with the attribution line, then push to the working branch.
 
+## Lean naming
+
+- **Case.** Types, structures, inductives, predicates and relations: `UpperCamelCase`. Functions and structure fields: `lowerCamelCase`. Theorems and lemmas: `snake_case`, with `lowerCamelCase` identifiers kept as they are inside (`ownerOf_xfer`).
+- **Meaning, not labels.** A Lean name says what the object is. Specification labels (R-1, V-2, X4.1, C6.4) go in the doc comment and in the correspondence table of the specification, never as the identifier. A statement and its proof share the name: the proposition `RegistrationConsistency`, the theorem `registration_consistency`.
+- **Namespaces carry context.** No prefix the namespace already gives (`Registry.Contract`, `Provider.Contract`, not `RContract`, `PContract`).
+- **One term per concept**, across Foundation, EM, DEM, SEM, CEM and Core: an executor's *identity* (`Cre`) is not its *name* (`U`); a *channel* (`E`) is not an *endpoint* (`Ref E`); an *execution* (a list of steps) is not a *commit* (an execution applied under a right); a *trace* (transitions) is not a *retained history* (the commits the journal keeps); a *step occurrence* is not a *message occurrence*.
+- **Kept notation.** Established mathematical names stay: `LExec`, `LView`, `RawState4`, `TStep`, `SEM`, `CEM`. Local variables keep the specification's symbols (`Λ`, `ρ`, `q`, `g`, `h`).
+- **Renaming is mechanical**, in its own commit, with no change of statement, hypothesis or proof, and with comments, specification, imports and `Checks.lean` kept in step. Lower models are renamed only after their inconsistencies are reported and approved.
+
 ## Scope of the models
 
 - **Mathematical Foundations (M0–M5):** the mathematical structure of computation.
