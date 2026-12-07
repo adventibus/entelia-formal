@@ -10,8 +10,9 @@
   Proved here, because they are projections of the contracts or combinations of their
   hypotheses: R-4 (`additions_accepted`) and persistent access (`persistent_access_of_retention`). V-1/V-2 (`ProvisioningCorrectness`, with SEM typed initialization) is proved in
   `Contract/Proofs/Provisioning.lean`, V-2′ (`ChildCounterparts`) in `Contract/Proofs/Counterparts.lean`,
-  R-5/R-5′ (`DiscoveryCorrectness`) in `Contract/Proofs/Discovery.lean`. The others are open
-  (C12.3 steps 2–4): X-1 (`RequestResultAssociation`, `ResultHandover`), R-1, X4.1, X4.3, C6.4 steps 2–5 (`CompositionUnit`) and steps 1–5
+  R-5/R-5′ (`DiscoveryCorrectness`) in `Contract/Proofs/Discovery.lean`, X4.1
+  (`EnvironmentDeliveryCorrectness`) in `Contract/Proofs/Delivery.lean`. The others are open
+  (C12.3 steps 2–4): X-1 (`RequestResultAssociation`, `ResultHandover`), R-1, X4.3, C6.4 steps 2–5 (`CompositionUnit`) and steps 1–5
   (`SystemComposition`). X-1 is split: `RequestResultAssociation` is the association X1 gives for any effects, and
   `ResultHandover` adds ownership of the reported endpoints from a property of the role's effects
   (`ResultRelation.TransfersResults`). Inherited and not restated: T2 (`d_T_commit`, `c_T_commit`), K7 for
@@ -254,7 +255,12 @@ def ChildCounterparts (ℓ : C → C → Prop) (M0 : RawState4 U E C) (env : Env
     names gives the child `d` over `g`. For inheritance or substitution through `r`, if `R`
     owns `r̄` at the commit; for Self or framing (`r = none`), with `R = A`. If nothing else in
     the commit moves `d`, `d̄` or `g`, then right after it `R` owns `d̄` and the owner of `ḡ`
-    at the commit owns `d`. -/
+    at the commit owns `d`.
+
+    The second fact needs `ḡ` to stay in place in that commit (review correction 2026-12-07):
+    if `A` itself holds `ḡ`, it may transfer `ḡ` away before it transfers `d` over `g`, and
+    `d` then goes to the new owner. If `B ≠ A`, `A` cannot move `ḡ`; in general it is the
+    part of H3 (`B` keeps `h = ḡ`) this commit needs. C6.2 claims only the first fact. -/
 def EnvironmentDeliveryCorrectness (ℓ : C → C → Prop) (M0 : RawState4 U E C) (π : Protocol E Msg) : Prop :=
   ∀ (tr : List (TraceStep W X U E C)) creA creR creB j Λ lw g r d,
     RunHypotheses ℓ M0 tr → CanonicalNamesFor creA tr → CommitsAt tr j creA Λ lw → EnvironmentDelivery π g r d lw →
@@ -263,7 +269,8 @@ def EnvironmentDeliveryCorrectness (ℓ : C → C → Prop) (M0 : RawState4 U E 
      | some r0 => OwnerIs M0 (stateAt M0 tr j) creR r0.dual
      | none => creR = creA) →
     OwnerIs M0 (stateAt M0 tr j) creB g.dual →
-    OwnerIs M0 (stateAt M0 tr (j + 1)) creR d.dual ∧ OwnerIs M0 (stateAt M0 tr (j + 1)) creB d
+    OwnerIs M0 (stateAt M0 tr (j + 1)) creR d.dual ∧
+      ((∀ t ∈ lw, ¬ Moves g.dual t) → OwnerIs M0 (stateAt M0 tr (j + 1)) creB d)
 
 /-- C6.2 X4.2, persistent access at `j`: from the delivery (after `jd`) `R` keeps `d̄` and `B`
     holds `d`, and from `B`'s acceptance (after `ja`) its RegistryRef is `Endpoint(d)`. These
