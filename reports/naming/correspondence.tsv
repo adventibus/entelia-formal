@@ -554,7 +554,7 @@ DEM/SEM	lean/Entelia/Specialized/Instance.lean	20	structure	Entelia.Specialized.
 DEM/SEM	lean/Entelia/Specialized/Instance.lean	31	def	Entelia.Specialized.typeOf	Entelia.Specialized.typeOf	keep	type(d) (S2.3)
 DEM/SEM	lean/Entelia/Specialized/Instance.lean	34	def	Entelia.Specialized.TypedInit	Entelia.Specialized.TypedInitialData	collision	d decodes as a typed initial state (S2.2 cl.4); confusable with InitTyped
 DEM/SEM	lean/Entelia/Specialized/Instance.lean	40	structure	Entelia.Specialized.Instance.Programs	Entelia.Specialized.Instance.WellFormed	term-unification	"clauses 1-4 every type program satisfies (S2.2); glossary: program well-formedness is WellFormed; ""Programs"" reads as a set"
-DEM/SEM	lean/Entelia/Specialized/Instance.lean	52	def	Entelia.Specialized.Prog	Entelia.Specialized.Program	term-unification	glossary: dispatch B(Λ,ŵ) (S2.3)
+DEM/SEM	lean/Entelia/Specialized/Instance.lean	52	def	Entelia.Specialized.Prog	Entelia.Specialized.DispatchedProgram	cross-layer	D9: dispatch relation; avoids a case-only distinction from Instance.program
 DEM/SEM	lean/Entelia/Specialized/Instance.lean	59	def	Entelia.Specialized.ConfCommit	Entelia.Specialized.ConformingCommit	term-unification	glossary: S3.1 conforming commit
 DEM/SEM	lean/Entelia/Specialized/Instance.lean	65	def	Entelia.Specialized.Creates	Entelia.Specialized.Creates	keep	the transition creates an executor with identity in A; clear
 DEM/SEM	lean/Entelia/Specialized/Instance.lean	72	def	Entelia.Specialized.SStepL	Entelia.Specialized.ConformingStep	abbreviation	S3.2: a DistributedStep in which commits of/creating A conform
@@ -1016,7 +1016,7 @@ CEM	lean/Entelia/CEM/Proofs/Stability.lean	103	def	Entelia.CEM.GInv	Entelia.CEM.
 CEM	lean/Entelia/CEM/Proofs/Stability.lean	107	theorem	Entelia.CEM.gInv_take	Entelia.CEM.typeStabilityInvariant_take	abbreviation	follows GInv
 CEM	lean/Entelia/CEM/Proofs/Stability.lean	115	theorem	Entelia.CEM.gInv_append	Entelia.CEM.typeStabilityInvariant_append	abbreviation	follows GInv
 CEM	lean/Entelia/CEM/Proofs/Stability.lean	125	theorem	Entelia.CEM.gJ_of	Entelia.CEM.typeStabilityAt_of_invariant	abbreviation	follows GJ/GInv
-CEM	lean/Entelia/CEM/Proofs/Stability.lean	129	theorem	Entelia.CEM.typeOf_of'	Entelia.CEM.typeOf_of	decision	D10: verbatim duplicate of Specialized.typeOf_of; recommend deleting the CEM copy
+CEM	lean/Entelia/CEM/Proofs/Stability.lean	129	theorem	Entelia.CEM.typeOf_of'	Entelia.CEM.typeOf_of'	decision	D10: verbatim duplicate of Specialized.typeOf_of; removed in the D10 step
 CEM	lean/Entelia/CEM/Proofs/Stability.lean	133	theorem	Entelia.CEM.gInv_init	Entelia.CEM.typeStabilityInvariant_init	abbreviation	follows GInv
 CEM	lean/Entelia/CEM/Proofs/Stability.lean	145	theorem	Entelia.CEM.gInv_step	Entelia.CEM.typeStabilityInvariant_step	abbreviation	follows GInv
 CEM	lean/Entelia/CEM/Proofs/Stability.lean	245	theorem	Entelia.CEM.g_S1	Entelia.CEM.type_stability_of_kept_types	label-name	G6 on DEM runs: S-1 with clause 3 only for T and typed creation of A
