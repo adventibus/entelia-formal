@@ -1,0 +1,25 @@
+Semantic audit of the naming refactor — final result
+=====================================================
+Before:  dc9a291 (approved proposal; Lean identical to develop before the refactor), 7,524 constants
+After:   the commit containing this file (branch chore/formal-naming), 7,519 constants
+Removed: 5 (D10, removed.json; proposal.md §8 gives the implication for each)
+
+Compared per constant: kind, elaborated type, definition body (definitions and opaque
+definitions), inductive / constructor / structure-field records, axiom dependencies.
+Theorem proofs are not compared (approved: proof terms need not be identical).
+
+dumped 7519 constants
+generated declaration pairs: 146
+notation auxiliaries equal up to the renamed identifiers in their syntax strings: 84
+derived Repr bodies equal up to field-name strings and nest widths: ['Entelia.Foundation.instReprEndpoint.repr']
+before 7519 after 7519 missing 0 new 0 differing 0
+
+Exit status 0. Reproduced from scratch on 2026-12-08: audit.sh rebuilt dc9a291 in a
+temporary worktree, and its dump was byte-identical to the dump used during the refactor.
+
+Gates (gates.sh) on the same tree:
+Build completed successfully (103 jobs).
+axioms other than propext/Quot.sound: none
+gaps: none
+leanchecker exit=0
+GATES PASS
