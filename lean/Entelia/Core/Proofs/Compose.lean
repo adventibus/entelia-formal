@@ -1,425 +1,542 @@
 /-
-  Entelia-Core — Proofs: discovery, provisioning and access (`spec/core.md` C8, C9)
+  Entelia-Core — Proofs: the User–Root composition (`spec/core.md` C11.1, C11.2)
 
-  The commits of the registry and provider programs of C9, each one atomic Core commit with
-  canonical names, and what they do in the actual state. Under canonical names the
-  realization renames nothing, so each local step is realized on the same endpoints, and the
-  targets of dup and xfer are the owners of the peers at that point (Rules 5.5, 5.6).
+  For a CEM run in which the User `u₀` and Root `r₀` conform with canonical names
+  (`AdminStep`), from `M₀` where `u₀` owns `e₀⁺` and Root `e₀⁻`, in every state, Worker
+  faults and restores included:
 
-  - *Lookup and connect* (registry): read the request on `p`, duplicate the registered
-    connection `q` into a new channel `f`, transfer the registry's end of `f` across `p`,
-    update the state. Discovery: the requester (owner of `p̄`) gets one end of the new `f`,
-    and the owner of `q̄` at that commit the other.
-  - *Provision* (provider): read the request on `p`, put the child's data in, duplicate its
-    registry connection `qR` into `f`, spawn the child on `e`, transfer its end of `f` to
-    the child across `e`, duplicate `e` into `g`, transfer its end of `g` across `p`, update
-    the state. Provisioning: the child exists with the data the program chose, and the
-    requester holds an end of `g` whose other end the child owns. Access: the child holds an
-    end of `f` whose other end is owned by the owner of `q̄R` at that commit, which is the
-    registry when `qR` is a connection to the registry. The child's access channel does not
-    run through the provider.
+  * the User never ends, and owns `e₀⁺` (`core_user_owner`, from `core_retention`);
+  * Root's entries are endpoints it owns, Root keeps `e₀⁻`, and `e₀⁻` is never an entry
+    (`core_config_endpoint`): the administrative configuration endpoint itself is never
+    registered;
+  * request provenance (`core_provenance`), in the free payload monoid: every message
+    occurrence read from `e₀⁺`'s payload in the replayed history (Root's reads through `e₀⁻`
+    are these) was written at `e₀⁺` by a commit of the User, earlier in that history, whose
+    local execution is a step of `B_User` from a view holding the User's data at that point of
+    the history, and which the record realizes; and in it, that write is the request of an item
+    that was in the User's state or came with an external event of the commit
+    (`user_provenance`). Structural part: retention and G5; program part: the User's
+    handlers and transitions. `H_admin` (the External API of `u` is the administrator's)
+    is the external assumption that makes those external events administrative inputs.
+  * name uniqueness over a run (`core_names`, P-6).
 -/
 
-import Entelia.Core.Proofs.Registry
+import Entelia.Core.Proofs.RootRun
 
 namespace Entelia.Core
 
 open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Specialized
+open Entelia.CEM
 
 set_option linter.unusedSectionVars false
-set_option linter.unusedVariables false
 
-/-! ## Owners after one step -/
-
-section Owners
-
-variable {U E C : Type} [DecidableEq U] [DecidableEq E] [CommMonoid C]
-
-theorem own_comp (M : RawState4 U E C) (a : U) (d : C) (r : Ref E) :
-    ownerOf (apply M (.comp a d)) r = ownerOf M r := rfl
-
-theorem own_read (M : RawState4 U E C) (p : Ref E) (u v : C) (r : Ref E) :
-    ownerOf (apply M (.read p u v)) r = ownerOf M r := by
-  simp only [apply]
-  split
-  · split
-    · rfl
-    · rfl
-  · rfl
-
-theorem own_xfer {M : RawState4 U E C} {p q : Ref E} {b : U} (hp : p.chan ∈ M.1.L) (r : Ref E) :
-    ownerOf (apply M (.xfer p q b)) r = if r = p then some b else ownerOf M r := by
-  simp only [apply, dif_pos hp]
-  exact ownerOf_reassign M.1 M.2 ⟨p, hp⟩ b r
-
-theorem own_dup (M : RawState4 U E C) (a b : U) (q : Ref E) (f : E) (σ : Sign) (r : Ref E) :
-    ownerOf (apply M (.dup a b q f σ)) r =
-      if r.chan ∈ M.1.L then ownerOf M r
-      else if r.chan = f then some (newOwner σ a b r.sign) else none :=
-  ownerOf_addChannelOrient M.1 M.2 σ f a b r
-
-theorem own_spawn (M : RawState4 U E C) (a b : U) (v : C) (e : E) (σ : Sign) (r : Ref E) :
-    ownerOf (apply M (.spawn a b v e σ)) r =
-      if r.chan ∈ M.1.L then ownerOf M r
-      else if r.chan = e then some (newOwner σ a b r.sign) else none :=
-  ownerOf_addChannelOrient M.1 (M.2.insert b v) σ e a b r
-
-theorem L_read (M : RawState4 U E C) (p : Ref E) (u v : C) : (apply M (.read p u v)).1.L = M.1.L := by
-  simp only [apply]
-  split
-  · split
-    · rfl
-    · rfl
-  · rfl
-
-theorem L_comp (M : RawState4 U E C) (a : U) (d : C) : (apply M (.comp a d)).1.L = M.1.L := rfl
-
-theorem L_xfer (M : RawState4 U E C) (p q : Ref E) (b : U) : (apply M (.xfer p q b)).1.L = M.1.L := by
-  simp only [apply]
-  split
-  · rfl
-  · rfl
-
-theorem newOwner_self (σ : Sign) (a b : U) : newOwner σ a b σ = a := by cases σ <;> rfl
-
-theorem newOwner_flip (σ : Sign) (a b : U) : newOwner σ a b σ.flip = b := by cases σ <;> rfl
-
-theorem ref_ne_flip (f : E) (σ : Sign) : (⟨f, σ.flip⟩ : Ref E) ≠ ⟨f, σ⟩ := by
-  intro h; cases σ <;> cases h
-
-theorem ref_ne_chan {r p : Ref E} (h : r.chan ≠ p.chan) : r ≠ p := fun h' => h (by rw [h'])
-
-/-- The owner of the peer of `q`, from the legality of a dup across `q`. -/
-theorem dup_peer {ℓ : C → C → Prop} {M : RawState4 U E C} {a b : U} {q : Ref E} {f : E}
-    {σ : Sign} (h : LegalStep ℓ M (.dup a b q f σ)) :
-    q.chan ∈ M.1.L ∧ ownerOf M q = some a ∧ ownerOf M q.dual = some b ∧ f ∉ M.1.L := by
-  obtain ⟨hq, h1, h2, hf⟩ := h
-  exact ⟨hq, ownerOf_eq_some.2 ⟨hq, h1⟩, ownerOf_eq_some.2 ⟨hq, h2⟩, hf⟩
-
-/-- The target of an xfer across `q`, from its legality. -/
-theorem xfer_peer {ℓ : C → C → Prop} {M : RawState4 U E C} {p q : Ref E} {b : U}
-    (h : LegalStep ℓ M (.xfer p q b)) : p.chan ∈ M.1.L ∧ ownerOf M q.dual = some b := by
-  obtain ⟨hp, hq, _, h2⟩ := h
-  exact ⟨hp, ownerOf_eq_some.2 ⟨hq, h2⟩⟩
-
-/-- A step that is not `rede` removes no executor. -/
-theorem dom_keep {ℓ : C → C → Prop} {M : RawState4 U E C} {t : TStep U E C} {a c : U}
-    (hl : LegalStep ℓ M t) (ha : actor M t = some a) (hne : ∀ b, t ≠ .rede b)
-    (h : c ∈ M.2.dom) : c ∈ (apply M t).2.dom :=
-  Decidable.byContradiction fun h' => hne a (step_dom_removed hl ha h h').1
-
-end Owners
-
-/-! ## The commits -/
-
-section Commits
-
-variable {W X U E0 C : Type} [DecidableEq U] [DecidableEq E0] [DecidableEq X] [CommMonoid C]
+variable {N K C : Type} [DecidableEq N] [CommMonoid C]
+variable {W X U E0 : Type} [DecidableEq U] [DecidableEq E0] [DecidableEq X]
+variable {I : Instance (CName E0 X) C} {M0 : RawState4 U (CName E0 X) C}
 
 local notation "E" => CName E0 X
 
-variable {ℓ : C → C → Prop} {M0 : RawState4 U (CName E0 X) C}
+/-- A step of a CEM run in which the User `u₀` and Root `r₀` conform with canonical names. -/
+def AdminStep (A : Admin N E K C) (I : Instance E C) (τu τr : I.T) (M0 : RawState4 U E C)
+    (u0 r0 : U) (s : DState W X U E C) (l : Label W X U E C) (s' : DState W X U E C) : Prop :=
+  CStepL I.ℓ M0 s l s' ∧ ConfBy (A.userP I τu) (.gen u0) s l ∧
+    ConfBy (A.rootP I τr) (.gen r0) s l
 
-/-- The registry's lookup-and-connect commit. -/
-def connectSteps (p : Ref E) (u v : C) (q : Ref E) (f : E) (σ : Sign) (d' : C) :
-    List (LStep E C) :=
-  [.read p u v, .dup q f σ, .xfer ⟨f, σ⟩ p, .comp d']
-
-/-- The provider's provisioning commit. -/
-def provisionSteps (p : Ref E) (u v d1 : C) (qR : Ref E) (f : E) (σ1 : Sign) (v0 : C) (e : E)
-    (σ : Sign) (g : E) (σ2 : Sign) (d2 : C) : List (LStep E C) :=
-  [.read p u v, .comp d1, .dup qR f σ1, .spawn v0 e σ, .xfer ⟨f, σ1⟩ ⟨e, σ⟩, .dup ⟨e, σ⟩ g σ2,
-    .xfer ⟨g, σ2⟩ p, .comp d2]
-
-/-- A non-empty Core commit is a DEM commit with prescribed names. -/
-theorem cstep_commit {s s' : DState W X U E C} {cre : Cre U} {w : W} {x : X} {n : Nat}
-    {lw : List (LStep E C)} (h : CStepL ℓ M0 s (.commit cre w x n lw) s') (hne : lw ≠ []) :
-    ∃ obs Λ a α t ρ k', s.right cre = some ⟨w, x, n, Λ, obs⟩ ∧ (ids M0 s.k.J).exec a = some cre ∧
-      RPath a id α lw t ρ ∧ ExecPath ℓ a s.k.M t ∧ s'.k.M = applyPath s.k.M t ∧
-      PNames x n 1 t ∧ s'.k = k' := by
-  cases h with
-  | other h hl => exact absurd (hl _ _ _ _ _ rfl) hne
-  | @commit _ _ _ _ obs Λ _ a ρ t _ k' _ hR hid _ hreal hcom _ hP =>
-    obtain ⟨_, ⟨_, hw, hM⟩, _, _, _⟩ := hcom
-    exact ⟨obs, Λ, a, _, t, ρ, k', hR, hid, hreal.1, hw, hM, hP, rfl⟩
-
-/-- Discovery: a Core commit of the registry's lookup-and-connect step, with canonical names,
-    gives the requester (the owner of `p̄`) one end of a new channel `f`, and the owner of
-    `q̄` at that commit the other. -/
-theorem c_discovery {s s' : DState W X U E C} {cre : Cre U} {w : W} {x : X} {n : Nat}
-    {p q : Ref E} {u v d' : C} {f : E} {σ : Sign}
-    (h : CStepL ℓ M0 s (.commit cre w x n (connectSteps p u v q f σ d')) s')
-    (hc : Canonical x n 1 (connectSteps p u v q f σ d')) :
-    ∃ creq cq, ownerOf s.k.M p.dual = some creq ∧ ownerOf s.k.M q.dual = some cq ∧
-      f ∉ s.k.M.1.L ∧ ownerOf s'.k.M ⟨f, σ⟩ = some creq ∧ ownerOf s'.k.M ⟨f, σ.flip⟩ = some cq := by
-  obtain ⟨obs, Λ, a, α, t, ρ, k', hR, hid, hr, hw, hM, hP, _⟩ :=
-    cstep_commit h (by simp [connectSteps])
-  have hf : f = .alloc x n 2 := hc.2.1 f rfl
-  -- the realized steps
-  rcases t with _ | ⟨t1, _ | ⟨t2, _ | ⟨t3, _ | ⟨t4, rest⟩⟩⟩⟩
-  · simp [connectSteps, RPath] at hr
-  · simp [connectSteps, RPath] at hr
-  · simp [connectSteps, RPath] at hr
-  · simp [connectSteps, RPath] at hr
-  simp only [connectSteps, RPath] at hr
-  obtain ⟨rfl, c, f', rfl, c', rfl, rfl, hrest⟩ := hr
-  have hnil : rest = [] := by
-    cases rest with
-    | nil => rfl
-    | cons _ _ => simp [RPath] at hrest
-  subst hnil
-  have hf' : f' = .alloc x n 2 := hP.2.1 f' rfl
-  have hff : f' = f := hf'.trans hf.symm
-  rw [hff] at hrest hw hM
-  simp only [setAt_id_self, rn_id] at hw hM hrest
-  obtain ⟨hl1, _, hl2, _, hl3, _, hl4, _, _⟩ := hw
-  have hM' : s'.k.M = apply (apply (apply (apply s.k.M (.read p.dual (u + α p) v))
-      (.dup a c q f σ)) (.xfer ⟨f, σ⟩ p c')) (.comp a d') := hM
-  -- legality
-  obtain ⟨hpL, _⟩ := hl1
-  obtain ⟨hqL, _, hq2, hfL⟩ := dup_peer hl2
-  obtain ⟨_, hp3⟩ := xfer_peer hl3
-  rw [L_read] at hfL hqL
-  have hfL2 : f ∈ (apply (apply s.k.M (.read p.dual (u + α p) v)) (.dup a c q f σ)).1.L :=
-    (mem_L_apply _ _ f).2 (Or.inl rfl)
-  have hpL1 : p.chan ∈ (apply s.k.M (.read p.dual (u + α p) v)).1.L := by
-    rw [L_read]; exact hpL
-  have hreq : ownerOf s.k.M p.dual = some c' := by
-    rw [own_dup, if_pos (by exact hpL1), own_read] at hp3
-    exact hp3
-  rw [own_read] at hq2
-  refine ⟨c', c, hreq, hq2, hfL, ?_, ?_⟩
-  · rw [hM', own_comp, own_xfer hfL2, if_pos rfl]
-  · rw [hM', own_comp, own_xfer hfL2, if_neg (ref_ne_flip f σ), own_dup,
-      if_neg (by rw [L_read]; exact hfL), if_pos rfl, newOwner_flip]
-
-/-- Provisioning and access: a Core commit of the provider's provisioning step, with
-    canonical names, creates a child with the data `v0` the program chose; the requester (the
-    owner of `p̄`) holds an end of the new channel `g` whose other end the child owns; the
-    child holds an end of the new channel `f` whose other end is owned by the owner of `q̄R`
-    at that commit; the provider keeps its end of the child's channel `e`. -/
-theorem c_provision {s s' : DState W X U E C} {cre : Cre U} {w : W} {x : X} {n : Nat}
-    {p qR : Ref E} {u v d1 v0 d2 : C} {f e g : E} {σ1 σ σ2 : Sign}
-    (h : CStepL ℓ M0 s (.commit cre w x n (provisionSteps p u v d1 qR f σ1 v0 e σ g σ2 d2)) s')
-    (hc : Canonical x n 1 (provisionSteps p u v d1 qR f σ1 v0 e σ g σ2 d2)) :
-    ∃ a ch creq cR, (ids M0 s.k.J).exec a = some cre ∧
-      ch ∉ s.k.M.2.dom ∧ s'.k.M.2.lookup ch = some v0 ∧
-      ownerOf s.k.M p.dual = some creq ∧ ownerOf s.k.M qR.dual = some cR ∧
-      ownerOf s'.k.M ⟨g, σ2⟩ = some creq ∧ ownerOf s'.k.M ⟨g, σ2.flip⟩ = some ch ∧
-      ownerOf s'.k.M ⟨f, σ1⟩ = some ch ∧ ownerOf s'.k.M ⟨f, σ1.flip⟩ = some cR ∧
-      ownerOf s'.k.M ⟨e, σ⟩ = some a ∧ ownerOf s'.k.M ⟨e, σ.flip⟩ = some ch := by
-  obtain ⟨obs, Λ, a, α, t, ρ, k', hR, hid, hr, hw, hM, hP, _⟩ :=
-    cstep_commit h (by simp [provisionSteps])
-  have hf : f = .alloc x n 3 := hc.2.2.1 f rfl
-  have he : e = .alloc x n 4 := hc.2.2.2.1 e rfl
-  have hg : g = .alloc x n 6 := hc.2.2.2.2.2.1 g rfl
-  have hfe : f ≠ e := by rw [hf, he]; intro h; cases h
-  have hfg : f ≠ g := by rw [hf, hg]; intro h; cases h
-  have heg : e ≠ g := by rw [he, hg]; intro h; cases h
-  rcases t with _ | ⟨t1, _ | ⟨t2, _ | ⟨t3, _ | ⟨t4, _ | ⟨t5, _ | ⟨t6, _ | ⟨t7, _ | ⟨t8, rest⟩⟩⟩⟩⟩⟩⟩⟩ <;>
-    try (simp [provisionSteps, RPath] at hr; done)
-  simp only [provisionSteps, RPath] at hr
-  obtain ⟨rfl, rfl, cR, f', rfl, ch, e', rfl, c5, rfl, c6, g', rfl, c7, rfl, rfl, hrest⟩ := hr
-  have hnil : rest = [] := by
-    cases rest with
-    | nil => rfl
-    | cons _ _ => simp [RPath] at hrest
-  subst hnil
-  have hff : f' = f := (hP.2.2.1 f' rfl).trans hf.symm
-  have hee : e' = e := (hP.2.2.2.1 e' rfl).trans he.symm
-  have hgg : g' = g := (hP.2.2.2.2.2.1 g' rfl).trans hg.symm
-  rw [hff, hee, hgg] at hw hM
-  simp only [setAt_id_self, rn_id] at hw hM
-  have hw0 := hw
-  obtain ⟨hl1, ha1, hl2, ha2, hl3, ha3, hl4, ha4, hl5, _, hl6, _, hl7, _, hl8, _, _⟩ := hw
-  -- the intermediate states
-  have hL1 := L_read s.k.M p.dual (u + α p) v
-  have hL2 := L_comp (apply s.k.M (.read p.dual (u + α p) v)) a d1
-  obtain ⟨hpL, _⟩ := id hl1
-  obtain ⟨hqL, _, hq3, hfL⟩ := dup_peer hl3
-  rw [hL2, hL1] at hfL hqL
-  rw [own_comp, own_read] at hq3
-  obtain ⟨_, _, hch, heL⟩ := hl4
-  have hL3 : ∀ y, y ∈ (apply (apply (apply s.k.M (.read p.dual (u + α p) v)) (.comp a d1))
-      (.dup a cR qR f σ1)).1.L ↔ y = f ∨ y ∈ s.k.M.1.L := fun y => by
-    have := mem_L_apply (apply (apply s.k.M (.read p.dual (u + α p) v)) (.comp a d1))
-      (.dup a cR qR f σ1) y
-    rw [hL2, hL1] at this
-    exact this
-  have heL' : e ∉ s.k.M.1.L := fun h => heL ((hL3 e).2 (Or.inr h))
-  -- the child's channel
-  obtain ⟨hfL4, hp5⟩ := xfer_peer hl5
-  rw [own_spawn] at hp5
-  simp only [Ref.dual_chan, Ref.dual_sign, if_neg heL, ↓reduceIte, newOwner_flip,
-    Option.some.injEq] at hp5
-  subst hp5
-  obtain ⟨heL5, _, hp6, hgL⟩ := dup_peer hl6
-  rw [own_xfer hfL4, if_neg (ref_ne_chan (by exact hfe.symm)), own_spawn] at hp6
-  simp only [Ref.dual_chan, Ref.dual_sign, if_neg heL, ↓reduceIte, newOwner_flip,
-    Option.some.injEq] at hp6
-  subst hp6
-  obtain ⟨hgL6, hp7⟩ := xfer_peer hl7
-  have hpne : p.chan ≠ f ∧ p.chan ≠ e := ⟨fun h => hfL (h ▸ hpL), fun h => heL' (h ▸ hpL)⟩
-  have hpL3 : p.chan ∈ (apply (apply (apply s.k.M (.read p.dual (u + α p) v)) (.comp a d1))
-      (.dup a cR qR f σ1)).1.L := (hL3 _).2 (Or.inr hpL)
-  have hpL4 : p.chan ∈ (apply (apply (apply (apply s.k.M (.read p.dual (u + α p) v))
-      (.comp a d1)) (.dup a cR qR f σ1)) (.spawn a ch v0 e σ)).1.L :=
-    (mem_L_apply _ (.spawn a ch v0 e σ) _).2 (Or.inr hpL3)
-  have hpL5 : p.chan ∈ (apply (apply (apply (apply (apply s.k.M (.read p.dual (u + α p) v))
-      (.comp a d1)) (.dup a cR qR f σ1)) (.spawn a ch v0 e σ)) (.xfer ⟨f, σ1⟩ ⟨e, σ⟩ ch)).1.L := by
-    rw [L_xfer]; exact hpL4
-  have hpL2 : p.chan ∈ (apply (apply s.k.M (.read p.dual (u + α p) v)) (.comp a d1)).1.L := by
-    rw [hL2, hL1]; exact hpL
-  simp only [own_dup, own_xfer hfL4, own_spawn, own_comp, own_read, Ref.dual_chan,
-    if_pos hpL5, if_neg (ref_ne_chan (r := p.dual) (p := ⟨f, σ1⟩) hpne.1), if_pos hpL3,
-    if_pos hpL2] at hp7
-  -- membership facts for the final state
-  have hfL3 : f ∈ (apply (apply (apply s.k.M (.read p.dual (u + α p) v))
-      (.comp a d1)) (.dup a cR qR f σ1)).1.L := (hL3 f).2 (Or.inl rfl)
-  have hfL5 : f ∈ (apply (apply (apply (apply (apply s.k.M (.read p.dual (u + α p) v))
-      (.comp a d1)) (.dup a cR qR f σ1)) (.spawn a ch v0 e σ)) (.xfer ⟨f, σ1⟩ ⟨e, σ⟩ ch)).1.L := by
-    rw [L_xfer]; exact (mem_L_apply _ (.spawn a ch v0 e σ) _).2 (Or.inr hfL3)
-  have heL5' : e ∈ (apply (apply (apply (apply (apply s.k.M (.read p.dual (u + α p) v))
-      (.comp a d1)) (.dup a cR qR f σ1)) (.spawn a ch v0 e σ)) (.xfer ⟨f, σ1⟩ ⟨e, σ⟩ ch)).1.L := by
-    rw [L_xfer]; exact (mem_L_apply _ (.spawn a ch v0 e σ) _).2 (Or.inl rfl)
-  have hfL2 : f ∉ (apply (apply s.k.M (.read p.dual (u + α p) v)) (.comp a d1)).1.L := by
-    rw [hL2, hL1]; exact hfL
-  have heL3 : e ∉ (apply (apply (apply s.k.M (.read p.dual (u + α p) v))
-      (.comp a d1)) (.dup a cR qR f σ1)).1.L := heL
-  have hM' : s'.k.M = apply (apply (apply (apply (apply (apply (apply (apply s.k.M
-      (.read p.dual (u + α p) v)) (.comp a d1)) (.dup a cR qR f σ1)) (.spawn a ch v0 e σ))
-      (.xfer ⟨f, σ1⟩ ⟨e, σ⟩ ch)) (.dup a ch ⟨e, σ⟩ g σ2)) (.xfer ⟨g, σ2⟩ p c7)) (.comp a d2) := hM
-  -- the child is new
-  have hchM : ch ∉ s.k.M.2.dom := fun h => by
-    have h1 := dom_keep hl1 ha1 (fun _ h => by cases h) h
-    have h2 := dom_keep hl2 ha2 (fun _ h => by cases h) h1
-    exact hch (dom_keep hl3 ha3 (fun _ h => by cases h) h2)
-  refine ⟨a, ch, c7, cR, hid, hchM, ?_, hp7, hq3, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [hM]
-    exact path_lookup_spawn (m := 3) hw0 rfl
-  · rw [hM', own_comp, own_xfer hgL6, if_pos rfl]
-  · rw [hM', own_comp, own_xfer hgL6, if_neg (ref_ne_flip g σ2), own_dup, if_neg hgL, if_pos rfl,
-      newOwner_flip]
-  · rw [hM', own_comp, own_xfer hgL6, if_neg (ref_ne_chan hfg), own_dup, if_pos hfL5,
-      own_xfer hfL4, if_pos rfl]
-  · rw [hM', own_comp, own_xfer hgL6, if_neg (ref_ne_chan hfg), own_dup, if_pos hfL5,
-      own_xfer hfL4, if_neg (ref_ne_flip f σ1), own_spawn, if_pos hfL3, own_dup, if_neg hfL2,
-      if_pos rfl, newOwner_flip]
-  · rw [hM', own_comp, own_xfer hgL6, if_neg (ref_ne_chan heg), own_dup, if_pos heL5',
-      own_xfer hfL4, if_neg (ref_ne_chan hfe.symm), own_spawn, if_neg heL3, if_pos rfl,
-      newOwner_self]
-  · rw [hM', own_comp, own_xfer hgL6, if_neg (ref_ne_chan heg), own_dup, if_pos heL5',
-      own_xfer hfL4, if_neg (ref_ne_chan hfe.symm), own_spawn, if_neg heL3, if_pos rfl,
-      newOwner_flip]
-
-/-- Access: when the far end `q̄R` of the provider's registry connection is owned by `rR`
-    (the actual registry, in the use of C9) at the commit, the new child owns an end of the
-    new channel `f` whose other end `rR` owns. That `q̄R` is not the provider's is not
-    enough: access to the registry needs its owner to be the registry. -/
-theorem c_access {s s' : DState W X U E C} {cre : Cre U} {w : W} {x : X} {n : Nat}
-    {p qR : Ref E} {u v d1 v0 d2 : C} {f e g : E} {σ1 σ σ2 : Sign} {rR : U}
-    (h : CStepL ℓ M0 s (.commit cre w x n (provisionSteps p u v d1 qR f σ1 v0 e σ g σ2 d2)) s')
-    (hc : Canonical x n 1 (provisionSteps p u v d1 qR f σ1 v0 e σ g σ2 d2))
-    (hreg : ownerOf s.k.M qR.dual = some rR) :
-    ∃ ch, ch ∉ s.k.M.2.dom ∧ s'.k.M.2.lookup ch = some v0 ∧
-      ownerOf s'.k.M ⟨f, σ1⟩ = some ch ∧ ownerOf s'.k.M ⟨f, σ1.flip⟩ = some rR := by
-  obtain ⟨_, ch, _, cR, _, hch, hv0, _, hq, _, _, hf1, hf2, _, _⟩ := c_provision h hc
-  rw [hreg] at hq
-  cases hq
-  exact ⟨ch, hch, hv0, hf1, hf2⟩
-
-end Commits
-
-/-! ## Endpoints kept along a run
-
-Only its owner gives an endpoint away (or ends its channel, or ends), and only a restore
-rolls the state back: a commit of any other executor, a right transition and an empty
-commit leave it where it is (`path_owner_keep`, Rule 4.12). So once the child and the
-registry share a channel, the provider's later steps, its hand-back and its `term`
-included, do not remove it; it stays as long as the child and the registry keep their ends
-and no restore rolls the state back before it. -/
-
-section Kept
-
-variable {W X U E0 C : Type} [DecidableEq U] [DecidableEq E0] [DecidableEq X] [CommMonoid C]
-
-local notation "E" => CName E0 X
-
-variable {ℓ : C → C → Prop} {M0 : RawState4 U (CName E0 X) C}
-
-theorem owner_dom {M : RawState4 U E C} (hv : Valid4 M) {p : Ref E} {c : U}
-    (h : ownerOf M p = some c) : c ∈ M.2.dom := by
-  obtain ⟨hp, ho⟩ := ownerOf_eq_some.1 h
-  rw [← ho]; exact hv ⟨p, hp⟩
-
-theorem commit_owner_keep {k k' : EState U E C} {a c : U} {t : List (TStep U E C)}
-    {cre crc : Cre U} {p : Ref E} (hV : ValidE ℓ M0 k) (hV' : ValidE ℓ M0 k')
-    (ha : (ids M0 k.J).exec a = some cre) (hcom : Commit ℓ M0 k a t k')
-    (hc : (ids M0 k.J).exec c = some crc) (hown : cre = crc → ownerOf k'.M p = some c)
-    (hp : ownerOf k.M p = some c) :
-    ownerOf k'.M p = some c ∧ (ids M0 k'.J).exec c = some crc := by
-  have hcd : c ∈ k.M.2.dom := (hV.2.2.2.2.1 c).1 (by rw [hc]; rfl)
-  obtain ⟨_, ⟨_, hw, hM⟩, _, hJ, _⟩ := hcom
-  by_cases hca : c = a
-  · subst hca
-    rw [hc] at ha
-    cases ha
-    have ho := hown rfl
-    refine ⟨ho, ?_⟩
-    have hcd' : c ∈ (applyPath k.M t).2.dom := by
-      rw [← hM]; exact owner_dom hV'.1 ho
-    rw [ids_commit hJ, path_ids_exec hw hcd hcd', hc]
-  · refine ⟨?_, ?_⟩
-    · rw [hM]; exact path_owner_keep hw hca hp
-    · have hcd' : c ∈ (applyPath k.M t).2.dom :=
-        Decidable.byContradiction fun h' => hca (path_dom_removed hw hcd h')
-      rw [ids_commit hJ, path_ids_exec hw hcd hcd', hc]
-
-/-- One Core step that is not a restore keeps an endpoint `p` with its owner `c` and `c`
-    with its creation `crc`, when every commit of `crc` it is keeps `p` with `c` (the owner
-    retains its endpoint). Nothing is assumed of the other executors. -/
-theorem c_owner_step {s s' : DState W X U E C} {l : Label W X U E C}
-    (hV : ValidE ℓ M0 s.k) (hV' : ValidE ℓ M0 s'.k) (h : CStepL ℓ M0 s l s')
-    (hnr : ∀ i, l ≠ .restore i) {c : U} {crc : Cre U} {p : Ref E}
-    (hc : (ids M0 s.k.J).exec c = some crc)
-    (hown : ∀ w x n lw, l = .commit crc w x n lw → ownerOf s'.k.M p = some c)
-    (hp : ownerOf s.k.M p = some c) :
-    ownerOf s'.k.M p = some c ∧ (ids M0 s'.k.J).exec c = some crc := by
-  cases h.toD with
-  | acquire => exact ⟨hp, hc⟩
-  | release => exact ⟨hp, hc⟩
-  | revoke => exact ⟨hp, hc⟩
-  | restore => exact absurd rfl (hnr _)
-  | commitEmpty _ _ _ hce =>
-    obtain ⟨_, _, _, hM, hJ, _⟩ := id hce
-    exact ⟨hM ▸ hp, (ids_empty hce).symm ▸ hc⟩
-  | commit _ ha _ _ hcom _ =>
-    exact commit_owner_keep hV hV' ha hcom hc (fun he => by subst he; exact hown _ _ _ _ rfl) hp
-
-/-- The Core steps of a segment in which the owner `c` (of creation `crc`) of `p` retains
-    it and no restore happens. -/
-def KeepStep (ℓ : C → C → Prop) (M0 : RawState4 U E C) (crc : Cre U) (c : U) (p : Ref E)
-    (s s' : DState W X U E C) : Prop :=
-  ∃ l, CStepL ℓ M0 s l s' ∧ (∀ i, l ≠ .restore i) ∧
-    ∀ w x n lw, l = .commit crc w x n lw → ownerOf s'.k.M p = some c
-
-/-- An endpoint stays with its owner along a segment of a Core run in which the owner
-    retains it and no restore happens, whatever the other executors do. -/
-theorem c_owner_kept (hv : Valid4 M0) {s1 s2 : DState W X U E C} (h0 : CReach ℓ M0 s1)
-    {crc : Cre U} {c : U} {p : Ref E}
-    (hs : StateMachine.Steps ⟨KeepStep ℓ M0 crc c p⟩ s1 s2)
-    (hc : (ids M0 s1.k.J).exec c = some crc) (hp : ownerOf s1.k.M p = some c) :
-    ownerOf s2.k.M p = some c ∧ (ids M0 s2.k.J).exec c = some crc := by
+theorem steps_mono {α : Type} {R R' : α → α → Prop} (h : ∀ a b, R a b → R' a b) {a b : α}
+    (hs : StateMachine.Steps ⟨R⟩ a b) : StateMachine.Steps ⟨R'⟩ a b := by
   induction hs with
-  | refl => exact ⟨hp, hc⟩
-  | step hst _ ih =>
-    obtain ⟨l, h1, hnr, hown⟩ := hst
-    have h0' : CReach ℓ M0 _ := StateMachine.Steps.trans h0 (.single ⟨l, h1⟩)
-    have hV := e_S2 hv _ (d_1_reach (W := W) (X := X) _ h0.toD)
-    have hV' := e_S2 hv _ (d_1_reach (W := W) (X := X) _ h0'.toD)
-    obtain ⟨hp', hc'⟩ := c_owner_step hV hV' h1 hnr hc hown hp
-    exact ih h0' hc' hp'
+  | refl => exact .refl _
+  | step hst _ ih => exact .step (h _ _ hst) ih
 
-end Kept
+/-! ## The User never ends and keeps `e₀⁺` -/
+
+/-- A User commit contains no `term`. -/
+theorem user_noterm (A : Admin N E K C) {τ : I.T} {Λ : LView E C} {lw : List (LStep E C)} (hB : (A.userP I τ).B Λ lw) :
+    LStep.term ∉ lw := by
+  obtain ⟨_, _, ⟨rfl, _⟩ | ⟨wi, _, _, _, o, x', f, hi, ht, hf, rfl, _⟩⟩ := hB
+  · exact List.not_mem_nil
+  · intro hm
+    rcases List.mem_append.1 hm with hm | hm
+    · rcases List.mem_append.1 hm with hm | hm
+      · exact (intake_rc hi _ hm).elim
+      · rcases ht with ⟨rfl, _⟩ | (⟨rs, _, _, rfl⟩ | ⟨n, q, g, σ, _, rfl⟩)
+        · exact List.not_mem_nil hm
+        · obtain ⟨r, _, h | h⟩ := A.mem_sendFrag hm <;> cases h
+        · simp [Admin.regFrag] at hm
+    · rcases hf with ⟨rfl, _⟩ | ⟨rfl, _⟩
+      · simp at hm
+      · exact List.not_mem_nil hm
+
+/-- A realization of a local execution without `term` contains no `rede`. -/
+theorem rpath_norede {a : U} :
+    ∀ {ρ : E → E} {α : Ref E → C} {lw : List (LStep E C)} {t : List (TStep U E C)}
+      {ρn : E → E}, RPath a ρ α lw t ρn → LStep.term ∉ lw → ∀ b, TStep.rede b ∉ t
+  | _, _, [], [], _, _, _, _, h => absurd h List.not_mem_nil
+  | _, _, [], _ :: _, _, h, _, _, _ => absurd h id
+  | _, _, s :: _, [], _, h, _, _, _ => by cases s <;> simp [RPath] at h
+  | ρ, α, s :: lw, t0 :: t, ρn, h, hn, b, hb => by
+    have hn' : LStep.term ∉ lw := fun h' => hn (List.mem_cons_of_mem _ h')
+    cases s with
+    | comp => obtain ⟨rfl, h⟩ := h; rcases List.mem_cons.1 hb with h1 | h1
+              · cases h1
+              · exact rpath_norede h hn' b h1
+    | write => obtain ⟨rfl, h⟩ := h; rcases List.mem_cons.1 hb with h1 | h1
+               · cases h1
+               · exact rpath_norede h hn' b h1
+    | read => obtain ⟨rfl, h⟩ := h; rcases List.mem_cons.1 hb with h1 | h1
+              · cases h1
+              · exact rpath_norede h hn' b h1
+    | spawn => obtain ⟨_, _, rfl, h⟩ := h; rcases List.mem_cons.1 hb with h1 | h1
+               · cases h1
+               · exact rpath_norede h hn' b h1
+    | dup => obtain ⟨_, _, rfl, h⟩ := h; rcases List.mem_cons.1 hb with h1 | h1
+             · cases h1
+             · exact rpath_norede h hn' b h1
+    | xfer => obtain ⟨_, rfl, h⟩ := h; rcases List.mem_cons.1 hb with h1 | h1
+              · cases h1
+              · exact rpath_norede h hn' b h1
+    | close => obtain ⟨rfl, h⟩ := h; rcases List.mem_cons.1 hb with h1 | h1
+               · cases h1
+               · exact rpath_norede h hn' b h1
+    | term => exact absurd List.mem_cons_self hn
+
+/-- A path without `rede` removes no executor. -/
+theorem path_dom_norede {ℓ : C → C → Prop} {a c : U} :
+    ∀ {M : RawState4 U E C} {t : List (TStep U E C)}, ExecPath ℓ a M t →
+      (∀ b, TStep.rede b ∉ t) → c ∈ M.2.dom → c ∈ (applyPath M t).2.dom
+  | _, [], _, _, h => h
+  | M, t0 :: t, ⟨hl, ha, hw⟩, hn, h => by
+    have h1 : c ∈ (apply M t0).2.dom :=
+      dom_keep hl ha (fun b he => hn b (by rw [he]; exact List.mem_cons_self)) h
+    have := path_dom_norede hw (fun b hb => hn b (List.mem_cons_of_mem _ hb)) h1
+    exact this
+
+/-- The User is live with its initial identity, at the replay of a journal. -/
+def LJ (M0 : RawState4 U E C) (u0 : U) (J : List (Record U E C)) : Prop :=
+  u0 ∈ (replay M0 J).2.dom ∧ (ids M0 J).exec u0 = some (.gen u0)
+
+theorem lj_step (A : Admin N E K C) {τ : I.T} (hv : Valid4 M0) {u0 : U}
+    {s s' : DState W X U E C} {l : Label W X U E C} (hs : ReachD I.ℓ M0 s)
+    (hst : CStepL I.ℓ M0 s l s') (hconf : ConfBy (A.userP I τ) (.gen u0) s l)
+    (hL : PrefInv (LJ M0 u0) s.k.J) : PrefInv (LJ M0 u0) s'.k.J := by
+  have hs' : ReachD I.ℓ M0 s' := reachD_step hs ⟨l, hst.toD⟩
+  have hV : ValidE I.ℓ M0 s.k := e_S2 hv s.k (d_1_reach (W := W) (X := X) s hs)
+  have hV' : ValidE I.ℓ M0 s'.k := e_S2 hv s'.k (d_1_reach (W := W) (X := X) s' hs')
+  have hfull := prefInv_full hL
+  have hd0 : u0 ∈ s.k.M.2.dom := by rw [← hV.2.2.1]; exact hfull.1
+  cases hst with
+  | other h hne =>
+    cases h with
+    | acquire => exact hL
+    | release => exact hL
+    | revoke => exact hL
+    | commit _ _ hlx => exact absurd (hne _ _ _ _ _ rfl) hlx.1.1
+    | @commitEmpty cre w x n obs Λ a V k' hR hid hrep hce =>
+      have hids := ids_empty hce
+      obtain ⟨cre', _, _, hM, hJ, _⟩ := hce
+      show PrefInv (LJ M0 u0) k'.J
+      rw [hJ] at hids ⊢
+      refine prefInv_append hL ?_
+      have hr' : replay M0 (s.k.J ++ [⟨s.k.η, cre', [], some V⟩]) = replay M0 s.k.J := by
+        have h1 := hV'.2.2.1; have h2 := hV.2.2.1
+        change replay M0 k'.J = k'.M at h1
+        rw [hJ] at h1; rw [h1, hM, h2]
+      exact ⟨by rw [hr']; exact hfull.1, by rw [hids]; exact hfull.2⟩
+    | @restore i k' hr =>
+      obtain ⟨_, rfl⟩ := hr
+      exact prefInv_take hL _
+  | @commit cre w x n obs Λ lw a ρ t r k' r' hR hid hlx hreal hcom hnext hPN =>
+    obtain ⟨_, ⟨_, hw, hM⟩, _, hJ, _⟩ := hcom
+    have hids := ids_commit (M0 := M0) hJ
+    have hrep' : replay M0 k'.J = k'.M := hV'.2.2.1
+    show PrefInv (LJ M0 u0) k'.J
+    rw [hJ] at hids hrep' ⊢
+    refine prefInv_append hL ?_
+    have hd1 : u0 ∈ (applyPath s.k.M t).2.dom := by
+      by_cases hua : u0 = a
+      · subst hua
+        have hc : cre = .gen u0 := Option.some.inj (hid.symm.trans hfull.2)
+        subst hc
+        cases r with
+        | none =>
+          have hterm := lexecPath_none_term hlx.1.2
+          obtain ⟨hp, _⟩ := hconf w x n lw rfl _ hR
+          rcases hp with rfl | hp
+          · exact absurd rfl hlx.1.1
+          · exact absurd hterm (user_noterm A hp)
+        | some Λ' =>
+          exact path_dom_norede hw (rpath_norede hreal.1 (lexecPath_some_noterm hlx.1.2)) hd0
+      · exact Decidable.byContradiction fun h' => hua (path_dom_removed hw hd0 h')
+    refine ⟨by rw [hrep', hM]; exact hd1, ?_⟩
+    rw [hids, path_ids_exec hw hd0 hd1]
+    exact hfull.2
+
+/-- The User never ends and owns `e₀⁺` (C11.1): in every state of a CEM run in which the User
+    conforms with canonical names, from `M₀` where it is live and owns `e₀⁺`. Worker faults
+    and restores included. -/
+theorem core_user_owner (A : Admin N E K C) {τ : I.T} (hv : Valid4 M0) {u0 : U}
+    (hu0 : u0 ∈ M0.2.dom) (h0 : ownerOf M0 A.e0 = some u0) {s : DState W X U E C}
+    (hs : StateMachine.Steps ⟨fun s s' => ∃ l, CStepL I.ℓ M0 s l s' ∧
+      ConfBy (A.userP I τ) (.gen u0) s l⟩ (dinit M0) s) :
+    u0 ∈ s.k.M.2.dom ∧ (ids M0 s.k.J).exec u0 = some (.gen u0) ∧
+      ownerOf s.k.M A.e0 = some u0 := by
+  have hinv : ∀ s1 s2 : DState W X U E C,
+      StateMachine.Steps ⟨fun s s' => ∃ l, CStepL I.ℓ M0 s l s' ∧
+        ConfBy (A.userP I τ) (.gen u0) s l⟩ s1 s2 →
+      ReachD I.ℓ M0 s1 → PrefInv (LJ M0 u0) s1.k.J →
+      ReachD I.ℓ M0 s2 ∧ PrefInv (LJ M0 u0) s2.k.J := by
+    intro s1 s2 h
+    induction h with
+    | refl => exact fun h1 hI => ⟨h1, hI⟩
+    | step hst _ ih =>
+      obtain ⟨l, h1, h2⟩ := hst
+      exact fun hr hI => ih (reachD_step hr ⟨l, h1.toD⟩) (lj_step A hv hr h1 h2 hI)
+  have hI0 : PrefInv (LJ M0 u0) (dinit (W := W) (X := X) M0).k.J := by
+    intro i _
+    show LJ M0 u0 (List.take i [])
+    rw [List.take_nil]
+    refine ⟨hu0, ?_⟩
+    show (if u0 ∈ M0.2.dom then some (Cre.gen u0) else none) = some (Cre.gen u0)
+    rw [if_pos hu0]
+  obtain ⟨hsr, hI⟩ := hinv _ _ hs (.refl _) hI0
+  have hV : ValidE I.ℓ M0 s.k := e_S2 hv s.k (d_1_reach (W := W) (X := X) s hsr)
+  have hfull := prefInv_full hI
+  have hd : u0 ∈ s.k.M.2.dom := by rw [← hV.2.2.1]; exact hfull.1
+  obtain ⟨d, hdd⟩ := FinMap.mem_dom_iff_exists.1 hd
+  exact ⟨hd, hfull.2, core_retention A hv h0 hs u0 d hfull.2 hdd⟩
+
+/-! ## The configuration endpoint is never registered -/
+
+/-- C11.2, configuration endpoint: in every state of a run in which the User and Root conform,
+    Root keeps `e₀⁻`, every entry is an endpoint Root owns, and `e₀⁻` is never an entry. -/
+theorem core_config_endpoint (A : Admin N E K C) {τu τr : I.T} (hv : Valid4 M0)
+    (hge : ∀ x, A.rget (A.renc x) = some x) {u0 r0 : U} (hne : u0 ≠ r0) (hu0 : u0 ∈ M0.2.dom)
+    (h0u : ownerOf M0 A.e0 = some u0) {d0 : C} (hd0 : M0.2.lookup r0 = some d0)
+    (hx0 : A.rget d0 = some ([], [])) (h0r : ownerOf M0 A.e0.dual = some r0)
+    {s : DState W X U E C}
+    (hs : StateMachine.Steps ⟨fun s s' => ∃ l, AdminStep A I τu τr M0 u0 r0 s l s'⟩
+      (dinit M0) s) :
+    ∀ b d x, (ids M0 s.k.J).exec b = some (.gen r0) → s.k.M.2.lookup b = some d →
+      A.rget d = some x →
+      ownerOf s.k.M A.e0.dual = some b ∧ (∀ n q, (n, q) ∈ x.1 → ownerOf s.k.M q = some b) ∧
+        ∀ n, (n, A.e0.dual) ∉ x.1 := by
+  have hR := core_registry A hv hge hd0 hx0 h0r
+    (steps_mono (fun _ _ ⟨l, h1, _, h3⟩ => ⟨l, h1, h3⟩) hs)
+  obtain ⟨_, hex, hown⟩ := core_user_owner A hv hu0 h0u
+    (steps_mono (fun _ _ ⟨l, h1, h2, _⟩ => ⟨l, h1, h2⟩) hs)
+  intro b d x hb hd hx
+  refine ⟨hR b d hb hd _ (Or.inl rfl), fun n q h => hR b d hb hd q (Or.inr ⟨x, hx, Or.inl ⟨n, h⟩⟩),
+    fun n h => ?_⟩
+  have h1 := hR b d hb hd A.e0 (Or.inr ⟨x, hx, Or.inr ⟨rfl, n, h⟩⟩)
+  rw [hown] at h1
+  have hbu : u0 = b := Option.some.inj h1
+  subst hbu
+  rw [hex] at hb
+  exact hne (by injection hb with h; injection h)
+
+/-! ## Request provenance -/
+
+section Provenance
+
+/-- The last record of a journal `J₀ ++ [rec]`: each of its writes at `e₀⁺` is by the User,
+    in a local execution `lw` that is a step of `B_User` from a view `Λ` whose data is the
+    User's data after `J₀`, and `rec`'s steps realize `lw` (actor `u₀`, identity renaming). -/
+def WLast (A : Admin N E K C) (I : Instance E C) (τu : I.T) (M0 : RawState4 U E C) (u0 : U)
+    (J : List (Record U E C)) : Prop :=
+  ∀ J0 rec, J = J0 ++ [rec] → ∀ d v, TStep.write A.e0 d v ∈ rec.steps → rec.cre = .gen u0 ∧
+    ∃ (Λ : LView E C) (lw : List (LStep E C)) (α : Ref E → C) (ρn : E → E),
+      (A.userP I τu).B Λ lw ∧ LStep.write A.e0 d v ∈ lw ∧
+      (replay M0 J0).2.lookup u0 = some Λ.priv ∧ RPath u0 id α lw rec.steps ρn
+
+/-- A record of a journal satisfying a prefix invariant is the last record of a prefix that
+    satisfies it. -/
+theorem prefInv_mem {P : List (Record U E C) → Prop} {J : List (Record U E C)}
+    (h : PrefInv P J) {rec : Record U E C} (hm : rec ∈ J) :
+    ∃ J0, (J0 ++ [rec]) <+: J ∧ P (J0 ++ [rec]) := by
+  obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hm
+  have ht : J.take (i + 1) = J.take i ++ [J[i]] := by
+    rw [List.take_add_one, List.getElem?_eq_getElem hi]; rfl
+  refine ⟨J.take i, ht ▸ List.take_prefix _ _, ?_⟩
+  rw [← ht]; exact h (i + 1) hi
+
+/-- Under canonical names, a realized write is the local write. -/
+theorem rpath_write {a : U} {x : X} {n : Nat} {q : Ref E} {d v : C} :
+    ∀ {i : Nat} {α : Ref E → C} {lw : List (LStep E C)} {t : List (TStep U E C)}
+      {ρn : E → E}, RPath a id α lw t ρn → Canonical x n i lw → PNames x n i t →
+      TStep.write q d v ∈ t → LStep.write q d v ∈ lw
+  | _, _, [], [], _, _, _, _, h => absurd h List.not_mem_nil
+  | _, _, [], _ :: _, _, h, _, _, _ => absurd h id
+  | _, _, s :: _, [], _, h, _, _, _ => by cases s <;> simp [RPath] at h
+  | i, α, s0 :: lw, t0 :: w, ρn, h, ⟨hc0, hc⟩, ⟨hp0, hp⟩, hm => by
+    cases s0 with
+    | spawn v e σ =>
+      obtain ⟨c, e', rfl, hr⟩ := h
+      have h1 : e = .alloc x n i := hc0 e rfl
+      have h2 : e' = .alloc x n i := hp0 e' rfl
+      rw [h1, h2, setAt_id_self] at hr
+      rcases List.mem_cons.1 hm with h3 | h3
+      · cases h3
+      · exact List.mem_cons_of_mem _ (rpath_write hr hc hp h3)
+    | dup q' f σ =>
+      obtain ⟨c, f', rfl, hr⟩ := h
+      have h1 : f = .alloc x n i := hc0 f rfl
+      have h2 : f' = .alloc x n i := hp0 f' rfl
+      rw [h1, h2, setAt_id_self] at hr
+      rcases List.mem_cons.1 hm with h3 | h3
+      · cases h3
+      · exact List.mem_cons_of_mem _ (rpath_write hr hc hp h3)
+    | xfer =>
+      obtain ⟨_, rfl, hr⟩ := h
+      rcases List.mem_cons.1 hm with h3 | h3
+      · cases h3
+      · exact List.mem_cons_of_mem _ (rpath_write hr hc hp h3)
+    | comp =>
+      obtain ⟨rfl, hr⟩ := h
+      rcases List.mem_cons.1 hm with h3 | h3
+      · cases h3
+      · exact List.mem_cons_of_mem _ (rpath_write hr hc hp h3)
+    | write p d' v' =>
+      obtain ⟨rfl, hr⟩ := h
+      rcases List.mem_cons.1 hm with h3 | h3
+      · injection h3 with h4 h5 h6
+        rw [rn_id] at h4
+        subst h4 h5 h6
+        exact List.mem_cons_self
+      · exact List.mem_cons_of_mem _ (rpath_write hr hc hp h3)
+    | read =>
+      obtain ⟨rfl, hr⟩ := h
+      rcases List.mem_cons.1 hm with h3 | h3
+      · cases h3
+      · exact List.mem_cons_of_mem _ (rpath_write hr hc hp h3)
+    | close =>
+      obtain ⟨rfl, hr⟩ := h
+      rcases List.mem_cons.1 hm with h3 | h3
+      · cases h3
+      · exact List.mem_cons_of_mem _ (rpath_write hr hc hp h3)
+    | term =>
+      obtain ⟨rfl, hr⟩ := h
+      rcases List.mem_cons.1 hm with h3 | h3
+      · cases h3
+      · exact List.mem_cons_of_mem _ (rpath_write hr hc hp h3)
+
+/-- Only the owner of `p` writes at `p`. -/
+theorem execPath_write_owner {ℓ : C → C → Prop} {a c : U} {p : Ref E} {d v : C} :
+    ∀ {M : RawState4 U E C} {t : List (TStep U E C)}, ExecPath ℓ a M t →
+      ownerOf M p = some c → TStep.write p d v ∈ t → c = a
+  | _, [], _, _, h => absurd h List.not_mem_nil
+  | M, t0 :: t, ⟨hl, ha, hw⟩, hp, hm => by
+    by_cases hca : c = a
+    · exact hca
+    · rcases List.mem_cons.1 hm with rfl | hm
+      · have : ownerOf M p = some a := ha
+        rw [hp] at this
+        exact Option.some.inj this
+      · have hp' : ownerOf (apply M t0) p = some c :=
+          path_owner_keep (w := [t0]) ⟨hl, ha, trivial⟩ hca hp
+        exact execPath_write_owner hw hp' hm
+
+theorem wj_step (A : Admin N E K C) {τu τr : I.T} (hv : Valid4 M0) {u0 r0 : U}
+    (hu0 : u0 ∈ M0.2.dom) (h0u : ownerOf M0 A.e0 = some u0) {s s' : DState W X U E C}
+    {l : Label W X U E C}
+    (hs : StateMachine.Steps ⟨fun s s' => ∃ l, AdminStep A I τu τr M0 u0 r0 s l s'⟩
+      (dinit M0) s)
+    (hst : AdminStep A I τu τr M0 u0 r0 s l s') (hW : PrefInv (WLast A I τu M0 u0) s.k.J) :
+    PrefInv (WLast A I τu M0 u0) s'.k.J := by
+  obtain ⟨hst, hconf, _⟩ := hst
+  obtain ⟨_, hex, hown⟩ := core_user_owner A hv hu0 h0u
+    (steps_mono (fun _ _ ⟨l, h1, h2, _⟩ => ⟨l, h1, h2⟩) hs)
+  have hreach : ReachD I.ℓ M0 s :=
+    CReach.toD (steps_mono (fun _ _ ⟨l, h, _⟩ => ⟨l, h⟩) hs : CReach I.ℓ M0 s)
+  have hV : ValidE I.ℓ M0 s.k := e_S2 hv s.k (d_1_reach (W := W) (X := X) s hreach)
+  cases hst with
+  | other h hne =>
+    cases h with
+    | acquire => exact hW
+    | release => exact hW
+    | revoke => exact hW
+    | commit _ _ hlx => exact absurd (hne _ _ _ _ _ rfl) hlx.1.1
+    | @commitEmpty cre w x n obs Λ a V k' hR hid hrep hce =>
+      obtain ⟨cre', _, _, _, hJ, _⟩ := hce
+      show PrefInv _ k'.J
+      rw [hJ]
+      refine prefInv_append hW ?_
+      intro J0 rec he d v hm
+      obtain ⟨_, h2⟩ := List.append_inj' he rfl
+      rw [← List.singleton_inj.1 h2] at hm
+      exact absurd hm List.not_mem_nil
+    | @restore i k' hr =>
+      obtain ⟨_, rfl⟩ := hr
+      exact prefInv_take hW i
+  | @commit cre w x n obs Λ lw a ρ t r k' r' hR hid hlx hreal hcom hnext hPN =>
+    obtain ⟨cre', ⟨_, hw, _⟩, hid', hJ, _⟩ := hcom
+    have hcc : cre' = cre := Option.some.inj (hid'.symm.trans hid)
+    subst hcc
+    show PrefInv _ k'.J
+    rw [hJ]
+    refine prefInv_append hW ?_
+    intro J0 rec he d v hm
+    obtain ⟨h1, h2⟩ := List.append_inj' he rfl
+    rw [← List.singleton_inj.1 h2] at hm ⊢
+    subst h1
+    have hua : u0 = a := execPath_write_owner hw hown hm
+    subst hua
+    have hc : cre' = .gen u0 := Option.some.inj (hid.symm.trans hex)
+    subst hc
+    obtain ⟨hp, hcan⟩ := hconf w x n lw rfl _ hR
+    obtain ⟨a', hea, hla, _⟩ := ((reachD_simInv hv hreach).2 _ _ hR).2
+    have ha' : a' = u0 := hV.2.2.2.2.2.1 a' u0 _ hea hex
+    subst ha'
+    rcases hp with rfl | hp
+    · exact absurd rfl hlx.1.1
+    · have hρ : ρ = id := rpath_id hreal.1 hcan hPN
+      subst hρ
+      refine ⟨rfl, Λ, lw, _, _, hp, rpath_write hreal.1 hcan hPN hm, ?_, hreal.1⟩
+      rw [hV.2.2.1]; exact hla
+
+/-- Every record of the history writes at `e₀⁺` only by the User, in a step of its program,
+    realized from a view whose data is the User's data after the records before it. -/
+theorem core_writes (A : Admin N E K C) {τu τr : I.T} (hv : Valid4 M0) {u0 r0 : U}
+    (hu0 : u0 ∈ M0.2.dom) (h0u : ownerOf M0 A.e0 = some u0) {s : DState W X U E C}
+    (hs : StateMachine.Steps ⟨fun s s' => ∃ l, AdminStep A I τu τr M0 u0 r0 s l s'⟩
+      (dinit M0) s) :
+    PrefInv (WLast A I τu M0 u0) s.k.J := by
+  have key : ∀ s1 s2 : DState W X U E C,
+      StateMachine.Steps ⟨fun s s' => ∃ l, AdminStep A I τu τr M0 u0 r0 s l s'⟩ s1 s2 →
+      StateMachine.Steps ⟨fun s s' => ∃ l, AdminStep A I τu τr M0 u0 r0 s l s'⟩ (dinit M0) s1 →
+      PrefInv (WLast A I τu M0 u0) s1.k.J → PrefInv (WLast A I τu M0 u0) s2.k.J := by
+    intro s1 s2 h
+    induction h with
+    | refl => exact fun _ hW => hW
+    | step hst _ ih =>
+      obtain ⟨l, hst⟩ := hst
+      exact fun h0 hW => ih (StateMachine.Steps.trans h0 (.single ⟨l, hst⟩))
+        (wj_step A hv hu0 h0u h0 hst hW)
+  refine key _ _ hs (.refl _) ?_
+  intro i _ J0 rec he
+  have : J0 ++ [rec] = [] := by simpa [dinit, init] using he.symm
+  simp at this
+
+end Provenance
+
+/-! ## G5 and request provenance in the free payload monoid -/
+
+section Messages
+
+variable {Msg : Type} [DecidableEq Msg]
+
+theorem wrP_pos {p : Ref E} {m : Msg} :
+    ∀ {t : List (TStep U E (Msgs Msg))}, 0 < Msgs.count m (wrP p t) →
+      ∃ d v, TStep.write p d v ∈ t ∧ 0 < Msgs.count m v
+  | [], h => by simp [wrP, Msgs.count_zero] at h
+  | t0 :: t, h => by
+    simp only [wrP, Msgs.count_add] at h
+    by_cases h1 : 0 < Msgs.count m (wr p t0)
+    · cases t0 with
+      | write q d v =>
+        by_cases hq : q = p
+        · subst hq
+          have he : wr q (TStep.write q d v : TStep U E (Msgs Msg)) = v := by simp [wr]
+          rw [he] at h1
+          exact ⟨d, v, List.mem_cons_self, h1⟩
+        · simp [wr, hq, Msgs.count_zero] at h1
+      | _ => simp [wr, Msgs.count_zero] at h1
+    · have h2 : 0 < Msgs.count m (wrP p t) := by omega
+      obtain ⟨d, v, hm, hv⟩ := wrP_pos h2
+      exact ⟨d, v, List.mem_cons_of_mem _ hm, hv⟩
+
+theorem wrJ_pos {p : Ref E} {m : Msg} :
+    ∀ {J : List (Record U E (Msgs Msg))}, 0 < Msgs.count m (wrJ p J) →
+      ∃ rec ∈ J, ∃ d v, TStep.write p d v ∈ rec.steps ∧ 0 < Msgs.count m v
+  | [], h => by simp [wrJ, Msgs.count_zero] at h
+  | j :: J, h => by
+    simp only [wrJ, Msgs.count_add] at h
+    by_cases h1 : 0 < Msgs.count m (wrP p j.steps)
+    · obtain ⟨d, v, hm, hv⟩ := wrP_pos h1
+      exact ⟨j, List.mem_cons_self, d, v, hm, hv⟩
+    · have h2 : 0 < Msgs.count m (wrJ p J) := by omega
+      obtain ⟨rec, hr, d, v, hm, hv⟩ := wrJ_pos h2
+      exact ⟨rec, List.mem_cons_of_mem _ hr, d, v, hm, hv⟩
+
+theorem rdP_ge {p : Ref E} {m : Msg} {u v : Msgs Msg} :
+    ∀ {t : List (TStep U E (Msgs Msg))}, TStep.read p u v ∈ t →
+      Msgs.count m v ≤ Msgs.count m (rdP p t)
+  | [], h => absurd h List.not_mem_nil
+  | t0 :: t, h => by
+    simp only [rdP, Msgs.count_add]
+    rcases List.mem_cons.1 h with rfl | h
+    · have he : rd p (TStep.read p u v : TStep U E (Msgs Msg)) = v := by simp [rd]
+      rw [he]; omega
+    · have := rdP_ge (m := m) (t := t) h; omega
+
+theorem rdJ_ge {p : Ref E} {m : Msg} {u v : Msgs Msg} {rec : Record U E (Msgs Msg)}
+    (hr : TStep.read p u v ∈ rec.steps) :
+    ∀ {J : List (Record U E (Msgs Msg))}, rec ∈ J → Msgs.count m v ≤ Msgs.count m (rdJ p J)
+  | [], h => absurd h List.not_mem_nil
+  | j :: J, h => by
+    simp only [rdJ, Msgs.count_add]
+    rcases List.mem_cons.1 h with rfl | h
+    · have := rdP_ge (m := m) hr; omega
+    · have := rdJ_ge (m := m) hr (J := J) h; omega
+
+variable {Im : Instance (CName E0 X) (Msgs Msg)} {M0m : RawState4 U (CName E0 X) (Msgs Msg)}
+
+/-- Request provenance (C11.1, C11.2). In a CEM run in which the User and Root conform with
+    canonical names, from `M₀` with empty payloads where the User is live and owns `e₀⁺`: at
+    every prefix of the history, every occurrence of a message in a read of `e₀⁺`'s payload
+    (Root's reads through `e₀⁻`) was written at `e₀⁺` in that prefix, by a commit of the User
+    whose local execution is a step of `B_User`: the record realizes it, and its view's data is
+    the User's data in the history just before that record (structural: retention, G5 and the
+    DEM simulation invariant for the right it was committed under); and that write
+    is the request of an item that was in the User's state or came with an external event of
+    the commit (program level). With `H_admin`, those external events are the administrator's
+    inputs. -/
+theorem core_provenance (A : Admin N E K (Msgs Msg)) {τu τr : Im.T} (hv : Valid4 M0m)
+    (hpl : ∀ p, pl M0m p = 0) {u0 r0 : U} (hu0 : u0 ∈ M0m.2.dom)
+    (h0u : ownerOf M0m A.e0 = some u0) {s : DState W X U E (Msgs Msg)}
+    (hs : StateMachine.Steps ⟨fun s s' => ∃ l, AdminStep A Im τu τr M0m u0 r0 s l s'⟩
+      (dinit M0m) s)
+    (n : Nat) {rec : Record U E (Msgs Msg)} {u v : Msgs Msg} {m : Msg}
+    (hrec : rec ∈ s.k.J.take n) (hr : TStep.read A.e0 u v ∈ rec.steps)
+    (hm : 0 < Msgs.count m v) :
+    ∃ rec' ∈ s.k.J.take n, rec'.cre = .gen u0 ∧
+      ∃ (Λ : LView E (Msgs Msg)) (lw : List (LStep E (Msgs Msg))) (d v' : Msgs Msg),
+        (A.userP Im τu).B Λ lw ∧ LStep.write A.e0 d v' ∈ lw ∧ 0 < Msgs.count m v' ∧
+        (∃ J0, (J0 ++ [rec']) <+: s.k.J.take n ∧ (replay M0m J0).2.lookup u0 = some Λ.priv ∧
+          ∃ (α : Ref E → Msgs Msg) (ρn : E → E), RPath u0 id α lw rec'.steps ρn) ∧
+        ∃ (x0 : List (Item N E K)) (evs : List (Ev E (Msgs Msg) (List (Item N E K))))
+          (i : Item N E K), A.uget Λ.priv = some x0 ∧
+          (∃ wi Λk xk, (A.userP Im τu).Intake Λ x0 wi Λk xk evs) ∧
+          (i ∈ x0 ∨ ∃ l, Ev.ext l ∈ evs ∧ i ∈ l) ∧ A.ReqOf i v' := by
+  have hreach : CReach Im.ℓ M0m s := steps_mono (fun _ _ ⟨l, h, _⟩ => ⟨l, h⟩) hs
+  have hg5 := c_read_written hv hpl hreach n A.e0 m
+  have hrd := rdJ_ge (m := m) hr hrec
+  obtain ⟨rec', hr', d, v', hw, hv'⟩ := wrJ_pos (p := A.e0) (m := m) (J := s.k.J.take n) (by omega)
+  obtain ⟨J0, hpre, hW⟩ := prefInv_mem (prefInv_take (core_writes A hv hu0 h0u hs) n) hr'
+  obtain ⟨hcre, Λ, lw, α, ρn, hB, hwl, hlk, hrp⟩ := hW J0 rec' rfl d v' hw
+  obtain ⟨_, x0, evs, i, h0, hi, hx, hReq⟩ := A.user_provenance hB hwl
+  exact ⟨rec', hr', hcre, Λ, lw, d, v', hB, hwl, hv', ⟨J0, hpre, hlk, α, ρn, hrp⟩,
+    x0, evs, i, h0, hi, hx, hReq⟩
+
+end Messages
+
+/-! ## Name uniqueness over a run -/
+
+/-- P-6 for Root (C11.2): in every state of a conforming run, Root's data decodes to entries with
+    distinct names. -/
+theorem core_names (A : Admin N E K C) {τr : I.T} (hv : Valid4 M0)
+    (hB : I.B τr = (A.rootP I τr).B) (hVal : (A.rootP I τr).Valid)
+    (hIA : InitAgree I τr (A.rootP I τr)) {Aset : Cre U → Prop} {T : I.T → Prop}
+    (hinit : InitTypedIn I T M0 Aset) {s : DState W X U E C}
+    (hs : StateMachine.Steps ⟨fun s s' => ∃ l, GStepL I M0 Aset T s l s'⟩ (dinit M0) s)
+    {b : U} {c : Cre U} {d d0 : C} (hb : (ids M0 s.k.J).exec b = some c) (hA : Aset c)
+    (hd : s.k.M.2.lookup b = some d) (hc : creData M0 s.k.J c = some d0)
+    (hty : typeOf I d0 = some τr) :
+    ∃ x : List (N × Ref E) × List (Job N E K), A.rget d = some x ∧ (regNames x.1).Nodup :=
+  core_inv hv hB hVal hIA (fun x : List (N × Ref E) × List (Job N E K) => (regNames x.1).Nodup)
+    (fun x hx => by
+      have hx' : (x : List (N × Ref E) × List (Job N E K)) = ([], []) := hx
+      rw [hx']; exact List.nodup_nil)
+    (fun _ _ _ _ ⟨_, _, _, h⟩ hn => A.root_nodup_H h hn)
+    (fun _ _ _ _ h hn => A.root_nodup_T h hn) hinit hs hb hA hd hc hty
 
 end Entelia.Core

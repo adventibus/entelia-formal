@@ -1,6 +1,6 @@
 # Entelia — EM and DEM redesign (rationale)
 
-**Rationale, adopted 2026-12-05.** [`execution.md`](execution.md) and [`distributed.md`](distributed.md) are the specifications; where they differ from this document, they hold. This document keeps the reasons that led to them. Foundation ($\mathsf M_0$–$\mathsf M_5$) is unchanged.
+**Released in v0.1.0 (2026-12-07).** **Rationale, adopted 2026-12-05.** [`execution.md`](execution.md) and [`distributed.md`](distributed.md) are the specifications; where they differ from this document, they hold. This document keeps the reasons that led to them. Foundation ($\mathsf M_0$–$\mathsf M_5$) is unchanged.
 
 **Audit of 2026-12-05** (`DESIGN_PRINCIPLES.md` §0: is this an actual problem?). Removed, with nothing put in their place:
 

@@ -1,14 +1,14 @@
 /-
-  Entelia-Core — The registry and provider programs (`spec/core.md` C9)
+  CEM — The registry and provider programs (`spec/cem.md` K9)
 
-  Ordinary programs, given by the commits they allow; nothing in Core depends on them.
-  Registry and provider are roles of programs, not types Core or the Engine recognizes: the
+  Ordinary programs, given by the commits they allow; nothing in CEM depends on them.
+  Registry and provider are roles of programs, not types CEM or the Engine recognizes: the
   registry spawns whatever initial data its parameter `child` allows, and a provider
   whatever typed initial state its policy `Prov` allows, of any type. The composition
   theorems (`Compose.lean`) mention no type at all. A
   program reads its state from its data through a decoding of its own, and every non-empty
   commit ends with its new state as its data. A policy is part of the program: here a
-  predicate on request names, the minimal one C9 needs; no authorization framework.
+  predicate on request names, the minimal one K9 needs; no authorization framework.
 
   Registry (the role of Root, `Registry`). State: a list of entries `(name, endpoint)`.
   1. create and register: on a request `create(n)` read on `p`, if the policy allows `n`,
@@ -30,9 +30,9 @@
   commit `term` in a new activation.
 -/
 
-import Entelia.Core.Proofs.Compose
+import Entelia.CEM.Proofs.Compose
 
-namespace Entelia.Core
+namespace Entelia.CEM
 
 open Entelia.Foundation Entelia.Execution Entelia.Distributed
 
@@ -99,7 +99,7 @@ variable {N : Type} (R : Registry N (CName E0 X) C)
 def RegOf (d : C) (q : Ref (CName E0 X)) : Prop :=
   ∃ st, R.dec d = some st ∧ ∃ nm, (nm, q) ∈ st
 
-/-- C9: the registry's non-empty commits from view `Λ`. -/
+/-- K9: the registry's non-empty commits from view `Λ`. -/
 inductive RegStep (Λ : LView (CName E0 X) C) : List (LStep (CName E0 X) C) → Prop
   | create (st : List (N × Ref (CName E0 X))) (nm : N) (p : Ref (CName E0 X)) (u d1 v0 : C)
       (e : CName E0 X) (σ : Sign) :
@@ -162,7 +162,7 @@ theorem regStep_spawn {Λ : LView (CName E0 X) C} {lw : List (LStep (CName E0 X)
   | reply => simp at hs
   | unregister => simp at hs
 
-/-- The registry's program keeps its entries among its endpoints, on its view (C9, used
+/-- The registry's program keeps its entries among its endpoints, on its view (K9, used
     by registration consistency). -/
 theorem regStep_keep {ℓ : C → C → Prop} (hdec : ∀ st, R.dec (R.enc st) = some st)
     {Λ : LView (CName E0 X) C} {lw : List (LStep (CName E0 X) C)} (h : RegStep R Λ lw) :
@@ -210,7 +210,7 @@ theorem regStep_keep {ℓ : C → C → Prop} (hdec : ∀ st, R.dec (R.enc st) =
     obtain ⟨nm', hm⟩ := regOf_enc hdec hq
     exact hst st hd _ _ (hsub _ hm)
 
-/-- Registration consistency for the registry program: in every state of a Core run in which
+/-- Registration consistency for the registry program: in every state of a CEM run in which
     every commit of the registry `gen r0` is empty or a step of its program, with canonical
     names, from an initial state where its entries are its endpoints, every entry of the
     registry's data is an endpoint the registry owns. -/
@@ -246,7 +246,7 @@ section Provider
 
 variable {S : Type} (decP : C → Option S) (encP : S → C)
 
-/-- C9: the provider's non-empty commits from view `Λ`: provision a child with data `v0`
+/-- K9: the provider's non-empty commits from view `Λ`: provision a child with data `v0`
     allowed by the policy, on a request `v` read on `p`, through its registry connection. -/
 inductive ProvStep (Prov : S → C → C → Prop) (regEnd : S → Ref (CName E0 X)) (Λ : LView (CName E0 X) C) :
     List (LStep (CName E0 X) C) → Prop
@@ -309,4 +309,4 @@ theorem provStep_spawn {Prov : S → C → C → Prop} {regEnd : S → Ref (CNam
 
 end Provider
 
-end Entelia.Core
+end Entelia.CEM

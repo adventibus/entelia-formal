@@ -1,11 +1,11 @@
 /-
-  Entelia-Core — Proofs: registration consistency (`spec/core.md` C8, C9)
+  CEM — Proofs: registration consistency (`spec/cem.md` K8, K9)
 
   A registry is an ordinary executor whose data name a set of endpoints, its entries
   (`Reg d q`: data `d` register `q`). Registration consistency: in every state, every entry
-  of the registry's data is an endpoint the registry owns. It is proved for every Core run in
+  of the registry's data is an endpoint the registry owns. It is proved for every CEM run in
   which the registry's commits conform to a program that keeps its entries among its own
-  endpoints on its view (`RegKeep`) and use canonical names (C3.2). Nothing is assumed of
+  endpoints on its view (`RegKeep`) and use canonical names (K3.2). Nothing is assumed of
   any other executor. The invariant is kept by every transition: Worker faults (acquire,
   release, revoke; a failed Worker makes no transition) and restore included, since it holds
   at the replay of every prefix of the journal.
@@ -16,9 +16,9 @@
   `path_lookup_other`).
 -/
 
-import Entelia.Core.Proofs.Provenance
+import Entelia.CEM.Proofs.Provenance
 
-namespace Entelia.Core
+namespace Entelia.CEM
 
 open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Specialized
 
@@ -138,7 +138,7 @@ def RegKeep (ℓ : C → C → Prop) (Reg : C → Ref (CName E0 X) → Prop)
   ∀ Λ', LExec ℓ Λ lw (some Λ') → (∀ q, Reg Λ.priv q → Λ.owned q) →
     ∀ q, Reg Λ'.priv q → Λ'.owned q
 
-/-- A Core step in which a commit of the registry keeps its entries and has canonical
+/-- A CEM step in which a commit of the registry keeps its entries and has canonical
     names. -/
 def RStepL (ℓ : C → C → Prop) (M0 : RawState4 U (CName E0 X) C)
     (Reg : C → Ref (CName E0 X) → Prop) (creR : Cre U) (s : DState W X U (CName E0 X) C)
@@ -315,7 +315,7 @@ theorem rInv_step (hv : Valid4 M0) {Reg : C → Ref E → Prop} {r0 : U}
         rw [setAt_ne _ _ hc] at hr
         exact hW r0' hr q hq
 
-/-- Registration consistency: in every state of a Core run in which the registry `gen r0`
+/-- Registration consistency: in every state of a CEM run in which the registry `gen r0`
     keeps its entries and uses canonical names, from an initial state where it holds, every
     entry of the registry's data is an endpoint the registry owns. Worker faults and
     restores included; nothing is assumed of other executors. -/
@@ -340,4 +340,4 @@ theorem c_registration (hv : Valid4 M0) {Reg : C → Ref E → Prop} {r0 : U}
 
 end Registry
 
-end Entelia.Core
+end Entelia.CEM
