@@ -489,10 +489,10 @@ def xR0 : RState Nat E Msg := ⟨[], [e0n], [], 0⟩
 def M0 : RawState4 Nat E D :=
   (g0.addChannelOrient .pos e0 0 1, (FinMap.single 0 (mk [.user []])).insert 1 (regEnc xR0))
 
-def creU : Cre Nat := .gen 0
-def creR : Cre Nat := .gen 1
+def creU : ExecutorIdentity Nat := .initial 0
+def creR : ExecutorIdentity Nat := .initial 1
 
-def k0 : EState Nat E D := init M0
+def k0 : EMState Nat E D := init M0
 def s0 : S := dinit M0
 
 theorem valid_M0 : Valid4 M0 := by
@@ -504,8 +504,8 @@ theorem valid_M0 : Valid4 M0 := by
     simp only [M0, SharedState.addChannelOrient, SharedState.addChannel, g0,
       FinSet.not_mem_empty, dite_false] <;> decide
 
-theorem exec_of {k : EState Nat E D} {a : Nat} {cre : Cre Nat} (hd : a ∈ k.M.2.dom)
-    (hi : (ids M0 k.J).exec a = some cre) (hl : lastDecl cre k.J = none) :
+theorem exec_of {k : EMState Nat E D} {a : Nat} {cre : ExecutorIdentity Nat} (hd : a ∈ k.M.2.dom)
+    (hi : (identities M0 k.J).executor a = some cre) (hl : lastDeclaredContext cre k.J = none) :
     Executable M0 k a :=
   ⟨cre, hd, hi, fun V h => by rw [hl] at h; cases h⟩
 
@@ -543,10 +543,10 @@ def lwU1 : List (LStep E D) :=
   [.comp dU1, .comp (dU1 + m1), .write e0p dU1 m1, .comp (dU1 + m2), .write e0p dU1 m2,
     .comp (A.uenc [])]
 def ΛU1 : LView E D := lrun ΛU0 lwU1
-def tU1 : List (TStep Nat E D) :=
-  [.comp 0 dU1, .comp 0 (dU1 + m1), .write e0p dU1 m1, .comp 0 (dU1 + m2), .write e0p dU1 m2,
-    .comp 0 (A.uenc [])]
-def k1 : EState Nat E D := ⟨applyPath k0.M tU1, k0.J ++ [⟨k0.η, creU, tU1, none⟩], k0.η⟩
+def tU1 : List (GlobalStep Nat E D) :=
+  [.compute 0 dU1, .compute 0 (dU1 + m1), .write e0p dU1 m1, .compute 0 (dU1 + m2), .write e0p dU1 m2,
+    .compute 0 (A.uenc [])]
+def k1 : EMState Nat E D := ⟨applyPath k0.M tU1, k0.J ++ [⟨k0.η, creU, tU1, none⟩], k0.η⟩
 def s2 : S := { s1 with k := k1, right := setAt s1.right creU (some ⟨0, 0, 1, ΛU1, 0⟩) }
 
 theorem lexecU1 : LExecN ℓ 0 ΛU0 lwU1 (some ΛU1) :=
@@ -563,7 +563,7 @@ theorem userB1 : (A.userP I Ty.user).B ΛU0 lwU1 := by
     rfl, _, lexecU1.1⟩⟩
   exact SProg.Intake.ext (P := A.userP I Ty.user) (x1 := l1) trivial rfl (.nil _ _)
 
-theorem execU1 : Exec ℓ k0.M 0 tU1 (applyPath k0.M tU1) :=
+theorem execU1 : Execution ℓ k0.M 0 tU1 (applyPath k0.M tU1) :=
   ⟨by simp [tU1], ⟨⟨mk [.user []], by decide, trivial⟩, rfl, ⟨dU1, by decide, trivial⟩, rfl,
     ⟨by decide, by decide⟩, by decide, ⟨dU1, by decide, trivial⟩, rfl,
     ⟨by decide, by decide⟩, by decide, ⟨dU1, by decide, trivial⟩, rfl, trivial⟩, rfl⟩
@@ -607,11 +607,11 @@ def lwR1 : List (LStep E D) :=
     .comp (regEnc xR2 + vP), .spawn vP e1 .pos, .comp (regEnc xR3 + ok1),
     .write e0n (regEnc xR3) ok1, .comp (regEnc xR3)]
 def ΛR1 : LView E D := lrun ΛR0 lwR1
-def tR1 : List (TStep Nat E D) :=
-  [.read e0p m2 m1, .comp 1 (regEnc xR1), .read e0p 0 m2, .comp 1 (regEnc xR2),
-    .comp 1 (regEnc xR2 + vP), .spawn 1 2 vP e1 .pos, .comp 1 (regEnc xR3 + ok1),
-    .write e0n (regEnc xR3) ok1, .comp 1 (regEnc xR3)]
-def k2 : EState Nat E D := ⟨applyPath k1.M tR1, k1.J ++ [⟨k1.η, creR, tR1, none⟩], k1.η⟩
+def tR1 : List (GlobalStep Nat E D) :=
+  [.read e0p m2 m1, .compute 1 (regEnc xR1), .read e0p 0 m2, .compute 1 (regEnc xR2),
+    .compute 1 (regEnc xR2 + vP), .spawn 1 2 vP e1 .pos, .compute 1 (regEnc xR3 + ok1),
+    .write e0n (regEnc xR3) ok1, .compute 1 (regEnc xR3)]
+def k2 : EMState Nat E D := ⟨applyPath k1.M tR1, k1.J ++ [⟨k1.η, creR, tR1, none⟩], k1.η⟩
 def s4 : S := { s3 with k := k2, right := setAt s3.right creR (some ⟨1, 1, 1, ΛR1, 1⟩) }
 
 theorem lexecR1 : LExecN ℓ 0 ΛR0 lwR1 (some ΛR1) := by
@@ -639,7 +639,7 @@ theorem rootB1 : (WR.prog I Ty.root).B ΛR0 lwR1 := by
     ⟨e0n, μ2, rfl, Or.inr ⟨Or.inl ⟨by decide, rfl⟩, rfl⟩⟩ ?_
   exact .nil _ _
 
-theorem execR1 : Exec ℓ k1.M 1 tR1 (applyPath k1.M tR1) :=
+theorem execR1 : Execution ℓ k1.M 1 tR1 (applyPath k1.M tR1) :=
   ⟨by simp [tR1], ⟨⟨by decide, by decide, regEnc xR0, by decide⟩, by decide,
     ⟨regEnc xR0 + m1, by decide, trivial⟩, rfl,
     ⟨by decide, by decide, regEnc xR1, by decide⟩, by decide,
@@ -670,10 +670,10 @@ def lwR2 : List (LStep E D) :=
   [.comp (regEnc xR3 + vC), .spawn vC e2 .pos, .comp (regEnc xR4 + ok2),
     .write e0n (regEnc xR4) ok2, .comp (regEnc xR4)]
 def ΛR2 : LView E D := lrun ΛR1 lwR2
-def tR2 : List (TStep Nat E D) :=
-  [.comp 1 (regEnc xR3 + vC), .spawn 1 3 vC e2 .pos, .comp 1 (regEnc xR4 + ok2),
-    .write e0n (regEnc xR4) ok2, .comp 1 (regEnc xR4)]
-def k3 : EState Nat E D := ⟨applyPath k2.M tR2, k2.J ++ [⟨k2.η, creR, tR2, none⟩], k2.η⟩
+def tR2 : List (GlobalStep Nat E D) :=
+  [.compute 1 (regEnc xR3 + vC), .spawn 1 3 vC e2 .pos, .compute 1 (regEnc xR4 + ok2),
+    .write e0n (regEnc xR4) ok2, .compute 1 (regEnc xR4)]
+def k3 : EMState Nat E D := ⟨applyPath k2.M tR2, k2.J ++ [⟨k2.η, creR, tR2, none⟩], k2.η⟩
 def s5 : S := { s4 with k := k3, right := setAt s4.right creR (some ⟨1, 1, 2, ΛR2, 1⟩) }
 
 theorem lexecR2 : LExecN ℓ 1 ΛR1 lwR2 (some ΛR2) := by
@@ -695,7 +695,7 @@ theorem rootB2 : (WR.prog I Ty.root).B ΛR1 lwR2 :=
         Or.inl rfl, rfl, rfl⟩))⟩,
     Or.inl ⟨rfl, by simp [RegistryParams.createFrag, RegistryParams.okFrag]⟩, rfl, _, lexecR2.1⟩⟩
 
-theorem execR2 : Exec ℓ k2.M 1 tR2 (applyPath k2.M tR2) :=
+theorem execR2 : Execution ℓ k2.M 1 tR2 (applyPath k2.M tR2) :=
   ⟨by simp [tR2], ⟨⟨regEnc xR3, by decide, trivial⟩, rfl,
     ⟨regEnc xR3, by decide, by decide, by decide⟩, rfl,
     ⟨regEnc xR3 + vC, by decide, trivial⟩, rfl,
@@ -710,12 +710,12 @@ theorem step5 : CStepL ℓ M0 s4 (.commit creR 1 1 1 lwR2) s5 :=
 
 /-- Create, twice: the provider `2` and the client `3`, each with its typed initial state;
     Root keeps and has registered their spawn ends. -/
-def creP : Cre Nat := .alloc 0 2 6
-def creC : Cre Nat := .alloc 0 3 2
+def creP : ExecutorIdentity Nat := .allocated 0 2 6
+def creC : ExecutorIdentity Nat := .allocated 0 3 2
 
 theorem created :
-    (ids M0 k3.J).exec 2 = some creP ∧ k3.M.2.lookup 2 = some vP ∧
-      (ids M0 k3.J).exec 3 = some creC ∧ k3.M.2.lookup 3 = some vC ∧
+    (identities M0 k3.J).executor 2 = some creP ∧ k3.M.2.lookup 2 = some vP ∧
+      (identities M0 k3.J).executor 3 = some creC ∧ k3.M.2.lookup 3 = some vC ∧
       ownerOf k3.M e1p = some 1 ∧ ownerOf k3.M e1n = some 2 ∧
       ownerOf k3.M e2p = some 1 ∧ ownerOf k3.M e2n = some 3 ∧
       k3.M.2.lookup 1 = some (regEnc xR4) := by decide
@@ -737,9 +737,9 @@ def lk1s : D := Msgs.single lk1
 def lwC1 : List (LStep E D) :=
   [.comp (mk [.cli 0] + lk1s), .write e2n (mk [.cli 0]) lk1s, .comp (mk [.cli 1])]
 def ΛC1 : LView E D := lrun ΛC0 lwC1
-def tC1 : List (TStep Nat E D) :=
-  [.comp 3 (mk [.cli 0] + lk1s), .write e2n (mk [.cli 0]) lk1s, .comp 3 (mk [.cli 1])]
-def k4 : EState Nat E D := ⟨applyPath k3.M tC1, k3.J ++ [⟨k3.η, creC, tC1, none⟩], k3.η⟩
+def tC1 : List (GlobalStep Nat E D) :=
+  [.compute 3 (mk [.cli 0] + lk1s), .write e2n (mk [.cli 0]) lk1s, .compute 3 (mk [.cli 1])]
+def k4 : EMState Nat E D := ⟨applyPath k3.M tC1, k3.J ++ [⟨k3.η, creC, tC1, none⟩], k3.η⟩
 def s7 : S := { s6 with k := k4, right := setAt s6.right creC (some ⟨3, 2, 1, ΛC1, 3⟩) }
 
 theorem lexecC1 : LExecN ℓ 0 ΛC0 lwC1 (some ΛC1) :=
@@ -754,7 +754,7 @@ theorem cliB1 : cliP.B ΛC0 lwC1 :=
     [.comp (mk [.cli 1])], .nil _ _, Or.inr (Or.inl ⟨rfl, rfl, e2n, rfl⟩), Or.inl ⟨rfl, by simp⟩,
     rfl, _, lexecC1.1⟩⟩
 
-theorem execC1 : Exec ℓ k3.M 3 tC1 (applyPath k3.M tC1) :=
+theorem execC1 : Execution ℓ k3.M 3 tC1 (applyPath k3.M tC1) :=
   ⟨by simp [tC1], ⟨⟨mk [.cli 0], by decide, trivial⟩, rfl, ⟨by decide, by decide⟩, by decide,
     ⟨mk [.cli 0], by decide, trivial⟩, rfl, trivial⟩, rfl⟩
 
@@ -797,10 +797,10 @@ def lwR3 : List (LStep E D) :=
   [.read e2p 0 lk1s, .comp (regEnc xR5), .dup e1p g .pos, .xfer gp e2p,
     .comp (regEnc xR6 + okL1), .write e2p (regEnc xR6) okL1, .comp (regEnc xR6)]
 def ΛR4 : LView E D := lrun ΛR3 lwR3
-def tR3 : List (TStep Nat E D) :=
-  [.read e2n 0 lk1s, .comp 1 (regEnc xR5), .dup 1 2 e1p g .pos, .xfer gp e2p 3,
-    .comp 1 (regEnc xR6 + okL1), .write e2p (regEnc xR6) okL1, .comp 1 (regEnc xR6)]
-def k5 : EState Nat E D := ⟨applyPath k4.M tR3, k4.J ++ [⟨k4.η, creR, tR3, none⟩], k4.η⟩
+def tR3 : List (GlobalStep Nat E D) :=
+  [.read e2n 0 lk1s, .compute 1 (regEnc xR5), .duplicate 1 2 e1p g .pos, .transfer gp e2p 3,
+    .compute 1 (regEnc xR6 + okL1), .write e2p (regEnc xR6) okL1, .compute 1 (regEnc xR6)]
+def k5 : EMState Nat E D := ⟨applyPath k4.M tR3, k4.J ++ [⟨k4.η, creR, tR3, none⟩], k4.η⟩
 def s10 : S := { s9 with k := k5, right := setAt s9.right creR (some ⟨1, 3, 1, ΛR4, 4⟩) }
 
 theorem lexecR3 : LExecN ℓ 0 ΛR3 lwR3 (some ΛR4) := by
@@ -827,7 +827,7 @@ theorem rootB3 : (WR.prog I Ty.root).B ΛR3 lwR3 := by
     ⟨e2p, lk1, rfl, Or.inr ⟨Or.inl ⟨by decide, trivial⟩, rfl⟩⟩ ?_
   exact .nil _ _
 
-theorem execR3 : Exec ℓ k4.M 1 tR3 (applyPath k4.M tR3) :=
+theorem execR3 : Execution ℓ k4.M 1 tR3 (applyPath k4.M tR3) :=
   ⟨by simp [tR3], ⟨⟨by decide, by decide, regEnc xR4, by decide⟩, by decide,
     ⟨regEnc xR4 + lk1s, by decide, trivial⟩, rfl,
     ⟨by decide, by decide, by decide, by decide⟩, rfl,
@@ -872,10 +872,10 @@ def lwC2 : List (LStep E D) :=
   [.comp (mk [.cli 1] + pr1s), .write gp (mk [.cli 1]) pr1s, .comp (mk [.cli 1] + pr0s),
     .write gp (mk [.cli 1]) pr0s, .comp (mk [.cli 2])]
 def ΛC3 : LView E D := lrun ΛC2 lwC2
-def tC2 : List (TStep Nat E D) :=
-  [.comp 3 (mk [.cli 1] + pr1s), .write gp (mk [.cli 1]) pr1s, .comp 3 (mk [.cli 1] + pr0s),
-    .write gp (mk [.cli 1]) pr0s, .comp 3 (mk [.cli 2])]
-def k6 : EState Nat E D := ⟨applyPath k5.M tC2, k5.J ++ [⟨k5.η, creC, tC2, none⟩], k5.η⟩
+def tC2 : List (GlobalStep Nat E D) :=
+  [.compute 3 (mk [.cli 1] + pr1s), .write gp (mk [.cli 1]) pr1s, .compute 3 (mk [.cli 1] + pr0s),
+    .write gp (mk [.cli 1]) pr0s, .compute 3 (mk [.cli 2])]
+def k6 : EMState Nat E D := ⟨applyPath k5.M tC2, k5.J ++ [⟨k5.η, creC, tC2, none⟩], k5.η⟩
 def s13 : S := { s12 with k := k6, right := setAt s12.right creC (some ⟨3, 4, 1, ΛC3, 5⟩) }
 
 theorem lexecC2 : LExecN ℓ 0 ΛC2 lwC2 (some ΛC3) :=
@@ -892,7 +892,7 @@ theorem cliB2 : cliP.B ΛC2 lwC2 :=
     [.comp (mk [.cli 2])], .nil _ _, Or.inr (Or.inr ⟨rfl, rfl, gp, rfl⟩), Or.inl ⟨rfl, by simp⟩,
     rfl, _, lexecC2.1⟩⟩
 
-theorem execC2 : Exec ℓ k5.M 3 tC2 (applyPath k5.M tC2) :=
+theorem execC2 : Execution ℓ k5.M 3 tC2 (applyPath k5.M tC2) :=
   ⟨by simp [tC2], ⟨⟨mk [.cli 1], by decide, trivial⟩, rfl, ⟨by decide, by decide⟩, by decide,
     ⟨mk [.cli 1], by decide, trivial⟩, rfl, ⟨by decide, by decide⟩, by decide,
     ⟨mk [.cli 1], by decide, trivial⟩, rfl, trivial⟩, rfl⟩
@@ -947,12 +947,12 @@ def lwP1 : List (LStep E D) :=
     .dup e3p f5 .pos, .xfer f5p gn, .comp (provEnc xP3 + okP), .write gn (provEnc xP3) okP,
     .comp (provEnc xP3)]
 def ΛP1 : LView E D := lrun ΛP0 lwP1
-def tP1 : List (TStep Nat E D) :=
-  [.read gp pr0s pr1s, .comp 2 (provEnc xP1), .read gp 0 pr0s, .comp 2 (provEnc xP2),
-    .comp 2 (provEnc xP2 + vH), .spawn 2 4 vH e3 .pos, .dup 2 1 e1n f4 .pos, .xfer f4p e3p 4,
-    .dup 2 4 e3p f5 .pos, .xfer f5p gn 3, .comp 2 (provEnc xP3 + okP),
-    .write gn (provEnc xP3) okP, .comp 2 (provEnc xP3)]
-def k7 : EState Nat E D := ⟨applyPath k6.M tP1, k6.J ++ [⟨k6.η, creP, tP1, none⟩], k6.η⟩
+def tP1 : List (GlobalStep Nat E D) :=
+  [.read gp pr0s pr1s, .compute 2 (provEnc xP1), .read gp 0 pr0s, .compute 2 (provEnc xP2),
+    .compute 2 (provEnc xP2 + vH), .spawn 2 4 vH e3 .pos, .duplicate 2 1 e1n f4 .pos, .transfer f4p e3p 4,
+    .duplicate 2 4 e3p f5 .pos, .transfer f5p gn 3, .compute 2 (provEnc xP3 + okP),
+    .write gn (provEnc xP3) okP, .compute 2 (provEnc xP3)]
+def k7 : EMState Nat E D := ⟨applyPath k6.M tP1, k6.J ++ [⟨k6.η, creP, tP1, none⟩], k6.η⟩
 def s15 : S := { s14 with k := k7, right := setAt s14.right creP (some ⟨2, 5, 1, ΛP1, 6⟩) }
 
 theorem lexecP1 : LExecN ℓ 0 ΛP0 lwP1 (some ΛP1) := by
@@ -994,7 +994,7 @@ theorem provB1 : (WP.prog I Ty.prov).B ΛP0 lwP1 := by
     subst hg
     exact (by decide : ownerOf k6.M e1n = some 2)
 
-theorem execP1 : Exec ℓ k6.M 2 tP1 (applyPath k6.M tP1) :=
+theorem execP1 : Execution ℓ k6.M 2 tP1 (applyPath k6.M tP1) :=
   ⟨by simp [tP1], ⟨⟨by decide, by decide, provEnc [], by decide⟩, by decide,
     ⟨provEnc [] + pr1s, by decide, trivial⟩, rfl,
     ⟨by decide, by decide, provEnc xP1, by decide⟩, by decide,
@@ -1017,13 +1017,13 @@ theorem step15 : CStepL ℓ M0 s14 (.commit creP 2 5 0 lwP1) s15 :=
     (by simp [tP1, PNames, allocName, e3, f4, f5])
 
 /-- The child `4`, created by the provider's record `7` at its step `6`. -/
-def creH : Cre Nat := .alloc 0 7 6
+def creH : ExecutorIdentity Nat := .allocated 0 7 6
 
 /-- V-2 on the run: the child is new, has the typed initial state `{child false}`, and holds
     its spawn end's dual `e₃⁻`, the granted end `f₄⁺` (whose peer `f₄⁻` Root holds) and the
     handover end `f₅⁻` (whose peer `f₅⁺` the client holds). -/
 theorem provisioned :
-    (ids M0 k7.J).exec 4 = some creH ∧ k7.M.2.lookup 4 = some vH ∧
+    (identities M0 k7.J).executor 4 = some creH ∧ k7.M.2.lookup 4 = some vH ∧
       ownerOf k7.M e3n = some 4 ∧ ownerOf k7.M f4p = some 4 ∧ ownerOf k7.M f5n = some 4 ∧
       ownerOf k7.M f4n = some 1 ∧ ownerOf k7.M f5p = some 3 ∧ ownerOf k7.M e3p = some 2 := by
   decide
@@ -1035,9 +1035,9 @@ def refP : D := Msgs.single (.refused pr0)
 def lwP2 : List (LStep E D) :=
   [.comp (provEnc [] + refP), .write gn (provEnc []) refP, .comp (provEnc [])]
 def ΛP2 : LView E D := lrun ΛP1 lwP2
-def tP2 : List (TStep Nat E D) :=
-  [.comp 2 (provEnc [] + refP), .write gn (provEnc []) refP, .comp 2 (provEnc [])]
-def k8 : EState Nat E D := ⟨applyPath k7.M tP2, k7.J ++ [⟨k7.η, creP, tP2, none⟩], k7.η⟩
+def tP2 : List (GlobalStep Nat E D) :=
+  [.compute 2 (provEnc [] + refP), .write gn (provEnc []) refP, .compute 2 (provEnc [])]
+def k8 : EMState Nat E D := ⟨applyPath k7.M tP2, k7.J ++ [⟨k7.η, creP, tP2, none⟩], k7.η⟩
 def s16 : S := { s15 with k := k8, right := setAt s15.right creP (some ⟨2, 5, 2, ΛP2, 6⟩) }
 
 theorem ΛP1_gn : ΛP1.owned gn := by
@@ -1056,7 +1056,7 @@ theorem provB2 : (WP.prog I Ty.prov).B ΛP1 lwP2 :=
     .nil _ _, Or.inr (Or.inl ⟨pr0, gn, rfl, Or.inr (Or.inl rfl)⟩), Or.inl ⟨rfl, by simp⟩, rfl, _,
     lexecP2.1⟩⟩
 
-theorem execP2 : Exec ℓ k7.M 2 tP2 (applyPath k7.M tP2) :=
+theorem execP2 : Execution ℓ k7.M 2 tP2 (applyPath k7.M tP2) :=
   ⟨by simp [tP2], ⟨⟨provEnc xP3, by decide, trivial⟩, rfl, ⟨by decide, by decide⟩, by decide,
     ⟨provEnc [], by decide, trivial⟩, rfl, trivial⟩, rfl⟩
 
@@ -1090,9 +1090,9 @@ def lk2s : D := Msgs.single lk2
 def lwH : List (LStep E D) :=
   [.comp (vH + lk2s), .write f4p vH lk2s, .comp (mk [.child true])]
 def ΛH1 : LView E D := lrun ΛH0 lwH
-def tH : List (TStep Nat E D) :=
-  [.comp 4 (vH + lk2s), .write f4p vH lk2s, .comp 4 (mk [.child true])]
-def k9 : EState Nat E D := ⟨applyPath k8.M tH, k8.J ++ [⟨k8.η, creH, tH, none⟩], k8.η⟩
+def tH : List (GlobalStep Nat E D) :=
+  [.compute 4 (vH + lk2s), .write f4p vH lk2s, .compute 4 (mk [.child true])]
+def k9 : EMState Nat E D := ⟨applyPath k8.M tH, k8.J ++ [⟨k8.η, creH, tH, none⟩], k8.η⟩
 def s18 : S := { s17 with k := k9, right := setAt s17.right creH (some ⟨4, 6, 1, ΛH1, 8⟩) }
 
 theorem lexecH : LExecN ℓ 0 ΛH0 lwH (some ΛH1) :=
@@ -1106,7 +1106,7 @@ theorem childB : childP.B ΛH0 lwH :=
     [.comp (vH + lk2s), .write f4p vH lk2s], true, [.comp (mk [.child true])], .nil _ _,
     Or.inr ⟨rfl, rfl, f4p, rfl⟩, Or.inl ⟨rfl, by simp⟩, rfl, _, lexecH.1⟩⟩
 
-theorem execH : Exec ℓ k8.M 4 tH (applyPath k8.M tH) :=
+theorem execH : Execution ℓ k8.M 4 tH (applyPath k8.M tH) :=
   ⟨by simp [tH], ⟨⟨vH, by decide, trivial⟩, rfl, ⟨by decide, by decide⟩, by decide,
     ⟨vH, by decide, trivial⟩, rfl, trivial⟩, rfl⟩
 
@@ -1153,10 +1153,10 @@ def lwR4 : List (LStep E D) :=
   [.read f4n 0 lk2s, .comp (regEnc xR7), .dup e2p hc .pos, .xfer hcp f4n,
     .comp (regEnc xR8 + okL2), .write f4n (regEnc xR8) okL2, .comp (regEnc xR8)]
 def ΛR6 : LView E D := lrun ΛR5 lwR4
-def tR4 : List (TStep Nat E D) :=
-  [.read f4p 0 lk2s, .comp 1 (regEnc xR7), .dup 1 3 e2p hc .pos, .xfer hcp f4n 4,
-    .comp 1 (regEnc xR8 + okL2), .write f4n (regEnc xR8) okL2, .comp 1 (regEnc xR8)]
-def k10 : EState Nat E D := ⟨applyPath k9.M tR4, k9.J ++ [⟨k9.η, creR, tR4, none⟩], k9.η⟩
+def tR4 : List (GlobalStep Nat E D) :=
+  [.read f4p 0 lk2s, .compute 1 (regEnc xR7), .duplicate 1 3 e2p hc .pos, .transfer hcp f4n 4,
+    .compute 1 (regEnc xR8 + okL2), .write f4n (regEnc xR8) okL2, .compute 1 (regEnc xR8)]
+def k10 : EMState Nat E D := ⟨applyPath k9.M tR4, k9.J ++ [⟨k9.η, creR, tR4, none⟩], k9.η⟩
 def s21 : S := { s20 with k := k10, right := setAt s20.right creR (some ⟨1, 7, 1, ΛR6, 9⟩) }
 
 theorem lexecR4 : LExecN ℓ 0 ΛR5 lwR4 (some ΛR6) := by
@@ -1183,7 +1183,7 @@ theorem rootB4 : (WR.prog I Ty.root).B ΛR5 lwR4 := by
     ⟨f4n, lk2, rfl, Or.inr ⟨Or.inl ⟨by decide, trivial⟩, rfl⟩⟩ ?_
   exact .nil _ _
 
-theorem execR4 : Exec ℓ k9.M 1 tR4 (applyPath k9.M tR4) :=
+theorem execR4 : Execution ℓ k9.M 1 tR4 (applyPath k9.M tR4) :=
   ⟨by simp [tR4], ⟨⟨by decide, by decide, regEnc xR6, by decide⟩, by decide,
     ⟨regEnc xR6 + lk2s, by decide, trivial⟩, rfl,
     ⟨by decide, by decide, by decide, by decide⟩, rfl,
@@ -1204,7 +1204,7 @@ theorem child_connected : ownerOf k10.M hcp = some 4 ∧ ownerOf k10.M hcn = som
 
 /-! ## The run conforms: a typed CEM run (S-1) -/
 
-def Aset (c : Cre Nat) : Prop := c = creU ∨ c = creR ∨ c = creP ∨ c = creC ∨ c = creH
+def Aset (c : ExecutorIdentity Nat) : Prop := c = creU ∨ c = creR ∨ c = creP ∨ c = creC ∨ c = creH
 
 theorem initTyped : InitTypedIn I (fun _ => True) M0 Aset := by
   intro a d hd hA
@@ -1222,7 +1222,7 @@ theorem cs_other {s s' : S} {l : Label Nat Nat Nat E D} (h : CStepL ℓ M0 s l s
     (hl : ∀ cre w x n lw, l ≠ .commit cre w x n lw) : CS s s' :=
   ⟨l, h, fun cre w x n lw he => absurd he (hl cre w x n lw)⟩
 
-theorem cs_conf {s s' : S} {cre : Cre Nat} {w x n : Nat} {lw : List (LStep E D)}
+theorem cs_conf {s s' : S} {cre : ExecutorIdentity Nat} {w x n : Nat} {lw : List (LStep E D)}
     {r0 : Right Nat Nat E D} (h : CStepL ℓ M0 s (.commit cre w x n lw) s')
     (hR : s.right cre = some r0) {τ : Ty} {st : St τ}
     (hd : (Msgs.theOnly r0.view.priv).bind decM = some ⟨τ, st⟩)
@@ -1269,7 +1269,7 @@ theorem runCS : StateMachine.Steps ⟨CS⟩ s0 s21 :=
 
 /-- S-1 on the run: every executor of the conforming set holds data of the type of its
     initial state. -/
-theorem typed_run : ∀ b c d, (ids M0 k10.J).exec b = some c → Aset c → k10.M.2.lookup b = some d →
+theorem typed_run : ∀ b c d, (identities M0 k10.J).executor b = some c → Aset c → k10.M.2.lookup b = some d →
     ∃ d0 τ st, creData M0 k10.J c = some d0 ∧ I.dec d0 = some ⟨τ, st⟩ ∧ True ∧
       I.Init τ st ∧ typeOf I d = some τ :=
   c_S1 valid_M0 kept initTyped runCS
@@ -1319,7 +1319,7 @@ theorem journal_ext : ∀ st ∈ tr, st.pre.k.J <+: st.post.k.J := by
   rcases hst with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   all_goals first | exact List.prefix_refl _ | exact List.prefix_append _ _
 
-theorem creData_run {c : Cre Nat} {d d' : D} (hf : creData M0 k10.J c = some d') {t : Nat}
+theorem creData_run {c : ExecutorIdentity Nat} {d d' : D} (hf : creData M0 k10.J c = some d') {t : Nat}
     (ht : t ≤ tr.length) (hd : creData M0 (stateAt M0 tr t).k.J c = some d) : d = d' := by
   have hp := stateFrom_journal (ℓ := ℓ) (dinit M0) tr hrun journal_ext t tr.length ht
   have h' := creData_prefix hp hd

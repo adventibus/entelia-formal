@@ -129,8 +129,8 @@ def EnvironmentDelivery (π : Protocol E Msg) (g : Endpoint E) (r : Option (Endp
 /-- C6.2: persistent access of `creB` to registry `creR` through `d`, in state `s` (actual
     names): `B`'s RegistryRef is `Endpoint(d)`, `d ∈ O_B`, and `o(d̄) = R`. -/
 def PersistentAccess (M0 : RawState4 U E C) (ρ : EnvironmentInterpretation E C) {W X : Type}
-    (s : DState W X U E C) (creB creR : Cre U) (d : Endpoint E) : Prop :=
-  ∃ b dB, (ids M0 s.k.J).exec b = some creB ∧ s.k.M.2.lookup b = some dB ∧
+    (s : DState W X U E C) (creB creR : ExecutorIdentity U) (d : Endpoint E) : Prop :=
+  ∃ b dB, (identities M0 s.k.J).executor b = some creB ∧ s.k.M.2.lookup b = some dB ∧
     ρ.ref dB = some (.endpoint d) ∧ ownerOf s.k.M d = some b ∧ OwnerIs M0 s creR d.dual
 
 end Entelia.Core

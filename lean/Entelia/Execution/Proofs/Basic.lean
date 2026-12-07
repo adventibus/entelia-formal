@@ -118,10 +118,10 @@ theorem payloadOf_removeChannel (e : E) (p : Endpoint E) :
     · simp [SharedState.removeChannel, he, hp]
     · simp [SharedState.removeChannel, he, hp]
 
-theorem ownerOf_priv (g : SharedState U E C) (m m' : FinMap U C) (p : Endpoint E) :
+theorem ownerOf_data (g : SharedState U E C) (m m' : FinMap U C) (p : Endpoint E) :
     ownerOf (g, m') p = ownerOf (g, m) p := rfl
 
-theorem payloadOf_priv (g : SharedState U E C) (m m' : FinMap U C) (p : Endpoint E) :
+theorem payloadOf_data (g : SharedState U E C) (m m' : FinMap U C) (p : Endpoint E) :
     payloadOf (g, m') p = payloadOf (g, m) p := rfl
 
 end Shared

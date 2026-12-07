@@ -258,42 +258,42 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Execution.legalPath_valid
 
 -- E-L3
-#print axioms Entelia.Execution.e_T1
-#print axioms Entelia.Execution.e_T2
-#print axioms Entelia.Execution.e_T3
-#print axioms Entelia.Execution.e_T4
-#print axioms Entelia.Execution.e_C
-#print axioms Entelia.Execution.e_E1
+#print axioms Entelia.Execution.commit_identities
+#print axioms Entelia.Execution.execution_isolation
+#print axioms Entelia.Execution.creation_by_spawn
+#print axioms Entelia.Execution.removal_by_actor
+#print axioms Entelia.Execution.capability_gain
+#print axioms Entelia.Execution.context_monotonicity
 
 -- E-L4
-#print axioms Entelia.Execution.e_A1
-#print axioms Entelia.Execution.e_A2
-#print axioms Entelia.Execution.a_T3_prov
-#print axioms Entelia.Execution.e_S1
-#print axioms Entelia.Execution.e_S2
-#print axioms Entelia.Execution.e_D1
-#print axioms Entelia.Execution.e_D2
-#print axioms Entelia.Execution.e_D3
-#print axioms Entelia.Execution.e_P
+#print axioms Entelia.Execution.initial_validity
+#print axioms Entelia.Execution.commit_refines_m5
+#print axioms Entelia.Execution.executor_provenance
+#print axioms Entelia.Execution.validity_preserved
+#print axioms Entelia.Execution.reachable_valid
+#print axioms Entelia.Execution.replay_correct
+#print axioms Entelia.Execution.restore_correct
+#print axioms Entelia.Execution.identity_safety
+#print axioms Entelia.Execution.restriction_reachable
 
 -- E-L5: concrete run
 #print axioms Entelia.Execution.Run.run
 #print axioms Entelia.Execution.Run.run_valid
 #print axioms Entelia.Execution.Run.name_reuse
 #print axioms Entelia.Execution.Run.discarded_unresolved
-#print axioms Entelia.Execution.Run.final_ids
+#print axioms Entelia.Execution.Run.final_identities
 
 -- E12 (Worker semantics): E-SP, E-X1, E-X2, E-B, and the concrete run with an empty commit
-#print axioms Entelia.Execution.e_SP1
-#print axioms Entelia.Execution.e_SP2
-#print axioms Entelia.Execution.e_SP3
-#print axioms Entelia.Execution.e_X1_commit
-#print axioms Entelia.Execution.e_X1_empty
-#print axioms Entelia.Execution.e_X1_other
-#print axioms Entelia.Execution.e_X2
-#print axioms Entelia.Execution.e_B_step
-#print axioms Entelia.Execution.e_B
-#print axioms Entelia.Execution.e_B_proposal
+#print axioms Entelia.Execution.existing_steps_preserved
+#print axioms Entelia.Execution.emptyCommit_journal_only
+#print axioms Entelia.Execution.resource_states_preserved
+#print axioms Entelia.Execution.executable_after_commit
+#print axioms Entelia.Execution.executable_after_empty_commit
+#print axioms Entelia.Execution.other_declaration_kept
+#print axioms Entelia.Execution.no_silent_removal
+#print axioms Entelia.Execution.basis_increases
+#print axioms Entelia.Execution.transition_bases_distinct
+#print axioms Entelia.Execution.applied_at_most_once
 #print axioms Entelia.Execution.Run.run8_valid
 #print axioms Entelia.Execution.Run.executable6
 #print axioms Entelia.Execution.Run.not_executable7

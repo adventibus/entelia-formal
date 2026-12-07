@@ -38,9 +38,9 @@ local notation "C" => Msgs Msg
     `[t0, t)`, retained in that executor's history at `t` at the same journal position. -/
 def OriginFrom (tr : List (TraceStep W X U E C)) (t0 p0 t : Nat) (J : List (Record U E C)) : Prop :=
   ∀ (k : Nat) r, p0 ≤ k → J[k]? = some r → ∀ (p : Endpoint E) μ, 0 < Msgs.count μ (wrP p r.steps) →
-    ∃ c ∈ retainedHistory r.cre (tr.take t), c.journalPosition = k ∧ t0 ≤ c.traceIndex ∧
+    ∃ c ∈ retainedHistory r.actorIdentity (tr.take t), c.journalPosition = k ∧ t0 ≤ c.traceIndex ∧
       c.traceIndex < t ∧
-      (∃ st, tr[c.traceIndex]? = some st ∧ ∃ w x n, st.l = .commit r.cre w x n c.steps) ∧
+      (∃ st, tr[c.traceIndex]? = some st ∧ ∃ w x n, st.l = .commit r.actorIdentity w x n c.steps) ∧
       ∃ (i : Nat), ∃ u v, c.steps[i]? = some (LStep.write p u v) ∧ 0 < Msgs.count μ v
 
 /-- `OriginFrom` across one transition at trace index `t ≥ t0`. -/
@@ -52,7 +52,7 @@ theorem originFrom_step {ℓ : C → C → Prop} {M0 : RawState4 U E C}
       historyStep cre t (retainedHistory cre (tr.take t)) st)
     (hI : OriginFrom tr t0 p0 t st.pre.k.J) : OriginFrom tr t0 p0 (t + 1) st.post.k.J := by
   -- the retained histories at `t` stay retained at `t + 1` except across a restore
-  have hkeep : ∀ (cre : Cre U) (c : CommittedExecution E C),
+  have hkeep : ∀ (cre : ExecutorIdentity U) (c : CommittedExecution E C),
       (∀ i, st.l = .restore i → c.journalPosition < i) →
       c ∈ retainedHistory cre (tr.take t) → c ∈ retainedHistory cre (tr.take (t + 1)) := by
     intro cre c hres hc
@@ -76,13 +76,13 @@ theorem originFrom_step {ℓ : C → C → Prop} {M0 : RawState4 U E C}
   -- an old record keeps its origin
   have hold : ∀ (k : Nat) r, p0 ≤ k → st.pre.k.J[k]? = some r →
       (∀ i, st.l = .restore i → k < i) → ∀ (p : Endpoint E) μ, 0 < Msgs.count μ (wrP p r.steps) →
-      ∃ c ∈ retainedHistory r.cre (tr.take (t + 1)), c.journalPosition = k ∧ t0 ≤ c.traceIndex ∧
+      ∃ c ∈ retainedHistory r.actorIdentity (tr.take (t + 1)), c.journalPosition = k ∧ t0 ≤ c.traceIndex ∧
         c.traceIndex < t + 1 ∧
-        (∃ st, tr[c.traceIndex]? = some st ∧ ∃ w x n, st.l = .commit r.cre w x n c.steps) ∧
+        (∃ st, tr[c.traceIndex]? = some st ∧ ∃ w x n, st.l = .commit r.actorIdentity w x n c.steps) ∧
         ∃ (i : Nat), ∃ u v, c.steps[i]? = some (LStep.write p u v) ∧ 0 < Msgs.count μ v := by
     intro k r hk hr hres p μ hμ
     obtain ⟨c, hc, h1, h2, h3, h4, h5⟩ := hI k r hk hr p μ hμ
-    exact ⟨c, hkeep r.cre c (fun i hi => h1 ▸ hres i hi) hc, h1, h2, Nat.lt_succ_of_lt h3, h4, h5⟩
+    exact ⟨c, hkeep r.actorIdentity c (fun i hi => h1 ▸ hres i hi) hc, h1, h2, Nat.lt_succ_of_lt h3, h4, h5⟩
   obtain ⟨s, l, s'⟩ := st
   dsimp only at hstep hI hold hst ⊢
   cases hstep with
@@ -224,9 +224,9 @@ theorem journal_provenance {ℓ : C → C → Prop} {M0 : RawState4 U E C}
     {p : Endpoint E} {μ : Msg} (h0 : Msgs.count μ (pl (stateAt M0 tr t0).k.M p) = 0)
     (hpos : 0 < Msgs.count μ (pl (stateAt M0 tr t).k.M p)) :
     ∃ (k : Nat), ∃ r, (stateAt M0 tr t0).k.J.length ≤ k ∧ (stateAt M0 tr t).k.J[k]? = some r ∧
-      ∃ c ∈ retainedHistory r.cre (tr.take t), c.journalPosition = k ∧ t0 ≤ c.traceIndex ∧
+      ∃ c ∈ retainedHistory r.actorIdentity (tr.take t), c.journalPosition = k ∧ t0 ≤ c.traceIndex ∧
         c.traceIndex < t ∧
-        (∃ st, tr[c.traceIndex]? = some st ∧ ∃ w x n, st.l = .commit r.cre w x n c.steps) ∧
+        (∃ st, tr[c.traceIndex]? = some st ∧ ∃ w x n, st.l = .commit r.actorIdentity w x n c.steps) ∧
         ∃ (i : Nat), ∃ u v, c.steps[i]? = some (LStep.write p u v) ∧ 0 < Msgs.count μ v := by
   have hacc := payload_from_prefix hrun hpre p μ
   rw [h0, Nat.zero_add] at hacc
@@ -244,9 +244,9 @@ theorem journal_provenance {ℓ : C → C → Prop} {M0 : RawState4 U E C}
     executor owns stays with it, and a write needs its endpoint. -/
 theorem write_owner {ℓ : C → C → Prop} {M0 : RawState4 U E C} {tr : List (TraceStep W X U E C)}
     (hrun : RunHypotheses ℓ M0 tr) (hcan : CanonicalNamesAll tr) {t : Nat}
-    {st : TraceStep W X U E C} {cre : Cre U} {w : W} {x : X} {n : Nat} {lw : List (LStep E C)}
+    {st : TraceStep W X U E C} {cre : ExecutorIdentity U} {w : W} {x : X} {n : Nat} {lw : List (LStep E C)}
     (hst : tr[t]? = some st) (hl : st.l = .commit cre w x n lw) {i : Nat} {p : Endpoint E} {u v : C}
-    (hi : lw[i]? = some (.write p u v)) {creO : Cre U}
+    (hi : lw[i]? = some (.write p u v)) {creO : ExecutorIdentity U}
     (hO : OwnerIs M0 (stateAt M0 tr t) creO p) : creO = cre := by
   obtain ⟨hpre, -, hstep⟩ := core_run_at hrun.1 hst
   rw [hl] at hstep
@@ -258,7 +258,7 @@ theorem write_owner {ℓ : C → C → Prop} {M0 : RawState4 U E C} {tr : List (
   have ht0' : t0 = .write p u v := hrz
   subst ht0'
   obtain ⟨hpre1, -, -, -⟩ := path_split hw ht0
-  have hact : actor (applyPath st.pre.k.M (tt.take i)) (TStep.write p u v) = some a :=
+  have hact : actor (applyPath st.pre.k.M (tt.take i)) (GlobalStep.write p u v) = some a :=
     path_actor hw ht0
   obtain ⟨aO, haO, hownO⟩ := hO
   rw [← hpre] at haO hownO

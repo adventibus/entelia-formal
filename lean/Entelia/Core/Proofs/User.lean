@@ -182,7 +182,7 @@ variable {I : Instance (CName E0 X) C} {M0 : RawState4 U (CName E0 X) C}
 
 /-- A step of a run in which the commits of the executor created `c` are empty or steps of
     program `P`, with canonical names. -/
-def ConfBy {τ : I.T} (P : SProg I τ) (c : Cre U) (s : DState W X U (CName E0 X) C)
+def ConfBy {τ : I.T} (P : SProg I τ) (c : ExecutorIdentity U) (s : DState W X U (CName E0 X) C)
     (l : Label W X U (CName E0 X) C) : Prop :=
   ∀ w x n lw, l = .commit c w x n lw → ∀ r, s.right c = some r →
     (lw = [] ∨ P.B r.view lw) ∧ Canonical r.rid r.count 1 lw
@@ -193,14 +193,14 @@ def ConfBy {τ : I.T} (P : SProg I τ) (c : Cre U) (s : DState W X U (CName E0 X
 theorem core_retention (A : Admin N (CName E0 X) K C) {τ : I.T} (hv : Valid4 M0) {u0 : U}
     (h0 : ownerOf M0 A.e0 = some u0) {s : DState W X U (CName E0 X) C}
     (hs : StateMachine.Steps ⟨fun s s' => ∃ l, CStepL I.ℓ M0 s l s' ∧
-      ConfBy (A.userP I τ) (.gen u0) s l⟩ (dinit M0) s) :
-    ∀ b d, (ids M0 s.k.J).exec b = some (.gen u0) → s.k.M.2.lookup b = some d →
+      ConfBy (A.userP I τ) (.initial u0) s l⟩ (dinit M0) s) :
+    ∀ b d, (identities M0 s.k.J).executor b = some (.initial u0) → s.k.M.2.lookup b = some d →
       ownerOf s.k.M A.e0 = some b := by
   have hmap : ∀ s1 s2 : DState W X U (CName E0 X) C,
       StateMachine.Steps ⟨fun s s' => ∃ l, CStepL I.ℓ M0 s l s' ∧
-        ConfBy (A.userP I τ) (.gen u0) s l⟩ s1 s2 →
+        ConfBy (A.userP I τ) (.initial u0) s l⟩ s1 s2 →
       StateMachine.Steps ⟨fun s s' => ∃ l,
-        CEM.RStepL I.ℓ M0 (fun _ q => q = A.e0) (.gen u0) s l s'⟩ s1 s2 := by
+        CEM.RStepL I.ℓ M0 (fun _ q => q = A.e0) (.initial u0) s l s'⟩ s1 s2 := by
     intro s1 s2 h
     induction h with
     | refl => exact .refl _
@@ -214,10 +214,10 @@ theorem core_retention (A : Admin N (CName E0 X) K C) {τ : I.T} (hv : Valid4 M0
       · intro Λ' hlx hown q hq
         subst hq
         exact A.user_keep hp hlx (hown _ rfl)
-  have hinit : CEM.RegAt M0 (fun _ q => q = A.e0) (.gen u0) [] := by
+  have hinit : CEM.RegAt M0 (fun _ q => q = A.e0) (.initial u0) [] := by
     intro b d q hb _ hq
     subst hq
-    have hb' : (if b ∈ M0.2.dom then some (Cre.gen b) else none) = some (Cre.gen u0) := hb
+    have hb' : (if b ∈ M0.2.dom then some (ExecutorIdentity.initial b) else none) = some (ExecutorIdentity.initial u0) := hb
     split at hb'
     · injection hb' with h; injection h with h; subst h; exact h0
     · cases hb'

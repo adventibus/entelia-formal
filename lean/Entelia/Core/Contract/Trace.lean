@@ -86,7 +86,7 @@ structure CommittedExecution (E C : Type) where
 /-- The history of executor `cre`, updated by one transition at trace index `j`: a commit of
     `cre` appends its local execution; a restore to `i` keeps the commits at journal
     positions below `i` (the retained prefix, `Restore`). -/
-def historyStep (cre : Cre U) (j : Nat) (h : List (CommittedExecution E C)) (st : TraceStep W X U E C) :
+def historyStep (cre : ExecutorIdentity U) (j : Nat) (h : List (CommittedExecution E C)) (st : TraceStep W X U E C) :
     List (CommittedExecution E C) :=
   match st.l with
   | .commit c _ _ _ lw =>
@@ -99,7 +99,7 @@ def historyStep (cre : Cre U) (j : Nat) (h : List (CommittedExecution E C)) (st 
   | _ => h
 
 /-- The retained history of `cre` along a trace, from trace index `j`. -/
-def historyFrom (cre : Cre U) : Nat → List (CommittedExecution E C) → List (TraceStep W X U E C) →
+def historyFrom (cre : ExecutorIdentity U) : Nat → List (CommittedExecution E C) → List (TraceStep W X U E C) →
     List (CommittedExecution E C)
   | _, h, [] => h
   | j, h, st :: tr => historyFrom cre (j + 1) (historyStep cre j h st) tr
@@ -107,7 +107,7 @@ def historyFrom (cre : Cre U) : Nat → List (CommittedExecution E C) → List (
 /-- The retained history of executor `cre` in run `tr`: the committed local executions the
     journal still contains, in commit order. An executor created at run time has its
     creation identity `cre = alloc …`; nothing restricts it to `M0`. -/
-def retainedHistory (cre : Cre U) (tr : List (TraceStep W X U E C)) : List (CommittedExecution E C) :=
+def retainedHistory (cre : ExecutorIdentity U) (tr : List (TraceStep W X U E C)) : List (CommittedExecution E C) :=
   historyFrom cre 0 [] tr
 
 /-! ## Positions in a history -/
@@ -139,18 +139,18 @@ def commitFinal (c : CommittedExecution E C) : Option (LView E C) := lviewAfter 
 /-! ## Ownership along a run -/
 
 /-- In state `s`, executor `cre` owns endpoint `p` (actual names). -/
-def OwnerIs (M0 : RawState4 U E C) (s : DState W X U E C) (cre : Cre U) (p : Endpoint E) : Prop :=
-  ∃ a, (ids M0 s.k.J).exec a = some cre ∧ ownerOf s.k.M p = some a
+def OwnerIs (M0 : RawState4 U E C) (s : DState W X U E C) (cre : ExecutorIdentity U) (p : Endpoint E) : Prop :=
+  ∃ a, (identities M0 s.k.J).executor a = some cre ∧ ownerOf s.k.M p = some a
 
 /-- `cre` owns `p` in every state from trace index `j1` to `j2`. -/
-def HoldsDuring (M0 : RawState4 U E C) (tr : List (TraceStep W X U E C)) (cre : Cre U) (p : Endpoint E)
+def HoldsDuring (M0 : RawState4 U E C) (tr : List (TraceStep W X U E C)) (cre : ExecutorIdentity U) (p : Endpoint E)
     (j1 j2 : Nat) : Prop :=
   ∀ j, j1 ≤ j → j ≤ j2 → OwnerIs M0 (stateAt M0 tr j) cre p
 
 /-- CanonicalNames (`cem.md` K3.2) for the commits of `cre` in `tr`: each allocates
     `(x, n, i)` in its local names. A hypothesis of the theorems that read names from data,
     never a conformance condition. -/
-def CanonicalNamesFor (cre : Cre U) (tr : List (TraceStep W X U (CName E0 X) C)) : Prop :=
+def CanonicalNamesFor (cre : ExecutorIdentity U) (tr : List (TraceStep W X U (CName E0 X) C)) : Prop :=
   ∀ st ∈ tr, ∀ w x n lw, st.l = .commit cre w x n lw → ∀ r, st.pre.right cre = some r →
     Canonical r.rid r.count 1 lw
 

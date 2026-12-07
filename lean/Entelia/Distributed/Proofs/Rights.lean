@@ -34,7 +34,7 @@ theorem d_1 : D_1 (W := W) (X := X) ℓ M0 := by
 theorem d_1_reach : D_1_reach (W := W) (X := X) ℓ M0 := by
   intro s h
   suffices hs : ∀ s1 s2 : DState W X U E C, (distributed ℓ M0).Steps s1 s2 →
-      Reach ℓ M0 s1.k → Reach ℓ M0 s2.k from hs _ _ h (.refl _)
+      EMReachable ℓ M0 s1.k → EMReachable ℓ M0 s2.k from hs _ _ h (.refl _)
   intro s1 s2 hs
   induction hs with
   | refl => exact id
@@ -75,7 +75,7 @@ theorem steps_issued {s s' : DState W X U E C} (h : (distributed ℓ M0).Steps s
 /-- A right held after a step, with an identity already issued before it, was held before
     it by the same executor and holder, with a number no larger. -/
 theorem step_held {s s' : DState W X U E C} {l : Label W X U E C}
-    (h : DStepL ℓ M0 s l s') {c : Cre U} {r' : Right W X E C}
+    (h : DStepL ℓ M0 s l s') {c : ExecutorIdentity U} {r' : Right W X E C}
     (hr' : s'.right c = some r') (hi : s.issued r'.rid) :
     ∃ r, s.right c = some r ∧ r.rid = r'.rid ∧ r.holder = r'.holder ∧ r.count ≤ r'.count := by
   cases h with
@@ -153,7 +153,7 @@ theorem rightsInv_step {s s' : DState W X U E C} {l : Label W X U E C}
         · simp only [setAt_ne _ _ hc, setAt_ne _ _ hc'] at hr hr'
           exact huniq c c' r r' hr hr' hrid
   | @commit cre w x n obs Λ _ _ _ _ _ _ r1 hR _ _ _ _ hN =>
-    have hold : ∀ c r, (setAt s.right cre r1 : Cre U → Option (Right W X E C)) c = some r →
+    have hold : ∀ c r, (setAt s.right cre r1 : ExecutorIdentity U → Option (Right W X E C)) c = some r →
         ∃ r0, s.right c = some r0 ∧ r0.rid = r.rid := by
       intro c r hr
       by_cases hc : c = cre
@@ -169,7 +169,7 @@ theorem rightsInv_step {s s' : DState W X U E C} {l : Label W X U E C}
       exact huniq c c' r0 r0' h0 h0' (by rw [he, he', hrid])
   | @commitEmpty cre w x n obs Λ _ _ _ hR _ _ _ =>
     have hold : ∀ c r, (setAt s.right cre (some ⟨w, x, n + 1, Λ, obs⟩) :
-        Cre U → Option (Right W X E C)) c = some r → ∃ r0, s.right c = some r0 ∧ r0.rid = r.rid := by
+        ExecutorIdentity U → Option (Right W X E C)) c = some r → ∃ r0, s.right c = some r0 ∧ r0.rid = r.rid := by
       intro c r hr
       by_cases hc : c = cre
       · subst hc; simp only [setAt_self, Option.some.injEq] at hr; subst hr; exact ⟨_, hR, rfl⟩
@@ -210,7 +210,7 @@ theorem not_held_persist {s1 s2 : DState W X U E C} (hs : (distributed ℓ M0).S
 
 /-- A held right keeps its executor and holder, and its number does not decrease. -/
 theorem held_same {s1 s2 : DState W X U E C} (hs : (distributed ℓ M0).Steps s1 s2)
-    {cre : Cre U} {r : Right W X E C} (hi : s1.issued r.rid)
+    {cre : ExecutorIdentity U} {r : Right W X E C} (hi : s1.issued r.rid)
     (hU : ∀ c r', s1.right c = some r' → r'.rid = r.rid → c = cre ∧ r'.holder = r.holder ∧
       r.count ≤ r'.count) :
     ∀ c r', s2.right c = some r' → r'.rid = r.rid →

@@ -15,7 +15,7 @@ variable {ℓ : C → C → Prop}
 
 /-- A child keeps the data of its spawn to the end of the execution. -/
 theorem path_lookup_spawn {a a' b : U} {v : C} {e : E} {σ : Sign} :
-    ∀ {M : RawState4 U E C} {t : List (TStep U E C)} {m : Nat}, ExecPath ℓ a M t →
+    ∀ {M : RawState4 U E C} {t : List (GlobalStep U E C)} {m : Nat}, ExecutionPath ℓ a M t →
       t[m]? = some (.spawn a' b v e σ) → (applyPath M t).2.lookup b = some v
   | _, [], _, _, h => by simp at h
   | M, t0 :: w, 0, ⟨hl, ha, hw⟩, h => by
@@ -33,58 +33,58 @@ theorem path_lookup_spawn {a a' b : U} {v : C} {e : E} {σ : Sign} :
     simp only [applyPath]
     exact path_lookup_spawn hw h
 
-/-- An execution containing `rede` ends its actor. -/
+/-- An execution containing `terminate` ends its actor. -/
 theorem path_rede_gone {a a' : U} :
-    ∀ {M : RawState4 U E C} {t : List (TStep U E C)}, ExecPath ℓ a M t →
-      TStep.rede a' ∈ t → a ∉ (applyPath M t).2.dom
+    ∀ {M : RawState4 U E C} {t : List (GlobalStep U E C)}, ExecutionPath ℓ a M t →
+      GlobalStep.terminate a' ∈ t → a ∉ (applyPath M t).2.dom
   | _, [], _, h => by simp at h
   | M, t0 :: w, hp, h => by
     rcases List.mem_cons.1 h with rfl | h
     · have ⟨_, ha, _⟩ := hp
       simp only [actor, Option.some.injEq] at ha
       subst ha
-      rw [execPath_rede hp]
+      rw [executionPath_terminate_last hp]
       simp [applyPath, apply]
     · simp only [applyPath]
       exact path_rede_gone hp.2.2 h
 
 /-- An identity after an execution is the earlier one or allocated by the execution. -/
-theorem idPath_exec_cases {g i : Nat} {b : U} {c : Cre U} :
-    ∀ {n : Nat} {ι : Ids U E} {w : List (TStep U E C)},
-      (idPath g i n ι w).exec b = some c → ι.exec b = some c ∨ ∃ m, c = .alloc g i m
+theorem idPath_exec_cases {g i : Nat} {b : U} {c : ExecutorIdentity U} :
+    ∀ {n : Nat} {ι : Identities U E} {w : List (GlobalStep U E C)},
+      (identitiesPath g i n ι w).executor b = some c → ι.executor b = some c ∨ ∃ m, c = .allocated g i m
   | _, _, [], h => Or.inl h
   | n, ι, t :: w, h => by
-    simp only [idPath] at h
+    simp only [identitiesPath] at h
     rcases idPath_exec_cases h with h1 | h1
     · cases t with
       | spawn a b' v e σ =>
-        simp only [idStep, upd] at h1
+        simp only [identitiesStep, updateAt] at h1
         split at h1
         · cases h1; exact Or.inr ⟨n, rfl⟩
         · exact Or.inl h1
-      | rede b' =>
-        simp only [idStep, upd] at h1
+      | terminate b' =>
+        simp only [identitiesStep, updateAt] at h1
         split at h1
         · cases h1
         · exact Or.inl h1
-      | comp => exact Or.inl h1
+      | compute => exact Or.inl h1
       | write => exact Or.inl h1
       | read => exact Or.inl h1
-      | dup => exact Or.inl h1
-      | xfer => exact Or.inl h1
-      | redc => exact Or.inl h1
+      | duplicate => exact Or.inl h1
+      | transfer => exact Or.inl h1
+      | close => exact Or.inl h1
     · exact Or.inr h1
 
 /-- A realized spawn is a local spawn with the same data. -/
 theorem rpath_spawn {a a' b : U} {v : C} {e : E} {σ : Sign} :
-    ∀ {ρ : E → E} {α : Endpoint E → C} {lw : List (LStep E C)} {t : List (TStep U E C)}
-      {ρn : E → E}, RPath a ρ α lw t ρn → TStep.spawn a' b v e σ ∈ t →
+    ∀ {ρ : E → E} {α : Endpoint E → C} {lw : List (LStep E C)} {t : List (GlobalStep U E C)}
+      {ρn : E → E}, RPath a ρ α lw t ρn → GlobalStep.spawn a' b v e σ ∈ t →
       ∃ e', LStep.spawn v e' σ ∈ lw
   | _, _, [], [], _, _, h => by simp at h
   | _, _, [], _ :: _, _, h, _ => by simp [RPath] at h
   | _, _, _ :: _, [], _, h, _ => by cases ‹LStep E C› <;> simp [RPath] at h
   | ρ, α, s :: lw, t0 :: w, ρn, h, hm => by
-    have rest : ∀ {ρ' α'}, RPath a ρ' α' lw w ρn → TStep.spawn a' b v e σ ∈ w →
+    have rest : ∀ {ρ' α'}, RPath a ρ' α' lw w ρn → GlobalStep.spawn a' b v e σ ∈ w →
         ∃ e', LStep.spawn v e' σ ∈ s :: lw := fun hr hw => by
       obtain ⟨e', he'⟩ := rpath_spawn hr hw
       exact ⟨e', List.mem_cons_of_mem _ he'⟩
@@ -112,15 +112,15 @@ theorem rpath_spawn {a a' b : U} {v : C} {e : E} {σ : Sign} :
       | close => exact rest h.2 hw
       | term => exact rest h.2 hw
 
-/-- A local `term` is realized by `rede` of the actor. -/
+/-- A local `term` is realized by `terminate` of the actor. -/
 theorem rpath_term {a : U} :
-    ∀ {ρ : E → E} {α : Endpoint E → C} {lw : List (LStep E C)} {t : List (TStep U E C)}
-      {ρn : E → E}, RPath a ρ α lw t ρn → LStep.term ∈ lw → TStep.rede a ∈ t
+    ∀ {ρ : E → E} {α : Endpoint E → C} {lw : List (LStep E C)} {t : List (GlobalStep U E C)}
+      {ρn : E → E}, RPath a ρ α lw t ρn → LStep.term ∈ lw → GlobalStep.terminate a ∈ t
   | _, _, [], _, _, _, h => by simp at h
   | _, _, _ :: _, [], _, h, _ => by cases ‹LStep E C› <;> simp [RPath] at h
   | ρ, α, s :: lw, t0 :: w, ρn, h, hm => by
     have rest : ∀ {ρ' α'}, RPath a ρ' α' lw w ρn → LStep.term ∈ lw →
-        TStep.rede a ∈ t0 :: w := fun hr hw =>
+        GlobalStep.terminate a ∈ t0 :: w := fun hr hw =>
       List.mem_cons_of_mem _ (rpath_term hr hw)
     rcases List.mem_cons.1 hm with rfl | hw
     · obtain ⟨ht, _⟩ := h; rw [ht]; exact List.mem_cons_self
@@ -158,11 +158,11 @@ theorem lexecPath_unique :
     | some Λ' => rw [hs] at h1 h2; exact lexecPath_unique h1 h2
 
 /-- Creation data are kept when records are appended. -/
-theorem creData_append {M0 : RawState4 U E C} {J : List (Record U E C)} {c : Cre U} {d : C}
+theorem creData_append {M0 : RawState4 U E C} {J : List (Record U E C)} {c : ExecutorIdentity U} {d : C}
     (J2 : List (Record U E C)) (h : creData M0 J c = some d) : creData M0 (J ++ J2) c = some d := by
   cases c with
-  | gen a => exact h
-  | alloc g i n =>
+  | initial a => exact h
+  | allocated g i n =>
     simp only [creData] at h ⊢
     cases hj : J[i - 1]? with
     | none => rw [hj] at h; cases h

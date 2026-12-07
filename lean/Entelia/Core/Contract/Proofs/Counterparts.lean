@@ -31,29 +31,29 @@ variable {U E0 X C : Type} [DecidableEq U] [DecidableEq E0] [DecidableEq X] [Com
 local notation "E" => CName E0 X
 
 /-- A step of the realization moves endpoint `r`: transfers it, or closes its channel. -/
-def TMoves (r : Endpoint E) : TStep U E C → Prop
-  | .xfer p _ _ => p = r
-  | .redc e => e = r.channel
+def TMoves (r : Endpoint E) : GlobalStep U E C → Prop
+  | .transfer p _ _ => p = r
+  | .close e => e = r.channel
   | _ => False
 
-theorem own_keep_step {M : RawState4 U E C} {t0 : TStep U E C} {r : Endpoint E} {c : U}
+theorem own_keep_step {M : RawState4 U E C} {t0 : GlobalStep U E C} {r : Endpoint E} {c : U}
     (hl : LegalStep ℓ M t0) (h : ownerOf M r = some c) (hm : ¬ TMoves r t0) :
     ownerOf (apply M t0) r = some c := by
   obtain ⟨hL, _⟩ := ownerOf_eq_some.1 h
   cases t0 with
-  | comp a d => rw [own_comp]; exact h
+  | compute a d => rw [own_comp]; exact h
   | write p d v => rw [Provider.own_write]; exact h
   | read p u v => rw [own_read]; exact h
-  | rede a => rw [Provider.own_rede]; exact h
+  | terminate a => rw [Provider.own_rede]; exact h
   | spawn a b v e σ => rw [own_spawn, if_pos hL]; exact h
-  | dup a b q f σ => rw [own_dup, if_pos hL]; exact h
-  | xfer p q b =>
+  | duplicate a b q f σ => rw [own_dup, if_pos hL]; exact h
+  | transfer p q b =>
     rw [own_xfer (xfer_peer hl).1, if_neg (fun h' => hm h'.symm)]; exact h
-  | redc e => rw [Provider.own_redc, if_neg (fun h' => hm h'.symm)]; exact h
+  | close e => rw [Provider.own_redc, if_neg (fun h' => hm h'.symm)]; exact h
 
 /-- An endpoint keeps its owner along a path that never moves it. -/
-theorem own_keep_path {a : U} {r : Endpoint E} {c : U} {t : List (TStep U E C)} :
-    ∀ {M : RawState4 U E C}, ExecPath ℓ a M t →
+theorem own_keep_path {a : U} {r : Endpoint E} {c : U} {t : List (GlobalStep U E C)} :
+    ∀ {M : RawState4 U E C}, ExecutionPath ℓ a M t →
       ownerOf M r = some c → (∀ t0 ∈ t, ¬ TMoves r t0) → ownerOf (applyPath M t) r = some c := by
   induction t with
   | nil => intro M _ h _; exact h
@@ -64,9 +64,9 @@ theorem own_keep_path {a : U} {r : Endpoint E} {c : U} {t : List (TStep U E C)} 
       (fun t1 ht1 => hm t1 (List.mem_cons_of_mem _ ht1))
 
 /-- An endpoint stays live along a path that never closes its channel. -/
-theorem live_path {a : U} {r : Endpoint E} {t : List (TStep U E C)} :
-    ∀ {M : RawState4 U E C}, ExecPath ℓ a M t →
-      (∃ c, ownerOf M r = some c) → (∀ t0 ∈ t, t0 ≠ .redc r.channel) →
+theorem live_path {a : U} {r : Endpoint E} {t : List (GlobalStep U E C)} :
+    ∀ {M : RawState4 U E C}, ExecutionPath ℓ a M t →
+      (∃ c, ownerOf M r = some c) → (∀ t0 ∈ t, t0 ≠ .close r.channel) →
       ∃ c, ownerOf (applyPath M t) r = some c := by
   induction t with
   | nil => intro M _ h _; exact h
@@ -76,28 +76,28 @@ theorem live_path {a : U} {r : Endpoint E} {t : List (TStep U E C)} :
     obtain ⟨c, hc⟩ := hc0
     refine ih hw ?_ (fun t1 ht1 => hm t1 (List.mem_cons_of_mem _ ht1))
     cases t0 with
-    | xfer p q b =>
+    | transfer p q b =>
       by_cases hx : p = r
       · subst hx
         exact ⟨b, by rw [own_xfer (xfer_peer hl).1, if_pos rfl]⟩
       · exact ⟨c, own_keep_step hl hc hx⟩
-    | redc e =>
+    | close e =>
       by_cases hx : e = r.channel
       · subst hx
         exact absurd rfl (hm _ List.mem_cons_self)
       · exact ⟨c, own_keep_step hl hc hx⟩
-    | comp => exact ⟨c, own_keep_step hl hc id⟩
+    | compute => exact ⟨c, own_keep_step hl hc id⟩
     | write => exact ⟨c, own_keep_step hl hc id⟩
     | read => exact ⟨c, own_keep_step hl hc id⟩
     | spawn => exact ⟨c, own_keep_step hl hc id⟩
-    | dup => exact ⟨c, own_keep_step hl hc id⟩
-    | rede => exact ⟨c, own_keep_step hl hc id⟩
+    | duplicate => exact ⟨c, own_keep_step hl hc id⟩
+    | terminate => exact ⟨c, own_keep_step hl hc id⟩
 
 /-- A path split at a step. -/
-theorem path_split {a : U} {M : RawState4 U E C} {t : List (TStep U E C)} {m : Nat}
-    {t0 : TStep U E C} (hw : ExecPath ℓ a M t) (ht : t[m]? = some t0) :
-    ExecPath ℓ a M (t.take m) ∧ LegalStep ℓ (applyPath M (t.take m)) t0 ∧
-      ExecPath ℓ a (apply (applyPath M (t.take m)) t0) (t.drop (m + 1)) ∧
+theorem path_split {a : U} {M : RawState4 U E C} {t : List (GlobalStep U E C)} {m : Nat}
+    {t0 : GlobalStep U E C} (hw : ExecutionPath ℓ a M t) (ht : t[m]? = some t0) :
+    ExecutionPath ℓ a M (t.take m) ∧ LegalStep ℓ (applyPath M (t.take m)) t0 ∧
+      ExecutionPath ℓ a (apply (applyPath M (t.take m)) t0) (t.drop (m + 1)) ∧
       applyPath M t = applyPath (apply (applyPath M (t.take m)) t0) (t.drop (m + 1)) := by
   have hlt : m < t.length := by
     rcases Nat.lt_or_ge m t.length with h | h
@@ -117,13 +117,13 @@ theorem path_split {a : U} {M : RawState4 U E C} {t : List (TStep U E C)} {m : N
     applyPath_append]
   rfl
 
-theorem mem_drop_index {t : List (TStep U E C)} {m : Nat} {t0 : TStep U E C}
+theorem mem_drop_index {t : List (GlobalStep U E C)} {m : Nat} {t0 : GlobalStep U E C}
     (h : t0 ∈ t.drop m) : ∃ m', m ≤ m' ∧ t[m']? = some t0 := by
   obtain ⟨k, hk⟩ := List.mem_iff_getElem?.1 h
   rw [List.getElem?_drop] at hk
   exact ⟨m + k, Nat.le_add_right _ _, hk⟩
 
-theorem mem_take_index {t : List (TStep U E C)} {m : Nat} {t0 : TStep U E C}
+theorem mem_take_index {t : List (GlobalStep U E C)} {m : Nat} {t0 : GlobalStep U E C}
     (h : t0 ∈ t.take m) : ∃ m', m' < m ∧ t[m']? = some t0 := by
   obtain ⟨k, hk⟩ := List.mem_iff_getElem?.1 h
   have hkm : k < m := by
@@ -135,10 +135,10 @@ theorem mem_take_index {t : List (TStep U E C)} {m : Nat} {t0 : TStep U E C}
 
 /-- A name a step allocates is not the channel of an endpoint that is live before the path
     and never closed along it. -/
-theorem alloc_ne_live {a : U} {M : RawState4 U E C} {t : List (TStep U E C)} {r : Endpoint E}
-    (hw : ExecPath ℓ a M t) (h : ∃ c, ownerOf M r = some c) (hm : ∀ t0 ∈ t, t0 ≠ .redc r.channel)
+theorem alloc_ne_live {a : U} {M : RawState4 U E C} {t : List (GlobalStep U E C)} {r : Endpoint E}
+    (hw : ExecutionPath ℓ a M t) (h : ∃ c, ownerOf M r = some c) (hm : ∀ t0 ∈ t, t0 ≠ .close r.channel)
     {mm : Nat} {a' c' : U} {q' : Endpoint E} {f : E} {σ : Sign}
-    (ht : t[mm]? = some (.dup a' c' q' f σ)) : f ≠ r.channel := by
+    (ht : t[mm]? = some (.duplicate a' c' q' f σ)) : f ≠ r.channel := by
   intro hf
   obtain ⟨h1, h2, -, -⟩ := path_split hw ht
   obtain ⟨c, hc⟩ := live_path h1 h (fun t0 ht0 => hm t0 (List.mem_of_mem_take ht0))
@@ -159,18 +159,18 @@ local notation "E" => CName E0 X
 local notation "C" => Msgs Msg
 
 /-- The realized step of a local step of `a`, with the identity renaming. -/
-def Realizes (a : U) : LStep E C → TStep U E C → Prop
-  | .comp d, t0 => t0 = .comp a d
+def Realizes (a : U) : LStep E C → GlobalStep U E C → Prop
+  | .comp d, t0 => t0 = .compute a d
   | .write p d v, t0 => t0 = .write p d v
   | .read p _ v, t0 => ∃ u', t0 = .read p.dual u' v
   | .spawn v e σ, t0 => ∃ c, t0 = .spawn a c v e σ
-  | .dup q f σ, t0 => ∃ c, t0 = .dup a c q f σ
-  | .xfer p q, t0 => ∃ c, t0 = .xfer p q c
-  | .close e, t0 => t0 = .redc e
-  | .term, t0 => t0 = .rede a
+  | .dup q f σ, t0 => ∃ c, t0 = .duplicate a c q f σ
+  | .xfer p q, t0 => ∃ c, t0 = .transfer p q c
+  | .close e, t0 => t0 = .close e
+  | .term, t0 => t0 = .terminate a
 
 theorem rpath_head {a : U} {x : X} {n k : Nat} {α : Endpoint E → C} {s : LStep E C}
-    {lw : List (LStep E C)} {t0 : TStep U E C} {w : List (TStep U E C)} {ρn : E → E}
+    {lw : List (LStep E C)} {t0 : GlobalStep U E C} {w : List (GlobalStep U E C)} {ρn : E → E}
     (hr : RPath a id α (s :: lw) (t0 :: w) ρn) (hc : ∀ e, lallocName s = some e → e = .alloc x n k)
     (hp : ∀ e, allocName t0 = some e → e = .alloc x n k) :
     Realizes a s t0 ∧ ∃ α', RPath a id α' lw w ρn := by
@@ -208,7 +208,7 @@ theorem rpath_head {a : U} {x : X} {n k : Nat} {α : Endpoint E → C} {s : LSte
 
 /-- Under canonical names the realization has the local steps' shape, index by index. -/
 theorem rpath_realizes {a : U} {x : X} {n : Nat} :
-    ∀ {k : Nat} {α : Endpoint E → C} {lw : List (LStep E C)} {t : List (TStep U E C)} {ρn : E → E},
+    ∀ {k : Nat} {α : Endpoint E → C} {lw : List (LStep E C)} {t : List (GlobalStep U E C)} {ρn : E → E},
       RPath a id α lw t ρn → Canonical x n k lw → PNames x n k t →
       t.length = lw.length ∧ ∀ (m : Nat) (sl : LStep E C), lw[m]? = some sl →
         ∃ t0, t[m]? = some t0 ∧ Realizes a sl t0
@@ -227,10 +227,10 @@ theorem rpath_realizes {a : U} {x : X} {n : Nat} :
     | succ m => simpa using hall m sl (by simpa using h)
 
 /-- The local step at the index of a realized step. -/
-theorem rpath_realizes_back {a : U} {lw : List (LStep E C)} {t : List (TStep U E C)}
+theorem rpath_realizes_back {a : U} {lw : List (LStep E C)} {t : List (GlobalStep U E C)}
     (h : t.length = lw.length ∧ ∀ (m : Nat) (sl : LStep E C), lw[m]? = some sl →
         ∃ t0, t[m]? = some t0 ∧ Realizes a sl t0)
-    {m : Nat} {t0 : TStep U E C} (ht : t[m]? = some t0) :
+    {m : Nat} {t0 : GlobalStep U E C} (ht : t[m]? = some t0) :
     ∃ sl, lw[m]? = some sl ∧ Realizes a sl t0 := by
   have hlt : m < lw.length := by
     rw [← h.1]
@@ -257,7 +257,7 @@ theorem canonical_at {x : X} {n : Nat} :
     omega
 
 /-- A realized step that moves `r` comes from a local step that moves it. -/
-theorem realizes_moves {a : U} {sl : LStep E C} {t0 : TStep U E C} {r : Endpoint E}
+theorem realizes_moves {a : U} {sl : LStep E C} {t0 : GlobalStep U E C} {r : Endpoint E}
     (h : Realizes a sl t0) (hm : TMoves r t0) : Moves r sl := by
   cases sl with
   | xfer p q =>
@@ -289,9 +289,9 @@ local notation "C" => Msgs Msg
 
 /-- A non-empty CEM commit, with its realization and its EM commit. -/
 theorem cstep_commit_full {ℓ : C → C → Prop} {M0 : RawState4 U E C} {s s' : DState W X U E C}
-    {cre : Cre U} {w : W} {x : X} {n : Nat} {lw : List (LStep E C)}
+    {cre : ExecutorIdentity U} {w : W} {x : X} {n : Nat} {lw : List (LStep E C)}
     (h : CStepL ℓ M0 s (.commit cre w x n lw) s') (hne : lw ≠ []) :
-    ∃ obs Λ a α t ρ, s.right cre = some ⟨w, x, n, Λ, obs⟩ ∧ (ids M0 s.k.J).exec a = some cre ∧
+    ∃ obs Λ a α t ρ, s.right cre = some ⟨w, x, n, Λ, obs⟩ ∧ (identities M0 s.k.J).executor a = some cre ∧
       RPath a id α lw t ρ ∧ PNames x n 1 t ∧ Commit ℓ M0 s.k a t s'.k := by
   cases h with
   | other h hl => exact absurd (hl _ _ _ _ _ rfl) hne
@@ -334,18 +334,18 @@ theorem child_counterparts (ℓ : C → C → Prop) (M0 : RawState4 U E C) (env 
   obtain ⟨_, ⟨_, hw, hM⟩, _, hJ, _⟩ := hcom
   have hV : ValidE ℓ M0 st.pre.k := by
     rw [hpre]
-    exact e_S2 (ℓ := ℓ) (M0 := M0) hrun.2.1 _
+    exact reachable_valid (ℓ := ℓ) (M0 := M0) hrun.2.1 _
       (d_1_reach (W := W) (X := X) (ℓ := ℓ) (M0 := M0) _ (core_run_reachable_dem hrun.1 j))
   have hV' : ValidE ℓ M0 st.post.k := by
     rw [hpost]
-    exact e_S2 (ℓ := ℓ) (M0 := M0) hrun.2.1 _
+    exact reachable_valid (ℓ := ℓ) (M0 := M0) hrun.2.1 _
       (d_1_reach (W := W) (X := X) (ℓ := ℓ) (M0 := M0) _ (core_run_reachable_dem hrun.1 (j + 1)))
   have hacc := heff.2.2.1
   -- the steps of `S` move only the access ends and `g`
-  have hclass : ∀ (rr : Endpoint E) (mm : Nat) (t0 : TStep U E C), t[mm]? = some t0 → TMoves rr t0 →
+  have hclass : ∀ (rr : Endpoint E) (mm : Nat) (t0 : GlobalStep U E C), t[mm]? = some t0 → TMoves rr t0 →
       (mm ∉ S ∧ ∃ sl, lw[mm]? = some sl ∧ Moves rr sl) ∨
-      (∃ a' ∈ acc, rr = a'.childEnd ∧ ∃ q' c', t0 = .xfer rr q' c') ∨
-      (∃ hd, hand = some hd ∧ rr = hd.requesterEnd ∧ ∃ q' c', t0 = .xfer rr q' c') := by
+      (∃ a' ∈ acc, rr = a'.childEnd ∧ ∃ q' c', t0 = .transfer rr q' c') ∨
+      (∃ hd, hand = some hd ∧ rr = hd.requesterEnd ∧ ∃ q' c', t0 = .transfer rr q' c') := by
     intro rr mm t0 ht hm
     obtain ⟨sl, hsl, hrz⟩ := rpath_realizes_back hreal ht
     have hmv := realizes_moves hrz hm
@@ -367,21 +367,21 @@ theorem child_counterparts (ℓ : C → C → Prop) (M0 : RawState4 U E C) (env 
     · exact .inl ⟨hS, sl, hsl, hmv⟩
   -- for the endpoints of the no-later-move condition
   have hmoves : ∀ rr, (∀ mm sl, lw[mm]? = some sl → mm ∉ S → ¬ Moves rr sl) →
-      ∀ (mm : Nat) (t0 : TStep U E C), t[mm]? = some t0 → TMoves rr t0 →
-      (∃ a' ∈ acc, rr = a'.childEnd ∧ ∃ q' c', t0 = .xfer rr q' c') ∨
-      (∃ hd, hand = some hd ∧ rr = hd.requesterEnd ∧ ∃ q' c', t0 = .xfer rr q' c') := by
+      ∀ (mm : Nat) (t0 : GlobalStep U E C), t[mm]? = some t0 → TMoves rr t0 →
+      (∃ a' ∈ acc, rr = a'.childEnd ∧ ∃ q' c', t0 = .transfer rr q' c') ∨
+      (∃ hd, hand = some hd ∧ rr = hd.requesterEnd ∧ ∃ q' c', t0 = .transfer rr q' c') := by
     intro rr hrr mm t0 ht hm
     rcases hclass rr mm t0 ht hm with ⟨hS, sl, hsl, hmv⟩ | h | h
     · exact absurd hmv (hrr mm sl hsl hS)
     · exact .inl h
     · exact .inr h
   have hnoclose : ∀ rr, (∀ mm sl, lw[mm]? = some sl → mm ∉ S → ¬ Moves rr sl) →
-      ∀ t0 ∈ t, t0 ≠ .redc rr.channel := by
+      ∀ t0 ∈ t, t0 ≠ .close rr.channel := by
     intro rr hrr t0 ht0 heq
     obtain ⟨mm, hmm⟩ := List.mem_iff_getElem?.1 ht0
     rcases hmoves rr hrr mm t0 hmm (by rw [heq]; exact rfl) with
       ⟨_, _, _, _, _, hx⟩ | ⟨_, _, _, _, _, hx⟩ <;> (rw [heq] at hx; cases hx)
-  have hdupt : ∀ a' ∈ acc, ∃ c', t[a'.d]? = some (.dup a c' a'.k a'.f a'.σ) := by
+  have hdupt : ∀ a' ∈ acc, ∃ c', t[a'.d]? = some (.duplicate a c' a'.k a'.f a'.σ) := by
     intro a' ha'
     obtain ⟨t0, ht0, c', hc'⟩ := hreal.2 _ _ (hacc a' ha').1
     exact ⟨c', hc' ▸ ht0⟩
@@ -434,7 +434,7 @@ theorem child_counterparts (ℓ : C → C → Prop) (M0 : RawState4 U E C) (env 
     have hadom' : a ∈ (applyPath st.pre.k.M t).2.dom := by
       rw [← hM]; exact owner_dom hV'.1 hend
     refine ⟨a, ?_, hend⟩
-    rw [ids_commit hJ, path_ids_exec hw hadom hadom', ha]
+    rw [identities_commit hJ, path_identities_executor hw hadom hadom', ha]
   · -- the access ends: the far end goes to the owner of `k̄` at the dup
     intro a' ha' cre ⟨c, hcid, hcown⟩
     have hkrs := hrs a'.k.dual
@@ -447,7 +447,7 @@ theorem child_counterparts (ℓ : C → C → Prop) (M0 : RawState4 U E C) (env 
     obtain ⟨_, _, hpeer, hfL⟩ := dup_peer hleg
     rw [hpref] at hpeer
     cases hpeer
-    have h1 : ownerOf (apply (applyPath st.pre.k.M (t.take a'.d)) (.dup a c a'.k a'.f a'.σ))
+    have h1 : ownerOf (apply (applyPath st.pre.k.M (t.take a'.d)) (.duplicate a c a'.k a'.f a'.σ))
         a'.childEnd.dual = some c := by
       show ownerOf _ ⟨a'.f, a'.σ.flip⟩ = some c
       rw [own_dup, if_neg hfL, if_pos rfl, CEM.newOwner_flip]
@@ -495,7 +495,7 @@ theorem child_counterparts (ℓ : C → C → Prop) (M0 : RawState4 U E C) (env 
     obtain ⟨hgL, hpeer⟩ := xfer_peer hleg
     rw [hpref] at hpeer
     cases hpeer
-    have h1 : ownerOf (apply (applyPath st.pre.k.M (t.take hd.j2)) (.xfer hd.requesterEnd cb c))
+    have h1 : ownerOf (apply (applyPath st.pre.k.M (t.take hd.j2)) (.transfer hd.requesterEnd cb c))
         hd.requesterEnd = some c := by
       rw [own_xfer hgL, if_pos rfl]
     have hend : ownerOf st.post.k.M hd.requesterEnd = some c := by

@@ -144,9 +144,9 @@ theorem answer_accepted {π : Protocol E Msg} {cls : Msg → Prop} {Acc : Accept
     of that channel, and changes the owner of no other endpoint. It says nothing about the
     other steps of a commit. -/
 theorem release_step {ℓ : C → C → Prop} {M : RawState4 U E C} {e : Endpoint E} {b : U}
-    (hl : LegalStep ℓ M (.xfer e e b)) :
-    ownerOf (apply M (.xfer e e b)) e = ownerOf M e.dual ∧
-      ∀ r, r ≠ e → ownerOf (apply M (.xfer e e b)) r = ownerOf M r := by
+    (hl : LegalStep ℓ M (.transfer e e b)) :
+    ownerOf (apply M (.transfer e e b)) e = ownerOf M e.dual ∧
+      ∀ r, r ≠ e → ownerOf (apply M (.transfer e e b)) r = ownerOf M r := by
   obtain ⟨hp, _, _, hb⟩ := hl
   refine ⟨?_, fun r hr => ?_⟩
   · rw [own_xfer hp, if_pos rfl, ← hb]

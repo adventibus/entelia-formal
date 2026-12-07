@@ -23,9 +23,9 @@ inductive CName (E0 X : Type) where
 variable {U E0 X C : Type}
 
 /-- The name a realized step allocates, if any. -/
-def allocName : TStep U (CName E0 X) C → Option (CName E0 X)
+def allocName : GlobalStep U (CName E0 X) C → Option (CName E0 X)
   | .spawn _ _ _ e _ => some e
-  | .dup _ _ _ f _ => some f
+  | .duplicate _ _ _ f _ => some f
   | _ => none
 
 /-- The local name a local step allocates, if any. -/
@@ -36,7 +36,7 @@ def lallocName : LStep (CName E0 X) C → Option (CName E0 X)
 
 /-- K3.1: the realized execution allocates `(x, n, i)` at its step `i`, counting from
     `i`. -/
-def PNames (x : X) (n : Nat) : Nat → List (TStep U (CName E0 X) C) → Prop
+def PNames (x : X) (n : Nat) : Nat → List (GlobalStep U (CName E0 X) C) → Prop
   | _, [] => True
   | i, t :: w => (∀ e, allocName t = some e → e = .alloc x n i) ∧ PNames x n (i + 1) w
 
@@ -51,7 +51,7 @@ def InitNames (M0 : RawState4 U (CName E0 X) C) : Prop :=
   ∀ e, e ∈ M0.1.L → ∃ e0, e = .init e0
 
 theorem pNames_alloc {x : X} {n : Nat} :
-    ∀ {i : Nat} {w : List (TStep U (CName E0 X) C)}, PNames x n i w →
+    ∀ {i : Nat} {w : List (GlobalStep U (CName E0 X) C)}, PNames x n i w →
       ∀ t ∈ w, ∀ e, allocName t = some e → ∃ j, e = .alloc x n j
   | _, [], _, _, ht, _, _ => absurd ht List.not_mem_nil
   | i, t0 :: w, ⟨h0, hw⟩, t, ht, e, he => by
@@ -63,7 +63,7 @@ variable [DecidableEq U] [DecidableEq E0] [DecidableEq X] [CommMonoid C]
 
 /-- A channel live after a path was live before it or allocated by it. -/
 theorem mem_L_applyPath :
-    ∀ (M : RawState4 U (CName E0 X) C) (w : List (TStep U (CName E0 X) C)) (e : CName E0 X),
+    ∀ (M : RawState4 U (CName E0 X) C) (w : List (GlobalStep U (CName E0 X) C)) (e : CName E0 X),
       e ∈ (applyPath M w).1.L → e ∈ M.1.L ∨ ∃ t ∈ w, allocName t = some e
   | _, [], _, h => Or.inl h
   | M, t :: w, e, h => by
@@ -74,16 +74,16 @@ theorem mem_L_applyPath :
         rcases hm with rfl | hm
         · exact Or.inr ⟨_, List.mem_cons_self, rfl⟩
         · exact Or.inl hm
-      | dup a b q f σ =>
+      | duplicate a b q f σ =>
         rcases hm with rfl | hm
         · exact Or.inr ⟨_, List.mem_cons_self, rfl⟩
         · exact Or.inl hm
-      | redc f => exact Or.inl hm.2
-      | comp => exact Or.inl hm
+      | close f => exact Or.inl hm.2
+      | compute => exact Or.inl hm
       | write => exact Or.inl hm
       | read => exact Or.inl hm
-      | xfer => exact Or.inl hm
-      | rede => exact Or.inl hm
+      | transfer => exact Or.inl hm
+      | terminate => exact Or.inl hm
     · exact Or.inr ⟨t', List.mem_cons_of_mem _ ht', he⟩
 
 /-- A channel live after a replay is an initial one or allocated by a record. -/
@@ -101,7 +101,7 @@ theorem mem_L_replay :
 /-- One step keeps every later prescribed name fresh: it allocates at most the name of its
     own position. -/
 theorem fresh_step {x : X} {n i : Nat} {M : RawState4 U (CName E0 X) C}
-    {t : TStep U (CName E0 X) C}
+    {t : GlobalStep U (CName E0 X) C}
     (hF : ∀ j, i ≤ j → CName.alloc x n j ∉ M.1.L)
     (ht : ∀ e, allocName t = some e → e = .alloc x n i) :
     ∀ j, i + 1 ≤ j → CName.alloc x n j ∉ (apply M t).1.L := by
@@ -114,15 +114,15 @@ theorem fresh_step {x : X} {n i : Nat} {M : RawState4 U (CName E0 X) C}
     rcases hm' with h | h
     · exact hne (h.trans (ht f rfl))
     · exact hF j (by omega) h
-  | dup a b q f σ =>
+  | duplicate a b q f σ =>
     rcases hm' with h | h
     · exact hne (h.trans (ht f rfl))
     · exact hF j (by omega) h
-  | redc f => exact hF j (by omega) hm'.2
-  | comp => exact hF j (by omega) hm'
+  | close f => exact hF j (by omega) hm'.2
+  | compute => exact hF j (by omega) hm'
   | write => exact hF j (by omega) hm'
   | read => exact hF j (by omega) hm'
-  | xfer => exact hF j (by omega) hm'
-  | rede => exact hF j (by omega) hm'
+  | transfer => exact hF j (by omega) hm'
+  | terminate => exact hF j (by omega) hm'
 
 end Entelia.CEM

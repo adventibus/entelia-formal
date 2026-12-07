@@ -1435,7 +1435,7 @@ theorem RegistryParams.registry_conforms [Inhabited Msg] {W : RegistryParams N K
     {M0 : RawState4 U (CName E0 X) (Msgs Msg)} {tr : List (TraceStep Wk X U (CName E0 X) (Msgs Msg))}
     (hrun : CoreRun ℓ M0 tr) (hv : Valid4 M0) (hans : W.Answers)
     (hstop : StopReserved W.π (fun v => W.role.request v ≠ none ∨ W.role.provider.isRequest v))
-    (hget : ∀ x, W.get (W.enc x) = some x) (hint : W.Interp) {cre : Cre U}
+    (hget : ∀ x, W.get (W.enc x) = some x) (hint : W.Interp) {cre : ExecutorIdentity U}
     (hinit : ∀ t ≤ tr.length, ∀ d, creData M0 (stateAt M0 tr t).k.J cre = some d →
       ∃ x, W.get d = some x ∧ x.Q = [])
     (hB : ConformsThroughout (fun h => ∀ c ∈ h, (W.prog I τ).B c.view c.steps) cre tr) :

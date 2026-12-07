@@ -116,7 +116,7 @@ The relations differ in kind. Only the Foundations are a chain of one-step refin
 
 ## 3. Identifiers
 
-Statements and sections are labelled by model: E-… and E0–E12 for the EM, D-… and D0–D12 for the DEM, S-… and S0–S10 for the SEM, K0–K11 for the CEM, C0–C12 for Entelia-Core, SEL0–SEL8 for Entelia-SEL. The Lean names follow: for example `e_A2`, `d_4`, `EState`, `DState`, `ReachD`.
+Statements and sections are labelled by model: E-… and E0–E12 for the EM, D-… and D0–D12 for the DEM, S-… and S0–S10 for the SEM, K0–K11 for the CEM, C0–C12 for Entelia-Core, SEL0–SEL8 for Entelia-SEL. The Lean names follow: for example `commit_refines_m5`, `d_4`, `EMState`, `DState`, `ReachD`.
 
 ## 4. Verification state
 

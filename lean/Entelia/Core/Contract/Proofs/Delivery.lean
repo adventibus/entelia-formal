@@ -27,10 +27,10 @@ local notation "E" => CName E0 X
 
 /-- If every move of `d` is a transfer over `g`, and nothing moves `ḡ`, the owner of `ḡ` keeps
     receiving `d`: once it holds `d`, it holds it at the end. -/
-theorem own_track_path {a : U} {d g : Endpoint E} {cB : U} {t : List (TStep U E C)} :
-    ∀ {M : RawState4 U E C}, ExecPath ℓ a M t → ownerOf M d = some cB →
+theorem own_track_path {a : U} {d g : Endpoint E} {cB : U} {t : List (GlobalStep U E C)} :
+    ∀ {M : RawState4 U E C}, ExecutionPath ℓ a M t → ownerOf M d = some cB →
       ownerOf M g.dual = some cB → (∀ t0 ∈ t, ¬ TMoves g.dual t0) →
-      (∀ t0 ∈ t, TMoves d t0 → ∃ c', t0 = .xfer d g c') →
+      (∀ t0 ∈ t, TMoves d t0 → ∃ c', t0 = .transfer d g c') →
       ownerOf (applyPath M t) d = some cB := by
   induction t with
   | nil => intro M _ h _ _ _; exact h
@@ -41,10 +41,10 @@ theorem own_track_path {a : U} {d g : Endpoint E} {cB : U} {t : List (TStep U E 
     refine ih hw ?_ hg' (fun t1 ht1 => hng t1 (List.mem_cons_of_mem _ ht1))
       (fun t1 ht1 => hmd t1 (List.mem_cons_of_mem _ ht1))
     cases t0 with
-    | xfer p q b =>
+    | transfer p q b =>
       by_cases hx : p = d
       · obtain ⟨c', hc'⟩ := hmd _ List.mem_cons_self hx
-        simp only [TStep.xfer.injEq] at hc'
+        simp only [GlobalStep.transfer.injEq] at hc'
         obtain ⟨-, hq, hb⟩ := hc'
         subst hx; subst hq; subst hb
         obtain ⟨hpL, hpeer⟩ := xfer_peer hl
@@ -52,17 +52,17 @@ theorem own_track_path {a : U} {d g : Endpoint E} {cB : U} {t : List (TStep U E 
         cases hpeer
         rw [own_xfer hpL, if_pos rfl]
       · exact own_keep_step hl hd hx
-    | redc e =>
+    | close e =>
       by_cases hx : e = d.channel
       · obtain ⟨c', hc'⟩ := hmd _ List.mem_cons_self hx
         cases hc'
       · exact own_keep_step hl hd hx
-    | comp => exact own_keep_step hl hd id
+    | compute => exact own_keep_step hl hd id
     | write => exact own_keep_step hl hd id
     | read => exact own_keep_step hl hd id
     | spawn => exact own_keep_step hl hd id
-    | dup => exact own_keep_step hl hd id
-    | rede => exact own_keep_step hl hd id
+    | duplicate => exact own_keep_step hl hd id
+    | terminate => exact own_keep_step hl hd id
 
 end Path
 
@@ -76,11 +76,11 @@ local notation "C" => Msgs Msg
 /-- A non-empty commit of a Core run with canonical names: its actor, its realization in
     actual names, its EM commit, and the validity of the states around it. -/
 theorem core_commit_at {ℓ : C → C → Prop} {M0 : RawState4 U E C}
-    {tr : List (TraceStep W X U E C)} {j : Nat} {cre : Cre U} {Λ : LView E C}
+    {tr : List (TraceStep W X U E C)} {j : Nat} {cre : ExecutorIdentity U} {Λ : LView E C}
     {lw : List (LStep E C)} (hrun : RunHypotheses ℓ M0 tr) (hcan : CanonicalNamesFor cre tr)
     (hcom : CommitsAt tr j cre Λ lw) (hne : lw ≠ []) :
-    ∃ a t, (ids M0 (stateAt M0 tr j).k.J).exec a = some cre ∧
-      ExecPath ℓ a (stateAt M0 tr j).k.M t ∧
+    ∃ a t, (identities M0 (stateAt M0 tr j).k.J).executor a = some cre ∧
+      ExecutionPath ℓ a (stateAt M0 tr j).k.M t ∧
       (stateAt M0 tr (j + 1)).k.M = applyPath (stateAt M0 tr j).k.M t ∧
       Commit ℓ M0 (stateAt M0 tr j).k a t (stateAt M0 tr (j + 1)).k ∧
       (t.length = lw.length ∧ ∀ (m : Nat) (sl : LStep E C), lw[m]? = some sl →
@@ -97,15 +97,15 @@ theorem core_commit_at {ℓ : C → C → Prop} {M0 : RawState4 U E C}
   obtain ⟨_, ⟨_, hw, hM⟩, _, _, _⟩ := hcom
   refine ⟨a, t, ha, hw, hM, hcom', rpath_realizes hrp hc hP, ⟨x, n, hc⟩, ?_, ?_⟩
   · rw [hpre]
-    exact e_S2 (ℓ := ℓ) (M0 := M0) hrun.2.1 _
+    exact reachable_valid (ℓ := ℓ) (M0 := M0) hrun.2.1 _
       (d_1_reach (W := W) (X := X) (ℓ := ℓ) (M0 := M0) _ (core_run_reachable_dem hrun.1 j))
   · rw [hpost]
-    exact e_S2 (ℓ := ℓ) (M0 := M0) hrun.2.1 _
+    exact reachable_valid (ℓ := ℓ) (M0 := M0) hrun.2.1 _
       (d_1_reach (W := W) (X := X) (ℓ := ℓ) (M0 := M0) _ (core_run_reachable_dem hrun.1 (j + 1)))
 
 /-- A local execution none of whose steps moves `r` has a realization none of whose steps
     moves it. -/
-theorem no_tmoves {a : U} {lw : List (LStep E C)} {t : List (TStep U E C)}
+theorem no_tmoves {a : U} {lw : List (LStep E C)} {t : List (GlobalStep U E C)}
     (h : t.length = lw.length ∧ ∀ (m : Nat) (sl : LStep E C), lw[m]? = some sl →
       ∃ t0, t[m]? = some t0 ∧ Realizes a sl t0)
     {r : Endpoint E} (hn : ∀ sl ∈ lw, ¬ Moves r sl) : ∀ t0 ∈ t, ¬ TMoves r t0 := by
@@ -130,7 +130,7 @@ theorem environment_delivery_correctness (ℓ : C → C → Prop) (M0 : RawState
   obtain ⟨cB, hBid, hBown⟩ := hB
   have hdd : ∀ t0 ∈ t, ¬ TMoves d.dual t0 := no_tmoves hreal (fun sl h => (hund sl h).1)
   -- every move of `d` is a transfer over `g`
-  have hmd : ∀ t0 ∈ t, TMoves d t0 → ∃ c', t0 = .xfer d g c' := by
+  have hmd : ∀ t0 ∈ t, TMoves d t0 → ∃ c', t0 = .transfer d g c' := by
     intro t0 ht0 hmv
     obtain ⟨mm, hmm⟩ := List.mem_iff_getElem?.1 ht0
     obtain ⟨sl, hsl, hrz⟩ := rpath_realizes_back hreal hmm
@@ -138,7 +138,7 @@ theorem environment_delivery_correctness (ℓ : C → C → Prop) (M0 : RawState
     subst hx
     exact hrz
   -- `d` with the owner of `ḡ`, once it is there
-  have hBd : ∀ (M' : RawState4 U E C) (t' : List (TStep U E C)), ExecPath ℓ a M' t' →
+  have hBd : ∀ (M' : RawState4 U E C) (t' : List (GlobalStep U E C)), ExecutionPath ℓ a M' t' →
       (∀ t0 ∈ t', t0 ∈ t) → ownerOf M' d = some cB → ownerOf M' g.dual = some cB →
       (∀ t0 ∈ t, ¬ TMoves g.dual t0) → ownerOf (applyPath M' t') d = some cB :=
     fun M' t' hw' hsub hd hg hng =>
@@ -157,7 +157,7 @@ theorem environment_delivery_correctness (ℓ : C → C → Prop) (M0 : RawState
     obtain ⟨_, _, hpeer, hfL⟩ := dup_peer hleg
     rw [hpref] at hpeer
     cases hpeer
-    have h1 : ownerOf (apply (applyPath (stateAt M0 tr j).k.M (t.take i)) (.dup a cR r0 f σ))
+    have h1 : ownerOf (apply (applyPath (stateAt M0 tr j).k.M (t.take i)) (.duplicate a cR r0 f σ))
         d.dual = some cR := by
       rw [hdf]
       show ownerOf _ ⟨f, σ.flip⟩ = some cR
@@ -178,7 +178,7 @@ theorem environment_delivery_correctness (ℓ : C → C → Prop) (M0 : RawState
     obtain ⟨hdL, hpeer2⟩ := xfer_peer hleg2
     rw [hgpref] at hpeer2
     cases hpeer2
-    have hd1 : ownerOf (apply (applyPath (stateAt M0 tr j).k.M (t.take j')) (.xfer d g cB)) d =
+    have hd1 : ownerOf (apply (applyPath (stateAt M0 tr j).k.M (t.take j')) (.transfer d g cB)) d =
         some cB := by
       rw [own_xfer hdL, if_pos rfl]
     have hg1 := own_keep_step hleg2 hgpref (hng _ (List.mem_of_getElem? ht2))
@@ -197,7 +197,7 @@ theorem environment_delivery_correctness (ℓ : C → C → Prop) (M0 : RawState
     rw [hc0] at ht0
     obtain ⟨hpre1, hleg, hrest, hsplit⟩ := path_split hw ht0
     obtain ⟨_, _, hpeer, hfL⟩ := dup_peer hleg
-    have h1 : ownerOf (apply (applyPath (stateAt M0 tr j).k.M (t.take i)) (.dup a c0 g f σ))
+    have h1 : ownerOf (apply (applyPath (stateAt M0 tr j).k.M (t.take i)) (.duplicate a c0 g f σ))
         d.dual = some a := by
       rw [hdf]
       show ownerOf _ ⟨f, σ.flip.flip⟩ = some a
@@ -210,13 +210,13 @@ theorem environment_delivery_correctness (ℓ : C → C → Prop) (M0 : RawState
       rw [← hM]; exact owner_dom hV'.1 hdend
     have hcom2 : Commit ℓ M0 (stateAt M0 tr j).k a t (stateAt M0 tr (j + 1)).k := hcm
     obtain ⟨_, ⟨_, _, _⟩, _, hJ, _⟩ := hcom2
-    refine ⟨⟨a, by rw [ids_commit hJ, path_ids_exec hw hadom hadom', ha], hdend⟩, fun hgn => ?_⟩
+    refine ⟨⟨a, by rw [identities_commit hJ, path_identities_executor hw hadom hadom', ha], hdend⟩, fun hgn => ?_⟩
     have hng := no_tmoves hreal hgn
     have hgpref : ownerOf (applyPath (stateAt M0 tr j).k.M (t.take i)) g.dual = some cB :=
       own_keep_path hpre1 hBown (fun t1 h => hng t1 (List.mem_of_mem_take h))
     rw [hgpref] at hpeer
     cases hpeer
-    have hd1 : ownerOf (apply (applyPath (stateAt M0 tr j).k.M (t.take i)) (.dup a cB g f σ)) d =
+    have hd1 : ownerOf (apply (applyPath (stateAt M0 tr j).k.M (t.take i)) (.duplicate a cB g f σ)) d =
         some cB := by
       rw [hdf, own_dup, if_neg hfL, if_pos rfl, CEM.newOwner_flip]
     have hg1 := own_keep_step hleg hgpref (hng _ (List.mem_of_getElem? ht0))

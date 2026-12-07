@@ -43,7 +43,7 @@ theorem simInv_step (hv : Valid4 M0) {s s' : DState W X U E C} {l : Label W X U 
     · subst hc; simp [setAt_self] at hr
     · simp only [setAt_ne _ _ hc] at hr; exact hR c r hr
   | @commit cre w x n obs Λ lw a ρ t rv k' r' hown ha hlx hreal hc hN =>
-    have hV' : ValidE ℓ M0 k' := e_S1 hv s.k k' hV (Or.inl ⟨a, t, hc⟩)
+    have hV' : ValidE ℓ M0 k' := validity_preserved hv s.k k' hV (Or.inl ⟨a, t, hc⟩)
     have hlen : s.k.J.length ≤ k'.J.length := by
       obtain ⟨_, _, _, hJ, _⟩ := hc; rw [hJ]; simp
     obtain ⟨hobs, hrel⟩ := hR cre _ hown
@@ -63,7 +63,7 @@ theorem simInv_step (hv : Valid4 M0) {s s' : DState W X U E C} {l : Label W X U 
       refine ⟨Nat.le_trans hobs' hlen, d_V1 r.view r.obs s.k k' c a t hV hobs' hrel' ?_ hc⟩
       rw [ha]; exact fun he => hcc (Option.some.inj he).symm
   | @commitEmpty cre w x n obs Λ a V k' hown ha hrep hce =>
-    have hV' : ValidE ℓ M0 k' := e_S1 hv s.k k' hV (Or.inr (Or.inl ⟨a, V, hce⟩))
+    have hV' : ValidE ℓ M0 k' := validity_preserved hv s.k k' hV (Or.inr (Or.inl ⟨a, V, hce⟩))
     have hlen : s.k.J.length ≤ k'.J.length := by
       obtain ⟨_, _, _, _, hJ, _⟩ := hce; rw [hJ]; simp
     refine ⟨hV', fun c r hr => ?_⟩
@@ -76,7 +76,7 @@ theorem simInv_step (hv : Valid4 M0) {s s' : DState W X U E C} {l : Label W X U 
       obtain ⟨hobs, hrel⟩ := hR c r hr
       exact ⟨Nat.le_trans hobs hlen, rel_commitEmpty hobs hrel hce⟩
   | @restore i k' hres =>
-    exact ⟨e_S1 hv s.k k' hV (Or.inr (Or.inr ⟨i, hres⟩)), fun _ _ hr => by simp at hr⟩
+    exact ⟨validity_preserved hv s.k k' hV (Or.inr (Or.inr ⟨i, hres⟩)), fun _ _ hr => by simp at hr⟩
 
 /-- Every reachable DEM state satisfies the simulation invariant. -/
 theorem reachD_simInv (hv : Valid4 M0) {s : DState W X U E C} (h : ReachD ℓ M0 s) :
@@ -84,7 +84,7 @@ theorem reachD_simInv (hv : Valid4 M0) {s : DState W X U E C} (h : ReachD ℓ M0
   unfold ReachD at h
   suffices hs : ∀ s1 s2 : DState W X U E C, (distributed ℓ M0).Steps s1 s2 → SimInv ℓ M0 s1 →
       SimInv ℓ M0 s2 from
-    hs _ _ h ⟨e_S2 hv (init M0) (.refl _), fun _ _ hr => by simp [dinit] at hr⟩
+    hs _ _ h ⟨reachable_valid hv (init M0) (.refl _), fun _ _ hr => by simp [dinit] at hr⟩
   intro s1 s2 hs
   induction hs with
   | refl => exact id

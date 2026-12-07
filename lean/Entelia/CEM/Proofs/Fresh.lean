@@ -140,10 +140,10 @@ theorem cReach_nInv {s : DState W X U (CName E0 X) C} (h : CReach ℓ M0 s) : NI
 /-- G3 (freshness): in every state of a CEM run from an initial state with initial names,
     under a held right `(x, n)`, no allocation name `(x, n, i)` is live. -/
 theorem c_fresh (hv : Valid4 M0) (hN : InitNames M0) {s : DState W X U (CName E0 X) C}
-    (h : CReach ℓ M0 s) {cre : Cre U} {r : Right W X (CName E0 X) C}
+    (h : CReach ℓ M0 s) {cre : ExecutorIdentity U} {r : Right W X (CName E0 X) C}
     (hr : s.right cre = some r) (i : Nat) : CName.alloc r.rid r.count i ∉ s.k.M.1.L := by
   intro hm
-  have hV : ValidE ℓ M0 s.k := e_S2 hv s.k (d_1_reach (W := W) (X := X) s h.toD)
+  have hV : ValidE ℓ M0 s.k := reachable_valid hv s.k (d_1_reach (W := W) (X := X) s h.toD)
   rw [← hV.2.2.1] at hm
   rcases mem_L_replay M0 s.k.J _ hm with h0 | ⟨j, hj, t, ht, he⟩
   · obtain ⟨e0, he0⟩ := hN _ h0; cases he0
@@ -155,7 +155,7 @@ theorem c_fresh (hv : Valid4 M0) (hN : InitNames M0) {s : DState W X U (CName E0
 
 /-- D-3 for CEM runs: a commit under right `x` with number `n` happens at most once along
     the run, restores and abandoned branches included. -/
-theorem c_alloc_once {s0 s1 s2 s3 : DState W X U (CName E0 X) C} {cre cre' : Cre U}
+theorem c_alloc_once {s0 s1 s2 s3 : DState W X U (CName E0 X) C} {cre cre' : ExecutorIdentity U}
     {w w' : W} {x : X} {n : Nat} {lw lw' : List (LStep (CName E0 X) C)}
     (h0 : CReach ℓ M0 s0) (h1 : CStepL ℓ M0 s0 (.commit cre w x n lw) s1)
     (hs : (cem ℓ M0).Steps s1 s2) : ¬ CStepL ℓ M0 s2 (.commit cre' w' x n lw') s3 :=
@@ -196,7 +196,7 @@ theorem c_new_names {s s' : DState W X U (CName E0 X) C} {l : Label W X U (CName
 /-- G3 over the whole run: a name newly made live by a non-empty commit is never newly
     made live by a later commit, whatever happens in between (restores, abandoned branches,
     other executors' commits). -/
-theorem c_alloc_unique {s0 s1 s2 s3 : DState W X U (CName E0 X) C} {cre cre' : Cre U}
+theorem c_alloc_unique {s0 s1 s2 s3 : DState W X U (CName E0 X) C} {cre cre' : ExecutorIdentity U}
     {w w' : W} {x x' : X} {n n' : Nat} {lw lw' : List (LStep (CName E0 X) C)}
     (h0 : CReach ℓ M0 s0) (h1 : CStepL ℓ M0 s0 (.commit cre w x n lw) s1)
     (hs : (cem ℓ M0).Steps s1 s2) (h2 : CStepL ℓ M0 s2 (.commit cre' w' x' n' lw') s3)
@@ -239,8 +239,8 @@ and across a run D-3 forbids a second commit under `(x, n)`. -/
 
 /-- A prescribed-name path allocates `(x, n, i + j)` at its index `j`. -/
 theorem pNames_get {x : X} {n : Nat} :
-    ∀ {i : Nat} {t : List (TStep U (CName E0 X) C)}, PNames x n i t →
-      ∀ {j : Nat} {st : TStep U (CName E0 X) C} {e : CName E0 X},
+    ∀ {i : Nat} {t : List (GlobalStep U (CName E0 X) C)}, PNames x n i t →
+      ∀ {j : Nat} {st : GlobalStep U (CName E0 X) C} {e : CName E0 X},
         t[j]? = some st → allocName st = some e → e = .alloc x n (i + j)
   | _, [], _, _, _, _, h, _ => by simp at h
   | i, t0 :: t, ⟨h0, ht⟩, j, st, e, hj, he => by
@@ -263,7 +263,7 @@ def AllocOcc (ℓ : C → C → Prop) (M0 : RawState4 U (CName E0 X) C)
     ∃ st, t[j]? = some st ∧ allocName st = some e
 
 /-- Every allocating position of a CEM commit is an allocation occurrence. -/
-theorem c_allocOcc_of_step {s s' : DState W X U (CName E0 X) C} {cre : Cre U} {w : W}
+theorem c_allocOcc_of_step {s s' : DState W X U (CName E0 X) C} {cre : ExecutorIdentity U} {w : W}
     {x : X} {n : Nat} {lw : List (LStep (CName E0 X) C)}
     (h : CStepL ℓ M0 s (.commit cre w x n lw) s') (hne : lw ≠ []) :
     ∃ a obs ρ t, Realize ℓ M0 s.k a cre obs lw t ρ ∧ Commit ℓ M0 s.k a t s'.k ∧

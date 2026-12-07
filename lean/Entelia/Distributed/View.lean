@@ -111,7 +111,7 @@ def LView.Rep (Λ : LView E C) (V : Context E C) : Prop :=
 
 /-- D2: `Observe(k, a)`: the executor's data, its own endpoints and their incoming
     payloads. -/
-def observe (k : EState U E C) (a : U) : LView E C where
+def observe (k : EMState U E C) (a : U) : LView E C where
   priv := (k.M.2.lookup a).getD 0
   owned r := ownerOf k.M r = some a
   inc r := (payloadOf k.M r.dual).getD 0

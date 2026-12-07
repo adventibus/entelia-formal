@@ -39,11 +39,11 @@ theorem discovery_correctness {N K : Type} (ℓ : C → C → Prop) (M0 : RawSta
   obtain ⟨_, ⟨_, hw, hM⟩, _, hJ, _⟩ := hcom
   have hV : ValidE ℓ M0 st.pre.k := by
     rw [hpre]
-    exact e_S2 (ℓ := ℓ) (M0 := M0) hrun.2.1 _
+    exact reachable_valid (ℓ := ℓ) (M0 := M0) hrun.2.1 _
       (d_1_reach (W := W) (X := X) (ℓ := ℓ) (M0 := M0) _ (core_run_reachable_dem hrun.1 j))
   have hV' : ValidE ℓ M0 st.post.k := by
     rw [hpost]
-    exact e_S2 (ℓ := ℓ) (M0 := M0) hrun.2.1 _
+    exact reachable_valid (ℓ := ℓ) (M0 := M0) hrun.2.1 _
       (d_1_reach (W := W) (X := X) (ℓ := ℓ) (M0 := M0) _ (core_run_reachable_dem hrun.1 (j + 1)))
   -- the effect steps: the dup at `i` and the transfer of `g = ⟨f, σ⟩` at `i'`
   obtain ⟨_, -, i0, j0, q0, f0, σ0, hd0, -, hx0, -, hS0⟩ := hlook
@@ -63,7 +63,7 @@ theorem discovery_correctness {N K : Type} (ℓ : C → C → Prop) (M0 : RawSta
     simp only [Option.some.injEq, LStep.xfer.injEq, LStep.dup.injEq] at h1 h2
     rw [← h1.1, h2.2.1, h2.2.2]
   -- only the transfer at `i'` moves an endpoint of the condition, and only `g`
-  have hmoves : ∀ rr ∈ [q.dual, cb.dual, g, g.dual], ∀ (mm : Nat) (t0 : TStep U E C),
+  have hmoves : ∀ rr ∈ [q.dual, cb.dual, g, g.dual], ∀ (mm : Nat) (t0 : GlobalStep U E C),
       t[mm]? = some t0 → TMoves rr t0 → mm = i' ∧ rr = g := by
     intro rr hrr mm t0 ht hm
     obtain ⟨sl, hsl, hrz⟩ := rpath_realizes_back hreal ht
@@ -75,7 +75,7 @@ theorem discovery_correctness {N K : Type} (ℓ : C → C → Prop) (M0 : RawSta
         simp only [Moves] at hmv
         exact ⟨h0.trans hjj.symm, hmv.symm⟩
     · exact absurd hmv (hno mm sl hsl hS rr hrr)
-  have hnoclose : ∀ rr ∈ [q.dual, cb.dual, g, g.dual], ∀ t0 ∈ t, t0 ≠ .redc rr.channel := by
+  have hnoclose : ∀ rr ∈ [q.dual, cb.dual, g, g.dual], ∀ t0 ∈ t, t0 ≠ .close rr.channel := by
     intro rr hrr t0 ht0 heq
     obtain ⟨mm, hmm⟩ := List.mem_iff_getElem?.1 ht0
     obtain ⟨h1, -⟩ := hmoves rr hrr mm t0 hmm (by rw [heq]; exact rfl)
@@ -110,7 +110,7 @@ theorem discovery_correctness {N K : Type} (ℓ : C → C → Prop) (M0 : RawSta
   obtain ⟨_, _, hpeer, hfL⟩ := dup_peer hleg
   rw [hpref] at hpeer
   cases hpeer
-  have hgd1 : ownerOf (apply (applyPath st.pre.k.M (t.take i)) (.dup a cP q f σ)) g.dual =
+  have hgd1 : ownerOf (apply (applyPath st.pre.k.M (t.take i)) (.duplicate a cP q f σ)) g.dual =
       some cP := by
     rw [hg]
     show ownerOf _ ⟨f, σ.flip⟩ = some cP
@@ -132,7 +132,7 @@ theorem discovery_correctness {N K : Type} (ℓ : C → C → Prop) (M0 : RawSta
   obtain ⟨hgL, hpeer2⟩ := xfer_peer hleg2
   rw [hpref2] at hpeer2
   cases hpeer2
-  have hg1 : ownerOf (apply (applyPath st.pre.k.M (t.take i')) (.xfer g cb cA)) g = some cA := by
+  have hg1 : ownerOf (apply (applyPath st.pre.k.M (t.take i')) (.transfer g cb cA)) g = some cA := by
     rw [own_xfer hgL, if_pos rfl]
   have hgend : ownerOf st.post.k.M g = some cA := by
     rw [hM, hsplit2]

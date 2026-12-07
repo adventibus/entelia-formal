@@ -22,13 +22,13 @@ inductive CStepL (ℓ : C → C → Prop) (M0 : RawState4 U (CName E0 X) C) :
   | other {s s' : DState W X U (CName E0 X) C} {l : Label W X U (CName E0 X) C} :
       DStepL ℓ M0 s l s' → (∀ cre w x n lw, l = .commit cre w x n lw → lw = []) →
       CStepL ℓ M0 s l s'
-  | commit {s : DState W X U (CName E0 X) C} {cre : Cre U} {w : W} {x : X} {n obs : Nat}
+  | commit {s : DState W X U (CName E0 X) C} {cre : ExecutorIdentity U} {w : W} {x : X} {n obs : Nat}
       {Λ : LView (CName E0 X) C} {lw : List (LStep (CName E0 X) C)} {a : U}
-      {ρ : CName E0 X → CName E0 X} {t : List (TStep U (CName E0 X) C)}
-      {r : Option (LView (CName E0 X) C)} {k' : EState U (CName E0 X) C}
+      {ρ : CName E0 X → CName E0 X} {t : List (GlobalStep U (CName E0 X) C)}
+      {r : Option (LView (CName E0 X) C)} {k' : EMState U (CName E0 X) C}
       {r' : Option (Right W X (CName E0 X) C)} :
       s.right cre = some ⟨w, x, n, Λ, obs⟩ →
-      (ids M0 s.k.J).exec a = some cre →
+      (identities M0 s.k.J).executor a = some cre →
       LExecN ℓ n Λ lw r →
       Realize ℓ M0 s.k a cre obs lw t ρ →
       Commit ℓ M0 s.k a t k' →

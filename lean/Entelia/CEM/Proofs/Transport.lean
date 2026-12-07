@@ -26,12 +26,12 @@ local notation "E" => CName E0 X
 /-- A local execution realizable step by step with the prescribed names `(x, cn, n)`, with its
     updated view: `build` of the DEM, with the allocation at step `n` named `(x, cn, n)`. -/
 theorem buildP [Infinite U] {a : U} {x : X} {cn : Nat}
-    {Jf : List (Record U E C)} {obs : Nat} {cre : Cre U} {gi i : Nat} (hi : Jf.length ≤ i) :
+    {Jf : List (Record U E C)} {obs : Nat} {cre : ExecutorIdentity U} {gi i : Nat} (hi : Jf.length ≤ i) :
     ∀ (lw : List (LStep E C)) (Λi : LView E C) (M : RawState4 U E C) (ρ τ : E → E)
-      (α : Endpoint E → C) (ι : Ids U E) (n : Nat) (r : Option (LView E C)),
+      (α : Endpoint E → C) (ι : Identities U E) (n : Nat) (r : Option (LView E C)),
       WInv Jf obs cre a Λi M ρ α ι → TInv a Λi M ρ τ (LStep.term ∈ lw) →
       LExecPath ℓ Λi lw r → (∀ j, n ≤ j → CName.alloc x cn j ∉ M.1.L) →
-      ∃ t ρf, RPath a ρ α lw t ρf ∧ ExecPath ℓ a M t ∧ PNames x cn n t ∧
+      ∃ t ρf, RPath a ρ α lw t ρf ∧ ExecutionPath ℓ a M t ∧ PNames x cn n t ∧
         ∀ Λ', r = some Λ' → ∃ Λ'', UpdR ρf Λ' Λ''
   | [], Λi, M, ρ, τ, α, ι, n, r, _, hT, hl, _ => by
     simp only [LExecPath] at hl; subst hl
@@ -59,9 +59,9 @@ theorem buildP [Infinite U] {a : U} {x : X} {cn : Nat}
     cases s with
     | comp d' =>
       simp only [lapply] at hrest
-      have hlt : LegalStep ℓ (g, m) (.comp a d') := ⟨_, hW.priv, hll⟩
-      have hat : actor (g, m) (.comp a d') = some a := rfl
-      have hsr : StepRel a ρ α (.comp d') (.comp a d') ρ α := ⟨rfl, rfl, rfl⟩
+      have hlt : LegalStep ℓ (g, m) (.compute a d') := ⟨_, hW.priv, hll⟩
+      have hat : actor (g, m) (.compute a d') = some a := rfl
+      have hsr : StepRel a ρ α (.comp d') (.compute a d') ρ α := ⟨rfl, rfl, rfl⟩
       obtain ⟨t, ρf, hr, hw, hpn, hu⟩ := buildP (gi := gi) hi lw _ _ ρ τ α _ (n + 1) r
         (winv_step (n := n) (gi := gi) hi hW hll rfl hsr hlt hat)
         ⟨fun hx => hT.exact (hX hx), hT.inv⟩ hrest (fresh_step hF (fun e he => by simp only [allocName, Option.some.injEq, reduceCtorEq] at he <;> exact he.symm))
@@ -137,10 +137,10 @@ theorem buildP [Infinite U] {a : U} {x : X} {cn : Nat}
       let f' : E := CName.alloc x cn n
       have hf' : f' ∉ g.L := hF n (Nat.le_refl n)
       let c := g.o (LiveEndpoint.dual ⟨rn ρ q, hpL q hq⟩)
-      have hlt : LegalStep ℓ (g, m) (.dup a c (rn ρ q) f' σ) :=
+      have hlt : LegalStep ℓ (g, m) (.duplicate a c (rn ρ q) f' σ) :=
         ⟨hpL q hq, hown q hq, rfl, hf'⟩
-      have hat : actor (g, m) (.dup a c (rn ρ q) f' σ) = some a := rfl
-      have hsr : StepRel a ρ α (.dup q f σ) (.dup a c (rn ρ q) f' σ) (setAt ρ f f')
+      have hat : actor (g, m) (.duplicate a c (rn ρ q) f' σ) = some a := rfl
+      have hsr : StepRel a ρ α (.dup q f σ) (.duplicate a c (rn ρ q) f' σ) (setAt ρ f f')
           (zeroAt α f) := ⟨c, f', rfl, rfl, rfl⟩
       obtain ⟨t, ρf, hr, hw, hpn, hu⟩ := buildP (gi := gi) hi lw _ _ _ (setAt τ f' f) _ _ (n + 1) r
         (winv_step (n := n) (gi := gi) hi hW hll rfl hsr hlt hat)
@@ -151,12 +151,12 @@ theorem buildP [Infinite U] {a : U} {x : X} {cn : Nat}
       simp only [lapply] at hrest
       obtain ⟨hp, hq⟩ := id hll
       let c := g.o (LiveEndpoint.dual ⟨rn ρ q, hpL q hq⟩)
-      have hlt : LegalStep ℓ (g, m) (.xfer (rn ρ p) (rn ρ q) c) :=
+      have hlt : LegalStep ℓ (g, m) (.transfer (rn ρ p) (rn ρ q) c) :=
         ⟨hpL p hp, hpL q hq, by rw [hown q hq, hown p hp], rfl⟩
-      have hat : actor (g, m) (.xfer (rn ρ p) (rn ρ q) c) = some a := hW.own p hp
-      have hsr : StepRel a ρ α (.xfer p q) (.xfer (rn ρ p) (rn ρ q) c) ρ α := ⟨c, rfl, rfl, rfl⟩
+      have hat : actor (g, m) (.transfer (rn ρ p) (rn ρ q) c) = some a := hW.own p hp
+      have hsr : StepRel a ρ α (.xfer p q) (.transfer (rn ρ p) (rn ρ q) c) ρ α := ⟨c, rfl, rfl, rfl⟩
       have hT1 : TInv a { Λi with owned := fun r => Λi.owned r ∧ (r ≠ p ∨ Λi.owned q.dual) }
-          (apply (g, m) (.xfer (rn ρ p) (rn ρ q) c)) ρ τ (LStep.term ∈ lw) := by
+          (apply (g, m) (.transfer (rn ρ p) (rn ρ q) c)) ρ τ (LStep.term ∈ lw) := by
         simp only [apply, hpL p hp, ↓reduceDIte]
         refine ⟨fun hx x hxo => ?_, fun r ⟨hr, _⟩ => hT.inv r hr⟩
         have hx' : ownerOf (g.reassign ⟨rn ρ p, hpL p hp⟩ c, m) x = some a := hxo
@@ -181,17 +181,17 @@ theorem buildP [Infinite U] {a : U} {x : X} {cn : Nat}
       have hpn := hW.pay ⟨e, .pos⟩ hpos
       rw [h0n, hW.both _ hneg hpos, CommMonoid.add_zero] at hpp
       rw [h0p, hW.both _ hpos hneg, CommMonoid.add_zero] at hpn
-      have hlt : LegalStep ℓ (g, m) (.redc (ρ e)) := by
+      have hlt : LegalStep ℓ (g, m) (.close (ρ e)) := by
         refine ⟨hL, ?_, ?_, ?_⟩
         · exact (hown _ hpos).trans (hown _ hneg).symm
         · have h1 : payloadOf (g, m) ⟨ρ e, .pos⟩ = some 0 := hpp
           rw [payloadOf_of_mem (x := ⟨ρ e, .pos⟩) hL] at h1; exact Option.some.inj h1
         · have h1 : payloadOf (g, m) ⟨ρ e, .neg⟩ = some 0 := hpn
           rw [payloadOf_of_mem (x := ⟨ρ e, .neg⟩) hL] at h1; exact Option.some.inj h1
-      have hat : actor (g, m) (.redc (ρ e)) = some a := hW.own _ hpos
-      have hsr : StepRel a ρ α (.close e) (.redc (ρ e)) ρ α := ⟨rfl, rfl, rfl⟩
+      have hat : actor (g, m) (.close (ρ e)) = some a := hW.own _ hpos
+      have hsr : StepRel a ρ α (.close e) (.close (ρ e)) ρ α := ⟨rfl, rfl, rfl⟩
       have hT1 : TInv a { Λi with owned := fun r => Λi.owned r ∧ r.channel ≠ e }
-          (apply (g, m) (.redc (ρ e))) ρ τ (LStep.term ∈ lw) := by
+          (apply (g, m) (.close (ρ e))) ρ τ (LStep.term ∈ lw) := by
         refine ⟨fun hx x hxo => ?_, fun r ⟨hr, _⟩ => hT.inv r hr⟩
         have hx' : ownerOf (g.removeChannel (ρ e), m) x = some a := hxo
         rw [ownerOf_removeChannel] at hx'
@@ -215,8 +215,8 @@ theorem buildP [Infinite U] {a : U} {x : X} {cn : Nat}
         obtain ⟨r0, hr0, _⟩ := hT.exact (List.mem_cons.2 (Or.inl rfl)) p
           (ownerOf_of_mem_ownedRefs (M := (g, m)) hp)
         exact hll r0 hr0
-      have hsr : StepRel a ρ α .term (.rede a) ρ α := ⟨rfl, rfl, rfl⟩
-      exact ⟨[.rede a], ρ, rpath_cons.2 ⟨_, _, hsr, rfl⟩, ⟨⟨hdom, hempty⟩, rfl, trivial⟩,
+      have hsr : StepRel a ρ α .term (.terminate a) ρ α := ⟨rfl, rfl, rfl⟩
+      exact ⟨[.terminate a], ρ, rpath_cons.2 ⟨_, _, hsr, rfl⟩, ⟨⟨hdom, hempty⟩, rfl, trivial⟩,
         ⟨fun e he => by simp [allocName] at he, trivial⟩, fun _ h' => by cases h'⟩
 
 
@@ -228,9 +228,9 @@ variable {M0 : RawState4 U (CName E0 X) C}
     CEM transition, realized with the names `(x, n, i)`. Canonical or not: its local names
     are renamed as in the DEM. -/
 theorem c_T_commit [Infinite U] (hv : Valid4 M0) (hN : InitNames M0)
-    {s : DState W X U E C} (hs : CReach ℓ M0 s) {cre : Cre U} {w : W} {x : X} {n obs : Nat}
+    {s : DState W X U E C} (hs : CReach ℓ M0 s) {cre : ExecutorIdentity U} {w : W} {x : X} {n obs : Nat}
     {Λ : LView E C} {a : U} {lw : List (LStep E C)} {r : Option (LView E C)}
-    (hR : s.right cre = some ⟨w, x, n, Λ, obs⟩) (ha : (ids M0 s.k.J).exec a = some cre)
+    (hR : s.right cre = some ⟨w, x, n, Λ, obs⟩) (ha : (identities M0 s.k.J).executor a = some cre)
     (hlx : LExecN ℓ n Λ lw r) : ∃ s', CStepL ℓ M0 s (.commit cre w x n lw) s' := by
   have hsD := hs.toD
   obtain ⟨hV, hI⟩ := reachD_simInv hv hsD
@@ -245,12 +245,12 @@ theorem c_T_commit [Infinite U] (hv : Valid4 M0) (hN : InitNames M0)
   subst ha0a
   let Jf : List (Record U E C) := s.k.J ++ [⟨s.k.η, cre, [], none⟩]
   have hlen : Jf.length ≤ s.k.J.length + 1 := by simp [Jf]
-  have h0 : WInv Jf obs cre a0 Λ s.k.M id (Arr s.k.J obs cre (ids M0 s.k.J).chan)
-      (ids M0 s.k.J) := by
+  have h0 : WInv Jf obs cre a0 Λ s.k.M id (Arr s.k.J obs cre (identities M0 s.k.J).channel)
+      (identities M0 s.k.J) := by
     refine ⟨hpriv, fun r hr => by rw [rn_id]; exact (hown r hr).1,
       fun r hr => by rw [rn_id]; exact (hown r hr).2.1,
       fun r hr hd => (hown r hr).2.2 hd, fun r hr => ?_, fun r r' _ _ he => he⟩
-    have hle : max obs (allocIndex ((ids M0 s.k.J).chan r.channel)) ≤ s.k.J.length :=
+    have hle : max obs (allocIndex ((identities M0 s.k.J).channel r.channel)) ≤ s.k.J.length :=
       Nat.max_le.2 ⟨hobs, allocIndex_le⟩
     rw [rn_id, Arr_snoc _ _ _ _ _ _ hle]
     simp only [ite_true, CommMonoid.add_zero]

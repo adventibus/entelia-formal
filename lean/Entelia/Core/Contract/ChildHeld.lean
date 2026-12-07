@@ -35,10 +35,10 @@ theorem own_write (M : RawState4 U E C) (p : Endpoint E) (d v : C) (r : Endpoint
   · rfl
 
 theorem own_rede (M : RawState4 U E C) (a : U) (r : Endpoint E) :
-    ownerOf (apply M (.rede a)) r = ownerOf M r := rfl
+    ownerOf (apply M (.terminate a)) r = ownerOf M r := rfl
 
 theorem own_redc (M : RawState4 U E C) (e : E) (r : Endpoint E) :
-    ownerOf (apply M (.redc e)) r = if r.channel = e then none else ownerOf M r := by
+    ownerOf (apply M (.close e)) r = if r.channel = e then none else ownerOf M r := by
   obtain ⟨g, m⟩ := M
   exact ownerOf_removeChannel g m e r
 
@@ -48,27 +48,27 @@ theorem ownerOf_none {M : RawState4 U E C} {r : Endpoint E} (h : r.channel ∉ M
   simp [h]
 
 /-- An executor other than the actor stays in the domain through one step of the actor. -/
-theorem dom_step {M : RawState4 U E C} {t : TStep U E C} {a b : U} (hab : b ≠ a)
+theorem dom_step {M : RawState4 U E C} {t : GlobalStep U E C} {a b : U} (hab : b ≠ a)
     (hl : LegalStep ℓ M t) (ha : actor M t = some a) (h : b ∈ M.2.dom) :
     b ∈ (apply M t).2.dom := by
   rw [mem_dom_apply hl]
   cases t with
   | spawn => exact Or.inr h
-  | rede a' =>
+  | terminate a' =>
     have : a' = a := by simpa [actor] using ha
     subst this
     exact ⟨hab, h⟩
-  | comp => exact h
+  | compute => exact h
   | write => exact h
   | read => exact h
-  | dup => exact h
-  | xfer => exact h
-  | redc => exact h
+  | duplicate => exact h
+  | transfer => exact h
+  | close => exact h
 
 /-- An executor in the domain is never the child of a later spawn of the same execution. -/
 theorem no_spawn_of_mem {a b : U} (hab : b ≠ a) :
-    ∀ {M : RawState4 U E C} {w : List (TStep U E C)} (j : Nat) {a' : U} {v : C} {e : E}
-      {σ : Sign}, ExecPath ℓ a M w → b ∈ M.2.dom → w[j]? ≠ some (.spawn a' b v e σ)
+    ∀ {M : RawState4 U E C} {w : List (GlobalStep U E C)} (j : Nat) {a' : U} {v : C} {e : E}
+      {σ : Sign}, ExecutionPath ℓ a M w → b ∈ M.2.dom → w[j]? ≠ some (.spawn a' b v e σ)
   | _, [], _, _, _, _, _, _, _ => by simp
   | M, t :: w, 0, _, _, _, _, ⟨hl, _, _⟩, h => by
     intro ht
@@ -82,8 +82,8 @@ theorem no_spawn_of_mem {a b : U} (hab : b ≠ a) :
 /-- The step at position `j` of an execution is legal in the state the steps before it
     reach. -/
 theorem execPath_at {a : U} :
-    ∀ {M : RawState4 U E C} {w : List (TStep U E C)} (j : Nat) {t : TStep U E C},
-      ExecPath ℓ a M w → w[j]? = some t → LegalStep ℓ (applyPath M (w.take j)) t
+    ∀ {M : RawState4 U E C} {w : List (GlobalStep U E C)} (j : Nat) {t : GlobalStep U E C},
+      ExecutionPath ℓ a M w → w[j]? = some t → LegalStep ℓ (applyPath M (w.take j)) t
   | _, [], _, _, _, h => by simp at h
   | M, t0 :: w, 0, t, ⟨hl, _, _⟩, h => by
     simp only [List.getElem?_cons_zero, Option.some.injEq] at h
@@ -109,7 +109,7 @@ theorem childStep_nil (t : LStep E C) : childStep ([] : List (Endpoint E)) t = [
 /-- Under canonical names a realization from the identity renaming realizes a local spawn by
     a spawn of the same data, channel and orientation. -/
 theorem rpath_spawn_at {a : U} {x : X} {n : Nat} {v : C} {e : E} {σ : Sign} :
-    ∀ {k : Nat} {α : Endpoint E → C} {lw : List (LStep E C)} {t : List (TStep U E C)}
+    ∀ {k : Nat} {α : Endpoint E → C} {lw : List (LStep E C)} {t : List (GlobalStep U E C)}
       {ρn : E → E} (j : Nat), RPath a id α lw t ρn → Canonical x n k lw → PNames x n k t →
       lw[j]? = some (.spawn v e σ) → ∃ c, t[j]? = some (.spawn a c v e σ)
   | _, _, [], _, _, _, _, _, _, h => by simp at h
@@ -149,10 +149,10 @@ theorem rpath_spawn_at {a : U} {x : X} {n : Nat} {v : C} {e : E} {σ : Sign} :
     exactly the endpoints `childFold` has computed; before the spawn at `i` it owns nothing. -/
 theorem childFold_owner {a b : U} {x : X} {n : Nat} {q : Endpoint E} {i : Nat} {v0 : C}
     (hab : a ≠ b) :
-    ∀ (lw : List (LStep E C)) (t : List (TStep U E C)) (k : Nat) (α : Endpoint E → C)
+    ∀ (lw : List (LStep E C)) (t : List (GlobalStep U E C)) (k : Nat) (α : Endpoint E → C)
       (ρn : E → E) (M : RawState4 U E C) (Ch : List (Endpoint E)),
       RPath a id α lw t ρn → Canonical x n (k + 1) lw → PNames x n (k + 1) t →
-      ExecPath ℓ a M t →
+      ExecutionPath ℓ a M t →
       (k ≤ i → lw[i - k]? = some (.spawn v0 q.channel q.sign) ∧
         t[i - k]? = some (.spawn a b v0 q.channel q.sign)) →
       (i < k → b ∈ M.2.dom) → (k ≤ i → Ch = []) →
@@ -183,7 +183,7 @@ theorem childFold_owner {a b : U} {x : X} {n : Nat} {q : Endpoint E} {i : Nat} {
         subst hs
         subst ht
         obtain ⟨c, e', ht, hr'⟩ := hr
-        simp only [TStep.spawn.injEq, true_and] at ht
+        simp only [GlobalStep.spawn.injEq, true_and] at ht
         obtain ⟨hcb, he', -⟩ := ht
         subst hcb
         subst he'
@@ -398,7 +398,7 @@ theorem mem_childFold_spawn {q : Endpoint E} {i : Nat} :
 /-- The child of the spawn at local step `i` (spawn end `q`) of a CEM commit with canonical
     names: a new executor that owns `q̄`, owns exactly `childHeld q i lw` and has the spawned
     data `v` after the commit. -/
-theorem spawned_child {M0 : RawState4 U E C} {s s' : DState W X U E C} {cre : Cre U} {w : W} {x : X} {n : Nat}
+theorem spawned_child {M0 : RawState4 U E C} {s s' : DState W X U E C} {cre : ExecutorIdentity U} {w : W} {x : X} {n : Nat}
     {lw : List (LStep E C)} {i : Nat} {v : C} {q : Endpoint E}
     (h : CStepL ℓ M0 s (.commit cre w x n lw) s') (hc : Canonical x n 1 lw)
     (hV : Valid4 s.k.M) (hi : lw[i]? = some (.spawn v q.channel q.sign)) :
@@ -439,7 +439,7 @@ theorem spawned_child {M0 : RawState4 U E C} {s s' : DState W X U E C} {cre : Cr
     spawn end `q`, the child `b` is a new executor, owns `q̄`, and owns exactly the endpoints
     `childHeld q i lw` after the commit. Whatever steps give it endpoints, the set is computed
     from the commit's steps alone. -/
-theorem childHeld_owner {M0 : RawState4 U E C} {s s' : DState W X U E C} {cre : Cre U} {w : W} {x : X} {n : Nat}
+theorem childHeld_owner {M0 : RawState4 U E C} {s s' : DState W X U E C} {cre : ExecutorIdentity U} {w : W} {x : X} {n : Nat}
     {lw : List (LStep E C)} {i : Nat} {v : C} {q : Endpoint E}
     (h : CStepL ℓ M0 s (.commit cre w x n lw) s') (hc : Canonical x n 1 lw)
     (hV : Valid4 s.k.M) (hi : lw[i]? = some (.spawn v q.channel q.sign)) :

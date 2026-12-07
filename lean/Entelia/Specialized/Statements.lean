@@ -19,9 +19,9 @@ variable (I : Instance E C) (M0 : RawState4 U E C)
     with data `d0` (in `M0` or by the spawn that allocated its identity), `d0` is a typed
     initial state of a type `τ`, and its current data have type `τ`. -/
 def S_1 : Prop :=
-  Valid4 M0 → ∀ A : Cre U → Prop, I.Programs → InitTyped I M0 A →
+  Valid4 M0 → ∀ A : ExecutorIdentity U → Prop, I.Programs → InitTyped I M0 A →
     ∀ s : DState W X U E C, SReach I M0 A s →
-      ∀ b c d, (ids M0 s.k.J).exec b = some c → A c → s.k.M.2.lookup b = some d →
+      ∀ b c d, (identities M0 s.k.J).executor b = some c → A c → s.k.M.2.lookup b = some d →
         ∃ d0 τ s0, creData M0 s.k.J c = some d0 ∧ I.dec d0 = some ⟨τ, s0⟩ ∧ I.Init τ s0 ∧
           typeOf I d = some τ
 
@@ -38,7 +38,7 @@ def S_2 : Prop :=
     S-2 for an executor are not affected by the commits of others. -/
 def S_3 : Prop :=
   ∀ (s s' : DState W X U E C) cre w x n lw, DStepL I.ℓ M0 s (.commit cre w x n lw) s' →
-    ∀ b c d, (ids M0 s.k.J).exec b = some c → c ≠ cre → s.k.M.2.lookup b = some d →
-      (ids M0 s'.k.J).exec b = some c ∧ s'.k.M.2.lookup b = some d
+    ∀ b c d, (identities M0 s.k.J).executor b = some c → c ≠ cre → s.k.M.2.lookup b = some d →
+      (identities M0 s'.k.J).executor b = some c ∧ s'.k.M.2.lookup b = some d
 
 end Entelia.Specialized

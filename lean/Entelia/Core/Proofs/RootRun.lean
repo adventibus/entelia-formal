@@ -32,13 +32,13 @@ theorem core_registry (A : Admin N E K C) {τ : I.T} (hv : Valid4 M0)
     (hd0 : M0.2.lookup r0 = some d0) (hx0 : A.rget d0 = some ([], []))
     (he0 : ownerOf M0 A.e0.dual = some r0) {s : DState W X U E C}
     (hs : StateMachine.Steps ⟨fun s s' => ∃ l, CStepL I.ℓ M0 s l s' ∧
-      ConfBy (A.rootP I τ) (.gen r0) s l⟩ (dinit M0) s) :
-    ∀ b d, (ids M0 s.k.J).exec b = some (.gen r0) → s.k.M.2.lookup b = some d →
+      ConfBy (A.rootP I τ) (.initial r0) s l⟩ (dinit M0) s) :
+    ∀ b d, (identities M0 s.k.J).executor b = some (.initial r0) → s.k.M.2.lookup b = some d →
       ∀ q, A.RReg d q → ownerOf s.k.M q = some b := by
   have hmap : ∀ s1 s2 : DState W X U E C,
       StateMachine.Steps ⟨fun s s' => ∃ l, CStepL I.ℓ M0 s l s' ∧
-        ConfBy (A.rootP I τ) (.gen r0) s l⟩ s1 s2 →
-      StateMachine.Steps ⟨fun s s' => ∃ l, RStepL I.ℓ M0 A.RReg (.gen r0) s l s'⟩ s1 s2 := by
+        ConfBy (A.rootP I τ) (.initial r0) s l⟩ s1 s2 →
+      StateMachine.Steps ⟨fun s s' => ∃ l, RStepL I.ℓ M0 A.RReg (.initial r0) s l s'⟩ s1 s2 := by
     intro s1 s2 h
     induction h with
     | refl => exact .refl _
@@ -50,9 +50,9 @@ theorem core_registry (A : Admin N E K C) {τ : I.T} (hv : Valid4 M0)
       rcases hp with rfl | hp
       · intro Λ' hlx; exact absurd rfl hlx.1
       · intro Λ' hlx hown; exact A.root_keep hge hp hlx hown
-  have hinit : RegAt M0 A.RReg (.gen r0) [] := by
+  have hinit : RegAt M0 A.RReg (.initial r0) [] := by
     intro b d q hb hd hq
-    have hb' : (if b ∈ M0.2.dom then some (Cre.gen b) else none) = some (Cre.gen r0) := hb
+    have hb' : (if b ∈ M0.2.dom then some (ExecutorIdentity.initial b) else none) = some (ExecutorIdentity.initial r0) := hb
     split at hb'
     · injection hb' with h; injection h with h; subst h
       have hd' : M0.2.lookup b = some d := hd
@@ -72,15 +72,15 @@ section Discovery
 variable {ℓ : C → C → Prop}
 
 /-- A realized read or Compute. -/
-def TRC : TStep U E C → Prop
+def TRC : GlobalStep U E C → Prop
   | .read _ _ _ => True
-  | .comp _ _ => True
+  | .compute _ _ => True
   | _ => False
 
 /-- A realization splits after an intake of reads and Computes, with the renaming and the
     arrivals unchanged. -/
 theorem rpath_rc_split {a : U} :
-    ∀ {ρ : E → E} {α : Endpoint E → C} {wi rest : List (LStep E C)} {t : List (TStep U E C)}
+    ∀ {ρ : E → E} {α : Endpoint E → C} {wi rest : List (LStep E C)} {t : List (GlobalStep U E C)}
       {ρn : E → E}, RPath a ρ α (wi ++ rest) t ρn → (∀ s ∈ wi, RC s) →
       ∃ ti tr, t = ti ++ tr ∧ ti.length = wi.length ∧ (∀ s ∈ ti, TRC s) ∧ RPath a ρ α rest tr ρn
   | _, _, [], _, t, _, h, _ => ⟨[], t, rfl, rfl, fun _ h => absurd h List.not_mem_nil, h⟩
@@ -108,22 +108,22 @@ theorem rpath_rc_split {a : U} :
     | _ => exact hs.elim
 
 theorem execPath_append {a : U} :
-    ∀ {M : RawState4 U E C} {t1 t2 : List (TStep U E C)}, ExecPath ℓ a M (t1 ++ t2) →
-      ExecPath ℓ a M t1 ∧ ExecPath ℓ a (applyPath M t1) t2
+    ∀ {M : RawState4 U E C} {t1 t2 : List (GlobalStep U E C)}, ExecutionPath ℓ a M (t1 ++ t2) →
+      ExecutionPath ℓ a M t1 ∧ ExecutionPath ℓ a (applyPath M t1) t2
   | _, [], _, h => ⟨trivial, h⟩
   | _, _ :: _, _, ⟨hl, ha, h⟩ => by
     obtain ⟨h1, h2⟩ := execPath_append h
     exact ⟨⟨hl, ha, h1⟩, h2⟩
 
 theorem applyPath_append :
-    ∀ (M : RawState4 U E C) (t1 t2 : List (TStep U E C)),
+    ∀ (M : RawState4 U E C) (t1 t2 : List (GlobalStep U E C)),
       applyPath M (t1 ++ t2) = applyPath (applyPath M t1) t2
   | _, [], _ => rfl
   | M, t :: t1, t2 => applyPath_append (apply M t) t1 t2
 
 /-- Reads and Computes keep owners and channels. -/
 theorem applyPath_trc :
-    ∀ (M : RawState4 U E C) (t : List (TStep U E C)), (∀ s ∈ t, TRC s) →
+    ∀ (M : RawState4 U E C) (t : List (GlobalStep U E C)), (∀ s ∈ t, TRC s) →
       (∀ r, ownerOf (applyPath M t) r = ownerOf M r) ∧ (applyPath M t).1.L = M.1.L
   | _, [], _ => ⟨fun _ => rfl, rfl⟩
   | M, s :: t, h => by
@@ -132,11 +132,11 @@ theorem applyPath_trc :
     obtain ⟨h1, h2⟩ := applyPath_trc (apply M s) t ht
     cases s with
     | read p u v => exact ⟨fun r => (h1 r).trans (own_read M p u v r), h2.trans (L_read M p u v)⟩
-    | comp a d => exact ⟨fun r => (h1 r).trans (own_comp M a d r), h2.trans (L_comp M a d)⟩
+    | compute a d => exact ⟨fun r => (h1 r).trans (own_comp M a d r), h2.trans (L_comp M a d)⟩
     | _ => exact hs.elim
 
 theorem pNames_drop {x : X} {n : Nat} :
-    ∀ {i : Nat} {t1 t2 : List (TStep U E C)}, PNames x n i (t1 ++ t2) →
+    ∀ {i : Nat} {t1 t2 : List (GlobalStep U E C)}, PNames x n i (t1 ++ t2) →
       PNames x n (i + t1.length) t2
   | _, [], _, h => h
   | i, _ :: t1, t2, ⟨_, h⟩ => by
@@ -154,7 +154,7 @@ theorem canonical_drop {x : X} {n : Nat} :
 /-- Discovery (C11.2): a CEM commit of Root's connect transition after an intake, with canonical
     names and a request endpoint `p` that exists before the commit, gives the requester (the
     owner of `p̄`) one end of a new channel `f`, and the owner of `q̄` the other. -/
-theorem root_discovery {s s' : DState W X U E C} {cre : Cre U} {w : W} {x : X} {n : Nat}
+theorem root_discovery {s s' : DState W X U E C} {cre : ExecutorIdentity U} {w : W} {x : X} {n : Nat}
     {wi : List (LStep E C)} {p q : Endpoint E} {d' : C} {f : E} {σ : Sign}
     (h : CStepL ℓ M0 s (.commit cre w x n (wi ++ [.dup q f σ, .xfer ⟨f, σ⟩ p, .comp d'])) s')
     (hrc : ∀ s ∈ wi, RC s) (hc : Canonical x n 1 (wi ++ [.dup q f σ, .xfer ⟨f, σ⟩ p, .comp d']))
@@ -188,11 +188,11 @@ theorem root_discovery {s s' : DState W X U E C} {cre : Cre U} {w : W} {x : X} {
   rw [hff] at hrest hw hM
   simp only [setAt_id_self, rn_id] at hw hM hrest
   obtain ⟨hl2, _, hl3, _, hl4, _, _⟩ := hw
-  have hM' : s'.k.M = apply (apply (apply M1 (.dup a c q f σ)) (.xfer ⟨f, σ⟩ p c'))
-      (.comp a d') := hM
+  have hM' : s'.k.M = apply (apply (apply M1 (.duplicate a c q f σ)) (.transfer ⟨f, σ⟩ p c'))
+      (.compute a d') := hM
   obtain ⟨hqL, _, hq2, hfL⟩ := dup_peer hl2
   obtain ⟨_, hp3⟩ := xfer_peer hl3
-  have hfL2 : f ∈ (apply M1 (.dup a c q f σ)).1.L := (mem_L_apply _ _ f).2 (Or.inl rfl)
+  have hfL2 : f ∈ (apply M1 (.duplicate a c q f σ)).1.L := (mem_L_apply _ _ f).2 (Or.inl rfl)
   have hpL1 : p.channel ∈ M1.1.L := by rw [hL1]; exact hpL
   have hreq : ownerOf M1 p.dual = some c' := by
     rw [own_dup, if_pos (by exact hpL1)] at hp3

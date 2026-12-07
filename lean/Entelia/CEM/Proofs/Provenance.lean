@@ -34,22 +34,22 @@ def pl (M : RawState4 U E C) (p : Endpoint E) : C :=
   if hp : p.channel ∈ M.1.L then M.1.h ⟨p, hp⟩ else 0
 
 /-- The value a step writes at `p`. -/
-def wr (p : Endpoint E) : TStep U E C → C
+def wr (p : Endpoint E) : GlobalStep U E C → C
   | .write q _ v => if q = p then v else 0
   | _ => 0
 
 /-- The value a step reads from `p`. -/
-def rd (p : Endpoint E) : TStep U E C → C
+def rd (p : Endpoint E) : GlobalStep U E C → C
   | .read q _ v => if q = p then v else 0
   | _ => 0
 
 /-- The values a path writes at `p`. -/
-def wrP (p : Endpoint E) : List (TStep U E C) → C
+def wrP (p : Endpoint E) : List (GlobalStep U E C) → C
   | [] => 0
   | t :: w => wr p t + wrP p w
 
 /-- The values a path reads from `p`. -/
-def rdP (p : Endpoint E) : List (TStep U E C) → C
+def rdP (p : Endpoint E) : List (GlobalStep U E C) → C
   | [] => 0
   | t :: w => rd p t + rdP p w
 
@@ -86,10 +86,10 @@ theorem pl_addChannelOrient {M : RawState4 U E C} {m' : FinMap U C} {σ : Sign} 
   · exact pl_addChannel p
 
 /-- One legal step keeps `h(p) + reads(p) = h₀(p) + writes(p)`. -/
-theorem pl_step {ℓ : C → C → Prop} {M : RawState4 U E C} {t : TStep U E C}
+theorem pl_step {ℓ : C → C → Prop} {M : RawState4 U E C} {t : GlobalStep U E C}
     (h : LegalStep ℓ M t) (p : Endpoint E) : pl (apply M t) p + rd p t = pl M p + wr p t := by
   cases t with
-  | comp a d' =>
+  | compute a d' =>
     show pl (M.1, M.2.insert a d') p + 0 = pl M p + 0
     rfl
   | write q d v =>
@@ -125,15 +125,15 @@ theorem pl_step {ℓ : C → C → Prop} {M : RawState4 U E C} {t : TStep U E C}
   | spawn a b v e σ =>
     show pl (M.1.addChannelOrient σ e a b, M.2.insert b v) p + 0 = pl M p + 0
     rw [pl_addChannelOrient]
-  | dup a b q f σ =>
+  | duplicate a b q f σ =>
     show pl (M.1.addChannelOrient σ f a b, M.2) p + 0 = pl M p + 0
     rw [pl_addChannelOrient]
-  | xfer q q' b =>
+  | transfer q q' b =>
     obtain ⟨hq, _⟩ := h
-    show pl (apply M (.xfer q q' b)) p + 0 = pl M p + 0
+    show pl (apply M (.transfer q q' b)) p + 0 = pl M p + 0
     simp only [apply, dif_pos hq]
     rfl
-  | redc e =>
+  | close e =>
     obtain ⟨he, _, h1, h2⟩ := h
     show pl (M.1.removeChannel e, M.2) p + 0 = pl M p + 0
     congr 1
@@ -154,13 +154,13 @@ theorem pl_step {ℓ : C → C → Prop} {M : RawState4 U E C} {t : TStep U E C}
         rfl
       · have hn : p.channel ∉ (M.1.removeChannel e).L := fun h => hp (FinSet.mem_of_mem_erase h)
         rw [dif_neg hn, dif_neg hp]
-  | rede a =>
+  | terminate a =>
     show pl (M.1, M.2.erase a) p + 0 = pl M p + 0
     rfl
 
 /-- A legal path keeps the identity. -/
 theorem pl_path {ℓ : C → C → Prop} :
-    ∀ {M : RawState4 U E C} {w : List (TStep U E C)}, LegalPath ℓ M w → ∀ p,
+    ∀ {M : RawState4 U E C} {w : List (GlobalStep U E C)}, LegalPath ℓ M w → ∀ p,
       pl (applyPath M w) p + rdP p w = pl M p + wrP p w
   | _, [], _, p => rfl
   | M, t :: w, ⟨ht, hw⟩, p => by
@@ -176,14 +176,14 @@ theorem pl_path {ℓ : C → C → Prop} :
 
 /-- A legal journal keeps the identity. -/
 theorem pl_journal {ℓ : C → C → Prop} :
-    ∀ {M : RawState4 U E C} {ι : Ids U E} {i g : Nat} {J : List (Record U E C)},
+    ∀ {M : RawState4 U E C} {ι : Identities U E} {i g : Nat} {J : List (Record U E C)},
       LegalFrom ℓ M ι i g J → ∀ p, pl (replayFrom M J) p + rdJ p J = pl M p + wrJ p J
   | _, _, _, _, [], _, p => rfl
   | M, _, _, _, j :: J, ⟨_, _, ⟨_, _, hex, _⟩, hrest⟩, p => by
     show pl (replayFrom (applyPath M j.steps) J) p + (rdP p j.steps + rdJ p J) =
       pl M p + (wrP p j.steps + wrJ p J)
     have h1 := pl_journal hrest p
-    have h2 := pl_path (execPath_legalPath hex) p
+    have h2 := pl_path (executionPath_legalPath hex) p
     calc pl (replayFrom (applyPath M j.steps) J) p + (rdP p j.steps + rdJ p J)
         = (pl (replayFrom (applyPath M j.steps) J) p + rdJ p J) + rdP p j.steps := by
           rw [CommMonoid.add_comm (rdP p j.steps), CommMonoid.add_assoc]
@@ -196,7 +196,7 @@ theorem pl_journal {ℓ : C → C → Prop} :
 theorem d_accounting {W X : Type} [DecidableEq X] {ℓ : C → C → Prop} {M0 : RawState4 U E C}
     (hv : Valid4 M0) {s : DState W X U E C} (h : ReachD ℓ M0 s) (m : Nat) (p : Endpoint E) :
     pl (replay M0 (s.k.J.take m)) p + rdJ p (s.k.J.take m) = pl M0 p + wrJ p (s.k.J.take m) := by
-  have hV : ValidE ℓ M0 s.k := e_S2 hv s.k (d_1_reach (W := W) (X := X) s h)
+  have hV : ValidE ℓ M0 s.k := reachable_valid hv s.k (d_1_reach (W := W) (X := X) s h)
   exact pl_journal (legalFrom_take m hV.2.1) p
 
 end Accounting
@@ -237,7 +237,7 @@ theorem c_payload (hv : Valid4 M0) (h0 : ∀ p, pl M0 p = 0)
     {s : DState W X U (CName E0 X) (Msgs Msg)} (h : CReach ℓ M0 s) (p : Endpoint (CName E0 X))
     (m : Msg) :
     Msgs.count m (pl s.k.M p) + Msgs.count m (rdJ p s.k.J) = Msgs.count m (wrJ p s.k.J) := by
-  have hV : ValidE ℓ M0 s.k := e_S2 hv s.k (d_1_reach (W := W) (X := X) s h.toD)
+  have hV : ValidE ℓ M0 s.k := reachable_valid hv s.k (d_1_reach (W := W) (X := X) s h.toD)
   have := c_provenance hv h0 h s.k.J.length p m
   rw [List.take_length] at this
   rw [← hV.2.2.1]

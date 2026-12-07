@@ -6,7 +6,7 @@
   states are those `≤ 9`. Each type's program allows the empty execution and every local
   execution that keeps its type and spawns only typed initial states.
 
-  `A = {1, 3, 2}` (the identities `gen 1`, `gen 3` and `alloc 0 4 2`, the child). Executor
+  `A = {1, 3, 2}` (the identities `initial 1`, `initial 3` and `allocated 0 4 2`, the child). Executor
   `0` is outside `A` and does not conform: its read and compute turn `5` (odd) into `6`
   (even). The commit by `0` that creates the child conforms, as S3.2 requires. The run
   conforms for `A`, includes an empty commit of `3` and ends with a restore; S-1 holds in
@@ -74,7 +74,7 @@ theorem programs : I0.Programs where
     · exact hsp _ _ _ hs
 
 /-- `A`: executors `1`, `3` and the child `2`. -/
-def A (c : Cre Nat) : Prop := c = cre1 ∨ c = cre3 ∨ c = cre2
+def A (c : ExecutorIdentity Nat) : Prop := c = cre1 ∨ c = cre3 ∨ c = cre2
 
 theorem initTyped : InitTyped I0 M0 A := by
   intro a d hd hA
@@ -165,14 +165,14 @@ theorem nc {s s' : S} {l : Label Nat Nat Nat Nat MaxNat}
       ConfCommit I0 s cre lw :=
   fun cre w x n lw hl => absurd hl (h cre w x n lw)
 
-theorem cc {s s' : S} {cre : Cre Nat} {w x n : Nat} {lw : List (LStep Nat MaxNat)}
+theorem cc {s s' : S} {cre : ExecutorIdentity Nat} {w x n : Nat} {lw : List (LStep Nat MaxNat)}
     (h : ConfCommit I0 s cre lw) :
     ∀ cre' w' x' n' lw', Label.commit cre w x n lw = .commit cre' w' x' n' lw' →
       (A cre' ∨ Creates M0 A s s') → ConfCommit I0 s cre' lw' := by
   intro cre' w' x' n' lw' hl _
   cases hl; exact h
 
-theorem cn {s s' : S} {cre : Cre Nat} {w x n : Nat} {lw : List (LStep Nat MaxNat)}
+theorem cn {s s' : S} {cre : ExecutorIdentity Nat} {w x n : Nat} {lw : List (LStep Nat MaxNat)}
     (hA : ¬ A cre) (hl : s.k.J.length ≠ 3) :
     ∀ cre' w' x' n' lw', Label.commit cre w x n lw = .commit cre' w' x' n' lw' →
       (A cre' ∨ Creates M0 A s s') → ConfCommit I0 s cre' lw' := by
@@ -226,7 +226,7 @@ theorem sem_run10 : SReach I0 M0 A s10 :=
 /-- S-1 on the run, after the restore: every executor of `A` decodes with the type of its
     creation. -/
 theorem typed_run :
-    ∀ b c d, (ids M0 s20.k.J).exec b = some c → A c → s20.k.M.2.lookup b = some d →
+    ∀ b c d, (identities M0 s20.k.J).executor b = some c → A c → s20.k.M.2.lookup b = some d →
       ∃ d0 τ s0, creData M0 s20.k.J c = some d0 ∧ I0.dec d0 = some ⟨τ, s0⟩ ∧ I0.Init τ s0 ∧
         typeOf I0 d = some τ :=
   s_1 (W := Nat) (X := Nat) valid_M0 A programs initTyped s20 sem_run
@@ -234,11 +234,11 @@ theorem typed_run :
 /-- S-1 for the live child, before it ends: created with `4`, of type `even`, and its data
     still `even`, although the executor outside `A` that created it changed its own type. -/
 theorem child_typed :
-    s10.k.M.2.lookup 2 = some 4 ∧ (ids M0 s10.k.J).exec 2 = some cre2 ∧
+    s10.k.M.2.lookup 2 = some 4 ∧ (identities M0 s10.k.J).executor 2 = some cre2 ∧
       ∃ d0 τ s0, creData M0 s10.k.J cre2 = some d0 ∧ I0.dec d0 = some ⟨τ, s0⟩ ∧
         I0.Init τ s0 ∧ typeOf I0 (4 : MaxNat) = some τ := by
   have hl : s10.k.M.2.lookup 2 = some 4 := by decide
-  have hi : (ids M0 s10.k.J).exec 2 = some cre2 := by decide
+  have hi : (identities M0 s10.k.J).executor 2 = some cre2 := by decide
   exact ⟨hl, hi, s_1 (W := Nat) (X := Nat) valid_M0 A programs initTyped s10 sem_run10 2 cre2 4
     hi (Or.inr (Or.inr rfl)) hl⟩
 
@@ -250,7 +250,7 @@ theorem child_created :
     (by decide) (by decide)
 
 /-- S-3 on the run: the non-conforming commit of `0` leaves `1` with its identity and data. -/
-theorem others_kept : (ids M0 s5.k.J).exec 1 = some cre1 ∧ s5.k.M.2.lookup 1 = some 7 :=
+theorem others_kept : (identities M0 s5.k.J).executor 1 = some cre1 ∧ s5.k.M.2.lookup 1 = some 7 :=
   s_3 (W := Nat) (X := Nat) (I := I0) (M0 := M0) s4 s5 cre0 0 0 0 lw0a step5 1 cre1 7
     (by decide) (by decide) (by decide)
 

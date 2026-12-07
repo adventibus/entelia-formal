@@ -41,7 +41,7 @@ theorem core_run_at {ℓ : C → C → Prop} {M0 : RawState4 U E C} {tr : List (
 /-- Every state of a Core run from a valid initial state is valid. -/
 theorem core_run_valid {ℓ : C → C → Prop} {M0 : RawState4 U E C} {tr : List (TraceStep W X U E C)}
     (h : CoreRun ℓ M0 tr) (hv : Valid4 M0) (j : Nat) : Valid4 (stateAt M0 tr j).k.M :=
-  (e_S2 (ℓ := ℓ) (M0 := M0) hv _
+  (reachable_valid (ℓ := ℓ) (M0 := M0) hv _
     (d_1_reach (W := W) (X := X) (ℓ := ℓ) (M0 := M0) _ (core_run_reachable_dem h j))).1
 
 end Entelia.Core

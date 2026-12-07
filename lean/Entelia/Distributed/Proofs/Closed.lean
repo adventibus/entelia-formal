@@ -19,7 +19,7 @@ variable {W X U E C : Type} [DecidableEq U] [DecidableEq E] [CommMonoid C]
 variable {ℓ : C → C → Prop} {M0 : RawState4 U E C}
 
 /-- One step of another actor gives no endpoint to `a` when `a`'s endpoints are closed. -/
-theorem step_owner_closed {M : RawState4 U E C} {t : TStep U E C} {a c : U}
+theorem step_owner_closed {M : RawState4 U E C} {t : GlobalStep U E C} {a c : U}
     (hl : LegalStep ℓ M t) (ha : actor M t = some c) (hac : a ≠ c) (hdom : a ∈ M.2.dom)
     (hcl : ∀ q, ownerOf M q = some a → ownerOf M q.dual = some a) {p : Endpoint E}
     (h' : ownerOf (apply M t) p = some a) : ownerOf M p = some a := by
@@ -44,7 +44,7 @@ theorem step_owner_closed {M : RawState4 U E C} {t : TStep U E C} {a c : U}
 
 /-- A path of another actor gives no endpoint to `a` when `a`'s endpoints are closed. -/
 theorem path_owner_closed {a c : U} (hac : a ≠ c) :
-    ∀ {M : RawState4 U E C} {w : List (TStep U E C)}, ExecPath ℓ c M w → a ∈ M.2.dom →
+    ∀ {M : RawState4 U E C} {w : List (GlobalStep U E C)}, ExecutionPath ℓ c M w → a ∈ M.2.dom →
       (∀ q, ownerOf M q = some a → ownerOf M q.dual = some a) →
       ∀ p, ownerOf (applyPath M w) p = some a → ownerOf M p = some a
   | _, [], _, _, _, _, h => h
@@ -58,7 +58,7 @@ theorem path_owner_closed {a c : U} (hac : a ≠ c) :
 /-- The D-I invariant of a DEM state. -/
 def ClosedInv (M0 : RawState4 U E C) (s : DState W X U E C) : Prop :=
   ∀ cre w x (Λ : LView E C) obs a, s.right cre = some ⟨w, x, 0, Λ, obs⟩ → Closed Λ →
-    (ids M0 s.k.J).exec a = some cre → ∀ p, ownerOf s.k.M p = some a → Λ.owned p
+    (identities M0 s.k.J).executor a = some cre → ∀ p, ownerOf s.k.M p = some a → Λ.owned p
 
 theorem closedInv_step (hv : Valid4 M0) {s s' : DState W X U E C} {l : Label W X U E C}
     (h : DStepL ℓ M0 s l s') (hI : SimInv ℓ M0 s) (hC : ClosedInv M0 s) : ClosedInv M0 s' := by
@@ -93,13 +93,13 @@ theorem closedInv_step (hv : Valid4 M0) {s s' : DState W X U E C} {l : Label W X
         obtain ⟨_, _, hN⟩ := hN
         cases hN
     · simp only [setAt_ne _ _ hcc] at hr
-      have hV' : ValidE ℓ M0 k' := e_S1 hv s.k k' hV (Or.inl ⟨a, t, hcom⟩)
+      have hV' : ValidE ℓ M0 k' := validity_preserved hv s.k k' hV (Or.inl ⟨a, t, hcom⟩)
       obtain ⟨_, a1, ha1, hpriv, hrel⟩ := hR c _ hr
       have ha1a : a1 ≠ a := fun he => hcc (Option.some.inj (ha1.symm.trans (he ▸ ha)))
       have hdom : a1 ∈ s.k.M.2.dom := FinMap.mem_dom.2 (by rw [hpriv]; rfl)
-      have hE := e_E1 (ℓ := ℓ) (M0 := M0) s.k k' a t hcom a1 ha1a hdom
+      have hE := context_monotonicity (ℓ := ℓ) (M0 := M0) s.k k' a t hcom a1 ha1a hdom
       have hdom' : a1 ∈ k'.M.2.dom := FinMap.mem_dom.2 (by rw [hE.1, hpriv]; rfl)
-      have hT := e_T1 (ℓ := ℓ) (M0 := M0) s.k k' a t hcom
+      have hT := commit_identities (ℓ := ℓ) (M0 := M0) s.k k' a t hcom
       have hb1 : b = a1 := hV'.2.2.2.2.2.1 b a1 c hb ((hT.1 a1 hdom hdom').trans ha1)
       subst hb1
       obtain ⟨crec, ⟨_, hw, hM⟩, hcrec, _, _⟩ := hcom
@@ -109,7 +109,7 @@ theorem closedInv_step (hv : Valid4 M0) {s s' : DState W X U E C} {l : Label W X
       exact hC c w' x' Λc obsc b hr hcl ha1 p (path_owner_closed ha1a hw hdom hcl0 p hp)
   | @commitEmpty cre w x n obs Λ a V k' hown ha hrep hce =>
     intro c w' x' Λc obsc b hr hcl hb p hp
-    have hids := ids_empty hce
+    have hids := identities_emptyCommit hce
     obtain ⟨_, _, _, hM, _, _⟩ := hce
     by_cases hcc : c = cre
     · subst hcc
@@ -126,7 +126,7 @@ theorem d_I : D_I (W := W) (X := X) ℓ M0 := by
   intro hv s hs
   suffices h : ∀ s1 s2 : DState W X U E C, (distributed ℓ M0).Steps s1 s2 →
       SimInv ℓ M0 s1 → ClosedInv M0 s1 → ClosedInv M0 s2 from
-    h _ _ hs ⟨e_S2 hv (init M0) (.refl _), fun _ _ hr => by simp [dinit] at hr⟩
+    h _ _ hs ⟨reachable_valid hv (init M0) (.refl _), fun _ _ hr => by simp [dinit] at hr⟩
       (fun _ _ _ _ _ _ hr => by simp [dinit] at hr)
   intro s1 s2 hst
   induction hst with

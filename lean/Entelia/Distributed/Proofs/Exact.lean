@@ -27,7 +27,7 @@ theorem mem_ownedRefs {M : RawState4 U E C} {p : Endpoint E} {a : U} (h : ownerO
   simp [hp, ho]
 
 /-- The exactness invariant, relative to the state `k` and view `Λ` at the start. -/
-structure XInv (k : EState U E C) (a : U) (Λ Λi : LView E C) (M : RawState4 U E C)
+structure XInv (k : EMState U E C) (a : U) (Λ Λi : LView E C) (M : RawState4 U E C)
     (ρ : E → E) (N : E → Prop) : Prop where
   fix : ∀ e, ¬ N e → ρ e = e
   keep : ∀ p, ownerOf k.M p = some a → ownerOf M p = some a ∨ Λ.owned p
@@ -36,7 +36,7 @@ structure XInv (k : EState U E C) (a : U) (Λ Λi : LView E C) (M : RawState4 U 
 
 section
 
-variable {k : EState U E C} {a : U} {Λ : LView E C}
+variable {k : EMState U E C} {a : U} {Λ : LView E C}
 
 theorem XInv.alloc {Λi : LView E C} {g : SharedState U E C} {m m' : FinMap U C} {ρ : E → E}
     {N : E → Prop} {f f' : E} {σ : Sign} {c : U} {P : Prop}
@@ -57,7 +57,7 @@ theorem XInv.alloc {Λi : LView E C} {g : SharedState U E C} {m m' : FinMap U C}
     · left
       have hL : p.channel ∈ g.L := ownerOf_isSome.1 (by rw [ho]; rfl)
       rw [ownerOf_addChannelOrient]; simp only [hL, ite_true]
-      exact (ownerOf_priv g m m' _).trans ho
+      exact (ownerOf_data g m m' _).trans ho
     · exact Or.inr ho
   · rintro r ((hr | rfl) | ⟨rfl, _⟩) hk
     · have : rn (setAt ρ f f') r = rn ρ r := by simp [rn, setAt, hold r hr]
@@ -79,9 +79,9 @@ theorem XInv.alloc1 {Λi : LView E C} {g : SharedState U E C} {m m' : FinMap U C
     fun p hp hL => h1.gone p hp hL⟩
 
 theorem side_exact :
-    ∀ (lw : List (LStep E C)) (t : List (TStep U E C)) (Λi : LView E C) (M : RawState4 U E C)
+    ∀ (lw : List (LStep E C)) (t : List (GlobalStep U E C)) (Λi : LView E C) (M : RawState4 U E C)
       (ρ ρf : E → E) (α : Endpoint E → C) (N : E → Prop) [DecidablePred N] (r : Option (LView E C)),
-      XInv k a Λ Λi M ρ N → LExecPath ℓ Λi lw r → RPath a ρ α lw t ρf → ExecPath ℓ a M t →
+      XInv k a Λ Λi M ρ N → LExecPath ℓ Λi lw r → RPath a ρ α lw t ρf → ExecutionPath ℓ a M t →
       TermSide k a Λ lw
   | [], _, _, _, _, _, _, _, _, _, _, _, _, _ => trivial
   | _ :: _, [], _, _, _, _, _, _, _, _, _, _, hr, _ => by cases ‹LStep E C› <;> simp [RPath] at hr
@@ -91,7 +91,7 @@ theorem side_exact :
     | comp d' =>
       obtain ⟨rfl, hr⟩ := hr
       simp only [lapply] at hrest
-      exact side_exact lw w { Λi with priv := d' } (apply (g, m) (.comp a d')) ρ ρf α N r ⟨h.fix, h.keep, h.loc, h.gone⟩ hrest hr hw
+      exact side_exact lw w { Λi with priv := d' } (apply (g, m) (.compute a d')) ρ ρf α N r ⟨h.fix, h.keep, h.loc, h.gone⟩ hrest hr hw
     | write p d v =>
       obtain ⟨rfl, hr⟩ := hr
       simp only [lapply] at hrest
@@ -157,7 +157,7 @@ theorem side_exact :
         · exact Or.inr ho
       · by_cases hxe : x.channel = ρ e
         · exact hloc x hxe hx
-        · exact h.gone x hx (fun h' => hL ((mem_L_apply (g, m) (.redc (ρ e)) x.channel).2 ⟨hxe, h'⟩))
+        · exact h.gone x hx (fun h' => hL ((mem_L_apply (g, m) (.close (ρ e)) x.channel).2 ⟨hxe, h'⟩))
     | term =>
       obtain ⟨rfl, _⟩ := hr
       simp only [lapply] at hrest

@@ -17,10 +17,10 @@ set_option linter.unusedSectionVars false
 variable {U E C : Type} [DecidableEq U] [DecidableEq E] [CommMonoid C]
 variable {ℓ : C → C → Prop}
 
-/-- After `rede a`, the actor takes no step: it has no data and no endpoint. -/
-theorem no_step_after_rede {M : RawState4 U E C} {a : U} {t : TStep U E C}
-    (hl : LegalStep ℓ M (.rede a)) (hl' : LegalStep ℓ (apply M (.rede a)) t)
-    (ha : actor (apply M (.rede a)) t = some a) : False := by
+/-- After `terminate a`, the actor takes no step: it has no data and no endpoint. -/
+theorem no_step_after_terminate {M : RawState4 U E C} {a : U} {t : GlobalStep U E C}
+    (hl : LegalStep ℓ M (.terminate a)) (hl' : LegalStep ℓ (apply M (.terminate a)) t)
+    (ha : actor (apply M (.terminate a)) t = some a) : False := by
   obtain ⟨g, m⟩ := M
   obtain ⟨_, ho⟩ := hl
   have hnone : (m.erase a).lookup a = none := by simp
@@ -31,7 +31,7 @@ theorem no_step_after_rede {M : RawState4 U E C} {a : U} {t : TStep U E C}
     rw [ho] at this; exact FinSet.not_mem_empty _ this
   simp only [apply] at hl' ha
   cases t with
-  | comp b d' =>
+  | compute b d' =>
     simp only [actor, Option.some.injEq] at ha; subst ha
     obtain ⟨d, hd, _⟩ := hl'; simp_all
   | write p d v => exact hown p ha
@@ -39,27 +39,27 @@ theorem no_step_after_rede {M : RawState4 U E C} {a : U} {t : TStep U E C}
   | spawn b c v e σ =>
     simp only [actor, Option.some.injEq] at ha; subst ha
     obtain ⟨d, hd, _⟩ := hl'; simp_all
-  | dup b c q f σ =>
+  | duplicate b c q f σ =>
     simp only [actor, Option.some.injEq] at ha; subst ha
     obtain ⟨hq, hqa, _, _⟩ := hl'
     exact hown q (ownerOf_eq_some.2 ⟨hq, hqa⟩)
-  | xfer p q b => exact hown p ha
-  | redc e => exact hown _ ha
-  | rede b =>
+  | transfer p q b => exact hown p ha
+  | close e => exact hown _ ha
+  | terminate b =>
     simp only [actor, Option.some.injEq] at ha; subst ha
     have := hl'.1; simp_all
 
-theorem execPath_rede {M : RawState4 U E C} {a : U} {w : List (TStep U E C)}
-    (h : ExecPath ℓ a M (.rede a :: w)) : w = [] := by
+theorem executionPath_terminate_last {M : RawState4 U E C} {a : U} {w : List (GlobalStep U E C)}
+    (h : ExecutionPath ℓ a M (.terminate a :: w)) : w = [] := by
   obtain ⟨hl, _, hw⟩ := h
   cases w with
   | nil => rfl
-  | cons t w => exact (no_step_after_rede hl hw.1 hw.2.1).elim
+  | cons t w => exact (no_step_after_terminate hl hw.1 hw.2.1).elim
 
 /-! ## E-T2, E-T3, E-T4, E-C -/
 
 theorem path_lookup_other {a c : U} :
-    ∀ {M : RawState4 U E C} {w}, ExecPath ℓ a M w → c ≠ a → c ∈ M.2.dom →
+    ∀ {M : RawState4 U E C} {w}, ExecutionPath ℓ a M w → c ≠ a → c ∈ M.2.dom →
       (applyPath M w).2.lookup c = M.2.lookup c
   | _, [], _, _, _ => rfl
   | M, t :: w, ⟨hl, ha, hw⟩, hc, hd => by
@@ -68,13 +68,13 @@ theorem path_lookup_other {a c : U} :
     simp only [applyPath]
     exact (path_lookup_other hw hc hd').trans (step_lookup_other hl ha hc hd)
 
-theorem e_T2 : E_T2 (U := U) (E := E) ℓ := by
+theorem execution_isolation : ExecutionIsolation (U := U) (E := E) ℓ := by
   intro M M' a w ⟨_, hw, hM⟩ c hc hd
   subst hM; exact path_lookup_other hw hc hd
 
 theorem path_dom_new {a c : U} :
-    ∀ {M : RawState4 U E C} {w}, ExecPath ℓ a M w → c ∈ (applyPath M w).2.dom → c ∉ M.2.dom →
-      ∃ v e σ, TStep.spawn a c v e σ ∈ w
+    ∀ {M : RawState4 U E C} {w}, ExecutionPath ℓ a M w → c ∈ (applyPath M w).2.dom → c ∉ M.2.dom →
+      ∃ v e σ, GlobalStep.spawn a c v e σ ∈ w
   | _, [], _, h', h => absurd h' h
   | M, t :: w, ⟨hl, ha, hw⟩, h', h => by
     simp only [applyPath] at h'
@@ -84,12 +84,12 @@ theorem path_dom_new {a c : U} :
     · obtain ⟨v, e, σ, hm⟩ := path_dom_new hw h' hd
       exact ⟨v, e, σ, List.mem_cons_of_mem _ hm⟩
 
-theorem e_T3 : E_T3 (U := U) (E := E) ℓ := by
+theorem creation_by_spawn : CreationBySpawn (U := U) (E := E) ℓ := by
   intro M M' a w ⟨_, hw, hM⟩ c h' h
   subst hM; exact path_dom_new hw h' h
 
 theorem path_dom_removed {a c : U} :
-    ∀ {M : RawState4 U E C} {w}, ExecPath ℓ a M w → c ∈ M.2.dom → c ∉ (applyPath M w).2.dom →
+    ∀ {M : RawState4 U E C} {w}, ExecutionPath ℓ a M w → c ∈ M.2.dom → c ∉ (applyPath M w).2.dom →
       c = a
   | _, [], _, h, h' => absurd h h'
   | M, t :: w, ⟨hl, ha, hw⟩, h, h' => by
@@ -99,14 +99,14 @@ theorem path_dom_removed {a c : U} :
     · exact (step_dom_removed hl ha h hd).2
 
 theorem path_owner_keep {a c : U} {p : Endpoint E} :
-    ∀ {M : RawState4 U E C} {w}, ExecPath ℓ a M w → c ≠ a → ownerOf M p = some c →
+    ∀ {M : RawState4 U E C} {w}, ExecutionPath ℓ a M w → c ≠ a → ownerOf M p = some c →
       ownerOf (applyPath M w) p = some c
   | _, [], _, _, h => h
   | _, _ :: _, ⟨hl, ha, hw⟩, hc, h => by
     simp only [applyPath]; exact path_owner_keep hw hc (step_owner_keep hl ha hc h)
 
 theorem path_L_removed {a : U} {e : E} :
-    ∀ {M : RawState4 U E C} {w}, ExecPath ℓ a M w → e ∈ M.1.L → e ∉ (applyPath M w).1.L →
+    ∀ {M : RawState4 U E C} {w}, ExecutionPath ℓ a M w → e ∈ M.1.L → e ∉ (applyPath M w).1.L →
       ∀ s, ownerOf M ⟨e, s⟩ = some a
   | _, [], _, h, h' => absurd h h'
   | M, t :: w, ⟨hl, ha, hw⟩, h, h' => by
@@ -124,17 +124,17 @@ theorem path_L_removed {a : U} {e : E} :
       · exact hpos
       · exact hneg
 
-theorem e_T4 : E_T4 (U := U) (E := E) (C := C) ℓ := by
+theorem removal_by_actor : RemovalByActor (U := U) (E := E) (C := C) ℓ := by
   intro M M' a w ⟨_, hw, hM⟩
   subst hM
   exact ⟨fun c h h' => path_dom_removed hw h h',
     fun e h h' => ⟨path_L_removed hw h h' .pos, path_L_removed hw h h' .neg⟩⟩
 
 theorem path_owner_gain {a c : U} {p : Endpoint E} (hc : c ≠ a) :
-    ∀ {M : RawState4 U E C} {w}, ExecPath ℓ a M w → ownerOf (applyPath M w) p = some c →
+    ∀ {M : RawState4 U E C} {w}, ExecutionPath ℓ a M w → ownerOf (applyPath M w) p = some c →
       ownerOf M p ≠ some c →
-      (∃ v σ, TStep.spawn a c v p.channel σ ∈ w) ∨ (∃ q σ, TStep.dup a c q p.channel σ ∈ w) ∨
-        (∃ q, TStep.xfer p q c ∈ w)
+      (∃ v σ, GlobalStep.spawn a c v p.channel σ ∈ w) ∨ (∃ q σ, GlobalStep.duplicate a c q p.channel σ ∈ w) ∨
+        (∃ q, GlobalStep.transfer p q c ∈ w)
   | _, [], _, h', h => absurd h' h
   | M, t :: w, ⟨hl, ha, hw⟩, h', h => by
     simp only [applyPath] at h'
@@ -148,14 +148,14 @@ theorem path_owner_gain {a c : U} {p : Endpoint E} (hc : c ≠ a) :
       · exact Or.inr (Or.inl ⟨q, σ, List.mem_cons_of_mem _ hm⟩)
       · exact Or.inr (Or.inr ⟨q, List.mem_cons_of_mem _ hm⟩)
 
-theorem e_C : E_C (U := U) (E := E) (C := C) ℓ := by
+theorem capability_gain : CapabilityGain (U := U) (E := E) (C := C) ℓ := by
   intro M M' a w ⟨_, hw, hM⟩ c p hc h' h
   subst hM; exact path_owner_gain hc hw h' h
 
 /-! ## Payloads of other executors -/
 
 theorem path_payload_grow {a c : U} {p : Endpoint E} (hc : c ≠ a) :
-    ∀ {M : RawState4 U E C} {w} {u : C}, ExecPath ℓ a M w → ownerOf M p = some c →
+    ∀ {M : RawState4 U E C} {w} {u : C}, ExecutionPath ℓ a M w → ownerOf M p = some c →
       payloadOf M p.dual = some u → ∃ x, payloadOf (applyPath M w) p.dual = some (u + x)
   | _, [], u, _, _, hu => ⟨0, by simp; exact hu⟩
   | _, _ :: _, u, ⟨hl, ha, hw⟩, hp, hu => by
@@ -165,7 +165,7 @@ theorem path_payload_grow {a c : U} {p : Endpoint E} (hc : c ≠ a) :
     exact ⟨x + y, by rw [hy, CommMonoid.add_assoc]⟩
 
 theorem path_payload_both {a c : U} {p : Endpoint E} (hc : c ≠ a) :
-    ∀ {M : RawState4 U E C} {w}, ExecPath ℓ a M w → ownerOf M p = some c →
+    ∀ {M : RawState4 U E C} {w}, ExecutionPath ℓ a M w → ownerOf M p = some c →
       ownerOf M p.dual = some c → payloadOf (applyPath M w) p.dual = payloadOf M p.dual
   | _, [], _, _, _ => rfl
   | _, _ :: _, ⟨hl, ha, hw⟩, hp, hpd => by
@@ -175,48 +175,48 @@ theorem path_payload_both {a c : U} {p : Endpoint E} (hc : c ≠ a) :
 
 /-! ## Identity along one execution -/
 
-theorem idStep_exec_of_dom {M : RawState4 U E C} {t : TStep U E C} {a b : U} {g i n : Nat}
-    {ι : Ids U E} (hl : LegalStep ℓ M t) (ha : actor M t = some a)
+theorem identitiesStep_executor_of_dom {M : RawState4 U E C} {t : GlobalStep U E C} {a b : U} {g i n : Nat}
+    {ι : Identities U E} (hl : LegalStep ℓ M t) (ha : actor M t = some a)
     (hb : b ∈ M.2.dom) (hb' : b ∈ (apply M t).2.dom) :
-    (idStep (C := C) g i n ι t).exec b = ι.exec b := by
+    (identitiesStep (C := C) g i n ι t).executor b = ι.executor b := by
   cases t with
   | spawn a' c v e σ =>
     obtain ⟨_, _, hc, _⟩ := hl
     have : b ≠ c := fun h => hc (h ▸ hb)
-    simp [idStep, upd, this]
-  | rede a' =>
+    simp [identitiesStep, updateAt, this]
+  | terminate a' =>
     have : b ≠ a' := fun h => by subst h; simp [apply] at hb'
-    simp [idStep, upd, this]
-  | comp => rfl
+    simp [identitiesStep, updateAt, this]
+  | compute => rfl
   | write => rfl
   | read => rfl
-  | dup => rfl
-  | xfer => rfl
-  | redc => rfl
+  | duplicate => rfl
+  | transfer => rfl
+  | close => rfl
 
-theorem path_ids_exec {a b : U} :
-    ∀ {M : RawState4 U E C} {w} {g i n : Nat} {ι : Ids U E}, ExecPath ℓ a M w →
-      b ∈ M.2.dom → b ∈ (applyPath M w).2.dom → (idPath g i n ι w).exec b = ι.exec b
+theorem path_identities_executor {a b : U} :
+    ∀ {M : RawState4 U E C} {w} {g i n : Nat} {ι : Identities U E}, ExecutionPath ℓ a M w →
+      b ∈ M.2.dom → b ∈ (applyPath M w).2.dom → (identitiesPath g i n ι w).executor b = ι.executor b
   | _, [], _, _, _, _, _, _, _ => rfl
   | M, t :: w, g, i, n, ι, hp, hb, hb' => by
     obtain ⟨hl, ha, hw⟩ := hp
     simp only [applyPath] at hb'
     have hd : b ∈ (apply M t).2.dom := Decidable.byContradiction fun hd => by
       obtain ⟨rfl, rfl⟩ := step_dom_removed hl ha hb hd
-      rw [execPath_rede ⟨hl, ha, hw⟩] at hb'
+      rw [executionPath_terminate_last ⟨hl, ha, hw⟩] at hb'
       exact hd hb'
-    simp only [idPath]
-    rw [path_ids_exec hw hd hb']
-    exact idStep_exec_of_dom hl ha hb hd
+    simp only [identitiesPath]
+    rw [path_identities_executor hw hd hb']
+    exact identitiesStep_executor_of_dom hl ha hb hd
 
 /-- `t` allocates channel name `e`. -/
-def Allocates (e : E) : TStep U E C → Prop
+def Allocates (e : E) : GlobalStep U E C → Prop
   | .spawn _ _ _ f _ => f = e
-  | .dup _ _ _ f _ => f = e
+  | .duplicate _ _ _ f _ => f = e
   | _ => False
 
 theorem path_not_L {e : E} :
-    ∀ {M : RawState4 U E C} {w : List (TStep U E C)}, e ∉ M.1.L →
+    ∀ {M : RawState4 U E C} {w : List (GlobalStep U E C)}, e ∉ M.1.L →
       (∀ t ∈ w, ¬ Allocates e t) → e ∉ (applyPath M w).1.L
   | _, [], h, _ => h
   | M, t :: w, h, hw => by
@@ -226,10 +226,10 @@ theorem path_not_L {e : E} :
     simp only [applyPath]
     exact path_not_L h1 fun t' ht' => hw t' (List.mem_cons_of_mem _ ht')
 
-theorem path_ids_chan {a : U} {e : E} :
-    ∀ {M : RawState4 U E C} {w} {g i n : Nat} {ι : Ids U E}, ExecPath ℓ a M w →
+theorem path_identities_channel {a : U} {e : E} :
+    ∀ {M : RawState4 U E C} {w} {g i n : Nat} {ι : Identities U E}, ExecutionPath ℓ a M w →
       e ∈ M.1.L → e ∈ (applyPath M w).1.L → (∀ t ∈ w, ¬ Allocates e t) →
-      (idPath g i n ι w).chan e = ι.chan e
+      (identitiesPath g i n ι w).channel e = ι.channel e
   | _, [], _, _, _, _, _, _, _, _ => rfl
   | M, t :: w, g, i, n, ι, hp, he, he', hna => by
     obtain ⟨hl, ha, hw⟩ := hp
@@ -237,55 +237,55 @@ theorem path_ids_chan {a : U} {e : E} :
     have hrest : ∀ t' ∈ w, ¬ Allocates e t' := fun t' ht' => hna t' (List.mem_cons_of_mem _ ht')
     have hL : e ∈ (apply M t).1.L := Decidable.byContradiction fun hL =>
       path_not_L hL hrest he'
-    have hstep : (idStep (C := C) g i n ι t).chan e = ι.chan e := by
+    have hstep : (identitiesStep (C := C) g i n ι t).channel e = ι.channel e := by
       have hnt := hna t List.mem_cons_self
       cases t with
       | spawn a' c v f σ =>
         have : e ≠ f := fun h => hnt h.symm
-        simp [idStep, upd, this]
-      | dup a' c q f σ =>
+        simp [identitiesStep, updateAt, this]
+      | duplicate a' c q f σ =>
         have : e ≠ f := fun h => hnt h.symm
-        simp [idStep, upd, this]
-      | redc f =>
+        simp [identitiesStep, updateAt, this]
+      | close f =>
         have : e ≠ f := fun h => by subst h; exact ((mem_L_apply M _ e).1 hL).1 rfl
-        simp [idStep, upd, this]
-      | comp => rfl
+        simp [identitiesStep, updateAt, this]
+      | compute => rfl
       | write => rfl
       | read => rfl
-      | xfer => rfl
-      | rede => rfl
-    simp only [idPath]
-    rw [path_ids_chan hw hL he' hrest]
+      | transfer => rfl
+      | terminate => rfl
+    simp only [identitiesPath]
+    rw [path_identities_channel hw hL he' hrest]
     exact hstep
 
 /-- The channel of an endpoint another executor owns keeps its identity. -/
-theorem path_ids_chan_other {a c : U} {p : Endpoint E} (hc : c ≠ a) :
-    ∀ {M : RawState4 U E C} {w} {g i n : Nat} {ι : Ids U E}, ExecPath ℓ a M w →
-      ownerOf M p = some c → (idPath g i n ι w).chan p.channel = ι.chan p.channel
+theorem path_identities_channel_other {a c : U} {p : Endpoint E} (hc : c ≠ a) :
+    ∀ {M : RawState4 U E C} {w} {g i n : Nat} {ι : Identities U E}, ExecutionPath ℓ a M w →
+      ownerOf M p = some c → (identitiesPath g i n ι w).channel p.channel = ι.channel p.channel
   | _, [], _, _, _, _, _, _ => rfl
   | M, t :: w, g, i, n, ι, ⟨hl, ha, hw⟩, hp => by
     have hL : p.channel ∈ M.1.L := ownerOf_isSome.1 (by rw [hp]; rfl)
-    have hstep : (idStep (C := C) g i n ι t).chan p.channel = ι.chan p.channel := by
+    have hstep : (identitiesStep (C := C) g i n ι t).channel p.channel = ι.channel p.channel := by
       cases t with
       | spawn a' c' v f σ =>
         obtain ⟨_, _, _, hf⟩ := hl
         have : p.channel ≠ f := fun h => hf (h ▸ hL)
-        simp [idStep, upd, this]
-      | dup a' c' q f σ =>
+        simp [identitiesStep, updateAt, this]
+      | duplicate a' c' q f σ =>
         obtain ⟨_, _, _, hf⟩ := hl
         have : p.channel ≠ f := fun h => hf (h ▸ hL)
-        simp [idStep, upd, this]
-      | redc f =>
+        simp [identitiesStep, updateAt, this]
+      | close f =>
         have : p.channel ≠ f := fun h => by
-          rw [redc_owner hl ha p h] at hp; simp at hp; exact hc hp.symm
-        simp [idStep, upd, this]
-      | comp => rfl
+          rw [close_owner hl ha p h] at hp; simp at hp; exact hc hp.symm
+        simp [identitiesStep, updateAt, this]
+      | compute => rfl
       | write => rfl
       | read => rfl
-      | xfer => rfl
-      | rede => rfl
-    simp only [idPath]
-    rw [path_ids_chan_other hc hw (step_owner_keep hl ha hc hp)]
+      | transfer => rfl
+      | terminate => rfl
+    simp only [identitiesPath]
+    rw [path_identities_channel_other hc hw (step_owner_keep hl ha hc hp)]
     exact hstep
 
 end Entelia.Execution

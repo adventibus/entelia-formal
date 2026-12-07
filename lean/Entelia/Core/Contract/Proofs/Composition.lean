@@ -41,8 +41,8 @@ variable {U E C : Type} [DecidableEq U] [DecidableEq E] [CommMonoid C] {ℓ : C 
 /-- An actor writes only through endpoints it owns: a path of `a` writes nothing at an
     endpoint another executor owns. -/
 theorem wrP_other {a c : U} {r : Endpoint E} :
-    ∀ {M : RawState4 U E C} {t : List (TStep U E C)},
-      ExecPath ℓ a M t → ownerOf M r = some c → c ≠ a → wrP r t = 0
+    ∀ {M : RawState4 U E C} {t : List (GlobalStep U E C)},
+      ExecutionPath ℓ a M t → ownerOf M r = some c → c ≠ a → wrP r t = 0
   | _, [], _, _, _ => rfl
   | M, t0 :: w, ⟨hl, ha, hw⟩, ho, hca => by
     have h1 : wr r t0 = 0 := by
@@ -55,13 +55,13 @@ theorem wrP_other {a c : U} {r : Endpoint E} :
           rw [ho] at ha'
           exact absurd (Option.some.inj ha') hca
         · rw [if_neg hq]
-      | comp => rfl
+      | compute => rfl
       | read => rfl
       | spawn => rfl
-      | dup => rfl
-      | xfer => rfl
-      | redc => rfl
-      | rede => rfl
+      | duplicate => rfl
+      | transfer => rfl
+      | close => rfl
+      | terminate => rfl
     show wr r t0 + wrP r w = 0
     rw [h1, wrP_other hw (step_owner_keep hl ha hca ho) hca, CommMonoid.add_zero]
 
@@ -73,7 +73,7 @@ theorem replayFrom_append_all :
 
 /-- The records after a prefix are legal from the state the prefix replays to. -/
 theorem legalFrom_split :
-    ∀ {M : RawState4 U E C} {ι : Ids U E} {i g : Nat} (A : List (Record U E C))
+    ∀ {M : RawState4 U E C} {ι : Identities U E} {i g : Nat} (A : List (Record U E C))
       {B : List (Record U E C)},
       LegalFrom ℓ M ι i g (A ++ B) → ∃ ι' i' g', LegalFrom ℓ (replayFrom M A) ι' i' g' B
   | _, ι, i, g, [], _, h => ⟨ι, i, g, h⟩
@@ -120,8 +120,8 @@ variable {U E Msg : Type} [DecidableEq U] [DecidableEq E] [DecidableEq Msg]
 
 /-- An occurrence written by a path is written by one of its steps. -/
 theorem count_wrP_pos {μ : Msg} {g : Endpoint E} :
-    ∀ {t : List (TStep U E (Msgs Msg))}, 0 < Msgs.count μ (wrP g t) →
-      ∃ (m : Nat), ∃ d v, t[m]? = some (TStep.write g d v) ∧ 0 < Msgs.count μ v
+    ∀ {t : List (GlobalStep U E (Msgs Msg))}, 0 < Msgs.count μ (wrP g t) →
+      ∃ (m : Nat), ∃ d v, t[m]? = some (GlobalStep.write g d v) ∧ 0 < Msgs.count μ v
   | [], h => absurd h (Nat.lt_irrefl _)
   | t0 :: w, h => by
     change 0 < Msgs.count μ (wr g t0 + wrP g w) at h
@@ -132,18 +132,18 @@ theorem count_wrP_pos {μ : Msg} {g : Endpoint E} :
         by_cases hq : q = g
         · subst hq
           refine ⟨0, d, v, rfl, ?_⟩
-          have : wr q (TStep.write q d v : TStep U E (Msgs Msg)) = v := if_pos rfl
+          have : wr q (GlobalStep.write q d v : GlobalStep U E (Msgs Msg)) = v := if_pos rfl
           rwa [this] at h1
-        · have : wr g (TStep.write q d v : TStep U E (Msgs Msg)) = 0 := if_neg hq
+        · have : wr g (GlobalStep.write q d v : GlobalStep U E (Msgs Msg)) = 0 := if_neg hq
           rw [this, Msgs.count_zero] at h1
           exact absurd h1 (Nat.lt_irrefl _)
-      | comp => exact absurd h1 (Nat.lt_irrefl _)
+      | compute => exact absurd h1 (Nat.lt_irrefl _)
       | read => exact absurd h1 (Nat.lt_irrefl _)
       | spawn => exact absurd h1 (Nat.lt_irrefl _)
-      | dup => exact absurd h1 (Nat.lt_irrefl _)
-      | xfer => exact absurd h1 (Nat.lt_irrefl _)
-      | redc => exact absurd h1 (Nat.lt_irrefl _)
-      | rede => exact absurd h1 (Nat.lt_irrefl _)
+      | duplicate => exact absurd h1 (Nat.lt_irrefl _)
+      | transfer => exact absurd h1 (Nat.lt_irrefl _)
+      | close => exact absurd h1 (Nat.lt_irrefl _)
+      | terminate => exact absurd h1 (Nat.lt_irrefl _)
     · obtain ⟨m, d, v, hm, hv⟩ := count_wrP_pos (μ := μ) (g := g) (t := w) (by omega)
       exact ⟨m + 1, d, v, by simpa using hm, hv⟩
 
@@ -167,8 +167,8 @@ section History
 variable {W X U E C : Type} [DecidableEq U]
 
 /-- A commit keeps every retained commit of every executor. -/
-theorem mem_historyStep_commit {cre : Cre U} {j : Nat} {h : List (CommittedExecution E C)}
-    {st : TraceStep W X U E C} {c' : Cre U} {w : W} {x : X} {n : Nat} {lw : List (LStep E C)}
+theorem mem_historyStep_commit {cre : ExecutorIdentity U} {j : Nat} {h : List (CommittedExecution E C)}
+    {st : TraceStep W X U E C} {c' : ExecutorIdentity U} {w : W} {x : X} {n : Nat} {lw : List (LStep E C)}
     (hl : st.l = .commit c' w x n lw) {c : CommittedExecution E C} (hc : c ∈ h) :
     c ∈ historyStep cre j h st := by
   unfold historyStep
@@ -196,21 +196,21 @@ local notation "C" => Msgs Msg
 /-- Provenance of the occurrences the records from position `p0` on write at `g`: each is
     written by a write step of a commit of `creA`, made after `j2` and before `t`, retained in
     `h` at the same journal position. -/
-def WritesFrom (tr : List (TraceStep W X U E C)) (creA : Cre U) (g : Endpoint E) (j2 p0 t : Nat)
+def WritesFrom (tr : List (TraceStep W X U E C)) (creA : ExecutorIdentity U) (g : Endpoint E) (j2 p0 t : Nat)
     (J : List (Record U E C)) (h : List (CommittedExecution E C)) : Prop :=
   ∀ (k : Nat) r, p0 ≤ k → J[k]? = some r → ∀ μ, 0 < Msgs.count μ (wrP g r.steps) →
     ∃ c ∈ h, c.journalPosition = k ∧ j2 < c.traceIndex ∧ c.traceIndex < t ∧
       (∃ st, tr[c.traceIndex]? = some st ∧ ∃ w x n, st.l = .commit creA w x n c.steps) ∧
       ∃ (i : Nat), ∃ u v, c.steps[i]? = some (LStep.write g u v) ∧ 0 < Msgs.count μ v
 
-theorem writesFrom_mono {tr : List (TraceStep W X U E C)} {creA : Cre U} {g : Endpoint E}
+theorem writesFrom_mono {tr : List (TraceStep W X U E C)} {creA : ExecutorIdentity U} {g : Endpoint E}
     {j2 p0 t : Nat} {J : List (Record U E C)} {h : List (CommittedExecution E C)}
     (hI : WritesFrom tr creA g j2 p0 t J h) : WritesFrom tr creA g j2 p0 (t + 1) J h := by
   intro k r hk hr μ hμ
   obtain ⟨c, hc, h1, h2, h3, h4, h5⟩ := hI k r hk hr μ hμ
   exact ⟨c, hc, h1, h2, Nat.lt_succ_of_lt h3, h4, h5⟩
 
-theorem writesFrom_append {tr : List (TraceStep W X U E C)} {creA : Cre U} {g : Endpoint E}
+theorem writesFrom_append {tr : List (TraceStep W X U E C)} {creA : ExecutorIdentity U} {g : Endpoint E}
     {j2 p0 t : Nat} {J : List (Record U E C)} {h h' : List (CommittedExecution E C)}
     {r0 : Record U E C} (hI : WritesFrom tr creA g j2 p0 t J h) (hsub : ∀ c ∈ h, c ∈ h')
     (hnew : ∀ μ, 0 < Msgs.count μ (wrP g r0.steps) →
@@ -233,7 +233,7 @@ theorem writesFrom_append {tr : List (TraceStep W X U E C)} {creA : Cre U} {g : 
     · rw [List.getElem?_eq_none (by simp; omega)] at hr
       cases hr
 
-theorem writesFrom_restore {tr : List (TraceStep W X U E C)} {creA : Cre U} {g : Endpoint E}
+theorem writesFrom_restore {tr : List (TraceStep W X U E C)} {creA : ExecutorIdentity U} {g : Endpoint E}
     {j2 p0 t : Nat} {J : List (Record U E C)} {h : List (CommittedExecution E C)}
     (hI : WritesFrom tr creA g j2 p0 t J h) (i : Nat) :
     WritesFrom tr creA g j2 p0 (t + 1) (J.take i)
@@ -253,7 +253,7 @@ theorem realizes_write {a : U} {sl : LStep E C} {p : Endpoint E} {d v : C}
     (h : Realizes a sl (.write p d v)) : sl = .write p d v := by
   cases sl with
   | write p' d' v' =>
-    have h' : (TStep.write p d v : TStep U E C) = .write p' d' v' := h
+    have h' : (GlobalStep.write p d v : GlobalStep U E C) = .write p' d' v' := h
     cases h'
     rfl
   | comp => cases h
@@ -267,10 +267,10 @@ theorem realizes_write {a : U} {sl : LStep E C} {p : Endpoint E} {d v : C}
 /-- `WritesFrom` across one transition of the run at trace index `t > j2`, while `A` owns
     `g` at its source. -/
 theorem writesFrom_step {ℓ : C → C → Prop} {M0 : RawState4 U E C}
-    {tr : List (TraceStep W X U E C)} {creA : Cre U} {g : Endpoint E} {j2 p0 t : Nat}
+    {tr : List (TraceStep W X U E C)} {creA : ExecutorIdentity U} {g : Endpoint E} {j2 p0 t : Nat}
     {st : TraceStep W X U E C} (hst : tr[t]? = some st)
     (hstep : CStepL ℓ M0 st.pre st.l st.post) (hcan : CanonicalNamesFor creA tr)
-    (hA : ∃ aA, (ids M0 st.pre.k.J).exec aA = some creA ∧ ownerOf st.pre.k.M g = some aA)
+    (hA : ∃ aA, (identities M0 st.pre.k.J).executor aA = some creA ∧ ownerOf st.pre.k.M g = some aA)
     (ht : j2 < t) {h : List (CommittedExecution E C)}
     (hI : WritesFrom tr creA g j2 p0 t st.pre.k.J h) :
     WritesFrom tr creA g j2 p0 (t + 1) st.post.k.J (historyStep creA t h st) := by
@@ -362,7 +362,7 @@ local notation "C" => Msgs Msg
 
 theorem validE_at {ℓ : C → C → Prop} {M0 : RawState4 U E C} {tr : List (TraceStep W X U E C)}
     (hrun : RunHypotheses ℓ M0 tr) (j : Nat) : ValidE ℓ M0 (stateAt M0 tr j).k :=
-  e_S2 (ℓ := ℓ) (M0 := M0) hrun.2.1 _
+  reachable_valid (ℓ := ℓ) (M0 := M0) hrun.2.1 _
     (d_1_reach (W := W) (X := X) (ℓ := ℓ) (M0 := M0) _ (core_run_reachable_dem hrun.1 j))
 
 theorem getElem?_isSome_lt {α : Type} {l : List α} {j : Nat} {a : α} (h : l[j]? = some a) :
@@ -372,8 +372,8 @@ theorem getElem?_isSome_lt {α : Type} {l : List α} {j : Nat} {a : α} (h : l[j
   · simp [List.getElem?_eq_none h1] at h
 
 /-- The actor of a step of a path is the path's actor. -/
-theorem path_actor {ℓ : C → C → Prop} {a : U} {M : RawState4 U E C} {t : List (TStep U E C)}
-    {m : Nat} {t0 : TStep U E C} (hw : ExecPath ℓ a M t) (ht : t[m]? = some t0) :
+theorem path_actor {ℓ : C → C → Prop} {a : U} {M : RawState4 U E C} {t : List (GlobalStep U E C)}
+    {m : Nat} {t0 : GlobalStep U E C} (hw : ExecutionPath ℓ a M t) (ht : t[m]? = some t0) :
     actor (applyPath M (t.take m)) t0 = some a := by
   have hlt : m < t.length := getElem?_isSome_lt ht
   have hd : t.drop m = t0 :: t.drop (m + 1) := by
@@ -422,11 +422,11 @@ theorem composition_unit (ℓ : C → C → Prop) (M0 : RawState4 U E C) (π : P
   obtain ⟨_, ⟨_, _, _⟩, _, hJP, _⟩ := hcmP'
   obtain ⟨p, hp⟩ : ∃ p, (stateAt M0 tr j2).k.J.length = p := ⟨_, rfl⟩
   have hlenP : (stateAt M0 tr (j2 + 1)).k.J.length = p + 1 := by rw [hJP]; simp [hp]
-  obtain ⟨mB, hcreB⟩ : ∃ mB, creB = .alloc (stateAt M0 tr j2).k.η (p + 1) mB := by
+  obtain ⟨mB, hcreB⟩ : ∃ mB, creB = .allocated (stateAt M0 tr j2).k.η (p + 1) mB := by
     have hid := hbqid
-    rw [ids_commit hJP, hp] at hid
+    rw [identities_commit hJP, hp] at hid
     rcases idPath_exec_cases hid with h1 | h1
-    · have : ((ids M0 (stateAt M0 tr j2).k.J).exec bq).isSome = true := by rw [h1]; rfl
+    · have : ((identities M0 (stateAt M0 tr j2).k.J).executor bq).isSome = true := by rw [h1]; rfl
       exact absurd ((hVP.2.2.2.2.1 bq).1 this) hb0dom
     · exact h1
   -- every state from `j2 + 1` to `j` keeps the provisioning record
@@ -524,12 +524,12 @@ theorem composition_unit (ℓ : C → C → Prop) (M0 : RawState4 U E C) (π : P
       rw [dif_neg (show ¬ hd.requesterEnd.channel ∈ _ from hfL)]
     have hz' := pl_step hleg hd.requesterEnd
     have hdup : pl (apply (applyPath (stateAt M0 tr j2).k.M (tP.take hd.j1))
-        (.dup aP c0 q hd.f hd.σ)) hd.requesterEnd = 0 := by
-      have e1 : rd hd.requesterEnd (TStep.dup aP c0 q hd.f hd.σ : TStep U E C) = 0 := rfl
-      have e2 : wr hd.requesterEnd (TStep.dup aP c0 q hd.f hd.σ : TStep U E C) = 0 := rfl
+        (.duplicate aP c0 q hd.f hd.σ)) hd.requesterEnd = 0 := by
+      have e1 : rd hd.requesterEnd (GlobalStep.duplicate aP c0 q hd.f hd.σ : GlobalStep U E C) = 0 := rfl
+      have e2 : wr hd.requesterEnd (GlobalStep.duplicate aP c0 q hd.f hd.σ : GlobalStep U E C) = 0 := rfl
       rw [e1, e2, CommMonoid.add_zero, CommMonoid.add_zero, hz] at hz'
       exact hz'
-    have hpath := pl_path (execPath_legalPath hrest) hd.requesterEnd
+    have hpath := pl_path (executionPath_legalPath hrest) hd.requesterEnd
     rw [hdup, CommMonoid.zero_add, ← hsplit, ← hMP] at hpath
     have hc := congrArg (Msgs.count μ) hpath
     rw [Msgs.count_add] at hc
@@ -613,7 +613,7 @@ theorem composition_unit (ℓ : C → C → Prop) (M0 : RawState4 U E C) (π : P
       exfalso
       obtain ⟨mm, hmm, hlen⟩ := lexecPath_none hlx.1.2
       obtain ⟨t0, ht0, hrz⟩ := hrealB.2 _ _ hmm
-      have ht0' : t0 = .rede a := hrz
+      have ht0' : t0 = .terminate a := hrz
       subst ht0'
       obtain ⟨-, hleg, hrest, hsplit⟩ := path_split hwB ht0
       have hdrop : tB.drop (mm + 1) = [] := List.drop_eq_nil_of_le (by rw [hrealB.1]; omega)
@@ -623,18 +623,18 @@ theorem composition_unit (ℓ : C → C → Prop) (M0 : RawState4 U E C) (π : P
       dsimp only at hb1 hb1own
       rw [hMB, hsplit] at hb1own
       have hb1a : b1 = a := by
-        rw [ids_commit hJB] at hb1
+        rw [identities_commit hJB] at hb1
         rcases idPath_exec_cases hb1 with h1 | ⟨m', h1⟩
         · exact (hV5.2.2.2.2.2.1 b1 a creB h1 ha)
         · rw [hcreB] at h1
           have ha2 := ha
           rw [hcreB] at ha2
           have := alloc_le_length ha2
-          simp only [Cre.alloc.injEq] at h1
+          simp only [ExecutorIdentity.allocated.injEq] at h1
           omega
       subst hb1a
       obtain ⟨_, ho⟩ := hleg
-      change ownerOf (apply _ (TStep.rede b1)) hd.childEnd = some b1 at hb1own
+      change ownerOf (apply _ (GlobalStep.terminate b1)) hd.childEnd = some b1 at hb1own
       rw [Provider.own_rede] at hb1own
       have hmem : hd.childEnd ∈ (applyPath (stateAt M0 tr j5).k.M (tB.take mm)).1.ownedEndpoints b1 :=
         SharedState.mem_ownedEndpoints_iff.2 (ownerOf_eq_some.1 hb1own)
@@ -667,19 +667,19 @@ theorem composition_unit (ℓ : C → C → Prop) (M0 : RawState4 U E C) (π : P
           unfold pl
           rw [dif_pos hgL]
           exact hh
-        have hpath := pl_path (execPath_legalPath hpre1) hd.requesterEnd
+        have hpath := pl_path (executionPath_legalPath hpre1) hd.requesterEnd
         rw [wrP_other hpre1 hAown haA, CommMonoid.add_zero, hpl] at hpath
         have hc := congrArg (Msgs.count μ) hpath
         rw [Msgs.count_add, Msgs.count_add, hBad μ d'' henv hne] at hc
         omega
       subst hdd
       have href : ∀ j', j5 < j' → j' ≤ j → ∀ b dB,
-          (ids M0 (stateAt M0 tr j').k.J).exec b = some creB →
+          (identities M0 (stateAt M0 tr j').k.J).executor b = some creB →
           (stateAt M0 tr j').k.M.2.lookup b = some dB → ρE.ref dB = some (.endpoint d'') := by
         intro j' h1 h2 b dB hb hdB
         rw [hkept j' h1 h2 b dB a' Λ'.priv hb hdB ha' hlook']
         exact hd''
-      have hdata : ∀ b, (ids M0 (stateAt M0 tr j).k.J).exec b = some creB →
+      have hdata : ∀ b, (identities M0 (stateAt M0 tr j).k.J).executor b = some creB →
           ∃ dB, (stateAt M0 tr j).k.M.2.lookup b = some dB := by
         intro b hb
         have hVj := validE_at hrun j

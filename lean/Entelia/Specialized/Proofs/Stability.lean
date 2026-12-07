@@ -43,31 +43,31 @@ theorem s_3 : S_3 (W := W) (X := X) I M0 := by
     have hba : b ≠ a := fun h => hc (by subst h; rw [hb] at hid; exact Option.some.inj hid)
     have hb' : b ∈ (applyPath s.k.M t).2.dom := Decidable.byContradiction fun h =>
       hba (path_dom_removed hw hbd h)
-    show (ids M0 k'.J).exec b = some c ∧ k'.M.2.lookup b = some d
-    rw [ids_commit hJ, hM, path_ids_exec hw hbd hb', path_lookup_other hw hba hbd]
+    show (identities M0 k'.J).executor b = some c ∧ k'.M.2.lookup b = some d
+    rw [identities_commit hJ, hM, path_identities_executor hw hbd hb', path_lookup_other hw hba hbd]
     exact ⟨hb, hd⟩
   | @commitEmpty _ _ _ _ _ _ _ V k' hR hid hrep hce =>
-    have hids := ids_empty hce
+    have hids := identities_emptyCommit hce
     obtain ⟨_, _, _, hM, _, _⟩ := hce
-    show (ids M0 k'.J).exec b = some c ∧ k'.M.2.lookup b = some d
+    show (identities M0 k'.J).executor b = some c ∧ k'.M.2.lookup b = some d
     rw [hids, hM]
     exact ⟨hb, hd⟩
 
 /-! ## S-1 -/
 
 /-- S-1 at the replay of a journal. -/
-def PJ (I : Instance E C) (M0 : RawState4 U E C) (A : Cre U → Prop) (J : List (Record U E C)) :
+def PJ (I : Instance E C) (M0 : RawState4 U E C) (A : ExecutorIdentity U → Prop) (J : List (Record U E C)) :
     Prop :=
-  ∀ b c d, (ids M0 J).exec b = some c → A c → (replay M0 J).2.lookup b = some d →
+  ∀ b c d, (identities M0 J).executor b = some c → A c → (replay M0 J).2.lookup b = some d →
     ∃ d0 τ s0, creData M0 J c = some d0 ∧ I.dec d0 = some ⟨τ, s0⟩ ∧ I.Init τ s0 ∧
       typeOf I d = some τ
 
 /-- S-1 at the replay of every prefix of the journal. -/
-def PInv (I : Instance E C) (M0 : RawState4 U E C) (A : Cre U → Prop) (J : List (Record U E C)) :
+def PInv (I : Instance E C) (M0 : RawState4 U E C) (A : ExecutorIdentity U → Prop) (J : List (Record U E C)) :
     Prop :=
   ∀ i ≤ J.length, PJ I M0 A (J.take i)
 
-theorem pInv_take {A : Cre U → Prop} {J : List (Record U E C)} (h : PInv I M0 A J) (m : Nat) :
+theorem pInv_take {A : ExecutorIdentity U → Prop} {J : List (Record U E C)} (h : PInv I M0 A J) (m : Nat) :
     PInv I M0 A (J.take m) := by
   intro i hi
   rw [List.take_take]
@@ -75,7 +75,7 @@ theorem pInv_take {A : Cre U → Prop} {J : List (Record U E C)} (h : PInv I M0 
   rw [this]
   exact h i (by simp [List.length_take] at hi; omega)
 
-theorem pInv_append {A : Cre U → Prop} {J : List (Record U E C)} {r : Record U E C}
+theorem pInv_append {A : ExecutorIdentity U → Prop} {J : List (Record U E C)} {r : Record U E C}
     (h : PInv I M0 A J) (h' : PJ I M0 A (J ++ [r])) : PInv I M0 A (J ++ [r]) := by
   intro i hi
   by_cases hle : i ≤ J.length
@@ -85,7 +85,7 @@ theorem pInv_append {A : Cre U → Prop} {J : List (Record U E C)} {r : Record U
     rw [List.take_of_length_le (by simp)]
     exact h'
 
-theorem pJ_of {A : Cre U → Prop} {J : List (Record U E C)} (h : PInv I M0 A J) : PJ I M0 A J := by
+theorem pJ_of {A : ExecutorIdentity U → Prop} {J : List (Record U E C)} (h : PInv I M0 A J) : PJ I M0 A J := by
   have := h J.length (Nat.le_refl _)
   rwa [List.take_length] at this
 
@@ -93,11 +93,11 @@ theorem typeOf_of {d : C} {τ : I.T} {s0 : I.S τ} (h : I.dec d = some ⟨τ, s0
     typeOf I d = some τ := by
   simp [typeOf, h]
 
-theorem pInv_init {A : Cre U → Prop} (hinit : InitTyped I M0 A) : PInv I M0 A [] := by
+theorem pInv_init {A : ExecutorIdentity U → Prop} (hinit : InitTyped I M0 A) : PInv I M0 A [] := by
   intro i _
   simp only [List.take_nil]
   intro b c d hb hA hd
-  have hb' : (if b ∈ M0.2.dom then some (Cre.gen b) else none) = some c := hb
+  have hb' : (if b ∈ M0.2.dom then some (ExecutorIdentity.initial b) else none) = some c := hb
   split at hb'
   · cases hb'
     obtain ⟨τ, s0, hdec, hI⟩ := hinit b d hd hA
@@ -105,13 +105,13 @@ theorem pInv_init {A : Cre U → Prop} (hinit : InitTyped I M0 A) : PInv I M0 A 
   · cases hb'
 
 /-- The invariant across one conforming transition. -/
-theorem pInv_step (hv : Valid4 M0) {A : Cre U → Prop} (hP : I.Programs)
+theorem pInv_step (hv : Valid4 M0) {A : ExecutorIdentity U → Prop} (hP : I.Programs)
     {s s' : DState W X U E C} {l : Label W X U E C} (hs : ReachD I.ℓ M0 s)
     (hst : SStepL I M0 A s l s') (hI : PInv I M0 A s.k.J) : PInv I M0 A s'.k.J := by
   obtain ⟨hst, hconf⟩ := hst
   have hs' : ReachD I.ℓ M0 s' := reachD_step hs ⟨l, hst⟩
-  have hV : ValidE I.ℓ M0 s.k := e_S2 hv s.k (d_1_reach (W := W) (X := X) (ℓ := I.ℓ) (M0 := M0) s hs)
-  have hV' : ValidE I.ℓ M0 s'.k := e_S2 hv s'.k (d_1_reach (W := W) (X := X) (ℓ := I.ℓ) (M0 := M0) s' hs')
+  have hV : ValidE I.ℓ M0 s.k := reachable_valid hv s.k (d_1_reach (W := W) (X := X) (ℓ := I.ℓ) (M0 := M0) s hs)
+  have hV' : ValidE I.ℓ M0 s'.k := reachable_valid hv s'.k (d_1_reach (W := W) (X := X) (ℓ := I.ℓ) (M0 := M0) s' hs')
   have hPJ := pJ_of hI
   cases hst with
   | acquire => exact hI
@@ -121,7 +121,7 @@ theorem pInv_step (hv : Valid4 M0) {A : Cre U → Prop} (hP : I.Programs)
     obtain ⟨_, rfl⟩ := hr
     exact pInv_take hI _
   | @commitEmpty cre w x n obs Λ a V k' hR hid hrep hce =>
-    have hids := ids_empty hce
+    have hids := identities_emptyCommit hce
     obtain ⟨cre', _, _, hM, hJ, _⟩ := hce
     show PInv I M0 A k'.J
     rw [hJ] at hids ⊢
@@ -136,7 +136,7 @@ theorem pInv_step (hv : Valid4 M0) {A : Cre U → Prop} (hP : I.Programs)
   | @commit cre w x n obs Λ lw a ρ t r k' r' hR hid hlx hreal hcom hnext =>
     have hcom0 := hcom
     obtain ⟨_, ⟨_, hw, hM⟩, _, hJ, _⟩ := hcom
-    have hids := ids_commit (M0 := M0) hJ
+    have hids := identities_commit (M0 := M0) hJ
     show PInv I M0 A k'.J
     have hrep' : replay M0 k'.J = k'.M := hV'.2.2.1
     have hrep : replay M0 s.k.J = s.k.M := hV.2.2.1
@@ -147,7 +147,7 @@ theorem pInv_step (hv : Valid4 M0) {A : Cre U → Prop} (hP : I.Programs)
     rw [hids] at hb
     have hb' : b ∈ (applyPath s.k.M t).2.dom := FinMap.mem_dom_iff_exists.2 ⟨d, hd⟩
     by_cases hbd : b ∈ s.k.M.2.dom
-    · rw [path_ids_exec hw hbd hb'] at hb
+    · rw [path_identities_executor hw hbd hb'] at hb
       by_cases hba : b = a
       · subst hba
         have hc : c = cre := by rw [hid] at hb; exact (Option.some.inj hb).symm
@@ -170,8 +170,8 @@ theorem pInv_step (hv : Valid4 M0) {A : Cre U → Prop} (hP : I.Programs)
           have hrel := d_V2 (ℓ := I.ℓ) (M0 := M0) Λ Λ' Λ'' obs s.k k' c a0 lw t ρ hV hobs
             ⟨a0, ha0, hpriv, ‹_›⟩ hid hlx.1 hreal hcom0 hupd
           obtain ⟨a1, ha1, hpriv1, _⟩ := hrel
-          have hb1 : (ids M0 k'.J).exec a0 = some c := by
-            rw [hJ, hids, path_ids_exec hw hbd hb']; exact hb
+          have hb1 : (identities M0 k'.J).executor a0 = some c := by
+            rw [hJ, hids, path_identities_executor hw hbd hb']; exact hb
           have ha1b : a1 = a0 := hV'.2.2.2.2.2.1 a1 a0 c ha1 hb1
           subst ha1b
           rw [hM] at hpriv1
@@ -182,18 +182,18 @@ theorem pInv_step (hv : Valid4 M0) {A : Cre U → Prop} (hP : I.Programs)
       · rw [path_lookup_other hw hba hbd] at hd
         obtain ⟨d0, τ, s0, hc, h1, h2, h3⟩ := hPJ b c d hb hA (by rw [hrep]; exact hd)
         exact ⟨d0, τ, s0, creData_append _ hc, h1, h2, h3⟩
-    · have hnone : (ids M0 s.k.J).exec b = none := by
-        cases h : (ids M0 s.k.J).exec b with
+    · have hnone : (identities M0 s.k.J).executor b = none := by
+        cases h : (identities M0 s.k.J).executor b with
         | none => rfl
         | some _ => exact absurd ((hV.2.2.2.2.1 b).1 (by rw [h]; rfl)) hbd
       rcases idPath_exec_cases hb with h1 | ⟨m, rfl⟩
       · rw [hnone] at h1; cases h1
-      rcases idPath_exec_alloc hb with h1 | ⟨_, _, _, a', v, e, σ, ht⟩
+      rcases identitiesPath_executor_allocated hb with h1 | ⟨_, _, _, a', v, e, σ, ht⟩
       · rw [hnone] at h1; cases h1
       have hdv : d = v := by rw [path_lookup_spawn hw ht] at hd; exact (Option.some.inj hd).symm
       subst hdv
       have hcr : Creates M0 A s { s with k := k', right := setAt s.right cre r' } :=
-        ⟨b, m, by show (ids M0 k'.J).exec b = _; rw [hJ, hids]; exact hb, hA⟩
+        ⟨b, m, by show (identities M0 k'.J).executor b = _; rw [hJ, hids]; exact hb, hA⟩
       obtain ⟨τ, st, _, hB⟩ := hconf _ _ _ _ _ rfl (Or.inr hcr) _ hR
       obtain ⟨e', hs⟩ := rpath_spawn hreal.1 (List.mem_of_getElem? ht)
       obtain ⟨τ', s0, hdec, hIn⟩ := hP.children τ Λ lw d e' σ hB hs
@@ -201,7 +201,7 @@ theorem pInv_step (hv : Valid4 M0) {A : Cre U → Prop} (hP : I.Programs)
       simp only [creData, Nat.add_sub_cancel, List.getElem?_concat_length, ↓reduceIte]
       rw [show m - 1 = m - 1 from rfl, ht]
 
-theorem sReach_reachD {A : Cre U → Prop} {s1 s2 : DState W X U E C}
+theorem sReach_reachD {A : ExecutorIdentity U → Prop} {s1 s2 : DState W X U E C}
     (h : (sem I M0 A).Steps s1 s2) (h1 : ReachD I.ℓ M0 s1) : ReachD I.ℓ M0 s2 := by
   induction h with
   | refl => exact h1
@@ -220,7 +220,7 @@ theorem s_1 : S_1 (W := W) (X := X) I M0 := by
       exact fun h1 hI => ih (reachD_step h1 ⟨l, hst.1⟩) (pInv_step hv hP h1 hst hI)
   have hI := hinv _ _ hs (.refl _) (pInv_init hinit)
   have hV : ValidE I.ℓ M0 s.k :=
-    e_S2 hv s.k (d_1_reach (W := W) (X := X) (ℓ := I.ℓ) (M0 := M0) s (sReach_reachD hs (.refl _)))
+    reachable_valid hv s.k (d_1_reach (W := W) (X := X) (ℓ := I.ℓ) (M0 := M0) s (sReach_reachD hs (.refl _)))
   exact pJ_of hI b c d hb hA (by rw [hV.2.2.1]; exact hd)
 
 end Entelia.Specialized

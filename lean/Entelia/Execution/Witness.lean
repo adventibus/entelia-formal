@@ -16,9 +16,9 @@ namespace Entelia.Execution
 open Entelia.Foundation
 
 /-- E6.1: one concrete `M5` step, every choice fixed. -/
-inductive TStep (U E C : Type) where
+inductive GlobalStep (U E C : Type) where
   /-- Rule 4.8 with result `d'`. -/
-  | comp (a : U) (d' : C)
+  | compute (a : U) (d' : C)
   /-- Rule 4.9 on endpoint `p` with remainder `d` and written value `v`. -/
   | write (p : Endpoint E) (d v : C)
   /-- Rule 4.10 on resource `p` with remainder `u` and consumed value `v`. -/
@@ -26,20 +26,20 @@ inductive TStep (U E C : Type) where
   /-- Rule 5.4: parent `a`, child `b` with data `v`, channel `e`, orientation `σ`. -/
   | spawn (a b : U) (v : C) (e : E) (σ : Sign)
   /-- Rule 5.5: duplicate the connection `q` between `a` and `b` into `f`. -/
-  | dup (a b : U) (q : Endpoint E) (f : E) (σ : Sign)
+  | duplicate (a b : U) (q : Endpoint E) (f : E) (σ : Sign)
   /-- Rule 5.6: move endpoint `p` across connection `q` to `b`. -/
-  | xfer (p q : Endpoint E) (b : U)
+  | transfer (p q : Endpoint E) (b : U)
   /-- Rule 4.14. -/
-  | redc (e : E)
+  | close (e : E)
   /-- Rule 4.15. -/
-  | rede (a : U)
+  | terminate (a : U)
 
 variable {U E C : Type} [DecidableEq U] [DecidableEq E] [CommMonoid C]
 
 /-- E6.1: the deterministic update a step performs. On an illegal step the value is
     unspecified and never used: every theorem concerns legal paths. -/
-def apply (M : RawState4 U E C) : TStep U E C → RawState4 U E C
-  | .comp a d' => (M.1, M.2.insert a d')
+def apply (M : RawState4 U E C) : GlobalStep U E C → RawState4 U E C
+  | .compute a d' => (M.1, M.2.insert a d')
   | .write p d v =>
       if hp : p.channel ∈ M.1.L then
         (M.1.updatePayload ⟨p, hp⟩ (M.1.h ⟨p, hp⟩ + v), M.2.insert (M.1.o ⟨p, hp⟩) d)
@@ -53,35 +53,35 @@ def apply (M : RawState4 U E C) : TStep U E C → RawState4 U E C
         | none => M
       else M
   | .spawn a b v e σ => (M.1.addChannelOrient σ e a b, M.2.insert b v)
-  | .dup a b _ f σ => (M.1.addChannelOrient σ f a b, M.2)
-  | .xfer p _ b =>
+  | .duplicate a b _ f σ => (M.1.addChannelOrient σ f a b, M.2)
+  | .transfer p _ b =>
       if hp : p.channel ∈ M.1.L then (M.1.reassign ⟨p, hp⟩ b, M.2) else M
-  | .redc e => (M.1.removeChannel e, M.2)
-  | .rede a => (M.1, M.2.erase a)
+  | .close e => (M.1.removeChannel e, M.2)
+  | .terminate a => (M.1, M.2.erase a)
 
 /-- E6.1: `LegalStep(M, t)` — the premises of the corresponding `RawStep5` rule. -/
-def LegalStep (ℓ : C → C → Prop) (M : RawState4 U E C) : TStep U E C → Prop
-  | .comp a d' => ∃ d, M.2.lookup a = some d ∧ ℓ d d'
+def LegalStep (ℓ : C → C → Prop) (M : RawState4 U E C) : GlobalStep U E C → Prop
+  | .compute a d' => ∃ d, M.2.lookup a = some d ∧ ℓ d d'
   | .write p d v => ∃ hp : p.channel ∈ M.1.L, M.2.lookup (M.1.o ⟨p, hp⟩) = some (d + v)
   | .read p u v => ∃ hp : p.channel ∈ M.1.L, M.1.h ⟨p, hp⟩ = u + v ∧
       ∃ d, M.2.lookup (M.1.o (LiveEndpoint.dual (⟨p, hp⟩ : LiveEndpoint M.1.L))) = some d
   | .spawn a b v e _ => ∃ d, M.2.lookup a = some (d + v) ∧ b ∉ M.2.dom ∧ e ∉ M.1.L
-  | .dup a b q f _ => ∃ hq : q.channel ∈ M.1.L,
+  | .duplicate a b q f _ => ∃ hq : q.channel ∈ M.1.L,
       M.1.o ⟨q, hq⟩ = a ∧ M.1.o (LiveEndpoint.dual (⟨q, hq⟩ : LiveEndpoint M.1.L)) = b ∧ f ∉ M.1.L
-  | .xfer p q b => ∃ (hp : p.channel ∈ M.1.L) (hq : q.channel ∈ M.1.L),
+  | .transfer p q b => ∃ (hp : p.channel ∈ M.1.L) (hq : q.channel ∈ M.1.L),
       M.1.o ⟨q, hq⟩ = M.1.o ⟨p, hp⟩ ∧ M.1.o (LiveEndpoint.dual (⟨q, hq⟩ : LiveEndpoint M.1.L)) = b
-  | .redc e => ∃ he : e ∈ M.1.L,
+  | .close e => ∃ he : e ∈ M.1.L,
       M.1.o ⟨⟨e, .pos⟩, he⟩ = M.1.o ⟨⟨e, .neg⟩, he⟩ ∧
       M.1.h ⟨⟨e, .pos⟩, he⟩ = 0 ∧ M.1.h ⟨⟨e, .neg⟩, he⟩ = 0
-  | .rede a => a ∈ M.2.dom ∧ M.1.ownedEndpoints a = ∅
+  | .terminate a => a ∈ M.2.dom ∧ M.1.ownedEndpoints a = ∅
 
 /-- `ApplyPath(M, w)`. -/
-def applyPath (M : RawState4 U E C) : List (TStep U E C) → RawState4 U E C
+def applyPath (M : RawState4 U E C) : List (GlobalStep U E C) → RawState4 U E C
   | [] => M
   | t :: w => applyPath (apply M t) w
 
 /-- `LegalPath(M, w)`: each step legal in the state reached so far. -/
-def LegalPath (ℓ : C → C → Prop) : RawState4 U E C → List (TStep U E C) → Prop
+def LegalPath (ℓ : C → C → Prop) : RawState4 U E C → List (GlobalStep U E C) → Prop
   | _, [] => True
   | M, t :: w => LegalStep ℓ M t ∧ LegalPath ℓ (apply M t) w
 
@@ -90,11 +90,11 @@ def rawMachine5 (ℓ : C → C → Prop) : StateMachine (RawState4 U E C) where
   δ := RawStep5 ℓ
 
 /-- E6.1: `LegalStep(M, t) ⟹ M →₅ Apply(M, t)`. -/
-theorem legalStep_rawStep5 {ℓ : C → C → Prop} {M : RawState4 U E C} {t : TStep U E C}
+theorem legalStep_rawStep5 {ℓ : C → C → Prop} {M : RawState4 U E C} {t : GlobalStep U E C}
     (h : LegalStep ℓ M t) : RawStep5 ℓ M (apply M t) := by
   obtain ⟨g, m⟩ := M
   cases t with
-  | comp a d' =>
+  | compute a d' =>
     obtain ⟨d, hd, hl⟩ := h
     exact RawStep5.compute hd hl
   | write p d v =>
@@ -109,29 +109,29 @@ theorem legalStep_rawStep5 {ℓ : C → C → Prop} {M : RawState4 U E C} {t : T
   | spawn a b v e σ =>
     obtain ⟨d, hd, hb, he⟩ := h
     exact RawStep5.spawn σ hd hb he
-  | dup a b q f σ =>
+  | duplicate a b q f σ =>
     obtain ⟨hq, hoq, hoqd, hf⟩ := h
     exact RawStep5.duplicate (q := ⟨q, hq⟩) σ hoq hoqd hf
-  | xfer p q b =>
+  | transfer p q b =>
     obtain ⟨hp, hq, hoq, hoqd⟩ := h
     simp only [apply, hp, ↓reduceDIte]
     exact RawStep5.transfer (p := ⟨p, hp⟩) (q := ⟨q, hq⟩) rfl hoq hoqd
-  | redc e =>
+  | close e =>
     obtain ⟨he, ho, h₁, h₂⟩ := h
     exact RawStep5.close he ho h₁ h₂
-  | rede a =>
+  | terminate a =>
     exact RawStep5.terminate h.1 h.2
 
 /-- E-A2 core: a legal concrete path is a finite `M5` path, `M →₅* ApplyPath(M, w)`. -/
 theorem legalPath_steps {ℓ : C → C → Prop} :
-    ∀ {M : RawState4 U E C} {w : List (TStep U E C)},
+    ∀ {M : RawState4 U E C} {w : List (GlobalStep U E C)},
       LegalPath ℓ M w → (rawMachine5 ℓ).Steps M (applyPath M w)
   | _, [], _ => .refl _
   | _, _ :: _, ⟨h, hw⟩ => .step (legalStep_rawStep5 h) (legalPath_steps hw)
 
 /-- A legal concrete path preserves `M4/M5` validity (`im(o) ⊆ dom(Γ)`). -/
 theorem legalPath_valid {ℓ : C → C → Prop} :
-    ∀ {M : RawState4 U E C} {w : List (TStep U E C)},
+    ∀ {M : RawState4 U E C} {w : List (GlobalStep U E C)},
       Valid4 M → LegalPath ℓ M w → Valid4 (applyPath M w)
   | _, [], hv, _ => hv
   | M, t :: _, hv, ⟨h, hw⟩ =>

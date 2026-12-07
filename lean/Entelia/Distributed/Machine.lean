@@ -21,16 +21,16 @@ structure Right (W X E C : Type) where
 
 /-- D1: `e = (k, Right, Issued)`. -/
 structure DState (W X U E C : Type) where
-  k : EState U E C
-  right : Cre U → Option (Right W X E C)
+  k : EMState U E C
+  right : ExecutorIdentity U → Option (Right W X E C)
   issued : X → Prop
 
 /-- D6: transition labels. -/
 inductive Label (W X U E C : Type) where
-  | acquire (cre : Cre U) (w : W) (x : X)
-  | release (cre : Cre U) (w : W) (x : X)
-  | revoke (cre : Cre U)
-  | commit (cre : Cre U) (w : W) (x : X) (n : Nat) (lw : List (LStep E C))
+  | acquire (cre : ExecutorIdentity U) (w : W) (x : X)
+  | release (cre : ExecutorIdentity U) (w : W) (x : X)
+  | revoke (cre : ExecutorIdentity U)
+  | commit (cre : ExecutorIdentity U) (w : W) (x : X) (n : Nat) (lw : List (LStep E C))
   | restore (i : Nat)
 
 variable {W X U E C : Type} [DecidableEq U] [DecidableEq E] [CommMonoid C]
@@ -49,40 +49,40 @@ def NextRight (w : W) (x : X) (n obs : Nat) (ρ : E → E) :
     `Executable`. -/
 inductive DStepL (ℓ : C → C → Prop) (M0 : RawState4 U E C) :
     DState W X U E C → Label W X U E C → DState W X U E C → Prop where
-  | acquire {s : DState W X U E C} {cre : Cre U} {w : W} {x : X} {a : U} :
+  | acquire {s : DState W X U E C} {cre : ExecutorIdentity U} {w : W} {x : X} {a : U} :
       s.right cre = none →
-      (ids M0 s.k.J).exec a = some cre →
+      (identities M0 s.k.J).executor a = some cre →
       Executable M0 s.k a →
       ¬ s.issued x →
       DStepL ℓ M0 s (.acquire cre w x)
         { s with right := setAt s.right cre (some ⟨w, x, 0, observe s.k a, s.k.J.length⟩),
                  issued := fun y => s.issued y ∨ y = x }
-  | release {s : DState W X U E C} {cre : Cre U} {w : W} {x : X} {n obs : Nat}
+  | release {s : DState W X U E C} {cre : ExecutorIdentity U} {w : W} {x : X} {n obs : Nat}
       {Λ : LView E C} :
       s.right cre = some ⟨w, x, n, Λ, obs⟩ →
       DStepL ℓ M0 s (.release cre w x) { s with right := setAt s.right cre none }
-  | revoke {s : DState W X U E C} {cre : Cre U} :
+  | revoke {s : DState W X U E C} {cre : ExecutorIdentity U} :
       DStepL ℓ M0 s (.revoke cre) { s with right := setAt s.right cre none }
-  | commit {s : DState W X U E C} {cre : Cre U} {w : W} {x : X} {n obs : Nat}
+  | commit {s : DState W X U E C} {cre : ExecutorIdentity U} {w : W} {x : X} {n obs : Nat}
       {Λ : LView E C} {lw : List (LStep E C)} {a : U} {ρ : E → E}
-      {t : List (TStep U E C)} {r : Option (LView E C)} {k' : EState U E C}
+      {t : List (GlobalStep U E C)} {r : Option (LView E C)} {k' : EMState U E C}
       {r' : Option (Right W X E C)} :
       s.right cre = some ⟨w, x, n, Λ, obs⟩ →
-      (ids M0 s.k.J).exec a = some cre →
+      (identities M0 s.k.J).executor a = some cre →
       LExecN ℓ n Λ lw r →
       Realize ℓ M0 s.k a cre obs lw t ρ →
       Commit ℓ M0 s.k a t k' →
       NextRight w x n obs ρ r r' →
       DStepL ℓ M0 s (.commit cre w x n lw) { s with k := k', right := setAt s.right cre r' }
-  | commitEmpty {s : DState W X U E C} {cre : Cre U} {w : W} {x : X} {n obs : Nat}
-      {Λ : LView E C} {a : U} {V : Context E C} {k' : EState U E C} :
+  | commitEmpty {s : DState W X U E C} {cre : ExecutorIdentity U} {w : W} {x : X} {n obs : Nat}
+      {Λ : LView E C} {a : U} {V : Context E C} {k' : EMState U E C} :
       s.right cre = some ⟨w, x, n, Λ, obs⟩ →
-      (ids M0 s.k.J).exec a = some cre →
+      (identities M0 s.k.J).executor a = some cre →
       Λ.Rep V →
-      CommitEmpty M0 s.k a V k' →
+      EmptyCommit M0 s.k a V k' →
       DStepL ℓ M0 s (.commit cre w x n [])
         { s with k := k', right := setAt s.right cre (some ⟨w, x, n + 1, Λ, obs⟩) }
-  | restore {s : DState W X U E C} {i : Nat} {k' : EState U E C} :
+  | restore {s : DState W X U E C} {i : Nat} {k' : EMState U E C} :
       Restore M0 s.k i k' →
       DStepL ℓ M0 s (.restore i) { k := k', right := fun _ => none, issued := s.issued }
 

@@ -211,22 +211,22 @@ theorem regStep_keep {ℓ : C → C → Prop} (hdec : ∀ st, R.dec (R.enc st) =
     exact hst st hd _ _ (hsub _ hm)
 
 /-- Registration consistency for the registry program: in every state of a CEM run in which
-    every commit of the registry `gen r0` is empty or a step of its program, with canonical
+    every commit of the registry `initial r0` is empty or a step of its program, with canonical
     names, from an initial state where its entries are its endpoints, every entry of the
     registry's data is an endpoint the registry owns. -/
 theorem c_registration_prog {W U : Type} [DecidableEq U] {ℓ : C → C → Prop}
     {M0 : RawState4 U (CName E0 X) C} (hv : Valid4 M0) (hdec : ∀ st, R.dec (R.enc st) = some st)
-    {r0 : U} (h0 : RegAt M0 (RegOf R) (.gen r0) []) {s : DState W X U (CName E0 X) C}
+    {r0 : U} (h0 : RegAt M0 (RegOf R) (.initial r0) []) {s : DState W X U (CName E0 X) C}
     (hs : StateMachine.Steps ⟨fun s s' => ∃ l, CStepL ℓ M0 s l s' ∧
-      ∀ w x n lw, l = .commit (.gen r0) w x n lw → ∀ r, s.right (.gen r0) = some r →
+      ∀ w x n lw, l = .commit (.initial r0) w x n lw → ∀ r, s.right (.initial r0) = some r →
         (lw = [] ∨ RegStep R r.view lw) ∧ Canonical r.rid r.count 1 lw⟩ (dinit M0) s) :
-    ∀ b d q, (ids M0 s.k.J).exec b = some (.gen r0) → s.k.M.2.lookup b = some d →
+    ∀ b d q, (identities M0 s.k.J).executor b = some (.initial r0) → s.k.M.2.lookup b = some d →
       RegOf R d q → ownerOf s.k.M q = some b := by
   have hmap : ∀ s1 s2 : DState W X U (CName E0 X) C,
       StateMachine.Steps ⟨fun s s' => ∃ l, CStepL ℓ M0 s l s' ∧
-        ∀ w x n lw, l = .commit (.gen r0) w x n lw → ∀ r, s.right (.gen r0) = some r →
+        ∀ w x n lw, l = .commit (.initial r0) w x n lw → ∀ r, s.right (.initial r0) = some r →
           (lw = [] ∨ RegStep R r.view lw) ∧ Canonical r.rid r.count 1 lw⟩ s1 s2 →
-      StateMachine.Steps ⟨fun s s' => ∃ l, RStepL ℓ M0 (RegOf R) (.gen r0) s l s'⟩ s1 s2 := by
+      StateMachine.Steps ⟨fun s s' => ∃ l, RStepL ℓ M0 (RegOf R) (.initial r0) s l s'⟩ s1 s2 := by
     intro s1 s2 h
     induction h with
     | refl => exact .refl _

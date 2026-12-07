@@ -37,7 +37,7 @@ local notation "E" => CName E0 X
 local notation "C" => Msgs Msg
 
 /-- An entry of a history retained at `t` is a commit of its executor, made before `t`. -/
-theorem retained_commitsAt {cre : Cre U} {tr : List (TraceStep W X U E C)} :
+theorem retained_commitsAt {cre : ExecutorIdentity U} {tr : List (TraceStep W X U E C)} :
     ∀ (t : Nat) {c : CommittedExecution E C}, c ∈ retainedHistory cre (tr.take t) →
       CommitsAt tr c.traceIndex cre c.view c.steps ∧ c.traceIndex < t
   | 0, c, hc => by simp [retainedHistory, historyFrom] at hc
@@ -81,7 +81,7 @@ theorem retained_commitsAt {cre : Cre U} {tr : List (TraceStep W X U E C)} :
         exact ⟨h1, by omega⟩
 
 /-- An endpoint has one owner, so one owning executor. -/
-theorem ownerIs_unique {M0 : RawState4 U E C} {s : DState W X U E C} {cre cre' : Cre U}
+theorem ownerIs_unique {M0 : RawState4 U E C} {s : DState W X U E C} {cre cre' : ExecutorIdentity U}
     {p : Endpoint E} (h : OwnerIs M0 s cre p) (h' : OwnerIs M0 s cre' p) : cre = cre' := by
   obtain ⟨a, ha, ho⟩ := h
   obtain ⟨a', ha', ho'⟩ := h'
@@ -93,15 +93,15 @@ theorem ownerIs_unique {M0 : RawState4 U E C} {s : DState W X U E C} {cre cre' :
 /-- A transfer of `p` in a commit is by the executor that owns `p` at the commit's start. -/
 theorem xfer_owner {ℓ : C → C → Prop} {M0 : RawState4 U E C} {tr : List (TraceStep W X U E C)}
     (hrun : RunHypotheses ℓ M0 tr) (hcan : CanonicalNamesAll tr) {t : Nat}
-    {cre : Cre U} {Λ : LView E C} {lw : List (LStep E C)} (hcom : CommitsAt tr t cre Λ lw)
-    {i : Nat} {p q : Endpoint E} (hi : lw[i]? = some (.xfer p q)) {creO : Cre U}
+    {cre : ExecutorIdentity U} {Λ : LView E C} {lw : List (LStep E C)} (hcom : CommitsAt tr t cre Λ lw)
+    {i : Nat} {p q : Endpoint E} (hi : lw[i]? = some (.xfer p q)) {creO : ExecutorIdentity U}
     (hO : OwnerIs M0 (stateAt M0 tr t) creO p) : creO = cre := by
   have hne : lw ≠ [] := fun h0 => by simp [h0] at hi
   obtain ⟨a, tt, ha, hw, -, -, ⟨-, hrz⟩, -, -, -⟩ := core_commit_at hrun (hcan cre) hcom hne
   obtain ⟨t0, ht0, c, ht⟩ := hrz _ _ hi
   subst ht
   obtain ⟨hpre1, -, -, -⟩ := path_split hw ht0
-  have hact : actor (applyPath (stateAt M0 tr t).k.M (tt.take i)) (TStep.xfer p q c) = some a :=
+  have hact : actor (applyPath (stateAt M0 tr t).k.M (tt.take i)) (GlobalStep.transfer p q c) = some a :=
     path_actor hw ht0
   obtain ⟨aO, haO, hownO⟩ := hO
   by_cases he : aO = a
@@ -188,7 +188,7 @@ theorem system_composition {N K : Type} (I : Instance E C) (T : I.T → Prop) (M
   have hVP := validE_at hrun cP.traceIndex
   have hVP1 := validE_at hrun (cP.traceIndex + 1)
   have hbdom1 : b ∈ (stateAt M0 tr (cP.traceIndex + 1)).k.M.2.dom := FinMap.mem_dom_iff_exists.2 ⟨v, hbv⟩
-  obtain ⟨cre0, hcre0⟩ : ∃ cre0, (ids M0 (stateAt M0 tr (cP.traceIndex + 1)).k.J).exec b = some cre0 :=
+  obtain ⟨cre0, hcre0⟩ : ∃ cre0, (identities M0 (stateAt M0 tr (cP.traceIndex + 1)).k.J).executor b = some cre0 :=
     Option.isSome_iff_exists.1 ((hVP1.2.2.2.2.1 b).2 hbdom1)
   have hB1 : OwnerIs M0 (stateAt M0 tr (cP.traceIndex + 1)) cre0 hd.childEnd :=
     ⟨b, hcre0, (hbown _).2 (Or.inr (Or.inr ⟨hd, rfl, rfl⟩))⟩
@@ -207,9 +207,9 @@ theorem system_composition {N K : Type} (I : Instance E C) (T : I.T → Prop) (M
   have hAB : creA ≠ cre0 := by
     intro he
     have hid := hcre0
-    rw [ids_commit hJP] at hid
+    rw [identities_commit hJP] at hid
     rcases idPath_exec_cases hid with h1 | ⟨mB, h1⟩
-    · have : ((ids M0 (stateAt M0 tr cP.traceIndex).k.J).exec b).isSome = true := by rw [h1]; rfl
+    · have : ((identities M0 (stateAt M0 tr cP.traceIndex).k.J).executor b).isSome = true := by rw [h1]; rfl
       exact hbdom ((hVP.2.2.2.2.1 b).1 this)
     · obtain ⟨a0, ha0, -⟩ := hAgL
       rw [he, h1] at ha0

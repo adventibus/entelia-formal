@@ -186,7 +186,7 @@ theorem d_W : D_W (W := W) (X := X) ℓ M0 := by
   exact ⟨h1, r.view.inc p, (hrep.2.2 p).1 hp', h2⟩
 
 /-- The view observed at acquisition, as an EM context, is the executor's context. -/
-theorem rep_observe {k : EState U E C} {a : U} {d : C} (hd : k.M.2.lookup a = some d) :
+theorem rep_observe {k : EMState U E C} {a : U} {d : C} (hd : k.M.2.lookup a = some d) :
     (observe k a).Rep ⟨d, k.M.1.ownedEndpoints a, incomingPayloads k.M.1 a⟩ := by
   refine ⟨by simp [observe, hd], fun r => ⟨fun h => ownerOf_of_mem_ownedRefs h,
     fun h => mem_ownedRefs h⟩, fun r => ⟨fun h => ?_, fun h => ?_⟩⟩

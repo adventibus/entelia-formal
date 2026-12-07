@@ -24,15 +24,15 @@ def D_O : Prop :=
 /-- D-V1: a commit of another executor preserves `Rel`, with the same view: what it wrote
     to a known endpoint is exactly the new recorded arrival. -/
 def D_V1 : Prop :=
-  ∀ (Λ : LView E C) obs (k k' : EState U E C) cre c t,
-    ValidE ℓ M0 k → obs ≤ k.J.length → Rel M0 Λ obs k cre → (ids M0 k.J).exec c ≠ some cre →
+  ∀ (Λ : LView E C) obs (k k' : EMState U E C) cre c t,
+    ValidE ℓ M0 k → obs ≤ k.J.length → Rel M0 Λ obs k cre → (identities M0 k.J).executor c ≠ some cre →
     Commit ℓ M0 k c t k' → Rel M0 Λ obs k' cre
 
 /-- D-V2: the activation's own realized commit preserves `Rel` for the updated view, with
     the same observation position and the recorded arrivals kept. -/
 def D_V2 : Prop :=
-  ∀ (Λ Λ' Λ'' : LView E C) obs (k k' : EState U E C) cre a lw t ρ,
-    ValidE ℓ M0 k → obs ≤ k.J.length → Rel M0 Λ obs k cre → (ids M0 k.J).exec a = some cre →
+  ∀ (Λ Λ' Λ'' : LView E C) obs (k k' : EMState U E C) cre a lw t ρ,
+    ValidE ℓ M0 k → obs ≤ k.J.length → Rel M0 Λ obs k cre → (identities M0 k.J).executor a = some cre →
     LExec ℓ Λ lw (some Λ') → Realize ℓ M0 k a cre obs lw t ρ → Commit ℓ M0 k a t k' →
     UpdR ρ Λ' Λ'' → Rel M0 Λ'' obs k' cre
 
@@ -41,8 +41,8 @@ def D_V2 : Prop :=
     legal execution meeting the `term` condition is realized by a commit of `a`, and if the
     activation continues its updated view exists. -/
 def D_T [Infinite U] [Infinite E] : Prop :=
-  ∀ (Λ : LView E C) obs (k : EState U E C) cre a (lw : List (LStep E C)) r,
-    ValidE ℓ M0 k → obs ≤ k.J.length → Rel M0 Λ obs k cre → (ids M0 k.J).exec a = some cre →
+  ∀ (Λ : LView E C) obs (k : EMState U E C) cre a (lw : List (LStep E C)) r,
+    ValidE ℓ M0 k → obs ≤ k.J.length → Rel M0 Λ obs k cre → (identities M0 k.J).executor a = some cre →
     LExec ℓ Λ lw r → TermSide k a Λ lw →
     ∃ t ρ k', Realize ℓ M0 k a cre obs lw t ρ ∧ Commit ℓ M0 k a t k' ∧
       ∀ Λ', r = some Λ' → ∃ Λ'', UpdR ρ Λ' Λ''
@@ -50,8 +50,8 @@ def D_T [Infinite U] [Infinite E] : Prop :=
 /-- D-T exactness: a realizable local execution meets the `term` condition, so D-T assumes
     exactly what a realization needs. -/
 def D_T_exact : Prop :=
-  ∀ (Λ : LView E C) obs (k : EState U E C) cre a (lw : List (LStep E C)) r t ρ,
-    ValidE ℓ M0 k → Rel M0 Λ obs k cre → (ids M0 k.J).exec a = some cre →
+  ∀ (Λ : LView E C) obs (k : EMState U E C) cre a (lw : List (LStep E C)) r t ρ,
+    ValidE ℓ M0 k → Rel M0 Λ obs k cre → (identities M0 k.J).executor a = some cre →
     LExec ℓ Λ lw r → Realize ℓ M0 k a cre obs lw t ρ → TermSide k a Λ lw
 
 /-- D-I (closed observed views are exact): in a reachable state, a right with number `0`
@@ -59,7 +59,7 @@ def D_T_exact : Prop :=
 def D_I : Prop :=
   Valid4 M0 → ∀ s : DState W X U E C, ReachD ℓ M0 s →
     ∀ cre w x (Λ : LView E C) obs a, s.right cre = some ⟨w, x, 0, Λ, obs⟩ → Closed Λ →
-      (ids M0 s.k.J).exec a = some cre → ∀ p, ownerOf s.k.M p = some a → Λ.owned p
+      (identities M0 s.k.J).executor a = some cre → ∀ p, ownerOf s.k.M p = some a → Λ.owned p
 
 /-- D-T at the DEM (applicable commit): in a reachable state, with a valid initial state
     and infinitely many names, every local execution under a held right is committed: an
@@ -68,7 +68,7 @@ def D_I : Prop :=
 def D_T_commit [Infinite U] [Infinite E] : Prop :=
   Valid4 M0 → ∀ s : DState W X U E C, ReachD ℓ M0 s →
     ∀ cre w x n (Λ : LView E C) obs a (lw : List (LStep E C)) r,
-      s.right cre = some ⟨w, x, n, Λ, obs⟩ → (ids M0 s.k.J).exec a = some cre →
+      s.right cre = some ⟨w, x, n, Λ, obs⟩ → (identities M0 s.k.J).executor a = some cre →
       LExecN ℓ n Λ lw r → ∃ s', DStepL ℓ M0 s (.commit cre w x n lw) s'
 
 /-- D12 (the empty commit is accepted): in a reachable state, every held right commits
@@ -76,7 +76,7 @@ def D_T_commit [Infinite U] [Infinite E] : Prop :=
 def D_T_empty : Prop :=
   Valid4 M0 → ∀ s : DState W X U E C, ReachD ℓ M0 s →
     ∀ cre w x n (Λ : LView E C) obs a,
-      s.right cre = some ⟨w, x, n, Λ, obs⟩ → (ids M0 s.k.J).exec a = some cre →
+      s.right cre = some ⟨w, x, n, Λ, obs⟩ → (identities M0 s.k.J).executor a = some cre →
       ∃ s', DStepL ℓ M0 s (.commit cre w x n []) s'
 
 /-- D-W (the declared view is a context of the executor): in a reachable state, the view of
@@ -86,20 +86,20 @@ def D_T_empty : Prop :=
     executable again (E12.3). -/
 def D_W : Prop :=
   Valid4 M0 → ∀ s : DState W X U E C, ReachD ℓ M0 s →
-    ∀ cre r a (V : Context E C), s.right cre = some r → (ids M0 s.k.J).exec a = some cre →
+    ∀ cre r a (V : Context E C), s.right cre = some r → (identities M0 s.k.J).executor a = some cre →
       r.view.Rep V →
       s.k.M.2.lookup a = some V.data ∧
       ∀ p, p ∈ V.owned → ownerOf s.k.M p = some a ∧ ∃ u, V.incoming.lookup p = some u ∧
-        payloadOf s.k.M p.dual = some (u + Arr s.k.J r.obs cre (ids M0 s.k.J).chan p)
+        payloadOf s.k.M p.dual = some (u + Arr s.k.J r.obs cre (identities M0 s.k.J).channel p)
 
 /-- D-1 (soundness): every transition leaves `k`, or is an EM transition of it: a commit,
     an empty commit or a restore. -/
 def D_1 : Prop :=
-  ∀ s s' : DState W X U E C, DStep ℓ M0 s s' → s'.k = s.k ∨ EStep ℓ M0 s.k s'.k
+  ∀ s s' : DState W X U E C, DStep ℓ M0 s s' → s'.k = s.k ∨ EMStep ℓ M0 s.k s'.k
 
 /-- D-1, corollary: the EM state of a reachable DEM state is a reachable EM state. -/
 def D_1_reach : Prop :=
-  ∀ s : DState W X U E C, ReachD ℓ M0 s → Reach ℓ M0 s.k
+  ∀ s : DState W X U E C, ReachD ℓ M0 s → EMReachable ℓ M0 s.k
 
 /-- D-2 (exclusive rights). In every reachable state a held right was issued and belongs to
     one executor. Along any run, a right that is no longer held is never held again, and a

@@ -56,47 +56,47 @@ variable {W X U : Type} [DecidableEq U]
 
 /-- S3.1: the commit `commit(cre, w, x, n, ŵ)` conforms in `s`: the right's view and `ŵ` are
     in the program relation (for `ŵ = []`, the empty commit, S2.4). -/
-def ConfCommit (I : Instance E C) (s : DState W X U E C) (cre : Cre U) (lw : List (LStep E C)) :
+def ConfCommit (I : Instance E C) (s : DState W X U E C) (cre : ExecutorIdentity U) (lw : List (LStep E C)) :
     Prop :=
   ∀ r, s.right cre = some r → Prog I r.view lw
 
 /-- The transition `s → s'` creates an executor whose identity is in `A`: a live executor
     of `s'` has an identity allocated by the record this transition appends. -/
-def Creates (M0 : RawState4 U E C) (A : Cre U → Prop) (s s' : DState W X U E C) : Prop :=
-  ∃ b m, (ids M0 s'.k.J).exec b = some (.alloc s.k.η (s.k.J.length + 1) m) ∧
-    A (.alloc s.k.η (s.k.J.length + 1) m)
+def Creates (M0 : RawState4 U E C) (A : ExecutorIdentity U → Prop) (s s' : DState W X U E C) : Prop :=
+  ∃ b m, (identities M0 s'.k.J).executor b = some (.allocated s.k.η (s.k.J.length + 1) m) ∧
+    A (.allocated s.k.η (s.k.J.length + 1) m)
 
 /-- S3.2: a DEM step that conforms for `A`: every commit of an executor of `A`, and every
     commit that creates an executor of `A`, conforms. Nothing is required of other
     commits. -/
-def SStepL (I : Instance E C) (M0 : RawState4 U E C) (A : Cre U → Prop)
+def SStepL (I : Instance E C) (M0 : RawState4 U E C) (A : ExecutorIdentity U → Prop)
     (s : DState W X U E C) (l : Label W X U E C) (s' : DState W X U E C) : Prop :=
   DStepL I.ℓ M0 s l s' ∧
     ∀ cre w x n lw, l = .commit cre w x n lw → (A cre ∨ Creates M0 A s s') →
       ConfCommit I s cre lw
 
 /-- S3.2: DEM runs that conform for `A`, as a state machine. -/
-def sem (I : Instance E C) (M0 : RawState4 U E C) (A : Cre U → Prop) :
+def sem (I : Instance E C) (M0 : RawState4 U E C) (A : ExecutorIdentity U → Prop) :
     StateMachine (DState W X U E C) where
   δ s s' := ∃ l, SStepL I M0 A s l s'
 
 /-- S3.2: `s` is reached by a run that conforms for `A`. -/
-def SReach (I : Instance E C) (M0 : RawState4 U E C) (A : Cre U → Prop)
+def SReach (I : Instance E C) (M0 : RawState4 U E C) (A : ExecutorIdentity U → Prop)
     (s : DState W X U E C) : Prop :=
   (sem I M0 A).Steps (dinit M0) s
 
 /-- S3.2: every executor of `A` in `M0` starts in a typed initial state. -/
-def InitTyped (I : Instance E C) (M0 : RawState4 U E C) (A : Cre U → Prop) : Prop :=
-  ∀ a d, M0.2.lookup a = some d → A (.gen a) → TypedInit I d
+def InitTyped (I : Instance E C) (M0 : RawState4 U E C) (A : ExecutorIdentity U → Prop) : Prop :=
+  ∀ a d, M0.2.lookup a = some d → A (.initial a) → TypedInit I d
 
 /-- The data an executor was created with, read from the journal: its data in `M0`, or the
     data of the spawn step that allocated its identity. -/
-def creData (M0 : RawState4 U E C) (J : List (Record U E C)) : Cre U → Option C
-  | .gen a => M0.2.lookup a
-  | .alloc g i n =>
+def creData (M0 : RawState4 U E C) (J : List (Record U E C)) : ExecutorIdentity U → Option C
+  | .initial a => M0.2.lookup a
+  | .allocated g i n =>
       match J[i - 1]? with
       | some j =>
-          if j.gen = g then
+          if j.generation = g then
             match j.steps[n - 1]? with
             | some (.spawn _ _ v _ _) => some v
             | _ => none

@@ -1100,7 +1100,7 @@ variable {ℓ : Msgs Msg → Msgs Msg → Prop}
 
 /-- A property of every commit of `cre` under its right holds of every retained commit, at
     every point of the trace (restores only drop commits). -/
-theorem historyFrom_all {E1 Cc : Type} [CommMonoid Cc] {P : LView E1 Cc → List (LStep E1 Cc) → Prop} {cre : Cre U} :
+theorem historyFrom_all {E1 Cc : Type} [CommMonoid Cc] {P : LView E1 Cc → List (LStep E1 Cc) → Prop} {cre : ExecutorIdentity U} :
     ∀ (tr : List (TraceStep Wk X U E1 Cc)) (j : Nat) (h : List (CommittedExecution E1 Cc)),
       (∀ c ∈ h, P c.view c.steps) →
       (∀ st ∈ tr, ∀ a rid n lw r, st.l = .commit cre a rid n lw → st.pre.right cre = some r →
@@ -1129,7 +1129,7 @@ theorem historyFrom_all {E1 Cc : Type} [CommMonoid Cc] {P : LView E1 Cc → List
 
 /-- Conformance throughout a trace, from conformance of each commit of `cre` under its right. -/
 theorem conformsThroughout_of_commits {P : LView (CName E0 X) (Msgs Msg) → List (LStep (CName E0 X) (Msgs Msg)) → Prop}
-    {cre : Cre U} {tr : List (TraceStep Wk X U (CName E0 X) (Msgs Msg))}
+    {cre : ExecutorIdentity U} {tr : List (TraceStep Wk X U (CName E0 X) (Msgs Msg))}
     (hc : ∀ st ∈ tr, ∀ a rid n lw r, st.l = .commit cre a rid n lw → st.pre.right cre = some r →
       P r.view lw) :
     ConformsThroughout (fun h => ∀ c ∈ h, P c.view c.steps) cre tr := fun t _ =>
@@ -1156,11 +1156,11 @@ theorem stateFrom_journal {M0 : RawState4 U (CName E0 X) (Msgs Msg)} :
 
 /-- Creation data read from a journal stays in every extension of it. -/
 theorem creData_prefix {E1 Cc : Type} [CommMonoid Cc] {M0 : RawState4 U E1 Cc} {J J' : List (Record U E1 Cc)}
-    (hp : J <+: J') {c : Cre U} {d : Cc} (h : creData M0 J c = some d) : creData M0 J' c = some d := by
+    (hp : J <+: J') {c : ExecutorIdentity U} {d : Cc} (h : creData M0 J c = some d) : creData M0 J' c = some d := by
   obtain ⟨L, rfl⟩ := hp
   cases c with
-  | gen a => exact h
-  | alloc g i n =>
+  | initial a => exact h
+  | allocated g i n =>
     simp only [creData] at h ⊢
     cases hj : J[i - 1]? with
     | none => rw [hj] at h; cases h
@@ -1178,7 +1178,7 @@ theorem ProviderParams.provider_conforms {W : ProviderParams (CName E0 X) Msg}
     {M0 : RawState4 U (CName E0 X) (Msgs Msg)} {tr : List (TraceStep Wk X U (CName E0 X) (Msgs Msg))}
     (hrun : CoreRun ℓ M0 tr) (hv : Valid4 M0) (hans : W.Answers)
     (hstop : StopReserved W.π W.role.isRequest) (hget : ∀ x, W.get (W.enc x) = some x)
-    {cre : Cre U}
+    {cre : ExecutorIdentity U}
     (hinit : ∀ t ≤ tr.length, ∀ d, creData M0 (stateAt M0 tr t).k.J cre = some d → W.get d = some [])
     (hB : ConformsThroughout (fun h => ∀ c ∈ h, (W.prog I τ).B c.view c.steps) cre tr) :
     ConformsThroughout (Provider.Contract W.π W.ρE W.role) cre tr := by

@@ -25,7 +25,7 @@ section History
 
 variable {W X U E C : Type} [DecidableEq U]
 
-theorem historyFrom_append (cre : Cre U) :
+theorem historyFrom_append (cre : ExecutorIdentity U) :
     ∀ (k : Nat) (h : List (CommittedExecution E C)) (l : List (TraceStep W X U E C))
       (st : TraceStep W X U E C),
       historyFrom cre k h (l ++ [st]) = historyStep cre (k + l.length) (historyFrom cre k h l) st
@@ -36,7 +36,7 @@ theorem historyFrom_append (cre : Cre U) :
     congr 1
     omega
 
-theorem retainedHistory_succ (cre : Cre U) {tr : List (TraceStep W X U E C)} {j : Nat}
+theorem retainedHistory_succ (cre : ExecutorIdentity U) {tr : List (TraceStep W X U E C)} {j : Nat}
     {st : TraceStep W X U E C} (hj : tr[j]? = some st) :
     retainedHistory cre (tr.take (j + 1)) = historyStep cre j (retainedHistory cre (tr.take j)) st := by
   have hlt : j < tr.length := by
@@ -64,22 +64,22 @@ local notation "E" => CName E0 X
 
 /-- Retained commits of `creR` lie below the journal, at or after the record that created the
     identity they were made under. -/
-def HistoryBelow (creR : Cre U) (J : List (Record U E C)) (h : List (CommittedExecution E C)) :
+def HistoryBelow (creR : ExecutorIdentity U) (J : List (Record U E C)) (h : List (CommittedExecution E C)) :
     Prop :=
-  ∀ c ∈ h, c.journalPosition < J.length ∧ ∀ g i n, creR = .alloc g i n → i ≤ c.journalPosition
+  ∀ c ∈ h, c.journalPosition < J.length ∧ ∀ g i n, creR = .allocated g i n → i ≤ c.journalPosition
 
 theorem alloc_le_length {M0 : RawState4 U E C} {J : List (Record U E C)} {a : U} {g i n : Nat}
-    (h : (ids M0 J).exec a = some (.alloc g i n)) : i ≤ J.length := by
-  obtain ⟨_, hj, _⟩ := ids_exec_alloc h
+    (h : (identities M0 J).executor a = some (.allocated g i n)) : i ≤ J.length := by
+  obtain ⟨_, hj, _⟩ := identities_executor_allocated h
   have : i - 1 < J.length := by
     rcases Nat.lt_or_ge (i - 1) J.length with h1 | h1
     · exact h1
     · simp [List.getElem?_eq_none h1] at hj
   omega
 
-theorem historyBelow_append {M0 : RawState4 U E C} {creR : Cre U} {J : List (Record U E C)}
+theorem historyBelow_append {M0 : RawState4 U E C} {creR : ExecutorIdentity U} {J : List (Record U E C)}
     {h : List (CommittedExecution E C)} {a : U} {rec : Record U E C} {j : Nat} {Λ : LView E C}
-    {lw : List (LStep E C)} (hI : HistoryBelow creR J h) (hid : (ids M0 J).exec a = some creR) :
+    {lw : List (LStep E C)} (hI : HistoryBelow creR J h) (hid : (identities M0 J).executor a = some creR) :
     HistoryBelow creR (J ++ [rec]) (h ++ [⟨j, J.length, Λ, lw⟩]) := by
   intro c hc
   rcases List.mem_append.1 hc with hc | hc
@@ -91,7 +91,7 @@ theorem historyBelow_append {M0 : RawState4 U E C} {creR : Cre U} {J : List (Rec
     subst he
     exact alloc_le_length hid
 
-theorem historyBelow_keep {creR : Cre U} {J : List (Record U E C)}
+theorem historyBelow_keep {creR : ExecutorIdentity U} {J : List (Record U E C)}
     {h : List (CommittedExecution E C)} {rec : Record U E C} (hI : HistoryBelow creR J h) :
     HistoryBelow creR (J ++ [rec]) h := by
   intro c hc
@@ -99,7 +99,7 @@ theorem historyBelow_keep {creR : Cre U} {J : List (Record U E C)}
   exact ⟨by simp; omega, h2⟩
 
 /-- `HistoryBelow` across one CEM transition. -/
-theorem historyBelow_step {M0 : RawState4 U E C} {creR : Cre U}
+theorem historyBelow_step {M0 : RawState4 U E C} {creR : ExecutorIdentity U}
     {h : List (CommittedExecution E C)} {s s' : DState W X U E C} {l : Label W X U E C} (j : Nat)
     (hst : CStepL ℓ M0 s l s') (hI : HistoryBelow creR s.k.J h) :
     HistoryBelow creR s'.k.J (historyStep creR j h ⟨s, l, s'⟩) := by
@@ -142,18 +142,18 @@ theorem historyBelow_step {M0 : RawState4 U E C} {creR : Cre U}
 /-- `rInv_step` for a registry created in `M0` or at run time: a registry created by
     another executor's commit satisfies the invariant by `hnew`. -/
 theorem rInv_step_created {M0 : RawState4 U E C} (hv : Valid4 M0) {Reg : C → Endpoint E → Prop}
-    {creR : Cre U} {s s' : DState W X U E C} {l : Label W X U E C} (hs : ReachD ℓ M0 s)
+    {creR : ExecutorIdentity U} {s s' : DState W X U E C} {l : Label W X U E C} (hs : ReachD ℓ M0 s)
     (hst : CStepL ℓ M0 s l s')
     (hconf : ∀ w x n lw, l = .commit creR w x n lw → ∀ r, s.right creR = some r →
       RegKeep ℓ Reg r.view lw ∧ Canonical r.rid r.count 1 lw)
-    (hnew : ∀ b g m, (ids M0 s'.k.J).exec b = some creR → b ∉ s.k.M.2.dom →
-      creR = .alloc g (s.k.J.length + 1) m → s'.k.J.length = s.k.J.length + 1 → ∀ d q,
+    (hnew : ∀ b g m, (identities M0 s'.k.J).executor b = some creR → b ∉ s.k.M.2.dom →
+      creR = .allocated g (s.k.J.length + 1) m → s'.k.J.length = s.k.J.length + 1 → ∀ d q,
       s'.k.M.2.lookup b = some d → Reg d q → ownerOf s'.k.M q = some b)
     (hI : RInv M0 Reg creR s) : RInv M0 Reg creR s' := by
   obtain ⟨hP, hW⟩ := hI
   have hs' : ReachD ℓ M0 s' := reachD_step hs ⟨l, hst.toD⟩
-  have hV : ValidE ℓ M0 s.k := e_S2 hv s.k (d_1_reach (W := W) (X := X) s hs)
-  have hV' : ValidE ℓ M0 s'.k := e_S2 hv s'.k (d_1_reach (W := W) (X := X) s' hs')
+  have hV : ValidE ℓ M0 s.k := reachable_valid hv s.k (d_1_reach (W := W) (X := X) s hs)
+  have hV' : ValidE ℓ M0 s'.k := reachable_valid hv s'.k (d_1_reach (W := W) (X := X) s' hs')
   have hreg := regAt_of hV (prefInv_full hP)
   cases hst with
   | other h hne =>
@@ -186,7 +186,7 @@ theorem rInv_step_created {M0 : RawState4 U E C} (hv : Valid4 M0) {Reg : C → E
       · rw [setAt_ne _ _ hc] at hr; exact hW r hr q hq
     | commit _ _ hlx => exact absurd (hne _ _ _ _ _ rfl) hlx.1.1
     | @commitEmpty cre w x n obs Λ a V k' hR hid hrep hce =>
-      have hids := ids_empty hce
+      have hids := identities_emptyCommit hce
       obtain ⟨cre', _, _, hM, hJ, _⟩ := hce
       refine ⟨?_, fun r hr q hq => ?_⟩
       · show PrefInv (RegAt M0 Reg creR) k'.J
@@ -212,7 +212,7 @@ theorem rInv_step_created {M0 : RawState4 U E C} (hv : Valid4 M0) {Reg : C → E
   | @commit cre w x n obs Λ lw a ρ t r k' r' hR hid hlx hreal hcom hnext hPN =>
     have hcom0 := hcom
     obtain ⟨_, ⟨_, hw, hM⟩, _, hJ, _⟩ := hcom
-    have hids := ids_commit (M0 := M0) hJ
+    have hids := identities_commit (M0 := M0) hJ
     have hrep' : replay M0 k'.J = k'.M := hV'.2.2.1
     by_cases hc : creR = cre
     · -- the registry's own commit
@@ -235,7 +235,7 @@ theorem rInv_step_created {M0 : RawState4 U E C} (hv : Valid4 M0) {Reg : C → E
         rw [hids] at hb
         have hb' : b ∈ (applyPath s.k.M t).2.dom := FinMap.mem_dom_iff_exists.2 ⟨d, hd⟩
         by_cases hbd : b ∈ s.k.M.2.dom
-        · rw [path_ids_exec hw hbd hb'] at hb
+        · rw [path_identities_executor hw hbd hb'] at hb
           have hba : b = a := hV.2.2.2.2.2.1 b a _ hb hid
           subst hba
           exact absurd hb' hgone
@@ -282,13 +282,13 @@ theorem rInv_step_created {M0 : RawState4 U E C} (hv : Valid4 M0) {Reg : C → E
         rw [hids] at hb
         have hb' : b ∈ (applyPath s.k.M t).2.dom := FinMap.mem_dom_iff_exists.2 ⟨d, hd⟩
         by_cases hbd : b ∈ s.k.M.2.dom
-        · rw [path_ids_exec hw hbd hb'] at hb
+        · rw [path_identities_executor hw hbd hb'] at hb
           have hba : b ≠ a := fun h => hc (by subst h; rw [hb] at hid; exact Option.some.inj hid)
           rw [path_lookup_other hw hba hbd] at hd
           exact path_owner_keep hw hba (hreg b d q hb hd hq)
         · rcases idPath_exec_cases hb with h1 | ⟨m, h1⟩
           · exact absurd ((hV.2.2.2.2.1 b).1 (by rw [h1]; rfl)) hbd
-          · have := hnew b _ m (by show (ids M0 k'.J).exec b = _; rw [hJ]; exact hb0) hbd h1
+          · have := hnew b _ m (by show (identities M0 k'.J).executor b = _; rw [hJ]; exact hb0) hbd h1
               (by show k'.J.length = _; rw [hJ]; simp) d q
               (by show k'.M.2.lookup b = _; rw [hM]; exact hd) hq
             rwa [show k'.M = applyPath s.k.M t from hM] at this
@@ -372,7 +372,7 @@ theorem registration_consistency {N K : Type} (ℓ : C → C → Prop) (M0 : Raw
   intro j hj b d hb hd p hp
   obtain ⟨hI, -⟩ := key j hj
   have hV : ValidE ℓ M0 (stateAt M0 tr j).k :=
-    e_S2 (ℓ := ℓ) (M0 := M0) hrun.2.1 _
+    reachable_valid (ℓ := ℓ) (M0 := M0) hrun.2.1 _
       (d_1_reach (W := W) (X := X) (ℓ := ℓ) (M0 := M0) _ (core_run_reachable_dem hrun.1 j))
   exact regAt_of hV (prefInv_full hI.1) b d p hb hd hp
 
