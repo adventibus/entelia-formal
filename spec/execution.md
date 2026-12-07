@@ -532,7 +532,7 @@ Definitions in `lean/Entelia/Execution/` (`History`, `Commit`, `Worker`); proofs
 | the empty record $(a,(),\bar V)$ | `Record.declaredContext`: `some V̄` on a record with no steps, `none` on a non-empty record |
 | one record kind, $n\ge0$ (decision 4) | `LegalFrom`: each record is a legal sequence of $n\ge0$ steps of one actor, live if $n=0$, and carries a declared context exactly when it is empty (`decl.isSome = steps.isEmpty`); so every valid, hence every reachable, journal has this form |
 | the empty commit | `EmptyCommit`; `EMStep` is commit, empty commit or restore; `EMStepNonEmpty`/`emNonEmpty` is the EM before E12 |
-| $V_a(k)$, $\bar V_a(k)$, $\operatorname{Executable}$ | `ctx`, `lastDecl` (by the identity `cre`, so "since its allocation"), `Executable` |
+| $V_a(k)$, $\bar V_a(k)$, $\operatorname{Executable}$ | `context`, `lastDeclaredContext` (by the identity `actorIdentity`, so "since its allocation"), `Executable` |
 | $\operatorname{Basis}$, the basis condition | `Basis`, `BasisLt` (lexicographic); `CommitAt`, `EmptyCommitAt`: a proposal of basis $b$ applied only at a state of basis $b$, otherwise the existing commit |
 | E-SP 1, 2, 3 | `existing_steps_preserved`, `emptyCommit_journal_only`, `resource_states_preserved` (resource state, generation, and the generations and steps of the non-empty records) |
 | E-SP 5 | the theorems of E8 are proved for the extended `EMStep` and `LegalFrom` |

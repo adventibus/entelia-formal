@@ -77,7 +77,7 @@ $$O_a(k)=O^\Lambda\sqcup O^{\mathrm{hidden}}_a.$$
 
 A Worker computes a local execution: a finite sequence $\hat w=(\hat t_1,\ldots,\hat t_m)$, $m\ge1$, of local steps. Each local step is legal on the local view reached so far.
 
-The premises are exactly those of the $\mathsf M_5$ rules seen from the executor, as in Foundation Definition 5.2 (`localOpEnabled_iff_view`), plus Close. A local step names no other executor and no actual fresh name.
+The premises are exactly those of the $\mathsf M_5$ rules seen from the executor, as in Foundation Definition 5.2 (`localOperationEnabled_iff_context`), plus Close. A local step names no other executor and no actual fresh name.
 
 | Local step | Premise on $\Lambda=(d,O,h)$ | Effect on $\Lambda$ |
 |---|---|---|
