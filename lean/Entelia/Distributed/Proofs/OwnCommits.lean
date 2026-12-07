@@ -209,7 +209,7 @@ theorem localExecutionPath_terminate_ne_some {Λ Λ' : LocalView E C} {lw : List
 
 end Walk
 
-/-- One step of the realization walk: the concrete step and the next renaming and
+/-- One step of the realization walk: the global step and the next renaming and
     arrivals. -/
 def RealizationWalkStep (a : U) (ρ : E → E) (α : Endpoint E → C) :
     LocalStep E C → GlobalStep U E C → (E → E) → (Endpoint E → C) → Prop

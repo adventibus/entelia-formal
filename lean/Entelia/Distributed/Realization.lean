@@ -1,5 +1,5 @@
 /-
-  Entelia DEM — Local-view relation and realization (`spec/distributed.md` D4, D5)
+  Entelia DEM — View relation and realization (`spec/distributed.md` D4, D5)
 
   Arrivals are derived from the journal: the values other executors wrote to the incoming
   payload of a known endpoint, in records after the observation and after the endpoint's
@@ -51,7 +51,7 @@ def renameEndpoint (ρ : E → E) (p : Endpoint E) : Endpoint E := ⟨ρ p.chann
 /-- Arrivals reset on a new allocation of local name `e`: a new channel has none. -/
 def zeroAt (α : Endpoint E → C) (e : E) : Endpoint E → C := fun r => if r.channel = e then 0 else α r
 
-/-- D5: the realization walk. Each local step corresponds to one concrete step of actor
+/-- D5: the realization walk. Each local step corresponds to one global step of actor
     `a` under the current renaming `ρ`; a read leaves the local residual plus the recorded
     arrivals; an allocation maps its local name to the actual fresh name. The last
     argument is the final renaming. -/

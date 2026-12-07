@@ -86,7 +86,7 @@ inductive DEMStep (ℓ : C → C → Prop) (M0 : RawState4 U E C) :
       Restore M0 s.k i k' →
       DEMStep ℓ M0 s (.restore i) { k := k', right := fun _ => none, issued := s.issued }
 
-/-- D6: `→_E`. -/
+/-- D6: `→_D`. -/
 def AnyDEMStep (ℓ : C → C → Prop) (M0 : RawState4 U E C) (s s' : DEMState W X U E C) : Prop :=
   ∃ l, DEMStep ℓ M0 s l s'
 
@@ -98,7 +98,7 @@ def distributed (ℓ : C → C → Prop) (M0 : RawState4 U E C) : StateMachine (
 def distributedInit (M0 : RawState4 U E C) : DEMState W X U E C :=
   ⟨init M0, fun _ => none, fun _ => False⟩
 
-/-- D6: `Reach_E(e)`. -/
+/-- D6: `Reach_D(e)`. -/
 def DEMReachable (ℓ : C → C → Prop) (M0 : RawState4 U E C) (s : DEMState W X U E C) : Prop :=
   (distributed ℓ M0).Steps (distributedInit M0) s
 
