@@ -982,24 +982,24 @@ CEM	lean/Entelia/CEM/Names.lean	53	theorem	Entelia.CEM.pNames_alloc	Entelia.CEM.
 CEM	lean/Entelia/CEM/Names.lean	65	theorem	Entelia.CEM.mem_L_applyPath	Entelia.CEM.mem_L_applyPath	keep	mirrors EM mem_L_apply; L is the Foundation live-channel field
 CEM	lean/Entelia/CEM/Names.lean	90	theorem	Entelia.CEM.mem_L_replay	Entelia.CEM.mem_L_replay	keep	as above
 CEM	lean/Entelia/CEM/Names.lean	103	theorem	Entelia.CEM.fresh_step	Entelia.CEM.prescribed_fresh_step	abbreviation	one step keeps every later prescribed name (x,n,j) fresh
-CEM	lean/Entelia/CEM/Instance.lean	19	def	Entelia.CEM.Msgs	Entelia.CEM.Multiset	abbreviation	K2.1 finite multisets (free commutative monoid) as lists up to permutation; no Mathlib dependency so no clash; alt `MessageMultiset`
-CEM	lean/Entelia/CEM/Instance.lean	26	def	Entelia.CEM.Msgs.mk	Entelia.CEM.Multiset.mk	convention	follows Msgs rename
-CEM	lean/Entelia/CEM/Instance.lean	29	def	Entelia.CEM.Msgs.single	Entelia.CEM.Multiset.single	convention	follows Msgs rename
-CEM	lean/Entelia/CEM/Instance.lean	32	def	Entelia.CEM.Msgs.add	Entelia.CEM.Multiset.add	convention	follows Msgs rename
-CEM	lean/Entelia/CEM/Instance.lean	59	def	Entelia.CEM.Msgs.eraseOne	Entelia.CEM.Multiset.eraseOne	convention	follows Msgs rename (list helper)
-CEM	lean/Entelia/CEM/Instance.lean	63	theorem	Entelia.CEM.Msgs.perm_eraseOne	Entelia.CEM.Multiset.perm_eraseOne	convention	follows Msgs rename
-CEM	lean/Entelia/CEM/Instance.lean	76	def	Entelia.CEM.Msgs.permB	Entelia.CEM.Multiset.isPerm	abbreviation	Boolean permutation check; B suffix opaque
-CEM	lean/Entelia/CEM/Instance.lean	80	theorem	Entelia.CEM.Msgs.permB_sound	Entelia.CEM.Multiset.isPerm_sound	abbreviation	follows isPerm
-CEM	lean/Entelia/CEM/Instance.lean	92	theorem	Entelia.CEM.Msgs.permB_complete	Entelia.CEM.Multiset.isPerm_complete	abbreviation	follows isPerm
-CEM	lean/Entelia/CEM/Instance.lean	108	def	Entelia.CEM.Msgs.count	Entelia.CEM.Multiset.count	convention	follows Msgs rename
-CEM	lean/Entelia/CEM/Instance.lean	111	theorem	Entelia.CEM.Msgs.count_add	Entelia.CEM.Multiset.count_add	convention	follows Msgs rename
-CEM	lean/Entelia/CEM/Instance.lean	116	theorem	Entelia.CEM.Msgs.count_zero	Entelia.CEM.Multiset.count_zero	convention	follows Msgs rename
-CEM	lean/Entelia/CEM/Instance.lean	119	def	Entelia.CEM.Msgs.only	Entelia.CEM.Multiset.only	convention	follows Msgs rename; clear
-CEM	lean/Entelia/CEM/Instance.lean	123	theorem	Entelia.CEM.Msgs.only_perm	Entelia.CEM.Multiset.only_perm	convention	follows Msgs rename
-CEM	lean/Entelia/CEM/Instance.lean	137	def	Entelia.CEM.Msgs.theOnly	Entelia.CEM.Multiset.theOnly	convention	follows Msgs rename; clear
-CEM	lean/Entelia/CEM/Instance.lean	140	theorem	Entelia.CEM.Msgs.theOnly_single	Entelia.CEM.Multiset.theOnly_single	convention	follows Msgs rename
-CEM	lean/Entelia/CEM/Instance.lean	142	theorem	Entelia.CEM.Msgs.only_eq_some	Entelia.CEM.Multiset.only_eq_some	convention	follows Msgs rename
-CEM	lean/Entelia/CEM/Instance.lean	148	theorem	Entelia.CEM.Msgs.theOnly_eq_some	Entelia.CEM.Multiset.theOnly_eq_some	convention	follows Msgs rename
+CEM	lean/Entelia/CEM/Instance.lean	19	def	Entelia.CEM.Msgs	Entelia.CEM.MessageMultiset	abbreviation	K2.1 finite multisets (free commutative monoid) as lists up to permutation; no Mathlib dependency so no clash; alt `MessageMultiset`
+CEM	lean/Entelia/CEM/Instance.lean	26	def	Entelia.CEM.Msgs.mk	Entelia.CEM.MessageMultiset.mk	convention	follows Msgs rename
+CEM	lean/Entelia/CEM/Instance.lean	29	def	Entelia.CEM.Msgs.single	Entelia.CEM.MessageMultiset.single	convention	follows Msgs rename
+CEM	lean/Entelia/CEM/Instance.lean	32	def	Entelia.CEM.Msgs.add	Entelia.CEM.MessageMultiset.add	convention	follows Msgs rename
+CEM	lean/Entelia/CEM/Instance.lean	59	def	Entelia.CEM.Msgs.eraseOne	Entelia.CEM.MessageMultiset.eraseOne	convention	follows Msgs rename (list helper)
+CEM	lean/Entelia/CEM/Instance.lean	63	theorem	Entelia.CEM.Msgs.perm_eraseOne	Entelia.CEM.MessageMultiset.perm_eraseOne	convention	follows Msgs rename
+CEM	lean/Entelia/CEM/Instance.lean	76	def	Entelia.CEM.Msgs.permB	Entelia.CEM.MessageMultiset.isPerm	abbreviation	Boolean permutation check; B suffix opaque
+CEM	lean/Entelia/CEM/Instance.lean	80	theorem	Entelia.CEM.Msgs.permB_sound	Entelia.CEM.MessageMultiset.isPerm_sound	abbreviation	follows isPerm
+CEM	lean/Entelia/CEM/Instance.lean	92	theorem	Entelia.CEM.Msgs.permB_complete	Entelia.CEM.MessageMultiset.isPerm_complete	abbreviation	follows isPerm
+CEM	lean/Entelia/CEM/Instance.lean	108	def	Entelia.CEM.Msgs.count	Entelia.CEM.MessageMultiset.count	convention	follows Msgs rename
+CEM	lean/Entelia/CEM/Instance.lean	111	theorem	Entelia.CEM.Msgs.count_add	Entelia.CEM.MessageMultiset.count_add	convention	follows Msgs rename
+CEM	lean/Entelia/CEM/Instance.lean	116	theorem	Entelia.CEM.Msgs.count_zero	Entelia.CEM.MessageMultiset.count_zero	convention	follows Msgs rename
+CEM	lean/Entelia/CEM/Instance.lean	119	def	Entelia.CEM.Msgs.only	Entelia.CEM.MessageMultiset.only	convention	follows Msgs rename; clear
+CEM	lean/Entelia/CEM/Instance.lean	123	theorem	Entelia.CEM.Msgs.only_perm	Entelia.CEM.MessageMultiset.only_perm	convention	follows Msgs rename
+CEM	lean/Entelia/CEM/Instance.lean	137	def	Entelia.CEM.Msgs.theOnly	Entelia.CEM.MessageMultiset.theOnly	convention	follows Msgs rename; clear
+CEM	lean/Entelia/CEM/Instance.lean	140	theorem	Entelia.CEM.Msgs.theOnly_single	Entelia.CEM.MessageMultiset.theOnly_single	convention	follows Msgs rename
+CEM	lean/Entelia/CEM/Instance.lean	142	theorem	Entelia.CEM.Msgs.only_eq_some	Entelia.CEM.MessageMultiset.only_eq_some	convention	follows Msgs rename
+CEM	lean/Entelia/CEM/Instance.lean	148	theorem	Entelia.CEM.Msgs.theOnly_eq_some	Entelia.CEM.MessageMultiset.theOnly_eq_some	convention	follows Msgs rename
 CEM	lean/Entelia/CEM/Instance.lean	157	def	Entelia.CEM.cemInstance	Entelia.CEM.cemInstance	keep	the CEM instance (C_CEM, l_CEM, T, dec_CEM); clear
 CEM	lean/Entelia/CEM/Instance.lean	168	theorem	Entelia.CEM.cemInstance_dec	Entelia.CEM.cemInstance_dec_single	abbreviation	K2.3 one direction: dec of the singleton {enc x} is x
 CEM	lean/Entelia/CEM/Instance.lean	177	theorem	Entelia.CEM.cemInstance_dec_iff	Entelia.CEM.cemInstance_dec_iff	keep	K2.3 both directions; clear
@@ -1452,8 +1452,8 @@ CEM	lean/Entelia/CEM/Names.lean	19	constructor	Entelia.CEM.CName.init	Entelia.CE
 CEM	lean/Entelia/CEM/Names.lean	20	constructor	Entelia.CEM.CName.alloc	Entelia.CEM.ChannelName.allocated	term-unification	glossary ctors initial/allocated
 CEM	lean/Entelia/CEM/Programs.lean	263	constructor	Entelia.CEM.ProvStep.stop	Entelia.CEM.ProviderStep.terminate	term-unification	the commit [.term]; matches LocalStep.terminate and avoids Core X2 Stop request class
 CEM	lean/Entelia/CEM/Programs.lean	258	constructor	Entelia.CEM.ProvStep.handback	Entelia.CEM.ProviderStep.handBack	convention	constructors lowerCamelCase
-CEM	lean/Entelia/CEM/Instance.lean	36	instance	Entelia.CEM.Msgs (anonymous CommMonoid instance)	(auto name follows Multiset)	convention	anonymous; auto-generated name changes with Msgs
-CEM	lean/Entelia/CEM/Instance.lean	102	instance	Entelia.CEM.Msgs (anonymous DecidableEq instance)	(auto name follows Multiset)	convention	anonymous; auto-generated name changes with Msgs
+CEM	lean/Entelia/CEM/Instance.lean	36	instance	Entelia.CEM.Msgs (anonymous CommMonoid instance)	(auto name follows MessageMultiset)	convention	anonymous; auto-generated name changes with Msgs
+CEM	lean/Entelia/CEM/Instance.lean	102	instance	Entelia.CEM.Msgs (anonymous DecidableEq instance)	(auto name follows MessageMultiset)	convention	anonymous; auto-generated name changes with Msgs
 Core	lean/Entelia/Core/Admin.lean	37	inductive	Entelia.Core.RReq	Entelia.Core.Bootstrap.RootRequest	abbreviation	C11.2.2 Root requests create/register/unregister/lookup
 Core	lean/Entelia/Core/Admin.lean	45	inductive	Entelia.Core.Item	Entelia.Core.Bootstrap.AdminItem	convention	C11.1 administrative items; `Item` too generic
 Core	lean/Entelia/Core/Admin.lean	47	constructor	Entelia.Core.Item.regVia	Entelia.Core.Bootstrap.AdminItem.registerVia	abbreviation	C11.1 regVia(n,p); prose may keep regVia as notation

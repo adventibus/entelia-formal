@@ -1,4 +1,6 @@
-# Terminology and naming proposal for the formal repository (2026-12-07, for approval)
+# Terminology and naming proposal for the formal repository (2026-12-07)
+
+**Approved 2026-12-07** with two corrections: D8 uses `MessageMultiset`; D10 removes a duplicate only after its equivalence, or its subsumption by the retained theorem, is confirmed, and every removal is recorded (§8). The glossary (§2) is the canonical vocabulary of the formal specification and guides the terminology of the Rust Engine and SDKs; the software's module structure is decided separately. The semantic audit is strengthened (§7). No new mathematical concept, restriction, assumption or theorem requirement is introduced by this refactor.
 
 **Scope.** Mathematical Foundations, EM, DEM, SEM, CEM, Entelia-Core (Lean and specifications). SEL follows the outcome on `docs/sel-spec` after integration. Branch `chore/formal-naming`, from `develop`. **Nothing is renamed before approval.**
 
@@ -82,7 +84,7 @@ The ten pairs to be kept apart, then every other term the refactor fixes. "Prose
 | restore / recovery | **restore**: the EM transition to a journal prefix; **recovery**: continuing after Worker failure, revoke or restore | `restore` | EM E-D2 "prefix recovery" → "prefix restore" | — |
 | request / answer | request, **answer** (Core); SEL's call and reply are SEL's | `Outcome`, `AnswerOccurrence` | "response" in core.md C3.1 | one Core term |
 | acceptance | request acceptance (`accepts`); environment acceptance (`AcceptsEnvironment`) | — | "acceptance run" → "realization run" (D11) | three meanings today |
-| payload monoid of the CEM | message multiset | `Multiset` | `Msgs` | D8 |
+| payload monoid of the CEM | message multiset | `MessageMultiset` | `Msgs` | D8 |
 | normal transition of a Standard Program | normal transition (never bare "transition" where machine transitions are near) | `StandardProgram.T` | — | — |
 
 ## 3. Decisions for approval (with recommendation)
@@ -94,7 +96,7 @@ The ten pairs to be kept apart, then every other term the refactor fixes. "Prose
 - **D5. `GlobalStep`** for the EM's step with executor names (was `TStep`; spec "concrete step" → "global step"). *Recommended:* "concrete" belongs to the CEM.
 - **D6. `LExecN` → `LocalExecutionAtCount`.** It is a local execution with the right's commit count `n`, `term` only at `n = 0` from a closed view. "Committable" would make D-T at the DEM read as a tautology. *Recommended.*
 - **D7. Conformance ≠ contract satisfaction.** "Conforms" means a commit lies in $\mathcal B_\tau$. "Satisfies" means a contract holds of a history. *Recommended.*
-- **D8. `Msgs` → `Multiset`.** The repository has no Mathlib, so there is no clash. The alternative is `MessageMultiset`. *Recommended:* `Multiset`.
+- **D8. `Msgs` → `MessageMultiset`** (approved correction): it names the CEM's message representation, not a general mathematical collection.
 - **D9. Programs.**
   - `Instance.B` → `program`.
   - The dispatch relation `Prog` → `DispatchedProgram`, to avoid a field and a relation that differ only in case.
@@ -178,10 +180,27 @@ Module moves are placements, not renamings of declarations. Each is its own comm
 5. **Semantic audit (below)**, four gates, closing review, release candidate. The new v0.1.0 waits for your approval.
 6. **Integration:** `chore/formal-naming` → `develop` by pull request, then `develop` merged into `docs/sel-spec`, where SEL takes the new names before its Lean work starts.
 
-## 7. Semantic audit (how "no meaning changed" is shown)
+## 7. Semantic audit (approved, strengthened)
 
-- **Statement fingerprints.** Before and after, a small Lean metaprogram run outside the library dumps every declaration's name and type, fully elaborated, pretty-printed with full names. The "before" dump, rewritten with `correspondence.tsv`, must equal the "after" dump, declaration by declaration. The only differences allowed are the D10 removals, listed.
-- **Axioms.** The `#print axioms` output of `Checks.lean` is identical up to renaming: only `propext` and `Quot.sound`, with the same entries.
-- **Counts.** Declarations per kind are equal up to D10.
-- **Gates.** `lake build`; axioms; `lake env leanchecker Entelia`; no `sorry`, `admit` or `axiom`.
-- **Specifications.** A diff review confirms that only terms, Lean names and correspondence tables changed. Definitions, hypotheses and theorem statements are unchanged up to the glossary.
+Equal types alone do not show that a definition is preserved. The audit compares **normalized elaborated expressions under the rename correspondence**, not pretty-printed strings:
+- **Normalization.** A Lean metaprogram outside the library loads `Entelia` and serializes every constant's elaborated expressions:
+  - binder names are dropped (alpha-equivalence), and metadata is dropped;
+  - every constant and projection's structure name is written as a delimited full name;
+  - universe levels are written as they are.
+
+  The comparison applies the rename map to the names in the "before" serialization: declaration names, fields, constructors, module components of private names, and generated declarations by prefix.
+- **What is compared, declaration by declaration:**
+  - elaborated types of every constant;
+  - elaborated bodies of every definition, abbreviation and instance, including predicates and relations;
+  - inductives and structures: parameters, constructors with their types, and field names;
+  - theorem propositions;
+  - axiom dependencies of every constant.
+- **Generated declarations.** Recursors, `casesOn`, `noConfusion`, `match_`/`proof_` auxiliaries, equation lemmas and derived instances are mapped by prefix, or paired by identical normalized content when their generated name derives from a renamed type (`instDecidableEqRef`). Every pairing is listed.
+- **Approved removals (D10)** are listed with their justification. Callers' proofs may then differ; proof terms are not compared.
+- **Proof terms need not be identical.** Theorem propositions and definition bodies must be.
+- **Gates:** `lake build`; axioms in `Checks.lean`; `lake env leanchecker Entelia`; no `sorry`, `admit` or `axiom`.
+- **Specifications:** a diff review that only terms, Lean names and correspondence tables changed.
+
+## 8. Records
+
+**D10 removals** are recorded here as they are made: removed declaration, retained declaration, and why the retained one implies the removed one.
