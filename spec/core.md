@@ -1,6 +1,6 @@
 # Entelia-Core
 
-**Reordered 2026-12-07 (approved with the contracts): Part I System Model (C0–C8), Part II Programming Model (C9), Part III Interfaces (C10), Part IV Witnesses, formalization and records (C11, C12); map at the end.** **Restructured 2026-12-07 (approved): the system composition model, formerly SEL0–SEL3 and SEL5–SEL7 of [`sel.md`](sel.md), the general part of SEL4, and the actual system's initial configuration from the former Core (now CEM, [`cem.md`](cem.md)). Every definition, theorem, hypothesis and approval is unchanged; only labels and references change (map at the end). C9 (Standard Program Model) approved and closed 2026-12-06 (formalized: C-L1–C-L3). C7 (bootstrap) approved 2026-12-06. C11.1 and C11.2 approved 2026-12-07 with the register correction. C3.7, C11.3–C12.1 · not approved** · Programs over CEM ([`cem.md`](cem.md)), used unchanged, and through it over the SEM, the DEM and the EM. Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
+**Reordered 2026-12-07 (approved with the contracts): Part I System Model (C0–C8), Part II Programming Model (C9), Part III Interfaces (C10), Part IV Witnesses, formalization and records (C11, C12); map at the end.** **Restructured 2026-12-07 (approved): the system composition model, formerly SEL0–SEL3 and SEL5–SEL7 of [`sel.md`](sel.md), the general part of SEL4, and the actual system's initial configuration from the former Core (now CEM, [`cem.md`](cem.md)). Every definition, theorem, hypothesis and approval is unchanged; only labels and references change (map at the end). C9 (Standard Program Model) approved and closed 2026-12-06 (formalized: C-L1–C-L3). C7 (bootstrap) approved 2026-12-06. C11.1 and C11.2 approved 2026-12-07 with the register correction. C2–C8 and C4–C6 approved 2026-12-07; C3.7 approved as a form; final completion scope approved 2026-12-07; **Core closed 2026-12-07 after its closing review (C12.3)** · Programs over CEM ([`cem.md`](cem.md)), used unchanged, and through it over the SEM, the DEM and the EM. Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
 
 Items marked **(derived)** add no definition: they say how CEM semantics are used. Items marked **(proposed)** add a definition, a program contract or an assumption. Each carries the four answers of the design rules (why necessary, why this model, why not derived, what it excludes) and waits for approval. C12.1 lists open points and the features removed under design rule 0.
 
@@ -70,7 +70,7 @@ Core can use these facts; it cannot change them.
 - Core programs are the CEM programs satisfying its contracts.
 - Core adds no state, transition or primitive.
 
-**Top-level principles** (proposed 2026-12-07). Every Core definition and theorem is judged by them.
+**Top-level principles** (approved 2026-12-07, C12.6). Every Core definition and theorem is judged by them.
 
 1. **Independent development.**
    - An executor can be written knowing only the shared contracts, never another executor's representation, algorithm or implementation.
@@ -267,7 +267,7 @@ together with the environment clause of C6.1. The provider's own environment, an
 - A restore follows the journal.
 - No liveness is claimed.
 
-**Guarantees.** To prove, for a conforming provider.
+**Guarantees** (for a conforming provider; proved or recorded, C12.3 closing review).
 - **V-0 Retention:** as R-2: a property of this program, recorded with its derivation (C12.3, final scope), not a consequence of contract P.
 - **V-1 Provisioning:** `c_provision` and S-2, generalized to a finite $G$ and to $\rho$. The child $b$ is new, $\Gamma'(b)=\{\langle\tau,s_0\rangle\}$, and $s_0\in\operatorname{Init}_\tau$.
 - **V-2 Initial capabilities.** With $e$ the spawn channel, $h$ the child's end of the handover channel and $f_k$ the child's end of the access channel for $k\in G$:
@@ -366,7 +366,7 @@ The empty table is the special case. A Session (SEL3) is a registry created with
 - C11.2.2 is exactly this instance. In Root, Register is done by the handler, so its conditions are evaluated at intake, which is also when it executes.
 - **Legacy and revised.** The approved C11.2 does not ask $\operatorname{init}(k)$ to record a RegistryRef. Its theorems and the concrete run `AdminRun` keep their statements and stay valid as they are. The *revised* Root instance adds the C6.1 clause for E1: when $\tau_k$ uses a registry, $\operatorname{init}(k)$ records $\mathsf{Endpoint}$ of the child's spawn end. No theorem about the old `rootP` is read as establishing this clause.
 
-**Guarantees.** To prove for a registry executor $r$ that conforms in a CEM run with canonical names, from the commit that creates it or from $M_0$. Restores are included.
+**Guarantees** (proved or recorded, C12.3 closing review), for a registry executor $r$ that conforms in a CEM run with canonical names, from the commit that creates it or from $M_0$. Restores are included.
 - **R-1 Ownership consistency, also for registries created at run time:** $\operatorname{ran}(D_r)\subseteq O_r$. **Hypotheses:** $r$'s initial state satisfies $\operatorname{RInit}$, and the creating commit establishes it, that is, every initial entry is among the endpoints that commit gives $r$ (for $M_0$: owned in $M_0$). The registry's own conformance afterwards does not give this; it is a hypothesis on the creating commit (a conforming creator).
   - Before $r$ exists, it holds vacuously.
   - At creation, it holds by $\operatorname{RInit}$: every initial entry is among the endpoints the creating commit gives the registry.
@@ -804,7 +804,7 @@ So the private data of a live executor after every commit is exactly the typed s
 - clause 3 holds by the final Compute, given that $\operatorname{enc}$ encodes a state of type $\tau$;
 - every spawn in $\hat o$ copies a typed initial state, of any type (clause 4).
 
-*C9.4 Guarantees (to prove; for an executor $a$ conforming to $\mathcal B_\tau[\mathsf P]$ in a CEM run, over the history the current journal replays).* The **expansion** of a commit (step) is its path $x_0\xrightarrow{H,e_1}x_1\cdots\xrightarrow{H,e_k}x_k\xrightarrow{T}x'$ (no $T$-edge when there is no transition). The expansion of $a$'s history is the concatenation of the expansions of its commits, in journal order, from its initial state.
+*C9.4 Guarantees (proved, C12.1 step 1; for an executor $a$ conforming to $\mathcal B_\tau[\mathsf P]$ in a CEM run, over the history the current journal replays).* The **expansion** of a commit (step) is its path $x_0\xrightarrow{H,e_1}x_1\cdots\xrightarrow{H,e_k}x_k\xrightarrow{T}x'$ (no $T$-edge when there is no transition). The expansion of $a$'s history is the concatenation of the expansions of its commits, in journal order, from its initial state.
 
 | | Guarantee | Statement | Source (closing review) |
 |---|---|---|---|
@@ -959,7 +959,7 @@ For a channel request, the requester $a$ holds an endpoint whose dual $b$ owns; 
 
 - **Independent lifecycle.** The child's lifecycle is independent of the provider (`cem.md` K7). Access channels go directly to their targets (`cem.md` K6, `c_owner_kept`).
 
-**C11.3.1 Initial capabilities (proposed).**
+**C11.3.1 Initial capabilities (superseded with C11.3 by C4.1/C4.2; its structural half is `Provider.childHeld_owner`, its exact set V-2, `provisioning_correctness`).**
 
 *Creation endpoints (structural, to prove; no conformance).* After the commit that creates $b$, $b$ owns exactly the endpoints the commit gave it, minus those it no longer owns at the end of the commit:
 1. its end of the spawn channel;
@@ -1251,6 +1251,71 @@ The provider's external ingress is a deployment-level exposure through the Exter
 - `histP`: the provider's retained history holds its two external commits.
 
 No definition, contract or witness changed.
+
+**Closing review, 2026-12-07: Core is closed.** The review is against C0's revised criterion: definitions, theorems and realizability, within the final completion scope.
+
+*Definitions* (spec → Lean):
+
+| Definition | Specification | Lean |
+|---|---|---|
+| Standard Program Model | C9 | `Core/Program.lean` (`SProg`, `Intake`, `B`, `Valid`) |
+| Interaction contracts X1, X2; X3 derived | C3.4–C3.6 | `Contract/Request.lean` (`AnswersGrounded`, `StopReserved`, `release_step`) |
+| Provider contract P | C4.2 | `Contract/Provider.lean` (`ProvisioningEffect`, `childHeld`, `Contract`) |
+| Registry contract R | C5.2 | `Contract/Registry.lean` (`Role`, `Contract`) |
+| Environment clause, E3 delivery, acceptance, persistent access | C6.1, C6.2 | `Contract/Environment.lean` |
+| Core runs, retained histories | C8.4 T1 | `Contract/Trace.lean` |
+| Bootstrap | C7 | `M0` of every run |
+| User, Root (legacy) | C11.1, C11.2 | `Core/Admin.lean` |
+| Generic Provider, Generic Registry (standard programs) | C4.1, C5.1; implemented scope in the table above | `Witness/Provider.lean`, `Witness/Registry.lean` |
+| External implementation contracts | C3.7 (a form) | — |
+
+*Theorems* (C8.2, C8.4 → Lean or a recorded derivation → run):
+
+| Guarantee | Lean, or derivation | Applied on a run |
+|---|---|---|
+| T1 Core runs on CEM | `core_run_reachable` | every run (`hrun`) |
+| T2 realizability | `d_T_commit`, `c_T_commit` (inherited) | — |
+| T3 open extensibility | the parametric form of every theorem below | every run, instance-specific programs |
+| Program correctness P-1–P-7 | `programs_of`, `sprog_read`, `core_history`, `core_graph`, `core_refine`, `core_inv` | `programs` in every run; `Run.lean` |
+| X1 policy conformance (R-4 shape) | `answer_accepted` | inside `system_composition` (run C) |
+| X2 Stop | `StopReserved`; K7, `d_I` (inherited) | the witnesses' hypotheses in every run |
+| X3 release lemma | `release_step` | run E (returns computed: `returned`) |
+| R-1 registry consistency | `registration_consistency` | run B (`registration_Q`) |
+| R-2, V-0 retention | recorded derivation (`frag_owned`, `provFrag_owned`, `grants_path`, Theorem 5.10) | — |
+| R-3 local names | recorded (`ent` is a function) | — |
+| R-4 additions | `additions_accepted`; contract R for the witness (`registry_contract`, `registry_conforms`) | runs A–D (`registry_run`) |
+| Admin-only configuration (User–Root) | `root_config`, `core_provenance` (with $H_{admin}$) | `AdminRun` |
+| R-5, R-5′ discovery | `discovery_correctness` | run B (`discovered_Q`), run C |
+| R-6 binding retention | `c_owner_kept` (inherited) | run C (PeerRetained in `lookupCond`) |
+| V-1, V-2 typed provisioning, exact initial capabilities | `provisioning_correctness`, `Provider.childHeld_owner`; contract P for the witness (`provider_contract`, `provider_conforms`) | runs A, B, D (`child_exact`, `registry_child_exact`), E (`ext_exact`) |
+| External provisioning | `ext_effect` | run E |
+| V-2′ handover | `child_counterparts` | run C (inside `system_composition`) |
+| Registry and provider roles in one executor | `provider_of_registry` | run D (`roles_together`) |
+| Environment correctness (X4.1–X4.3) | `environment_delivery_correctness`, `persistent_access_of_retention`, `observed_ownership` | run C |
+| C6.4 composition | `composition_unit`, `system_composition` | run C (`composed`) |
+| Environment inheritance, recursive composition | recorded derivation: `composition_unit` per link | run C (one link); run B (a registry child) |
+| Provider independence (E3) | recorded: read off `composition_unit`/`system_composition` | run C |
+| Lifecycle independence, creation independence | K7, `d_I` (inherited) | run E (`ended`, `provisioned2`) |
+| Recovery | statements over journal prefixes; S-1 (`c_S1`) | run B (restore, Worker replacement); S-1 in every run |
+| Bootstrap validity | CEM K8 | every run (`valid_M0`) |
+
+*Realizability.* Runs A–E, each with the general theorems applied, show the following:
+- the contracts are satisfiable together;
+- concretely constructed systems meet the theorems' hypotheses, with every hypothesis of `system_composition` checked on run C;
+- contract conformance and construction (A, B);
+- system composition (C);
+- role composition (D);
+- external provisioning and independent decomposition (E).
+
+*Specification versus witnesses.* The general semantics are unchanged. What the witnesses implement is stated in the table above. Functionality the specification permits but no witness implements is left to developers, SEL or concrete systems: Stop policies, return, cleanup and ending of standard programs, registry client behaviour, registry Create with grants, registry external provisioning.
+
+*Gates on the closing commit:*
+- `lake build` succeeds;
+- `#print axioms` in `Checks.lean` shows only `propext` and `Quot.sound`;
+- `lake env leanchecker Entelia` exits 0, under a 16 GiB memory limit;
+- there is no `sorry`, `admit` or `axiom`.
+
+*No open item remains within Core's scope.* Not changed: the Foundations, EM, DEM, SEM and CEM, the approved contracts, and every theorem statement. SEL formalization may start (`sel.md`), on Core's minimal contracts.
 
 ### C12.4 Four answers
 
