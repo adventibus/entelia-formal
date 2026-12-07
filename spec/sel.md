@@ -125,7 +125,7 @@ It constrains ok-replies only, like X1; $\mathsf{uncertain}$ is constrained by T
 | deduplicated | the implementation performs at most one effect per key it is given |
 | non-repeatable | none |
 
-**State.** $s\in S_T$ and a record $\mathit{rec}:\mathrm{Ref}\times\kappa\rightharpoonup\{\mathsf{intent}(q),\mathsf{done}(q,r)\}$, empty in $\operatorname{Init}$.
+**State.** $s\in S_T$ and a record $\mathit{rec}:P_E\times\kappa\rightharpoonup\{\mathsf{intent}(q),\mathsf{done}(q,r)\}$, empty in $\operatorname{Init}$.
 
 **Normal path.** Read $\mathsf{call}(\kappa,q)$ through $\bar c$; invoke the implementation in Compute; commit $s'$ and $\mathit{rec}(\bar c,\kappa)=\mathsf{done}(q,r)$ with $(s,q,s',r)\in\mathcal F_T$, and write $\mathsf{reply}(\kappa,\mathsf{ok}(r))$, in one commit. For the non-repeatable class, a separate earlier commit records $\mathsf{intent}(q)$ first.
 
@@ -245,6 +245,21 @@ Holding $c$ throughout is not needed; it is one way to ensure (C3′). *Proof pl
 | L2 | SEL-3, SEL-4. |
 | L3 | Minimal witnesses: the Session Provider as the Generic Provider witness with $\operatorname{Prov}_{\mathrm{Session}}$; a Session program; one Tool and one Agent with concrete $\mathcal F$. Only what the runs need. |
 | L4 | Runs S1, S2; closing review; four gates. |
+
+**L1 done (2026-12-08; reported for review).** `lean/Entelia/SEL/` (namespace `Entelia.SEL`), definitions only:
+
+| Specification | Lean |
+|---|---|
+| SEL1 $\operatorname{Auth}$, $\operatorname{Allow}$; $\operatorname{Authorized}$ | `ExternalAuthorization` (`auth`, `allow`); `Authorized`; `not_authorized_of_invalid` |
+| SEL2.1 Session Provider, $A(u,c,\Lambda)$, $\operatorname{Prov}_{\mathrm{Session}}$ | `SessionProvider`, `SessionProvider.AllowedName`, `SessionProvider.prov`, `SessionProvider.role` |
+| SEL2.1 effect obligation | `SessionProvider.ProvisioningEffect` (`Provider.ProvisioningEffect` with no handover and `N = []`, and `SessionProvider.TableGranted`) |
+| SEL2.2 $\operatorname{Allow}_{\mathrm{Session}}$ | `Session.allow` |
+| SEL3 call classes; $\operatorname{Acc}$, $\operatorname{RS}$; $\operatorname{KeyedGrounded}$ | `Call.Protocol` (`call`, `reply`), `Call.Outcome`; `Call.AcceptancePolicy`, `Call.ResultRelation`; `KeyedGrounded` |
+| SEL4 effect classes, record, state | `Tool.EffectClass`, `Tool.Entry`, `Tool.State`, `Tool` |
+| SEL4 T0–T3 | `Tool.RecordMonotone`, `Tool.RepliesGrounded` (with `Tool.RecordedResult` $=\operatorname{RS}_T$), `Tool.ResultIntroduced`, `Tool.UncertainJustified`; `Tool.Contract` (with `Tool.StatesDecode`) |
+| SEL5 A1–A2 | `Agent`, `Agent.Advancing`, `Agent.Stuttering`, `Agent.AdvanceOrStutter`, `Agent.TaskReply` $=\operatorname{RS}_A$, `Agent.TaskRepliesGrounded`; `Agent.Contract` |
+
+Formalization choices, for review: (1) SEL2.1 clause 3's link $T(n)=f_{D_{SP}(n)}$ is stated on the commit (`TableGranted`, in the effect obligation), because Core's $\operatorname{Prov}(\Lambda,\rho,m,v,G)$ does not see the names allocated for the child's ends; the policy keeps the rest of clause 3. (2) $D_{SP}$ is a parameter of the policy. (3) The Tool and Agent states are read from data by a decoder; the Tool contract requires the states to exist (`StatesDecode`). (4) $I_A$ is the commit's reads with pending inputs committed in $x$, $O_A$ its writes. (5) A commit that ends the Agent leaves no work state and is not constrained by A1.
 
 **Run S1 (authorization and composition).**
 1. From the bootstrap, a Session Provider is created with $D_{SP}=\{\mathit{tool}\mapsto t,\ \mathit{tool}'\mapsto t,\ \mathit{agents}\mapsto a\}$, where $\mathit{tool}'$ is an alias.

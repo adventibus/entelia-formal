@@ -2,7 +2,8 @@
   Entelia Formal Specification — Root Module
   Exports the 6-level Machine Foundation (`spec/foundations.md`: `M5 ≼ M4 ≼ M3 ≼ M2 ≼ M1 ≼ M0`)
   the EM definitions (`spec/execution.md`), the DEM specification (`spec/distributed.md`) and the
-  SEM (`spec/specialized.md`), the CEM (`spec/cem.md`) and Entelia-Core (`spec/core.md`).
+  SEM (`spec/specialized.md`), the CEM (`spec/cem.md`), Entelia-Core (`spec/core.md`) and
+  Entelia-SEL (`spec/sel.md`).
 -/
 
 import Entelia.Foundation.Preliminaries
@@ -19,6 +20,7 @@ import Entelia.Specialized
 
 import Entelia.CEM
 import Entelia.Core
+import Entelia.SEL
 
 -- General message provenance over a run: a consequence of the CEM, stated over Core's run
 -- vocabulary; no Core theorem depends on it.

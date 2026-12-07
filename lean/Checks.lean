@@ -699,3 +699,7 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Core.Runs.ExternalProvisioning.coreRun
 #print axioms Entelia.Core.Runs.ExternalProvisioning.provider_satisfies_contract_throughout
 #print axioms Entelia.Core.Runs.ExternalProvisioning.histP
+
+-- Entelia-SEL: definitions (`spec/sel.md` SEL1–SEL5, stage L1)
+#print axioms Entelia.SEL.not_authorized_of_invalid
+#print axioms Entelia.SEL.keyedGrounded_of_no_reply
