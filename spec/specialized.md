@@ -34,7 +34,7 @@ Every model below uses one common relation for all executors: $\chi$ in $\mathsf
 | | Contains |
 |---|---|
 | Model (this document) | interfaces, their semantics, their realization through the DEM, and the guarantees that follow |
-| CEM ([`cem.md`](cem.md)) and Entelia-Core ([`core.md`](core.md)) | one instance $\mathcal I_{\mathrm{Core}}$: its data, its types and programs, its initial state, its Worker contract, and the system invariants proved for it |
+| CEM ([`cem.md`](cem.md)) and Entelia-Core ([`core.md`](core.md)) | one instance $\mathcal I_{\mathrm{CEM}}$: its data, its types and programs, its initial state, its Worker contract, and the system invariants proved for it |
 | SDK | programming interfaces corresponding to the model |
 | Implementation | concrete realizations: credential formats, authentication mechanisms, policy languages, agent algorithms, program loading, processes |
 
@@ -70,7 +70,7 @@ SEM fixes the parameters that the lower models leave open. The EM and the DEM ar
 
 $$\tau=(S_\tau,\ \operatorname{Init}_\tau,\ \mathcal B_\tau),\qquad \mathcal B_\tau\subseteq\mathit{View}\times\mathit{LocalExecution}.$$
 
-$\mathcal B_\tau$ is the type's program: from the observed view, which local executions it may commit. It is a relation, so nondeterminism and external input (S6) are part of it. It must satisfy four clauses:
+$\mathit{View}$ is the set of DEM local views (D2). $\mathcal B_\tau$ is the type's program: from the observed view, which local executions it may commit. It is a relation, so nondeterminism and external input (S6) are part of it. It must satisfy four clauses:
 
 1. **Observable input only.** If $\Lambda_1\sim\Lambda_2$ (DEM D2), then $(\Lambda_1,\hat w)\in\mathcal B_\tau\iff(\Lambda_2,\hat w)\in\mathcal B_\tau$.
 2. **Locally legal.** $(\Lambda,\hat w)\in\mathcal B_\tau\Rightarrow\exists\Lambda'.\ \operatorname{LExec}(\Lambda,\hat w,\Lambda')$. The DEM's commit additionally requires $\operatorname{LExec}_n$: a $\mathsf{term}$ only at $n=0$ from a closed view (DEM D3). The Worker checks it from its right and view. The executions committable for a program under a right $(w,x,n,\Lambda,j)$ are the intersection $\{\hat w\mid(\Lambda,\hat w)\in\mathcal B_\tau\land\exists\Lambda'.\ \operatorname{LExec}_n(\Lambda,\hat w,\Lambda')\}$, and the SEM assumes no progress beyond it. If the intersection is empty, no conforming non-empty commit exists under that right; nothing guarantees that the program splits its execution, or that a later activation offers a committable $\mathsf{term}$.
@@ -114,7 +114,7 @@ What is partitioned is the logical execution semantics, not the EM state or the 
 |---|---|
 | EM, DEM | start an execution only for an executable executor (selection contract, E12; acquire premise, D12); hold a valid right and propose an execution with $\operatorname{LExec}_n$ (checked) |
 | SEM | propose an execution of the executor's program, $(\Lambda,\hat w)\in\mathcal B_\tau$ (assumed, for the executors named) |
-| CEM | the Core Worker's behaviour and failure semantics, for the instance $\mathcal I_{\mathrm{Core}}$ ([`cem.md`](cem.md)) |
+| CEM | the CEM Worker's behaviour and failure semantics, for the instance $\mathcal I_{\mathrm{CEM}}$ ([`cem.md`](cem.md)) |
 | Implementation | select and run the right program correctly |
 
 Every SEM theorem names the set $A$ whose Workers it assumes conform. Nothing is assumed of executors outside $A$. **A Worker that does not conform, holding a right of an executor in $A$, voids every guarantee that depends on that executor.** Supporting such Workers is not a requirement, so the DEM's commit rule is unchanged.
@@ -123,9 +123,9 @@ Every SEM theorem names the set $A$ whose Workers it assumes conform. Nothing is
 
 | ID | Statement | Status |
 |---|---|---|
-| S-1 Type stability | In a run that conforms for $\{a\}$, every committed state in which $a$ exists decodes with the type of its creation. | proved (`s_1`) |
-| S-2 Typed creation | A child spawned by a conforming commit starts, in the actual EM state, with the data its creator's local execution gave it: a typed initial state of its decoded type. | proved (`s_2`) |
-| S-3 Preservation | S-1 and S-2 for $a$ are not affected by the commits of other executors. | proved (`s_3`), with the scope below |
+| S-1 Type stability | In a run that conforms for $\{a\}$, every committed state in which $a$ exists decodes with the type of its creation. | proved (`type_stability`) |
+| S-2 Typed creation | A child spawned by a conforming commit starts, in the actual EM state, with the data its creator's local execution gave it: a typed initial state of its decoded type. | proved (`typed_creation`) |
+| S-3 Preservation | S-1 and S-2 for $a$ are not affected by the commits of other executors. | proved (`other_executors_preserved`), with the scope below |
 
 **Scope of S-3.** S-3 covers only S-1 and S-2. It does not say that a program's behaviour is independent of other executors: incoming data and endpoints transferred to $a$ change its later observations and behaviour. The proof accounts for each kind of step:
 
@@ -139,7 +139,7 @@ Every SEM theorem names the set $A$ whose Workers it assumes conform. Nothing is
 
 ## S5. Programs of a particular system
 
-The SEM specifies no particular type. The CEM fixes no type either: its types are open, and its registry and provider programs are witnesses (`cem.md` K9). User, Root and the Generic Provider are Entelia-Core's ([`core.md`](core.md)); Session, Agent, Tool and the other standard executors are in Entelia-SEL. All are on the instance $\mathcal I_{\mathrm{Core}}$ ([`cem.md`](cem.md)). Every SEM result holds for that instance.
+The SEM specifies no particular type. The CEM fixes no type either: its types are open, and its registry and provider programs are witnesses (`cem.md` K9). User, Root and the Generic Provider are Entelia-Core's ([`core.md`](core.md)); Session, Agent, Tool and the other standard executors are in Entelia-SEL. All are on the instance $\mathcal I_{\mathrm{CEM}}$ ([`cem.md`](cem.md)). Every SEM result holds for that instance.
 
 ## S6. External input and boundaries
 
@@ -163,12 +163,28 @@ External input is nondeterminism of a program: $\mathcal B_\tau$ allows several 
 
 **S8.1 How the Lean reads the specification.** No definition beyond the specification was needed. Four readings fix what the text leaves informal:
 
-- **Instance.** `Instance` holds $\ell$, $\mathcal T$, $S_\tau$, $\operatorname{dec}$, $\operatorname{Init}_\tau$ and $\mathcal B_\tau$; the empty execution $()$ is the empty list, which no non-empty local execution is (S2.4). `Instance.Programs` is clauses 1–4.
-- **Conforming run (S3.2).** `SStepL` is a DEM step in which every commit of an executor of $A$, and every commit that creates an executor of $A$ (`Creates`: a live executor gets an identity allocated by the appended record), conforms (`ConfCommit`). "Spawned by a conforming commit" is the second part; nothing is required of other commits. `InitTyped` is the condition on $M_0$.
-- **"The type of its creation" (S-1).** `creData` reads an executor's creation data from the current journal: its data in $M_0$ for $\mathrm{gen}(a)$, the data of the spawn step that allocated $\mathrm{at}(\eta,i,n)$ otherwise. S-1 states that this is a typed initial state of a type $\tau$ and that the current data have type $\tau$, in every state of a conforming run, including after restores. The proof keeps the statement for the replay of every journal prefix (`PInv`), so a restore, which replays a prefix, keeps it.
+- **Instance.** `Instance` holds $\ell$, $\mathcal T$, $S_\tau$, $\operatorname{dec}$, $\operatorname{Init}_\tau$ and $\mathcal B_\tau$; the empty execution $()$ is the empty list, which no non-empty local execution is (S2.4). `Instance.WellFormed` is clauses 1–4.
+- **Conforming run (S3.2).** `ConformingStep` is a DEM step in which every commit of an executor of $A$, and every commit that creates an executor of $A$ (`Creates`: a live executor gets an identity allocated by the appended record), conforms (`ConformingCommit`). "Spawned by a conforming commit" is the second part; nothing is required of other commits. `InitiallyTyped` is the condition on $M_0$.
+- **"The type of its creation" (S-1).** `creationData` reads an executor's creation data from the current journal: its data in $M_0$ for $\mathrm{gen}(a)$, the data of the spawn step that allocated $\mathrm{at}(\eta,i,n)$ otherwise. S-1 states that this is a typed initial state of a type $\tau$ and that the current data have type $\tau$, in every state of a conforming run, including after restores. The proof keeps the statement for the replay of every journal prefix (`TypeStablePrefixes`), so a restore, which replays a prefix, keeps it.
 - **S-3.** Stated as the fact behind it: a commit of one executor, empty or not, conforming or not, leaves every other live executor live with the same identity and data. It needs neither conformance nor reachability.
 
-The concrete run reads the DEM run (`Distributed/Run.lean`) under a parity instance: data $d\neq0$ have type even or odd, $0$ is untyped, initial states are $\le 9$, and each program allows $()$ and every execution that keeps its type and spawns typed initial states. $A=\{1,3,2\}$. Executor $0$ is outside $A$ and does not conform: its read and compute turn $5$ (odd) into $6$ (even) (`not_conf5`, `changed0`). Its commit that creates the child conforms. The run conforms for $A$ through the empty commit of $3$ and the restore (`sem_run`). S-1 holds after the restore (`typed_run`) and for the live child (`child_typed`); the child is created typed (`child_created`, S-2); and $0$'s non-conforming commit leaves $1$ unchanged (`others_kept`, S-3).
+The concrete run reads the DEM run (`Distributed/Run.lean`) under a parity instance: data $d\neq0$ have type even or odd, $0$ is untyped, initial states are $\le 9$, and each program allows $()$ and every execution that keeps its type and spawns typed initial states. $A=\{1,3,2\}$. Executor $0$ is outside $A$ and does not conform: its read and compute turn $5$ (odd) into $6$ (even) (`executor0_not_conforming`, `executor0_type_changed`). Its commit that creates the child conforms. The run conforms for $A$ through the empty commit of $3$ and the restore (`run_conforming`). S-1 holds after the restore (`type_stable_after_restore`) and for the live child (`child_typed`); the child is created typed (`child_created`, S-2); and $0$'s non-conforming commit leaves $1$ unchanged (`others_kept`, S-3).
+
+**S8.2 Lean names.**
+
+| Specification | Lean |
+|---|---|
+| S-1 | `TypeStability`, `type_stability` |
+| S-2 | `TypedCreation`, `typed_creation` |
+| S-3 | `OtherExecutorsPreserved`, `other_executors_preserved` |
+| the instance $(C,\ell,\mathcal T,\operatorname{dec})$ with $S_\tau$, $\operatorname{Init}_\tau$, $\mathcal B_\tau$ | `Instance` (fields `ℓ`, `T`, `S`, `dec`, `Init`, `program`) |
+| $\operatorname{type}(d)$; a typed initial state | `typeOf`; `TypedInitialData` |
+| clauses 1–4 | `Instance.WellFormed` (fields `observable`, `legal`, `typeKept`, `childrenTyped`) |
+| the common program relation $\mathcal B$ (S2.3) | `DispatchedProgram` |
+| conforming commit (S3.1) | `ConformingCommit` |
+| conforming run for $A$ (S3.2) | `ConformingStep`, `Creates`, `sem`, `ConformingReachable` |
+| the condition on $M_0$ | `InitiallyTyped` |
+| the type of its creation | `creationData` |
 
 ## S9. Review notes
 

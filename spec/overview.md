@@ -70,7 +70,7 @@ $$\mathsf{Foundations}\to\mathsf{EM}\to\mathsf{DEM}\to\mathsf{SEM}\to\mathsf{CEM
 
 | Part | Content | Verified |
 |---|---|---|
-| Formal Specification | $\mathsf{CEM}[\mathcal T]=\mathsf{SEM}[\mathcal I_{\mathrm{Core}}]$: data representation, open types, the uniform execution contract, interfaces, initial configurations; general guarantees, and composition guarantees on witness programs ([`cem.md`](cem.md)); the system composition ([`core.md`](core.md)) | Lean, in this repository |
+| Formal Specification | $\mathsf{CEM}[\mathcal T]=\mathsf{SEM}[\mathcal I_{\mathrm{CEM}}]$: data representation, open types, the uniform execution contract, interfaces, initial configurations; general guarantees, and composition guarantees on witness programs ([`cem.md`](cem.md)); the system composition ([`core.md`](core.md)) | Lean, in this repository |
 | Core API Specification | Engine API (the DEM transitions), Executor SDK, channel interface, External API (`cem.md` K4) | checked against the formal specification |
 | Core Runtime | realizes the EM, the DEM and the CEM contracts; the store gives atomic, durable state | implementation, checked against the specifications |
 | Core SDK | programming interfaces to define arbitrary executor types and programs, implement Workers, use channels, build local executions with canonical names, and write reference programs such as a registry and providers; not specific to Agents | implementation |
@@ -110,13 +110,13 @@ The relations differ in kind. Only the Foundations are a chain of one-step refin
 | EM $\to\mathsf M_5$, restore | restoration | A restore is not a forward execution. It yields $\operatorname{Replay}(M_0,J[{:}i])$, the state committed at that journal boundary, with a legal prefix and $\operatorname{Valid}_E$ (E-D1, E-D2). | yes |
 | DEM $\to$ EM, transitions | stuttering projection | The projection $e\mapsto k_e$ maps every DEM transition to no change (acquire, release, revoke), an EM commit, an EM empty commit or an EM restore (D-1); every reachable DEM state has a reachable EM state (D-1 corollary). | yes |
 | DEM $\to$ EM, realization | realization | A local execution built on an activation's view is realized as an EM commit on the actual, later state, with the arrivals since observation kept exactly (D-T, D-T exactness, D-I, D-T at the DEM); every local execution under a held right is committable. Every held right stays related to the actual state (D-4, from D-V1 and D-V2). | yes |
-| CEM $\to$ SEM | instantiation | The CEM fixes $\mathcal I_{\mathrm{Core}}$ (types open) and its execution contract; every SEM result holds for it. | yes (`CEM/`): G2–G6 |
+| CEM $\to$ SEM | instantiation | The CEM fixes $\mathcal I_{\mathrm{CEM}}$ (types open) and its execution contract; every SEM result holds for it. | yes (`CEM/`): G2–G6 |
 | Core $\to$ CEM | composition | Core's programs are SEM programs on the CEM (P-1); its bootstrap is a CEM initial configuration; its theorems use the CEM's as lemmas. | in part (`Core/`): C-L1–C-L7 |
 | SEM $\to$ DEM | program conformance | The SEM adds no state and no transition. Its program relation $\mathcal B$ selects, by type, which local executions an executor's program may commit, including the empty one; every program execution is locally legal. Its guarantees hold for DEM runs in which the commits of the named executors conform. | yes (`Specialized/`): S-1–S-3 |
 
 ## 3. Identifiers
 
-Statements and sections are labelled by model: E-… and E0–E12 for the EM, D-… and D0–D12 for the DEM, S-… and S0–S10 for the SEM, K0–K11 for the CEM, C0–C12 for Entelia-Core, SEL0–SEL8 for Entelia-SEL. The Lean names follow: for example `e_A2`, `d_4`, `EState`, `DState`, `ReachD`.
+Statements and sections are labelled by model: E-… and E0–E12 for the EM, D-… and D0–D12 for the DEM, S-… and S0–S10 for the SEM, K0–K11 for the CEM, C0–C12 for Entelia-Core, SEL0–SEL8 for Entelia-SEL. Labels stay in doc comments and in each specification's label → Lean table; a Lean name says what its object is, for example `commit_refines_m5` (E-A2), `held_views_related` (D-4), `type_stability` (S-1), `message_provenance` (G5), `system_composition` (C6.4). The vocabulary is the glossary of `reports/naming/proposal.md` §2.
 
 ## 4. Verification state
 
@@ -127,12 +127,12 @@ Statements and sections are labelled by model: E-… and E0–E12 for the EM, D-
 | 3 | EM specification, Lean, concrete run, review | Done ([`execution.md`](execution.md) E11); E-A3 optional, not proved |
 | 3a | EM: Worker semantics (Executable, outcomes, robustness, conditional progress) | Done 2026-12-06 ([`execution.md`](execution.md) E12.6) |
 | 4 | DEM specification, Lean, concrete run, review | Done ([`distributed.md`](distributed.md) D11) |
-| 4a | DEM: preserving Executable; option 3 for `SideOK` | Approved 2026-12-06 ([`distributed.md`](distributed.md) D12). Done 2026-12-06: option 3 (Foundation, DEM: `SideOK` removed, D-I, every `LExecN` under a held right committable), acquire requires `Executable`, the empty commit under every held right, D-W |
+| 4a | DEM: preserving Executable; option 3 for `SideOK` | Approved 2026-12-06 ([`distributed.md`](distributed.md) D12). Done 2026-12-06: option 3 (Foundation, DEM: `SideOK` removed, D-I, every `LocalExecutionAtCount` under a held right committable), acquire requires `Executable`, the empty commit under every held right, D-W |
 | 5 | SEM specification | Approved 2026-12-06; reduced the same day to specialization and conformance ([`specialized.md`](specialized.md) S10) |
 | 6 | SEM Lean, concrete run, review | Done 2026-12-06 ([`specialized.md`](specialized.md) S8) |
 | 7 | CEM specification (formerly Entelia-Core) | Approved 2026-12-06, rewritten after review ([`cem.md`](cem.md) K11) |
 | 8 | CEM Lean, concrete run, review | Done and closed 2026-12-06 ([`cem.md`](cem.md) K10) |
-| 9 | Entelia-Core specification and Lean | Restructured 2026-12-07 ([`core.md`](core.md)): reordered 2026-12-07 into System Model (C0–C8), Programming Model (C9), Interfaces (C10), witnesses and records (C11, C12); C9 closed; C2–C6 contracts approved; contracts, witnesses and acceptance runs A–E formalized; closed 2026-12-07 after the closing review (C12.3); released in v0.1.0 |
+| 9 | Entelia-Core specification and Lean | Restructured 2026-12-07 ([`core.md`](core.md)): reordered 2026-12-07 into System Model (C0–C8), Programming Model (C9), Interfaces (C10), witnesses and records (C11, C12); C9 closed; C2–C6 contracts approved; contracts, witnesses and realization runs A–E formalized; closed 2026-12-07 after the closing review (C12.3); released in v0.1.0 |
 | 10 | Core API specification | After the Core formal specification |
 | 11 | Entelia-SEL formal contracts | Next version; not in v0.1.0 ([`sel.md`](sel.md), draft) |
 

@@ -29,8 +29,8 @@ variable {N K : Type}
     its provider part on the same retained history, when the provider part's requests are not
     registry requests. -/
 theorem provider_of_registry {R : Role N K E Msg} {π : Protocol E Msg}
-    {ρE : EnvironmentInterpretation E (Msgs Msg)} {ℓ : Msgs Msg → Msgs Msg → Prop}
-    {h : List (CommittedExecution E (Msgs Msg))} (hR : Contract R π ρE ℓ h)
+    {ρE : EnvironmentInterpretation E (MessageMultiset Msg)} {ℓ : MessageMultiset Msg → MessageMultiset Msg → Prop}
+    {h : List (CommittedExecution E (MessageMultiset Msg))} (hR : Contract R π ρE ℓ h)
     (hdis : ∀ m, R.provider.isRequest m → R.request m = none) :
     Provider.Contract π ρE R.provider h := by
   obtain ⟨-, -, hX1, hX2⟩ := hR
