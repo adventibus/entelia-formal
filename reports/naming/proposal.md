@@ -1,0 +1,187 @@
+# Terminology and naming proposal for the formal repository (2026-12-07, for approval)
+
+**Scope.** Mathematical Foundations, EM, DEM, SEM, CEM, Entelia-Core (Lean and specifications). SEL follows the outcome on `docs/sel-spec` after integration. Branch `chore/formal-naming`, from `develop`. **Nothing is renamed before approval.**
+
+**What is fixed.** Every mathematical definition, contract, hypothesis, theorem statement and proof keeps its meaning. Changes are renamings only, plus the few placements and duplicate removals listed as decisions. There are no aliases and no compatibility wrappers. Compatibility with the withdrawn v0.1.0 is not a constraint.
+
+**Record: withdrawal of v0.1.0 (2026-12-07, approved as an exceptional correction).**
+- The GitHub release "Entelia Formal Specification v0.1.0" was deleted, and so was the tag `v0.1.0` (tag object `4884bd1`, commit `9d3b2d1`).
+- The commit stays in `main`'s history: `35cf887` → `9d3b2d1`. Nothing was force-pushed or rewritten.
+- The replacement v0.1.0 is published only after this refactor, its closing review, the four gates, and the user's approval of the release candidate.
+
+**Contents of this folder.**
+- `proposal.md`: this document (conventions, glossary, decisions, modules, specifications, procedure, audit).
+- `correspondence.tsv`: the complete old→new correspondence. It has one row for every Lean declaration (3,160 from the declaration scan, plus anonymous instances, fields and constructors that change: 3,290 rows). Columns: layer, file, line, kind, old, new, category, reason.
+- `foundation-notes.md`, `em-notes.md`, `dem-sem-notes.md`, `cem-notes.md`, `core-program-notes.md`, `core-contract-notes.md`: the per-layer reviews (module tables, specification terminology by section, ambiguous concepts, flags).
+
+| Layer | Rows | Renamed | Kept |
+|---|---|---|---|
+| Foundation | 294 | 94 | 200 |
+| EM | 254 | 139 | 115 |
+| DEM, SEM | 371 | 200 | 171 |
+| CEM | 536 | 156 | 380 |
+| Core | 1,835 | 899 | 936 |
+| **Total** | **3,290** | **1,488** | **1,802** |
+
+Categories of the renamed rows:
+- 610 abbreviations spelled out;
+- 307 term unifications (the glossary);
+- 141 names that were spec labels;
+- 109 convention fixes;
+- 25 collisions;
+- 17 cross-layer decisions;
+- 2 duplicates, put up for decision.
+
+Most kept rows are run-local objects and step facts of the concrete runs, or names that are already clear.
+
+## 1. Conventions
+
+| Object | Rule |
+|---|---|
+| types, structures, inductives, predicates and relations | `UpperCamelCase` |
+| functions, fields, constructors | `lowerCamelCase`; **exception:** a field that is a symbol of the specification keeps the symbol (`StandardProgram.X`, `.Init`, `.H`, `.T`; `EMState.M`, `.J`, `.η`; `Instance.ℓ`, `.T`, `.S`, `.dec`, `.Init`) |
+| theorems and lemmas | `snake_case`; lowerCamelCase identifiers inside keep their case (`ownerOf_transfer`) |
+| namespaces, modules, filenames | meaningful `UpperCamelCase`; no `M0_` prefixes; no opaque names (`Easy`, `Sim`, `Prov`, `Exact`) |
+| specification labels (E8, D-T, S-1, K3.1, G5, C8.4, V-2, R-1, P-3, Run A) | in doc comments and correspondence tables only, never an identifier. A proposition and its proof share the name: `RegistrationConsistency` / `registration_consistency` |
+| prefixes | none that the namespace already gives (`c_`, `d_`, `e_`, `core_`, `provider_` inside `GenericProvider`). Where several layers are opened together, names stay distinct across them (§3, D-names) |
+| local variables and binders | the specification's symbols (`Λ`, `ρ`, `q`, `g`, `h`, `ℓ`, `M0`, `tr`, `lw`) |
+| established mathematical notation | kept where it is clearer than words: the Foundations' machine indices (`RawState4`, `Valid4`, `Step2`, `RawStep5`, `m5_refines_m4`); SEM, CEM, M0–M5 |
+| concrete runs | run-local abbreviations (`E`, `D`, `S`, `Msg`, `Ty`, `Λa1`, `step3`) stay local to the run; theorems of a run get semantic names |
+
+## 2. Glossary: one term per concept
+
+The ten pairs to be kept apart, then every other term the refactor fixes. "Prose" is the specifications' term; "Lean" is the identifier.
+
+| Concept | Prose | Lean | Replaces | Why |
+|---|---|---|---|---|
+| logical subject of computation | executor; its **name** $u\in U$ | `U` | Foundations prose "structural occurrence label" | "occurrence" is reserved for step and message occurrences |
+| physical realization | Worker | `W` | — | — |
+| unit of logical work | **execution**: a legal sequence of steps by one actor | `Execution` (EM) | `Exec` | an execution is a list of steps; it is not a commit |
+| the period in which one Worker holds one right | **activation**: acquire; commit…; ended by release, terminating commit, revoke or restore | (no Lean object) | — | DEM D6 already defines it |
+| an operation instance | **step** (an M5 rule instance) | `GlobalStep` (with executor names, EM), `LocalStep` (in a local view, DEM) | `TStep`, `LStep`; EM prose "concrete step" | "concrete" is taken by the CEM |
+| atomic application | **commit**: an execution applied under a right | label `commit` | — | — |
+| state change of a machine | **transition** (labelled: acquire, release, revoke, commit, restore) | `EMStep`, `DEMStep`, `CEMStep` (relations), `Label` | `DStepL`, `CStepL` | one acronym per machine (D1) |
+| channel | channel, named $e\in E$ | `E` | foundations.md "*effect*" alias | — |
+| endpoint $p=e^\sigma$ | **endpoint** | `Endpoint` (fields `channel`, `sign`; `dual`) | `Ref` (`chan`); Foundations Def 4.3 "References" | CLAUDE.md already says "an endpoint (`Ref E`)" (D2) |
+| live endpoint $p\in P_L$ | live endpoint | `LiveEndpoint L` | Foundation `Endpoint L` | frees `Endpoint` (D2) |
+| "end" of a channel in a given role | end (spawn end, handover end, the child's end) | `childEnd`, `requesterEnd` | — | kept; core.md C3 gets one sentence saying an end is an endpoint in a role |
+| executor identity by replay | **identity** (executor identity, channel identity) | `ExecutorIdentity`, `ChannelIdentity` (ctors `initial`, `allocated`); `Identities` (fields `executor`, `channel`) | `Cre`, `CRef`, `Ids`; EM E4.1 "executor references" | one term: execution.md E4.2 already says "identity" |
+| channel names of the CEM, $\mathrm{init}(e)\mid(x,n,i)$ | channel name; allocation name | `ChannelName` (ctors `initial`, `allocated`) | `CName` | name ≠ identity |
+| journal $J$ | journal, of **records** | `Record` (fields `generation`, `actor`, `steps`, `declaredContext`) | `gen`, `cre`, `decl` | `gen` clashed with the constructor `.gen` |
+| what the journal keeps of one executor | **retained history** of **committed executions** | `retainedHistory`, `CommittedExecution` | — | kept |
+| list of transitions | **trace** of trace steps | `TraceStep` (field `label`) | `l` | kept |
+| state validity | **valid**, validity (`Valid4`, `ValidE`) | `Valid…` only for states | Core C9 `Valid` → `WellFormed`; SEM `Instance.Programs` → `Instance.WellFormed` | "valid" means one thing |
+| legality of steps and executions | **legal**, legality | `Legal…`, `LegalLocalStep` | `LLegal` | — |
+| a commit lies in the program relation $\mathcal B_\tau$ | **conforms**, conformance (a Worker contract, SEM S3) | `ConformingCommit`, `ConformingCommitIn`, `ConformingStep` | `ConfCommit`, `ConfCommitIn`, `SStepL` | D7 |
+| a contract holds of a retained history | **satisfies** (a contract), satisfaction | `SatisfiedThroughout`, `satisfies_contract`, `satisfies_contract_throughout` | `ConformsThroughout`, `provider_conforms`, `registry_conforms` | conformance and contract satisfaction were both called "conforms" (D7) |
+| actual state | state ($M$, $k$, $e$) | `EMState`, `DEMState` | `EState`, `DState` | D1 |
+| executor's accessible part of an actual state, Foundations Def 5.2 = the EM's "context" | **context** | `Context` (field `data`); `contextOf`, `context_sufficiency` | Foundation `LocalView`, `viewOf`, `local_view_sufficiency`; EM `ctx` | the EM already says "context" for this object (D3) |
+| an activation's observed view $\Lambda$ (total `incoming`, meaningful on `owned`) | **local view** | `LocalView` (fields `data`, `owned`, `incoming`) | DEM `LView` (`priv`, `inc`) | D3 |
+| an executor's private datum $d$ | data (prose "private data" where privacy is the point) | field `data` | field `priv` | `State4.priv` is the whole map Γ: `privateData` |
+| role, type, program, witness, instance | **role**: request class + policies (`Provider.Role`, `Registry.Role`); **type** $\tau\in\mathcal T$; **program** $\mathcal B_\tau$ (`Instance.program`); **witness**: a program proved to satisfy a contract (`Witness.GenericProvider`, `Witness.GenericRegistry`); Root is an executor (an instance of the Generic Registry), not a type or role | | `Instance.B`, `Prog`, `ProviderParams`, `RegistryParams` | D9 |
+| restore / recovery | **restore**: the EM transition to a journal prefix; **recovery**: continuing after Worker failure, revoke or restore | `restore` | EM E-D2 "prefix recovery" → "prefix restore" | — |
+| request / answer | request, **answer** (Core); SEL's call and reply are SEL's | `Outcome`, `AnswerOccurrence` | "response" in core.md C3.1 | one Core term |
+| acceptance | request acceptance (`accepts`); environment acceptance (`AcceptsEnvironment`) | — | "acceptance run" → "realization run" (D11) | three meanings today |
+| payload monoid of the CEM | message multiset | `Multiset` | `Msgs` | D8 |
+| normal transition of a Standard Program | normal transition (never bare "transition" where machine transitions are near) | `StandardProgram.T` | — | — |
+
+## 3. Decisions for approval (with recommendation)
+
+- **D1. Machine acronyms for states, transitions and reachability.** `EMState`, `DEMState`; `EMStep`, `DEMStep`, `CEMStep`; `EMReachable`, `DEMReachable`, `CEMReachable`; unlabelled steps `AnyDEMStep` (pattern `Any…Step`). This follows the model names and the specifications ("EM state", "DEM transition"). The alternative, `ExecutionState`/`DistributedState`, reads as "state of an execution". *Recommended: acronyms.*
+- **D2. Endpoints.** `Ref` → `Endpoint`, and Foundation's `Endpoint L` → `LiveEndpoint L`. *Recommended.* This is the largest change: about 1,000 lines in 54 files.
+- **D3. Context and local view.** Foundations Def 5.2 becomes **context** (`Context`), the EM's existing word. The DEM's $\Lambda$ becomes **local view** (`LocalView`). These are two objects: the exact accessible state, and an observation that may be stale. Each gets its own term. *Recommended.*
+- **D4. One vocabulary for rule constructors** across Foundation, EM and DEM: `compute`, `write`, `read`, `spawn`, `duplicate`, `transfer`, `close`, `terminate`. This replaces `privComp`, `comp`, `dup`, `xfer`, `chanReduce`/`redc`/`close`, `execReduce`/`rede`/`term`. The rule titles in the specifications stay; the M2/M3 constructors become verb forms. *Recommended:* otherwise the D5 correspondence between local and global steps reads lopsided.
+- **D5. `GlobalStep`** for the EM's step with executor names (was `TStep`; spec "concrete step" → "global step"). *Recommended:* "concrete" belongs to the CEM.
+- **D6. `LExecN` → `LocalExecutionAtCount`.** It is a local execution with the right's commit count `n`, `term` only at `n = 0` from a closed view. "Committable" would make D-T at the DEM read as a tautology. *Recommended.*
+- **D7. Conformance ≠ contract satisfaction.** "Conforms" means a commit lies in $\mathcal B_\tau$. "Satisfies" means a contract holds of a history. *Recommended.*
+- **D8. `Msgs` → `Multiset`.** The repository has no Mathlib, so there is no clash. The alternative is `MessageMultiset`. *Recommended:* `Multiset`.
+- **D9. Programs.**
+  - `Instance.B` → `program`.
+  - The dispatch relation `Prog` → `DispatchedProgram`, to avoid a field and a relation that differ only in case.
+  - `SProg.B` → `Translation`: the Standard Program's translation into an SEM program.
+  - `SProg` → `StandardProgram`; `Ev` → `InputEvent`; `Graph` → `FollowsGraph`; `Chain` → `Expansion` (the C9.4 term).
+  - *Recommended.*
+- **D10. Verbatim duplicates.** These go beyond renaming, so they need your approval:
+  - remove `CEM.newOwner_flip` (a copy of `Distributed.newOwner_flip`) and `CEM.typeOf_of'` (a copy of `Specialized.typeOf_of`);
+  - keep one `agree_symm` of the three;
+  - remove `idOK_ids0`, which duplicates `idOK_ids0'` with an unused hypothesis.
+
+  Callers switch to the remaining copy; no statement changes. *Recommended.* If not approved, the copies get distinct names.
+- **D11. Runs.**
+  - Every concrete run of Core moves to `Core/Runs/`:
+    - `ProgramRun` (C-L3) and `BootstrapRun` (C-L7);
+    - `Provisioning` (Run A), `RuntimeRegistry` (B), `Composition` (C), `CombinedRoles` (D), `ExternalProvisioning` (E).
+  - The labels "Run A–E" stay in records and correspondence tables.
+  - In prose, "acceptance run" becomes **realization run**, matching C0's realizability criterion.
+  - *Recommended.*
+- **D12. Legacy Root.** The C11.2 Root and Root as the initial Generic Registry instance are told apart by namespace (`Core.Bootstrap`) and doc comments, not by a "legacy" token in 20+ identifiers. *Recommended.*
+- **D13. Cross-layer clashes resolved.** These layers are opened together:
+  - SEM S-1–S-3: `type_stability`, `typed_creation`, `other_executors_preserved`.
+  - The CEM's G6 versions, for a set of types $T$, get the existing `…In`/`…For` family: `type_stability_in`, `typed_creation_in`, `others_preserved_in`.
+  - The CEM commit condition `TypedCreation` → `CommitCreatesTyped`.
+  - DEM D-1's EM projection: `ProjectsToEMReachable` / `projects_to_em_reachable`.
+- **D14. Kept notation.** The Foundations' machine indices, the spec-symbol fields (§1), `Label`, `Realize`, `observe`, `NextRight`, `retainedHistory`, `TraceStep`, `Record`. *Recommended.*
+- **D15. `Right` fields.** `rid` → `id` (it shadows `id` only inside `namespace Right`, which is harmless), `obs` → `observedAt`.
+- **D16. CLAUDE.md naming rules.** The "Kept notation" list (`LExec`, `LView`, `RawState4`, `TStep`, SEM, CEM) changes to D14's list. The one-term-per-concept line takes the glossary above.
+
+## 4. Modules and files
+
+| Layer | Changes |
+|---|---|
+| Foundation | `M0_StateMachine` … `M5_CapabilityMachine` → `StateMachine`, `ExecutorMachine`, `ConcurrentMachine`, `PrivateMachine`, `ChannelMachine`, `CapabilityMachine`; namespace `Entelia.Foundation` kept |
+| EM | `Witness` → `GlobalStep`; `Proofs/Basic` → `StateUpdate`, `Easy` → `Reachability`, `Exec` → `Execution`, `Valid` → `Invariant`, `Prov` → `Provenance` |
+| DEM | `View` → `LocalExecution`, `Realize` → `Realization`; `Proofs/Observe` → `Observation`, `External` → `OtherCommits`, `Own` → `OwnCommits`, `Sim` → `Simulation`, `Exact` → `TerminationCondition`, `Closed` → `ClosedViews`, `Empty` → `EmptyCommit` |
+| SEM | `Proofs/Path` → `ExecutionPaths`, `Stability` → `Guarantees` |
+| CEM | `Names` → `ChannelNames`, `Programs` → `WitnessPrograms`; `Proofs/Fresh` → `Freshness`, `Transport` → `Realizability`, `Preserve` → `NamePreservation`, `Registry` → `RegistrationConsistency`, `Compose` → `Composition`; sections `Priv` → `Data`, `CoreRun` → `CEMRun` |
+| Core | `Core/StandardProgram/` (C9; proofs `Translation`, `History`, `Paths`), `Core/Bootstrap/` (C7, C11.1, C11.2; `User`, `Root`, `RootRun`, `UserRoot`), `Core/Contract/` (`ChildHeld` into `Proofs/`; proof files named after their propositions: `CompositionUnit`, `SystemComposition`, `EnvironmentDelivery`, `ObservedOwnership`), `Core/Witness/GenericProvider`, `GenericRegistry`, `Core/Runs/` (D11); `Core/Proofs/` disappears; general list lemmas from `Witness/Provider.lean` move to one utility module |
+
+Module moves are placements, not renamings of declarations. Each is its own commit.
+
+## 5. Specifications and documents
+
+**All specifications.**
+- Lean names in prose and tables follow `correspondence.tsv`.
+- Labels stay. Each specification gets one **label → Lean** correspondence table where it has none:
+  - `execution.md` E8/E10;
+  - `distributed.md` D10;
+  - `specialized.md` S8.1;
+  - `cem.md` K10, with G1–G6 named by meaning beside the label.
+
+  `core.md` C12.3 updates its tables.
+
+**Per document.** The section-by-section changes are in the layer notes. The main ones:
+
+| Document | Change |
+|---|---|
+| foundations.md | Def 4.3 "References" → "Endpoints"; Def 5.2 "Local view" → "Context"; "structural occurrence labels" → "executor names" (7 places); drop the "*effect*" alias; stale "binding"/"specification types" in §7 |
+| execution.md | E4.1 "references" → "identities", and $\mathit{Ref}_E$ dropped; "concrete step" → "global step"; E-E1 "view monotonicity" → "context monotonicity"; E-D2 "prefix recovery" → "prefix restore"; E3's record names its declared context |
+| distributed.md, specialized.md | "concrete step" → "global step" (D5); the TermSide operator named as the termination condition; Lean names in D8–D12, S4, S8.1 |
+| cem.md | G1–G6 named; K9 witness programs as `RegistryProgram`/`ProviderStep`; Lean names |
+| core.md | "response" → "answer"; "acceptance run" → "realization run"; one sentence on "end"; label clashes clarified in prose (contract clauses R1–R3 vs theorems R-1–R-6; contract P vs P-1–P-7; E0–E3); C7's wording about C11.2 being normative corrected; a note above the older renumbering map saying it predates the reorder |
+| redesign.md | historical: one line under the title giving the current terms; no rewrite |
+| overview.md, README.md | terms and module names; README's v0.1.0 statement is withdrawn until the new release |
+| CLAUDE.md | D16 |
+
+**Errors found that the refactor corrects** (comments and text only):
+- the `E_E1` doc comment is labelled "E-D1";
+- E11 cites `atomicCommits` (the Lean name is `emCommits`);
+- DEM doc comments write `→_E`/`Reach_E` where the specification has `→_D`/`Reach_D`.
+
+## 6. Procedure after approval
+
+1. **Lean renames, bottom-up, one mechanical commit per layer:** Foundation, EM, DEM, SEM, CEM, Core.
+   - Each commit renames that layer's declarations and updates every caller, `Checks.lean`, doc comments and the specifications' Lean names, so the build passes after every commit.
+   - Foundation's `LocalView` → `Context` and the DEM's `LView` → `LocalView` go in one commit, ordered so the two names are never ambiguous.
+2. **Module moves**, one commit per layer.
+3. **D10 duplicate removals**, one commit, if approved.
+4. **Specification terminology and correspondence tables**, one commit per document.
+5. **Semantic audit (below)**, four gates, closing review, release candidate. The new v0.1.0 waits for your approval.
+6. **Integration:** `chore/formal-naming` → `develop` by pull request, then `develop` merged into `docs/sel-spec`, where SEL takes the new names before its Lean work starts.
+
+## 7. Semantic audit (how "no meaning changed" is shown)
+
+- **Statement fingerprints.** Before and after, a small Lean metaprogram run outside the library dumps every declaration's name and type, fully elaborated, pretty-printed with full names. The "before" dump, rewritten with `correspondence.tsv`, must equal the "after" dump, declaration by declaration. The only differences allowed are the D10 removals, listed.
+- **Axioms.** The `#print axioms` output of `Checks.lean` is identical up to renaming: only `propext` and `Quot.sound`, with the same entries.
+- **Counts.** Declarations per kind are equal up to D10.
+- **Gates.** `lake build`; axioms; `lake env leanchecker Entelia`; no `sorry`, `admit` or `axiom`.
+- **Specifications.** A diff review confirms that only terms, Lean names and correspondence tables changed. Definitions, hypotheses and theorem statements are unchanged up to the glossary.

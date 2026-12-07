@@ -58,7 +58,7 @@ These are mathematical models, not software architecture layers. Software archit
 
 ## Current state
 
-- **Release v0.1.0 (2026-12-07, approved).** Foundations, EM, DEM, SEM, CEM and Entelia-Core, from the baseline `cd30717` (release notes `docs/releases/0.1.0.md`). Entelia-SEL is not part of it; SEL work continues on `docs/sel-spec`.
+- **v0.1.0 withdrawn (2026-12-07, approved as an exceptional correction).** The first v0.1.0 (commit `9d3b2d1` on `main`, kept; tag and GitHub release deleted) was premature. A replacement v0.1.0 follows the terminology and naming refactor (`chore/formal-naming`, proposal `reports/naming/proposal.md`), its closing review and the four gates, and only after the user approves the release candidate. SEL work stays on `docs/sel-spec`.
 
 - **Specifications.** [`spec/execution.md`](spec/execution.md) and [`spec/distributed.md`](spec/distributed.md) hold the design. [`spec/redesign.md`](spec/redesign.md) is the rationale that led to them.
 - **Lean.** EM, DEM and SEM are in `lean/Entelia/Execution/`, `lean/Entelia/Distributed/` and `lean/Entelia/Specialized/`. The EM is complete: every theorem proved except the optional E-A3, a concrete run, and the review in `spec/execution.md` E11. The DEM is complete: every theorem of D4, D5 and D8 proved (including the applicable commit), a concrete run, and the review in `spec/distributed.md` D11. Foundation and EM were not changed for the DEM; the Foundation was later changed for option 3 (self-targets), with the EM and DEM proofs adapted.
