@@ -2,7 +2,7 @@
   Entelia EM — Proofs: provenance of references, E-D3 and E-T3 provenance (stage E-L4)
 -/
 
-import Entelia.Execution.Proofs.Valid
+import Entelia.Execution.Proofs.Invariant
 
 namespace Entelia.Execution
 

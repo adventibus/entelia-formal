@@ -2,7 +2,7 @@
   Entelia EM — Proofs: Worker semantics (`spec/execution.md` E12.5): E-SP, E-X1, E-X2, E-B.
 -/
 
-import Entelia.Execution.Proofs.Prov
+import Entelia.Execution.Proofs.Provenance
 import Entelia.Execution.Worker
 
 namespace Entelia.Execution

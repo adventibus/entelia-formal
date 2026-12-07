@@ -81,7 +81,7 @@ The invariant states that $\operatorname{Id}$ is defined exactly on the live exe
 
 ### R3.1 Operations are $\mathsf M_5$ steps
 
-The operations of the EM are the concrete $\mathsf M_5$ steps $t$ already in `Witness.lean` (E6.1). Each has an *actor*, determined by the state before the step:
+The operations of the EM are the concrete $\mathsf M_5$ steps $t$ already in `GlobalStep.lean` (E6.1). Each has an *actor*, determined by the state before the step:
 
 | Step | EM name | Actor | Effect |
 |---|---|---|---|

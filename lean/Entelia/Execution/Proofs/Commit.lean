@@ -2,7 +2,7 @@
   Entelia EM — Proofs: one commit (stage E-L3): E-T1 and E-D1.
 -/
 
-import Entelia.Execution.Proofs.Exec
+import Entelia.Execution.Proofs.Execution
 
 namespace Entelia.Execution
 

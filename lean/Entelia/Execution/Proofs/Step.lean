@@ -2,7 +2,7 @@
   Entelia EM — Proofs: one legal step of actor `a` (stage E-L3)
 -/
 
-import Entelia.Execution.Proofs.Basic
+import Entelia.Execution.Proofs.StateUpdate
 
 namespace Entelia.Execution
 

@@ -75,7 +75,7 @@ The $+$ between resources is disjoint union; the $+$ inside a resource is the mo
 
 Access is Foundation Definition 4.7: $I_a=\{a\}\sqcup\overline{O_a}$ and $W_a=\{a\}\sqcup O_a$. The incoming payload of $p\in O_a$ is $h(\bar p)$.
 
-**Concrete steps.** A step $t$ fixes every choice of one $\mathsf M_5$ rule: names, decompositions and computation results. The steps, $\operatorname{Apply}(M,t)$ and $\operatorname{LegalStep}(M,t)$, are those of `Witness.lean`, and $\operatorname{LegalStep}(M,t)\Rightarrow M\to_5\operatorname{Apply}(M,t)$ is proved (`legalStep_rawStep5`).
+**Concrete steps.** A step $t$ fixes every choice of one $\mathsf M_5$ rule: names, decompositions and computation results. The steps, $\operatorname{Apply}(M,t)$ and $\operatorname{LegalStep}(M,t)$, are those of `GlobalStep.lean`, and $\operatorname{LegalStep}(M,t)\Rightarrow M\to_5\operatorname{Apply}(M,t)$ is proved (`legalStep_rawStep5`).
 
 **Actor.** Each step has an actor, read from the state before it:
 
@@ -319,8 +319,8 @@ What the EM does not do:
 
 | Stage | Work |
 |---|---|
-| E-L1 | Replace the earlier EM and DEM code: keep `Witness`; the rest stays in Git history at `4ff51d2` |
-| E-L2 | Definitions on `Witness`: actor, `Exec`, records, references, $\operatorname{Id}$ and $\operatorname{CId}$ by replay, `Replay`, `LegalHistory`, commit, restore, `Reach`, $\operatorname{Valid}_E$; the statements of E8 as propositions |
+| E-L1 | Replace the earlier EM and DEM code: keep `Witness` (now `GlobalStep`); the rest stays in Git history at `4ff51d2` |
+| E-L2 | Definitions on `GlobalStep`: actor, `Execution`, records, references, $\operatorname{Id}$ and $\operatorname{CId}$ by replay, `Replay`, `LegalHistory`, commit, restore, `EMReachable`, $\operatorname{Valid}_E$; the statements of E8 as propositions |
 | E-L3 | Per-step lemmas and their lifting: E-T1–T4, E-C, E-E1 |
 | E-L4 | E-S1, E-S2, E-D1–D3, E-A1, E-A2, E-P; E-A3 only if it follows without additions |
 | E-L5 | A concrete run (`Execution/Run.lean`): genesis; one execution that spawns, duplicates, computes and writes; a read and a transfer in one execution; close and reuse of a channel name; restore; reuse of the name in the next generation; leave. Every state is $\operatorname{Valid}_E$, the name carries three references, and the discarded one never resolves again |

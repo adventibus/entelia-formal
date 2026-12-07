@@ -6,7 +6,7 @@
   has actor `a`. Nothing else is required.
 -/
 
-import Entelia.Execution.Witness
+import Entelia.Execution.GlobalStep
 
 namespace Entelia.Execution
 

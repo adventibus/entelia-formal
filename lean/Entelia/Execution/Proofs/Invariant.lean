@@ -6,7 +6,7 @@
   proof-internal predicates; they add nothing to the EM.
 -/
 
-import Entelia.Execution.Proofs.Easy
+import Entelia.Execution.Proofs.Reachability
 
 namespace Entelia.Execution
 
