@@ -1,6 +1,6 @@
 # Entelia — Distributed Execution Machine (DEM)
 
-**Released in v0.1.0 (2026-12-07).** **Mathematical specification, rewritten 2026-12-05** · Depends on the EM ([`execution.md`](execution.md)), used unchanged. Rationale: [`redesign.md`](redesign.md). Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
+**Released in v0.1.0 (2026-12-08).** **Mathematical specification, rewritten 2026-12-05** · Depends on the EM ([`execution.md`](execution.md)), used unchanged. Rationale: [`redesign.md`](redesign.md). Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
 
 The earlier DEM, with roles, Start and Done/Fail jobs and attempts, is in the Git history at `4ff51d2`.
 

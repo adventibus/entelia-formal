@@ -2,7 +2,7 @@
 
 *Historical: its terms are those of 2026-12-05. Current terms: executor and channel identity (was creation reference $\mathit{Cre}$, $\mathit{ChanRef}$), context (EM) and local view (DEM), restore (the transition to a journal prefix) and recovery (continuing after Worker failure, revoke or restore), global step; see [`execution.md`](execution.md), [`distributed.md`](distributed.md) and the glossary of `reports/naming/proposal.md` §2.*
 
-**Released in v0.1.0 (2026-12-07).** **Rationale, adopted 2026-12-05.** [`execution.md`](execution.md) and [`distributed.md`](distributed.md) are the specifications; where they differ from this document, they hold. This document keeps the reasons that led to them. Foundation ($\mathsf M_0$–$\mathsf M_5$) is unchanged.
+**Released in v0.1.0 (2026-12-08).** **Rationale, adopted 2026-12-05.** [`execution.md`](execution.md) and [`distributed.md`](distributed.md) are the specifications; where they differ from this document, they hold. This document keeps the reasons that led to them. Foundation ($\mathsf M_0$–$\mathsf M_5$) is unchanged.
 
 **Audit of 2026-12-05** (`DESIGN_PRINCIPLES.md` §0: is this an actual problem?). Removed, with nothing put in their place:
 
