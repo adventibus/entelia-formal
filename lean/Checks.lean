@@ -499,3 +499,7 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Core.persistent_access_of_retention
 #print axioms Entelia.Core.Provider.childFold_owner
 #print axioms Entelia.Core.Provider.childHeld_owner
+#print axioms Entelia.Core.Provider.spawned_child
+#print axioms Entelia.Core.core_run_at
+#print axioms Entelia.Core.core_run_valid
+#print axioms Entelia.Core.provisioning_correctness

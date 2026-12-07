@@ -11,6 +11,7 @@
 -/
 
 import Entelia.Core.Contract.Provider
+import Entelia.Specialized.Proofs.Path
 
 namespace Entelia.Core
 
@@ -394,15 +395,14 @@ theorem mem_childFold_spawn {q : Ref E} {i : Nat} :
     · rw [if_neg hki]
       exact mem_childFold_spawn lw (k + 1) _ (by omega) (by simp at hlt; omega)
 
-/-- V-2, ownership part: in a CEM commit with canonical names whose local step `i` spawns with
-    spawn end `q`, the child `b` is a new executor, owns `q̄`, and owns exactly the endpoints
-    `childHeld q i lw` after the commit. Whatever steps give it endpoints, the set is computed
-    from the commit's steps alone. -/
-theorem childHeld_owner {M0 : RawState4 U E C} {s s' : DState W X U E C} {cre : Cre U} {w : W} {x : X} {n : Nat}
+/-- The child of the spawn at local step `i` (spawn end `q`) of a CEM commit with canonical
+    names: a new executor that owns `q̄`, owns exactly `childHeld q i lw` and has the spawned
+    data `v` after the commit. -/
+theorem spawned_child {M0 : RawState4 U E C} {s s' : DState W X U E C} {cre : Cre U} {w : W} {x : X} {n : Nat}
     {lw : List (LStep E C)} {i : Nat} {v : C} {q : Ref E}
     (h : CStepL ℓ M0 s (.commit cre w x n lw) s') (hc : Canonical x n 1 lw)
     (hV : Valid4 s.k.M) (hi : lw[i]? = some (.spawn v q.chan q.sign)) :
-    ∃ b, b ∉ s.k.M.2.dom ∧ ownerOf s'.k.M q.dual = some b ∧
+    ∃ b, b ∉ s.k.M.2.dom ∧ ownerOf s'.k.M q.dual = some b ∧ s'.k.M.2.lookup b = some v ∧
       ∀ r, ownerOf s'.k.M r = some b ↔ r ∈ childHeld q i lw := by
   have hne : lw ≠ [] := fun h0 => by simp [h0] at hi
   obtain ⟨_, _, a, α, t, ρ, _, _, _, hr, hw, hM, hP, _⟩ := cstep_commit h hne
@@ -429,11 +429,24 @@ theorem childHeld_owner {M0 : RawState4 U E C} {s s' : DState W X U E C} {cre : 
     rcases Nat.lt_or_ge i lw.length with h1 | h1
     · exact h1
     · simp [List.getElem?_eq_none h1] at hi
-  refine ⟨b, hbM, ?_, fun r => ?_⟩
+  refine ⟨b, hbM, ?_, by rw [hM]; exact Entelia.Specialized.path_lookup_spawn hw hti, fun r => ?_⟩
   · rw [hM]
     exact (hall q.dual).2 (mem_childFold_spawn lw 0 [] (Nat.zero_le _) (by omega))
   · rw [hM]
     exact hall r
+
+/-- V-2, ownership part: in a CEM commit with canonical names whose local step `i` spawns with
+    spawn end `q`, the child `b` is a new executor, owns `q̄`, and owns exactly the endpoints
+    `childHeld q i lw` after the commit. Whatever steps give it endpoints, the set is computed
+    from the commit's steps alone. -/
+theorem childHeld_owner {M0 : RawState4 U E C} {s s' : DState W X U E C} {cre : Cre U} {w : W} {x : X} {n : Nat}
+    {lw : List (LStep E C)} {i : Nat} {v : C} {q : Ref E}
+    (h : CStepL ℓ M0 s (.commit cre w x n lw) s') (hc : Canonical x n 1 lw)
+    (hV : Valid4 s.k.M) (hi : lw[i]? = some (.spawn v q.chan q.sign)) :
+    ∃ b, b ∉ s.k.M.2.dom ∧ ownerOf s'.k.M q.dual = some b ∧
+      ∀ r, ownerOf s'.k.M r = some b ↔ r ∈ childHeld q i lw := by
+  obtain ⟨b, h1, h2, -, h3⟩ := spawned_child h hc hV hi
+  exact ⟨b, h1, h2, h3⟩
 
 end Realization
 

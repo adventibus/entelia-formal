@@ -1080,6 +1080,8 @@ Then the Core closing review and the four gates. SEL formalization starts only a
 
 **childHeld correspondence, proved 2026-12-07** (`Contract/ChildHeld.lean`): in a CEM commit with canonical names whose step $i$ spawns with spawn end $q$, the child $b$ is new, owns $\bar q$, and owns after the commit exactly `Provider.childHeld q i lw` (`Provider.childHeld_owner`, from `Provider.childFold_owner` along the realization). This is the ownership part of V-2: the contract's exactness, stated over `childHeld`, is exactness over actual ownership, under legality and CanonicalNames only.
 
+**V-1/V-2 proved 2026-12-07** (`Contract/Proofs/Provisioning.lean`, `provisioning_correctness`): three facts derived separately: the child's data allowed by $\operatorname{Prov}$ (contract P), a typed initial state (SEM clause 4 for the provider's type, `ChildrenFor`), and the child new, with that data, owning exactly $\{\bar q\}\cup\{f_k\}\cup\{h\}$ (`Provider.spawned_child` and P's exactness). No hypothesis beyond the statement's.
+
 ### C12.4 Four answers
 
 **For C4.1, C5.1 and C6.1 (formerly C10.7).**

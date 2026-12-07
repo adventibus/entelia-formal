@@ -8,9 +8,9 @@
   legal.
 
   Proved here, because they are projections of the contracts or combinations of their
-  hypotheses: R-4 (`additions_accepted`) and persistent access (`persistent_access_of_retention`). The others are open
-  (C12.3 steps 2–4): X-1 (`RequestResultAssociation`, `ResultHandover`), R-1, R-5/R-5′, V-1/V-2 (with SEM typed
-  initialization), V-2′, X4.1, X4.3, C6.4 steps 2–5 (`CompositionUnit`) and steps 1–5
+  hypotheses: R-4 (`additions_accepted`) and persistent access (`persistent_access_of_retention`). V-1/V-2 (`ProvisioningCorrectness`, with SEM typed initialization) is proved in
+  `Contract/Proofs/Provisioning.lean`. The others are open
+  (C12.3 steps 2–4): X-1 (`RequestResultAssociation`, `ResultHandover`), R-1, R-5/R-5′, V-2′, X4.1, X4.3, C6.4 steps 2–5 (`CompositionUnit`) and steps 1–5
   (`SystemComposition`). X-1 is split: `RequestResultAssociation` is the association X1 gives for any effects, and
   `ResultHandover` adds ownership of the reported endpoints from a property of the role's effects
   (`ResultRelation.TransfersResults`). Inherited and not restated: T2 (`d_T_commit`, `c_T_commit`), K7 for
