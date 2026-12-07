@@ -1,20 +1,21 @@
 /-
   CEM (`spec/cem.md`): the SEM instantiated as the common execution environment.
-  Names (K3.1, K3.2: allocation names from rights, canonical names) → Machine (CEM runs:
+  ChannelNames (K3.1, K3.2: allocation names from rights, canonical names) → Machine (CEM runs:
   DEM runs whose commits are realized with those names) → Instance (K2: multisets of
-  messages, unrestricted computation, open types) → Proofs (Fresh: G3; Transport: G2;
-  Preserve: G4; Stability: G6).
+  messages, unrestricted computation, open types) → WitnessPrograms (K9) → Proofs (Freshness: G3;
+  Realizability: G2; NamePreservation: G4; Provenance: G5; Stability: G6; RegistrationConsistency
+  and Composition: the K9 composition guarantees) → Run (K-L4, K-L5).
 -/
 
-import Entelia.CEM.Names
+import Entelia.CEM.ChannelNames
 import Entelia.CEM.Machine
 import Entelia.CEM.Instance
-import Entelia.CEM.Proofs.Fresh
-import Entelia.CEM.Proofs.Transport
-import Entelia.CEM.Proofs.Preserve
+import Entelia.CEM.Proofs.Freshness
+import Entelia.CEM.Proofs.Realizability
+import Entelia.CEM.Proofs.NamePreservation
 import Entelia.CEM.Proofs.Stability
 import Entelia.CEM.Proofs.Provenance
-import Entelia.CEM.Proofs.Registry
-import Entelia.CEM.Proofs.Compose
-import Entelia.CEM.Programs
+import Entelia.CEM.Proofs.RegistrationConsistency
+import Entelia.CEM.Proofs.Composition
+import Entelia.CEM.WitnessPrograms
 import Entelia.CEM.Run

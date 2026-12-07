@@ -1,6 +1,6 @@
 # Entelia — Mathematical Foundations ($\mathsf M_0$–$\mathsf M_5$)
 
-**Released in v0.1.0 (2026-12-07).** **Mathematical specification**
+**Released in v0.1.0 (2026-12-08).** **Mathematical specification**
 
 $$\mathsf M_0\ \longrightarrow\ \mathsf M_1\ \longrightarrow\ \mathsf M_2\ \longrightarrow\ \mathsf M_3\ \longrightarrow\ \mathsf M_4\ \longrightarrow\ \mathsf M_5$$
 
@@ -13,7 +13,7 @@ $$\mathsf M_0\ \longrightarrow\ \mathsf M_1\ \longrightarrow\ \mathsf M_2\ \long
 | 4 | Channel Machine | Resource-structured shared data |
 | 5 | Capability Channel Machine | Ownership-local channel transformations |
 
-The term *channel* denotes a pair of directional data resources with transferable endpoints. It does not imply FIFO ordering. The name *effect* may be retained as Entelia terminology for this object.
+The term *channel* denotes a pair of directional data resources with transferable endpoints. It does not imply FIFO ordering.
 
 ## 0. State Machine ($\mathsf M_0$)
 
@@ -53,13 +53,13 @@ $$\frac{((g,x),(g',x'))\in\chi}{g;x\to_1 g';x'}.$$
 
 ## 2. Concurrent Executor Machine ($\mathsf M_2$)
 
-**Definition 2.1 (Configuration).** Let $U$ be an infinite set of structural occurrence labels.
+**Definition 2.1 (Configuration).** Let $U$ be an infinite set of executor names.
 
 $$\Gamma:U\rightharpoonup_{\mathrm{fin}} X,\qquad D_2=G\times\mathsf{FinMap}(U,X).$$
 
-Write $a[x]$ for a component of $\Gamma$, and $+$ for disjoint union of components. The label $a$ is a coordinate in the configuration, not an executor's executable data or a persistent identity. Equal executor data may occur at distinct coordinates.
+Write $a[x]$ for a component of $\Gamma$, and $+$ for disjoint union of components. The executor name $a$ is a structural coordinate in the configuration, not an executor's executable data or a persistent identity (identity is the EM's executor identity). Equal executor data may occur at distinct coordinates.
 
-All new occurrence labels are distinct from the live labels in the full source state. Renaming structural labels consistently in all components preserves the intended machine; labeled presentations are used in the formulas. The quotient by renaming may be taken for equivariant instances. No allocation history is part of the state.
+All new executor names are distinct from the live names in the full source state. Renaming executor names consistently in all components preserves the intended machine; labeled presentations are used in the formulas. The quotient by renaming may be taken for equivariant instances. No allocation history is part of the state.
 
 **Definition 2.2 (Common relations).** Let
 
@@ -88,7 +88,7 @@ $$\frac{(g,x,g',y)\in\beta}{g;\Gamma+a[x]\to_2 g';\Gamma+a[x]+b[y]}.$$
 
 $$\frac{(g,x,g')\in\epsilon}{g;\Gamma+a[x]\to_2 g';\Gamma}.$$
 
-**Definition 2.7 (Semantics).** The transition relation is the union of the rule instances. A scheduler chooses an enabled occurrence or allocation. No fairness, physical parallelism, or scheduling policy is assumed.
+**Definition 2.7 (Semantics).** The transition relation is the union of the rule instances. A scheduler chooses an enabled executor or allocation. No fairness, physical parallelism, or scheduling policy is assumed.
 
 **Theorem 2.8 (Single-executor realization).** Instantiate M1 with
 
@@ -142,11 +142,11 @@ The left $+$ on configurations is disjoint union; the $+$ on payloads is the mon
 
 ### 4.2 Channels and global state
 
-**Definition 4.3 (References).** Let $E$ be an infinite set of channel names.
+**Definition 4.3 (Endpoints).** Let $E$ be an infinite set of channel names.
 
-$$\Sigma=\{+,-\},\quad Ref=E\times\Sigma,\quad p=e^\sigma,\quad \bar p=e^{-\sigma}.$$
+$$\Sigma=\{+,-\},\quad P_E=E\times\Sigma,\quad p=e^\sigma,\quad \bar p=e^{-\sigma}.$$
 
-**Definition 4.4 (Shared state).** Let $L\subseteq_{\mathrm{fin}}E$ and $P_L=L\times\Sigma$.
+**Definition 4.4 (Shared state).** Let $L\subseteq_{\mathrm{fin}}E$, and let $P_L=L\times\Sigma$ be the live endpoints.
 
 $$g=(L,o,h),\quad o:P_L\to U,\quad h:P_L\to C.$$
 
@@ -160,13 +160,13 @@ Write $A=\operatorname{dom}(\Gamma)$, $d_a=\Gamma(a)$, and $O_a=o^{-1}(a)$. Each
 
 All allocation rules use names absent from the full source state. Deleted names may be reused. The shared state has no private payloads. Endpoint names occurring in ordinary data confer no ownership.
 
-**Definition 4.6 (Payload spaces).** Use disjoint coordinate sets for private and channel resources. For fixed topology $(A,L,o)$,
+**Definition 4.6 (Payload spaces).** Use disjoint coordinate sets for private and channel resources. For fixed topology $(A,L,o)$, the payload coordinates are
 
 $$R_M=A\sqcup P_L,\qquad D_{\mathrm{payload}}=C^{R_M}.$$
 
 A private resource is $a[d_a]$; a channel resource is $p[h_p]$. Its owner is $o(p)$; its reader is $o(\bar p)$.
 
-For each $a,b\in A$, define
+For each $a,b\in A$, define the directed endpoints $S_{ab}$ and the block payload space $E_{ab}$
 
 $$S_{ab}=\{p\in P_L\mid o(p)=a,\ o(\bar p)=b\},$$
 
@@ -184,7 +184,7 @@ $$I_a=\{a\}\sqcup\{\bar p:p\in O_a\},\qquad W_a=\{a\}\sqcup O_a.$$
 
 $$D_a^{in}=C^{I_a},\qquad D_a^{out}=C^{W_a}.$$
 
-An endpoint owner may append to its outgoing resource and consume from its complementary resource. It may read and write its own private resource. The outgoing data of a singly owned endpoint are not readable by its owner. If both endpoints are owned by the same executor, that executor holds both read and write permissions. Without co-located endpoints, $I_a\cap W_a=\{a\}$.
+$I_a$ and $W_a$ are the readable and writable coordinates of $a$; $D_a^{in}$ and $D_a^{out}$ are its input and output payload spaces. An endpoint owner may append to its outgoing resource and consume from its complementary resource. It may read and write its own private resource. The outgoing data of a singly owned endpoint are not readable by its owner. If both endpoints are owned by the same executor, that executor holds both read and write permissions. Without co-located endpoints, $I_a\cap W_a=\{a\}$.
 
 **Rule 4.8 (Private computation).** Let $\ell\subseteq C^2$ be a common computation relation.
 
@@ -212,9 +212,9 @@ This is a pair of asynchronous transitions, not a joint update of two private re
 
 At M4, topology transformations are not subject to local initiation permissions. Every rule preserves validity and the payloads not explicitly modified. All conditions refer to the full source state. A rule may update the global state while leaving all existing private data unchanged.
 
-**Rule 4.11 (Allocation).** Add one fresh occurrence $b[v]$. Optionally allocate a finite set of fresh channels between $b$ and existing occurrences, with each new channel's two resource values initialized to $0_C$. No old channel or private payload changes. Allocation may be administrative or initiated by a live occurrence. This is one atomic allocation transition.
+**Rule 4.11 (Allocation).** Add one fresh executor $b[v]$. Optionally allocate a finite set of fresh channels between $b$ and existing executors, with each new channel's two resource values initialized to $0_C$. No old channel or private payload changes. Allocation may be administrative or initiated by a live executor. This is one atomic allocation transition.
 
-**Rule 4.12 (Channel creation).** For any existing occurrences $a,b$, possibly $a=b$, introduce a fresh channel $e$ with
+**Rule 4.12 (Channel creation).** For any existing executors $a,b$, possibly $a=b$, introduce a fresh channel $e$ with
 
 $$o(e^+)=a,\quad o(e^-)=b,\quad h(e^+)=h(e^-)=0_C.$$
 
@@ -246,7 +246,7 @@ for which the inclusion $i_4:D_4\hookrightarrow D_3$ is a one-step refinement.
 
 **Proof.** Each private computation, write and read changes the global state and at most the selected private component, so is an instance of 3.2. Channel creation, endpoint reassignment and empty channel reduction change only $g$; choose an existing participant as the selected component and leave its value unchanged. Allocation adds exactly one component and may change $g$, as permitted by 2.4 or 2.5. Executor reduction removes exactly one component, as permitted by 2.6. Choose the M3 common relations to include these rule tuples (or use their unrestricted structural envelopes). The M4 validity and ownership guards restrict these instances. Therefore each M4 transition is a single valid M3 transition. $\square$
 
-The proof is about the structural footprint of the rules. It does not rely on direct access to the private payload of another executor. In particular, moving a reference only changes the global ownership map, not the other executor's private data.
+The proof is about the structural footprint of the rules. It does not rely on direct access to the private payload of another executor. In particular, moving an endpoint only changes the global ownership map, not the other executor's private data.
 
 ## 5. Capability Channel Machine ($\mathsf M_5$)
 
@@ -254,9 +254,9 @@ The proof is about the structural footprint of the rules. It does not rely on di
 
 **Definition 5.1 (State).** $D_5=D_4$.
 
-**Definition 5.2 (Local view).** The data and capabilities of $a$ are its private payload, its owned endpoint set and its incoming resource values:
+**Definition 5.2 (Context).** The context of $a$ is its private data, its owned endpoints and its incoming resource values:
 
-$$\operatorname{View}_M(a)=\left(d_a,O_a,(h(\bar p))_{p\in O_a}\right).$$
+$$V_M(a)=\left(d_a,O_a,(h(\bar p))_{p\in O_a}\right).$$
 
 No access to unrelated topology, unrelated private data, or the contents of outgoing-only resources is needed for the rules below. The machine resolves endpoints using ownership. Fresh allocations are chosen by the machine, not by inspecting the global name set from executor data.
 
@@ -312,7 +312,7 @@ $$D_5=D_4,\qquad \to_5\subseteq\to_4.$$
 
 **Proof.** These are exactly the premises of 5.4–5.6: the new end or the endpoint goes to the complementary owner of $q$, which is a neighbor if it differs from $a$. $\square$
 
-**Theorem 5.12 (Component isolation).** Distinct connected components of the undirected ownership graph cannot be merged by M5 transitions. New occurrences belong to their parent's component.
+**Theorem 5.12 (Component isolation).** Distinct connected components of the undirected ownership graph cannot be merged by M5 transitions. New executors belong to their parent's component.
 
 **Proof.** Spawn adds a vertex and a channel within the parent's extended component. Duplication adds an edge, possibly a loop, inside a component. Reassignment moves an endpoint across an existing edge, hence within the same component. Reduction only deletes vertices or edges. Data rules leave the graph unchanged. Apply induction over finite executions. $\square$
 
@@ -339,9 +339,9 @@ For these compatible instances every arrow is a one-step refinement, not merely 
 - Names are fresh relative to the source state only. There is no history, allocation log or lifetime freshness.
 - Data are a commutative monoid, not necessarily a free or cancellative monoid. A read or write operates on a monoid decomposition; concrete execution semantics may restrict decompositions.
 - Endpoints are paired, symmetric and transferable. Channel names are not capabilities by themselves. There is one bidirectional channel, not two independently owned reverse channels.
-- Occurrence labels are structural coordinates, not additional executor data or persistent identities. An implementation that exposes or stores such labels needs a corresponding equivariant interpretation.
+- Executor names are structural coordinates, not additional executor data or persistent identities. An implementation that exposes or stores such names needs a corresponding equivariant interpretation.
 - Empty co-located channels may be reduced. Disposal or absorption of nonempty co-located channel data, mandatory normalization, and scheduling are intentionally not specified. Consequently, isolated executors are reducible, not automatically absent from all valid states.
 - The linked-allocation rule in M4 and the shared-state update in upper lifecycle rules are deliberate choices to obtain single-step refinement of Spawn. Without these choices a multi-step refinement would be needed.
-- Capability authority governs only structural ownership and local channel manipulation. Root, provider, binding, specification types, application authorization, trace and recovery belong to later models.
+- Capability authority governs only structural ownership and local channel manipulation. Registries, providers, types, application authorization, traces, restore and recovery belong to later models.
 
 The proofs above are mathematical rule arguments; they are mechanized in `lean/Entelia/Foundation/`.

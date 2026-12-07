@@ -3,13 +3,13 @@
 
   Three facts, kept apart: the child's data was allowed by `Prov` (contract P, through
   `ProvisioningEffect`); it is a typed initial state (SEM clause 4 for the provider's type,
-  `ChildrenFor`); and the child is new, has that data and owns exactly `{q̄} ∪ {f_k} ∪ {h}`
+  `ChildrenTypedFor`); and the child is new, has that data and owns exactly `{q̄} ∪ {f_k} ∪ {h}`
   after the commit (`spawned_child`, the structural correspondence of `childHeld` with
   ownership, and the exactness clause of `ProvisioningEffect`).
 -/
 
 import Entelia.Core.Contract.Statements
-import Entelia.Core.Contract.ChildHeld
+import Entelia.Core.Contract.Proofs.ChildHeld
 import Entelia.Core.Contract.Proofs.Trace
 
 namespace Entelia.Core
@@ -21,8 +21,8 @@ set_option linter.unusedSectionVars false
 variable {W X U E0 Msg : Type} [DecidableEq U] [DecidableEq E0] [DecidableEq X]
   [DecidableEq Msg]
 
-local notation "E" => CName E0 X
-local notation "C" => Msgs Msg
+local notation "E" => ChannelName E0 X
+local notation "C" => MessageMultiset Msg
 
 /-- C4.2, V-1/V-2 (`ProvisioningCorrectness`). -/
 theorem provisioning_correctness (I : Instance E C) (T : I.T → Prop) (M0 : RawState4 U E C)
@@ -30,17 +30,17 @@ theorem provisioning_correctness (I : Instance E C) (T : I.T → Prop) (M0 : Raw
     ProvisioningCorrectness (W := W) I T M0 env P := by
   intro tr creP j Λ lw m ρ Ns S i q v acc hand hrun hcan hcom heff hch hconf
   obtain ⟨st, w, x, n, r, hj, hl, hr, -⟩ := hcom
-  obtain ⟨hpre, hpost, hstep⟩ := core_run_at hrun.1 hj
+  obtain ⟨hpre, hpost, hstep⟩ := coreRun_at hrun.1 hj
   rw [hl] at hstep
   have hi := heff.1
   have hne : lw ≠ [] := fun h0 => by simp [h0] at hi
-  obtain ⟨obs, Λ', -, -, -, -, -, hR, -⟩ := cstep_commit hstep hne
-  have hc : Canonical x n 1 lw :=
+  obtain ⟨obs, Λ', -, -, -, -, -, hR, -⟩ := cemStep_commit_data hstep hne
+  have hc : CanonicalNames x n 1 lw :=
     hcan st (List.mem_of_getElem? hj) w x n lw hl _ hR
   refine ⟨heff.2.1, ?_, ?_⟩
   · obtain ⟨τ, _, -, hT, hB⟩ := hconf r (hpre ▸ hr)
-    exact hch τ hT _ lw v q.chan q.sign hB (List.mem_of_getElem? hi)
-  · have hV : Valid4 st.pre.k.M := hpre ▸ core_run_valid hrun.1 hrun.2.1 j
+    exact hch τ hT _ lw v q.channel q.sign hB (List.mem_of_getElem? hi)
+  · have hV : Valid4 st.pre.k.M := hpre ▸ coreRun_valid hrun.1 hrun.2.1 j
     obtain ⟨b, hbM, hq, hd, hall⟩ := Provider.spawned_child hstep hc hV hi
     rw [← hpre, ← hpost]
     exact ⟨b, hq, hbM, hd, fun r => (hall r).trans (heff.2.2.2.2.2.2 r)⟩

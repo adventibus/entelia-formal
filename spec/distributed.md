@@ -1,6 +1,6 @@
 # Entelia — Distributed Execution Machine (DEM)
 
-**Released in v0.1.0 (2026-12-07).** **Mathematical specification, rewritten 2026-12-05** · Depends on the EM ([`execution.md`](execution.md)), used unchanged. Rationale: [`redesign.md`](redesign.md). Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
+**Released in v0.1.0 (2026-12-08).** **Mathematical specification, rewritten 2026-12-05** · Depends on the EM ([`execution.md`](execution.md)), used unchanged. Rationale: [`redesign.md`](redesign.md). Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
 
 The earlier DEM, with roles, Start and Done/Fail jobs and attempts, is in the Git history at `4ff51d2`.
 
@@ -34,7 +34,7 @@ $$e=(k,\ \mathrm{Right},\ \mathrm{Issued}).$$
 | $\mathrm{Right}:\mathit{Cre}\rightharpoonup\mathcal W\times X\times\mathbb N\times\mathit{View}\times\mathbb N$ | at most one right per executor |
 | $\mathrm{Issued}\subseteq X$ | right identities issued so far |
 
-$\mathrm{Right}(\mathrm{cre})=(w,x,n,\Lambda,j)$ means:
+The key $\mathrm{cre}\in\mathit{Cre}$ is an executor identity (E4.1). $\mathrm{Right}(\mathrm{cre})=(w,x,n,\Lambda,j)$ means (Lean `Right`, fields `holder`, `id`, `count`, `view`, `observedAt`):
 
 - Worker $w$ holds the right $x$;
 - $n$ commits have been applied under it;
@@ -55,13 +55,13 @@ $$\Lambda=(d,\ O^\Lambda,\ h^\Lambda)$$
 
 | Component | At Acquire | Meaning |
 |---|---|---|
-| $d$ | $\Gamma(a)$ | private data |
+| $d$ | $\Gamma(a)$ | the executor's data |
 | $O^\Lambda$ | $O_a$ | the endpoints known to the activation, by channel name |
 | $h^\Lambda(p)$ | $h(\bar p)$ | the incoming payload of a known endpoint |
 
 **What the Worker observes.** The Worker's observable input is exactly $(d,\ O^\Lambda,\ h^\Lambda|_{O^\Lambda})$. $h^\Lambda$ is a total function only as a representation of the view: its values outside $O^\Lambda$ have no meaning and are not part of what the Worker observes. No local premise, no effect on a known endpoint, no relation and no update reads a value outside $O^\Lambda$, and none is normalized: an allocation sets the value of its new endpoint before the endpoint enters $O^\Lambda$.
 
-Two views agree, $\Lambda_1\sim\Lambda_2$, when $d_1=d_2$, $O^{\Lambda_1}=O^{\Lambda_2}$ and $h^{\Lambda_1}|_{O^{\Lambda_1}}=h^{\Lambda_2}|_{O^{\Lambda_2}}$.
+Two views agree, $\Lambda_1\sim\Lambda_2$ (`LocalView.Agree`), when $d_1=d_2$, $O^{\Lambda_1}=O^{\Lambda_2}$ and $h^{\Lambda_1}|_{O^{\Lambda_1}}=h^{\Lambda_2}|_{O^{\Lambda_2}}$.
 
 **D-O (observation).** If $\Lambda_1\sim\Lambda_2$ and $\operatorname{LExec}(\Lambda_1,\hat w,\Lambda_1')$, then $\operatorname{LExec}(\Lambda_2,\hat w,\Lambda_2')$ for some $\Lambda_2'$, with $\Lambda_1'=\bot\iff\Lambda_2'=\bot$, and $\Lambda_1'\sim\Lambda_2'$ otherwise. Local execution therefore depends only on what the Worker observes.
 
@@ -77,7 +77,7 @@ $$O_a(k)=O^\Lambda\sqcup O^{\mathrm{hidden}}_a.$$
 
 A Worker computes a local execution: a finite sequence $\hat w=(\hat t_1,\ldots,\hat t_m)$, $m\ge1$, of local steps. Each local step is legal on the local view reached so far.
 
-The premises are exactly those of the $\mathsf M_5$ rules seen from the executor, as in Foundation Definition 5.2 (`localOpEnabled_iff_view`), plus Close. A local step names no other executor and no actual fresh name.
+The premises are exactly those of the $\mathsf M_5$ rules seen from the executor's context, as in Foundation Definition 5.2 (`localOperationEnabled_iff_context`), plus Close. A local step names no other executor and no actual fresh name.
 
 | Local step | Premise on $\Lambda=(d,O,h)$ | Effect on $\Lambda$ |
 |---|---|---|
@@ -90,11 +90,11 @@ The premises are exactly those of the $\mathsf M_5$ rules seen from the executor
 | $\mathsf{close}(e)$ | $e^+,e^-\in O$, $h(e^+)=h(e^-)=0$ | $O:=O\setminus\{e^+,e^-\}$ |
 | $\mathsf{term}$ | $O=\varnothing$ | the view ends ($\bot$); no step may follow |
 
-$\operatorname{LExec}(\Lambda,\hat w,\Lambda')$: every step is legal in turn, and $\Lambda'$ is the result ($\bot$ after $\mathsf{term}$).
+$\operatorname{LExec}(\Lambda,\hat w,\Lambda')$ (`LocalExecution`): every step is legal in turn, and $\Lambda'$ is the result ($\bot$ after $\mathsf{term}$). The Lean constructors of `LocalStep` are `compute`, `write`, `read`, `spawn`, `duplicate`, `transfer`, `close` and `terminate`.
 
 **Self-targets.** The target of a $\mathsf{dup}$ or $\mathsf{xfer}$ across $q$ is the owner of $\bar q$ (Rules 5.5, 5.6), which may be the executor itself. If $\bar q\in O$, it is the executor, and the view keeps the new peer end (dup) or $p$ (xfer). If $\bar q\notin O$, the view drops what goes to the target, even if the target is actually the executor: the view then has a subset of its endpoints, which $\operatorname{Rel}$ allows.
 
-**Local executions under a right.** A view $\Lambda$ is *closed* if $\bar p\in O^\Lambda$ for every $p\in O^\Lambda$. Under a right with number $n$:
+**Local executions under a right.** A view $\Lambda$ is *closed* (`LocalView.Closed`) if $\bar p\in O^\Lambda$ for every $p\in O^\Lambda$. Under a right with number $n$ (`LocalExecutionAtCount`):
 
 $$\operatorname{LExec}_n(\Lambda,\hat w,\Lambda')\iff\operatorname{LExec}(\Lambda,\hat w,\Lambda')\wedge\bigl(\mathsf{term}\in\hat w\Rightarrow n=0\wedge\Lambda\text{ closed}\bigr).$$
 
@@ -107,7 +107,7 @@ The Worker checks it from its right and its view. It is needed because $\mathsf 
 - Consuming data that are not in $\Lambda$: a read needs $h(p)=u+v$ on the local payload (review 7.1).
 - Naming the child, the peer, or an actual fresh name.
 
-## D4. Local-view relation
+## D4. View relation
 
 **Arrivals.** For a journal $J$, a position $j$, an identity $\mathrm{cre}$ and an endpoint $p$:
 
@@ -139,12 +139,12 @@ At Acquire, $\operatorname{Rel}(\operatorname{Observe}(k,a),\lvert J\rvert,k,\ma
 
 A local execution names neither residuals of unobserved data, nor the child or the peer, nor actual fresh names. The commit realizes it as an EM execution.
 
-**The realization walk.** The local execution is walked step by step with two maps. They are a witness of the realization, not DEM state:
+**The realization walk** (`RealizationWalk`). The local execution is walked step by step with two maps. They are a witness of the realization, not DEM state:
 
 - $\rho:E\to E$, from local channel names to actual ones. It starts as the identity, so every observed channel keeps its name. Each local allocation sets $\rho(e):=e'$, the actual fresh name of that allocation. A local name that is reused therefore denotes the new allocation. The correspondence of an allocation whose last known endpoint has left the view is simply no longer used.
 - $\alpha$, the recorded arrivals of each endpoint. It starts as $\alpha(p)=\operatorname{Arr}_J(j,\mathrm{cre},p)$. On a local allocation of $e$ it becomes $0$ for $e^\pm$: a channel allocated in the execution being realized has no external arrivals.
 
-A local step $\hat t$ corresponds to a concrete step $t$ of actor $a$, with $\rho p=(\rho(p.\mathrm{chan}),p.\mathrm{sign})$:
+A local step $\hat t$ corresponds to a global step $t$ of actor $a$, with $\rho p=(\rho(p.\mathrm{chan}),p.\mathrm{sign})$:
 
 | $\hat t$ | $t$ | maps after |
 |---|---|---|
@@ -158,7 +158,7 @@ A local step $\hat t$ corresponds to a concrete step $t$ of actor $a$, with $\rh
 | $\mathsf{term}$ | $\mathsf{rede}(a)$ | — |
 
 - **Read residual.** A read consumes exactly the value $v$ the Worker consumed locally. Its residual is the local residual $u$ plus the recorded arrivals $\alpha(p)$, not an arbitrary decomposition. Locally $u+v\to u$; actually $(u+v)+\operatorname{Arr}\to u+\operatorname{Arr}$.
-- **Free choices.** The child $c$ of a Spawn, the actual fresh names $e'$ and $f'$, and the peer $c$ of a Duplicate or Transfer are fixed by the legality of $t$: fresh labels, or the current owner of $\overline{\rho q}$.
+- **Free choices.** The child $c$ of a Spawn, the actual fresh names $e'$ and $f'$, and the peer $c$ of a Duplicate or Transfer are fixed by the legality of $t$: fresh names, or the current owner of $\overline{\rho q}$.
 - **Private data are not interpreted.** Nothing in $d$ is substituted or read.
 
 **Realize.** $\operatorname{Realize}(k,a,\mathrm{cre},j,\hat w,w,\rho)$ holds when the walk from the identity and the recorded arrivals corresponds $\hat w$ to $w$ step by step and ends with $\rho$, and $\operatorname{Exec}(M_k,a,w,M')$ for some $M'$.
@@ -179,15 +179,15 @@ A local step $\hat t$ corresponds to a concrete step $t$ of actor $a$, with $\rh
 | $\mathsf{dup}(q,\cdot)$, $\mathsf{xfer}(\cdot,q)$ | yes | the target is the actual owner of $\overline{\rho q}$, possibly $a$ (Rules 5.5, 5.6); if $\bar q\in O^\Lambda$ it is $a$ |
 | $\mathsf{term}$ | only if $O^{\mathrm{hidden}}_a=\varnothing$ | hidden endpoints make $O_a\ne\varnothing$ |
 
-**The $\mathsf{term}$ condition.** $\operatorname{TermSide}(k,a,\Lambda,\hat w)$: if $\mathsf{term}\in\hat w$, then $O_a(k)\subseteq O^\Lambda$, no hidden endpoint. It concerns the actual state, so the Worker cannot check it; under a right it follows from $\operatorname{LExec}_n$ (D-I).
+**The $\mathsf{term}$ condition.** $\operatorname{TermCond}(k,a,\Lambda,\hat w)$: if $\mathsf{term}\in\hat w$, then $O_a(k)\subseteq O^\Lambda$, no hidden endpoint. It concerns the actual state, so the Worker cannot check it; under a right it follows from $\operatorname{LExec}_n$ (D-I).
 
-**D-T (transport).** Let $U$ and $E$ be infinite (fresh executor and channel names exist), and $\ell$ arbitrary. If $\operatorname{Valid}_E(k)$, $j\le\lvert J\rvert$, $\operatorname{Rel}(\Lambda,j,k,\mathrm{cre})$ with $a=\operatorname{Live}(k,\mathrm{cre})$, $\operatorname{LExec}(\Lambda,\hat w,\Lambda')$ and $\operatorname{TermSide}(k,a,\Lambda,\hat w)$, then for some $w$, $\rho$ and $k'$: $\operatorname{Realize}(k,a,\mathrm{cre},j,\hat w,w,\rho)$, $k\xrightarrow{a,w}_E k'$, and if $\Lambda'\ne\bot$ some $\Lambda''$ has $\operatorname{Upd}^{\rho}(\Lambda',\Lambda'')$.
+**D-T (transport).** Let $U$ and $E$ be infinite (fresh executor and channel names exist), and $\ell$ arbitrary. If $\operatorname{Valid}_E(k)$, $j\le\lvert J\rvert$, $\operatorname{Rel}(\Lambda,j,k,\mathrm{cre})$ with $a=\operatorname{Live}(k,\mathrm{cre})$, $\operatorname{LExec}(\Lambda,\hat w,\Lambda')$ and $\operatorname{TermCond}(k,a,\Lambda,\hat w)$, then for some $w$, $\rho$ and $k'$: $\operatorname{Realize}(k,a,\mathrm{cre},j,\hat w,w,\rho)$, $k\xrightarrow{a,w}_E k'$, and if $\Lambda'\ne\bot$ some $\Lambda''$ has $\operatorname{Upd}^{\rho}(\Lambda',\Lambda'')$.
 
 **D-I (closed observed views are exact).** Let $M_0$ be valid. In a reachable DEM state, if $\mathrm{Right}(\mathrm{cre})=(w,x,0,\Lambda,j)$, $\Lambda$ is closed and $a=\operatorname{Live}(k,\mathrm{cre})$, then $O_a(k)\subseteq O^\Lambda$. By induction over the run: acquire observes exactly; while the right is held at number $0$, $O_a=O^\Lambda$ is closed, and a step of another actor gives $a$ an endpoint only as a fresh child (Rule 5.4), or across a connection $q$ of the actor with $o(\bar q)=a$ (Rules 5.5, 5.6); closedness would make $q$ itself $a$'s.
 
 **D-T at the DEM (applicable commit).** Let $U$ and $E$ be infinite and $M_0$ valid. In a reachable DEM state, if $\mathrm{Right}(\mathrm{cre})=(w,x,n,\Lambda,j)$, $a=\operatorname{Live}(k,\mathrm{cre})$ and $\operatorname{LExec}_n(\Lambda,\hat w,\Lambda')$, then $\mathsf{commit}(\mathrm{cre},w,x,n,\hat w)$ is applicable. It follows from D-4, D-I and D-T. There is no other condition: every local execution under a held right is committed, whatever other executors have committed since observation.
 
-**D-T exactness.** If $\operatorname{Realize}(k,a,\mathrm{cre},j,\hat w,w,\rho)$ also holds, under the same hypotheses without $\operatorname{TermSide}$, then $\operatorname{TermSide}(k,a,\Lambda,\hat w)$ holds. So D-T assumes exactly what a realization needs: a realization fails only because of a hidden endpoint at $\mathsf{term}$, an existing semantic condition of $\mathsf M_5$, and never because of how names correspond. The EM gets no reservation, lock or mode for it: that would restrict the EM to solve a DEM problem.
+**D-T exactness.** If $\operatorname{Realize}(k,a,\mathrm{cre},j,\hat w,w,\rho)$ also holds, under the same hypotheses without $\operatorname{TermCond}$, then $\operatorname{TermCond}(k,a,\Lambda,\hat w)$ holds. So D-T assumes exactly what a realization needs: a realization fails only because of a hidden endpoint at $\mathsf{term}$, an existing semantic condition of $\mathsf M_5$, and never because of how names correspond. The EM gets no reservation, lock or mode for it: that would restrict the EM to solve a DEM problem.
 
 **D-V2 (own commits).** If $\operatorname{Valid}_E(k)$, $\operatorname{Rel}(\Lambda,j,k,\mathrm{cre})$ with $a=\operatorname{Live}(k,\mathrm{cre})$, $j\le\lvert J\rvert$, $\operatorname{LExec}(\Lambda,\hat w,\Lambda')$ with $\Lambda'\ne\bot$, $\operatorname{Realize}(k,a,\mathrm{cre},j,\hat w,w,\rho)$, $k\xrightarrow{a,w}_E k'$ and $\operatorname{Upd}^{\rho}(\Lambda',\Lambda'')$, then $\operatorname{Rel}(\Lambda'',j,k',\mathrm{cre})$, with the same $j$. The new record is the activation's own, so the recorded arrivals carry over unchanged. A channel allocated by the commit has its identity at that record in $\operatorname{CId}_{J'}$, so its arrivals start after it.
 
@@ -244,10 +244,10 @@ The required results answer three questions: is execution exclusive, is local co
 | D-5 Restore | A restore ends every right, and no right held before it is held after it. A corollary of the restore rule and D-2. |
 | D-V1, D-V2 | As in D4 and D5: other executors' commits leave the view unchanged and keep $\operatorname{Rel}$; the activation's own commits keep $\operatorname{Rel}$ for the updated view, with the exact recorded arrivals. |
 | D-O Observation | As in D2: views that agree on $(d,O^\Lambda,h^\Lambda|_{O^\Lambda})$ admit the same local executions, with agreeing results. |
-| D-T, D-T exactness | As in D5: a locally legal execution meeting $\operatorname{TermSide}$ is realizable, and a realizable one meets it; a commit applies it, with an updated view if the activation continues. |
+| D-T, D-T exactness | As in D5: a locally legal execution meeting $\operatorname{TermCond}$ is realizable, and a realizable one meets it; a commit applies it, with an updated view if the activation continues. |
 | D-I | As in D5: a right with number $0$ and a closed view holds every endpoint of its executor. |
 | D-T at the DEM | As in D5: in every reachable state, every $\operatorname{LExec}_n$ under a held right has an applicable commit. |
-| Empty commit | In every reachable state, every held right commits $()$ with its view, whatever the actual context (D12, `d_T_empty`). Its record exists: every held view has finitely many endpoints (observation gives the executor's finite set; local steps and the renaming keep it), so it is an EM context. |
+| Empty commit | In every reachable state, every held right commits $()$ with its view, whatever the actual context (D12, `empty_commit_applicable`). Its record exists: every held view has finitely many endpoints (observation gives the executor's finite set; local steps and the renaming keep it), so it is an EM context. |
 | D-W | In every reachable state, a held right's view, as an EM context, has the executor's data, endpoints it owns, and their actual payloads up to the recorded arrivals (D12). |
 
 **Realizing the local computation.** By the correspondence, every applied commit has the Worker's Computes, written values and consumed values. Every read residual is the local residual plus the recorded arrivals, and the final data are the local ones (D-V2, clause 1). Locally $(d,i)\to(d',r,z)$; actually $(d,i+y)\to(d',r+y,z)$, where $y=\operatorname{Arr}$ is what other executors wrote. D-4 does not say that re-running the program on $i+y$ gives the same result. It says that a local execution built from $i$ under the right, $\operatorname{LExec}_n$, is applied soundly to the extended state and keeps $y$ (D-T at the DEM). Other executors' commits since the observation never force the Worker to restart or rebuild its result.
@@ -266,7 +266,7 @@ D-4 follows from the Acquire case, D-V1 and D-V2.
 | Local steps, $\operatorname{LExec}$ | what a Worker can compute from $\Lambda$ | the $\mathsf M_5$ premises seen from the executor |
 | $\operatorname{Rep}(\Lambda,V)$ | the empty commit's record: the right's view as an EM context (D12) | a relation, not state |
 | Closed views, $\operatorname{LExec}_n$ | a $\mathsf{term}$ the Worker can check, committable against concurrent commits (D-I) | derived from the right's number and view |
-| $\rho$, $\alpha$, correspondence, $\operatorname{Realize}$, $\operatorname{Upd}$, $\operatorname{TermSide}$ | applying a local execution to the actual state | relations and witnesses, not state |
+| $\rho$, $\alpha$, correspondence, $\operatorname{Realize}$, $\operatorname{Upd}$, $\operatorname{TermCond}$ | applying a local execution to the actual state | relations and witnesses, not state |
 | Channel identities of known channels | the start of arrivals (D4) | derived: $\operatorname{CId}_J$ of the current journal (D2) |
 | $\mathrm{Issued}$ | fresh right identities | DEM state |
 
@@ -276,11 +276,44 @@ The DEM adds no EM restriction, no executor type, no program, no arrival buffer 
 
 | Stage | Work |
 |---|---|
-| D-L1 | Definitions and statements (`lean/Entelia/Distributed/`): views, local steps, `LExec`, `observe`, `Arr`, `Rel`, the realization walk, `Realize`, `UpdR`, `TermSide`, `Closed`, `LExecN`, DEM state and transitions, `ReachD`; D-V1, D-V2, D-T, D-T exactness, D-I, D-T at the DEM, D-1–D-5 and the D-1 corollary; agreement of views and D-O. Done. |
-| D-L2 | D-1, D-2, D-3, D-5 (`Proofs/Rights`), D-V1 and the Acquire case (`Proofs/External`). Done. |
-| D-L3 | D-V2 (`Proofs/Own`: a walk invariant), D-4 (`Proofs/Sim`), D-T exactness (`Proofs/Exact`), D-I (`Proofs/Closed`), D-T and the applicable commit (`Proofs/Transport`), the empty commit and D-W (`Proofs/Empty`), D-O (`Proofs/Observe`). Done. |
-| D-L5 | A concrete run (`Run`), with $C=(\mathbb N,\max,0)$, which is not cancellative: two executors holding rights at once; several commits under one right; a right acquired at a position $j>0$ that sees $5$, then an arrival of $3$ that leaves the payload at $5+3=5$, so the payload does not show it, and a read of $5$ whose realization leaves the recorded arrival $3$ where the local residual is $0$; a revoked right and its stale proposal rejected; a commit that allocates under a local name that is an actual channel hidden from the executor, so that $\rho$ renames it to a fresh name and the updated view is the renamed one (D-4 at that state); a retried proposal rejected; a release; an acquire of a spawned executor whose view $\{2^-\}$ is not closed, so ending it is not a local execution under the right (`term_refused`), and a commit that transfers its endpoint to its parent; under the continued right no $\mathsf{term}$ is allowed (`term_refused1`); after a release, a fresh right with the closed (empty) view, where D-I holds (`closed_exact`), commits $\mathsf{term}$ and ends the right; a self-duplication and a self-transfer across a channel whose two ends are the executor's, with the new peer end and the transferred endpoint kept, in the view and actually (`self_targets`); an acquire of an executable executor, an empty commit $(3,(),\Lambda)$ after which $3$ is not executable, and an acquire of $3$ refused (`not_executable3`, `acquire_refused`); a restore that ends two held rights. Done. |
+| D-L1 | Definitions and statements (`lean/Entelia/Distributed/`): views, local steps, `LocalExecution`, `observe`, `arrivals`, `ViewRelated`, the realization walk, `Realize`, `ViewAfterCommit`, `TerminationCondition`, `Closed`, `LocalExecutionAtCount`, DEM state and transitions, `DEMReachable`; D-V1, D-V2, D-T, D-T exactness, D-I, D-T at the DEM, D-1–D-5 and the D-1 corollary; agreement of views and D-O. Done. |
+| D-L2 | D-1, D-2, D-3, D-5 (`Proofs/Rights`), D-V1 and the Acquire case (`Proofs/OtherCommits`). Done. |
+| D-L3 | D-V2 (`Proofs/OwnCommits`: a walk invariant), D-4 (`Proofs/Simulation`), D-T exactness (`Proofs/TerminationCondition`), D-I (`Proofs/ClosedViews`), D-T and the applicable commit (`Proofs/Transport`), the empty commit and D-W (`Proofs/EmptyCommit`), D-O (`Proofs/Observation`). Done. |
+| D-L5 | A concrete run (`Run`), with $C=(\mathbb N,\max,0)$, which is not cancellative: two executors holding rights at once; several commits under one right; a right acquired at a position $j>0$ that sees $5$, then an arrival of $3$ that leaves the payload at $5+3=5$, so the payload does not show it, and a read of $5$ whose realization leaves the recorded arrival $3$ where the local residual is $0$; a revoked right and its stale proposal rejected; a commit that allocates under a local name that is an actual channel hidden from the executor, so that $\rho$ renames it to a fresh name and the updated view is the renamed one (D-4 at that state); a retried proposal rejected; a release; an acquire of a spawned executor whose view $\{2^-\}$ is not closed, so ending it is not a local execution under the right (`terminate_refused_open_view`), and a commit that transfers its endpoint to its parent; under the continued right no $\mathsf{term}$ is allowed (`terminate_refused_continued`); after a release, a fresh right with the closed (empty) view, where D-I holds (`closed_exact`), commits $\mathsf{term}$ and ends the right; a self-duplication and a self-transfer across a channel whose two ends are the executor's, with the new peer end and the transferred endpoint kept, in the view and actually (`self_targets`); an acquire of an executable executor, an empty commit $(3,(),\Lambda)$ after which $3$ is not executable, and an acquire of $3$ refused (`not_executable3`, `acquire_refused`); a restore that ends two held rights. Done. |
 | D-L6 | Axiom audit (`Checks.lean`: only `propext` and `Quot.sound`), `leanchecker`, README. Done. |
+
+### Lean names
+
+Each statement is a proposition in `Distributed/Statements.lean` and a theorem of the same name in snake case:
+
+| Label | Proposition | Theorem |
+|---|---|---|
+| D-O | `ObservationSuffices` | `observation_suffices` |
+| D-V1 | `OtherCommitKeepsRelated` | `other_commit_keeps_related` |
+| D-V2 | `OwnCommitKeepsRelated` | `own_commit_keeps_related` |
+| D-T | `LocalExecutionRealizable` | `local_execution_realizable` |
+| D-T exactness | `TerminationConditionNecessary` | `termination_condition_necessary` |
+| D-I | `ClosedObservedViewExact` | `closed_observed_view_exact` |
+| D-T at the DEM | `CommitApplicable` | `commit_applicable` |
+| Empty commit (D12) | `EmptyCommitApplicable` | `empty_commit_applicable` |
+| D-W | `HeldViewIsContext` | `held_view_is_context` |
+| D-1 | `EMProjection` | `em_projection` |
+| D-1, corollary | `ProjectsToEMReachable` | `projects_to_em_reachable` |
+| D-2 | `ExclusiveRights` | `exclusive_rights` |
+| D-3 | `AtMostOnce` | `at_most_once` |
+| D-4 | `HeldViewsRelated` | `held_views_related` |
+| D-5 | `RestoreEndsRights` | `restore_ends_rights` |
+
+| Notation | Lean |
+|---|---|
+| $\Lambda$, $\Lambda_1\sim\Lambda_2$, closed | `LocalView`, `LocalView.Agree`, `LocalView.Closed` |
+| $\operatorname{LExec}$, $\operatorname{LExec}_n$ | `LocalExecution`, `LocalExecutionAtCount` |
+| $\operatorname{Observe}$ | `observe` |
+| $\operatorname{Arr}$, $\operatorname{Rel}$ | `arrivals`, `ViewRelated` |
+| the realization walk, $\operatorname{Realize}$, $\operatorname{Upd}^\rho$ | `RealizationWalk`, `Realize`, `ViewAfterCommit` |
+| $\operatorname{TermCond}$ | `TerminationCondition` |
+| $\operatorname{Rep}(\Lambda,V)$ | `LocalView.AsContext` |
+| $e$, the transitions, $\to_D$, $\operatorname{Reach}_D$ | `DEMState`, `DEMStep`, `AnyDEMStep`, `DEMReachable` |
 
 ## D11. Review
 
@@ -319,7 +352,7 @@ $$\operatorname{Executable}_{\mathrm{DEM}}(e)=\{a\in\operatorname{Executable}_{\
 
 None of this changes. A non-empty commit never affects $\operatorname{Executable}$ (E12.3), so every DEM commit that is applicable today stays applicable, and none of them can remove an executor from $\operatorname{Executable}$, whatever view it was computed on.
 
-**The empty commit is accepted like any other.** A Worker that finds nothing to do on its view commits $()$ under its right. The record is $(a,(),\Lambda)$: the view $\Lambda$ the right holds, restricted to its endpoints, which is what the Worker processed. It is already in the journal's names: at observation they coincide, and after each commit `NextRight` stores the renamed view $\operatorname{Upd}^\rho(\Lambda',\Lambda'')$. No renaming is applied at the empty commit, and the right has no renaming component. The DEM checks nothing about the actual context. As an EM context (Definition 5.2), the record is $V$ with $\operatorname{Rep}(\Lambda,V)$: $V$ has the data of $\Lambda$, the endpoints $O^\Lambda$, and $h^\Lambda$ on them. The view observed at acquisition gives exactly the executor's context (`rep_observe`).
+**The empty commit is accepted like any other.** A Worker that finds nothing to do on its view commits $()$ under its right. The record is $(a,(),\Lambda)$: the view $\Lambda$ the right holds, restricted to its endpoints, which is what the Worker processed. It is already in the journal's names: at observation they coincide, and after each commit `NextRight` stores the renamed view $\operatorname{Upd}^\rho(\Lambda',\Lambda'')$. No renaming is applied at the empty commit, and the right has no renaming component. The DEM checks nothing about the actual context. As an EM context (Definition 5.2), the record is $V$ with $\operatorname{Rep}(\Lambda,V)$: $V$ has the data of $\Lambda$, the endpoints $O^\Lambda$, and $h^\Lambda$ on them. The view observed at acquisition gives exactly the executor's context (`asContext_observe`).
 
 Whatever differs between the actual context and $\Lambda$, arrivals or endpoints from others since observation, residuals left by the monoid (E12.3), or endpoints given to $a$ by its own commits under option 3 below, makes $a$ executable again by the EM's definition. No information is lost, and no condition the Worker cannot check is placed on its commit. The right already holds $\Lambda$, so the record needs no new state.
 
@@ -329,7 +362,7 @@ Whatever differs between the actual context and $\Lambda$, arrivals or endpoints
 |---|---|
 | acquire (the DEM delegates a new execution) | as today, and $a\in\operatorname{Executable}_{\mathrm{DEM}}(e)$ |
 | non-empty commit | the right, $\operatorname{LExec}_n$ (D-T at the DEM) |
-| empty commit | the right; the record carries the right's view $\Lambda$ as an EM context, $\operatorname{Rep}(\Lambda,V)$ (`d_T_empty`) |
+| empty commit | the right; the record carries the right's view $\Lambda$ as an EM context, $\operatorname{Rep}(\Lambda,V)$ (`empty_commit_applicable`) |
 | release, revoke, restore | as today |
 
 A commit under a held right is never checked against $\operatorname{Executable}$. An execution started while $a$ was executable is committed even if others' commits have since made $a$ not executable (E12.3). The DEM's projection to EM commits is unchanged.
@@ -356,7 +389,7 @@ Rule 2 for the acquire premise:
 | at most once (basis $(\eta,\lvert J\rvert)$) | a commit under right $x$ with number $n$ is applied at most once (D-3); the realized commit is an EM commit at the current basis |
 
 **Results.**
-- **D-W (no lost wakeup).** In every reachable DEM state, if $a$ is live and not in $\operatorname{Executable}_{\mathrm{EM}}(k_e)$, then $a$'s actual context equals the view, renamed to the journal's names, on which its last empty commit was declared. This is immediate from E12.3; what is proved (`d_W`) is that the right's view, restricted to its endpoints, is a context of $a$ in the journal's names, so that the comparison is meaningful (from D-4): the same data, endpoints $a$ owns, and their actual payloads up to the recorded arrivals.
+- **D-W (no lost wakeup).** In every reachable DEM state, if $a$ is live and not in $\operatorname{Executable}_{\mathrm{EM}}(k_e)$, then $a$'s actual context equals the view, renamed to the journal's names, on which its last empty commit was declared. This is immediate from E12.3; what is proved (`held_view_is_context`) is that the right's view, restricted to its endpoints, is a context of $a$ in the journal's names, so that the comparison is meaningful (from D-4): the same data, endpoints $a$ owns, and their actual payloads up to the recorded arrivals.
 - **D-E (a later observation).** Assume two contracts:
   - **Activation fairness:** an executor in $\operatorname{Executable}_{\mathrm{DEM}}$ from some point on is eventually activated.
   - **No right is held forever:** every right is eventually released or revoked. This does not require a program to terminate: a revoke needs no cooperation from the Worker.
@@ -373,7 +406,7 @@ Rule 2 for the acquire premise:
 
 $$\operatorname{ValidRight}\wedge\operatorname{LExec}_n(\Lambda,\hat w,\Lambda')\ \Longrightarrow\ \exists\,\text{commit}.$$
 
-It is proved: D-T at the DEM for non-empty commits (with option 3), `d_T_empty` for the empty commit. The paragraphs below record why option 3 was needed.
+It is proved: D-T at the DEM for non-empty commits (with option 3), `empty_commit_applicable` for the empty commit. The paragraphs below record why option 3 was needed.
 
 - $\operatorname{Executable}$ is the condition for delegation.
 - The right is the authority to execute.
@@ -392,7 +425,7 @@ Three ways out, a decision for the user:
 2. **Receiver-participating transfer (rule 4).** An endpoint is transferred into the channel and becomes the receiver's only by a step of the receiver. Then an executor's ownership changes only by its own steps, and $\operatorname{SideOK}$ always holds, $\mathsf{term}$ included. It adds an in-transit state to $\mathsf M_4$/$\mathsf M_5$ and changes their rules and proofs, then the EM and the DEM.
 3. **Self-transfer and self-duplication, and a local condition on $\mathsf{term}$ (rule 4, proposed in review).** Described below. It keeps the state space and changes only two premises of the Foundation.
 
-**Option 3 in detail.** Done in the specification (D3, D5, D6) and in Lean: `Foundation/M5_CapabilityMachine.lean`, `Distributed/View.lean` (`lapply`, `Closed`, `LExecN`), `Distributed/Realize.lean` (`SideOK` removed), `Distributed/Proofs/Closed.lean` (D-I), `Distributed/Proofs/Transport.lean`.
+**Option 3 in detail.** Done in the specification (D3, D5, D6) and in Lean: `Foundation/CapabilityMachine.lean`, `Distributed/LocalExecution.lean` (`applyLocalStep`, `Closed`, `LocalExecutionAtCount`), `Distributed/Realization.lean` (`SideOK` removed), `Distributed/Proofs/ClosedViews.lean` (D-I), `Distributed/Proofs/Transport.lean`.
 
 *Foundation.* Rules 5.5 and 5.6 take the premise $o(q)=a$ instead of $a\sim_q b$, with $b:=o(\bar q)$ and $b=a$ allowed. Rule 4.12 drops "distinct", so that 5.5 stays an instance of it (Theorem 5.8). Nothing else changes: Definition 5.3 ($\sim$, with $a\ne b$) stays for Theorem 5.11 and Corollary 5.13, which are restated for $b=a$. The relation $\to_5$ only grows: every existing run stays a run. Co-located channels already exist in $\mathsf M_5$ (Rule 5.6 with $p=q$, Rule 4.14), so the new steps add no new kind of state: self-transfer leaves $o$ unchanged, self-duplication adds a channel with both ends at $a$.
 
@@ -403,9 +436,9 @@ Three ways out, a decision for the user:
 | $\mathsf{xfer}(p,q)$ | ownership unchanged | $p$ removed |
 | $\mathsf{dup}(q,f,\sigma)$ | both ends of $f$ added | $f^\sigma$ added |
 
-Since $O^\Lambda\subseteq O_a$ (D-4), $\bar q\in O^\Lambda$ means $\bar q$ is actually $a$'s, so the first column is exact. In the second column the actual result is whatever $o(\bar q)$ is, possibly $a$; the view has a subset, which `Rel` allows. The payload clause concerns only observed endpoints, and a new channel has payload $0$ and no arrivals. So the $\mathsf{dup}$ and $\mathsf{xfer}$ clauses of `SidePath` become true and are removed. `Rel` and `Arr` are unchanged. In the proof invariant `TInv` (not machine state), `peer` and `mine` are replaced by exactness, required only while a $\mathsf{term}$ is still to come: every actual endpoint of $a$ is the image of one in the view. It starts from $\operatorname{TermSide}$, and a $\mathsf{dup}$ or $\mathsf{xfer}$ keeps it, since its target is $a$ exactly when $\bar q$ is in the view.
+Since $O^\Lambda\subseteq O_a$ (D-4), $\bar q\in O^\Lambda$ means $\bar q$ is actually $a$'s, so the first column is exact. In the second column the actual result is whatever $o(\bar q)$ is, possibly $a$; the view has a subset, which `ViewRelated` allows. The payload clause concerns only observed endpoints, and a new channel has payload $0$ and no arrivals. So the $\mathsf{dup}$ and $\mathsf{xfer}$ clauses of `SidePath` become true and are removed. `ViewRelated` and `arrivals` are unchanged. In the proof invariant `TransportInvariant` (not machine state), `peer` and `mine` are replaced by exactness, required only while a $\mathsf{term}$ is still to come: every actual endpoint of $a$ is the image of one in the view. It starts from $\operatorname{TermCond}$, and a $\mathsf{dup}$ or $\mathsf{xfer}$ keeps it, since its target is $a$ exactly when $\bar q$ is in the view.
 
-*Fresh names.* No change. `LView.names` and the injectivity of $\rho$ concern only the endpoints in the view.
+*Fresh names.* No change. `LocalView.KnowsChannel` and the injectivity of $\rho$ concern only the endpoints in the view.
 
 *$\mathsf{term}$.* Its condition cannot be removed by any change of meaning: reducing an executor that owns an endpoint drops the endpoint. The proposed local condition uses only the right and the view:
 
