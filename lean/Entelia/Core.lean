@@ -37,3 +37,4 @@ import Entelia.Core.RunA
 import Entelia.Core.RunB
 import Entelia.Core.RunC
 import Entelia.Core.RunD
+import Entelia.Core.RunE

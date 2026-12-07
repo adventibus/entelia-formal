@@ -1222,9 +1222,35 @@ Not implemented means only that the witness does not do it. The contracts allow 
 - **R-6:** CEM `c_owner_kept`. **R-3:** $\operatorname{ent}$ is a function. **Stop safety, creation independence, dismantling:** K7, `term_refused`, D-I; these are safety only, with no eventual observation, cleanup or termination.
 - **Admin-only configuration:** proved for the User–Root composition (`root_config`, `core_provenance`, with $H_{admin}$). For the revised Root, only R-4 with $\operatorname{Allow}_r$ (additions through $e_0^-$).
 
-*Remaining work:* Run E (external provisioning with exact initial capabilities, voluntary termination of the child through resource return, continued provisioning by the provider), then the closing review and the four gates. No further requirement, definition, theorem group or acceptance run is added.
+*Remaining work:* Run E (external provisioning with exact initial capabilities, voluntary termination of the child through resource return, continued provisioning by the provider; done, below), then the closing review and the four gates. No further requirement, definition, theorem group or acceptance run is added.
 
 Removed from the remaining witness requirements: lifecycle implementations, registry client behaviour, registry Create with grants, registry external provisioning.
+
+**Acceptance run E, proved 2026-12-07** (`Core/RunE.lean`). External provisioning and independent decomposition. The instance reuses run C's messages, types, encodings, environment interpretation, User and Root, and run D's requester program. Two witness choices, not Core concepts:
+- the provider's `Prov` allows, for the external request `prov(1)` only, a child whose RegistryRef is an endpoint among its granted ends (E2);
+- the child program: its intake reads and ignores; in its first phase it returns owned endpoints by $\mathsf{xfer}\ e\ e$; in its second phase it commits $\mathsf{term}$.
+
+The provider's external ingress is a deployment-level exposure through the External API (CEM K4), not a property of every provider. The run has 15 CEM transitions from $M_0$, with no restore:
+- 1–5: as in run C.
+- 6–7: the provider takes the external request `prov(1)` and provisions $X$ with one access grant: a dup across $e_1^-$, whose new end $f_4^+$ goes to $X$. $X$'s data names `Endpoint(f₄⁺)`. Nothing is handed over and no answer is written.
+- 8–10: $X$ returns $e_3^-$, which goes to the provider, and $f_4^+$, which goes to Root.
+- 11–13: $X$ releases, acquires under a fresh right with an empty, closed view, and commits $\mathsf{term}$.
+- 14–15: the provider takes another external request and provisions $Y$ in the same way.
+
+*Applications of the general theorems:*
+- P-1 (`programs`) and S-1 (`typed_run`).
+- V-1/V-2 for external provisioning, exactly (`ext_exact`): the effect comes from `ext_effect` (`effP`), with $\rho=\mathsf{ext}$, no handover and $N=[\,]$, and then `provisioning_correctness` is applied. $X$'s data was allowed by `Prov` and is a typed initial state. $X$ owns exactly $e_3^-$ and $f_4^+$, with no handover end.
+- Contract P for the provider at every prefix (`provider_run`, from `provider_conforms`). Its two commits are external and write no ok-answer, so X1 constrains nothing in them. The witness's external behaviour is what `ext_exact` shows.
+- That $X$ owns nothing after its return (`owns_none`) is derived from `ext_exact` and the two returns (`own_xfer`). This gives the closed view that the `term` commit needs (`lexecX2`, D-I).
+
+*Computed on the run:*
+- `provisioned`;
+- `returned`: each returned endpoint goes to the owner of its dual (Rule 5.6). Neither the provider nor Root learns from this that $X$ has ended or will end.
+- `ended`: $X$ is no longer an executor and holds no right, while the provider is still live;
+- `provisioned2`: the provider provisions again after $X$ ended;
+- `histP`: the provider's retained history holds its two external commits.
+
+No definition, contract or witness changed.
 
 ### C12.4 Four answers
 
