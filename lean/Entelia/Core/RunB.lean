@@ -111,7 +111,7 @@ def Pf : (τ : I.T) → SProg I τ
   | .cli => cliP.reindex I Ty.cli
   | .child => childP.reindex I Ty.child
 
-theorem hB : ∀ τ, I.B τ = (Pf τ).B
+theorem hB : ∀ τ, I.program τ = (Pf τ).B
   | .user => (reindex_B (P := A.userP I0 Ty.user) (I' := I) (τ' := Ty.user) rfl).symm
   | .root => (reindex_B (P := WR.prog I0 Ty.root) (I' := I) (τ' := Ty.root) rfl).symm
   | .prov => (reindex_B (P := WP.prog I0 Ty.prov) (I' := I) (τ' := Ty.prov) rfl).symm
@@ -127,7 +127,7 @@ theorem typed_of (x : Σ τ : Ty, St τ) : typeOf I (Msgs.single (enc x)) = some
   show ((Msgs.theOnly (Msgs.single (enc x))).bind decM).map Sigma.fst = _
   rw [Msgs.theOnly_single, Option.bind_some, decM_enc]; rfl
 
-theorem init_typed (k : Nat) : TypedInit I (initOf k) := by
+theorem init_typed (k : Nat) : TypedInitialData I (initOf k) := by
   match k with
   | 0 => exact ⟨.child, false, rfl, rfl⟩
   | 1 => exact ⟨.prov, [], rfl, rfl⟩
@@ -135,7 +135,7 @@ theorem init_typed (k : Nat) : TypedInit I (initOf k) := by
   | _ + 3 => exact ⟨.child, false, rfl, rfl⟩
 
 /-- Registry data with a one-entry table and an empty queue is a typed initial state. -/
-theorem regInit_typed (n : Nat) (p : Endpoint E) : TypedInit I (regEnc ⟨[(n, p)], [], [], 0⟩) :=
+theorem regInit_typed (n : Nat) (p : Endpoint E) : TypedInitialData I (regEnc ⟨[(n, p)], [], [], 0⟩) :=
   ⟨.root, ⟨[(n, p)], [], [], 0⟩, (dec_iff _ ⟨.root, ⟨[(n, p)], [], [], 0⟩⟩).2 rfl, ⟨rfl, rfl⟩⟩
 
 theorem userV : (A.userP I Ty.user).Valid :=
@@ -185,7 +185,7 @@ theorem valid : ∀ τ, (Pf τ).Valid
   | .child => childV
 
 /-- P-1 for this instance: the five types are SEM types (S2.2, clauses 1–4). -/
-theorem programs : I.Programs := programs_of Pf hB valid
+theorem programs : I.WellFormed := programs_of Pf hB valid
 
 theorem kept : KeptFor I (fun _ => True) :=
   keptFor_of (fun τ _ => Pf τ) (fun τ _ => hB τ) (fun τ _ => valid τ)
@@ -615,22 +615,22 @@ theorem cs_conf {s s' : S} {cre : ExecutorIdentity Nat} {w x n : Nat} {lw : List
     {r0 : Right Nat Nat E D} (h : CStepL ℓ M0 s (.commit cre w x n lw) s')
     (hR : s.right cre = some r0) {τ : Ty} {st : St τ}
     (hd : (Msgs.theOnly r0.view.data).bind decM = some ⟨τ, st⟩)
-    (hB : I.B τ r0.view lw) : CS s s' := by
+    (hB : I.program τ r0.view lw) : CS s s' := by
   refine ⟨_, h, fun cre' w' x' n' lw' he => ?_⟩
   injection he with h1 h2 h3 h4 h5
   subst h1 h2 h3 h4 h5
   refine ⟨fun _ r hr => by rw [hR] at hr; cases hr; exact ⟨τ, st, hd, hB⟩, ?_⟩
   intro _ _ _ _ v e σ hm
-  obtain ⟨τ', s0, h1, h2⟩ := programs.children τ _ lw v e σ hB (List.mem_of_getElem? hm)
+  obtain ⟨τ', s0, h1, h2⟩ := programs.childrenTyped τ _ lw v e σ hB (List.mem_of_getElem? hm)
   exact ⟨τ', s0, h1, trivial, h2⟩
 
 theorem bu {Λ : LocalView E D} {lw : List (LocalStep E D)} (h : (A.userP I Ty.user).B Λ lw) :
-    I.B .user Λ lw := by rw [hB .user]; exact h
+    I.program .user Λ lw := by rw [hB .user]; exact h
 theorem br {Λ : LocalView E D} {lw : List (LocalStep E D)} (h : (WR.prog I Ty.root).B Λ lw) :
-    I.B .root Λ lw := by rw [hB .root]; exact h
+    I.program .root Λ lw := by rw [hB .root]; exact h
 theorem bp {Λ : LocalView E D} {lw : List (LocalStep E D)} (h : (WP.prog I Ty.prov).B Λ lw) :
-    I.B .prov Λ lw := by rw [hB .prov]; exact h
-theorem bc {Λ : LocalView E D} {lw : List (LocalStep E D)} (h : cliP.B Λ lw) : I.B .cli Λ lw := h
+    I.program .prov Λ lw := by rw [hB .prov]; exact h
+theorem bc {Λ : LocalView E D} {lw : List (LocalStep E D)} (h : cliP.B Λ lw) : I.program .cli Λ lw := h
 
 theorem runCS : StateMachine.Steps ⟨CS⟩ s0 s24 :=
   .step (cs_other step1 (fun _ _ _ _ _ h => by cases h)) <|
@@ -661,7 +661,7 @@ theorem runCS : StateMachine.Steps ⟨CS⟩ s0 s24 :=
 /-- S-1 on the run, after the restore: every executor of the conforming set holds data of the
     type of its initial state. -/
 theorem typed_run : ∀ b c d, (identities M0 k11.J).executor b = some c → Aset c → k11.M.2.lookup b = some d →
-    ∃ d0 τ st, creData M0 k11.J c = some d0 ∧ I.dec d0 = some ⟨τ, st⟩ ∧ True ∧
+    ∃ d0 τ st, creationData M0 k11.J c = some d0 ∧ I.dec d0 = some ⟨τ, st⟩ ∧ True ∧
       I.Init τ st ∧ typeOf I d = some τ :=
   c_S1 valid_M0 kept initTyped runCS
 
@@ -713,33 +713,33 @@ theorem stateFrom_mem (s : S) : ∀ (tr : List (TraceStep Nat Nat Nat E D)) (t :
     · exact .inr ⟨st, List.mem_cons_self, h⟩
     · exact .inr ⟨st', List.mem_cons_of_mem _ hm, h⟩
 
-theorem cd_none {J : List (Record Nat E D)} {c : ExecutorIdentity Nat} {d v : D} (h : creData M0 J c = none)
-    (hd : creData M0 J c = some d) : d = v := by rw [h] at hd; cases hd
+theorem cd_none {J : List (Record Nat E D)} {c : ExecutorIdentity Nat} {d v : D} (h : creationData M0 J c = none)
+    (hd : creationData M0 J c = some d) : d = v := by rw [h] at hd; cases hd
 
-theorem cd_some {J : List (Record Nat E D)} {c : ExecutorIdentity Nat} {d v : D} (h : creData M0 J c = some v)
-    (hd : creData M0 J c = some d) : d = v := Option.some.inj (hd.symm.trans h)
+theorem cd_some {J : List (Record Nat E D)} {c : ExecutorIdentity Nat} {d v : D} (h : creationData M0 J c = some v)
+    (hd : creationData M0 J c = some d) : d = v := Option.some.inj (hd.symm.trans h)
 
 /-- Creation data of an executor created at run time, along the run: the restore keeps the
     creating record, so the data is the same wherever it is defined. -/
 theorem creData_run {c : ExecutorIdentity Nat} {v : D}
-    (h : ∀ st ∈ tr, ∀ d, creData M0 st.post.k.J c = some d → d = v) (hc : ∃ g i n, c = .allocated g i n)
-    (t : Nat) (d : D) (hd : creData M0 (stateAt M0 tr t).k.J c = some d) : d = v := by
+    (h : ∀ st ∈ tr, ∀ d, creationData M0 st.post.k.J c = some d → d = v) (hc : ∃ g i n, c = .allocated g i n)
+    (t : Nat) (d : D) (hd : creationData M0 (stateAt M0 tr t).k.J c = some d) : d = v := by
   rcases stateFrom_mem (distributedInit M0) tr t with he | ⟨st, hm, he⟩
   · obtain ⟨g, i, n, rfl⟩ := hc
-    change creData M0 (stateFrom (distributedInit M0) tr t).k.J _ = some d at hd
+    change creationData M0 (stateFrom (distributedInit M0) tr t).k.J _ = some d at hd
     rw [he] at hd
-    simp [distributedInit, init, creData] at hd
-  · change creData M0 (stateFrom (distributedInit M0) tr t).k.J c = some d at hd
+    simp [distributedInit, init, creationData] at hd
+  · change creationData M0 (stateFrom (distributedInit M0) tr t).k.J c = some d at hd
     rw [he] at hd
     exact h st hm d hd
 
-theorem creData_P : ∀ st ∈ tr, ∀ d, creData M0 st.post.k.J creP = some d → d = vP := by
+theorem creData_P : ∀ st ∈ tr, ∀ d, creationData M0 st.post.k.J creP = some d → d = vP := by
   intro st hst d hd
   simp only [tr, List.mem_cons, List.not_mem_nil, or_false] at hst
   rcases hst with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   all_goals first | exact cd_none (by decide) hd | exact cd_some (by decide) hd
 
-theorem creData_Q : ∀ st ∈ tr, ∀ d, creData M0 st.post.k.J creQ = some d → d = vQ := by
+theorem creData_Q : ∀ st ∈ tr, ∀ d, creationData M0 st.post.k.J creQ = some d → d = vQ := by
   intro st hst d hd
   simp only [tr, List.mem_cons, List.not_mem_nil, or_false] at hst
   rcases hst with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
@@ -863,12 +863,12 @@ theorem effP : Provider.ProvisioningResult (ProvisioningEnvironment ρE) provRol
     exactly `e₃⁻`, the granted end `f₄⁺` and the handover end `f₅⁻`
     (`provisioning_correctness`). -/
 theorem registry_child_exact :
-    TypedInit I vQ ∧ ∀ r, ownerOf k7.M r = some 4 ↔ r = e3n ∨ r = f4p ∨ r = f5n := by
+    TypedInitialData I vQ ∧ ∀ r, ownerOf k7.M r = some 4 ↔ r = e3n ∨ r = f4p ∨ r = f5n := by
   obtain ⟨i, q, v, acc, hand, heff⟩ := effP
   obtain ⟨-, hty, b, hq, -, hv, hall⟩ := provisioning_correctness I (fun _ => True) M0
     (ProvisioningEnvironment ρE) provRole tr creP 14 ΛP0 lwP1 pr2 (some gn) [f5p] _ i q v acc hand
     runHyp canP ⟨_, 2, 5, 0, _, rfl, rfl, rfl, rfl⟩ heff
-    (fun τ _ Λ w v e σ hb hs => programs.children τ Λ w v e σ hb hs)
+    (fun τ _ Λ w v e σ hb hs => programs.childrenTyped τ Λ w v e σ hb hs)
     (fun r hr => by
       obtain rfl := Option.some.inj (hr.symm.trans (rfl : s14.right creP = some ⟨2, 5, 0, ΛP0, 6⟩))
       exact ⟨.prov, [], by rw [ΛP0_priv]; exact decM_enc ⟨.prov, []⟩, trivial, bp provB1⟩)

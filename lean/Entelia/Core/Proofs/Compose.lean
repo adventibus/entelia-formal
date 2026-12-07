@@ -159,7 +159,7 @@ theorem lj_step (A : Admin N E K C) {τ : I.T} (hv : Valid4 M0) {u0 : U}
         subst hc
         cases r with
         | none =>
-          have hterm := lexecPath_none_term hlx.1.2
+          have hterm := localExecutionPath_none_terminate hlx.1.2
           obtain ⟨hp, _⟩ := hconf w x n lw rfl _ hR
           rcases hp with rfl | hp
           · exact absurd rfl hlx.1.1
@@ -524,12 +524,12 @@ end Messages
 /-- P-6 for Root (C11.2): in every state of a conforming run, Root's data decodes to entries with
     distinct names. -/
 theorem core_names (A : Admin N E K C) {τr : I.T} (hv : Valid4 M0)
-    (hB : I.B τr = (A.rootP I τr).B) (hVal : (A.rootP I τr).Valid)
+    (hB : I.program τr = (A.rootP I τr).B) (hVal : (A.rootP I τr).Valid)
     (hIA : InitAgree I τr (A.rootP I τr)) {Aset : ExecutorIdentity U → Prop} {T : I.T → Prop}
     (hinit : InitTypedIn I T M0 Aset) {s : DEMState W X U E C}
     (hs : StateMachine.Steps ⟨fun s s' => ∃ l, GStepL I M0 Aset T s l s'⟩ (distributedInit M0) s)
     {b : U} {c : ExecutorIdentity U} {d d0 : C} (hb : (identities M0 s.k.J).executor b = some c) (hA : Aset c)
-    (hd : s.k.M.2.lookup b = some d) (hc : creData M0 s.k.J c = some d0)
+    (hd : s.k.M.2.lookup b = some d) (hc : creationData M0 s.k.J c = some d0)
     (hty : typeOf I d0 = some τr) :
     ∃ x : List (N × Endpoint E) × List (Job N E K), A.rget d = some x ∧ (regNames x.1).Nodup :=
   core_inv hv hB hVal hIA (fun x : List (N × Endpoint E) × List (Job N E K) => (regNames x.1).Nodup)

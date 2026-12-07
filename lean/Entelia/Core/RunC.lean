@@ -435,7 +435,7 @@ def Pf : (τ : I.T) → SProg I τ
   | .requester => rqP.reindex I Ty.requester
   | .child => chP.reindex I Ty.child
 
-theorem hB : ∀ τ, I.B τ = (Pf τ).B
+theorem hB : ∀ τ, I.program τ = (Pf τ).B
   | .user => (reindex_B (P := A.userP I0 Ty.user) (I' := I) (τ' := Ty.user) rfl).symm
   | .root => (reindex_B (P := WR.prog I0 Ty.root) (I' := I) (τ' := Ty.root) rfl).symm
   | .prov => (reindex_B (P := WP.prog I0 Ty.prov) (I' := I) (τ' := Ty.prov) rfl).symm
@@ -503,7 +503,7 @@ theorem valid : ∀ τ, (Pf τ).Valid
   | .child => chV
 
 /-- P-1 for this instance: the five types are SEM types (S2.2, clauses 1–4). -/
-theorem programs : I.Programs := programs_of Pf hB valid
+theorem programs : I.WellFormed := programs_of Pf hB valid
 
 theorem kept : KeptFor I (fun _ => True) :=
   keptFor_of (fun τ _ => Pf τ) (fun τ _ => hB τ) (fun τ _ => valid τ)
@@ -1211,21 +1211,21 @@ theorem cs_conf {s s' : S} {cre : ExecutorIdentity Nat} {w x n : Nat} {lw : List
     {r0 : Right Nat Nat E D} (h : CStepL ℓ M0 s (.commit cre w x n lw) s')
     (hR : s.right cre = some r0) {τ : Ty} {st : St τ}
     (hd : (Msgs.theOnly r0.view.data).bind decM = some ⟨τ, st⟩)
-    (hB : I.B τ r0.view lw) : CS s s' := by
+    (hB : I.program τ r0.view lw) : CS s s' := by
   refine ⟨_, h, fun cre' w' x' n' lw' he => ?_⟩
   injection he with h1 h2 h3 h4 h5
   subst h1 h2 h3 h4 h5
   refine ⟨fun _ r hr => by rw [hR] at hr; cases hr; exact ⟨τ, st, hd, hB⟩, ?_⟩
   intro _ _ _ _ v e σ hm
-  obtain ⟨τ', s0, h1, h2⟩ := programs.children τ _ lw v e σ hB (List.mem_of_getElem? hm)
+  obtain ⟨τ', s0, h1, h2⟩ := programs.childrenTyped τ _ lw v e σ hB (List.mem_of_getElem? hm)
   exact ⟨τ', s0, h1, trivial, h2⟩
 
 theorem bu {Λ : LocalView E D} {lw : List (LocalStep E D)} (h : (A.userP I Ty.user).B Λ lw) :
-    I.B .user Λ lw := by rw [hB .user]; exact h
+    I.program .user Λ lw := by rw [hB .user]; exact h
 theorem br {Λ : LocalView E D} {lw : List (LocalStep E D)} (h : (WR.prog I Ty.root).B Λ lw) :
-    I.B .root Λ lw := by rw [hB .root]; exact h
+    I.program .root Λ lw := by rw [hB .root]; exact h
 theorem bp {Λ : LocalView E D} {lw : List (LocalStep E D)} (h : (WP.prog I Ty.prov).B Λ lw) :
-    I.B .prov Λ lw := by rw [hB .prov]; exact h
+    I.program .prov Λ lw := by rw [hB .prov]; exact h
 
 theorem runCS : StateMachine.Steps ⟨CS⟩ s0 s20 :=
   .step (cs_other step1 (fun _ _ _ _ _ h => by cases h)) <|
@@ -1252,7 +1252,7 @@ theorem runCS : StateMachine.Steps ⟨CS⟩ s0 s20 :=
 /-- S-1 on the run: every executor of the conforming set holds data of the type of its
     initial state. -/
 theorem typed_run : ∀ b c d, (identities M0 k9.J).executor b = some c → Aset c → k9.M.2.lookup b = some d →
-    ∃ d0 τ st, creData M0 k9.J c = some d0 ∧ I.dec d0 = some ⟨τ, st⟩ ∧ True ∧
+    ∃ d0 τ st, creationData M0 k9.J c = some d0 ∧ I.dec d0 = some ⟨τ, st⟩ ∧ True ∧
       I.Init τ st ∧ typeOf I d = some τ :=
   c_S1 valid_M0 kept initTyped runCS
 
@@ -1304,8 +1304,8 @@ theorem journal_ext : ∀ st ∈ tr, st.pre.k.J <+: st.post.k.J := by
   rcases hst with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   all_goals first | exact List.prefix_refl _ | exact List.prefix_append _ _
 
-theorem creData_run {c : ExecutorIdentity Nat} {d d' : D} (hf : creData M0 k9.J c = some d') {t : Nat}
-    (ht : t ≤ tr.length) (hd : creData M0 (stateAt M0 tr t).k.J c = some d) : d = d' := by
+theorem creData_run {c : ExecutorIdentity Nat} {d d' : D} (hf : creationData M0 k9.J c = some d') {t : Nat}
+    (ht : t ≤ tr.length) (hd : creationData M0 (stateAt M0 tr t).k.J c = some d) : d = d' := by
   have hp := stateFrom_journal (ℓ := ℓ) (distributedInit M0) tr hrun journal_ext t tr.length ht
   have h' := creData_prefix hp hd
   have he : (stateFrom (distributedInit M0) tr tr.length).k.J = k9.J := rfl
@@ -1672,7 +1672,7 @@ theorem composed :
       (∃ (ro : MessageOccurrence Msg), ∃ Λ, ReadOccurrence (retainedHistory creP (tr.take 15)) ro gn ∧
         ro.message = pr1 ∧ viewAt (retainedHistory creP (tr.take 15)) ro.step = some Λ ∧
         provRole.accepts Λ gn pr1) ∧
-      (∃ Λi G, provRole.prov Λi (some gn) pr1 v G) ∧ TypedInit I v ∧
+      (∃ Λi G, provRole.prov Λi (some gn) pr1 v G) ∧ TypedInitialData I v ∧
       (∃ b, (identities M0 (stateAt M0 tr (j2 + 1)).k.J).executor b = some creB ∧
         b ∉ (stateAt M0 tr j2).k.M.2.dom ∧ (stateAt M0 tr (j2 + 1)).k.M.2.lookup b = some v) ∧
       OwnerIs M0 (stateAt M0 tr 20) creA f5p ∧ OwnerIs M0 (stateAt M0 tr 20) creB f5n ∧
@@ -1683,7 +1683,7 @@ theorem composed :
     lookupCond (provider_run 15 (by decide)) ⟨1, rfl⟩
     ⟨⟨(0, 7), okPμ, 0⟩, ⟨provEnc [], okP, by rw [histP15]; rfl, by decide⟩, rfl⟩
     provCond (keep_gp creA)
-    (fun τ _ Λ w v e σ hb hs => programs.children τ Λ w v e σ hb hs) confP
+    (fun τ _ Λ w v e σ hb hs => programs.childrenTyped τ Λ w v e σ hb hs) confP
     (by decide) (by decide) (by decide) (keep_f5p creA)
     ⟨ΛA4, lwA3, some e2n, ⟨_, 3, 6, 0, _, rfl, rfl, rfl, rfl⟩, delivery, undisturbed,
       ⟨1, by decide, by decide⟩⟩

@@ -88,7 +88,7 @@ structure Valid : Prop where
   h_agree : ∀ Λ1 Λ2 : LocalView E C, Λ1.Agree Λ2 → ∀ x e x', P.H Λ1 x e x' → P.H Λ2 x e x'
   t_agree : ∀ Λ1 Λ2 : LocalView E C, Λ1.Agree Λ2 → ∀ x o x', P.T Λ1 x o x' → P.T Λ2 x o x'
   rest_agree : ∀ Λ1 Λ2 : LocalView E C, Λ1.Agree Λ2 → ∀ x, P.Rest Λ1 x → P.Rest Λ2 x
-  children : ∀ Λ x o x' v e σ, P.T Λ x o x' → LocalStep.spawn v e σ ∈ o → TypedInit I v
+  children : ∀ Λ x o x' v e σ, P.T Λ x o x' → LocalStep.spawn v e σ ∈ o → TypedInitialData I v
   noRead : ∀ Λ x o x' p u v, P.T Λ x o x' → LocalStep.read p u v ∉ o
 
 /-- C9.2: every handler and transition follows the intended graph on the control part. -/

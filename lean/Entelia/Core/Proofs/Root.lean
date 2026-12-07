@@ -34,7 +34,7 @@ variable (A : Admin N E K C) {I : Instance E C} {τ : I.T}
 /-- P-1 for Root: a valid Standard Program, when its states are typed `τ` and the children it
     creates have typed initial states. -/
 theorem rootValid (hge : ∀ x, A.rget (A.renc x) = some x)
-    (hty : ∀ x, typeOf I (A.renc x) = some τ) (hinit : ∀ k, TypedInit I (A.init k)) :
+    (hty : ∀ x, typeOf I (A.renc x) = some τ) (hinit : ∀ k, TypedInitialData I (A.init k)) :
     (A.rootP I τ).Valid where
   get_enc := hge
   typed := hty

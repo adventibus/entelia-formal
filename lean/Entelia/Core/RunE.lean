@@ -104,7 +104,7 @@ def Pf : (τ : I.T) → SProg I τ
   | .requester => rqD.reindex I Ty.requester
   | .child => lfP.reindex I Ty.child
 
-theorem hB : ∀ τ, I.B τ = (Pf τ).B
+theorem hB : ∀ τ, I.program τ = (Pf τ).B
   | .user => (reindex_B (P := A.userP I0 Ty.user) (I' := I) (τ' := Ty.user) rfl).symm
   | .root => (reindex_B (P := WR.prog I0 Ty.root) (I' := I) (τ' := Ty.root) rfl).symm
   | .prov => (reindex_B (P := WP.prog I0 Ty.prov) (I' := I) (τ' := Ty.prov) rfl).symm
@@ -177,7 +177,7 @@ theorem valid : ∀ τ, (Pf τ).Valid
   | .child => lfV
 
 /-- P-1 for this instance: the five types are SEM types (S2.2, clauses 1–4). -/
-theorem programs : I.Programs := programs_of Pf hB valid
+theorem programs : I.WellFormed := programs_of Pf hB valid
 
 theorem kept : KeptFor I (fun _ => True) :=
   keptFor_of (fun τ _ => Pf τ) (fun τ _ => hB τ) (fun τ _ => valid τ)
@@ -344,12 +344,12 @@ theorem effP : ∃ S, Provider.ProvisioningResult (ProvisioningEnvironment ρE) 
     state, and it owns exactly its spawn end's dual `e₃⁻` and the granted end `f₄⁺`; no
     handover end (`provisioning_correctness`). -/
 theorem ext_exact :
-    TypedInit I vX ∧ ∀ r, ownerOf k4.M r = some 4 ↔ r = e3n ∨ r = f4p := by
+    TypedInitialData I vX ∧ ∀ r, ownerOf k4.M r = some 4 ↔ r = e3n ∨ r = f4p := by
   obtain ⟨S, i, q, v, acc, hand, heff⟩ := effP
   obtain ⟨-, hty, b, hq, -, hv, hall⟩ := provisioning_correctness I (fun _ => True) M0
     (ProvisioningEnvironment ρE) provRole tr7 creP 6 ΛP0 lwP1 pr1 none [] S i q v
     acc hand runHyp7 canP7 ⟨_, 2, 2, 0, _, rfl, rfl, rfl, rfl⟩ heff
-    (fun τ _ Λ w v e σ hb hs => programs.children τ Λ w v e σ hb hs)
+    (fun τ _ Λ w v e σ hb hs => programs.childrenTyped τ Λ w v e σ hb hs)
     (fun r hr => by
       obtain rfl := Option.some.inj (hr.symm.trans (rfl : s6.right creP = some ⟨2, 2, 0, ΛP0, 3⟩))
       exact ⟨.prov, [], by rw [ΛP0_priv]; exact decM_enc ⟨.prov, []⟩, trivial,
@@ -624,21 +624,21 @@ theorem cs_conf {s s' : S} {cre : ExecutorIdentity Nat} {w x n : Nat} {lw : List
     {r0 : Right Nat Nat E D} (h : CStepL ℓ M0 s (.commit cre w x n lw) s')
     (hR : s.right cre = some r0) {τ : Ty} {st : St τ}
     (hd : (Msgs.theOnly r0.view.data).bind decM = some ⟨τ, st⟩)
-    (hB : I.B τ r0.view lw) : CS s s' := by
+    (hB : I.program τ r0.view lw) : CS s s' := by
   refine ⟨_, h, fun cre' w' x' n' lw' he => ?_⟩
   injection he with h1 h2 h3 h4 h5
   subst h1 h2 h3 h4 h5
   refine ⟨fun _ r hr => by rw [hR] at hr; cases hr; exact ⟨τ, st, hd, hB⟩, ?_⟩
   intro _ _ _ _ v e σ hm
-  obtain ⟨τ', s0, h1, h2⟩ := programs.children τ _ lw v e σ hB (List.mem_of_getElem? hm)
+  obtain ⟨τ', s0, h1, h2⟩ := programs.childrenTyped τ _ lw v e σ hB (List.mem_of_getElem? hm)
   exact ⟨τ', s0, h1, trivial, h2⟩
 
 theorem bu {Λ : LocalView E D} {lw : List (LocalStep E D)} (h : (A.userP I Ty.user).B Λ lw) :
-    I.B .user Λ lw := by rw [hB .user]; exact h
+    I.program .user Λ lw := by rw [hB .user]; exact h
 theorem br {Λ : LocalView E D} {lw : List (LocalStep E D)} (h : (WR.prog I Ty.root).B Λ lw) :
-    I.B .root Λ lw := by rw [hB .root]; exact h
+    I.program .root Λ lw := by rw [hB .root]; exact h
 theorem bp {Λ : LocalView E D} {lw : List (LocalStep E D)} (h : (WP.prog I Ty.prov).B Λ lw) :
-    I.B .prov Λ lw := by rw [hB .prov]; exact h
+    I.program .prov Λ lw := by rw [hB .prov]; exact h
 
 theorem runCS : StateMachine.Steps ⟨CS⟩ s0 s15 :=
   .step (cs_other step1 (fun _ _ _ _ _ h => by cases h)) <|
@@ -664,7 +664,7 @@ theorem runCS : StateMachine.Steps ⟨CS⟩ s0 s15 :=
 /-- S-1 on the run: every executor of the conforming set holds data of the type of its
     initial state. -/
 theorem typed_run : ∀ b c d, (identities M0 k7.J).executor b = some c → Aset c → k7.M.2.lookup b = some d →
-    ∃ d0 τ st, creData M0 k7.J c = some d0 ∧ I.dec d0 = some ⟨τ, st⟩ ∧ True ∧
+    ∃ d0 τ st, creationData M0 k7.J c = some d0 ∧ I.dec d0 = some ⟨τ, st⟩ ∧ True ∧
       I.Init τ st ∧ typeOf I d = some τ :=
   c_S1 valid_M0 kept initTyped runCS
 
@@ -696,8 +696,8 @@ theorem journal_ext : ∀ st ∈ tr, st.pre.k.J <+: st.post.k.J := by
   rcases hst with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   all_goals first | exact List.prefix_refl _ | exact List.prefix_append _ _
 
-theorem creData_run {c : ExecutorIdentity Nat} {d d' : D} (hf : creData M0 k7.J c = some d') {t : Nat}
-    (ht : t ≤ tr.length) (hd : creData M0 (stateAt M0 tr t).k.J c = some d) : d = d' := by
+theorem creData_run {c : ExecutorIdentity Nat} {d d' : D} (hf : creationData M0 k7.J c = some d') {t : Nat}
+    (ht : t ≤ tr.length) (hd : creationData M0 (stateAt M0 tr t).k.J c = some d) : d = d' := by
   have hp := stateFrom_journal (ℓ := ℓ) (distributedInit M0) tr hrun journal_ext t tr.length ht
   have h' := creData_prefix hp hd
   have he : (stateFrom (distributedInit M0) tr tr.length).k.J = k7.J := rfl

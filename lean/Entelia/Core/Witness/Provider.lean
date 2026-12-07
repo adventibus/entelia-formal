@@ -349,7 +349,7 @@ theorem no_term {Λ : LocalView E C} {wi o : List (LocalStep E C)} {Λk : LocalV
   | some Λ' => exact ⟨Λ', rfl⟩
   | none =>
     exfalso
-    have hterm := lexecPath_none_term hl.2
+    have hterm := localExecutionPath_none_terminate hl.2
     rcases List.mem_append.1 hterm with hterm | hterm
     · rcases List.mem_append.1 hterm with hterm | hterm
       · exact intake_no_term hi hterm
@@ -943,7 +943,7 @@ structure Observable (W : ProviderParams E Msg) : Prop where
     observable, and `Prov` allows only typed initial data. -/
 theorem valid (hget : ∀ x, W.get (W.enc x) = some x) (hty : ∀ x, typeOf I (W.enc x) = some τ)
     (hobs : W.Observable)
-    (hinit : ∀ Λ r m v ks, W.role.prov Λ r m v ks → TypedInit I v) : (W.prog I τ).Valid where
+    (hinit : ∀ Λ r m v ks, W.role.prov Λ r m v ks → TypedInitialData I v) : (W.prog I τ).Valid where
   get_enc := hget
   typed := hty
   admit_agree _ _ _ _ _ h := h
@@ -1156,12 +1156,12 @@ theorem stateFrom_journal {M0 : RawState4 U (CName E0 X) (Msgs Msg)} :
 
 /-- Creation data read from a journal stays in every extension of it. -/
 theorem creData_prefix {E1 Cc : Type} [CommMonoid Cc] {M0 : RawState4 U E1 Cc} {J J' : List (Record U E1 Cc)}
-    (hp : J <+: J') {c : ExecutorIdentity U} {d : Cc} (h : creData M0 J c = some d) : creData M0 J' c = some d := by
+    (hp : J <+: J') {c : ExecutorIdentity U} {d : Cc} (h : creationData M0 J c = some d) : creationData M0 J' c = some d := by
   obtain ⟨L, rfl⟩ := hp
   cases c with
   | initial a => exact h
   | allocated g i n =>
-    simp only [creData] at h ⊢
+    simp only [creationData] at h ⊢
     cases hj : J[i - 1]? with
     | none => rw [hj] at h; cases h
     | some j =>
@@ -1179,7 +1179,7 @@ theorem ProviderParams.provider_conforms {W : ProviderParams (CName E0 X) Msg}
     (hrun : CoreRun ℓ M0 tr) (hv : Valid4 M0) (hans : W.Answers)
     (hstop : StopReserved W.π W.role.isRequest) (hget : ∀ x, W.get (W.enc x) = some x)
     {cre : ExecutorIdentity U}
-    (hinit : ∀ t ≤ tr.length, ∀ d, creData M0 (stateAt M0 tr t).k.J cre = some d → W.get d = some [])
+    (hinit : ∀ t ≤ tr.length, ∀ d, creationData M0 (stateAt M0 tr t).k.J cre = some d → W.get d = some [])
     (hB : ConformsThroughout (fun h => ∀ c ∈ h, (W.prog I τ).B c.view c.steps) cre tr) :
     ConformsThroughout (Provider.Contract W.π W.ρE W.role) cre tr := by
   intro t ht

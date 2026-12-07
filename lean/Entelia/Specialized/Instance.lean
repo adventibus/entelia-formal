@@ -23,7 +23,7 @@ structure Instance (E C : Type) where
   S : T → Type
   dec : C → Option (Σ τ : T, S τ)
   Init : (τ : T) → S τ → Prop
-  B : T → LocalView E C → List (LocalStep E C) → Prop
+  program : T → LocalView E C → List (LocalStep E C) → Prop
 
 variable {E C : Type} [DecidableEq E] [CommMonoid C]
 
@@ -31,34 +31,34 @@ variable {E C : Type} [DecidableEq E] [CommMonoid C]
 def typeOf (I : Instance E C) (d : C) : Option I.T := (I.dec d).map Sigma.fst
 
 /-- S2.2, clause 4: `d` decodes as a typed initial state. -/
-def TypedInit (I : Instance E C) (d : C) : Prop :=
+def TypedInitialData (I : Instance E C) (d : C) : Prop :=
   ∃ τ s0, I.dec d = some ⟨τ, s0⟩ ∧ I.Init τ s0
 
 /-- S2.2: the clauses every type's program satisfies. Clause 3 speaks of a local execution
     that does not end with `terminate`; for the empty execution clauses 2–4 hold trivially
     (S2.4). -/
-structure Instance.Programs (I : Instance E C) : Prop where
+structure Instance.WellFormed (I : Instance E C) : Prop where
   /-- Clause 1: observable input only. -/
-  obs : ∀ τ (Λ1 Λ2 : LocalView E C) w, Λ1.Agree Λ2 → (I.B τ Λ1 w ↔ I.B τ Λ2 w)
+  observable : ∀ τ (Λ1 Λ2 : LocalView E C) w, Λ1.Agree Λ2 → (I.program τ Λ1 w ↔ I.program τ Λ2 w)
   /-- Clause 2: locally legal. -/
-  legal : ∀ τ (Λ : LocalView E C) w, I.B τ Λ w → w ≠ [] → ∃ r, LocalExecution I.ℓ Λ w r
+  legal : ∀ τ (Λ : LocalView E C) w, I.program τ Λ w → w ≠ [] → ∃ r, LocalExecution I.ℓ Λ w r
   /-- Clause 3: the type is kept at the commit boundary. -/
-  kept : ∀ τ (Λ Λ' : LocalView E C) w, I.B τ Λ w → LocalExecution I.ℓ Λ w (some Λ') →
+  typeKept : ∀ τ (Λ Λ' : LocalView E C) w, I.program τ Λ w → LocalExecution I.ℓ Λ w (some Λ') →
     typeOf I Λ'.data = some τ
   /-- Clause 4: children are typed. -/
-  children : ∀ τ (Λ : LocalView E C) w v e σ, I.B τ Λ w → LocalStep.spawn v e σ ∈ w → TypedInit I v
+  childrenTyped : ∀ τ (Λ : LocalView E C) w v e σ, I.program τ Λ w → LocalStep.spawn v e σ ∈ w → TypedInitialData I v
 
 /-- S2.3 (dispatch): `B(Λ, ŵ) ⟺ ∃ τ. type(d^Λ) = τ ∧ B_τ(Λ, ŵ)`. -/
-def Prog (I : Instance E C) (Λ : LocalView E C) (w : List (LocalStep E C)) : Prop :=
-  ∃ τ s, I.dec Λ.data = some ⟨τ, s⟩ ∧ I.B τ Λ w
+def DispatchedProgram (I : Instance E C) (Λ : LocalView E C) (w : List (LocalStep E C)) : Prop :=
+  ∃ τ s, I.dec Λ.data = some ⟨τ, s⟩ ∧ I.program τ Λ w
 
 variable {W X U : Type} [DecidableEq U]
 
 /-- S3.1: the commit `commit(cre, w, x, n, ŵ)` conforms in `s`: the right's view and `ŵ` are
     in the program relation (for `ŵ = []`, the empty commit, S2.4). -/
-def ConfCommit (I : Instance E C) (s : DEMState W X U E C) (cre : ExecutorIdentity U) (lw : List (LocalStep E C)) :
+def ConformingCommit (I : Instance E C) (s : DEMState W X U E C) (cre : ExecutorIdentity U) (lw : List (LocalStep E C)) :
     Prop :=
-  ∀ r, s.right cre = some r → Prog I r.view lw
+  ∀ r, s.right cre = some r → DispatchedProgram I r.view lw
 
 /-- The transition `s → s'` creates an executor whose identity is in `A`: a live executor
     of `s'` has an identity allocated by the record this transition appends. -/
@@ -69,29 +69,29 @@ def Creates (M0 : RawState4 U E C) (A : ExecutorIdentity U → Prop) (s s' : DEM
 /-- S3.2: a DEM step that conforms for `A`: every commit of an executor of `A`, and every
     commit that creates an executor of `A`, conforms. Nothing is required of other
     commits. -/
-def SStepL (I : Instance E C) (M0 : RawState4 U E C) (A : ExecutorIdentity U → Prop)
+def ConformingStep (I : Instance E C) (M0 : RawState4 U E C) (A : ExecutorIdentity U → Prop)
     (s : DEMState W X U E C) (l : Label W X U E C) (s' : DEMState W X U E C) : Prop :=
   DEMStep I.ℓ M0 s l s' ∧
     ∀ cre w x n lw, l = .commit cre w x n lw → (A cre ∨ Creates M0 A s s') →
-      ConfCommit I s cre lw
+      ConformingCommit I s cre lw
 
 /-- S3.2: DEM runs that conform for `A`, as a state machine. -/
 def sem (I : Instance E C) (M0 : RawState4 U E C) (A : ExecutorIdentity U → Prop) :
     StateMachine (DEMState W X U E C) where
-  δ s s' := ∃ l, SStepL I M0 A s l s'
+  δ s s' := ∃ l, ConformingStep I M0 A s l s'
 
 /-- S3.2: `s` is reached by a run that conforms for `A`. -/
-def SReach (I : Instance E C) (M0 : RawState4 U E C) (A : ExecutorIdentity U → Prop)
+def ConformingReachable (I : Instance E C) (M0 : RawState4 U E C) (A : ExecutorIdentity U → Prop)
     (s : DEMState W X U E C) : Prop :=
   (sem I M0 A).Steps (distributedInit M0) s
 
 /-- S3.2: every executor of `A` in `M0` starts in a typed initial state. -/
-def InitTyped (I : Instance E C) (M0 : RawState4 U E C) (A : ExecutorIdentity U → Prop) : Prop :=
-  ∀ a d, M0.2.lookup a = some d → A (.initial a) → TypedInit I d
+def InitiallyTyped (I : Instance E C) (M0 : RawState4 U E C) (A : ExecutorIdentity U → Prop) : Prop :=
+  ∀ a d, M0.2.lookup a = some d → A (.initial a) → TypedInitialData I d
 
 /-- The data an executor was created with, read from the journal: its data in `M0`, or the
     data of the spawn step that allocated its identity. -/
-def creData (M0 : RawState4 U E C) (J : List (Record U E C)) : ExecutorIdentity U → Option C
+def creationData (M0 : RawState4 U E C) (J : List (Record U E C)) : ExecutorIdentity U → Option C
   | .initial a => M0.2.lookup a
   | .allocated g i n =>
       match J[i - 1]? with

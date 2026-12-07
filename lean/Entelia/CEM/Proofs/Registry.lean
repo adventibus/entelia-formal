@@ -247,8 +247,8 @@ theorem rInv_step (hv : Valid4 M0) {Reg : C → Endpoint E → Prop} {r0 : U}
       subst hρ
       cases r with
       | none =>
-        have hterm := lexecPath_none_term hlx.1.2
-        have hgone : a ∉ (applyPath s.k.M t).2.dom := path_rede_gone hw (rpath_term hreal.1 hterm)
+        have hterm := localExecutionPath_none_terminate hlx.1.2
+        have hgone : a ∉ (applyPath s.k.M t).2.dom := path_rede_gone hw (realizationWalk_terminate hreal.1 hterm)
         have hr0 : r' = none := hnext
         subst hr0
         refine ⟨?_, fun r hr => by simp [setAt_self] at hr⟩

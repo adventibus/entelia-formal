@@ -337,18 +337,18 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Distributed.Run.step17
 #print axioms Entelia.Distributed.Run.not_executable3
 #print axioms Entelia.Distributed.Run.acquire_refused
-#print axioms Entelia.Specialized.s_1
-#print axioms Entelia.Specialized.s_2
-#print axioms Entelia.Specialized.s_3
-#print axioms Entelia.Specialized.Run.programs
-#print axioms Entelia.Specialized.Run.sem_run
-#print axioms Entelia.Specialized.Run.typed_run
+#print axioms Entelia.Specialized.type_stability
+#print axioms Entelia.Specialized.typed_creation
+#print axioms Entelia.Specialized.other_executors_preserved
+#print axioms Entelia.Specialized.Run.wellFormed
+#print axioms Entelia.Specialized.Run.run_conforming
+#print axioms Entelia.Specialized.Run.type_stable_after_restore
 #print axioms Entelia.Specialized.Run.child_typed
 #print axioms Entelia.Specialized.Run.child_created
 #print axioms Entelia.Specialized.Run.others_kept
-#print axioms Entelia.Specialized.Run.not_conf5
-#print axioms Entelia.Specialized.Run.changed0
-#print axioms Entelia.Specialized.Run.conf17
+#print axioms Entelia.Specialized.Run.executor0_not_conforming
+#print axioms Entelia.Specialized.Run.executor0_type_changed
+#print axioms Entelia.Specialized.Run.empty_commit_conforms
 -- CEM: G2–G6, composition lemmas and witness runs (`spec/cem.md` K8–K10)
 #print axioms Entelia.CEM.c_fresh
 #print axioms Entelia.CEM.c_T_commit

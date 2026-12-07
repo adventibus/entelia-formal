@@ -144,7 +144,7 @@ theorem sprog_read (hV : P.Valid) {Λ : LocalView E C} {w : List (LocalStep E C)
 
 /-- Clause 4: only the transition's fragment spawns, and its children are typed. -/
 theorem sprog_children (hV : P.Valid) {Λ : LocalView E C} {w : List (LocalStep E C)} {v : C} {e : E}
-    {σ : Sign} (hB : P.B Λ w) (hs : LocalStep.spawn v e σ ∈ w) : TypedInit I v := by
+    {σ : Sign} (hB : P.B Λ w) (hs : LocalStep.spawn v e σ ∈ w) : TypedInitialData I v := by
   obtain ⟨_, _, ⟨rfl, _⟩ | ⟨wi, _, _, _, o, x', f, hi, ht, hf, rfl, _⟩⟩ := hB
   · exact absurd hs List.not_mem_nil
   · rcases List.mem_append.1 hs with hs | hs
@@ -158,17 +158,17 @@ theorem sprog_children (hV : P.Valid) {Λ : LocalView E C} {w : List (LocalStep 
       · exact absurd hs List.not_mem_nil
 
 /-- P-1: an instance all of whose types are valid Standard Programs satisfies clauses 1–4. -/
-theorem programs_of (Pf : ∀ τ, SProg I τ) (hB : ∀ τ, I.B τ = (Pf τ).B) (hV : ∀ τ, (Pf τ).Valid) :
-    I.Programs where
-  obs τ Λ1 Λ2 w h := by rw [hB τ]; exact sprog_obs (hV τ) h w
+theorem programs_of (Pf : ∀ τ, SProg I τ) (hB : ∀ τ, I.program τ = (Pf τ).B) (hV : ∀ τ, (Pf τ).Valid) :
+    I.WellFormed where
+  observable τ Λ1 Λ2 w h := by rw [hB τ]; exact sprog_obs (hV τ) h w
   legal τ Λ w h hw := by rw [hB τ] at h; exact sprog_legal h hw
-  kept τ Λ Λ' w h hl := by rw [hB τ] at h; exact sprog_kept (hV τ) h hl
-  children τ Λ w v e σ h hs := by rw [hB τ] at h; exact sprog_children (hV τ) h hs
+  typeKept τ Λ Λ' w h hl := by rw [hB τ] at h; exact sprog_kept (hV τ) h hl
+  childrenTyped τ Λ w v e σ h hs := by rw [hB τ] at h; exact sprog_children (hV τ) h hs
 
 /-- P-1 for CEM's per-type hypotheses (G6): clause 3 for the types that are valid Standard
     Programs. -/
 theorem keptFor_of {T : I.T → Prop} (Pf : ∀ τ, T τ → SProg I τ)
-    (hB : ∀ τ h, I.B τ = (Pf τ h).B) (hV : ∀ τ h, (Pf τ h).Valid) : CEM.KeptFor I T := by
+    (hB : ∀ τ h, I.program τ = (Pf τ h).B) (hV : ∀ τ h, (Pf τ h).Valid) : CEM.KeptFor I T := by
   intro τ h Λ Λ' w hb hl
   rw [hB τ h] at hb
   exact sprog_kept (hV τ h) hb hl

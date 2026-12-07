@@ -1,7 +1,7 @@
 /-
   Entelia SEM — Proofs of S-1, S-2 and S-3 (stage S-L2)
 
-  S-1 is proved with an invariant over every prefix of the journal (`PInv`), so that it
+  S-1 is proved with an invariant over every prefix of the journal (`TypeStablePrefixes`), so that it
   survives restore: a restored state is the replay of a prefix. The invariant is a proof
   device; it adds nothing to the SEM.
 -/
@@ -19,7 +19,7 @@ variable {I : Instance E C} {M0 : RawState4 U E C}
 
 /-! ## S-2 and S-3 -/
 
-theorem s_2 : S_2 (W := W) (X := X) I M0 := by
+theorem typed_creation : TypedCreation (W := W) (X := X) I M0 := by
   intro hP s s' cre w x n lw hst hconf b hb' hb
   cases hst with
   | commit hR hid hlx hreal hcom hnext =>
@@ -27,14 +27,14 @@ theorem s_2 : S_2 (W := W) (X := X) I M0 := by
     simp only [hM] at hb' ⊢
     obtain ⟨v, e, σ, hm⟩ := path_dom_new hw hb' hb
     obtain ⟨m, ht⟩ := List.mem_iff_getElem?.1 hm
-    obtain ⟨e', hs⟩ := rpath_spawn hreal.1 hm
+    obtain ⟨e', hs⟩ := realizationWalk_spawn hreal.1 hm
     obtain ⟨τ, st, _, hB⟩ := hconf _ hR
-    exact ⟨v, e', σ, hs, path_lookup_spawn hw ht, hP.children τ _ lw v e' σ hB hs⟩
+    exact ⟨v, e', σ, hs, path_lookup_spawn hw ht, hP.childrenTyped τ _ lw v e' σ hB hs⟩
   | commitEmpty hR hid hrep hce =>
     obtain ⟨_, _, _, hM, _, _⟩ := hce
     exact absurd (by simpa [hM] using hb') hb
 
-theorem s_3 : S_3 (W := W) (X := X) I M0 := by
+theorem other_executors_preserved : OtherExecutorsPreserved (W := W) (X := X) I M0 := by
   intro s s' cre w x n lw hst b c d hb hc hd
   have hbd : b ∈ s.k.M.2.dom := FinMap.mem_dom_iff_exists.2 ⟨d, hd⟩
   cases hst with
@@ -56,27 +56,27 @@ theorem s_3 : S_3 (W := W) (X := X) I M0 := by
 /-! ## S-1 -/
 
 /-- S-1 at the replay of a journal. -/
-def PJ (I : Instance E C) (M0 : RawState4 U E C) (A : ExecutorIdentity U → Prop) (J : List (Record U E C)) :
+def TypeStableAt (I : Instance E C) (M0 : RawState4 U E C) (A : ExecutorIdentity U → Prop) (J : List (Record U E C)) :
     Prop :=
   ∀ b c d, (identities M0 J).executor b = some c → A c → (replay M0 J).2.lookup b = some d →
-    ∃ d0 τ s0, creData M0 J c = some d0 ∧ I.dec d0 = some ⟨τ, s0⟩ ∧ I.Init τ s0 ∧
+    ∃ d0 τ s0, creationData M0 J c = some d0 ∧ I.dec d0 = some ⟨τ, s0⟩ ∧ I.Init τ s0 ∧
       typeOf I d = some τ
 
 /-- S-1 at the replay of every prefix of the journal. -/
-def PInv (I : Instance E C) (M0 : RawState4 U E C) (A : ExecutorIdentity U → Prop) (J : List (Record U E C)) :
+def TypeStablePrefixes (I : Instance E C) (M0 : RawState4 U E C) (A : ExecutorIdentity U → Prop) (J : List (Record U E C)) :
     Prop :=
-  ∀ i ≤ J.length, PJ I M0 A (J.take i)
+  ∀ i ≤ J.length, TypeStableAt I M0 A (J.take i)
 
-theorem pInv_take {A : ExecutorIdentity U → Prop} {J : List (Record U E C)} (h : PInv I M0 A J) (m : Nat) :
-    PInv I M0 A (J.take m) := by
+theorem typeStablePrefixes_take {A : ExecutorIdentity U → Prop} {J : List (Record U E C)} (h : TypeStablePrefixes I M0 A J) (m : Nat) :
+    TypeStablePrefixes I M0 A (J.take m) := by
   intro i hi
   rw [List.take_take]
   have : min i m = i := by simp [List.length_take] at hi; omega
   rw [this]
   exact h i (by simp [List.length_take] at hi; omega)
 
-theorem pInv_append {A : ExecutorIdentity U → Prop} {J : List (Record U E C)} {r : Record U E C}
-    (h : PInv I M0 A J) (h' : PJ I M0 A (J ++ [r])) : PInv I M0 A (J ++ [r]) := by
+theorem typeStablePrefixes_append {A : ExecutorIdentity U → Prop} {J : List (Record U E C)} {r : Record U E C}
+    (h : TypeStablePrefixes I M0 A J) (h' : TypeStableAt I M0 A (J ++ [r])) : TypeStablePrefixes I M0 A (J ++ [r]) := by
   intro i hi
   by_cases hle : i ≤ J.length
   · rw [List.take_append_of_le_length hle]; exact h i hle
@@ -85,15 +85,15 @@ theorem pInv_append {A : ExecutorIdentity U → Prop} {J : List (Record U E C)} 
     rw [List.take_of_length_le (by simp)]
     exact h'
 
-theorem pJ_of {A : ExecutorIdentity U → Prop} {J : List (Record U E C)} (h : PInv I M0 A J) : PJ I M0 A J := by
+theorem typeStableAt_of_prefixes {A : ExecutorIdentity U → Prop} {J : List (Record U E C)} (h : TypeStablePrefixes I M0 A J) : TypeStableAt I M0 A J := by
   have := h J.length (Nat.le_refl _)
   rwa [List.take_length] at this
 
-theorem typeOf_of {d : C} {τ : I.T} {s0 : I.S τ} (h : I.dec d = some ⟨τ, s0⟩) :
+theorem typeOf_of_dec {d : C} {τ : I.T} {s0 : I.S τ} (h : I.dec d = some ⟨τ, s0⟩) :
     typeOf I d = some τ := by
   simp [typeOf, h]
 
-theorem pInv_init {A : ExecutorIdentity U → Prop} (hinit : InitTyped I M0 A) : PInv I M0 A [] := by
+theorem typeStablePrefixes_nil {A : ExecutorIdentity U → Prop} (hinit : InitiallyTyped I M0 A) : TypeStablePrefixes I M0 A [] := by
   intro i _
   simp only [List.take_nil]
   intro b c d hb hA hd
@@ -101,47 +101,47 @@ theorem pInv_init {A : ExecutorIdentity U → Prop} (hinit : InitTyped I M0 A) :
   split at hb'
   · cases hb'
     obtain ⟨τ, s0, hdec, hI⟩ := hinit b d hd hA
-    exact ⟨d, τ, s0, hd, hdec, hI, typeOf_of hdec⟩
+    exact ⟨d, τ, s0, hd, hdec, hI, typeOf_of_dec hdec⟩
   · cases hb'
 
 /-- The invariant across one conforming transition. -/
-theorem pInv_step (hv : Valid4 M0) {A : ExecutorIdentity U → Prop} (hP : I.Programs)
+theorem typeStablePrefixes_step (hv : Valid4 M0) {A : ExecutorIdentity U → Prop} (hP : I.WellFormed)
     {s s' : DEMState W X U E C} {l : Label W X U E C} (hs : DEMReachable I.ℓ M0 s)
-    (hst : SStepL I M0 A s l s') (hI : PInv I M0 A s.k.J) : PInv I M0 A s'.k.J := by
+    (hst : ConformingStep I M0 A s l s') (hI : TypeStablePrefixes I M0 A s.k.J) : TypeStablePrefixes I M0 A s'.k.J := by
   obtain ⟨hst, hconf⟩ := hst
   have hs' : DEMReachable I.ℓ M0 s' := distributedReachable_step hs ⟨l, hst⟩
   have hV : ValidE I.ℓ M0 s.k := reachable_valid hv s.k (projects_to_em_reachable (W := W) (X := X) (ℓ := I.ℓ) (M0 := M0) s hs)
   have hV' : ValidE I.ℓ M0 s'.k := reachable_valid hv s'.k (projects_to_em_reachable (W := W) (X := X) (ℓ := I.ℓ) (M0 := M0) s' hs')
-  have hPJ := pJ_of hI
+  have hPJ := typeStableAt_of_prefixes hI
   cases hst with
   | acquire => exact hI
   | release => exact hI
   | revoke => exact hI
   | restore hr =>
     obtain ⟨_, rfl⟩ := hr
-    exact pInv_take hI _
+    exact typeStablePrefixes_take hI _
   | @commitEmpty cre w x n obs Λ a V k' hR hid hrep hce =>
     have hids := identities_emptyCommit hce
     obtain ⟨cre', _, _, hM, hJ, _⟩ := hce
-    show PInv I M0 A k'.J
+    show TypeStablePrefixes I M0 A k'.J
     rw [hJ] at hids ⊢
-    refine pInv_append hI ?_
+    refine typeStablePrefixes_append hI ?_
     intro b c d hb hA hd
     have hr' : replay M0 (s.k.J ++ [⟨s.k.η, cre', [], some V⟩]) = replay M0 s.k.J := by
       have h1 := hV'.2.2.1; have h2 := hV.2.2.1
       rw [hJ] at h1; rw [h1, hM, h2]
     rw [hids] at hb; rw [hr'] at hd
     obtain ⟨d0, τ, s0, hc, h1, h2, h3⟩ := hPJ b c d hb hA hd
-    exact ⟨d0, τ, s0, creData_append _ hc, h1, h2, h3⟩
+    exact ⟨d0, τ, s0, creationData_append _ hc, h1, h2, h3⟩
   | @commit cre w x n obs Λ lw a ρ t r k' r' hR hid hlx hreal hcom hnext =>
     have hcom0 := hcom
     obtain ⟨_, ⟨_, hw, hM⟩, _, hJ, _⟩ := hcom
     have hids := identities_commit (M0 := M0) hJ
-    show PInv I M0 A k'.J
+    show TypeStablePrefixes I M0 A k'.J
     have hrep' : replay M0 k'.J = k'.M := hV'.2.2.1
     have hrep : replay M0 s.k.J = s.k.M := hV.2.2.1
     rw [hJ] at hids hrep' ⊢
-    refine pInv_append hI ?_
+    refine typeStablePrefixes_append hI ?_
     intro b c d hb hA hd
     rw [hrep', hM] at hd
     rw [hids] at hb
@@ -158,13 +158,13 @@ theorem pInv_step (hv : Valid4 M0) {A : ExecutorIdentity U → Prop} (hP : I.Pro
         have ha0b : a0 = b := hV.2.2.2.2.2.1 a0 b c ha0 hid
         subst ha0b
         obtain ⟨d0, τ0, s0, hc0, h1, h2, h3⟩ := hPJ a0 c Λ.data hid hA (by rw [hrep]; exact hpriv)
-        have hτ : τ0 = τ := by rw [typeOf_of hdec] at h3; exact (Option.some.inj h3).symm
+        have hτ : τ0 = τ := by rw [typeOf_of_dec hdec] at h3; exact (Option.some.inj h3).symm
         subst hτ
-        refine ⟨d0, τ0, s0, creData_append _ hc0, h1, h2, ?_⟩
+        refine ⟨d0, τ0, s0, creationData_append _ hc0, h1, h2, ?_⟩
         cases r with
         | none =>
-          have hterm := lexecPath_none_term hlx.1.2
-          exact absurd hb' (path_rede_gone hw (rpath_term hreal.1 hterm))
+          have hterm := localExecutionPath_none_terminate hlx.1.2
+          exact absurd hb' (path_rede_gone hw (realizationWalk_terminate hreal.1 hterm))
         | some Λ' =>
           obtain ⟨Λ'', hupd, _⟩ := hnext
           have hrel := own_commit_keeps_related (ℓ := I.ℓ) (M0 := M0) Λ Λ' Λ'' obs s.k k' c a0 lw t ρ hV hobs
@@ -178,10 +178,10 @@ theorem pInv_step (hv : Valid4 M0) {A : ExecutorIdentity U → Prop} (hP : I.Pro
           rw [hpriv1] at hd
           cases hd
           rw [hupd.1]
-          exact hP.kept τ0 Λ Λ' lw hB hlx.1
+          exact hP.typeKept τ0 Λ Λ' lw hB hlx.1
       · rw [path_lookup_other hw hba hbd] at hd
         obtain ⟨d0, τ, s0, hc, h1, h2, h3⟩ := hPJ b c d hb hA (by rw [hrep]; exact hd)
-        exact ⟨d0, τ, s0, creData_append _ hc, h1, h2, h3⟩
+        exact ⟨d0, τ, s0, creationData_append _ hc, h1, h2, h3⟩
     · have hnone : (identities M0 s.k.J).executor b = none := by
         cases h : (identities M0 s.k.J).executor b with
         | none => rfl
@@ -195,32 +195,32 @@ theorem pInv_step (hv : Valid4 M0) {A : ExecutorIdentity U → Prop} (hP : I.Pro
       have hcr : Creates M0 A s { s with k := k', right := setAt s.right cre r' } :=
         ⟨b, m, by show (identities M0 k'.J).executor b = _; rw [hJ, hids]; exact hb, hA⟩
       obtain ⟨τ, st, _, hB⟩ := hconf _ _ _ _ _ rfl (Or.inr hcr) _ hR
-      obtain ⟨e', hs⟩ := rpath_spawn hreal.1 (List.mem_of_getElem? ht)
-      obtain ⟨τ', s0, hdec, hIn⟩ := hP.children τ Λ lw d e' σ hB hs
-      refine ⟨d, τ', s0, ?_, hdec, hIn, typeOf_of hdec⟩
-      simp only [creData, Nat.add_sub_cancel, List.getElem?_concat_length, ↓reduceIte]
+      obtain ⟨e', hs⟩ := realizationWalk_spawn hreal.1 (List.mem_of_getElem? ht)
+      obtain ⟨τ', s0, hdec, hIn⟩ := hP.childrenTyped τ Λ lw d e' σ hB hs
+      refine ⟨d, τ', s0, ?_, hdec, hIn, typeOf_of_dec hdec⟩
+      simp only [creationData, Nat.add_sub_cancel, List.getElem?_concat_length, ↓reduceIte]
       rw [show m - 1 = m - 1 from rfl, ht]
 
-theorem sReach_reachD {A : ExecutorIdentity U → Prop} {s1 s2 : DEMState W X U E C}
+theorem distributedReachable_of_conformingSteps {A : ExecutorIdentity U → Prop} {s1 s2 : DEMState W X U E C}
     (h : (sem I M0 A).Steps s1 s2) (h1 : DEMReachable I.ℓ M0 s1) : DEMReachable I.ℓ M0 s2 := by
   induction h with
   | refl => exact h1
   | step hst _ ih => obtain ⟨l, hst, _⟩ := hst; exact ih (distributedReachable_step h1 ⟨l, hst⟩)
 
 /-- S-1. -/
-theorem s_1 : S_1 (W := W) (X := X) I M0 := by
+theorem type_stability : TypeStability (W := W) (X := X) I M0 := by
   intro hv A hP hinit s hs b c d hb hA hd
   have hinv : ∀ s1 s2 : DEMState W X U E C, (sem I M0 A).Steps s1 s2 → DEMReachable I.ℓ M0 s1 →
-      PInv I M0 A s1.k.J → PInv I M0 A s2.k.J := by
+      TypeStablePrefixes I M0 A s1.k.J → TypeStablePrefixes I M0 A s2.k.J := by
     intro s1 s2 h
     induction h with
     | refl => exact fun _ => id
     | step hst hrest ih =>
       obtain ⟨l, hst⟩ := hst
-      exact fun h1 hI => ih (distributedReachable_step h1 ⟨l, hst.1⟩) (pInv_step hv hP h1 hst hI)
-  have hI := hinv _ _ hs (.refl _) (pInv_init hinit)
+      exact fun h1 hI => ih (distributedReachable_step h1 ⟨l, hst.1⟩) (typeStablePrefixes_step hv hP h1 hst hI)
+  have hI := hinv _ _ hs (.refl _) (typeStablePrefixes_nil hinit)
   have hV : ValidE I.ℓ M0 s.k :=
-    reachable_valid hv s.k (projects_to_em_reachable (W := W) (X := X) (ℓ := I.ℓ) (M0 := M0) s (sReach_reachD hs (.refl _)))
-  exact pJ_of hI b c d hb hA (by rw [hV.2.2.1]; exact hd)
+    reachable_valid hv s.k (projects_to_em_reachable (W := W) (X := X) (ℓ := I.ℓ) (M0 := M0) s (distributedReachable_of_conformingSteps hs (.refl _)))
+  exact typeStableAt_of_prefixes hI b c d hb hA (by rw [hV.2.2.1]; exact hd)
 
 end Entelia.Specialized

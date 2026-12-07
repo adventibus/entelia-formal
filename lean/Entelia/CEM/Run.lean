@@ -288,12 +288,12 @@ theorem b_congr {τ : Ty} {Λ1 Λ2 : LocalView E D} {lw : List (LocalStep E D)} 
            · exact Or.inr ⟨devStep_congr hs h.data, lexec_congr h hl⟩
 
 /-- The witness types are SEM types (S2.2): all four clauses hold. -/
-theorem programs : I.Programs where
-  obs τ _ _ _ h := ⟨b_congr h, b_congr (agree_symm' h)⟩
+theorem programs : I.WellFormed where
+  observable τ _ _ _ h := ⟨b_congr h, b_congr (agree_symm' h)⟩
   legal τ Λ w hB hw := by
     cases τ <;> (rcases hB with h0 | ⟨_, hl⟩; exact absurd h0 hw; exact hl)
-  kept τ Λ Λ' w hB hl := kept τ trivial Λ Λ' w hB hl
-  children τ Λ w v e σ hB hs := children τ trivial Λ w v e σ hB hs
+  typeKept τ Λ Λ' w hB hl := kept τ trivial Λ Λ' w hB hl
+  childrenTyped τ Λ w v e σ hB hs := children τ trivial Λ w v e σ hB hs
 
 /-! ## The initial configuration -/
 
@@ -1334,7 +1334,7 @@ theorem cs_other {s s' : S} {l : Label Nat Nat Nat E D} (h : CStepL ℓ M0 s l s
   ⟨l, h, fun cre w x n lw he => absurd he (hl cre w x n lw)⟩
 
 theorem cs_commit {s s' : S} {cre : ExecutorIdentity Nat} {w x n : Nat} {lw : List (LocalStep E D)}
-    (h : CStepL ℓ M0 s (.commit cre w x n lw) s') (hc : A cre → ConfCommit I s cre lw)
+    (h : CStepL ℓ M0 s (.commit cre w x n lw) s') (hc : A cre → ConformingCommit I s cre lw)
     (ht : TypedCreation I (fun _ => True) M0 A s lw s') : CS s s' := by
   refine ⟨_, h, fun cre' w' x' n' lw' he => ?_⟩
   injection he with h1 h2 h3 h4 h5
@@ -1349,7 +1349,7 @@ theorem tc_none {s s' : S} {lw : List (LocalStep E D)} (h : ∀ v e σ, LocalSte
 theorem cs_conf {s s' : S} {cre : ExecutorIdentity Nat} {w x n : Nat} {lw : List (LocalStep E D)}
     {r0 : Right Nat Nat E D} (h : CStepL ℓ M0 s (.commit cre w x n lw) s')
     (hR : s.right cre = some r0) {τ : Ty} {st : St τ} (hd : I.dec r0.view.data = some ⟨τ, st⟩)
-    (hB : I.B τ r0.view lw) : CS s s' :=
+    (hB : I.program τ r0.view lw) : CS s s' :=
   cs_commit h (fun _ r hr => by rw [hR] at hr; cases hr; exact ⟨τ, st, hd, hB⟩)
     (fun _ _ _ _ v e σ hm => by
       obtain ⟨τ', s0, h1, h2⟩ := children τ trivial _ lw v e σ hB (List.mem_of_getElem? hm)
@@ -1402,7 +1402,7 @@ theorem runCS : StateMachine.Steps ⟨CS⟩ s0 s38 :=
     state after the restore, with the type of its creation; `b`'s violation does not affect
     them. -/
 theorem typed_run : ∀ b c d, (identities M0 k18.J).executor b = some c → A c → k18.M.2.lookup b = some d →
-    ∃ d0 τ st, creData M0 k18.J c = some d0 ∧ I.dec d0 = some ⟨τ, st⟩ ∧ True ∧
+    ∃ d0 τ st, creationData M0 k18.J c = some d0 ∧ I.dec d0 = some ⟨τ, st⟩ ∧ True ∧
       I.Init τ st ∧ typeOf I d = some τ :=
   c_S1 valid_M0 kept initTyped runCS
 
@@ -1411,13 +1411,13 @@ theorem typed_run : ∀ b c d, (identities M0 k18.J).executor b = some c → A c
     creation. -/
 theorem typed_despite_b :
     (∀ b c d, (identities M0 k16.J).executor b = some c → A c → k16.M.2.lookup b = some d →
-      ∃ d0 τ st, creData M0 k16.J c = some d0 ∧ I.dec d0 = some ⟨τ, st⟩ ∧ True ∧
+      ∃ d0 τ st, creationData M0 k16.J c = some d0 ∧ I.dec d0 = some ⟨τ, st⟩ ∧ True ∧
         I.Init τ st ∧ typeOf I d = some τ) ∧
       k16.M.2.lookup 4 = some (mk [.ok]) ∧ typeOf I (mk [.ok]) = none :=
   ⟨c_S1 valid_M0 kept initTyped runCS35, by decide, rfl⟩
 
 /-- S-2 for `a`: `P`'s provisioning commit conforms, so `a` starts typed. -/
-theorem a_typed : TypedInit I va := by
+theorem a_typed : TypedInitialData I va := by
   obtain ⟨v, _, _, _, hv, ht⟩ := c_S2 children step17
     (fun r hr => by
       cases hr
@@ -1430,7 +1430,7 @@ theorem a_typed : TypedInit I va := by
   exact ht
 
 /-- S-2 for `b`: `b` too was created as a valid typed executor. -/
-theorem b_typed : TypedInit I vb := by
+theorem b_typed : TypedInitialData I vb := by
   obtain ⟨v, _, _, _, hv, ht⟩ := c_S2 children step20
     (fun r hr => by
       cases hr
@@ -1443,7 +1443,7 @@ theorem b_typed : TypedInit I vb := by
   exact ht
 
 /-- `b`, typed `dev` when it commits, violates its program: its commit is not in `B_dev`. -/
-theorem b_violates : typeOf I ΛB0.data = some .dev ∧ ¬ ConfCommit I s34 creB lwB := by
+theorem b_violates : typeOf I ΛB0.data = some .dev ∧ ¬ ConformingCommit I s34 creB lwB := by
   have hp : ΛB0.data = mk [.dev 2] := by decide
   refine ⟨by rw [hp]; rfl, fun h => ?_⟩
   obtain ⟨τ, st, hd, hB⟩ := h _ rfl

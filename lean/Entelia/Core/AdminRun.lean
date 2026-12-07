@@ -154,13 +154,13 @@ def Pf : (τ : I.T) → SProg I τ
   | .root => A.rootP I Ty.root
   | .svc => svcP.reindex I Ty.svc
 
-theorem hB : ∀ τ, I.B τ = (Pf τ).B
+theorem hB : ∀ τ, I.program τ = (Pf τ).B
   | .user => (reindex_B (P := A.userP I0 Ty.user) (I' := I) (τ' := Ty.user) rfl).symm
   | .root => (reindex_B (P := A.rootP I0 Ty.root) (I' := I) (τ' := Ty.root) rfl).symm
   | .svc => (reindex_B (P := svcP) (I' := I) (τ' := Ty.svc) rfl).symm
 
-theorem hBu : I.B Ty.user = (A.userP I Ty.user).B := hB .user
-theorem hBr : I.B Ty.root = (A.rootP I Ty.root).B := hB .root
+theorem hBu : I.program Ty.user = (A.userP I Ty.user).B := hB .user
+theorem hBr : I.program Ty.root = (A.rootP I Ty.root).B := hB .root
 
 theorem dec_iff (d : D) (x : Σ τ : Ty, St τ) : I.dec d = some x ↔ d = Msgs.single (enc x) :=
   cemInstance_dec_iff decM_enc enc_of_decM d x
@@ -195,7 +195,7 @@ theorem valid : ∀ τ, (Pf τ).Valid
   | .svc => svcV
 
 /-- P-1 for this instance: the three types are SEM types (S2.2, clauses 1–4). -/
-theorem programs : I.Programs := programs_of Pf hB valid
+theorem programs : I.WellFormed := programs_of Pf hB valid
 
 theorem kept : KeptFor I (fun _ => True) :=
   keptFor_of (fun τ _ => Pf τ) (fun τ _ => hB τ) (fun τ _ => valid τ)
@@ -666,20 +666,20 @@ theorem cs_other {s s' : S} {l : Label Nat Nat Nat E D} (h : CStepL ℓ M0 s l s
 theorem cs_conf {s s' : S} {cre : ExecutorIdentity Nat} {w x n : Nat} {lw : List (LocalStep E D)}
     {r0 : Right Nat Nat E D} (h : CStepL ℓ M0 s (.commit cre w x n lw) s')
     (hR : s.right cre = some r0) {τ : Ty} {st : St τ} (hd : I.dec r0.view.data = some ⟨τ, st⟩)
-    (hB : I.B τ r0.view lw) : CS s s' := by
+    (hB : I.program τ r0.view lw) : CS s s' := by
   refine ⟨_, h, fun cre' w' x' n' lw' he => ?_⟩
   injection he with h1 h2 h3 h4 h5
   subst h1 h2 h3 h4 h5
   refine ⟨fun _ r hr => by rw [hR] at hr; cases hr; exact ⟨τ, st, hd, hB⟩, ?_⟩
   intro _ _ _ _ v e σ hm
-  obtain ⟨τ', s0, h1, h2⟩ := programs.children τ _ lw v e σ hB (List.mem_of_getElem? hm)
+  obtain ⟨τ', s0, h1, h2⟩ := programs.childrenTyped τ _ lw v e σ hB (List.mem_of_getElem? hm)
   exact ⟨τ', s0, h1, trivial, h2⟩
 
 theorem bu {Λ : LocalView E D} {lw : List (LocalStep E D)} (h : (A.userP I Ty.user).B Λ lw) :
-    I.B .user Λ lw := by rw [hBu]; exact h
+    I.program .user Λ lw := by rw [hBu]; exact h
 
 theorem br {Λ : LocalView E D} {lw : List (LocalStep E D)} (h : (A.rootP I Ty.root).B Λ lw) :
-    I.B .root Λ lw := by rw [hBr]; exact h
+    I.program .root Λ lw := by rw [hBr]; exact h
 
 theorem runCS : StateMachine.Steps ⟨CS⟩ s0 s13 :=
   .step (cs_other step1 (fun _ _ _ _ _ h => by cases h)) <|
@@ -699,7 +699,7 @@ theorem runCS : StateMachine.Steps ⟨CS⟩ s0 s13 :=
 /-- S-1 on the run: every executor of the conforming set holds data of the type of its
     initial state. -/
 theorem typed_run : ∀ b c d, (identities M0 k6.J).executor b = some c → Aset c → k6.M.2.lookup b = some d →
-    ∃ d0 τ st, creData M0 k6.J c = some d0 ∧ I.dec d0 = some ⟨τ, st⟩ ∧ True ∧
+    ∃ d0 τ st, creationData M0 k6.J c = some d0 ∧ I.dec d0 = some ⟨τ, st⟩ ∧ True ∧
       I.Init τ st ∧ typeOf I d = some τ :=
   c_S1 valid_M0 kept initTyped runCS
 

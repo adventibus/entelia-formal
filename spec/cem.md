@@ -77,7 +77,7 @@ for a set $\mathcal M$ of messages, which contains the states $\langle\tau,s\ran
 - **Why CEM.** Which types an instance has is the instance.
 - **Why not derived.** An SEM instance fixes $\mathcal T$ (S2.1); CEM fixes it only as a parameter.
 - **What it excludes.** System types, and CEM guarantees that depend on what a type outside the conforming set does.
-- **Consequence for the Lean.** The SEM's S-1 assumes clauses 1–4 for every type (`Instance.Programs`). CEM needs S-1 with clause 3 assumed only for the types of the conforming set and clause 4 only for the spawns that create its executors (G6). That is a stronger SEM statement with a weaker hypothesis, proved the same way; the SEM is not changed.
+- **Consequence for the Lean.** The SEM's S-1 assumes clauses 1–4 for every type (`Instance.WellFormed`). CEM needs S-1 with clause 3 assumed only for the types of the conforming set and clause 4 only for the spawns that create its executors (G6). That is a stronger SEM statement with a weaker hypothesis, proved the same way; the SEM is not changed.
 
 ## K3. The execution contract
 
@@ -112,7 +112,7 @@ $E_0$ holds the channel names of $M_0$. A **CEM run** is a DEM run from a CEM in
 $$\operatorname{CanonicalNames}(x,n,\hat w).$$
 
 - **Name preservation.** Under $\operatorname{CanonicalNames}$, the realization keeps the program's allocation names ($\rho$ is the identity on them). So a name the program writes into data in the allocating commit is the actual name of the channel.
-- **Why necessary.** Conformance cannot fix local names: $\mathcal B_\tau(\Lambda,\hat w)$ depends on the view only (SEM clause 1), and $x$, $n$ are not in the view (in the Lean, `ConfCommit` reads only `r.view`).
+- **Why necessary.** Conformance cannot fix local names: $\mathcal B_\tau(\Lambda,\hat w)$ depends on the view only (SEM clause 1), and $x$, $n$ are not in the view (in the Lean, `ConformingCommit` reads only `r.view`).
 - **Why CEM.** $E_{\mathrm{CEM}}$ and the naming of K3.1 exist only in CEM.
 - **Why not derived.** $\mathcal B_\tau$ cannot see $(x,n)$, and the DEM accepts any fresh local names.
 - **What it excludes.** Nothing for programs in general. It is a convention the SDK offers every program (the Worker knows $x$ and $n$ from its right), not part of conformance and not imposed on every Worker: an arbitrary program relation need not admit canonical allocation names. A guarantee assumes it only for the executors whose correctness depends on name preservation, as a hypothesis next to conformance.
@@ -152,7 +152,7 @@ Worker placement is physical and changes; executors and channels persist. The Ex
 
 A **CEM initial configuration** is a state $M_0$ with:
 
-1. every executor typed with an initial state of its type (SEM `InitTyped`, for the conforming set of each guarantee);
+1. every executor typed with an initial state of its type (SEM `InitiallyTyped`, for the conforming set of each guarantee);
 2. channel names in $E_0$ (K3.1).
 
 Initial payloads are not restricted; G5 assumes $h=0$ in $M_0$ as its own hypothesis. Which executors the External API exposes at the start is a configuration of that interface (K4), not part of the state.
@@ -280,7 +280,7 @@ These are ordinary types of $\mathcal T$, given as examples and **witnesses of t
 1. **Data (K2.1): adopted**, first for authentication. Kept after the rewrite for message provenance (G5).
 2. **Computation unrestricted, open types (K2.2, K2.3): adopted.** System types were removed by the rewrite.
 3. **Allocation names from rights (K3.1): adopted**, as a contract on the CEM Runtime, applying to every commit.
-4. **Canonical names (K3.2): adopted** after a review found that conformance cannot fix local names (`ConfCommit` reads only the view). It is an SDK convention, assumed only by the guarantees that depend on name preservation. Prescribed-name realizability holds for every legal local execution.
+4. **Canonical names (K3.2): adopted** after a review found that conformance cannot fix local names (`ConformingCommit` reads only the view). It is an SDK convention, assumed only by the guarantees that depend on name preservation. Prescribed-name realizability holds for every legal local execution.
 5. **Termination (K7): limit accepted.** A non-conforming executor cannot be forced to end (Rule 4.15). The Foundation is unchanged.
 6. **Rewrite (2026-12-06), from reviews.** CEM is a common execution environment: data, open programs, a uniform execution contract, interfaces and an initial configuration. Registration, discovery, provisioning, connection and termination are compositions of ordinary programs (K6, K9).
 

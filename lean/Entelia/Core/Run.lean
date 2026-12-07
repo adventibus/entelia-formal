@@ -144,7 +144,7 @@ def Pf : (τ : I.T) → SProg I τ
   | .user => userP.reindex I Ty.user
   | .sm => smP.reindex I Ty.sm
 
-theorem hB : ∀ τ, I.B τ = (Pf τ).B
+theorem hB : ∀ τ, I.program τ = (Pf τ).B
   | .user => (reindex_B (P := userP) (I' := I) (τ' := Ty.user) rfl).symm
   | .sm => (reindex_B (P := smP) (I' := I) (τ' := Ty.sm) rfl).symm
 
@@ -182,7 +182,7 @@ theorem valid : ∀ τ, (Pf τ).Valid
   | .sm => smValid
 
 /-- P-1 for this instance: both types are SEM types (S2.2, clauses 1–4). -/
-theorem programs : I.Programs := programs_of Pf hB valid
+theorem programs : I.WellFormed := programs_of Pf hB valid
 
 theorem kept : KeptFor I (fun _ => True) :=
   keptFor_of (fun τ _ => Pf τ) (fun τ _ => hB τ) (fun τ _ => valid τ)
@@ -287,7 +287,7 @@ theorem lexecU : LocalExecutionAtCount ℓ 0 ΛU0 lwU (some ΛU1) :=
 theorem ΛU0_priv : ΛU0.data = mk [.user []] := by decide
 
 /-- `u`'s commit is a step of the user program: one external event, then the transition. -/
-theorem userB : I.B .user ΛU0 lwU := by
+theorem userB : I.program .user ΛU0 lwU := by
   show userP.B ΛU0 lwU
   refine ⟨[], by rw [ΛU0_priv]; rfl, Or.inr ⟨[.compute (mk [.user out])], { ΛU0 with data := mk [.user out] },
     out, [.ext out], [.compute (mk [.user out] + sigs out), .write e0p (mk [.user out]) (sigs out)],
@@ -342,7 +342,7 @@ theorem lexecR : LocalExecutionAtCount ℓ 0 ΛR0 lwR (some ΛR1) :=
 
 /-- `r`'s commit is a step of the state machine: two handled channel events, each on the
     view after the earlier read, and the final typed state. -/
-theorem smB : I.B .sm ΛR0 lwR := by
+theorem smB : I.program .sm ΛR0 lwR := by
   show smP.B ΛR0 lwR
   refine ⟨(false, 0), by rw [ΛR0_priv]; rfl, Or.inr ⟨lwR.take 4,
     { ΛR0 with data := mk [.sm true 1], incoming := setAt (setAt ΛR0.incoming e0n pg) e0n 0 },
@@ -376,13 +376,13 @@ theorem cs_other {s s' : S} {l : Label Nat Nat Nat E D} (h : CStepL ℓ M0 s l s
 theorem cs_conf {s s' : S} {cre : ExecutorIdentity Nat} {w x n : Nat} {lw : List (LocalStep E D)}
     {r0 : Right Nat Nat E D} (h : CStepL ℓ M0 s (.commit cre w x n lw) s')
     (hR : s.right cre = some r0) {τ : Ty} {st : St τ} (hd : I.dec r0.view.data = some ⟨τ, st⟩)
-    (hB : I.B τ r0.view lw) : CS s s' := by
+    (hB : I.program τ r0.view lw) : CS s s' := by
   refine ⟨_, h, fun cre' w' x' n' lw' he => ?_⟩
   injection he with h1 h2 h3 h4 h5
   subst h1 h2 h3 h4 h5
   refine ⟨fun _ r hr => by rw [hR] at hr; cases hr; exact ⟨τ, st, hd, hB⟩, ?_⟩
   intro _ _ _ _ v e σ hm
-  obtain ⟨τ', s0, h1, h2⟩ := programs.children τ _ lw v e σ hB (List.mem_of_getElem? hm)
+  obtain ⟨τ', s0, h1, h2⟩ := programs.childrenTyped τ _ lw v e σ hB (List.mem_of_getElem? hm)
   exact ⟨τ', s0, h1, trivial, h2⟩
 
 theorem runCS : StateMachine.Steps ⟨CS⟩ s0 s4 :=
@@ -395,12 +395,12 @@ theorem runCS : StateMachine.Steps ⟨CS⟩ s0 s4 :=
 
 /-- S-1 on the run. -/
 theorem typed_run : ∀ b c d, (identities M0 k2.J).executor b = some c → A c → k2.M.2.lookup b = some d →
-    ∃ d0 τ st, creData M0 k2.J c = some d0 ∧ I.dec d0 = some ⟨τ, st⟩ ∧ True ∧
+    ∃ d0 τ st, creationData M0 k2.J c = some d0 ∧ I.dec d0 = some ⟨τ, st⟩ ∧ True ∧
       I.Init τ st ∧ typeOf I d = some τ :=
   c_S1 valid_M0 kept initTyped runCS
 
 theorem r_facts : (identities M0 k2.J).executor 1 = some creR ∧ k2.M.2.lookup 1 = some (mk [.sm true 1]) ∧
-    creData M0 k2.J creR = some (mk [.sm false 0]) := by decide
+    creationData M0 k2.J creR = some (mk [.sm false 0]) := by decide
 
 /-- `r` ends in `(true, 1)`: both signals were handled. -/
 theorem r_final : (Pf .sm).get (mk [.sm true 1]) = some (true, 1) := rfl

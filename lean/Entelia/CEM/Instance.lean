@@ -162,7 +162,7 @@ def cemInstance (E Msg : Type) [DecidableEq Msg] (T : Type) (S : T → Type)
   S := S
   dec d := (Msgs.theOnly d).bind decM
   Init := Init
-  B := B
+  program := B
 
 /-- K2.3: `dec_Core(d) = (τ, s)` exactly on the singleton `{⟨τ, s⟩}`. -/
 theorem cemInstance_dec {E Msg : Type} [DecidableEq Msg] {T : Type} {S : T → Type}

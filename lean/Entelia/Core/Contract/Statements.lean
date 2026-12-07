@@ -152,7 +152,7 @@ def DiscoveryCorrectness {N K : Type} (ℓ : C → C → Prop) (M0 : RawState4 U
     `S` for a request: the spawn of data `v` with spawn end `q`. After the commit the child
     `b` (the owner of `q̄`) is new, has data `v`, and owns exactly `q̄`, its access ends and
     `h`. Two facts about `v` are kept apart: `Prov` allowed it (the policy, from contract P),
-    and it is a typed initial state of the SEM instance `I` (`TypedInit`, S-2), which comes
+    and it is a typed initial state of the SEM instance `I` (`TypedInitialData`, S-2), which comes
     from the provider's commit conforming with a type of `T` whose children are typed (SEM
     clause 4, `ChildrenFor`), not from P. -/
 def ProvisioningCorrectness (I : Instance E C) (T : I.T → Prop) (M0 : RawState4 U E C) (env : EnvironmentClause E C)
@@ -162,7 +162,7 @@ def ProvisioningCorrectness (I : Instance E C) (T : I.T → Prop) (M0 : RawState
     Provider.ProvisioningEffect env P m ρ Ns Λ lw S i q v acc hand →
     ChildrenFor I T → ConfCommitIn I T (stateAt M0 tr j) creP lw →
     (∃ Λi, lviewAfter Λ (lw.take i) = some Λi ∧ P.prov Λi ρ m v (acc.map (·.k))) ∧
-    TypedInit I v ∧
+    TypedInitialData I v ∧
     ∃ b, ownerOf (stateAt M0 tr (j + 1)).k.M q.dual = some b ∧
       b ∉ (stateAt M0 tr j).k.M.2.dom ∧ (stateAt M0 tr (j + 1)).k.M.2.lookup b = some v ∧
       ∀ r, ownerOf (stateAt M0 tr (j + 1)).k.M r = some b ↔
@@ -414,7 +414,7 @@ def SystemComposition {N K : Type} (I : Instance E C) (T : I.T → Prop) (M0 : R
       OwnerIs M0 (stateAt M0 tr j2) creA gL ∧
       (∃ (ro : MessageOccurrence Msg), ∃ Λ, ReadOccurrence (retainedHistory creP (tr.take jP)) ro gL.dual ∧
         ro.message = mP ∧ viewAt (retainedHistory creP (tr.take jP)) ro.step = some Λ ∧ P.accepts Λ gL.dual mP) ∧
-      (∃ Λi G, P.prov Λi (some gL.dual) mP v G) ∧ TypedInit I v ∧
+      (∃ Λi G, P.prov Λi (some gL.dual) mP v G) ∧ TypedInitialData I v ∧
       (∃ b, (identities M0 (stateAt M0 tr (j2 + 1)).k.J).executor b = some creB ∧
         b ∉ (stateAt M0 tr j2).k.M.2.dom ∧ (stateAt M0 tr (j2 + 1)).k.M.2.lookup b = some v) ∧
       OwnerIs M0 (stateAt M0 tr j) creA g ∧ OwnerIs M0 (stateAt M0 tr j) creB g.dual ∧
