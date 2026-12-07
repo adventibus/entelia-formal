@@ -8,7 +8,7 @@
   execution under a held right is committed by a CEM transition, canonical or not.
 -/
 
-import Entelia.CEM.Proofs.Fresh
+import Entelia.CEM.Proofs.Freshness
 
 namespace Entelia.CEM
 

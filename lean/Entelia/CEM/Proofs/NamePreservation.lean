@@ -7,7 +7,7 @@
   into data in the allocating commit is the actual name of the channel.
 -/
 
-import Entelia.CEM.Proofs.Transport
+import Entelia.CEM.Proofs.Realizability
 
 namespace Entelia.CEM
 

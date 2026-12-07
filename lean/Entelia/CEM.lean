@@ -6,15 +6,15 @@
   Preserve: G4; Stability: G6).
 -/
 
-import Entelia.CEM.Names
+import Entelia.CEM.ChannelNames
 import Entelia.CEM.Machine
 import Entelia.CEM.Instance
-import Entelia.CEM.Proofs.Fresh
-import Entelia.CEM.Proofs.Transport
-import Entelia.CEM.Proofs.Preserve
+import Entelia.CEM.Proofs.Freshness
+import Entelia.CEM.Proofs.Realizability
+import Entelia.CEM.Proofs.NamePreservation
 import Entelia.CEM.Proofs.Stability
 import Entelia.CEM.Proofs.Provenance
-import Entelia.CEM.Proofs.Registry
-import Entelia.CEM.Proofs.Compose
-import Entelia.CEM.Programs
+import Entelia.CEM.Proofs.RegistrationConsistency
+import Entelia.CEM.Proofs.Composition
+import Entelia.CEM.WitnessPrograms
 import Entelia.CEM.Run

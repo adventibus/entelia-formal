@@ -7,7 +7,7 @@
   `d` is that singleton. CEM fixes no type.
 -/
 
-import Entelia.CEM.Names
+import Entelia.CEM.ChannelNames
 
 namespace Entelia.CEM
 

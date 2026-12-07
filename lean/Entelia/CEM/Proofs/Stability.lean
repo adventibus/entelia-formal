@@ -10,7 +10,7 @@
   SEM statement with a weaker hypothesis; the SEM is not changed.
 -/
 
-import Entelia.CEM.Proofs.Preserve
+import Entelia.CEM.Proofs.NamePreservation
 
 namespace Entelia.CEM
 
@@ -263,7 +263,7 @@ theorem type_stability_of_kept_types (hv : Valid4 M0) {A : ExecutorIdentity U �
   have hV : ValidE I.ℓ M0 s.k := reachable_valid hv s.k (projects_to_em_reachable (W := W) (X := X) (ℓ := I.ℓ) (M0 := M0) s hsr)
   exact typeStabilityAt_of_invariant hI b c d hb hA (by rw [hV.2.2.1]; exact hd)
 
-section CoreRun
+section CEMRun
 
 variable {E0 X : Type} [DecidableEq E0] [DecidableEq X]
 variable {I : Instance (ChannelName E0 X) C} {M0 : RawState4 U (ChannelName E0 X) C} {T : I.T → Prop}
@@ -334,6 +334,6 @@ theorem others_preserved_in {s s' : DEMState W X U (ChannelName E0 X) C} {cre : 
       (identities M0 s'.k.J).executor b = some c ∧ s'.k.M.2.lookup b = some d :=
   other_executors_preserved (I := I) (M0 := M0) s s' cre w x n lw hst.toDEMStep
 
-end CoreRun
+end CEMRun
 
 end Entelia.CEM

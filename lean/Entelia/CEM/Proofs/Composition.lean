@@ -20,7 +20,7 @@
     run through the provider.
 -/
 
-import Entelia.CEM.Proofs.Registry
+import Entelia.CEM.Proofs.RegistrationConsistency
 
 namespace Entelia.CEM
 

@@ -6,7 +6,7 @@
   step is a DEM step (`CEMStep.toDEMStep`), so every DEM theorem holds for CEM runs.
 -/
 
-import Entelia.CEM.Names
+import Entelia.CEM.ChannelNames
 
 namespace Entelia.CEM
 

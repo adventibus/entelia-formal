@@ -5,7 +5,7 @@
   Registry and provider are roles of programs, not types CEM or the Engine recognizes: the
   registry spawns whatever initial data its parameter `child` allows, and a provider
   whatever typed initial state its policy `Prov` allows, of any type. The composition
-  theorems (`Compose.lean`) mention no type at all. A
+  theorems (`Proofs/Composition.lean`) mention no type at all. A
   program reads its state from its data through a decoding of its own, and every non-empty
   commit ends with its new state as its data. A policy is part of the program: here a
   predicate on request names, the minimal one K9 needs; no authorization framework.
@@ -30,7 +30,7 @@
   commit `terminate` in a new activation.
 -/
 
-import Entelia.CEM.Proofs.Compose
+import Entelia.CEM.Proofs.Composition
 
 namespace Entelia.CEM
 
@@ -42,7 +42,7 @@ variable {E0 X C : Type} [DecidableEq E0] [DecidableEq X] [CommMonoid C]
 
 /-! ## The data after a local execution -/
 
-section Priv
+section Data
 
 variable {E : Type} [DecidableEq E]
 
@@ -76,7 +76,7 @@ theorem localExecution_data {ℓ : C → C → Prop} {Λ Λ' : LocalView E C} {w
     (h : LocalExecution ℓ Λ w (some Λ')) : Λ'.data = dataAfterSteps Λ.data w :=
   localExecutionPath_data h.2
 
-end Priv
+end Data
 
 section Registry
 

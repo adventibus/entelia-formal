@@ -4,7 +4,7 @@
   A witness: the general results are parametric in the types, and this run fixes four of
   them only to exercise those results. The chain Root → provider → developer is the choice
   of this witness (`Rg.child`, `Prov`), not a restriction of CEM or of the programs of
-  `Programs.lean`; production programs belong to SEL.
+  `WitnessPrograms.lean`; production programs belong to SEL.
 
   The actual CEM instance (K2) with four types: `user`, `root` (the registry program of
   K9), `prov` (the provider program of K9) and `dev` (a developer program). Data and
@@ -44,7 +44,7 @@
   (`provenance_run`) and G3 (`restore_replays`).
 -/
 
-import Entelia.CEM.Programs
+import Entelia.CEM.WitnessPrograms
 
 namespace Entelia.CEM.Run
 
