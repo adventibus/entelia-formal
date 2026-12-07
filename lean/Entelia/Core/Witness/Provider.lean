@@ -26,7 +26,7 @@
   The queue and its history invariant are local to this witness.
 -/
 
-import Entelia.Core.Proofs.Program
+import Entelia.Core.StandardProgram.Proofs.Translation
 import Entelia.Core.Contract.Proofs.Linked
 
 namespace Entelia.Core

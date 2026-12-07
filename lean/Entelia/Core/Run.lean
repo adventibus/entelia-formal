@@ -24,7 +24,7 @@
   an admitted, handled event (`r_reads`).
 -/
 
-import Entelia.Core.Proofs.History
+import Entelia.Core.StandardProgram.Proofs.History
 
 namespace Entelia.Core.Run
 
@@ -145,8 +145,8 @@ def programOf : (τ : I.T) → StandardProgram I τ
   | .sm => smProgram.reindex I Ty.sm
 
 theorem program_eq : ∀ τ, I.program τ = (programOf τ).Translation
-  | .user => (reindex_translation (P := userProgram) (I' := I) (τ' := Ty.user) rfl).symm
-  | .sm => (reindex_translation (P := smProgram) (I' := I) (τ' := Ty.sm) rfl).symm
+  | .user => (StandardProgram.reindex_translation (P := userProgram) (I' := I) (τ' := Ty.user) rfl).symm
+  | .sm => (StandardProgram.reindex_translation (P := smProgram) (I' := I) (τ' := Ty.sm) rfl).symm
 
 theorem dec_iff (d : D) (x : Σ τ : Ty, St τ) : I.dec d = some x ↔ d = MessageMultiset.single (enc x) :=
   cemInstance_dec_iff decM_enc enc_of_decM d x
@@ -182,13 +182,13 @@ theorem wellFormed : ∀ τ, (programOf τ).WellFormed
   | .sm => sm_wellFormed
 
 /-- P-1 for this instance: both types are SEM types (S2.2, clauses 1–4). -/
-theorem programs : I.WellFormed := programs_of_wellFormed programOf program_eq wellFormed
+theorem programs : I.WellFormed := StandardProgram.programs_of_wellFormed programOf program_eq wellFormed
 
 theorem kept : TypeKeptFor I (fun _ => True) :=
-  keptFor_of_wellFormed (fun τ _ => programOf τ) (fun τ _ => program_eq τ) (fun τ _ => wellFormed τ)
+  StandardProgram.keptFor_of_wellFormed (fun τ _ => programOf τ) (fun τ _ => program_eq τ) (fun τ _ => wellFormed τ)
 
 /-- The initial states of each program are those of its type. -/
-theorem initAgree : ∀ τ, InitAgree I τ (programOf τ)
+theorem initAgree : ∀ τ, StandardProgram.InitAgree I τ (programOf τ)
   | .user => fun d0 s0 hd hi => by
     have h := (dec_iff d0 ⟨Ty.user, s0⟩).1 hd; subst h; exact ⟨s0, rfl, hi⟩
   | .sm => fun d0 s0 hd hi => by
@@ -410,7 +410,7 @@ theorem r_final_decoded : (programOf .sm).dec (mk [.sm true 1]) = some (true, 1)
 theorem r_history : ∃ x0 x, (programOf .sm).dec (mk [.sm false 0]) = some x0 ∧ (programOf .sm).Init x0 ∧
     (programOf .sm).dec (mk [.sm true 1]) = some x ∧ (programOf .sm).Expansion x0 x ∧
     typeOf I (mk [.sm true 1]) = some .sm :=
-  history_expansion_cem valid_M0 (program_eq .sm) sm_wellFormed (initAgree .sm) initTyped (hmapG runCS)
+  StandardProgram.history_expansion_cem valid_M0 (program_eq .sm) sm_wellFormed (initAgree .sm) initTyped (hmapG runCS)
     1 creR _ _ r_final_data.1 (Or.inr rfl) r_final_data.2.1 r_final_data.2.2 rfl
 where
   hmapG : ∀ {s1 s2 : S}, StateMachine.Steps ⟨CS⟩ s1 s2 →
@@ -430,7 +430,7 @@ theorem runG : StateMachine.Steps ⟨fun s s' => ∃ l, ConformingDEMStep I M0 A
 /-- P-2 over the run (graph conformance, `history_follows_graph`): `r`'s control part went from `false` to
     `true` along handler and transition edges of the intended graph. -/
 theorem r_graph : ReflTransGen (fun a b => (programOf .sm).Rh a b ∨ (programOf .sm).Rt a b) false true := by
-  obtain ⟨x0, x, h0, _, hx, hs⟩ := history_follows_graph valid_M0 (program_eq .sm) sm_wellFormed (initAgree .sm) sm_followsGraph
+  obtain ⟨x0, x, h0, _, hx, hs⟩ := StandardProgram.history_follows_graph valid_M0 (program_eq .sm) sm_wellFormed (initAgree .sm) sm_followsGraph
     initTyped runG r_final_data.1 (Or.inr rfl) r_final_data.2.1 r_final_data.2.2 rfl
   have e0 : x0 = (false, 0) := (Option.some.inj h0).symm
   have e1 : x = (true, 1) := (Option.some.inj hx).symm
@@ -439,7 +439,7 @@ theorem r_graph : ReflTransGen (fun a b => (programOf .sm).Rh a b ∨ (programOf
 
 /-- P-6 over the run (invariant preservation, `history_preserves_invariant`): the counter stays within its bound. -/
 theorem r_inv : ∃ x, (programOf .sm).dec (mk [.sm true 1]) = some x ∧ x.2 ≤ 3 := by
-  refine history_preserves_invariant valid_M0 (program_eq .sm) sm_wellFormed (initAgree .sm) (fun x : Bool × Nat => x.2 ≤ 3)
+  refine StandardProgram.history_preserves_invariant valid_M0 (program_eq .sm) sm_wellFormed (initAgree .sm) (fun x : Bool × Nat => x.2 ≤ 3)
     ?_ ?_ (fun _ _ _ _ h => h.elim) initTyped runG r_final_data.1 (Or.inr rfl) r_final_data.2.1
     r_final_data.2.2 rfl
   · rintro x rfl; decide
@@ -453,6 +453,6 @@ theorem r_inv : ∃ x, (programOf .sm).dec (mk [.sm true 1]) = some x ∧ x.2 �
 theorem r_reads {p : Endpoint E} {u m : D} (hr : LocalStep.read p u m ∈ lwR) :
     ∃ (Λ' : LocalView E D) (x x' : (programOf .sm).X), (programOf .sm).Admit Λ' x (.channel p m) ∧
       (programOf .sm).H Λ' x (.channel p m) x' :=
-  translation_read_handled (Λ := ΛR0) sm_wellFormed ((congrFun (congrFun (program_eq .sm) ΛR0) lwR) ▸ sm_translation) hr
+  StandardProgram.translation_read_handled (Λ := ΛR0) sm_wellFormed ((congrFun (congrFun (program_eq .sm) ΛR0) lwR) ▸ sm_translation) hr
 
 end Entelia.Core.Run

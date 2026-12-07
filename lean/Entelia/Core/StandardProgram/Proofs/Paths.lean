@@ -7,7 +7,7 @@
   its transition's fragment and the final Compute, along one path.
 -/
 
-import Entelia.Core.Proofs.Program
+import Entelia.Core.StandardProgram.Proofs.Translation
 
 namespace Entelia.Core
 
@@ -85,7 +85,7 @@ theorem localExecutionPath_compute {ℓ : C → C → Prop} {Λ Λ' : LocalView 
 variable {I : Instance E C} {τ : I.T} {P : StandardProgram I τ}
 
 /-- An intake consists of reads and Computes. -/
-theorem intake_readOrCompute :
+theorem StandardProgram.intake_readOrCompute :
     ∀ {Λ : LocalView E C} {x : P.X} {w : List (LocalStep E C)} {Λk : LocalView E C} {xk : P.X}
       {evs : List (InputEvent E C P.Input)}, P.Intake Λ x w Λk xk evs → ∀ s ∈ w, ReadOrCompute s
   | _, _, _, _, _, _, .nil _ _, _, hs => absurd hs List.not_mem_nil
@@ -94,24 +94,24 @@ theorem intake_readOrCompute :
     · trivial
     · rcases List.mem_cons.1 hs with rfl | hs
       · trivial
-      · exact intake_readOrCompute hi s hs
+      · exact StandardProgram.intake_readOrCompute hi s hs
   | _, _, _, _, _, _, .external _ _ hi, s, hs => by
     rcases List.mem_cons.1 hs with rfl | hs
     · trivial
-    · exact intake_readOrCompute hi s hs
+    · exact StandardProgram.intake_readOrCompute hi s hs
 
 /-- The view an intake reaches owns what the view it started from owns. -/
-theorem intake_owned :
+theorem StandardProgram.intake_owned :
     ∀ {Λ : LocalView E C} {x : P.X} {w : List (LocalStep E C)} {Λk : LocalView E C} {xk : P.X}
       {evs : List (InputEvent E C P.Input)}, P.Intake Λ x w Λk xk evs → Λk.owned = Λ.owned
   | _, _, _, _, _, _, .nil _ _ => rfl
-  | _, _, _, _, _, _, .channel _ _ hi => by have := intake_owned hi; exact this
-  | _, _, _, _, _, _, .external _ _ hi => by have := intake_owned hi; exact this
+  | _, _, _, _, _, _, .channel _ _ hi => by have := StandardProgram.intake_owned hi; exact this
+  | _, _, _, _, _, _, .external _ _ hi => by have := StandardProgram.intake_owned hi; exact this
 
 /-- A commit of `B_τ[P]` that does not end the executor: its intake, its transition's
     fragment (or none), and the final Compute writing the typed state, along one path, with
     the view after the intake owning what the commit's view owns. -/
-theorem translation_live_split {Λ Λ' : LocalView E C} {w : List (LocalStep E C)} (hB : P.Translation Λ w)
+theorem StandardProgram.translation_live_split {Λ Λ' : LocalView E C} {w : List (LocalStep E C)} (hB : P.Translation Λ w)
     (hl : LocalExecution I.ℓ Λ w (some Λ')) :
     ∃ x0 wi Λk xk evs o x' Λi Λo, P.dec Λ.data = some x0 ∧ P.Intake Λ x0 wi Λk xk evs ∧
       ((o = [] ∧ x' = xk ∧ evs ≠ []) ∨ P.T Λk xk o x') ∧ w = wi ++ o ++ [.compute (P.enc x')] ∧
@@ -124,7 +124,7 @@ theorem translation_live_split {Λ Λ' : LocalView E C} {w : List (LocalStep E C
     · obtain ⟨Λ1, h1, h2⟩ := localExecutionPath_append (w1 := wi ++ o) hl.2
       obtain ⟨Λi, h3, h4⟩ := localExecutionPath_append h1
       exact ⟨x0, wi, Λk, xk, evs, o, x', Λi, Λ1, h0, hi, ht, rfl, h3,
-        localExecutionPath_readOrCompute_owned h3 (intake_readOrCompute hi), h4, localExecutionPath_compute h2⟩
+        localExecutionPath_readOrCompute_owned h3 (StandardProgram.intake_readOrCompute hi), h4, localExecutionPath_compute h2⟩
     · exact absurd (by simp) hnt
 
 end Entelia.Core

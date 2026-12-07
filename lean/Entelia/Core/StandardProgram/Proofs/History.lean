@@ -10,9 +10,11 @@
   executor's data (DEM `ViewRelated`).
 -/
 
-import Entelia.Core.Proofs.Program
+import Entelia.Core.StandardProgram.Proofs.Translation
 
 namespace Entelia.Core
+
+namespace StandardProgram
 
 open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Specialized Entelia.CEM
 
@@ -160,7 +162,7 @@ theorem expansionAtPrefixes_step (hv : Valid4 M0) (hB : I.program τ = P.Transla
           obtain ⟨y0, y', hy0, hy', hch'⟩ := commit_expansion hVal hB1 hlx.1
           rw [hx] at hy0
           cases hy0
-          exact ⟨x0, y', hx0, hI0, hy', trans hch hch', translation_keeps_type hVal hB1 hlx.1⟩
+          exact ⟨x0, y', hx0, hI0, hy', Expansion.trans hch hch', translation_keeps_type hVal hB1 hlx.1⟩
       · rw [path_lookup_other hw hba hbd] at hd
         obtain ⟨d0, hc0, hrest⟩ := hHJ b c d hb hA (by rw [hrep]; exact hd)
         exact ⟨d0, creationData_append _ hc0, hrest⟩
@@ -284,5 +286,7 @@ theorem history_expansion_cem (hv : Valid4 M0) (hB : I.program τ = P.Translatio
   exact history_expansion hv hB hVal hIA hinit (hmap _ _ hs)
 
 end CoreRun
+
+end StandardProgram
 
 end Entelia.Core

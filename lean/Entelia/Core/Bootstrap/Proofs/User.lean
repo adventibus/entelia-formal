@@ -12,8 +12,8 @@
     (`user_retention`, from CEM's `registry_entries_owned` with the constant entry `e₀⁺`).
 -/
 
-import Entelia.Core.Admin
-import Entelia.Core.Proofs.Paths
+import Entelia.Core.Bootstrap
+import Entelia.Core.StandardProgram.Proofs.Paths
 
 namespace Entelia.Core
 
@@ -23,7 +23,7 @@ set_option linter.unusedSectionVars false
 
 variable {N E K C : Type} [DecidableEq N] [DecidableEq E] [CommMonoid C]
 
-namespace UserRootParams
+namespace Bootstrap.UserRootParams
 
 variable (A : UserRootParams N E K C)
 
@@ -108,7 +108,7 @@ theorem user_write_request {Λ : LocalView E C} {w : List (LocalStep E C)} (hB :
   · exact absurd hw List.not_mem_nil
   · rcases List.mem_append.1 hw with hw | hw
     · rcases List.mem_append.1 hw with hw | hw
-      · exact (intake_readOrCompute hi _ hw).elim
+      · exact (StandardProgram.intake_readOrCompute hi _ hw).elim
       · rcases ht with ⟨rfl, _⟩ | (⟨rs, _, hx, rfl⟩ | ⟨n, q, g, σ, hx, rfl⟩)
         · exact absurd hw List.not_mem_nil
         · obtain ⟨r, hr, h | h⟩ := A.mem_sendFragment hw
@@ -150,7 +150,7 @@ theorem user_provenance {Λ : LocalView E C} {w : List (LocalStep E C)} (hB : (A
 /-- The User's commits keep `e₀⁺`. -/
 theorem user_keeps_e0 {Λ Λ' : LocalView E C} {lw : List (LocalStep E C)} (hB : (A.userProgram I τ).Translation Λ lw)
     (hl : LocalExecution I.ℓ Λ lw (some Λ')) (he : Λ.owned A.e0) : Λ'.owned A.e0 := by
-  obtain ⟨x0, wi, Λk, xk, evs, o, x', Λi, Λo, _, hi, ht, rfl, _, hio, ho, rfl⟩ := translation_live_split hB hl
+  obtain ⟨x0, wi, Λk, xk, evs, o, x', Λi, Λo, _, hi, ht, rfl, _, hio, ho, rfl⟩ := StandardProgram.translation_live_split hB hl
   have hi' : Λi.owned A.e0 := by rw [hio]; exact he
   show Λo.owned A.e0
   rcases ht with ⟨rfl, _⟩ | (⟨rs, _, _, rfl⟩ | ⟨n, p, g, σ, _, rfl⟩)
@@ -169,7 +169,7 @@ theorem user_keeps_e0 {Λ Λ' : LocalView E C} {lw : List (LocalStep E C)} (hB :
       exact hng ⟨A.e0.sign, by rw [show (⟨g, A.e0.sign⟩ : Endpoint E) = A.e0 by rw [h]]; exact hi'⟩
     exact ⟨Or.inl (Or.inl hi'), Or.inl hne⟩
 
-end UserRootParams
+end Bootstrap.UserRootParams
 
 /-! ## Retention over a run -/
 
@@ -190,7 +190,7 @@ def StepConformsTo {τ : I.T} (P : StandardProgram I τ) (c : ExecutorIdentity U
 /-- Retention (C11.1): in every state of a CEM run in which the User `u₀` conforms with
     canonical names, from an initial state where it owns `e₀⁺`, the User owns `e₀⁺` while it
     is live. Worker faults and restores included; nothing is assumed of other executors. -/
-theorem user_retention (A : UserRootParams N (ChannelName E0 X) K C) {τ : I.T} (hv : Valid4 M0) {u0 : U}
+theorem Bootstrap.user_retention (A : Bootstrap.UserRootParams N (ChannelName E0 X) K C) {τ : I.T} (hv : Valid4 M0) {u0 : U}
     (h0 : ownerOf M0 A.e0 = some u0) {s : DEMState W X U (ChannelName E0 X) C}
     (hs : StateMachine.Steps ⟨fun s s' => ∃ l, CEMStep I.ℓ M0 s l s' ∧
       StepConformsTo (A.userProgram I τ) (.initial u0) s l⟩ (distributedInit M0) s) :

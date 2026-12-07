@@ -2,16 +2,16 @@
   Entelia-Core (`spec/core.md`).
 -/
 
-import Entelia.Core.Program
-import Entelia.Core.Proofs.Program
-import Entelia.Core.Proofs.History
+import Entelia.Core.StandardProgram
+import Entelia.Core.StandardProgram.Proofs.Translation
+import Entelia.Core.StandardProgram.Proofs.History
 import Entelia.Core.Run
-import Entelia.Core.Admin
-import Entelia.Core.Proofs.Paths
-import Entelia.Core.Proofs.User
-import Entelia.Core.Proofs.Root
-import Entelia.Core.Proofs.RootRun
-import Entelia.Core.Proofs.Compose
+import Entelia.Core.Bootstrap
+import Entelia.Core.StandardProgram.Proofs.Paths
+import Entelia.Core.Bootstrap.Proofs.User
+import Entelia.Core.Bootstrap.Proofs.Root
+import Entelia.Core.Bootstrap.Proofs.RootRun
+import Entelia.Core.Bootstrap.Proofs.UserRoot
 import Entelia.Core.AdminRun
 import Entelia.Core.Contract.Trace
 import Entelia.Core.Contract.Request

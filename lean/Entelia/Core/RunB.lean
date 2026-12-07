@@ -112,11 +112,11 @@ def programOf : (τ : I.T) → StandardProgram I τ
   | .child => childP.reindex I Ty.child
 
 theorem instance_program_eq : ∀ τ, I.program τ = (programOf τ).Translation
-  | .user => (reindex_translation (P := A.userProgram I0 Ty.user) (I' := I) (τ' := Ty.user) rfl).symm
-  | .root => (reindex_translation (P := WR.program I0 Ty.root) (I' := I) (τ' := Ty.root) rfl).symm
-  | .prov => (reindex_translation (P := WP.program I0 Ty.prov) (I' := I) (τ' := Ty.prov) rfl).symm
-  | .cli => (reindex_translation (P := cliP) (I' := I) (τ' := Ty.cli) rfl).symm
-  | .child => (reindex_translation (P := childP) (I' := I) (τ' := Ty.child) rfl).symm
+  | .user => (StandardProgram.reindex_translation (P := A.userProgram I0 Ty.user) (I' := I) (τ' := Ty.user) rfl).symm
+  | .root => (StandardProgram.reindex_translation (P := WR.program I0 Ty.root) (I' := I) (τ' := Ty.root) rfl).symm
+  | .prov => (StandardProgram.reindex_translation (P := WP.program I0 Ty.prov) (I' := I) (τ' := Ty.prov) rfl).symm
+  | .cli => (StandardProgram.reindex_translation (P := cliP) (I' := I) (τ' := Ty.cli) rfl).symm
+  | .child => (StandardProgram.reindex_translation (P := childP) (I' := I) (τ' := Ty.child) rfl).symm
 
 theorem dec_iff (d : D) (x : Σ τ : Ty, St τ) : I.dec d = some x ↔ d = MessageMultiset.single (enc x) :=
   cemInstance_dec_iff decM_enc enc_of_decM d x
@@ -185,10 +185,10 @@ theorem wellFormed : ∀ τ, (programOf τ).WellFormed
   | .child => child_wellFormed
 
 /-- P-1 for this instance: the five types are SEM types (S2.2, clauses 1–4). -/
-theorem programs : I.WellFormed := programs_of_wellFormed programOf instance_program_eq wellFormed
+theorem programs : I.WellFormed := StandardProgram.programs_of_wellFormed programOf instance_program_eq wellFormed
 
 theorem keptFor_all : TypeKeptFor I (fun _ => True) :=
-  keptFor_of_wellFormed (fun τ _ => programOf τ) (fun τ _ => instance_program_eq τ) (fun τ _ => wellFormed τ)
+  StandardProgram.keptFor_of_wellFormed (fun τ _ => programOf τ) (fun τ _ => instance_program_eq τ) (fun τ _ => wellFormed τ)
 
 /-! ## 1–12. As run A; the client's first commit is a step of this run's client -/
 
@@ -196,12 +196,12 @@ theorem keptFor_all : TypeKeptFor I (fun _ => True) :=
     the two instances have the same `ℓ` (`reindex_translation`). -/
 theorem user_program_of_instance {Λ : LocalView E D} {lw : List (LocalStep E D)} (h : (A.userProgram RunA.I Ty.user).Translation Λ lw) :
     (A.userProgram I Ty.user).Translation Λ lw := by
-  rw [← reindex_translation (P := A.userProgram RunA.I Ty.user) (I' := I) (τ' := Ty.user) rfl] at h
+  rw [← StandardProgram.reindex_translation (P := A.userProgram RunA.I Ty.user) (I' := I) (τ' := Ty.user) rfl] at h
   exact h
 
 theorem root_program_of_instance {Λ : LocalView E D} {lw : List (LocalStep E D)} (h : (WR.program RunA.I Ty.root).Translation Λ lw) :
     (WR.program I Ty.root).Translation Λ lw := by
-  rw [← reindex_translation (P := WR.program RunA.I Ty.root) (I' := I) (τ' := Ty.root) rfl] at h
+  rw [← StandardProgram.reindex_translation (P := WR.program RunA.I Ty.root) (I' := I) (τ' := Ty.root) rfl] at h
   exact h
 
 theorem client_conforms_1 : cliP.Translation ΛC0 lwC1 :=

@@ -105,11 +105,11 @@ def programOf : (τ : I.T) → StandardProgram I τ
   | .child => lfP.reindex I Ty.child
 
 theorem instance_program_eq : ∀ τ, I.program τ = (programOf τ).Translation
-  | .user => (reindex_translation (P := A.userProgram I0 Ty.user) (I' := I) (τ' := Ty.user) rfl).symm
-  | .root => (reindex_translation (P := WR.program I0 Ty.root) (I' := I) (τ' := Ty.root) rfl).symm
-  | .prov => (reindex_translation (P := WP.program I0 Ty.prov) (I' := I) (τ' := Ty.prov) rfl).symm
-  | .requester => (reindex_translation (P := rqD) (I' := I) (τ' := Ty.requester) rfl).symm
-  | .child => (reindex_translation (P := lfP) (I' := I) (τ' := Ty.child) rfl).symm
+  | .user => (StandardProgram.reindex_translation (P := A.userProgram I0 Ty.user) (I' := I) (τ' := Ty.user) rfl).symm
+  | .root => (StandardProgram.reindex_translation (P := WR.program I0 Ty.root) (I' := I) (τ' := Ty.root) rfl).symm
+  | .prov => (StandardProgram.reindex_translation (P := WP.program I0 Ty.prov) (I' := I) (τ' := Ty.prov) rfl).symm
+  | .requester => (StandardProgram.reindex_translation (P := rqD) (I' := I) (τ' := Ty.requester) rfl).symm
+  | .child => (StandardProgram.reindex_translation (P := lfP) (I' := I) (τ' := Ty.child) rfl).symm
 
 theorem dec_iff (d : D) (x : Σ τ : Ty, St τ) : I.dec d = some x ↔ d = MessageMultiset.single (enc x) :=
   cemInstance_dec_iff decM_enc enc_of_decM d x
@@ -177,21 +177,21 @@ theorem wellFormed : ∀ τ, (programOf τ).WellFormed
   | .child => endingChild_wellFormed
 
 /-- P-1 for this instance: the five types are SEM types (S2.2, clauses 1–4). -/
-theorem programs : I.WellFormed := programs_of_wellFormed programOf instance_program_eq wellFormed
+theorem programs : I.WellFormed := StandardProgram.programs_of_wellFormed programOf instance_program_eq wellFormed
 
 theorem keptFor_all : TypeKeptFor I (fun _ => True) :=
-  keptFor_of_wellFormed (fun τ _ => programOf τ) (fun τ _ => instance_program_eq τ) (fun τ _ => wellFormed τ)
+  StandardProgram.keptFor_of_wellFormed (fun τ _ => programOf τ) (fun τ _ => instance_program_eq τ) (fun τ _ => wellFormed τ)
 
 /-! ## 1–5. Run C's first five transitions -/
 
 theorem user_program_of_instance {Λ : LocalView E D} {lw : List (LocalStep E D)} (h : (A.userProgram RunC.I Ty.user).Translation Λ lw) :
     (A.userProgram I Ty.user).Translation Λ lw := by
-  rw [← reindex_translation (P := A.userProgram RunC.I Ty.user) (I' := I) (τ' := Ty.user) rfl] at h
+  rw [← StandardProgram.reindex_translation (P := A.userProgram RunC.I Ty.user) (I' := I) (τ' := Ty.user) rfl] at h
   exact h
 
 theorem root_program_of_instance {Λ : LocalView E D} {lw : List (LocalStep E D)} (h : (WR.program RunC.I Ty.root).Translation Λ lw) :
     (WR.program I Ty.root).Translation Λ lw := by
-  rw [← reindex_translation (P := WR.program RunC.I Ty.root) (I' := I) (τ' := Ty.root) rfl] at h
+  rw [← StandardProgram.reindex_translation (P := WR.program RunC.I Ty.root) (I' := I) (τ' := Ty.root) rfl] at h
   exact h
 
 /-! ## 6–7. The provider provisions `X` from an external request (E2) -/

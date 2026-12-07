@@ -11,7 +11,7 @@
     CEM's `lookup_connects_requester` with an intake in front, the shape of Root's connect transition.
 -/
 
-import Entelia.Core.Proofs.Root
+import Entelia.Core.Bootstrap.Proofs.Root
 
 namespace Entelia.Core
 
@@ -27,7 +27,7 @@ variable {I : Instance (ChannelName E0 X) C} {M0 : RawState4 U (ChannelName E0 X
 local notation "E" => ChannelName E0 X
 
 /-- Root over a run (C11.2): Root owns every endpoint of `RootHolds` of its data. -/
-theorem root_ownership_consistency (A : UserRootParams N E K C) {τ : I.T} (hv : Valid4 M0)
+theorem Bootstrap.root_ownership_consistency (A : Bootstrap.UserRootParams N E K C) {τ : I.T} (hv : Valid4 M0)
     (hge : ∀ x, A.rootDec (A.rootEnc x) = some x) {r0 : U} {d0 : C}
     (hd0 : M0.2.lookup r0 = some d0) (hx0 : A.rootDec d0 = some ([], []))
     (he0 : ownerOf M0 A.e0.dual = some r0) {s : DEMState W X U E C}
@@ -154,7 +154,7 @@ theorem canonical_drop {x : X} {n : Nat} :
 /-- Discovery (C11.2): a CEM commit of Root's connect transition after an intake, with canonical
     names and a request endpoint `p` that exists before the commit, gives the requester (the
     owner of `p̄`) one end of a new channel `f`, and the owner of `q̄` the other. -/
-theorem root_discovery {s s' : DEMState W X U E C} {cre : ExecutorIdentity U} {w : W} {x : X} {n : Nat}
+theorem Bootstrap.root_discovery {s s' : DEMState W X U E C} {cre : ExecutorIdentity U} {w : W} {x : X} {n : Nat}
     {wi : List (LocalStep E C)} {p q : Endpoint E} {d' : C} {f : E} {σ : Sign}
     (h : CEMStep ℓ M0 s (.commit cre w x n (wi ++ [.duplicate q f σ, .transfer ⟨f, σ⟩ p, .compute d'])) s')
     (hrc : ∀ s ∈ wi, ReadOrCompute s) (hc : CanonicalNames x n 1 (wi ++ [.duplicate q f σ, .transfer ⟨f, σ⟩ p, .compute d']))

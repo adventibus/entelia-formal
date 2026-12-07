@@ -28,8 +28,8 @@
   on the run: `final_root`).
 -/
 
-import Entelia.Core.Proofs.Compose
-import Entelia.Core.Proofs.History
+import Entelia.Core.Bootstrap.Proofs.UserRoot
+import Entelia.Core.StandardProgram.Proofs.History
 
 namespace Entelia.Core.AdminRun
 
@@ -40,9 +40,9 @@ open Entelia.CEM Entelia.Core
 
 abbrev E := ChannelName Nat Nat
 
-abbrev Req := RootRequest Nat E Nat
-abbrev It := AdminItem Nat E Nat
-abbrev Jb := RootJob Nat E Nat
+abbrev Req := Bootstrap.RootRequest Nat E Nat
+abbrev It := Bootstrap.AdminItem Nat E Nat
+abbrev Jb := Bootstrap.RootJob Nat E Nat
 
 /-- Messages: the states of the three types, and requests. -/
 inductive Msg where
@@ -100,7 +100,7 @@ abbrev I0 : Instance E D := cemInstance E Msg Ty St Init (fun _ _ _ => False) de
 
 /-- The parameters of User and Root: `e₀⁺`, requests as single messages, and the service as
     the only initial state Root creates. -/
-def A : UserRootParams Nat E Nat D where
+def A : Bootstrap.UserRootParams Nat E Nat D where
   e0 := ⟨.initial 0, .pos⟩
   requestEnc r := mk [.req r]
   requestDec d := match MessageMultiset.theOnly d with
@@ -155,9 +155,9 @@ def programOf : (τ : I.T) → StandardProgram I τ
   | .svc => svcProgram.reindex I Ty.svc
 
 theorem program_eq : ∀ τ, I.program τ = (programOf τ).Translation
-  | .user => (reindex_translation (P := A.userProgram I0 Ty.user) (I' := I) (τ' := Ty.user) rfl).symm
-  | .root => (reindex_translation (P := A.rootProgram I0 Ty.root) (I' := I) (τ' := Ty.root) rfl).symm
-  | .svc => (reindex_translation (P := svcProgram) (I' := I) (τ' := Ty.svc) rfl).symm
+  | .user => (StandardProgram.reindex_translation (P := A.userProgram I0 Ty.user) (I' := I) (τ' := Ty.user) rfl).symm
+  | .root => (StandardProgram.reindex_translation (P := A.rootProgram I0 Ty.root) (I' := I) (τ' := Ty.root) rfl).symm
+  | .svc => (StandardProgram.reindex_translation (P := svcProgram) (I' := I) (τ' := Ty.svc) rfl).symm
 
 theorem program_eq_user : I.program Ty.user = (A.userProgram I Ty.user).Translation := program_eq .user
 theorem program_eq_root : I.program Ty.root = (A.rootProgram I Ty.root).Translation := program_eq .root
@@ -195,12 +195,12 @@ theorem wellFormed : ∀ τ, (programOf τ).WellFormed
   | .svc => svc_wellFormed
 
 /-- P-1 for this instance: the three types are SEM types (S2.2, clauses 1–4). -/
-theorem programs : I.WellFormed := programs_of_wellFormed programOf program_eq wellFormed
+theorem programs : I.WellFormed := StandardProgram.programs_of_wellFormed programOf program_eq wellFormed
 
 theorem kept : TypeKeptFor I (fun _ => True) :=
-  keptFor_of_wellFormed (fun τ _ => programOf τ) (fun τ _ => program_eq τ) (fun τ _ => wellFormed τ)
+  StandardProgram.keptFor_of_wellFormed (fun τ _ => programOf τ) (fun τ _ => program_eq τ) (fun τ _ => wellFormed τ)
 
-theorem initAgree : ∀ τ, InitAgree I τ (programOf τ)
+theorem initAgree : ∀ τ, StandardProgram.InitAgree I τ (programOf τ)
   | .user => fun d0 s0 hd hi => by
     have h := (dec_iff d0 ⟨Ty.user, s0⟩).1 hd; subst h; exact ⟨s0, rfl, hi⟩
   | .root => fun d0 s0 hd hi => by
@@ -324,7 +324,7 @@ theorem ΛU0_data : ΛU0.data = mk [.user []] := by decide
 theorem user_translation1 : (A.userProgram I Ty.user).Translation ΛU0 lwU1 := by
   refine ⟨[], by rw [ΛU0_data]; rfl, Or.inr ⟨[.compute dU1], { ΛU0 with data := dU1 }, l1,
     [.external l1], _, [], [.compute (A.userEnc [])], ?_,
-    Or.inr (Or.inl ⟨[r1, r2, r3], by simp, rfl, rfl⟩), Or.inl ⟨rfl, by simp [UserRootParams.sendFragment]⟩,
+    Or.inr (Or.inl ⟨[r1, r2, r3], by simp, rfl, rfl⟩), Or.inl ⟨rfl, by simp [Bootstrap.UserRootParams.sendFragment]⟩,
     rfl, _, committable_U1.1⟩⟩
   exact StandardProgram.Intake.external (P := A.userProgram I Ty.user) (x1 := l1) trivial rfl (.nil _ _)
 
@@ -569,7 +569,7 @@ theorem ΛU2_data : ΛU2.data = mk [.user []] := by decide
 theorem user_translation2 : (A.userProgram I Ty.user).Translation ΛU2 lwU2 := by
   refine ⟨[], by rw [ΛU2_data]; rfl, Or.inr ⟨[.compute dU2], { ΛU2 with data := dU2 }, l2,
     [.external l2], _, [], [.compute (A.userEnc [])], ?_,
-    Or.inr (Or.inr ⟨10, fp, g, .pos, rfl, rfl⟩), Or.inl ⟨rfl, by simp [UserRootParams.registerFragment]⟩,
+    Or.inr (Or.inr ⟨10, fp, g, .pos, rfl, rfl⟩), Or.inl ⟨rfl, by simp [Bootstrap.UserRootParams.registerFragment]⟩,
     rfl, _, committable_U2.1⟩⟩
   exact StandardProgram.Intake.external (P := A.userProgram I Ty.user) (x1 := l2) trivial rfl (.nil _ _)
 
@@ -723,7 +723,7 @@ theorem stepConformsTo_of_commit {τ : I.T} (P : StandardProgram I τ) {c : Exec
   rw [hR] at hr; cases hr
   exact ⟨Or.inr hB, hc⟩
 
-abbrev URS (s s' : S) : Prop := ∃ l, UserRootStep A I Ty.user Ty.root M0 0 1 s l s'
+abbrev URS (s s' : S) : Prop := ∃ l, Bootstrap.UserRootStep A I Ty.user Ty.root M0 0 1 s l s'
 
 theorem urs_other {s s' : S} {l : Label Nat Nat Nat E D} (h : CEMStep ℓ M0 s l s')
     (hl : ∀ cre w x n lw, l ≠ .commit cre w x n lw) : URS s s' :=
@@ -766,7 +766,7 @@ theorem r_data_M0 : M0.2.lookup 1 = some (mk [.root [] []]) := by decide
     owns `e₀⁺` at the end. -/
 theorem user_retention_run :
     (0 : Nat) ∈ k6.M.2.dom ∧ (identities M0 k6.J).executor 0 = some (.initial 0) ∧ ownerOf k6.M A.e0 = some 0 :=
-  user_live_retains_e0 A (τ := Ty.user) valid_M0 u_live_M0 u_owns_e0p
+  Bootstrap.user_live_retains_e0 A (τ := Ty.user) valid_M0 u_live_M0 u_owns_e0p
     (steps_mono (fun _ _ ⟨l, h, hu, _⟩ => ⟨l, h, hu⟩) runURS)
 
 /-- The configuration endpoint on the run (`root_configuration_endpoint`): at the end, Root keeps
@@ -774,12 +774,12 @@ theorem user_retention_run :
 theorem configuration_endpoint_run :
     ownerOf k6.M A.e0.dual = some 1 ∧ (∀ n q, (n, q) ∈ x6.1 → ownerOf k6.M q = some 1) ∧
       ∀ n, (n, A.e0.dual) ∉ x6.1 :=
-  root_configuration_endpoint A valid_M0 root_dec_enc (by decide) u_live_M0 u_owns_e0p r_data_M0 rfl r_owns_e0n runURS 1 _ x6
+  Bootstrap.root_configuration_endpoint A valid_M0 root_dec_enc (by decide) u_live_M0 u_owns_e0p r_data_M0 rfl r_owns_e0n runURS 1 _ x6
     (by decide) final_root rfl
 
 /-- Name uniqueness on the run (`root_names_unique`, P-6). -/
-theorem names_run : ∃ x, A.rootDec (A.rootEnc x6) = some x ∧ (entryNames x.1).Nodup :=
-  root_names_unique A valid_M0 program_eq_root root_wellFormed (initAgree .root) initTyped runG (b := 1) (c := creR) (d0 := mk [.root [] []])
+theorem names_run : ∃ x, A.rootDec (A.rootEnc x6) = some x ∧ (Bootstrap.entryNames x.1).Nodup :=
+  Bootstrap.root_names_unique A valid_M0 program_eq_root root_wellFormed (initAgree .root) initTyped runG (b := 1) (c := creR) (d0 := mk [.root [] []])
     (by decide) (Or.inr (Or.inl rfl)) final_root (by decide) rfl
 
 /-- Request provenance on the run (`request_provenance`): `register(10, g⁺)`, which Root read
@@ -796,7 +796,7 @@ theorem provenance_run :
         ∃ (x0 : List It) (evs : List (InputEvent E D (List It))) (i : It), A.userDec Λ.data = some x0 ∧
           (∃ wi Λk xk, (A.userProgram I Ty.user).Intake Λ x0 wi Λk xk evs) ∧
           (i ∈ x0 ∨ ∃ l, InputEvent.external l ∈ evs ∧ i ∈ l) ∧ A.RequestOf i v' := by
-  obtain ⟨rec', hr', h⟩ := request_provenance A (Im := I) (τu := Ty.user) (τr := Ty.root)
+  obtain ⟨rec', hr', h⟩ := Bootstrap.request_provenance A (Im := I) (τu := Ty.user) (τr := Ty.root)
     valid_M0 pl_M0 u_live_M0 u_owns_e0p runURS 6 (rec := ⟨k5.η, creR, tR3, none⟩) (u := 0) (v := m5)
     (m := .req r5) (by rw [List.take_of_length_le (by decide : s13.k.J.length ≤ 6)]
                        exact List.mem_append_right k5.J (List.mem_singleton_self _))
@@ -810,7 +810,7 @@ theorem provenance_run :
 theorem discovery_run :
     ∃ creq cq, ownerOf k2.M e0n.dual = some creq ∧ ownerOf k2.M e1p.dual = some cq ∧
       f ∉ k2.M.1.L ∧ ownerOf k3.M fp = some creq ∧ ownerOf k3.M fn = some cq :=
-  root_discovery (wi := []) step5 (fun _ h => absurd h List.not_mem_nil)
+  Bootstrap.root_discovery (wi := []) step5 (fun _ h => absurd h List.not_mem_nil)
     (by simp [CanonicalNames, localAllocatedName, f]) (by decide)
 
 /-! ## The two refusals -/

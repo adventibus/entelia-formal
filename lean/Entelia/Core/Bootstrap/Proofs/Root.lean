@@ -10,16 +10,18 @@
     when `RegisterAllowed` (in the view, not `e₀⁻`), or by creation with a fresh name.
   * Over a run, by CEM's `registry_entries_owned` (`root_ownership_consistency`): every entry is an endpoint Root
     owns (ownership consistency), Root keeps `e₀⁻`, and `e₀⁺` is Root's whenever `e₀⁻` is an
-    entry; with the User's retention, `e₀⁻` is never an entry (`Compose.lean`).
+    entry; with the User's retention, `e₀⁻` is never an entry (`UserRoot.lean`).
   * Name uniqueness, per edge (`root_handler_names_nodup`, `root_transition_names_nodup`), for P-6.
   * Discovery (`root_discovery`): a commit of Root whose transition connects, after an intake
     of reads and Computes, gives the requester and the owner of the entry's peer the two ends
     of a new channel (as CEM's `lookup_connects_requester`, with the intake in front).
 -/
 
-import Entelia.Core.Proofs.User
+import Entelia.Core.Bootstrap.Proofs.User
 
 namespace Entelia.Core
+
+namespace Bootstrap
 
 open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Specialized
 
@@ -161,7 +163,7 @@ def RootHolds (d : C) (q : Endpoint E) : Prop :=
 theorem root_keeps_held (hge : ∀ x, A.rootDec (A.rootEnc x) = some x) {Λ Λ' : LocalView E C}
     {lw : List (LocalStep E C)} (hB : (A.rootProgram I τ).Translation Λ lw) (hl : LocalExecution I.ℓ Λ lw (some Λ'))
     (hown : ∀ q, A.RootHolds Λ.data q → Λ.owned q) : ∀ q, A.RootHolds Λ'.data q → Λ'.owned q := by
-  obtain ⟨x0, wi, Λk, xk, evs, o, x', Λi, Λo, h0, hi, ht, rfl, _, hio, ho, rfl⟩ := translation_live_split hB hl
+  obtain ⟨x0, wi, Λk, xk, evs, o, x', Λi, Λo, h0, hi, ht, rfl, _, hio, ho, rfl⟩ := StandardProgram.translation_live_split hB hl
   have hei : Λi.owned A.e0.dual := by rw [hio]; exact hown _ (Or.inl rfl)
   have hent : ∀ n q, (n, q) ∈ (x0 : List (N × Endpoint E) × List (RootJob N E K)).1 → Λ.owned q :=
     fun n q h => hown q (Or.inr ⟨x0, h0, Or.inl ⟨n, h⟩⟩)
@@ -219,5 +221,7 @@ theorem root_transition_names_nodup {x x' : List (N × Endpoint E) × List (Root
   · exact hn
 
 end UserRootParams
+
+end Bootstrap
 
 end Entelia.Core

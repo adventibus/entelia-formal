@@ -25,9 +25,11 @@
   valid (P-1).
 -/
 
-import Entelia.Core.Proofs.History
+import Entelia.Core.StandardProgram.Proofs.History
 
 namespace Entelia.Core
+
+namespace Bootstrap
 
 open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Specialized
 
@@ -146,5 +148,7 @@ def rootProgram (I : Instance E C) (τ : I.T) : StandardProgram I τ where
   Rh _ _ := True
 
 end UserRootParams
+
+end Bootstrap
 
 end Entelia.Core

@@ -10,7 +10,7 @@
   CanonicalNames they are the actual names (`rpath_id_of_canonical`, `cem.md` K3.2).
 -/
 
-import Entelia.Core.Program
+import Entelia.Core.StandardProgram
 
 namespace Entelia.Core
 

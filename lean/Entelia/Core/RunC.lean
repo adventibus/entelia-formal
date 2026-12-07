@@ -40,7 +40,7 @@
 -/
 
 import Entelia.Core.Witness.Registry
-import Entelia.Core.Proofs.User
+import Entelia.Core.Bootstrap.Proofs.User
 import Entelia.Core.Contract.Proofs.System
 
 namespace Entelia.Core.RunC
@@ -52,8 +52,8 @@ open Entelia.CEM Entelia.Core Entelia.Core.Witness
 
 abbrev E := ChannelName Nat Nat
 
-abbrev Req := RootRequest Nat E Nat
-abbrev It := AdminItem Nat E Nat
+abbrev Req := Bootstrap.RootRequest Nat E Nat
+abbrev It := Bootstrap.AdminItem Nat E Nat
 
 /-- Messages: the states of the five types (the witnesses' queues as message chains),
     registry requests, provisioning requests, answers, and the environment message. -/
@@ -334,7 +334,7 @@ def WP : GenericProvider E Msg where
 /-! ## The User, the requester and the child -/
 
 /-- The User's parameters (C11.1). Only the User part of `UserRootParams` is used. -/
-def A : UserRootParams Nat E Nat D where
+def A : Bootstrap.UserRootParams Nat E Nat D where
   e0 := e0p
   requestEnc r := mk [.req r]
   requestDec d := match MessageMultiset.theOnly d with
@@ -436,11 +436,11 @@ def programOf : (τ : I.T) → StandardProgram I τ
   | .child => chP.reindex I Ty.child
 
 theorem instance_program_eq : ∀ τ, I.program τ = (programOf τ).Translation
-  | .user => (reindex_translation (P := A.userProgram I0 Ty.user) (I' := I) (τ' := Ty.user) rfl).symm
-  | .root => (reindex_translation (P := WR.program I0 Ty.root) (I' := I) (τ' := Ty.root) rfl).symm
-  | .prov => (reindex_translation (P := WP.program I0 Ty.prov) (I' := I) (τ' := Ty.prov) rfl).symm
-  | .requester => (reindex_translation (P := rqP) (I' := I) (τ' := Ty.requester) rfl).symm
-  | .child => (reindex_translation (P := chP) (I' := I) (τ' := Ty.child) rfl).symm
+  | .user => (StandardProgram.reindex_translation (P := A.userProgram I0 Ty.user) (I' := I) (τ' := Ty.user) rfl).symm
+  | .root => (StandardProgram.reindex_translation (P := WR.program I0 Ty.root) (I' := I) (τ' := Ty.root) rfl).symm
+  | .prov => (StandardProgram.reindex_translation (P := WP.program I0 Ty.prov) (I' := I) (τ' := Ty.prov) rfl).symm
+  | .requester => (StandardProgram.reindex_translation (P := rqP) (I' := I) (τ' := Ty.requester) rfl).symm
+  | .child => (StandardProgram.reindex_translation (P := chP) (I' := I) (τ' := Ty.child) rfl).symm
 
 theorem dec_iff (d : D) (x : Σ τ : Ty, St τ) : I.dec d = some x ↔ d = MessageMultiset.single (enc x) :=
   cemInstance_dec_iff decM_enc enc_of_decM d x
@@ -503,12 +503,12 @@ theorem wellFormed : ∀ τ, (programOf τ).WellFormed
   | .child => child_wellFormed
 
 /-- P-1 for this instance: the five types are SEM types (S2.2, clauses 1–4). -/
-theorem programs : I.WellFormed := programs_of_wellFormed programOf instance_program_eq wellFormed
+theorem programs : I.WellFormed := StandardProgram.programs_of_wellFormed programOf instance_program_eq wellFormed
 
 theorem keptFor_all : TypeKeptFor I (fun _ => True) :=
-  keptFor_of_wellFormed (fun τ _ => programOf τ) (fun τ _ => instance_program_eq τ) (fun τ _ => wellFormed τ)
+  StandardProgram.keptFor_of_wellFormed (fun τ _ => programOf τ) (fun τ _ => instance_program_eq τ) (fun τ _ => wellFormed τ)
 
-theorem initAgree : ∀ τ, InitAgree I τ (programOf τ)
+theorem initAgree : ∀ τ, StandardProgram.InitAgree I τ (programOf τ)
   | .user => fun d0 s0 hd hi => by
     have h := (dec_iff d0 ⟨Ty.user, s0⟩).1 hd; subst h; exact ⟨s0, rfl, hi⟩
   | .root => fun d0 s0 hd hi => by
@@ -602,7 +602,7 @@ theorem ΛU0_data : ΛU0.data = mk [.user []] := by decide
 theorem user_conforms_1 : (A.userProgram I Ty.user).Translation ΛU0 lwU1 := by
   refine ⟨[], by rw [ΛU0_data]; rfl, Or.inr ⟨[.compute dU1], { ΛU0 with data := dU1 }, l1,
     [.external l1], _, [], [.compute (A.userEnc [])], ?_,
-    Or.inr (Or.inl ⟨[r1, r2], by simp, rfl, rfl⟩), Or.inl ⟨rfl, by simp [UserRootParams.sendFragment]⟩,
+    Or.inr (Or.inl ⟨[r1, r2], by simp, rfl, rfl⟩), Or.inl ⟨rfl, by simp [Bootstrap.UserRootParams.sendFragment]⟩,
     rfl, _, committable_U1.1⟩⟩
   exact StandardProgram.Intake.external (P := A.userProgram I Ty.user) (x1 := l1) trivial rfl (.nil _ _)
 
