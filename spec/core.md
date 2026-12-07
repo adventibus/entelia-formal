@@ -1084,6 +1084,8 @@ Then the Core closing review and the four gates. SEL formalization starts only a
 
 **V-2′ proved 2026-12-07** (`Contract/Proofs/Counterparts.lean`, `child_counterparts`), with the no-later-move condition on $g$ after its transfer (see V-2′ above).
 
+**R-5/R-5′ proved 2026-12-07** (`Contract/Proofs/Discovery.lean`, `discovery_correctness`), as stated: the lookup's only moving effect step is the transfer of $g$.
+
 ### C12.4 Four answers
 
 **For C4.1, C5.1 and C6.1 (formerly C10.7).**
