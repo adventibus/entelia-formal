@@ -7,7 +7,7 @@
     answers are constrained; no assignment, exclusivity, provenance or answer tracking.
   * X2 (C3.5): one protocol-fixed class `Stop`; no role gives it another meaning. No
     obligation.
-  * X3 (C3.6): derived; the release lemma is about the step `xfer e e`.
+  * X3 (C3.6): derived; the release lemma is about the step `transfer e e`.
 
   The contracts constrain only a role's ok-answers to its own requests (operation scope):
   every other step and message of the executor is free, and roles with disjoint request
@@ -80,14 +80,14 @@ def AnswerOccurrence (π : Protocol E Msg) (h : List (CommittedExecution E (Msgs
   WriteOccurrence h mo cb ∧ π.ans mo.message = some (m, out)
 
 /-- A role's acceptance policy: request `m`, read through `cb`, on the view at the read. -/
-abbrev AcceptancePolicy (E Msg : Type) := LView E (Msgs Msg) → Endpoint E → Msg → Prop
+abbrev AcceptancePolicy (E Msg : Type) := LocalView E (Msgs Msg) → Endpoint E → Msg → Prop
 
 /-- A role's effects: `ResultOf(m, c, N, S)`, with `cb = c̄` the responder's end: the steps
     `S` (indices) of a commit with view `Λ` and steps `lw` execute request `m` received
     through `cb` and produce the endpoints `N`. What the steps are is the role's (R, P); X1
     only associates them with answers. -/
 abbrev ResultRelation (E Msg : Type) :=
-  Msg → Endpoint E → List (Endpoint E) → LView E (Msgs Msg) → List (LStep E (Msgs Msg)) → List Nat → Prop
+  Msg → Endpoint E → List (Endpoint E) → LocalView E (Msgs Msg) → List (LocalStep E (Msgs Msg)) → List Nat → Prop
 
 /-! ## X1: policy-conforming answers -/
 
@@ -140,7 +140,7 @@ theorem answer_accepted {π : Protocol E Msg} {cls : Msg → Prop} {Acc : Accept
 
 /-! ## X3: the release lemma (about the step) -/
 
-/-- C3.6: the step `xfer e e` moves `e` to the owner of `ē`, which already holds the other end
+/-- C3.6: the step `transfer e e` moves `e` to the owner of `ē`, which already holds the other end
     of that channel, and changes the owner of no other endpoint. It says nothing about the
     other steps of a commit. -/
 theorem release_step {ℓ : C → C → Prop} {M : RawState4 U E C} {e : Endpoint E} {b : U}

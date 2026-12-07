@@ -15,105 +15,105 @@ open Entelia.Foundation Entelia.Execution
 /-- D2: `Λ = (d, O^Λ, h^Λ)`. `inc p` is the incoming payload `h(p̄)` of `p`. `inc` is total,
     but only its values on `owned` have a meaning: no legality condition, effect on owned
     endpoints, relation or update reads a value off `owned`. -/
-structure LView (E C : Type) where
-  priv : C
+structure LocalView (E C : Type) where
+  data : C
   owned : Endpoint E → Prop
-  inc : Endpoint E → C
+  incoming : Endpoint E → C
 
 /-- D3: local steps. -/
-inductive LStep (E C : Type) where
-  | comp (d' : C)
+inductive LocalStep (E C : Type) where
+  | compute (d' : C)
   | write (p : Endpoint E) (d v : C)
   | read (p : Endpoint E) (u v : C)
   | spawn (v : C) (e : E) (σ : Sign)
-  | dup (q : Endpoint E) (f : E) (σ : Sign)
-  | xfer (p q : Endpoint E)
+  | duplicate (q : Endpoint E) (f : E) (σ : Sign)
+  | transfer (p q : Endpoint E)
   | close (e : E)
-  | term
+  | terminate
 
 variable {U E C : Type} [DecidableEq U] [DecidableEq E] [CommMonoid C]
 
 /-- `e` names a channel of some known endpoint. -/
-def LView.names (Λ : LView E C) (e : E) : Prop := ∃ s, Λ.owned ⟨e, s⟩
+def LocalView.KnowsChannel (Λ : LocalView E C) (e : E) : Prop := ∃ s, Λ.owned ⟨e, s⟩
 
 /-- Point update of a total map. -/
 def setAt {α β : Type} [DecidableEq α] (f : α → β) (x : α) (v : β) : α → β :=
   fun y => if y = x then v else f y
 
 /-- D3: the premise of a local step on the view. -/
-def LLegal (ℓ : C → C → Prop) (Λ : LView E C) : LStep E C → Prop
-  | .comp d' => ℓ Λ.priv d'
-  | .write p d v => Λ.owned p ∧ Λ.priv = d + v
-  | .read p u v => Λ.owned p ∧ Λ.inc p = u + v
-  | .spawn v e _ => (∃ d, Λ.priv = d + v) ∧ ¬ Λ.names e
-  | .dup q f _ => Λ.owned q ∧ ¬ Λ.names f
-  | .xfer p q => Λ.owned p ∧ Λ.owned q
+def LegalLocalStep (ℓ : C → C → Prop) (Λ : LocalView E C) : LocalStep E C → Prop
+  | .compute d' => ℓ Λ.data d'
+  | .write p d v => Λ.owned p ∧ Λ.data = d + v
+  | .read p u v => Λ.owned p ∧ Λ.incoming p = u + v
+  | .spawn v e _ => (∃ d, Λ.data = d + v) ∧ ¬ Λ.KnowsChannel e
+  | .duplicate q f _ => Λ.owned q ∧ ¬ Λ.KnowsChannel f
+  | .transfer p q => Λ.owned p ∧ Λ.owned q
   | .close e => Λ.owned ⟨e, .pos⟩ ∧ Λ.owned ⟨e, .neg⟩ ∧
-      Λ.inc ⟨e, .pos⟩ = 0 ∧ Λ.inc ⟨e, .neg⟩ = 0
-  | .term => ∀ r, ¬ Λ.owned r
+      Λ.incoming ⟨e, .pos⟩ = 0 ∧ Λ.incoming ⟨e, .neg⟩ = 0
+  | .terminate => ∀ r, ¬ Λ.owned r
 
-/-- D3: the effect of a local step; `none` after `term`. A write to `p` adds to `h(p)`, the
+/-- D3: the effect of a local step; `none` after `terminate`. A write to `p` adds to `h(p)`, the
     incoming payload of `p̄`, which the view uses only if `p̄` is known. A dup or xfer across
     `q` has the owner of `q̄` as target (Rules 5.5, 5.6), which is the executor itself
     exactly when `q̄` is in the view: then the new peer end stays (dup), or `p` stays
     (xfer). -/
-def lapply (Λ : LView E C) : LStep E C → Option (LView E C)
-  | .comp d' => some { Λ with priv := d' }
-  | .write p d v => some { Λ with priv := d, inc := setAt Λ.inc p.dual (Λ.inc p.dual + v) }
-  | .read p u v => some { Λ with priv := Λ.priv + v, inc := setAt Λ.inc p u }
+def applyLocalStep (Λ : LocalView E C) : LocalStep E C → Option (LocalView E C)
+  | .compute d' => some { Λ with data := d' }
+  | .write p d v => some { Λ with data := d, incoming := setAt Λ.incoming p.dual (Λ.incoming p.dual + v) }
+  | .read p u v => some { Λ with data := Λ.data + v, incoming := setAt Λ.incoming p u }
   | .spawn _ e σ => some { Λ with owned := fun r => Λ.owned r ∨ r = ⟨e, σ⟩,
-                                  inc := setAt Λ.inc ⟨e, σ⟩ 0 }
-  | .dup q f σ => some { Λ with
+                                  incoming := setAt Λ.incoming ⟨e, σ⟩ 0 }
+  | .duplicate q f σ => some { Λ with
       owned := fun r => (Λ.owned r ∨ r = ⟨f, σ⟩) ∨ (r = ⟨f, σ.flip⟩ ∧ Λ.owned q.dual),
-      inc := setAt (setAt Λ.inc ⟨f, σ⟩ 0) ⟨f, σ.flip⟩ 0 }
-  | .xfer p q => some { Λ with owned := fun r => Λ.owned r ∧ (r ≠ p ∨ Λ.owned q.dual) }
+      incoming := setAt (setAt Λ.incoming ⟨f, σ⟩ 0) ⟨f, σ.flip⟩ 0 }
+  | .transfer p q => some { Λ with owned := fun r => Λ.owned r ∧ (r ≠ p ∨ Λ.owned q.dual) }
   | .close e => some { Λ with owned := fun r => Λ.owned r ∧ r.channel ≠ e }
-  | .term => none
+  | .terminate => none
 
-/-- D3: every step legal on the view reached so far; nothing follows `term`. -/
-def LExecPath (ℓ : C → C → Prop) : LView E C → List (LStep E C) → Option (LView E C) → Prop
+/-- D3: every step legal on the view reached so far; nothing follows `terminate`. -/
+def LocalExecutionPath (ℓ : C → C → Prop) : LocalView E C → List (LocalStep E C) → Option (LocalView E C) → Prop
   | Λ, [], r => r = some Λ
-  | Λ, t :: w, r => LLegal ℓ Λ t ∧
-      match lapply Λ t with
-      | some Λ' => LExecPath ℓ Λ' w r
+  | Λ, t :: w, r => LegalLocalStep ℓ Λ t ∧
+      match applyLocalStep Λ t with
+      | some Λ' => LocalExecutionPath ℓ Λ' w r
       | none => w = [] ∧ r = none
 
-/-- D3: `LExec(Λ, ŵ, Λ')`. -/
-def LExec (ℓ : C → C → Prop) (Λ : LView E C) (w : List (LStep E C)) (r : Option (LView E C)) :
+/-- D3: `LocalExecution(Λ, ŵ, Λ')`. -/
+def LocalExecution (ℓ : C → C → Prop) (Λ : LocalView E C) (w : List (LocalStep E C)) (r : Option (LocalView E C)) :
     Prop :=
-  w ≠ [] ∧ LExecPath ℓ Λ w r
+  w ≠ [] ∧ LocalExecutionPath ℓ Λ w r
 
 /-- D3: every endpoint of the view has its peer in the view. -/
-def Closed (Λ : LView E C) : Prop := ∀ p, Λ.owned p → Λ.owned p.dual
+def Closed (Λ : LocalView E C) : Prop := ∀ p, Λ.owned p → Λ.owned p.dual
 
 /-- D3: `LExec_n(Λ, ŵ, Λ')`: a local execution under a right with number `n` and view `Λ`.
     It may end the executor only from the observed view (`n = 0`) when that view is
-    closed. Both are known to the Worker: `term` needs every endpoint of the executor in
+    closed. Both are known to the Worker: `terminate` needs every endpoint of the executor in
     the view, and only a closed observed view guarantees that against concurrent commits
     (D-I). -/
-def LExecN (ℓ : C → C → Prop) (n : Nat) (Λ : LView E C) (w : List (LStep E C))
-    (r : Option (LView E C)) : Prop :=
-  LExec ℓ Λ w r ∧ (LStep.term ∈ w → n = 0 ∧ Closed Λ)
+def LocalExecutionAtCount (ℓ : C → C → Prop) (n : Nat) (Λ : LocalView E C) (w : List (LocalStep E C))
+    (r : Option (LocalView E C)) : Prop :=
+  LocalExecution ℓ Λ w r ∧ (LocalStep.terminate ∈ w → n = 0 ∧ Closed Λ)
 
 /-- D2: two views agree on what a Worker observes, `(d, O, h|_O)`: the same data, the same
     endpoints, and the same payloads on those endpoints. -/
-structure LView.Agree (Λ1 Λ2 : LView E C) : Prop where
-  priv : Λ1.priv = Λ2.priv
+structure LocalView.Agree (Λ1 Λ2 : LocalView E C) : Prop where
+  data : Λ1.data = Λ2.data
   owned : ∀ r, Λ1.owned r ↔ Λ2.owned r
-  inc : ∀ r, Λ1.owned r → Λ1.inc r = Λ2.inc r
+  incoming : ∀ r, Λ1.owned r → Λ1.incoming r = Λ2.incoming r
 
 /-- D12: `V` is the view `Λ` restricted to its endpoints, as an EM context
     (Definition 5.2): the same data, the same endpoints, and their payloads. -/
-def LView.Rep (Λ : LView E C) (V : Context E C) : Prop :=
-  V.data = Λ.priv ∧ (∀ r, r ∈ V.owned ↔ Λ.owned r) ∧
-    ∀ r, (Λ.owned r → V.incoming.lookup r = some (Λ.inc r)) ∧
+def LocalView.AsContext (Λ : LocalView E C) (V : Context E C) : Prop :=
+  V.data = Λ.data ∧ (∀ r, r ∈ V.owned ↔ Λ.owned r) ∧
+    ∀ r, (Λ.owned r → V.incoming.lookup r = some (Λ.incoming r)) ∧
       (¬ Λ.owned r → V.incoming.lookup r = none)
 
 /-- D2: `Observe(k, a)`: the executor's data, its own endpoints and their incoming
     payloads. -/
-def observe (k : EMState U E C) (a : U) : LView E C where
-  priv := (k.M.2.lookup a).getD 0
+def observe (k : EMState U E C) (a : U) : LocalView E C where
+  data := (k.M.2.lookup a).getD 0
   owned r := ownerOf k.M r = some a
-  inc r := (payloadOf k.M r.dual).getD 0
+  incoming r := (payloadOf k.M r.dual).getD 0
 
 end Entelia.Distributed

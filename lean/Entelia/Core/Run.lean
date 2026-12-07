@@ -48,7 +48,7 @@ inductive Msg where
 
 abbrev E := CName Nat Nat
 abbrev D := Msgs Msg
-abbrev S := DState Nat Nat Nat E D
+abbrev S := DEMState Nat Nat Nat E D
 
 def mk (l : List Msg) : D := Msgs.mk l
 
@@ -104,7 +104,7 @@ def userP : SProg I0 Ty.user where
   Admit _ _ e := ∃ l, e = .ext l
   H _ x e x' := ∃ l, e = .ext l ∧ x' = x ++ l
   T _ x o x' := x ≠ [] ∧ x' = [] ∧
-    ∃ p, o = [.comp (mk [.user x] + sigs x), .write p (mk [.user x]) (sigs x)]
+    ∃ p, o = [.compute (mk [.user x] + sigs x), .write p (mk [.user x]) (sigs x)]
   Rest _ _ := True
   Rt _ _ := True
   Rh _ _ := True
@@ -130,7 +130,7 @@ def smP : SProg I0 Ty.sm where
   Rh a b := b = !a
 
 /-- The programs of the instance: the translations `B_τ[P]`, the empty execution included. -/
-def B : Ty → LView E D → List (LStep E D) → Prop
+def B : Ty → LocalView E D → List (LocalStep E D) → Prop
   | .user => userP.B
   | .sm => smP.B
 
@@ -220,7 +220,7 @@ def creU : ExecutorIdentity Nat := .initial 0
 def creR : ExecutorIdentity Nat := .initial 1
 
 def k0 : EMState Nat E D := init M0
-def s0 : S := dinit M0
+def s0 : S := distributedInit M0
 
 theorem valid_M0 : Valid4 M0 := by
   rintro ⟨⟨c, s⟩, hp⟩
@@ -236,9 +236,9 @@ theorem exec_of {k : EMState Nat E D} {a : Nat} {cre : ExecutorIdentity Nat} (hd
     Executable M0 k a :=
   ⟨cre, hd, hi, fun V h => by rw [hl] at h; cases h⟩
 
-theorem updR_id (Λ : LView E D) : UpdR id Λ Λ :=
-  ⟨rfl, fun r => ⟨fun h => ⟨r, h, rn_id r⟩, fun ⟨r0, h, e⟩ => by rw [← e, rn_id]; exact h⟩,
-    fun r0 _ => by rw [rn_id]⟩
+theorem updR_id (Λ : LocalView E D) : ViewAfterCommit id Λ Λ :=
+  ⟨rfl, fun r => ⟨fun h => ⟨r, h, renameEndpoint_id r⟩, fun ⟨r0, h, e⟩ => by rw [← e, renameEndpoint_id]; exact h⟩,
+    fun r0 _ => by rw [renameEndpoint_id]⟩
 
 def A (c : ExecutorIdentity Nat) : Prop := c = creU ∨ c = creR
 
@@ -254,44 +254,44 @@ theorem initTyped : InitTypedIn I (fun _ => True) M0 A := by
 
 /-! ## 1. `u` handles external input and writes it on `e₀⁺` -/
 
-def ΛU0 : LView E D := observe k0 0
+def ΛU0 : LocalView E D := observe k0 0
 def s1 : S :=
   { s0 with right := setAt s0.right creU (some ⟨0, 0, 0, ΛU0, 0⟩),
             issued := fun y => s0.issued y ∨ y = 0 }
 
 theorem step1 : CStepL ℓ M0 s0 (.acquire creU 0 0) s1 :=
-  .other (DStepL.acquire (a := 0) rfl (by decide)
+  .other (DEMStep.acquire (a := 0) rfl (by decide)
     (exec_of (cre := creU) (by decide) (by decide) rfl) (fun h => h))
     (fun _ _ _ _ _ h => by cases h)
 
 def out : List Sig := [.tick, .ping]
 
-/-- Intake `[comp {user out}]` (the external event), the transition's fragment, the final
+/-- Intake `[compute {user out}]` (the external event), the transition's fragment, the final
     typed state. -/
-def lwU : List (LStep E D) :=
-  [.comp (mk [.user out]), .comp (mk [.user out] + sigs out),
-    .write e0p (mk [.user out]) (sigs out), .comp (mk [.user []])]
-def ΛU1 : LView E D :=
-  { ΛU0 with priv := mk [.user []],
-             inc := setAt ΛU0.inc e0p.dual (ΛU0.inc e0p.dual + sigs out) }
+def lwU : List (LocalStep E D) :=
+  [.compute (mk [.user out]), .compute (mk [.user out] + sigs out),
+    .write e0p (mk [.user out]) (sigs out), .compute (mk [.user []])]
+def ΛU1 : LocalView E D :=
+  { ΛU0 with data := mk [.user []],
+             incoming := setAt ΛU0.incoming e0p.dual (ΛU0.incoming e0p.dual + sigs out) }
 def tU : List (GlobalStep Nat E D) :=
   [.compute 0 (mk [.user out]), .compute 0 (mk [.user out] + sigs out),
     .write e0p (mk [.user out]) (sigs out), .compute 0 (mk [.user []])]
 def k1 : EMState Nat E D := ⟨applyPath k0.M tU, k0.J ++ [⟨k0.η, creU, tU, none⟩], k0.η⟩
 def s2 : S := { s1 with k := k1, right := setAt s1.right creU (some ⟨0, 0, 1, ΛU1, 0⟩) }
 
-theorem lexecU : LExecN ℓ 0 ΛU0 lwU (some ΛU1) :=
+theorem lexecU : LocalExecutionAtCount ℓ 0 ΛU0 lwU (some ΛU1) :=
   ⟨⟨by simp [lwU], trivial, trivial, ⟨(by decide : ownerOf k0.M e0p = some 0), rfl⟩,
     trivial, rfl⟩, fun h => by simp [lwU] at h⟩
 
-theorem ΛU0_priv : ΛU0.priv = mk [.user []] := by decide
+theorem ΛU0_priv : ΛU0.data = mk [.user []] := by decide
 
 /-- `u`'s commit is a step of the user program: one external event, then the transition. -/
 theorem userB : I.B .user ΛU0 lwU := by
   show userP.B ΛU0 lwU
-  refine ⟨[], by rw [ΛU0_priv]; rfl, Or.inr ⟨[.comp (mk [.user out])], { ΛU0 with priv := mk [.user out] },
-    out, [.ext out], [.comp (mk [.user out] + sigs out), .write e0p (mk [.user out]) (sigs out)],
-    [], [.comp (mk [.user []])], ?_, Or.inr ⟨by simp [out], rfl, e0p, rfl⟩,
+  refine ⟨[], by rw [ΛU0_priv]; rfl, Or.inr ⟨[.compute (mk [.user out])], { ΛU0 with data := mk [.user out] },
+    out, [.ext out], [.compute (mk [.user out] + sigs out), .write e0p (mk [.user out]) (sigs out)],
+    [], [.compute (mk [.user []])], ?_, Or.inr ⟨by simp [out], rfl, e0p, rfl⟩,
     Or.inl ⟨rfl, by simp⟩, rfl, _, lexecU.1⟩⟩
   exact SProg.Intake.ext (P := userP) ⟨out, rfl⟩ ⟨out, rfl, rfl⟩ (.nil _ _)
 
@@ -306,36 +306,36 @@ theorem step2 : CStepL ℓ M0 s1 (.commit creU 0 0 0 lwU) s2 :=
 
 /-! ## 2. `r` handles `tick` and `ping`, each on the view reached so far -/
 
-def ΛR0 : LView E D := observe k1 1
+def ΛR0 : LocalView E D := observe k1 1
 def s3 : S :=
   { s2 with right := setAt s2.right creR (some ⟨1, 1, 0, ΛR0, 1⟩),
             issued := fun y => s2.issued y ∨ y = 1 }
 
 theorem step3 : CStepL ℓ M0 s2 (.acquire creR 1 1) s3 :=
-  .other (DStepL.acquire (a := 1) rfl (by decide)
+  .other (DEMStep.acquire (a := 1) rfl (by decide)
     (exec_of (cre := creR) (by decide) (by decide) rfl)
     (by rintro (h | h) <;> cases h)) (fun _ _ _ _ _ h => by cases h)
 
 /-- Interaction: `u`'s signals are in the view of `r`'s new right. -/
-theorem arrived : ΛR0.inc e0n = mk [.sig .tick, .sig .ping] := by decide
+theorem arrived : ΛR0.incoming e0n = mk [.sig .tick, .sig .ping] := by decide
 
-theorem ΛR0_priv : ΛR0.priv = mk [.sm false 0] := by decide
+theorem ΛR0_priv : ΛR0.data = mk [.sm false 0] := by decide
 
 def tk : D := mk [.sig .tick]
 def pg : D := mk [.sig .ping]
 
-def lwR : List (LStep E D) :=
-  [.read e0n pg tk, .comp (mk [.sm true 0]), .read e0n 0 pg, .comp (mk [.sm true 1]),
-    .comp (mk [.sm true 1])]
-def ΛR1 : LView E D :=
-  { ΛR0 with priv := mk [.sm true 1], inc := setAt (setAt ΛR0.inc e0n pg) e0n 0 }
+def lwR : List (LocalStep E D) :=
+  [.read e0n pg tk, .compute (mk [.sm true 0]), .read e0n 0 pg, .compute (mk [.sm true 1]),
+    .compute (mk [.sm true 1])]
+def ΛR1 : LocalView E D :=
+  { ΛR0 with data := mk [.sm true 1], incoming := setAt (setAt ΛR0.incoming e0n pg) e0n 0 }
 def tR : List (GlobalStep Nat E D) :=
   [.read e0p pg tk, .compute 1 (mk [.sm true 0]), .read e0p 0 pg, .compute 1 (mk [.sm true 1]),
     .compute 1 (mk [.sm true 1])]
 def k2 : EMState Nat E D := ⟨applyPath k1.M tR, k1.J ++ [⟨k1.η, creR, tR, none⟩], k1.η⟩
 def s4 : S := { s3 with k := k2, right := setAt s3.right creR (some ⟨1, 1, 1, ΛR1, 1⟩) }
 
-theorem lexecR : LExecN ℓ 0 ΛR0 lwR (some ΛR1) :=
+theorem lexecR : LocalExecutionAtCount ℓ 0 ΛR0 lwR (some ΛR1) :=
   ⟨⟨by simp [lwR], ⟨(by decide : ownerOf k1.M e0n = some 1), by decide⟩, trivial,
     ⟨(by decide : ownerOf k1.M e0n = some 1), by decide⟩, trivial, trivial, rfl⟩,
     fun h => by simp [lwR] at h⟩
@@ -345,8 +345,8 @@ theorem lexecR : LExecN ℓ 0 ΛR0 lwR (some ΛR1) :=
 theorem smB : I.B .sm ΛR0 lwR := by
   show smP.B ΛR0 lwR
   refine ⟨(false, 0), by rw [ΛR0_priv]; rfl, Or.inr ⟨lwR.take 4,
-    { ΛR0 with priv := mk [.sm true 1], inc := setAt (setAt ΛR0.inc e0n pg) e0n 0 },
-    (true, 1), [.chan e0n tk, .chan e0n pg], [], (true, 1), [.comp (mk [.sm true 1])], ?_,
+    { ΛR0 with data := mk [.sm true 1], incoming := setAt (setAt ΛR0.incoming e0n pg) e0n 0 },
+    (true, 1), [.chan e0n tk, .chan e0n pg], [], (true, 1), [.compute (mk [.sm true 1])], ?_,
     Or.inl ⟨rfl, rfl, by simp⟩, Or.inl ⟨rfl, by simp⟩, rfl, _, lexecR.1⟩⟩
   refine SProg.Intake.chan (P := smP) (x1 := (true, 0)) ⟨e0n, .tick, rfl⟩ ⟨e0n, Or.inl ⟨rfl, rfl⟩⟩ ?_
   refine SProg.Intake.chan (P := smP) (x1 := (true, 1)) ⟨e0n, .ping, rfl⟩ ⟨e0n, Or.inr ⟨rfl, rfl⟩⟩ ?_
@@ -373,9 +373,9 @@ theorem cs_other {s s' : S} {l : Label Nat Nat Nat E D} (h : CStepL ℓ M0 s l s
   ⟨l, h, fun cre w x n lw he => absurd he (hl cre w x n lw)⟩
 
 /-- A commit of a conforming executor: its program step, and no spawn. -/
-theorem cs_conf {s s' : S} {cre : ExecutorIdentity Nat} {w x n : Nat} {lw : List (LStep E D)}
+theorem cs_conf {s s' : S} {cre : ExecutorIdentity Nat} {w x n : Nat} {lw : List (LocalStep E D)}
     {r0 : Right Nat Nat E D} (h : CStepL ℓ M0 s (.commit cre w x n lw) s')
-    (hR : s.right cre = some r0) {τ : Ty} {st : St τ} (hd : I.dec r0.view.priv = some ⟨τ, st⟩)
+    (hR : s.right cre = some r0) {τ : Ty} {st : St τ} (hd : I.dec r0.view.data = some ⟨τ, st⟩)
     (hB : I.B τ r0.view lw) : CS s s' := by
   refine ⟨_, h, fun cre' w' x' n' lw' he => ?_⟩
   injection he with h1 h2 h3 h4 h5
@@ -450,8 +450,8 @@ theorem r_inv : ∃ x, (Pf .sm).get (mk [.sm true 1]) = some x ∧ x.2 ≤ 3 := 
 
 /-- P-3 on `r`'s commit (`sprog_read`): each of its reads takes in an admitted, handled
     channel event. -/
-theorem r_reads {p : Endpoint E} {u m : D} (hr : LStep.read p u m ∈ lwR) :
-    ∃ (Λ' : LView E D) (x x' : (Pf .sm).X), (Pf .sm).Admit Λ' x (.chan p m) ∧
+theorem r_reads {p : Endpoint E} {u m : D} (hr : LocalStep.read p u m ∈ lwR) :
+    ∃ (Λ' : LocalView E D) (x x' : (Pf .sm).X), (Pf .sm).Admit Λ' x (.chan p m) ∧
       (Pf .sm).H Λ' x (.chan p m) x' :=
   sprog_read (Λ := ΛR0) smValid ((congrFun (congrFun (hB .sm) ΛR0) lwR) ▸ smB) hr
 

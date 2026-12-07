@@ -301,24 +301,24 @@ every DEM theorem of D4, D5 and D8. -/
 
 /-! ## DEM proofs (`spec/distributed.md` D10) -/
 
-#print axioms Entelia.Distributed.d_O
-#print axioms Entelia.Distributed.d_1
-#print axioms Entelia.Distributed.d_1_reach
-#print axioms Entelia.Distributed.d_2
-#print axioms Entelia.Distributed.d_3
-#print axioms Entelia.Distributed.d_5
-#print axioms Entelia.Distributed.d_V1
-#print axioms Entelia.Distributed.rel_observe
-#print axioms Entelia.Distributed.d_V2
-#print axioms Entelia.Distributed.d_4
-#print axioms Entelia.Distributed.d_T_exact
-#print axioms Entelia.Distributed.d_T
-#print axioms Entelia.Distributed.d_I
-#print axioms Entelia.Distributed.d_T_commit
-#print axioms Entelia.Distributed.d_T_empty
-#print axioms Entelia.Distributed.reachD_finInv
-#print axioms Entelia.Distributed.d_W
-#print axioms Entelia.Distributed.rep_observe
+#print axioms Entelia.Distributed.observation_suffices
+#print axioms Entelia.Distributed.em_projection
+#print axioms Entelia.Distributed.projects_to_em_reachable
+#print axioms Entelia.Distributed.exclusive_rights
+#print axioms Entelia.Distributed.at_most_once
+#print axioms Entelia.Distributed.restore_ends_rights
+#print axioms Entelia.Distributed.other_commit_keeps_related
+#print axioms Entelia.Distributed.viewRelated_observe
+#print axioms Entelia.Distributed.own_commit_keeps_related
+#print axioms Entelia.Distributed.held_views_related
+#print axioms Entelia.Distributed.termination_condition_necessary
+#print axioms Entelia.Distributed.local_execution_realizable
+#print axioms Entelia.Distributed.closed_observed_view_exact
+#print axioms Entelia.Distributed.commit_applicable
+#print axioms Entelia.Distributed.empty_commit_applicable
+#print axioms Entelia.Distributed.finiteViewsInvariant_of_reachable
+#print axioms Entelia.Distributed.held_view_is_context
+#print axioms Entelia.Distributed.asContext_observe
 #print axioms Entelia.Distributed.Run.run
 #print axioms Entelia.Distributed.Run.not_cancellative
 #print axioms Entelia.Distributed.Run.both_held
@@ -327,11 +327,11 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Distributed.Run.stale_rejected
 #print axioms Entelia.Distributed.Run.retried_rejected
 #print axioms Entelia.Distributed.Run.renamed
-#print axioms Entelia.Distributed.Run.term_ends
+#print axioms Entelia.Distributed.Run.terminate_ends_right
 #print axioms Entelia.Distributed.Run.restore_ends
 #print axioms Entelia.Distributed.Run.held_related
-#print axioms Entelia.Distributed.Run.term_refused
-#print axioms Entelia.Distributed.Run.term_refused1
+#print axioms Entelia.Distributed.Run.terminate_refused_open_view
+#print axioms Entelia.Distributed.Run.terminate_refused_continued
 #print axioms Entelia.Distributed.Run.self_targets
 #print axioms Entelia.Distributed.Run.closed_exact
 #print axioms Entelia.Distributed.Run.step17

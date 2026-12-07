@@ -24,16 +24,16 @@ theorem foldr_add_snoc (xs : List C) (y : C) :
   | cons x xs ih => simp only [List.cons_append, List.foldr_cons, ih, CommMonoid.add_assoc]
 
 /-- Arrivals after appending a record, when the counting start is within the journal. -/
-theorem Arr_snoc (J : List (Record U E C)) (j : Record U E C) (obs : Nat) (cre : ExecutorIdentity U)
+theorem arrivals_snoc (J : List (Record U E C)) (j : Record U E C) (obs : Nat) (cre : ExecutorIdentity U)
     (κ : E → Option (ChannelIdentity E)) (p : Endpoint E) (h : max obs (allocIndex (κ p.channel)) ≤ J.length) :
-    Arr (J ++ [j]) obs cre κ p =
-      Arr J obs cre κ p + (if j.actorIdentity = cre then 0 else writesTo p.dual j.steps) := by
-  unfold Arr
+    arrivals (J ++ [j]) obs cre κ p =
+      arrivals J obs cre κ p + (if j.actorIdentity = cre then 0 else writesTo p.dual j.steps) := by
+  unfold arrivals
   rw [List.drop_append_of_le_length h, List.map_append, List.map_singleton, foldr_add_snoc]
 
-theorem Arr_nil_drop (J : List (Record U E C)) (cre : ExecutorIdentity U) (κ : E → Option (ChannelIdentity E))
-    (p : Endpoint E) : Arr J J.length cre κ p = 0 := by
-  unfold Arr
+theorem arrivals_from_length (J : List (Record U E C)) (cre : ExecutorIdentity U) (κ : E → Option (ChannelIdentity E))
+    (p : Endpoint E) : arrivals J J.length cre κ p = 0 := by
+  unfold arrivals
   rw [List.drop_eq_nil_of_le (Nat.le_max_left _ _)]
   rfl
 
@@ -122,14 +122,14 @@ theorem path_writes_zero {a c : U} {q : Endpoint E} (hc : a ≠ c) :
       · simp [writesTo, he]
     | _ => rfl
 
-theorem Arr_congr {J : List (Record U E C)} {obs : Nat} {cre : ExecutorIdentity U}
+theorem arrivals_congr {J : List (Record U E C)} {obs : Nat} {cre : ExecutorIdentity U}
     {κ κ' : E → Option (ChannelIdentity E)} {p : Endpoint E} (h : κ p.channel = κ' p.channel) :
-    Arr J obs cre κ p = Arr J obs cre κ' p := by
-  unfold Arr; rw [h]
+    arrivals J obs cre κ p = arrivals J obs cre κ' p := by
+  unfold arrivals; rw [h]
 
 /-- The Acquire case: the observed view is related, with no arrivals yet. -/
-theorem rel_observe {k : EMState U E C} {a : U} {cre : ExecutorIdentity U} (hV : ValidE ℓ M0 k)
-    (ha : (identities M0 k.J).executor a = some cre) : Rel M0 (observe k a) k.J.length k cre := by
+theorem viewRelated_observe {k : EMState U E C} {a : U} {cre : ExecutorIdentity U} (hV : ValidE ℓ M0 k)
+    (ha : (identities M0 k.J).executor a = some cre) : ViewRelated M0 (observe k a) k.J.length k cre := by
   have hdom : a ∈ k.M.2.dom := (hV.2.2.2.2.1 a).1 (by rw [ha]; rfl)
   obtain ⟨d, hd⟩ := Option.isSome_iff_exists.1 (FinMap.mem_dom.1 hdom)
   refine ⟨a, ha, by simp [observe, hd], fun p hp => ?_⟩
@@ -137,12 +137,12 @@ theorem rel_observe {k : EMState U E C} {a : U} {cre : ExecutorIdentity U} (hV :
   have hL : p.channel ∈ k.M.1.L := ownerOf_isSome.1 (by rw [hp']; rfl)
   obtain ⟨u, hu⟩ := Option.isSome_iff_exists.1
     (payloadOf_isSome (p := p.dual) |>.2 (by rw [Endpoint.dual_channel]; exact hL))
-  have hinc : (observe k a).inc p = u := by simp [observe, hu]
-  refine ⟨hp', ?_, fun _ => Arr_nil_drop _ _ _ _⟩
-  rw [Arr_nil_drop, hinc, hu, CommMonoid.add_zero]
+  have hinc : (observe k a).incoming p = u := by simp [observe, hu]
+  refine ⟨hp', ?_, fun _ => arrivals_from_length _ _ _ _⟩
+  rw [arrivals_from_length, hinc, hu, CommMonoid.add_zero]
 
 /-- D-V1 (external commits). -/
-theorem d_V1 : D_V1 ℓ M0 := by
+theorem other_commit_keeps_related : OtherCommitKeepsRelated ℓ M0 := by
   intro Λ obs k k' cre c t hV hobs ⟨a, ha, hpriv, hown⟩ hc hcom
   obtain ⟨crec, ⟨_, hw, hM⟩, hcrec, hJ, _⟩ := hcom
   have hac : a ≠ c := fun h => hc (h ▸ ha)
@@ -156,9 +156,9 @@ theorem d_V1 : D_V1 ℓ M0 := by
   obtain ⟨ho', hκ', _, _⟩ := hE.2 p ho
   have hle : max obs (allocIndex ((identities M0 k.J).channel p.channel)) ≤ k.J.length :=
     Nat.max_le.2 ⟨hobs, allocIndex_le⟩
-  have hA : Arr k'.J obs cre (identities M0 k'.J).channel p =
-      Arr k.J obs cre (identities M0 k.J).channel p + writesTo p.dual t := by
-    rw [Arr_congr hκ', hJ, Arr_snoc _ _ _ _ _ _ hle]
+  have hA : arrivals k'.J obs cre (identities M0 k'.J).channel p =
+      arrivals k.J obs cre (identities M0 k.J).channel p + writesTo p.dual t := by
+    rw [arrivals_congr hκ', hJ, arrivals_snoc _ _ _ _ _ _ hle]
     simp only [hcre, ite_false]
   refine ⟨ho', ?_, fun hpd => ?_⟩
   · rw [hM, path_payload_exact hac hw ho hpay, hA, CommMonoid.add_assoc]
@@ -167,16 +167,16 @@ theorem d_V1 : D_V1 ℓ M0 := by
 
 /-- An empty commit keeps every view related: it changes only the journal, by a record
     with no steps. -/
-theorem rel_commitEmpty {Λ : LView E C} {obs : Nat} {k k' : EMState U E C} {cre : ExecutorIdentity U}
-    {a : U} {V : Context E C} (hobs : obs ≤ k.J.length) (h : Rel M0 Λ obs k cre)
-    (hce : EmptyCommit M0 k a V k') : Rel M0 Λ obs k' cre := by
+theorem viewRelated_commitEmpty {Λ : LocalView E C} {obs : Nat} {k k' : EMState U E C} {cre : ExecutorIdentity U}
+    {a : U} {V : Context E C} (hobs : obs ≤ k.J.length) (h : ViewRelated M0 Λ obs k cre)
+    (hce : EmptyCommit M0 k a V k') : ViewRelated M0 Λ obs k' cre := by
   have hids := identities_emptyCommit hce
   obtain ⟨_, _, _, hM, hJ, _⟩ := hce
-  have hA : ∀ p, Arr k'.J obs cre (identities M0 k'.J).channel p = Arr k.J obs cre (identities M0 k.J).channel p := by
+  have hA : ∀ p, arrivals k'.J obs cre (identities M0 k'.J).channel p = arrivals k.J obs cre (identities M0 k.J).channel p := by
     intro p
     have hle : max obs (allocIndex ((identities M0 k.J).channel p.channel)) ≤ k.J.length :=
       Nat.max_le.2 ⟨hobs, allocIndex_le⟩
-    rw [hids, hJ, Arr_snoc _ _ _ _ _ _ hle]
+    rw [hids, hJ, arrivals_snoc _ _ _ _ _ _ hle]
     split <;> simp [writesTo, CommMonoid.add_zero]
   obtain ⟨b, hb, hpriv, hown⟩ := h
   refine ⟨b, by rw [hids]; exact hb, by rw [hM]; exact hpriv, fun p hp => ?_⟩

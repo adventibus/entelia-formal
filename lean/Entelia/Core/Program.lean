@@ -7,10 +7,10 @@
   `P.B` is an SEM program relation (C9.3):
 
   * rest: the empty execution, when `Rest` allows it;
-  * step: intake fragments `[read p u m, comp (enc x₁)]` (channel event) or
-    `[comp (enc x₁)]` (external event), each admitted and handled on the view reached so
+  * step: intake fragments `[read p u m, compute (enc x₁)]` (channel event) or
+    `[compute (enc x₁)]` (external event), each admitted and handled on the view reached so
     far; then at most one normal transition's fragment `ô`; then a final Compute writing
-    `enc x'`, unless `ô` ends with `term`. At least one handler step or a transition.
+    `enc x'`, unless `ô` ends with `terminate`. At least one handler step or a transition.
 
   No new primitive: every step is a local step of the DEM.
 -/
@@ -39,10 +39,10 @@ structure SProg (I : Instance E C) (τ : I.T) where
   get : C → Option X
   enc : X → C
   Init : X → Prop
-  Admit : LView E C → X → Ev E C In → Prop
-  H : LView E C → X → Ev E C In → X → Prop
-  T : LView E C → X → List (LStep E C) → X → Prop
-  Rest : LView E C → X → Prop
+  Admit : LocalView E C → X → Ev E C In → Prop
+  H : LocalView E C → X → Ev E C In → X → Prop
+  T : LocalView E C → X → List (LocalStep E C) → X → Prop
+  Rest : LocalView E C → X → Prop
   Rt : Ctl → Ctl → Prop
   Rh : Ctl → Ctl → Prop
 
@@ -54,42 +54,42 @@ variable (P : SProg I τ)
 
 /-- C9.3: the intake fragments, from view `Λ` and state `x`, reaching view `Λk` and state
     `xk`, taking in the events `evs`. Each handler sees the view after the earlier reads. -/
-inductive Intake : LView E C → P.X → List (LStep E C) → LView E C → P.X → List (Ev E C P.In) →
+inductive Intake : LocalView E C → P.X → List (LocalStep E C) → LocalView E C → P.X → List (Ev E C P.In) →
     Prop
-  | nil (Λ : LView E C) (x : P.X) : Intake Λ x [] Λ x []
-  | chan {Λ : LView E C} {x x1 : P.X} {p : Endpoint E} {u m : C} {w : List (LStep E C)}
-      {Λk : LView E C} {xk : P.X} {evs : List (Ev E C P.In)} :
+  | nil (Λ : LocalView E C) (x : P.X) : Intake Λ x [] Λ x []
+  | chan {Λ : LocalView E C} {x x1 : P.X} {p : Endpoint E} {u m : C} {w : List (LocalStep E C)}
+      {Λk : LocalView E C} {xk : P.X} {evs : List (Ev E C P.In)} :
       P.Admit Λ x (.chan p m) → P.H Λ x (.chan p m) x1 →
-      Intake { Λ with priv := P.enc x1, inc := setAt Λ.inc p u } x1 w Λk xk evs →
-      Intake Λ x (.read p u m :: .comp (P.enc x1) :: w) Λk xk (.chan p m :: evs)
-  | ext {Λ : LView E C} {x x1 : P.X} {i : P.In} {w : List (LStep E C)}
-      {Λk : LView E C} {xk : P.X} {evs : List (Ev E C P.In)} :
+      Intake { Λ with data := P.enc x1, incoming := setAt Λ.incoming p u } x1 w Λk xk evs →
+      Intake Λ x (.read p u m :: .compute (P.enc x1) :: w) Λk xk (.chan p m :: evs)
+  | ext {Λ : LocalView E C} {x x1 : P.X} {i : P.In} {w : List (LocalStep E C)}
+      {Λk : LocalView E C} {xk : P.X} {evs : List (Ev E C P.In)} :
       P.Admit Λ x (.ext i) → P.H Λ x (.ext i) x1 →
-      Intake { Λ with priv := P.enc x1 } x1 w Λk xk evs →
-      Intake Λ x (.comp (P.enc x1) :: w) Λk xk (.ext i :: evs)
+      Intake { Λ with data := P.enc x1 } x1 w Λk xk evs →
+      Intake Λ x (.compute (P.enc x1) :: w) Λk xk (.ext i :: evs)
 
 /-- C9.3: the final fragment: the typed state, unless the transition ends the executor. -/
-def Fin (o : List (LStep E C)) (x' : P.X) (f : List (LStep E C)) : Prop :=
-  (f = [.comp (P.enc x')] ∧ LStep.term ∉ o) ∨ (f = [] ∧ ∃ o', o = o' ++ [.term])
+def Fin (o : List (LocalStep E C)) (x' : P.X) (f : List (LocalStep E C)) : Prop :=
+  (f = [.compute (P.enc x')] ∧ LocalStep.terminate ∉ o) ∨ (f = [] ∧ ∃ o', o = o' ++ [.terminate])
 
 /-- C9.3: the translation `B_τ[P]`. -/
-def B (Λ : LView E C) (w : List (LStep E C)) : Prop :=
-  ∃ x0, P.get Λ.priv = some x0 ∧
+def B (Λ : LocalView E C) (w : List (LocalStep E C)) : Prop :=
+  ∃ x0, P.get Λ.data = some x0 ∧
     ((w = [] ∧ P.Rest Λ x0) ∨
      ∃ wi Λk xk evs o x' f, P.Intake Λ x0 wi Λk xk evs ∧
        ((o = [] ∧ x' = xk ∧ evs ≠ []) ∨ P.T Λk xk o x') ∧ P.Fin o x' f ∧
-       w = wi ++ o ++ f ∧ ∃ r, LExec I.ℓ Λ w r)
+       w = wi ++ o ++ f ∧ ∃ r, LocalExecution I.ℓ Λ w r)
 
 /-- C9.3: the conditions under which `B_τ[P]` is an SEM program (clauses 1–4). -/
 structure Valid : Prop where
   get_enc : ∀ x, P.get (P.enc x) = some x
   typed : ∀ x, typeOf I (P.enc x) = some τ
-  admit_agree : ∀ Λ1 Λ2 : LView E C, Λ1.Agree Λ2 → ∀ x e, P.Admit Λ1 x e → P.Admit Λ2 x e
-  h_agree : ∀ Λ1 Λ2 : LView E C, Λ1.Agree Λ2 → ∀ x e x', P.H Λ1 x e x' → P.H Λ2 x e x'
-  t_agree : ∀ Λ1 Λ2 : LView E C, Λ1.Agree Λ2 → ∀ x o x', P.T Λ1 x o x' → P.T Λ2 x o x'
-  rest_agree : ∀ Λ1 Λ2 : LView E C, Λ1.Agree Λ2 → ∀ x, P.Rest Λ1 x → P.Rest Λ2 x
-  children : ∀ Λ x o x' v e σ, P.T Λ x o x' → LStep.spawn v e σ ∈ o → TypedInit I v
-  noRead : ∀ Λ x o x' p u v, P.T Λ x o x' → LStep.read p u v ∉ o
+  admit_agree : ∀ Λ1 Λ2 : LocalView E C, Λ1.Agree Λ2 → ∀ x e, P.Admit Λ1 x e → P.Admit Λ2 x e
+  h_agree : ∀ Λ1 Λ2 : LocalView E C, Λ1.Agree Λ2 → ∀ x e x', P.H Λ1 x e x' → P.H Λ2 x e x'
+  t_agree : ∀ Λ1 Λ2 : LocalView E C, Λ1.Agree Λ2 → ∀ x o x', P.T Λ1 x o x' → P.T Λ2 x o x'
+  rest_agree : ∀ Λ1 Λ2 : LocalView E C, Λ1.Agree Λ2 → ∀ x, P.Rest Λ1 x → P.Rest Λ2 x
+  children : ∀ Λ x o x' v e σ, P.T Λ x o x' → LocalStep.spawn v e σ ∈ o → TypedInit I v
+  noRead : ∀ Λ x o x' p u v, P.T Λ x o x' → LocalStep.read p u v ∉ o
 
 /-- C9.2: every handler and transition follows the intended graph on the control part. -/
 structure Graph : Prop where
@@ -99,9 +99,9 @@ structure Graph : Prop where
 /-- C9.4: the expansion of a commit: a path of handler and transition edges. -/
 inductive Chain : P.X → P.X → Prop
   | refl (x : P.X) : Chain x x
-  | hedge {x x1 x' : P.X} (Λ : LView E C) (e : Ev E C P.In) :
+  | hedge {x x1 x' : P.X} (Λ : LocalView E C) (e : Ev E C P.In) :
       P.H Λ x e x1 → Chain x1 x' → Chain x x'
-  | tedge {x x1 x' : P.X} (Λ : LView E C) (o : List (LStep E C)) :
+  | tedge {x x1 x' : P.X} (Λ : LocalView E C) (o : List (LocalStep E C)) :
       P.T Λ x o x1 → Chain x1 x' → Chain x x'
 
 /-- The same program over another instance of the same data: a Standard Program refers to
@@ -113,20 +113,20 @@ def reindex (I' : Instance E C) (τ' : I'.T) : SProg I' τ' :=
 end SProg
 
 /-- The views agree after the same read. -/
-theorem agree_read {Λ1 Λ2 : LView E C} (h : Λ1.Agree Λ2) (d : C) (p : Endpoint E) (u : C) :
-    ({ Λ1 with priv := d, inc := setAt Λ1.inc p u } : LView E C).Agree
-      { Λ2 with priv := d, inc := setAt Λ2.inc p u } := by
+theorem agree_read {Λ1 Λ2 : LocalView E C} (h : Λ1.Agree Λ2) (d : C) (p : Endpoint E) (u : C) :
+    ({ Λ1 with data := d, incoming := setAt Λ1.incoming p u } : LocalView E C).Agree
+      { Λ2 with data := d, incoming := setAt Λ2.incoming p u } := by
   refine ⟨rfl, h.owned, fun r hr => ?_⟩
-  show setAt Λ1.inc p u r = setAt Λ2.inc p u r
+  show setAt Λ1.incoming p u r = setAt Λ2.incoming p u r
   by_cases hx : r = p
   · simp [setAt, hx]
-  · simp only [setAt, hx, ite_false]; exact h.inc r hr
+  · simp only [setAt, hx, ite_false]; exact h.incoming r hr
 
-theorem agree_comp {Λ1 Λ2 : LView E C} (h : Λ1.Agree Λ2) (d : C) :
-    ({ Λ1 with priv := d } : LView E C).Agree { Λ2 with priv := d } :=
-  ⟨rfl, h.owned, h.inc⟩
+theorem agree_comp {Λ1 Λ2 : LocalView E C} (h : Λ1.Agree Λ2) (d : C) :
+    ({ Λ1 with data := d } : LocalView E C).Agree { Λ2 with data := d } :=
+  ⟨rfl, h.owned, h.incoming⟩
 
-theorem agree_symm {Λ1 Λ2 : LView E C} (h : Λ1.Agree Λ2) : Λ2.Agree Λ1 :=
-  ⟨h.priv.symm, fun r => (h.owned r).symm, fun r hr => (h.inc r ((h.owned r).2 hr)).symm⟩
+theorem agree_symm {Λ1 Λ2 : LocalView E C} (h : Λ1.Agree Λ2) : Λ2.Agree Λ1 :=
+  ⟨h.data.symm, fun r => (h.owned r).symm, fun r hr => (h.incoming r ((h.owned r).2 hr)).symm⟩
 
 end Entelia.Core

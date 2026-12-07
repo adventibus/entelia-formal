@@ -6,7 +6,7 @@
     (ownership consistency), `e₀⁻` (Root keeps its configuration endpoint), and `e₀⁺`
     whenever `e₀⁻` is an entry. From CEM's `c_registration` with `root_keep`.
   * `root_discovery`: a CEM commit whose local execution is an intake of reads and Computes,
-    then `dup q f σ`, `xfer ⟨f, σ⟩ p` and a Compute, with canonical names, gives the requester
+    then `duplicate q f σ`, `transfer ⟨f, σ⟩ p` and a Compute, with canonical names, gives the requester
     (the owner of `p̄`) the end `⟨f, σ⟩` of a new channel and the owner of `q̄` the other end:
     CEM's `c_discovery` with an intake in front, the shape of Root's connect transition.
 -/
@@ -30,12 +30,12 @@ local notation "E" => CName E0 X
 theorem core_registry (A : Admin N E K C) {τ : I.T} (hv : Valid4 M0)
     (hge : ∀ x, A.rget (A.renc x) = some x) {r0 : U} {d0 : C}
     (hd0 : M0.2.lookup r0 = some d0) (hx0 : A.rget d0 = some ([], []))
-    (he0 : ownerOf M0 A.e0.dual = some r0) {s : DState W X U E C}
+    (he0 : ownerOf M0 A.e0.dual = some r0) {s : DEMState W X U E C}
     (hs : StateMachine.Steps ⟨fun s s' => ∃ l, CStepL I.ℓ M0 s l s' ∧
-      ConfBy (A.rootP I τ) (.initial r0) s l⟩ (dinit M0) s) :
+      ConfBy (A.rootP I τ) (.initial r0) s l⟩ (distributedInit M0) s) :
     ∀ b d, (identities M0 s.k.J).executor b = some (.initial r0) → s.k.M.2.lookup b = some d →
       ∀ q, A.RReg d q → ownerOf s.k.M q = some b := by
-  have hmap : ∀ s1 s2 : DState W X U E C,
+  have hmap : ∀ s1 s2 : DEMState W X U E C,
       StateMachine.Steps ⟨fun s s' => ∃ l, CStepL I.ℓ M0 s l s' ∧
         ConfBy (A.rootP I τ) (.initial r0) s l⟩ s1 s2 →
       StateMachine.Steps ⟨fun s s' => ∃ l, RStepL I.ℓ M0 A.RReg (.initial r0) s l s'⟩ s1 s2 := by
@@ -80,13 +80,13 @@ def TRC : GlobalStep U E C → Prop
 /-- A realization splits after an intake of reads and Computes, with the renaming and the
     arrivals unchanged. -/
 theorem rpath_rc_split {a : U} :
-    ∀ {ρ : E → E} {α : Endpoint E → C} {wi rest : List (LStep E C)} {t : List (GlobalStep U E C)}
-      {ρn : E → E}, RPath a ρ α (wi ++ rest) t ρn → (∀ s ∈ wi, RC s) →
-      ∃ ti tr, t = ti ++ tr ∧ ti.length = wi.length ∧ (∀ s ∈ ti, TRC s) ∧ RPath a ρ α rest tr ρn
+    ∀ {ρ : E → E} {α : Endpoint E → C} {wi rest : List (LocalStep E C)} {t : List (GlobalStep U E C)}
+      {ρn : E → E}, RealizationWalk a ρ α (wi ++ rest) t ρn → (∀ s ∈ wi, RC s) →
+      ∃ ti tr, t = ti ++ tr ∧ ti.length = wi.length ∧ (∀ s ∈ ti, TRC s) ∧ RealizationWalk a ρ α rest tr ρn
   | _, _, [], _, t, _, h, _ => ⟨[], t, rfl, rfl, fun _ h => absurd h List.not_mem_nil, h⟩
   | ρ, α, s :: wi, rest, [], ρn, h, hrc => by
     have hs := hrc s List.mem_cons_self
-    cases s <;> first | exact hs.elim | simp [RPath] at h
+    cases s <;> first | exact hs.elim | simp [RealizationWalk] at h
   | ρ, α, s :: wi, rest, t0 :: t, ρn, h, hrc => by
     have hs := hrc s List.mem_cons_self
     have hw : ∀ s ∈ wi, RC s := fun s' hm => hrc s' (List.mem_cons_of_mem _ hm)
@@ -98,7 +98,7 @@ theorem rpath_rc_split {a : U} :
       rcases List.mem_cons.1 hm with rfl | hm
       · trivial
       · exact hti s hm
-    | comp d =>
+    | compute d =>
       obtain ⟨rfl, h⟩ := h
       obtain ⟨ti, tr, rfl, hl, hti, hr⟩ := rpath_rc_split h hw
       refine ⟨_ :: ti, tr, rfl, by simp [hl], fun s hm => ?_, hr⟩
@@ -144,7 +144,7 @@ theorem pNames_drop {x : X} {n : Nat} :
     simpa [Nat.add_assoc, Nat.add_comm 1] using this
 
 theorem canonical_drop {x : X} {n : Nat} :
-    ∀ {i : Nat} {w1 w2 : List (LStep E C)}, Canonical x n i (w1 ++ w2) →
+    ∀ {i : Nat} {w1 w2 : List (LocalStep E C)}, Canonical x n i (w1 ++ w2) →
       Canonical x n (i + w1.length) w2
   | _, [], _, h => h
   | i, _ :: w1, w2, ⟨_, h⟩ => by
@@ -154,10 +154,10 @@ theorem canonical_drop {x : X} {n : Nat} :
 /-- Discovery (C11.2): a CEM commit of Root's connect transition after an intake, with canonical
     names and a request endpoint `p` that exists before the commit, gives the requester (the
     owner of `p̄`) one end of a new channel `f`, and the owner of `q̄` the other. -/
-theorem root_discovery {s s' : DState W X U E C} {cre : ExecutorIdentity U} {w : W} {x : X} {n : Nat}
-    {wi : List (LStep E C)} {p q : Endpoint E} {d' : C} {f : E} {σ : Sign}
-    (h : CStepL ℓ M0 s (.commit cre w x n (wi ++ [.dup q f σ, .xfer ⟨f, σ⟩ p, .comp d'])) s')
-    (hrc : ∀ s ∈ wi, RC s) (hc : Canonical x n 1 (wi ++ [.dup q f σ, .xfer ⟨f, σ⟩ p, .comp d']))
+theorem root_discovery {s s' : DEMState W X U E C} {cre : ExecutorIdentity U} {w : W} {x : X} {n : Nat}
+    {wi : List (LocalStep E C)} {p q : Endpoint E} {d' : C} {f : E} {σ : Sign}
+    (h : CStepL ℓ M0 s (.commit cre w x n (wi ++ [.duplicate q f σ, .transfer ⟨f, σ⟩ p, .compute d'])) s')
+    (hrc : ∀ s ∈ wi, RC s) (hc : Canonical x n 1 (wi ++ [.duplicate q f σ, .transfer ⟨f, σ⟩ p, .compute d']))
     (hpL : p.channel ∈ s.k.M.1.L) :
     ∃ creq cq, ownerOf s.k.M p.dual = some creq ∧ ownerOf s.k.M q.dual = some cq ∧
       f ∉ s.k.M.1.L ∧ ownerOf s'.k.M ⟨f, σ⟩ = some creq ∧
@@ -173,20 +173,20 @@ theorem root_discovery {s s' : DState W X U E C} {cre : ExecutorIdentity U} {w :
   generalize hM1 : applyPath s.k.M ti = M1 at hM hw hown1 hL1
   have hf : f = .alloc x n (1 + wi.length) := hc'.1 f rfl
   rcases tr with _ | ⟨t2, _ | ⟨t3, _ | ⟨t4, rest⟩⟩⟩
-  · simp [RPath] at hr
-  · simp [RPath] at hr
-  · simp [RPath] at hr
-  simp only [RPath] at hr
+  · simp [RealizationWalk] at hr
+  · simp [RealizationWalk] at hr
+  · simp [RealizationWalk] at hr
+  simp only [RealizationWalk] at hr
   obtain ⟨c, f', rfl, c', rfl, rfl, hrest⟩ := hr
   have hnil : rest = [] := by
     cases rest with
     | nil => rfl
-    | cons _ _ => simp [RPath] at hrest
+    | cons _ _ => simp [RealizationWalk] at hrest
   subst hnil
   have hf' : f' = .alloc x n (1 + wi.length) := hP'.1 f' rfl
   have hff : f' = f := hf'.trans hf.symm
   rw [hff] at hrest hw hM
-  simp only [setAt_id_self, rn_id] at hw hM hrest
+  simp only [setAt_id_self, renameEndpoint_id] at hw hM hrest
   obtain ⟨hl2, _, hl3, _, hl4, _, _⟩ := hw
   have hM' : s'.k.M = apply (apply (apply M1 (.duplicate a c q f σ)) (.transfer ⟨f, σ⟩ p c'))
       (.compute a d') := hM

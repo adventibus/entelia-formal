@@ -106,12 +106,12 @@ theorem pInv_init {A : ExecutorIdentity U → Prop} (hinit : InitTyped I M0 A) :
 
 /-- The invariant across one conforming transition. -/
 theorem pInv_step (hv : Valid4 M0) {A : ExecutorIdentity U → Prop} (hP : I.Programs)
-    {s s' : DState W X U E C} {l : Label W X U E C} (hs : ReachD I.ℓ M0 s)
+    {s s' : DEMState W X U E C} {l : Label W X U E C} (hs : DEMReachable I.ℓ M0 s)
     (hst : SStepL I M0 A s l s') (hI : PInv I M0 A s.k.J) : PInv I M0 A s'.k.J := by
   obtain ⟨hst, hconf⟩ := hst
-  have hs' : ReachD I.ℓ M0 s' := reachD_step hs ⟨l, hst⟩
-  have hV : ValidE I.ℓ M0 s.k := reachable_valid hv s.k (d_1_reach (W := W) (X := X) (ℓ := I.ℓ) (M0 := M0) s hs)
-  have hV' : ValidE I.ℓ M0 s'.k := reachable_valid hv s'.k (d_1_reach (W := W) (X := X) (ℓ := I.ℓ) (M0 := M0) s' hs')
+  have hs' : DEMReachable I.ℓ M0 s' := distributedReachable_step hs ⟨l, hst⟩
+  have hV : ValidE I.ℓ M0 s.k := reachable_valid hv s.k (projects_to_em_reachable (W := W) (X := X) (ℓ := I.ℓ) (M0 := M0) s hs)
+  have hV' : ValidE I.ℓ M0 s'.k := reachable_valid hv s'.k (projects_to_em_reachable (W := W) (X := X) (ℓ := I.ℓ) (M0 := M0) s' hs')
   have hPJ := pJ_of hI
   cases hst with
   | acquire => exact hI
@@ -153,11 +153,11 @@ theorem pInv_step (hv : Valid4 M0) {A : ExecutorIdentity U → Prop} (hP : I.Pro
         have hc : c = cre := by rw [hid] at hb; exact (Option.some.inj hb).symm
         subst hc
         obtain ⟨τ, st, hdec, hB⟩ := hconf _ _ _ _ _ rfl (Or.inl hA) _ hR
-        obtain ⟨hobs, a0, ha0, hpriv, _⟩ := d_4 (W := W) (X := X) (ℓ := I.ℓ) (M0 := M0) hv s hs
+        obtain ⟨hobs, a0, ha0, hpriv, _⟩ := held_views_related (W := W) (X := X) (ℓ := I.ℓ) (M0 := M0) hv s hs
           c _ hR
         have ha0b : a0 = b := hV.2.2.2.2.2.1 a0 b c ha0 hid
         subst ha0b
-        obtain ⟨d0, τ0, s0, hc0, h1, h2, h3⟩ := hPJ a0 c Λ.priv hid hA (by rw [hrep]; exact hpriv)
+        obtain ⟨d0, τ0, s0, hc0, h1, h2, h3⟩ := hPJ a0 c Λ.data hid hA (by rw [hrep]; exact hpriv)
         have hτ : τ0 = τ := by rw [typeOf_of hdec] at h3; exact (Option.some.inj h3).symm
         subst hτ
         refine ⟨d0, τ0, s0, creData_append _ hc0, h1, h2, ?_⟩
@@ -167,7 +167,7 @@ theorem pInv_step (hv : Valid4 M0) {A : ExecutorIdentity U → Prop} (hP : I.Pro
           exact absurd hb' (path_rede_gone hw (rpath_term hreal.1 hterm))
         | some Λ' =>
           obtain ⟨Λ'', hupd, _⟩ := hnext
-          have hrel := d_V2 (ℓ := I.ℓ) (M0 := M0) Λ Λ' Λ'' obs s.k k' c a0 lw t ρ hV hobs
+          have hrel := own_commit_keeps_related (ℓ := I.ℓ) (M0 := M0) Λ Λ' Λ'' obs s.k k' c a0 lw t ρ hV hobs
             ⟨a0, ha0, hpriv, ‹_›⟩ hid hlx.1 hreal hcom0 hupd
           obtain ⟨a1, ha1, hpriv1, _⟩ := hrel
           have hb1 : (identities M0 k'.J).executor a0 = some c := by
@@ -201,26 +201,26 @@ theorem pInv_step (hv : Valid4 M0) {A : ExecutorIdentity U → Prop} (hP : I.Pro
       simp only [creData, Nat.add_sub_cancel, List.getElem?_concat_length, ↓reduceIte]
       rw [show m - 1 = m - 1 from rfl, ht]
 
-theorem sReach_reachD {A : ExecutorIdentity U → Prop} {s1 s2 : DState W X U E C}
-    (h : (sem I M0 A).Steps s1 s2) (h1 : ReachD I.ℓ M0 s1) : ReachD I.ℓ M0 s2 := by
+theorem sReach_reachD {A : ExecutorIdentity U → Prop} {s1 s2 : DEMState W X U E C}
+    (h : (sem I M0 A).Steps s1 s2) (h1 : DEMReachable I.ℓ M0 s1) : DEMReachable I.ℓ M0 s2 := by
   induction h with
   | refl => exact h1
-  | step hst _ ih => obtain ⟨l, hst, _⟩ := hst; exact ih (reachD_step h1 ⟨l, hst⟩)
+  | step hst _ ih => obtain ⟨l, hst, _⟩ := hst; exact ih (distributedReachable_step h1 ⟨l, hst⟩)
 
 /-- S-1. -/
 theorem s_1 : S_1 (W := W) (X := X) I M0 := by
   intro hv A hP hinit s hs b c d hb hA hd
-  have hinv : ∀ s1 s2 : DState W X U E C, (sem I M0 A).Steps s1 s2 → ReachD I.ℓ M0 s1 →
+  have hinv : ∀ s1 s2 : DEMState W X U E C, (sem I M0 A).Steps s1 s2 → DEMReachable I.ℓ M0 s1 →
       PInv I M0 A s1.k.J → PInv I M0 A s2.k.J := by
     intro s1 s2 h
     induction h with
     | refl => exact fun _ => id
     | step hst hrest ih =>
       obtain ⟨l, hst⟩ := hst
-      exact fun h1 hI => ih (reachD_step h1 ⟨l, hst.1⟩) (pInv_step hv hP h1 hst hI)
+      exact fun h1 hI => ih (distributedReachable_step h1 ⟨l, hst.1⟩) (pInv_step hv hP h1 hst hI)
   have hI := hinv _ _ hs (.refl _) (pInv_init hinit)
   have hV : ValidE I.ℓ M0 s.k :=
-    reachable_valid hv s.k (d_1_reach (W := W) (X := X) (ℓ := I.ℓ) (M0 := M0) s (sReach_reachD hs (.refl _)))
+    reachable_valid hv s.k (projects_to_em_reachable (W := W) (X := X) (ℓ := I.ℓ) (M0 := M0) s (sReach_reachD hs (.refl _)))
   exact pJ_of hI b c d hb hA (by rw [hV.2.2.1]; exact hd)
 
 end Entelia.Specialized

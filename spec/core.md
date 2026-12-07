@@ -151,7 +151,7 @@ Core can use these facts; it cannot change them.
 | 6 | Administration | Not a Core requirement | derived (C6.5) |
 | 7 | Authorization | Acceptance is each program's policy | no model |
 | 8 | Reconfiguration | No deficiency | derived |
-| 9 | Draft errors | the old L-5; shared retention (counterexample: a registry acting as a requester returns its end of a finished channel to $B$); `xfer e e` as the definition of ending; self-channel exclusion; `Usable` named as validity; decoders required of every program | all removed |
+| 9 | Draft errors | the old L-5; shared retention (counterexample: a registry acting as a requester returns its end of a finished channel to $B$); `transfer e e` as the definition of ending; self-channel exclusion; `Usable` named as validity; decoders required of every program | all removed |
 
 ### C2.3 Review against the top-level principles
 
@@ -210,7 +210,7 @@ No contract refers to a counterpart's ownership, data or program. Every conditio
 - **Restriction.** No program may give a $\mathsf{Stop}$ message a different meaning, for example treat it as some other request. That is the whole of interoperability for stop.
 - **Theorems.**
   - Holding a channel to $X$ is the capability to *send* $\mathsf{Stop}$. G5 identifies the writer.
-  - No executor is ended by $\mathsf{Stop}$, or by anything but its own $\mathsf{term}$ owning nothing (K7, `term_refused`, `D_I`).
+  - No executor is ended by $\mathsf{Stop}$, or by anything but its own $\mathsf{term}$ owning nothing (K7, `terminate_refused_open_view`, `ClosedObservedViewExact`).
 
 ### C3.6 X3 Resources (derived; no common contract)
 
@@ -724,7 +724,7 @@ These are the theorem groups Core proves, in the user's order, mapped to the lab
 | Group | Theorem | Label | Note |
 |---|---|---|---|
 | Foundation | T1 CEM compatibility | C12.3 step 1 | a conforming run is a CEM run, by definition; CEM safety holds even where Core contracts fail |
-| | T2 realizability preserved | D-T, `d_T_commit` | inherited: a legal $\operatorname{LExec}_n$ under a valid right is committable whatever the contracts say |
+| | T2 realizability preserved | D-T, `commit_applicable` | inherited: a legal $\operatorname{LExec}_n$ under a valid right is committable whatever the contracts say |
 | | T3 implementation-independent composition | the form of every theorem below | parametric over conforming programs |
 | Interaction | policy conformance of request-driven operations | X1 (C3.4), `answer_accepted` | R-4 shape; no provenance or answer tracking |
 | | Stop: shared meaning; self-termination safety | C3.5; K7 | |
@@ -799,7 +799,7 @@ It is not an executor type, not a new execution model and not mandatory. It carr
 So the private data of a live executor after every commit is exactly the typed state, whatever $\hat o$ did in between. Reads, handler state changes and the transition form one commit. The order of intake, and whether a commit takes events in or advances $T$, is the program's scheduling, a parameter.
 
 **Clauses** (P-1). $\mathcal B_\tau[\mathsf P]$ is an SEM program when:
-- $H$, $T$, $\operatorname{Admit}$ and $\operatorname{Rest}$ are invariant under view agreement: $\Lambda_1\sim\Lambda_2$ (DEM D-O, `LView.Agree`) gives the same answers for the same arguments (clause 1). $\operatorname{LExec}$ and the step function are already invariant (DEM D-O), and $x_0$ is decoded from the private data, which agreeing views share;
+- $H$, $T$, $\operatorname{Admit}$ and $\operatorname{Rest}$ are invariant under view agreement: $\Lambda_1\sim\Lambda_2$ (DEM D-O, `LocalView.Agree`) gives the same answers for the same arguments (clause 1). $\operatorname{LExec}$ and the step function are already invariant (DEM D-O), and $x_0$ is decoded from the private data, which agreeing views share;
 - legality is required in (step) (clause 2);
 - clause 3 holds by the final Compute, given that $\operatorname{enc}$ encodes a state of type $\tau$;
 - every spawn in $\hat o$ copies a typed initial state, of any type (clause 4).
@@ -812,7 +812,7 @@ So the private data of a live executor after every commit is exactly the typed s
 | P-2 | State transition integrity | the expansion of $a$'s history is a path in which each edge has $s'=s$, $R_h(s,s')$ (handler) or $R_t(s,s')$ (transition): `state_follows_graph`, per edge. With a projection $\pi$ such that every $H$- and $T$-edge has $\pi(x')=\pi(x)$ or $R_{\mathrm{base}}(\pi(x),\pi(x'))$, the $\pi$-image of the expansion is a run of $(X_{\mathrm{base}},R_{\mathrm{base}})$ up to stuttering. Committed states alone are related only by the reflexive–transitive closure, since a commit may contain several edges | Lean: per commit `sprog_expansion` with `chain_graph`, `chain_refine`; over a run `core_graph`, `core_refine` (from `core_history`, `core_history_cem`), restores included. Hypotheses: `Valid`, `Graph` or the projection's edge conditions, `InitAgree`, typed initial states, a run conforming for $a$'s set |
 | P-3 | Event handling | input is taken in only by handlers, only when admitted. Two kinds of deferral, with no new event state: *deferred admission*, where the channel event is not read and stays in $h(p)$; and *deferred work*, where the event is admitted and read, and a handler keeps it in $D$ for a later transition. An external event not taken in is outside the model (`cem.md` K4). Deferral keeps an event; it does not ensure it is ever handled | Structural, Lean: `sprog_read` (every read of a commit is an admitted, handled channel event). Deferred admission, derived: an occurrence not read stays in $h(p)$ by G5's accounting identity (`c_provenance`). Deferred work: the program's contract (kept in $D$), no theorem. Eventual handling: not claimed |
 | P-4 | State preservation | a state-preserving handler leaves $S$ unchanged (`Phi_restores`); what it may change in $D$ is the developer's contract, through P-6 | By definition: `Graph.h_graph` classifies each handler step as $s'=s$ or $R_h(s,s')$; over a run, `core_graph`. No separate theorem |
-| P-5 | Atomic event consumption | each **channel** event taken in is a message occurrence written to $p$ by its owner, read once, in the same commit as its handler's state change. For external events, duplicates are excluded only by an external contract (C3.7) | Derived, no separate theorem: the read and its handler's Compute are in one local execution (the translation), committed as one journal record (DEM commit atomicity, D5); the read takes the occurrence out of the view (`lapply`); across the history, occurrences of $m$ read from $p$ are at most those written there, by the owner at the time (G5: `c_read_written`, `c_provenance`) |
+| P-5 | Atomic event consumption | each **channel** event taken in is a message occurrence written to $p$ by its owner, read once, in the same commit as its handler's state change. For external events, duplicates are excluded only by an external contract (C3.7) | Derived, no separate theorem: the read and its handler's Compute are in one local execution (the translation), committed as one journal record (DEM commit atomicity, D5); the read takes the occurrence out of the view (`applyLocalStep`); across the history, occurrences of $m$ read from $p$ are at most those written there, by the owner at the time (G5: `c_read_written`, `c_provenance`) |
 | P-6 | Invariant preservation | if $\operatorname{Inv}$ holds initially and every $H$- and $T$-edge preserves it, it holds at every state of the expansion, committed states included | Lean: per commit `chain_inv`; over a run `core_inv`, restores included. Hypotheses as P-2 |
 | P-7 | Recovery | after a Worker failure, revoke or restore, $a$ can resume from a committed state of $\mathsf P$. Uncommitted intake and transition work is lost; external effects follow C3.7. That a Worker actually resumes it is E12's progress, not claimed | Lean: `core_history`: in every state of a conforming run, revokes and restores included, $a$'s data decodes to a state of $\mathsf P$ reached from $\operatorname{Init}$ by the expansion, from which $\mathcal B_\tau[\mathsf P]$ applies in a new right (acquire requires $\operatorname{Executable}$, E12/D12). Lost work, derived: an uncommitted local execution has no journal record (DEM D7). Progress: not claimed |
 
@@ -1074,7 +1074,7 @@ Then the Core closing review and the four gates. SEL formalization starts only a
 
 **X4.1 proved 2026-12-07** (`Contract/Proofs/Delivery.lean`, `environment_delivery_correctness`). The registry part is C6.2's statement, as stated. The Lean statement's second part, that the owner of $\bar g$ at the commit receives $d$, now assumes that nothing in the delivery commit moves $\bar g$ (the part of H3 this commit needs): if $A$ itself held $\bar g$, it could transfer it away before transferring $d$ (review correction 2026-12-07).
 
-**X4.3 proved 2026-12-07** (`Contract/Proofs/Observed.lean`, `observed_ownership`), from the DEM simulation invariant (`Rel`, D-4); its CanonicalNames hypothesis is not used.
+**X4.3 proved 2026-12-07** (`Contract/Proofs/Observed.lean`, `observed_ownership`), from the DEM simulation invariant (`ViewRelated`, D-4); its CanonicalNames hypothesis is not used.
 
 **R-1 proved 2026-12-07** (`Contract/Proofs/Registration.lean`, `registration_consistency`), as stated, for a registry of $M_0$ or created at run time: the CEM invariant (`RInv`) with two added facts, that every commit of the registry is in its retained history right after it, and that a registry created by another executor's commit has an empty retained history there (a retained commit sits no lower in the journal than the record that created its identity).
 
@@ -1119,7 +1119,7 @@ Composition conditions, each on one party: `LookupConditions` (on every registry
 
 **Approved 2026-12-07 (e4324b1, 01ebef6).** The provider and registry witnesses and their conformance theorems are approved, with every reported implementation choice and theorem condition: the Create check that the spawn end is not reserved, the fixed reserved list, the FIFO queue and sequence numbers, the addition assignment computed by a search of the history, `Answers`, X2, `get_enc`, `Interp`, `Inhabited Msg` (a technical condition of Lean's total functions, not a semantic restriction), and the empty initial queue. These are local witness choices, not general Core requirements; the sequence numbers are the registry program's own state, not a Core request identifier. The registry restricted to Create, Register, Unregister and Lookup is a valid staged witness; C5.1 is not narrowed to match it. Before the closing review, the remaining approved functionality is covered by extensions or separate conforming witnesses: arbitrary finite access grants with a non-empty-$G$ run; externally initiated provisioning; composition of the registry and ordinary provider roles; non-empty initial registry tables; environment acceptance, resource return, cleanup and lifecycle. `Rest := True` establishes no progress guarantee; extensions keep E12's rest and external-waiting semantics.
 
-**Witness stage, step 4: finite access grants, proved 2026-12-07** (`Witness/Provider.lean`, extending step 2). The provisioning transition takes a finite list $gs$ of access grants $(k,f,\sigma)$ with $k$ owned by the provider on the transition's view, alongside $\rho$; $\operatorname{Prov}$ is asked for the list of the $k$ and the environment clause receives the granted ends. The fragment is the comp step that records the child's data, the spawn, then for each grant `dup k f σ` and `xfer ⟨f,σ⟩ q` across the spawn end $q$ (`grantSteps`), then the handover and the answer as before (`hoFrag`). Every other choice of step 2 is kept; $G=\emptyset$ is the case $gs=[]$.
+**Witness stage, step 4: finite access grants, proved 2026-12-07** (`Witness/Provider.lean`, extending step 2). The provisioning transition takes a finite list $gs$ of access grants $(k,f,\sigma)$ with $k$ owned by the provider on the transition's view, alongside $\rho$; $\operatorname{Prov}$ is asked for the list of the $k$ and the environment clause receives the granted ends. The fragment is the comp step that records the child's data, the spawn, then for each grant `duplicate k f σ` and `transfer ⟨f,σ⟩ q` across the spawn end $q$ (`grantSteps`), then the handover and the answer as before (`hoFrag`). Every other choice of step 2 is kept; $G=\emptyset$ is the case $gs=[]$.
 - `prov_effect`: the provisioning commit gives the C4.2 effect with the grants `grants`, the step set (the spawn, each grant's dup and transfer, the handover's dup and transfer) and the child holding exactly its spawn end's dual, the granted ends and the handover end (`childFold_grants`, `childFold_ho`).
 - `prov_fresh`: from the local legality of the fragment, the child's channel, the grants' channels and the handover channel are fresh, so they differ from $\rho$'s and every owned endpoint's channel (`grants_path`).
 - `answers_grounded`, `provider_contract` and `provider_conforms` hold unchanged in statement; their hypotheses are unchanged.
@@ -1219,7 +1219,7 @@ Not implemented means only that the witness does not do it. The contracts allow 
 - **R-2 / V-0 for the standard programs.** Every transition fragment of the witnesses keeps every endpoint owned on the commit's view: `frag_owned`, `provFrag_owned`, and `grants_path` for the provider's fragments, which transfer only endpoints they allocate. The witnesses contain no close and no return. With the DEM simulation (the view's endpoints are the executor's, D-4), the commit's realization, and Theorem 5.10 (others cannot take an executor's endpoints), the executor owns after each of its commits every endpoint it owned before. *Hypothesis:* the executor's commits follow the witness. It is not a consequence of contracts R or P.
 - **Environment inheritance along a chain.** `composition_unit` concludes that $B$ has persistent access to $R$ at $j$ (any $j$ after acceptance up to which the retention hypotheses hold). Applied with $j$ at $B$'s later delivery commit, this gives exactly the next link's delivery-state hypothesis: $R$ owns $\bar d$, with $d$ the endpoint $B$ delivers through. So a finite chain follows by applying `composition_unit` once per link. *Hypotheses:* each link's `CompositionHypotheses` and `RunHypotheses`, canonical names, and the retention of every link's $d$, $\bar d$ and RegistryRef from its delivery on. Without them nothing is claimed.
 - **Provider independence (E3).** In `CompositionHypotheses` the provisioning commit's child data says only $\mathsf{Pending}(h)$, and the registry $R$ of the conclusion is fixed by the delivery-state condition on the requester's commit. No parameter of the provider determines $R$. *Hypotheses:* those of `composition_unit`.
-- **R-6:** CEM `c_owner_kept`. **R-3:** $\operatorname{ent}$ is a function. **Stop safety, creation independence, dismantling:** K7, `term_refused`, D-I; these are safety only, with no eventual observation, cleanup or termination.
+- **R-6:** CEM `c_owner_kept`. **R-3:** $\operatorname{ent}$ is a function. **Stop safety, creation independence, dismantling:** K7, `terminate_refused_open_view`, D-I; these are safety only, with no eventual observation, cleanup or termination.
 - **Admin-only configuration:** proved for the User–Root composition (`root_config`, `core_provenance`, with $H_{admin}$). For the revised Root, only R-4 with $\operatorname{Allow}_r$ (additions through $e_0^-$).
 
 *Remaining work:* Run E (external provisioning with exact initial capabilities, voluntary termination of the child through resource return, continued provisioning by the provider; done, below), then the closing review and the four gates. No further requirement, definition, theorem group or acceptance run is added.
@@ -1241,7 +1241,7 @@ The provider's external ingress is a deployment-level exposure through the Exter
 - P-1 (`programs`) and S-1 (`typed_run`).
 - V-1/V-2 for external provisioning, exactly (`ext_exact`): the effect comes from `ext_effect` (`effP`), with $\rho=\mathsf{ext}$, no handover and $N=[\,]$, and then `provisioning_correctness` is applied. $X$'s data was allowed by `Prov` and is a typed initial state. $X$ owns exactly $e_3^-$ and $f_4^+$, with no handover end.
 - Contract P for the provider at every prefix (`provider_run`, from `provider_conforms`). Its two commits are external and write no ok-answer, so X1 constrains nothing in them. The witness's external behaviour is what `ext_exact` shows.
-- That $X$ owns nothing after its return (`owns_none`) is derived from `ext_exact` and the two returns (`own_xfer`). This gives the closed view that the `term` commit needs (`lexecX2`, D-I).
+- That $X$ owns nothing after its return (`owns_none`) is derived from `ext_exact` and the two returns (`own_xfer`). This gives the closed view that the `terminate` commit needs (`lexecX2`, D-I).
 
 *Computed on the run:*
 - `provisioned`;
@@ -1274,11 +1274,11 @@ No definition, contract or witness changed.
 | Guarantee | Lean, or derivation | Applied on a run |
 |---|---|---|
 | T1 Core runs on CEM | `core_run_reachable` | every run (`hrun`) |
-| T2 realizability | `d_T_commit`, `c_T_commit` (inherited) | — |
+| T2 realizability | `commit_applicable`, `c_T_commit` (inherited) | — |
 | T3 open extensibility | the parametric form of every theorem below | every run, instance-specific programs |
 | Program correctness P-1–P-7 | `programs_of`, `sprog_read`, `core_history`, `core_graph`, `core_refine`, `core_inv` | `programs` in every run; `Run.lean` |
 | X1 policy conformance (R-4 shape) | `answer_accepted` | inside `system_composition` (run C) |
-| X2 Stop | `StopReserved`; K7, `d_I` (inherited) | the witnesses' hypotheses in every run |
+| X2 Stop | `StopReserved`; K7, `closed_observed_view_exact` (inherited) | the witnesses' hypotheses in every run |
 | X3 release lemma | `release_step` | run E (returns computed: `returned`) |
 | R-1 registry consistency | `registration_consistency` | run B (`registration_Q`) |
 | R-2, V-0 retention | recorded derivation (`frag_owned`, `provFrag_owned`, `grants_path`, Theorem 5.10) | — |
@@ -1295,7 +1295,7 @@ No definition, contract or witness changed.
 | C6.4 composition | `composition_unit`, `system_composition` | run C (`composed`) |
 | Environment inheritance, recursive composition | recorded derivation: `composition_unit` per link | run C (one link); run B (a registry child) |
 | Provider independence (E3) | recorded: read off `composition_unit`/`system_composition` | run C |
-| Lifecycle independence, creation independence | K7, `d_I` (inherited) | run E (`ended`, `provisioned2`) |
+| Lifecycle independence, creation independence | K7, `closed_observed_view_exact` (inherited) | run E (`ended`, `provisioned2`) |
 | Recovery | statements over journal prefixes; S-1 (`c_S1`) | run B (restore, Worker replacement); S-1 in every run |
 | Bootstrap validity | CEM K8 | every run (`valid_M0`) |
 

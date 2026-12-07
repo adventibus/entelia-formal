@@ -56,12 +56,12 @@ theorem path_owner_closed {a c : U} (hac : a ≠ c) :
     exact step_owner_closed hl ha hac hdom hcl (path_owner_closed hac hw hdom' hcl' p h)
 
 /-- The D-I invariant of a DEM state. -/
-def ClosedInv (M0 : RawState4 U E C) (s : DState W X U E C) : Prop :=
-  ∀ cre w x (Λ : LView E C) obs a, s.right cre = some ⟨w, x, 0, Λ, obs⟩ → Closed Λ →
+def ClosedViewInvariant (M0 : RawState4 U E C) (s : DEMState W X U E C) : Prop :=
+  ∀ cre w x (Λ : LocalView E C) obs a, s.right cre = some ⟨w, x, 0, Λ, obs⟩ → Closed Λ →
     (identities M0 s.k.J).executor a = some cre → ∀ p, ownerOf s.k.M p = some a → Λ.owned p
 
-theorem closedInv_step (hv : Valid4 M0) {s s' : DState W X U E C} {l : Label W X U E C}
-    (h : DStepL ℓ M0 s l s') (hI : SimInv ℓ M0 s) (hC : ClosedInv M0 s) : ClosedInv M0 s' := by
+theorem closedViewInvariant_step (hv : Valid4 M0) {s s' : DEMState W X U E C} {l : Label W X U E C}
+    (h : DEMStep ℓ M0 s l s') (hI : RelatedInvariant ℓ M0 s) (hC : ClosedViewInvariant M0 s) : ClosedViewInvariant M0 s' := by
   obtain ⟨hV, hR⟩ := hI
   cases h with
   | @acquire cre w x a hnone ha _ _ =>
@@ -122,17 +122,17 @@ theorem closedInv_step (hv : Valid4 M0) {s s' : DState W X U E C} {l : Label W X
     intro c w' x' Λ obs b hr; simp at hr
 
 /-- D-I (closed observed views are exact). -/
-theorem d_I : D_I (W := W) (X := X) ℓ M0 := by
+theorem closed_observed_view_exact : ClosedObservedViewExact (W := W) (X := X) ℓ M0 := by
   intro hv s hs
-  suffices h : ∀ s1 s2 : DState W X U E C, (distributed ℓ M0).Steps s1 s2 →
-      SimInv ℓ M0 s1 → ClosedInv M0 s1 → ClosedInv M0 s2 from
-    h _ _ hs ⟨reachable_valid hv (init M0) (.refl _), fun _ _ hr => by simp [dinit] at hr⟩
-      (fun _ _ _ _ _ _ hr => by simp [dinit] at hr)
+  suffices h : ∀ s1 s2 : DEMState W X U E C, (distributed ℓ M0).Steps s1 s2 →
+      RelatedInvariant ℓ M0 s1 → ClosedViewInvariant M0 s1 → ClosedViewInvariant M0 s2 from
+    h _ _ hs ⟨reachable_valid hv (init M0) (.refl _), fun _ _ hr => by simp [distributedInit] at hr⟩
+      (fun _ _ _ _ _ _ hr => by simp [distributedInit] at hr)
   intro s1 s2 hst
   induction hst with
   | refl => exact fun _ h => h
   | step hst _ ih =>
     obtain ⟨_, hst⟩ := hst
-    exact fun hI hC => ih (simInv_step hv hst hI) (closedInv_step hv hst hI hC)
+    exact fun hI hC => ih (relatedInvariant_step hv hst hI) (closedViewInvariant_step hv hst hI hC)
 
 end Entelia.Distributed

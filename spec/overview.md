@@ -116,7 +116,7 @@ The relations differ in kind. Only the Foundations are a chain of one-step refin
 
 ## 3. Identifiers
 
-Statements and sections are labelled by model: E-… and E0–E12 for the EM, D-… and D0–D12 for the DEM, S-… and S0–S10 for the SEM, K0–K11 for the CEM, C0–C12 for Entelia-Core, SEL0–SEL8 for Entelia-SEL. The Lean names follow: for example `commit_refines_m5`, `d_4`, `EMState`, `DState`, `ReachD`.
+Statements and sections are labelled by model: E-… and E0–E12 for the EM, D-… and D0–D12 for the DEM, S-… and S0–S10 for the SEM, K0–K11 for the CEM, C0–C12 for Entelia-Core, SEL0–SEL8 for Entelia-SEL. The Lean names follow: for example `commit_refines_m5`, `held_views_related`, `EMState`, `DEMState`, `DEMReachable`.
 
 ## 4. Verification state
 
@@ -127,7 +127,7 @@ Statements and sections are labelled by model: E-… and E0–E12 for the EM, D-
 | 3 | EM specification, Lean, concrete run, review | Done ([`execution.md`](execution.md) E11); E-A3 optional, not proved |
 | 3a | EM: Worker semantics (Executable, outcomes, robustness, conditional progress) | Done 2026-12-06 ([`execution.md`](execution.md) E12.6) |
 | 4 | DEM specification, Lean, concrete run, review | Done ([`distributed.md`](distributed.md) D11) |
-| 4a | DEM: preserving Executable; option 3 for `SideOK` | Approved 2026-12-06 ([`distributed.md`](distributed.md) D12). Done 2026-12-06: option 3 (Foundation, DEM: `SideOK` removed, D-I, every `LExecN` under a held right committable), acquire requires `Executable`, the empty commit under every held right, D-W |
+| 4a | DEM: preserving Executable; option 3 for `SideOK` | Approved 2026-12-06 ([`distributed.md`](distributed.md) D12). Done 2026-12-06: option 3 (Foundation, DEM: `SideOK` removed, D-I, every `LocalExecutionAtCount` under a held right committable), acquire requires `Executable`, the empty commit under every held right, D-W |
 | 5 | SEM specification | Approved 2026-12-06; reduced the same day to specialization and conformance ([`specialized.md`](specialized.md) S10) |
 | 6 | SEM Lean, concrete run, review | Done 2026-12-06 ([`specialized.md`](specialized.md) S8) |
 | 7 | CEM specification (formerly Entelia-Core) | Approved 2026-12-06, rewritten after review ([`cem.md`](cem.md) K11) |

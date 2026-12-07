@@ -76,13 +76,13 @@ namespace Admin
 variable (A : Admin N E K C)
 
 /-- The writes of the requests `rs` on `e₀⁺`, from data `d`. -/
-def sendFrag (d : C) : List (RReq N E K) → List (LStep E C)
+def sendFrag (d : C) : List (RReq N E K) → List (LocalStep E C)
   | [] => []
-  | r :: rs => .comp (d + A.msg r) :: .write A.e0 d (A.msg r) :: sendFrag d rs
+  | r :: rs => .compute (d + A.msg r) :: .write A.e0 d (A.msg r) :: sendFrag d rs
 
 /-- The register path's fragment (C11.1, C11.2.2). -/
-def regFrag (d : C) (n : N) (p : Endpoint E) (g : E) (σ : Sign) : List (LStep E C) :=
-  [.dup p g σ, .xfer ⟨g, σ⟩ A.e0, .comp (d + A.msg (.register n ⟨g, σ⟩)),
+def regFrag (d : C) (n : N) (p : Endpoint E) (g : E) (σ : Sign) : List (LocalStep E C) :=
+  [.duplicate p g σ, .transfer ⟨g, σ⟩ A.e0, .compute (d + A.msg (.register n ⟨g, σ⟩)),
     .write A.e0 d (A.msg (.register n ⟨g, σ⟩))]
 
 /-- C11.1: the User program. -/
@@ -106,11 +106,11 @@ def userP (I : Instance E C) (τ : I.T) : SProg I τ where
   Rh _ _ := True
 
 /-- C11.2.2: `RegisterAllowed(Λ, n, f)`. -/
-def RegisterAllowed (Λ : LView E C) (D : List (N × Endpoint E)) (n : N) (f : Endpoint E) : Prop :=
+def RegisterAllowed (Λ : LocalView E C) (D : List (N × Endpoint E)) (n : N) (f : Endpoint E) : Prop :=
   Λ.owned f ∧ f ≠ A.e0.dual ∧ n ∉ regNames D
 
 /-- C11.2: Root's handlers, for a message `m` read through `p`. -/
-def RootH (Λ : LView E C) (x : List (N × Endpoint E) × List (Job N E K)) (p : Endpoint E) (m : C)
+def RootH (Λ : LocalView E C) (x : List (N × Endpoint E) × List (Job N E K)) (p : Endpoint E) (m : C)
     (x' : List (N × Endpoint E) × List (Job N E K)) : Prop :=
   x' = x ∨
   (p = A.e0.dual ∧ ∃ n k, A.req m = some (.create n k) ∧ x' = (x.1, x.2 ++ [.create n k])) ∨
@@ -121,13 +121,13 @@ def RootH (Λ : LView E C) (x : List (N × Endpoint E) × List (Job N E K)) (p :
   (∃ n, A.req m = some (.lookup n) ∧ x' = (x.1, x.2 ++ [.connect n p]))
 
 /-- C11.2: Root's transitions. -/
-def RootT (x : List (N × Endpoint E) × List (Job N E K)) (o : List (LStep E C))
+def RootT (x : List (N × Endpoint E) × List (Job N E K)) (o : List (LocalStep E C))
     (x' : List (N × Endpoint E) × List (Job N E K)) : Prop :=
   (∃ j js, x.2 = j :: js ∧ o = [] ∧ x' = (x.1, js)) ∨
   (∃ n k js e σ, x.2 = .create n k :: js ∧ n ∉ regNames x.1 ∧
-    o = [.comp (A.renc x + A.init k), .spawn (A.init k) e σ] ∧ x' = ((n, ⟨e, σ⟩) :: x.1, js)) ∨
+    o = [.compute (A.renc x + A.init k), .spawn (A.init k) e σ] ∧ x' = ((n, ⟨e, σ⟩) :: x.1, js)) ∨
   (∃ n p js q f σ, x.2 = .connect n p :: js ∧ (n, q) ∈ x.1 ∧
-    o = [.dup q f σ, .xfer ⟨f, σ⟩ p] ∧ x' = (x.1, js))
+    o = [.duplicate q f σ, .transfer ⟨f, σ⟩ p] ∧ x' = (x.1, js))
 
 /-- C11.2: the Root program. -/
 def rootP (I : Instance E C) (τ : I.T) : SProg I τ where

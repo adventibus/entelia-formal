@@ -77,17 +77,17 @@ def CarriesAnyEnvironmentMessage (π : Protocol E Msg) (v : Msgs Msg) : Prop := 
       registry has `d` reserved;
     * from `Endpoint(d)`, a commit that reads an `env` message ends in `Endpoint(d)`.
     Intermediate data is not constrained. -/
-def AcceptsEnvironment (π : Protocol E Msg) (ρ : EnvironmentInterpretation E (Msgs Msg)) (Λ : LView E (Msgs Msg))
-    (lw : List (LStep E (Msgs Msg))) : Prop :=
+def AcceptsEnvironment (π : Protocol E Msg) (ρ : EnvironmentInterpretation E (Msgs Msg)) (Λ : LocalView E (Msgs Msg))
+    (lw : List (LocalStep E (Msgs Msg))) : Prop :=
   ∀ Λ', lviewAfter Λ lw = some Λ' →
-    (∀ h, ρ.ref Λ.priv = some (.pending h) →
-      ρ.ref Λ'.priv = some (.pending h) ∨
-      ∃ d, ρ.ref Λ'.priv = some (.endpoint d) ∧ Λ'.owned d ∧ ¬ ρ.entry Λ'.priv d ∧
-        (ρ.isRegistry Λ'.priv → ρ.reserved Λ'.priv d) ∧
-        ∃ (i : Nat), ∃ u v, lw[i]? = some (LStep.read h u v) ∧ CarriesEnvironmentMessage π v d) ∧
-    (∀ d, ρ.ref Λ.priv = some (.endpoint d) →
-      (∃ (i : Nat), ∃ p u v, lw[i]? = some (LStep.read p u v) ∧ CarriesAnyEnvironmentMessage π v) →
-      ρ.ref Λ'.priv = some (.endpoint d))
+    (∀ h, ρ.ref Λ.data = some (.pending h) →
+      ρ.ref Λ'.data = some (.pending h) ∨
+      ∃ d, ρ.ref Λ'.data = some (.endpoint d) ∧ Λ'.owned d ∧ ¬ ρ.entry Λ'.data d ∧
+        (ρ.isRegistry Λ'.data → ρ.reserved Λ'.data d) ∧
+        ∃ (i : Nat), ∃ u v, lw[i]? = some (LocalStep.read h u v) ∧ CarriesEnvironmentMessage π v d) ∧
+    (∀ d, ρ.ref Λ.data = some (.endpoint d) →
+      (∃ (i : Nat), ∃ p u v, lw[i]? = some (LocalStep.read p u v) ∧ CarriesAnyEnvironmentMessage π v) →
+      ρ.ref Λ'.data = some (.endpoint d))
 
 /-- The child's clause (H3, conformance part) on its retained history. -/
 def EnvironmentAcceptanceContract (π : Protocol E Msg) (ρ : EnvironmentInterpretation E (Msgs Msg)) (h : List (CommittedExecution E (Msgs Msg))) :
@@ -97,16 +97,16 @@ def EnvironmentAcceptanceContract (π : Protocol E Msg) (ρ : EnvironmentInterpr
 /-! ## The requester's E3 delivery (C6.1) -/
 
 /-- No `env` message occurrence is written through `g` in `lw` (H2 for other commits). -/
-def NoEnvironmentMessageOn (π : Protocol E Msg) (g : Endpoint E) (lw : List (LStep E (Msgs Msg))) : Prop :=
-  ∀ (j : Nat), ∀ u v, lw[j]? = some (LStep.write g u v) → ¬ CarriesAnyEnvironmentMessage π v
+def NoEnvironmentMessageOn (π : Protocol E Msg) (g : Endpoint E) (lw : List (LocalStep E (Msgs Msg))) : Prop :=
+  ∀ (j : Nat), ∀ u v, lw[j]? = some (LocalStep.write g u v) → ¬ CarriesAnyEnvironmentMessage π v
 
 /-- Exactly one `env` message occurrence is written through `g` in `lw`: copy 0 of `μ`, with
     `env(μ) = d`, in the write at `i`. -/
-def OneEnvironmentMessageOn (π : Protocol E Msg) (g : Endpoint E) (d : Endpoint E) (lw : List (LStep E (Msgs Msg))) :
+def OneEnvironmentMessageOn (π : Protocol E Msg) (g : Endpoint E) (d : Endpoint E) (lw : List (LocalStep E (Msgs Msg))) :
     Prop :=
-  ∃ (i : Nat), ∃ u v μ, lw[i]? = some (LStep.write g u v) ∧ π.env μ = some d ∧
+  ∃ (i : Nat), ∃ u v μ, lw[i]? = some (LocalStep.write g u v) ∧ π.env μ = some d ∧
     Msgs.count μ v = 1 ∧
-    ∀ (j : Nat), ∀ u' v' μ', lw[j]? = some (LStep.write g u' v') → π.env μ' ≠ none →
+    ∀ (j : Nat), ∀ u' v' μ', lw[j]? = some (LocalStep.write g u' v') → π.env μ' ≠ none →
       0 < Msgs.count μ' v' → j = i ∧ μ' = μ
 
 /-- C6.1, E3 delivery: one commit of the requester holding the handover end `g` gives the
@@ -117,19 +117,19 @@ def OneEnvironmentMessageOn (π : Protocol E Msg) (g : Endpoint E) (d : Endpoint
       keeps `d̄`.
     `r = none` is the second case. -/
 def EnvironmentDelivery (π : Protocol E Msg) (g : Endpoint E) (r : Option (Endpoint E)) (d : Endpoint E)
-    (lw : List (LStep E (Msgs Msg))) : Prop :=
+    (lw : List (LocalStep E (Msgs Msg))) : Prop :=
   OneEnvironmentMessageOn π g d lw ∧
   match r with
-  | some r => ∃ (i j : Nat), ∃ f σ, lw[i]? = some (LStep.dup r f σ) ∧ d = ⟨f, σ⟩ ∧
-      lw[j]? = some (LStep.xfer d g)
-  | none => ∃ (i : Nat), ∃ f σ, lw[i]? = some (LStep.dup g f σ) ∧ d = ⟨f, σ.flip⟩
+  | some r => ∃ (i j : Nat), ∃ f σ, lw[i]? = some (LocalStep.duplicate r f σ) ∧ d = ⟨f, σ⟩ ∧
+      lw[j]? = some (LocalStep.transfer d g)
+  | none => ∃ (i : Nat), ∃ f σ, lw[i]? = some (LocalStep.duplicate g f σ) ∧ d = ⟨f, σ.flip⟩
 
 /-! ## Persistent access (C6.2 X4.2) -/
 
 /-- C6.2: persistent access of `creB` to registry `creR` through `d`, in state `s` (actual
     names): `B`'s RegistryRef is `Endpoint(d)`, `d ∈ O_B`, and `o(d̄) = R`. -/
 def PersistentAccess (M0 : RawState4 U E C) (ρ : EnvironmentInterpretation E C) {W X : Type}
-    (s : DState W X U E C) (creB creR : ExecutorIdentity U) (d : Endpoint E) : Prop :=
+    (s : DEMState W X U E C) (creB creR : ExecutorIdentity U) (d : Endpoint E) : Prop :=
   ∃ b dB, (identities M0 s.k.J).executor b = some creB ∧ s.k.M.2.lookup b = some dB ∧
     ρ.ref dB = some (.endpoint d) ∧ ownerOf s.k.M d = some b ∧ OwnerIs M0 s creR d.dual
 

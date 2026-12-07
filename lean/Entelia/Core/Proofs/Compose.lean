@@ -38,7 +38,7 @@ local notation "E" => CName E0 X
 
 /-- A step of a CEM run in which the User `u₀` and Root `r₀` conform with canonical names. -/
 def AdminStep (A : Admin N E K C) (I : Instance E C) (τu τr : I.T) (M0 : RawState4 U E C)
-    (u0 r0 : U) (s : DState W X U E C) (l : Label W X U E C) (s' : DState W X U E C) : Prop :=
+    (u0 r0 : U) (s : DEMState W X U E C) (l : Label W X U E C) (s' : DEMState W X U E C) : Prop :=
   CStepL I.ℓ M0 s l s' ∧ ConfBy (A.userP I τu) (.initial u0) s l ∧
     ConfBy (A.rootP I τr) (.initial r0) s l
 
@@ -50,9 +50,9 @@ theorem steps_mono {α : Type} {R R' : α → α → Prop} (h : ∀ a b, R a b �
 
 /-! ## The User never ends and keeps `e₀⁺` -/
 
-/-- A User commit contains no `term`. -/
-theorem user_noterm (A : Admin N E K C) {τ : I.T} {Λ : LView E C} {lw : List (LStep E C)} (hB : (A.userP I τ).B Λ lw) :
-    LStep.term ∉ lw := by
+/-- A User commit contains no `terminate`. -/
+theorem user_noterm (A : Admin N E K C) {τ : I.T} {Λ : LocalView E C} {lw : List (LocalStep E C)} (hB : (A.userP I τ).B Λ lw) :
+    LocalStep.terminate ∉ lw := by
   obtain ⟨_, _, ⟨rfl, _⟩ | ⟨wi, _, _, _, o, x', f, hi, ht, hf, rfl, _⟩⟩ := hB
   · exact List.not_mem_nil
   · intro hm
@@ -67,19 +67,19 @@ theorem user_noterm (A : Admin N E K C) {τ : I.T} {Λ : LView E C} {lw : List (
       · simp at hm
       · exact List.not_mem_nil hm
 
-/-- A realization of a local execution without `term` contains no `terminate`. -/
+/-- A realization of a local execution without `terminate` contains no `terminate`. -/
 theorem rpath_norede {a : U} :
-    ∀ {ρ : E → E} {α : Endpoint E → C} {lw : List (LStep E C)} {t : List (GlobalStep U E C)}
-      {ρn : E → E}, RPath a ρ α lw t ρn → LStep.term ∉ lw → ∀ b, GlobalStep.terminate b ∉ t
+    ∀ {ρ : E → E} {α : Endpoint E → C} {lw : List (LocalStep E C)} {t : List (GlobalStep U E C)}
+      {ρn : E → E}, RealizationWalk a ρ α lw t ρn → LocalStep.terminate ∉ lw → ∀ b, GlobalStep.terminate b ∉ t
   | _, _, [], [], _, _, _, _, h => absurd h List.not_mem_nil
   | _, _, [], _ :: _, _, h, _, _, _ => absurd h id
-  | _, _, s :: _, [], _, h, _, _, _ => by cases s <;> simp [RPath] at h
+  | _, _, s :: _, [], _, h, _, _, _ => by cases s <;> simp [RealizationWalk] at h
   | ρ, α, s :: lw, t0 :: t, ρn, h, hn, b, hb => by
-    have hn' : LStep.term ∉ lw := fun h' => hn (List.mem_cons_of_mem _ h')
+    have hn' : LocalStep.terminate ∉ lw := fun h' => hn (List.mem_cons_of_mem _ h')
     cases s with
-    | comp => obtain ⟨rfl, h⟩ := h; rcases List.mem_cons.1 hb with h1 | h1
-              · cases h1
-              · exact rpath_norede h hn' b h1
+    | compute => obtain ⟨rfl, h⟩ := h; rcases List.mem_cons.1 hb with h1 | h1
+                 · cases h1
+                 · exact rpath_norede h hn' b h1
     | write => obtain ⟨rfl, h⟩ := h; rcases List.mem_cons.1 hb with h1 | h1
                · cases h1
                · exact rpath_norede h hn' b h1
@@ -89,16 +89,16 @@ theorem rpath_norede {a : U} :
     | spawn => obtain ⟨_, _, rfl, h⟩ := h; rcases List.mem_cons.1 hb with h1 | h1
                · cases h1
                · exact rpath_norede h hn' b h1
-    | dup => obtain ⟨_, _, rfl, h⟩ := h; rcases List.mem_cons.1 hb with h1 | h1
-             · cases h1
-             · exact rpath_norede h hn' b h1
-    | xfer => obtain ⟨_, rfl, h⟩ := h; rcases List.mem_cons.1 hb with h1 | h1
-              · cases h1
-              · exact rpath_norede h hn' b h1
+    | duplicate => obtain ⟨_, _, rfl, h⟩ := h; rcases List.mem_cons.1 hb with h1 | h1
+                   · cases h1
+                   · exact rpath_norede h hn' b h1
+    | transfer => obtain ⟨_, rfl, h⟩ := h; rcases List.mem_cons.1 hb with h1 | h1
+                  · cases h1
+                  · exact rpath_norede h hn' b h1
     | close => obtain ⟨rfl, h⟩ := h; rcases List.mem_cons.1 hb with h1 | h1
                · cases h1
                · exact rpath_norede h hn' b h1
-    | term => exact absurd List.mem_cons_self hn
+    | terminate => exact absurd List.mem_cons_self hn
 
 /-- A path without `terminate` removes no executor. -/
 theorem path_dom_norede {ℓ : C → C → Prop} {a c : U} :
@@ -116,12 +116,12 @@ def LJ (M0 : RawState4 U E C) (u0 : U) (J : List (Record U E C)) : Prop :=
   u0 ∈ (replay M0 J).2.dom ∧ (identities M0 J).executor u0 = some (.initial u0)
 
 theorem lj_step (A : Admin N E K C) {τ : I.T} (hv : Valid4 M0) {u0 : U}
-    {s s' : DState W X U E C} {l : Label W X U E C} (hs : ReachD I.ℓ M0 s)
+    {s s' : DEMState W X U E C} {l : Label W X U E C} (hs : DEMReachable I.ℓ M0 s)
     (hst : CStepL I.ℓ M0 s l s') (hconf : ConfBy (A.userP I τ) (.initial u0) s l)
     (hL : PrefInv (LJ M0 u0) s.k.J) : PrefInv (LJ M0 u0) s'.k.J := by
-  have hs' : ReachD I.ℓ M0 s' := reachD_step hs ⟨l, hst.toD⟩
-  have hV : ValidE I.ℓ M0 s.k := reachable_valid hv s.k (d_1_reach (W := W) (X := X) s hs)
-  have hV' : ValidE I.ℓ M0 s'.k := reachable_valid hv s'.k (d_1_reach (W := W) (X := X) s' hs')
+  have hs' : DEMReachable I.ℓ M0 s' := distributedReachable_step hs ⟨l, hst.toD⟩
+  have hV : ValidE I.ℓ M0 s.k := reachable_valid hv s.k (projects_to_em_reachable (W := W) (X := X) s hs)
+  have hV' : ValidE I.ℓ M0 s'.k := reachable_valid hv s'.k (projects_to_em_reachable (W := W) (X := X) s' hs')
   have hfull := prefInv_full hL
   have hd0 : u0 ∈ s.k.M.2.dom := by rw [← hV.2.2.1]; exact hfull.1
   cases hst with
@@ -175,23 +175,23 @@ theorem lj_step (A : Admin N E K C) {τ : I.T} (hv : Valid4 M0) {u0 : U}
     conforms with canonical names, from `M₀` where it is live and owns `e₀⁺`. Worker faults
     and restores included. -/
 theorem core_user_owner (A : Admin N E K C) {τ : I.T} (hv : Valid4 M0) {u0 : U}
-    (hu0 : u0 ∈ M0.2.dom) (h0 : ownerOf M0 A.e0 = some u0) {s : DState W X U E C}
+    (hu0 : u0 ∈ M0.2.dom) (h0 : ownerOf M0 A.e0 = some u0) {s : DEMState W X U E C}
     (hs : StateMachine.Steps ⟨fun s s' => ∃ l, CStepL I.ℓ M0 s l s' ∧
-      ConfBy (A.userP I τ) (.initial u0) s l⟩ (dinit M0) s) :
+      ConfBy (A.userP I τ) (.initial u0) s l⟩ (distributedInit M0) s) :
     u0 ∈ s.k.M.2.dom ∧ (identities M0 s.k.J).executor u0 = some (.initial u0) ∧
       ownerOf s.k.M A.e0 = some u0 := by
-  have hinv : ∀ s1 s2 : DState W X U E C,
+  have hinv : ∀ s1 s2 : DEMState W X U E C,
       StateMachine.Steps ⟨fun s s' => ∃ l, CStepL I.ℓ M0 s l s' ∧
         ConfBy (A.userP I τ) (.initial u0) s l⟩ s1 s2 →
-      ReachD I.ℓ M0 s1 → PrefInv (LJ M0 u0) s1.k.J →
-      ReachD I.ℓ M0 s2 ∧ PrefInv (LJ M0 u0) s2.k.J := by
+      DEMReachable I.ℓ M0 s1 → PrefInv (LJ M0 u0) s1.k.J →
+      DEMReachable I.ℓ M0 s2 ∧ PrefInv (LJ M0 u0) s2.k.J := by
     intro s1 s2 h
     induction h with
     | refl => exact fun h1 hI => ⟨h1, hI⟩
     | step hst _ ih =>
       obtain ⟨l, h1, h2⟩ := hst
-      exact fun hr hI => ih (reachD_step hr ⟨l, h1.toD⟩) (lj_step A hv hr h1 h2 hI)
-  have hI0 : PrefInv (LJ M0 u0) (dinit (W := W) (X := X) M0).k.J := by
+      exact fun hr hI => ih (distributedReachable_step hr ⟨l, h1.toD⟩) (lj_step A hv hr h1 h2 hI)
+  have hI0 : PrefInv (LJ M0 u0) (distributedInit (W := W) (X := X) M0).k.J := by
     intro i _
     show LJ M0 u0 (List.take i [])
     rw [List.take_nil]
@@ -199,7 +199,7 @@ theorem core_user_owner (A : Admin N E K C) {τ : I.T} (hv : Valid4 M0) {u0 : U}
     show (if u0 ∈ M0.2.dom then some (ExecutorIdentity.initial u0) else none) = some (ExecutorIdentity.initial u0)
     rw [if_pos hu0]
   obtain ⟨hsr, hI⟩ := hinv _ _ hs (.refl _) hI0
-  have hV : ValidE I.ℓ M0 s.k := reachable_valid hv s.k (d_1_reach (W := W) (X := X) s hsr)
+  have hV : ValidE I.ℓ M0 s.k := reachable_valid hv s.k (projects_to_em_reachable (W := W) (X := X) s hsr)
   have hfull := prefInv_full hI
   have hd : u0 ∈ s.k.M.2.dom := by rw [← hV.2.2.1]; exact hfull.1
   obtain ⟨d, hdd⟩ := FinMap.mem_dom_iff_exists.1 hd
@@ -213,9 +213,9 @@ theorem core_config_endpoint (A : Admin N E K C) {τu τr : I.T} (hv : Valid4 M0
     (hge : ∀ x, A.rget (A.renc x) = some x) {u0 r0 : U} (hne : u0 ≠ r0) (hu0 : u0 ∈ M0.2.dom)
     (h0u : ownerOf M0 A.e0 = some u0) {d0 : C} (hd0 : M0.2.lookup r0 = some d0)
     (hx0 : A.rget d0 = some ([], [])) (h0r : ownerOf M0 A.e0.dual = some r0)
-    {s : DState W X U E C}
+    {s : DEMState W X U E C}
     (hs : StateMachine.Steps ⟨fun s s' => ∃ l, AdminStep A I τu τr M0 u0 r0 s l s'⟩
-      (dinit M0) s) :
+      (distributedInit M0) s) :
     ∀ b d x, (identities M0 s.k.J).executor b = some (.initial r0) → s.k.M.2.lookup b = some d →
       A.rget d = some x →
       ownerOf s.k.M A.e0.dual = some b ∧ (∀ n q, (n, q) ∈ x.1 → ownerOf s.k.M q = some b) ∧
@@ -244,9 +244,9 @@ section Provenance
 def WLast (A : Admin N E K C) (I : Instance E C) (τu : I.T) (M0 : RawState4 U E C) (u0 : U)
     (J : List (Record U E C)) : Prop :=
   ∀ J0 rec, J = J0 ++ [rec] → ∀ d v, GlobalStep.write A.e0 d v ∈ rec.steps → rec.actorIdentity = .initial u0 ∧
-    ∃ (Λ : LView E C) (lw : List (LStep E C)) (α : Endpoint E → C) (ρn : E → E),
-      (A.userP I τu).B Λ lw ∧ LStep.write A.e0 d v ∈ lw ∧
-      (replay M0 J0).2.lookup u0 = some Λ.priv ∧ RPath u0 id α lw rec.steps ρn
+    ∃ (Λ : LocalView E C) (lw : List (LocalStep E C)) (α : Endpoint E → C) (ρn : E → E),
+      (A.userP I τu).B Λ lw ∧ LocalStep.write A.e0 d v ∈ lw ∧
+      (replay M0 J0).2.lookup u0 = some Λ.data ∧ RealizationWalk u0 id α lw rec.steps ρn
 
 /-- A record of a journal satisfying a prefix invariant is the last record of a prefix that
     satisfies it. -/
@@ -261,12 +261,12 @@ theorem prefInv_mem {P : List (Record U E C) → Prop} {J : List (Record U E C)}
 
 /-- Under canonical names, a realized write is the local write. -/
 theorem rpath_write {a : U} {x : X} {n : Nat} {q : Endpoint E} {d v : C} :
-    ∀ {i : Nat} {α : Endpoint E → C} {lw : List (LStep E C)} {t : List (GlobalStep U E C)}
-      {ρn : E → E}, RPath a id α lw t ρn → Canonical x n i lw → PNames x n i t →
-      GlobalStep.write q d v ∈ t → LStep.write q d v ∈ lw
+    ∀ {i : Nat} {α : Endpoint E → C} {lw : List (LocalStep E C)} {t : List (GlobalStep U E C)}
+      {ρn : E → E}, RealizationWalk a id α lw t ρn → Canonical x n i lw → PNames x n i t →
+      GlobalStep.write q d v ∈ t → LocalStep.write q d v ∈ lw
   | _, _, [], [], _, _, _, _, h => absurd h List.not_mem_nil
   | _, _, [], _ :: _, _, h, _, _, _ => absurd h id
-  | _, _, s :: _, [], _, h, _, _, _ => by cases s <;> simp [RPath] at h
+  | _, _, s :: _, [], _, h, _, _, _ => by cases s <;> simp [RealizationWalk] at h
   | i, α, s0 :: lw, t0 :: w, ρn, h, ⟨hc0, hc⟩, ⟨hp0, hp⟩, hm => by
     cases s0 with
     | spawn v e σ =>
@@ -277,7 +277,7 @@ theorem rpath_write {a : U} {x : X} {n : Nat} {q : Endpoint E} {d v : C} :
       rcases List.mem_cons.1 hm with h3 | h3
       · cases h3
       · exact List.mem_cons_of_mem _ (rpath_write hr hc hp h3)
-    | dup q' f σ =>
+    | duplicate q' f σ =>
       obtain ⟨c, f', rfl, hr⟩ := h
       have h1 : f = .alloc x n i := hc0 f rfl
       have h2 : f' = .alloc x n i := hp0 f' rfl
@@ -285,12 +285,12 @@ theorem rpath_write {a : U} {x : X} {n : Nat} {q : Endpoint E} {d v : C} :
       rcases List.mem_cons.1 hm with h3 | h3
       · cases h3
       · exact List.mem_cons_of_mem _ (rpath_write hr hc hp h3)
-    | xfer =>
+    | transfer =>
       obtain ⟨_, rfl, hr⟩ := h
       rcases List.mem_cons.1 hm with h3 | h3
       · cases h3
       · exact List.mem_cons_of_mem _ (rpath_write hr hc hp h3)
-    | comp =>
+    | compute =>
       obtain ⟨rfl, hr⟩ := h
       rcases List.mem_cons.1 hm with h3 | h3
       · cases h3
@@ -299,7 +299,7 @@ theorem rpath_write {a : U} {x : X} {n : Nat} {q : Endpoint E} {d v : C} :
       obtain ⟨rfl, hr⟩ := h
       rcases List.mem_cons.1 hm with h3 | h3
       · injection h3 with h4 h5 h6
-        rw [rn_id] at h4
+        rw [renameEndpoint_id] at h4
         subst h4 h5 h6
         exact List.mem_cons_self
       · exact List.mem_cons_of_mem _ (rpath_write hr hc hp h3)
@@ -313,7 +313,7 @@ theorem rpath_write {a : U} {x : X} {n : Nat} {q : Endpoint E} {d v : C} :
       rcases List.mem_cons.1 hm with h3 | h3
       · cases h3
       · exact List.mem_cons_of_mem _ (rpath_write hr hc hp h3)
-    | term =>
+    | terminate =>
       obtain ⟨rfl, hr⟩ := h
       rcases List.mem_cons.1 hm with h3 | h3
       · cases h3
@@ -336,18 +336,18 @@ theorem execPath_write_owner {ℓ : C → C → Prop} {a c : U} {p : Endpoint E}
         exact execPath_write_owner hw hp' hm
 
 theorem wj_step (A : Admin N E K C) {τu τr : I.T} (hv : Valid4 M0) {u0 r0 : U}
-    (hu0 : u0 ∈ M0.2.dom) (h0u : ownerOf M0 A.e0 = some u0) {s s' : DState W X U E C}
+    (hu0 : u0 ∈ M0.2.dom) (h0u : ownerOf M0 A.e0 = some u0) {s s' : DEMState W X U E C}
     {l : Label W X U E C}
     (hs : StateMachine.Steps ⟨fun s s' => ∃ l, AdminStep A I τu τr M0 u0 r0 s l s'⟩
-      (dinit M0) s)
+      (distributedInit M0) s)
     (hst : AdminStep A I τu τr M0 u0 r0 s l s') (hW : PrefInv (WLast A I τu M0 u0) s.k.J) :
     PrefInv (WLast A I τu M0 u0) s'.k.J := by
   obtain ⟨hst, hconf, _⟩ := hst
   obtain ⟨_, hex, hown⟩ := core_user_owner A hv hu0 h0u
     (steps_mono (fun _ _ ⟨l, h1, h2, _⟩ => ⟨l, h1, h2⟩) hs)
-  have hreach : ReachD I.ℓ M0 s :=
+  have hreach : DEMReachable I.ℓ M0 s :=
     CReach.toD (steps_mono (fun _ _ ⟨l, h, _⟩ => ⟨l, h⟩) hs : CReach I.ℓ M0 s)
-  have hV : ValidE I.ℓ M0 s.k := reachable_valid hv s.k (d_1_reach (W := W) (X := X) s hreach)
+  have hV : ValidE I.ℓ M0 s.k := reachable_valid hv s.k (projects_to_em_reachable (W := W) (X := X) s hreach)
   cases hst with
   | other h hne =>
     cases h with
@@ -383,7 +383,7 @@ theorem wj_step (A : Admin N E K C) {τu τr : I.T} (hv : Valid4 M0) {u0 r0 : U}
     have hc : cre' = .initial u0 := Option.some.inj (hid.symm.trans hex)
     subst hc
     obtain ⟨hp, hcan⟩ := hconf w x n lw rfl _ hR
-    obtain ⟨a', hea, hla, _⟩ := ((reachD_simInv hv hreach).2 _ _ hR).2
+    obtain ⟨a', hea, hla, _⟩ := ((relatedInvariant_of_reachable hv hreach).2 _ _ hR).2
     have ha' : a' = u0 := hV.2.2.2.2.2.1 a' u0 _ hea hex
     subst ha'
     rcases hp with rfl | hp
@@ -396,13 +396,13 @@ theorem wj_step (A : Admin N E K C) {τu τr : I.T} (hv : Valid4 M0) {u0 r0 : U}
 /-- Every record of the history writes at `e₀⁺` only by the User, in a step of its program,
     realized from a view whose data is the User's data after the records before it. -/
 theorem core_writes (A : Admin N E K C) {τu τr : I.T} (hv : Valid4 M0) {u0 r0 : U}
-    (hu0 : u0 ∈ M0.2.dom) (h0u : ownerOf M0 A.e0 = some u0) {s : DState W X U E C}
+    (hu0 : u0 ∈ M0.2.dom) (h0u : ownerOf M0 A.e0 = some u0) {s : DEMState W X U E C}
     (hs : StateMachine.Steps ⟨fun s s' => ∃ l, AdminStep A I τu τr M0 u0 r0 s l s'⟩
-      (dinit M0) s) :
+      (distributedInit M0) s) :
     PrefInv (WLast A I τu M0 u0) s.k.J := by
-  have key : ∀ s1 s2 : DState W X U E C,
+  have key : ∀ s1 s2 : DEMState W X U E C,
       StateMachine.Steps ⟨fun s s' => ∃ l, AdminStep A I τu τr M0 u0 r0 s l s'⟩ s1 s2 →
-      StateMachine.Steps ⟨fun s s' => ∃ l, AdminStep A I τu τr M0 u0 r0 s l s'⟩ (dinit M0) s1 →
+      StateMachine.Steps ⟨fun s s' => ∃ l, AdminStep A I τu τr M0 u0 r0 s l s'⟩ (distributedInit M0) s1 →
       PrefInv (WLast A I τu M0 u0) s1.k.J → PrefInv (WLast A I τu M0 u0) s2.k.J := by
     intro s1 s2 h
     induction h with
@@ -413,7 +413,7 @@ theorem core_writes (A : Admin N E K C) {τu τr : I.T} (hv : Valid4 M0) {u0 r0 
         (wj_step A hv hu0 h0u h0 hst hW)
   refine key _ _ hs (.refl _) ?_
   intro i _ J0 rec he
-  have : J0 ++ [rec] = [] := by simpa [dinit, init] using he.symm
+  have : J0 ++ [rec] = [] := by simpa [distributedInit, init] using he.symm
   simp at this
 
 end Provenance
@@ -492,19 +492,19 @@ variable {Im : Instance (CName E0 X) (Msgs Msg)} {M0m : RawState4 U (CName E0 X)
     inputs. -/
 theorem core_provenance (A : Admin N E K (Msgs Msg)) {τu τr : Im.T} (hv : Valid4 M0m)
     (hpl : ∀ p, pl M0m p = 0) {u0 r0 : U} (hu0 : u0 ∈ M0m.2.dom)
-    (h0u : ownerOf M0m A.e0 = some u0) {s : DState W X U E (Msgs Msg)}
+    (h0u : ownerOf M0m A.e0 = some u0) {s : DEMState W X U E (Msgs Msg)}
     (hs : StateMachine.Steps ⟨fun s s' => ∃ l, AdminStep A Im τu τr M0m u0 r0 s l s'⟩
-      (dinit M0m) s)
+      (distributedInit M0m) s)
     (n : Nat) {rec : Record U E (Msgs Msg)} {u v : Msgs Msg} {m : Msg}
     (hrec : rec ∈ s.k.J.take n) (hr : GlobalStep.read A.e0 u v ∈ rec.steps)
     (hm : 0 < Msgs.count m v) :
     ∃ rec' ∈ s.k.J.take n, rec'.actorIdentity = .initial u0 ∧
-      ∃ (Λ : LView E (Msgs Msg)) (lw : List (LStep E (Msgs Msg))) (d v' : Msgs Msg),
-        (A.userP Im τu).B Λ lw ∧ LStep.write A.e0 d v' ∈ lw ∧ 0 < Msgs.count m v' ∧
-        (∃ J0, (J0 ++ [rec']) <+: s.k.J.take n ∧ (replay M0m J0).2.lookup u0 = some Λ.priv ∧
-          ∃ (α : Endpoint E → Msgs Msg) (ρn : E → E), RPath u0 id α lw rec'.steps ρn) ∧
+      ∃ (Λ : LocalView E (Msgs Msg)) (lw : List (LocalStep E (Msgs Msg))) (d v' : Msgs Msg),
+        (A.userP Im τu).B Λ lw ∧ LocalStep.write A.e0 d v' ∈ lw ∧ 0 < Msgs.count m v' ∧
+        (∃ J0, (J0 ++ [rec']) <+: s.k.J.take n ∧ (replay M0m J0).2.lookup u0 = some Λ.data ∧
+          ∃ (α : Endpoint E → Msgs Msg) (ρn : E → E), RealizationWalk u0 id α lw rec'.steps ρn) ∧
         ∃ (x0 : List (Item N E K)) (evs : List (Ev E (Msgs Msg) (List (Item N E K))))
-          (i : Item N E K), A.uget Λ.priv = some x0 ∧
+          (i : Item N E K), A.uget Λ.data = some x0 ∧
           (∃ wi Λk xk, (A.userP Im τu).Intake Λ x0 wi Λk xk evs) ∧
           (i ∈ x0 ∨ ∃ l, Ev.ext l ∈ evs ∧ i ∈ l) ∧ A.ReqOf i v' := by
   have hreach : CReach Im.ℓ M0m s := steps_mono (fun _ _ ⟨l, h, _⟩ => ⟨l, h⟩) hs
@@ -526,8 +526,8 @@ end Messages
 theorem core_names (A : Admin N E K C) {τr : I.T} (hv : Valid4 M0)
     (hB : I.B τr = (A.rootP I τr).B) (hVal : (A.rootP I τr).Valid)
     (hIA : InitAgree I τr (A.rootP I τr)) {Aset : ExecutorIdentity U → Prop} {T : I.T → Prop}
-    (hinit : InitTypedIn I T M0 Aset) {s : DState W X U E C}
-    (hs : StateMachine.Steps ⟨fun s s' => ∃ l, GStepL I M0 Aset T s l s'⟩ (dinit M0) s)
+    (hinit : InitTypedIn I T M0 Aset) {s : DEMState W X U E C}
+    (hs : StateMachine.Steps ⟨fun s s' => ∃ l, GStepL I M0 Aset T s l s'⟩ (distributedInit M0) s)
     {b : U} {c : ExecutorIdentity U} {d d0 : C} (hb : (identities M0 s.k.J).executor b = some c) (hA : Aset c)
     (hd : s.k.M.2.lookup b = some d) (hc : creData M0 s.k.J c = some d0)
     (hty : typeOf I d0 = some τr) :

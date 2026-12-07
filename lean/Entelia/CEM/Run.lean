@@ -69,7 +69,7 @@ inductive Msg where
 
 abbrev E := CName Nat Nat
 abbrev D := Msgs Msg
-abbrev S := DState Nat Nat Nat E D
+abbrev S := DEMState Nat Nat Nat E D
 
 def mk (l : List Msg) : D := Msgs.mk l
 
@@ -159,23 +159,23 @@ def decD (d : D) : Option Nat :=
 
 /-- The user program (K9): write messages it takes as external input on an endpoint, or
     read a message, keeping its state. -/
-inductive UserStep (Λ : LView E D) : List (LStep E D) → Prop
-  | send (p : Endpoint E) (m : D) : UserStep Λ [.comp (mk [.user] + m), .write p (mk [.user]) m]
-  | recv (p : Endpoint E) (u v : D) : UserStep Λ [.read p u v, .comp (mk [.user])]
+inductive UserStep (Λ : LocalView E D) : List (LocalStep E D) → Prop
+  | send (p : Endpoint E) (m : D) : UserStep Λ [.compute (mk [.user] + m), .write p (mk [.user]) m]
+  | recv (p : Endpoint E) (u v : D) : UserStep Λ [.read p u v, .compute (mk [.user])]
 
 /-- A developer program: write a message on an endpoint, keeping its state. -/
-inductive DevStep (Λ : LView E D) : List (LStep E D) → Prop
+inductive DevStep (Λ : LocalView E D) : List (LocalStep E D) → Prop
   | send (k : Nat) (p : Endpoint E) (m : D) :
-      decD Λ.priv = some k → DevStep Λ [.comp (mk [.dev k] + m), .write p (mk [.dev k]) m]
+      decD Λ.data = some k → DevStep Λ [.compute (mk [.dev k] + m), .write p (mk [.dev k]) m]
 
 /-- The programs, the empty execution included (S2.4): a step of the type's program that is
     locally legal on the view (SEM clause 2). -/
-def B : Ty → LView E D → List (LStep E D) → Prop
-  | .user, Λ, lw => lw = [] ∨ (UserStep Λ lw ∧ ∃ r, LExec (fun _ _ => True) Λ lw r)
-  | .root, Λ, lw => lw = [] ∨ (RegStep Rg Λ lw ∧ ∃ r, LExec (fun _ _ => True) Λ lw r)
+def B : Ty → LocalView E D → List (LocalStep E D) → Prop
+  | .user, Λ, lw => lw = [] ∨ (UserStep Λ lw ∧ ∃ r, LocalExecution (fun _ _ => True) Λ lw r)
+  | .root, Λ, lw => lw = [] ∨ (RegStep Rg Λ lw ∧ ∃ r, LocalExecution (fun _ _ => True) Λ lw r)
   | .prov, Λ, lw => lw = [] ∨
-      (ProvStep decP encP Prov id Λ lw ∧ ∃ r, LExec (fun _ _ => True) Λ lw r)
-  | .dev, Λ, lw => lw = [] ∨ (DevStep Λ lw ∧ ∃ r, LExec (fun _ _ => True) Λ lw r)
+      (ProvStep decP encP Prov id Λ lw ∧ ∃ r, LocalExecution (fun _ _ => True) Λ lw r)
+  | .dev, Λ, lw => lw = [] ∨ (DevStep Λ lw ∧ ∃ r, LocalExecution (fun _ _ => True) Λ lw r)
 
 /-- The CEM instance of this run. -/
 abbrev I : Instance E D := cemInstance E Msg Ty St Init B decM
@@ -200,18 +200,18 @@ theorem kept : KeptFor I (fun _ => True) := by
   have hp := lexec_priv hlx
   cases τ with
   | user =>
-    change w = [] ∨ (UserStep Λ w ∧ ∃ r, LExec (fun _ _ => True) Λ w r) at hB
+    change w = [] ∨ (UserStep Λ w ∧ ∃ r, LocalExecution (fun _ _ => True) Λ w r) at hB
     rcases hB with rfl | ⟨h, _⟩
     · exact absurd rfl hlx.1
     · cases h <;> (rw [hp]; rfl)
   | root =>
-    change w = [] ∨ (RegStep Rg Λ w ∧ ∃ r, LExec (fun _ _ => True) Λ w r) at hB
+    change w = [] ∨ (RegStep Rg Λ w ∧ ∃ r, LocalExecution (fun _ _ => True) Λ w r) at hB
     rcases hB with rfl | ⟨h, _⟩
     · exact absurd rfl hlx.1
     · obtain ⟨st, hs⟩ := regStep_priv h
       rw [hp, hs]; rfl
   | prov =>
-    change w = [] ∨ (ProvStep decP encP Prov id Λ w ∧ ∃ r, LExec (fun _ _ => True) Λ w r) at hB
+    change w = [] ∨ (ProvStep decP encP Prov id Λ w ∧ ∃ r, LocalExecution (fun _ _ => True) Λ w r) at hB
     rcases hB with rfl | ⟨h, _⟩
     · exact absurd rfl hlx.1
     · cases h with
@@ -219,7 +219,7 @@ theorem kept : KeptFor I (fun _ => True) := by
       | handback st ps hd => rw [hp, lpriv_xfers]; exact typeOf_decP hd
       | stop st hd => rw [hp]; exact typeOf_decP hd
   | dev =>
-    change w = [] ∨ (DevStep Λ w ∧ ∃ r, LExec (fun _ _ => True) Λ w r) at hB
+    change w = [] ∨ (DevStep Λ w ∧ ∃ r, LocalExecution (fun _ _ => True) Λ w r) at hB
     rcases hB with rfl | ⟨h, _⟩
     · exact absurd rfl hlx.1
     · cases h; rw [hp]; rfl
@@ -229,49 +229,49 @@ theorem children : ChildrenFor I (fun _ => True) := by
   intro τ _ Λ w v e σ hB hs
   cases τ with
   | user =>
-    change w = [] ∨ (UserStep Λ w ∧ ∃ r, LExec (fun _ _ => True) Λ w r) at hB
+    change w = [] ∨ (UserStep Λ w ∧ ∃ r, LocalExecution (fun _ _ => True) Λ w r) at hB
     rcases hB with rfl | ⟨h, _⟩
     · cases hs
     · cases h <;> simp at hs
   | root =>
-    change w = [] ∨ (RegStep Rg Λ w ∧ ∃ r, LExec (fun _ _ => True) Λ w r) at hB
+    change w = [] ∨ (RegStep Rg Λ w ∧ ∃ r, LocalExecution (fun _ _ => True) Λ w r) at hB
     rcases hB with rfl | ⟨h, _⟩
     · cases hs
     · obtain ⟨q, rfl⟩ := regStep_spawn h hs
       exact ⟨.prov, q, rfl, trivial⟩
   | prov =>
-    change w = [] ∨ (ProvStep decP encP Prov id Λ w ∧ ∃ r, LExec (fun _ _ => True) Λ w r) at hB
+    change w = [] ∨ (ProvStep decP encP Prov id Λ w ∧ ∃ r, LocalExecution (fun _ _ => True) Λ w r) at hB
     rcases hB with rfl | ⟨h, _⟩
     · cases hs
     · obtain ⟨_, _, k, _, rfl⟩ := provStep_spawn h hs
       exact ⟨.dev, k, rfl, trivial⟩
   | dev =>
-    change w = [] ∨ (DevStep Λ w ∧ ∃ r, LExec (fun _ _ => True) Λ w r) at hB
+    change w = [] ∨ (DevStep Λ w ∧ ∃ r, LocalExecution (fun _ _ => True) Λ w r) at hB
     rcases hB with rfl | ⟨h, _⟩
     · cases hs
     · cases h; simp at hs
 
-theorem userStep_congr {Λ1 Λ2 : LView E D} {lw : List (LStep E D)} (h : UserStep Λ1 lw) :
+theorem userStep_congr {Λ1 Λ2 : LocalView E D} {lw : List (LocalStep E D)} (h : UserStep Λ1 lw) :
     UserStep Λ2 lw := by
   cases h with
   | send p m => exact .send p m
   | recv p u v => exact .recv p u v
 
-theorem devStep_congr {Λ1 Λ2 : LView E D} {lw : List (LStep E D)} (h : DevStep Λ1 lw)
-    (hp : Λ1.priv = Λ2.priv) : DevStep Λ2 lw := by
+theorem devStep_congr {Λ1 Λ2 : LocalView E D} {lw : List (LocalStep E D)} (h : DevStep Λ1 lw)
+    (hp : Λ1.data = Λ2.data) : DevStep Λ2 lw := by
   cases h with
   | send k p m hd => exact .send k p m (hp ▸ hd)
 
-theorem lexec_congr {Λ1 Λ2 : LView E D} {lw : List (LStep E D)} (h : Λ1.Agree Λ2)
-    (hl : ∃ r, LExec (fun _ _ => True) Λ1 lw r) : ∃ r, LExec (fun _ _ => True) Λ2 lw r := by
+theorem lexec_congr {Λ1 Λ2 : LocalView E D} {lw : List (LocalStep E D)} (h : Λ1.Agree Λ2)
+    (hl : ∃ r, LocalExecution (fun _ _ => True) Λ1 lw r) : ∃ r, LocalExecution (fun _ _ => True) Λ2 lw r := by
   obtain ⟨r, hne, hp⟩ := hl
-  obtain ⟨r2, h2, _⟩ := lExecPath_agree lw Λ1 Λ2 r h hp
+  obtain ⟨r2, h2, _⟩ := localExecutionPath_agree lw Λ1 Λ2 r h hp
   exact ⟨r2, hne, h2⟩
 
-theorem agree_symm' {Λ1 Λ2 : LView E D} (h : Λ1.Agree Λ2) : Λ2.Agree Λ1 :=
-  ⟨h.priv.symm, fun r => (h.owned r).symm, fun r hr => (h.inc r ((h.owned r).2 hr)).symm⟩
+theorem agree_symm' {Λ1 Λ2 : LocalView E D} (h : Λ1.Agree Λ2) : Λ2.Agree Λ1 :=
+  ⟨h.data.symm, fun r => (h.owned r).symm, fun r hr => (h.incoming r ((h.owned r).2 hr)).symm⟩
 
-theorem b_congr {τ : Ty} {Λ1 Λ2 : LView E D} {lw : List (LStep E D)} (h : Λ1.Agree Λ2)
+theorem b_congr {τ : Ty} {Λ1 Λ2 : LocalView E D} {lw : List (LocalStep E D)} (h : Λ1.Agree Λ2)
     (hB : B τ Λ1 lw) : B τ Λ2 lw := by
   cases τ with
   | user => rcases hB with h0 | ⟨hs, hl⟩
@@ -279,13 +279,13 @@ theorem b_congr {τ : Ty} {Λ1 Λ2 : LView E D} {lw : List (LStep E D)} (h : Λ1
             · exact Or.inr ⟨userStep_congr hs, lexec_congr h hl⟩
   | root => rcases hB with h0 | ⟨hs, hl⟩
             · exact Or.inl h0
-            · exact Or.inr ⟨regStep_congr hs h.priv, lexec_congr h hl⟩
+            · exact Or.inr ⟨regStep_congr hs h.data, lexec_congr h hl⟩
   | prov => rcases hB with h0 | ⟨hs, hl⟩
             · exact Or.inl h0
-            · exact Or.inr ⟨provStep_congr hs h.priv, lexec_congr h hl⟩
+            · exact Or.inr ⟨provStep_congr hs h.data, lexec_congr h hl⟩
   | dev => rcases hB with h0 | ⟨hs, hl⟩
            · exact Or.inl h0
-           · exact Or.inr ⟨devStep_congr hs h.priv, lexec_congr h hl⟩
+           · exact Or.inr ⟨devStep_congr hs h.data, lexec_congr h hl⟩
 
 /-- The witness types are SEM types (S2.2): all four clauses hold. -/
 theorem programs : I.Programs where
@@ -314,7 +314,7 @@ def creU : ExecutorIdentity Nat := .initial 0
 def creR : ExecutorIdentity Nat := .initial 1
 
 def k0 : EMState Nat E D := init M0
-def s0 : S := dinit M0
+def s0 : S := distributedInit M0
 
 theorem valid_M0 : Valid4 M0 := by
   rintro ⟨⟨c, s⟩, hp⟩
@@ -347,15 +347,15 @@ theorem exec_of {k : EMState Nat E D} {a : Nat} {cre : ExecutorIdentity Nat} (hd
     Executable M0 k a :=
   ⟨cre, hd, hi, fun V h => by rw [hl] at h; cases h⟩
 
-/-- `u` and `r` are executable in `dinit(M₀)`. -/
+/-- `u` and `r` are executable in `distributedInit(M₀)`. -/
 theorem executable_init : Executable M0 k0 0 ∧ Executable M0 k0 1 :=
   ⟨exec_of (cre := creU) (by decide) (by decide) rfl,
     exec_of (cre := creR) (by decide) (by decide) rfl⟩
 
-/-- `UpdR` with the identity renaming. -/
-theorem updR_id (Λ : LView E D) : UpdR id Λ Λ :=
-  ⟨rfl, fun r => ⟨fun h => ⟨r, h, rn_id r⟩, fun ⟨r0, h, e⟩ => by rw [← e, rn_id]; exact h⟩,
-    fun r0 _ => by rw [rn_id]⟩
+/-- `ViewAfterCommit` with the identity renaming. -/
+theorem updR_id (Λ : LocalView E D) : ViewAfterCommit id Λ Λ :=
+  ⟨rfl, fun r => ⟨fun h => ⟨r, h, renameEndpoint_id r⟩, fun ⟨r0, h, e⟩ => by rw [← e, renameEndpoint_id]; exact h⟩,
+    fun r0 _ => by rw [renameEndpoint_id]⟩
 
 /-- The executors of the conforming set: all but `b`. -/
 def creP : ExecutorIdentity Nat := .allocated 0 2 3
@@ -378,27 +378,27 @@ theorem initTyped : InitTypedIn I (fun _ => True) M0 A := by
 
 /-! ## 1. `u` asks Root to create a provider -/
 
-def ΛU0 : LView E D := observe k0 0
+def ΛU0 : LocalView E D := observe k0 0
 def s1 : S :=
   { s0 with right := setAt s0.right creU (some ⟨0, 0, 0, ΛU0, 0⟩),
             issued := fun y => s0.issued y ∨ y = 0 }
 
 theorem step1 : CStepL ℓ M0 s0 (.acquire creU 0 0) s1 :=
-  .other (DStepL.acquire (a := 0) rfl (by decide) executable_init.1 (fun h => h))
+  .other (DEMStep.acquire (a := 0) rfl (by decide) executable_init.1 (fun h => h))
     (fun _ _ _ _ _ h => by cases h)
 
 def mU1 : D := mk [.create 7, .data 0]
-def lwU1 : List (LStep E D) := [.comp (mk [.user] + mU1), .write e0p (mk [.user]) mU1]
-def ΛU1a : LView E D := { ΛU0 with priv := mk [.user] + mU1 }
-def ΛU1 : LView E D :=
-  { ΛU1a with priv := mk [.user], inc := setAt ΛU1a.inc e0p.dual (ΛU1a.inc e0p.dual + mU1) }
+def lwU1 : List (LocalStep E D) := [.compute (mk [.user] + mU1), .write e0p (mk [.user]) mU1]
+def ΛU1a : LocalView E D := { ΛU0 with data := mk [.user] + mU1 }
+def ΛU1 : LocalView E D :=
+  { ΛU1a with data := mk [.user], incoming := setAt ΛU1a.incoming e0p.dual (ΛU1a.incoming e0p.dual + mU1) }
 def tU1 : List (GlobalStep Nat E D) := [.compute 0 (mk [.user] + mU1), .write e0p (mk [.user]) mU1]
 def k1 : EMState Nat E D := ⟨applyPath k0.M tU1, k0.J ++ [⟨k0.η, creU, tU1, none⟩], k0.η⟩
 def s2 : S := { s1 with k := k1, right := setAt s1.right creU (some ⟨0, 0, 1, ΛU1, 0⟩) }
 
 theorem userU1 : UserStep ΛU0 lwU1 := UserStep.send e0p mU1
 
-theorem lexecU1 : LExecN ℓ 0 ΛU0 lwU1 (some ΛU1) :=
+theorem lexecU1 : LocalExecutionAtCount ℓ 0 ΛU0 lwU1 (some ΛU1) :=
   ⟨⟨by simp [lwU1], trivial, ⟨(by decide : ownerOf k0.M e0p = some 0), rfl⟩, rfl⟩,
     fun h => by simp [lwU1] at h⟩
 
@@ -413,33 +413,33 @@ theorem step2 : CStepL ℓ M0 s1 (.commit creU 0 0 0 lwU1) s2 :=
 
 /-! ## 2. Root creates and registers `P`, and answers -/
 
-def ΛR0 : LView E D := observe k1 1
+def ΛR0 : LocalView E D := observe k1 1
 def s3 : S :=
   { s2 with right := setAt s2.right creR (some ⟨1, 1, 0, ΛR0, 1⟩),
             issued := fun y => s2.issued y ∨ y = 1 }
 
 theorem step3 : CStepL ℓ M0 s2 (.acquire creR 1 1) s3 :=
-  .other (DStepL.acquire (a := 1) rfl (by decide) (exec_of (cre := creR) (by decide) (by decide) rfl)
+  .other (DEMStep.acquire (a := 1) rfl (by decide) (exec_of (cre := creR) (by decide) (by decide) rfl)
     (by rintro (h | h) <;> cases h)) (fun _ _ _ _ _ h => by cases h)
 
 /-- Interaction: the request committed by `u` on `e₀` is in the view of a right of `r`
     acquired after that commit. -/
-theorem interaction_req : ΛR0.inc e0n = mU1 := by decide
+theorem interaction_req : ΛR0.incoming e0n = mU1 := by decide
 
 /-- The new channel to `P`: canonical name `(1, 0, 3)`, which is its actual name. -/
 def e1 : E := .alloc 1 0 3
 def e1p : Endpoint E := ⟨e1, .pos⟩
 def e1n : Endpoint E := ⟨e1, .neg⟩
 
-def lwR1 : List (LStep E D) :=
-  [.read e0n (mk [.data 0]) (mk [.create 7]), .comp (encR [] + mk [.prov e1n]),
-    .spawn (mk [.prov e1n]) e1 .pos, .comp (encR [(7, e1p)])]
-def ΛR1a : LView E D :=
-  { ΛR0 with priv := ΛR0.priv + mk [.create 7], inc := setAt ΛR0.inc e0n (mk [.data 0]) }
-def ΛR1b : LView E D := { ΛR1a with priv := encR [] + mk [.prov e1n] }
-def ΛR1c : LView E D :=
-  { ΛR1b with owned := fun r => ΛR1b.owned r ∨ r = e1p, inc := setAt ΛR1b.inc e1p 0 }
-def ΛR1 : LView E D := { ΛR1c with priv := encR [(7, e1p)] }
+def lwR1 : List (LocalStep E D) :=
+  [.read e0n (mk [.data 0]) (mk [.create 7]), .compute (encR [] + mk [.prov e1n]),
+    .spawn (mk [.prov e1n]) e1 .pos, .compute (encR [(7, e1p)])]
+def ΛR1a : LocalView E D :=
+  { ΛR0 with data := ΛR0.data + mk [.create 7], incoming := setAt ΛR0.incoming e0n (mk [.data 0]) }
+def ΛR1b : LocalView E D := { ΛR1a with data := encR [] + mk [.prov e1n] }
+def ΛR1c : LocalView E D :=
+  { ΛR1b with owned := fun r => ΛR1b.owned r ∨ r = e1p, incoming := setAt ΛR1b.incoming e1p 0 }
+def ΛR1 : LocalView E D := { ΛR1c with data := encR [(7, e1p)] }
 def tR1 : List (GlobalStep Nat E D) :=
   [.read e0p (mk [.data 0]) (mk [.create 7]), .compute 1 (encR [] + mk [.prov e1n]),
     .spawn 1 2 (mk [.prov e1n]) e1 .pos, .compute 1 (encR [(7, e1p)])]
@@ -450,13 +450,13 @@ theorem regR1 : RegStep Rg ΛR0 lwR1 :=
   RegStep.create [] 7 e0n (mk [.data 0]) _ (mk [.prov e1n]) e1 .pos (by decide) (Or.inl rfl)
     ⟨e1n, rfl⟩
 
-theorem fresh_e1 : ¬ ΛR1b.names e1 := by
+theorem fresh_e1 : ¬ ΛR1b.KnowsChannel e1 := by
   rintro ⟨s, h⟩
   cases s
   · exact absurd h (by decide : ¬ ownerOf k1.M e1p = some 1)
   · exact absurd h (by decide : ¬ ownerOf k1.M e1n = some 1)
 
-theorem lexecR1 : LExecN ℓ 0 ΛR0 lwR1 (some ΛR1) :=
+theorem lexecR1 : LocalExecutionAtCount ℓ 0 ΛR0 lwR1 (some ΛR1) :=
   ⟨⟨by simp [lwR1], ⟨(by decide : ownerOf k1.M e0n = some 1), by decide⟩, trivial,
     ⟨⟨encR [], rfl⟩, fresh_e1⟩, trivial, rfl⟩, fun h => by simp [lwR1] at h⟩
 
@@ -479,15 +479,15 @@ theorem created_P :
       ownerOf k2.M e1p = some 1 ∧ ownerOf k2.M e1n = some 2 ∧
       k2.M.2.lookup 1 = some (encR [(7, e1p)]) := by decide
 
-def lwR2 : List (LStep E D) :=
-  [.read e0n 0 (mk [.data 0]), .comp (encR [(7, e1p)] + mk [.ok]),
+def lwR2 : List (LocalStep E D) :=
+  [.read e0n 0 (mk [.data 0]), .compute (encR [(7, e1p)] + mk [.ok]),
     .write e0n (encR [(7, e1p)]) (mk [.ok])]
-def ΛR2a : LView E D :=
-  { ΛR1 with priv := ΛR1.priv + mk [.data 0], inc := setAt ΛR1.inc e0n 0 }
-def ΛR2b : LView E D := { ΛR2a with priv := encR [(7, e1p)] + mk [.ok] }
-def ΛR2 : LView E D :=
-  { ΛR2b with priv := encR [(7, e1p)],
-              inc := setAt ΛR2b.inc e0n.dual (ΛR2b.inc e0n.dual + mk [.ok]) }
+def ΛR2a : LocalView E D :=
+  { ΛR1 with data := ΛR1.data + mk [.data 0], incoming := setAt ΛR1.incoming e0n 0 }
+def ΛR2b : LocalView E D := { ΛR2a with data := encR [(7, e1p)] + mk [.ok] }
+def ΛR2 : LocalView E D :=
+  { ΛR2b with data := encR [(7, e1p)],
+              incoming := setAt ΛR2b.incoming e0n.dual (ΛR2b.incoming e0n.dual + mk [.ok]) }
 def tR2 : List (GlobalStep Nat E D) :=
   [.read e0p 0 (mk [.data 0]), .compute 1 (encR [(7, e1p)] + mk [.ok]),
     .write e0n (encR [(7, e1p)]) (mk [.ok])]
@@ -497,7 +497,7 @@ def s5 : S := { s4 with k := k3, right := setAt s4.right creR (some ⟨1, 1, 2, 
 theorem regR2 : RegStep Rg ΛR1 lwR2 :=
   RegStep.reply [(7, e1p)] e0n 0 (mk [.data 0]) (mk [.ok]) rfl
 
-theorem lexecR2 : LExecN ℓ 1 ΛR1 lwR2 (some ΛR2) :=
+theorem lexecR2 : LocalExecutionAtCount ℓ 1 ΛR1 lwR2 (some ΛR2) :=
   ⟨⟨by simp [lwR2], ⟨Or.inl (by decide : ownerOf k1.M e0n = some 1), by decide⟩, trivial,
     ⟨Or.inl (by decide : ownerOf k1.M e0n = some 1), rfl⟩, rfl⟩, fun h => by simp [lwR2] at h⟩
 
@@ -515,36 +515,36 @@ theorem step5 : CStepL ℓ M0 s4 (.commit creR 1 1 1 lwR2) s5 :=
 
 /-- The answer is on `e₀⁻`, and `u`'s held right does not show it (D-V2). -/
 theorem reply_hidden :
-    payloadOf k3.M e0n = some (mk [.ok]) ∧ ΛU1.inc e0p = 0 := ⟨by decide, by decide⟩
+    payloadOf k3.M e0n = some (mk [.ok]) ∧ ΛU1.incoming e0p = 0 := ⟨by decide, by decide⟩
 
 def s6 : S := { s5 with right := setAt s5.right creU none }
 
 theorem step6 : CStepL ℓ M0 s5 (.release creU 0 0) s6 :=
-  .other (DStepL.release rfl) (fun _ _ _ _ _ h => by cases h)
+  .other (DEMStep.release rfl) (fun _ _ _ _ _ h => by cases h)
 
-def ΛU2 : LView E D := observe k3 0
+def ΛU2 : LocalView E D := observe k3 0
 def s7 : S :=
   { s6 with right := setAt s6.right creU (some ⟨0, 2, 0, ΛU2, 3⟩),
             issued := fun y => s6.issued y ∨ y = 2 }
 
 theorem step7 : CStepL ℓ M0 s6 (.acquire creU 0 2) s7 :=
-  .other (DStepL.acquire (a := 0) rfl (by decide) (exec_of (cre := creU) (by decide) (by decide) rfl)
+  .other (DEMStep.acquire (a := 0) rfl (by decide) (exec_of (cre := creU) (by decide) (by decide) rfl)
     (by rintro ((h | h) | h) <;> cases h)) (fun _ _ _ _ _ h => by cases h)
 
 /-- Interaction: the answer committed by `r` is in the view of a right of `u` acquired
     after that commit. -/
-theorem interaction_resp : ΛU2.inc e0p = mk [.ok] := by decide
+theorem interaction_resp : ΛU2.incoming e0p = mk [.ok] := by decide
 
-def lwU2 : List (LStep E D) := [.read e0p 0 (mk [.ok]), .comp (mk [.user])]
-def ΛU2a : LView E D := { ΛU2 with priv := ΛU2.priv + mk [.ok], inc := setAt ΛU2.inc e0p 0 }
-def ΛU3 : LView E D := { ΛU2a with priv := mk [.user] }
+def lwU2 : List (LocalStep E D) := [.read e0p 0 (mk [.ok]), .compute (mk [.user])]
+def ΛU2a : LocalView E D := { ΛU2 with data := ΛU2.data + mk [.ok], incoming := setAt ΛU2.incoming e0p 0 }
+def ΛU3 : LocalView E D := { ΛU2a with data := mk [.user] }
 def tU2 : List (GlobalStep Nat E D) := [.read e0n 0 (mk [.ok]), .compute 0 (mk [.user])]
 def k4 : EMState Nat E D := ⟨applyPath k3.M tU2, k3.J ++ [⟨k3.η, creU, tU2, none⟩], k3.η⟩
 def s8 : S := { s7 with k := k4, right := setAt s7.right creU (some ⟨0, 2, 1, ΛU3, 3⟩) }
 
 theorem userU2 : UserStep ΛU2 lwU2 := UserStep.recv e0p 0 (mk [.ok])
 
-theorem lexecU2 : LExecN ℓ 0 ΛU2 lwU2 (some ΛU3) :=
+theorem lexecU2 : LocalExecutionAtCount ℓ 0 ΛU2 lwU2 (some ΛU3) :=
   ⟨⟨by simp [lwU2], ⟨(by decide : ownerOf k3.M e0p = some 0), by decide⟩, trivial, rfl⟩,
     fun h => by simp [lwU2] at h⟩
 
@@ -558,17 +558,17 @@ theorem step8 : CStepL ℓ M0 s7 (.commit creU 0 2 0 lwU2) s8 :=
     (by simp [tU2, PNames, allocName])
 
 def mU2 : D := mk [.lookup 7, .create 8]
-def lwU3 : List (LStep E D) := [.comp (mk [.user] + mU2), .write e0p (mk [.user]) mU2]
-def ΛU4a : LView E D := { ΛU3 with priv := mk [.user] + mU2 }
-def ΛU4 : LView E D :=
-  { ΛU4a with priv := mk [.user], inc := setAt ΛU4a.inc e0p.dual (ΛU4a.inc e0p.dual + mU2) }
+def lwU3 : List (LocalStep E D) := [.compute (mk [.user] + mU2), .write e0p (mk [.user]) mU2]
+def ΛU4a : LocalView E D := { ΛU3 with data := mk [.user] + mU2 }
+def ΛU4 : LocalView E D :=
+  { ΛU4a with data := mk [.user], incoming := setAt ΛU4a.incoming e0p.dual (ΛU4a.incoming e0p.dual + mU2) }
 def tU3 : List (GlobalStep Nat E D) := [.compute 0 (mk [.user] + mU2), .write e0p (mk [.user]) mU2]
 def k5 : EMState Nat E D := ⟨applyPath k4.M tU3, k4.J ++ [⟨k4.η, creU, tU3, none⟩], k4.η⟩
 def s9 : S := { s8 with k := k5, right := setAt s8.right creU (some ⟨0, 2, 2, ΛU4, 3⟩) }
 
 theorem userU3 : UserStep ΛU3 lwU3 := UserStep.send e0p mU2
 
-theorem lexecU3 : LExecN ℓ 1 ΛU3 lwU3 (some ΛU4) :=
+theorem lexecU3 : LocalExecutionAtCount ℓ 1 ΛU3 lwU3 (some ΛU4) :=
   ⟨⟨by simp [lwU3], trivial, ⟨(by decide : ownerOf k3.M e0p = some 0), rfl⟩, rfl⟩,
     fun h => by simp [lwU3] at h⟩
 
@@ -586,15 +586,15 @@ theorem step9 : CStepL ℓ M0 s8 (.commit creU 0 2 1 lwU3) s9 :=
 def s10 : S := { s9 with right := setAt s9.right creR none }
 
 theorem step10 : CStepL ℓ M0 s9 (.release creR 1 1) s10 :=
-  .other (DStepL.release rfl) (fun _ _ _ _ _ h => by cases h)
+  .other (DEMStep.release rfl) (fun _ _ _ _ _ h => by cases h)
 
-def ΛR3 : LView E D := observe k5 1
+def ΛR3 : LocalView E D := observe k5 1
 def s11 : S :=
   { s10 with right := setAt s10.right creR (some ⟨1, 3, 0, ΛR3, 5⟩),
              issued := fun y => s10.issued y ∨ y = 3 }
 
 theorem step11 : CStepL ℓ M0 s10 (.acquire creR 1 3) s11 :=
-  .other (DStepL.acquire (a := 1) rfl (by decide) (exec_of (cre := creR) (by decide) (by decide) rfl)
+  .other (DEMStep.acquire (a := 1) rfl (by decide) (exec_of (cre := creR) (by decide) (by decide) rfl)
     (by rintro (((h | h) | h) | h) <;> cases h)) (fun _ _ _ _ _ h => by cases h)
 
 /-- The new channel between `u` and `P`: canonical name `(3, 0, 2)`. -/
@@ -602,17 +602,17 @@ def f : E := .alloc 3 0 2
 def fp : Endpoint E := ⟨f, .pos⟩
 def fn : Endpoint E := ⟨f, .neg⟩
 
-def lwR3 : List (LStep E D) :=
+def lwR3 : List (LocalStep E D) :=
   connectSteps e0n (mk [.create 8]) (mk [.lookup 7]) e1p f .pos (encR [(7, e1p)])
-def ΛR4a : LView E D :=
-  { ΛR3 with priv := ΛR3.priv + mk [.lookup 7], inc := setAt ΛR3.inc e0n (mk [.create 8]) }
-def ΛR4b : LView E D :=
+def ΛR4a : LocalView E D :=
+  { ΛR3 with data := ΛR3.data + mk [.lookup 7], incoming := setAt ΛR3.incoming e0n (mk [.create 8]) }
+def ΛR4b : LocalView E D :=
   { ΛR4a with
     owned := fun r => (ΛR4a.owned r ∨ r = ⟨f, .pos⟩) ∨ (r = ⟨f, Sign.pos.flip⟩ ∧ ΛR4a.owned e1p.dual),
-    inc := setAt (setAt ΛR4a.inc ⟨f, .pos⟩ 0) ⟨f, Sign.pos.flip⟩ 0 }
-def ΛR4c : LView E D :=
+    incoming := setAt (setAt ΛR4a.incoming ⟨f, .pos⟩ 0) ⟨f, Sign.pos.flip⟩ 0 }
+def ΛR4c : LocalView E D :=
   { ΛR4b with owned := fun r => ΛR4b.owned r ∧ (r ≠ ⟨f, .pos⟩ ∨ ΛR4b.owned e0n.dual) }
-def ΛR4 : LView E D := { ΛR4c with priv := encR [(7, e1p)] }
+def ΛR4 : LocalView E D := { ΛR4c with data := encR [(7, e1p)] }
 def tR3 : List (GlobalStep Nat E D) :=
   [.read e0p (mk [.create 8]) (mk [.lookup 7]), .duplicate 1 2 e1p f .pos, .transfer ⟨f, .pos⟩ e0n 0,
     .compute 1 (encR [(7, e1p)])]
@@ -623,13 +623,13 @@ theorem regR3 : RegStep Rg ΛR3 lwR3 :=
   RegStep.connect [(7, e1p)] 7 e0n (mk [.create 8]) e1p f .pos (by decide) (Or.inl rfl)
     List.mem_cons_self
 
-theorem fresh_f : ¬ ΛR4a.names f := by
+theorem fresh_f : ¬ ΛR4a.KnowsChannel f := by
   rintro ⟨s, h⟩
   cases s
   · exact absurd h (by decide : ¬ ownerOf k5.M fp = some 1)
   · exact absurd h (by decide : ¬ ownerOf k5.M fn = some 1)
 
-theorem lexecR3 : LExecN ℓ 0 ΛR3 lwR3 (some ΛR4) :=
+theorem lexecR3 : LocalExecutionAtCount ℓ 0 ΛR3 lwR3 (some ΛR4) :=
   ⟨⟨by simp [lwR3, connectSteps], ⟨(by decide : ownerOf k5.M e0n = some 1), by decide⟩,
     ⟨(by decide : ownerOf k5.M e1p = some 1), fresh_f⟩,
     ⟨Or.inl (Or.inr rfl), Or.inl (Or.inl (by decide : ownerOf k5.M e0n = some 1))⟩, trivial, rfl⟩,
@@ -660,29 +660,29 @@ theorem discovered_u_P : ownerOf k6.M fp = some 0 ∧ ownerOf k6.M fn = some 2 :
 def s13 : S := { s12 with right := setAt s12.right creU none }
 
 theorem step13 : CStepL ℓ M0 s12 (.release creU 0 2) s13 :=
-  .other (DStepL.release rfl) (fun _ _ _ _ _ h => by cases h)
+  .other (DEMStep.release rfl) (fun _ _ _ _ _ h => by cases h)
 
-def ΛU5 : LView E D := observe k6 0
+def ΛU5 : LocalView E D := observe k6 0
 def s14 : S :=
   { s13 with right := setAt s13.right creU (some ⟨0, 4, 0, ΛU5, 6⟩),
              issued := fun y => s13.issued y ∨ y = 4 }
 
 theorem step14 : CStepL ℓ M0 s13 (.acquire creU 0 4) s14 :=
-  .other (DStepL.acquire (a := 0) rfl (by decide) (exec_of (cre := creU) (by decide) (by decide) rfl)
+  .other (DEMStep.acquire (a := 0) rfl (by decide) (exec_of (cre := creU) (by decide) (by decide) rfl)
     (by rintro ((((h | h) | h) | h) | h) <;> cases h)) (fun _ _ _ _ _ h => by cases h)
 
 def mU3 : D := mk [.make 1, .make 2]
-def lwU4 : List (LStep E D) := [.comp (mk [.user] + mU3), .write fp (mk [.user]) mU3]
-def ΛU6a : LView E D := { ΛU5 with priv := mk [.user] + mU3 }
-def ΛU6 : LView E D :=
-  { ΛU6a with priv := mk [.user], inc := setAt ΛU6a.inc fp.dual (ΛU6a.inc fp.dual + mU3) }
+def lwU4 : List (LocalStep E D) := [.compute (mk [.user] + mU3), .write fp (mk [.user]) mU3]
+def ΛU6a : LocalView E D := { ΛU5 with data := mk [.user] + mU3 }
+def ΛU6 : LocalView E D :=
+  { ΛU6a with data := mk [.user], incoming := setAt ΛU6a.incoming fp.dual (ΛU6a.incoming fp.dual + mU3) }
 def tU4 : List (GlobalStep Nat E D) := [.compute 0 (mk [.user] + mU3), .write fp (mk [.user]) mU3]
 def k7 : EMState Nat E D := ⟨applyPath k6.M tU4, k6.J ++ [⟨k6.η, creU, tU4, none⟩], k6.η⟩
 def s15 : S := { s14 with k := k7, right := setAt s14.right creU (some ⟨0, 4, 1, ΛU6, 6⟩) }
 
 theorem userU4 : UserStep ΛU5 lwU4 := UserStep.send fp mU3
 
-theorem lexecU4 : LExecN ℓ 0 ΛU5 lwU4 (some ΛU6) :=
+theorem lexecU4 : LocalExecutionAtCount ℓ 0 ΛU5 lwU4 (some ΛU6) :=
   ⟨⟨by simp [lwU4], trivial, ⟨(by decide : ownerOf k6.M fp = some 0), rfl⟩, rfl⟩,
     fun h => by simp [lwU4] at h⟩
 
@@ -697,13 +697,13 @@ theorem step15 : CStepL ℓ M0 s14 (.commit creU 0 4 0 lwU4) s15 :=
 
 /-! ## 6. `P` provisions `a` and `b` for `u` -/
 
-def ΛP0 : LView E D := observe k7 2
+def ΛP0 : LocalView E D := observe k7 2
 def s16 : S :=
   { s15 with right := setAt s15.right creP (some ⟨2, 5, 0, ΛP0, 7⟩),
              issued := fun y => s15.issued y ∨ y = 5 }
 
 theorem step16 : CStepL ℓ M0 s15 (.acquire creP 2 5) s16 :=
-  .other (DStepL.acquire (a := 2) rfl (by decide) (exec_of (cre := creP) (by decide) (by decide) rfl)
+  .other (DEMStep.acquire (a := 2) rfl (by decide) (exec_of (cre := creP) (by decide) (by decide) rfl)
     (by rintro (((((h | h) | h) | h) | h) | h) <;> cases h)) (fun _ _ _ _ _ h => by cases h)
 
 /-- The names of `P`'s first provisioning commit, canonical for right `5`, number `0`. -/
@@ -712,30 +712,30 @@ def eA : E := .alloc 5 0 4
 def gA : E := .alloc 5 0 6
 def va : D := mk [.dev 1]
 
-def lwPa : List (LStep E D) :=
+def lwPa : List (LocalStep E D) :=
   provisionSteps fn (mk [.make 2]) (mk [.make 1]) (encP e1n + va) e1n fA .pos va eA .pos gA .pos
     (encP e1n)
 
-abbrev Λa1 : LView E D :=
-  { ΛP0 with priv := ΛP0.priv + mk [.make 1], inc := setAt ΛP0.inc fn (mk [.make 2]) }
-abbrev Λa2 : LView E D := { Λa1 with priv := encP e1n + va }
-abbrev Λa3 : LView E D :=
+abbrev Λa1 : LocalView E D :=
+  { ΛP0 with data := ΛP0.data + mk [.make 1], incoming := setAt ΛP0.incoming fn (mk [.make 2]) }
+abbrev Λa2 : LocalView E D := { Λa1 with data := encP e1n + va }
+abbrev Λa3 : LocalView E D :=
   { Λa2 with
     owned := fun r => (Λa2.owned r ∨ r = ⟨fA, .pos⟩) ∨
       (r = ⟨fA, Sign.pos.flip⟩ ∧ Λa2.owned e1n.dual),
-    inc := setAt (setAt Λa2.inc ⟨fA, .pos⟩ 0) ⟨fA, Sign.pos.flip⟩ 0 }
-abbrev Λa4 : LView E D :=
-  { Λa3 with owned := fun r => Λa3.owned r ∨ r = ⟨eA, .pos⟩, inc := setAt Λa3.inc ⟨eA, .pos⟩ 0 }
-abbrev Λa5 : LView E D :=
+    incoming := setAt (setAt Λa2.incoming ⟨fA, .pos⟩ 0) ⟨fA, Sign.pos.flip⟩ 0 }
+abbrev Λa4 : LocalView E D :=
+  { Λa3 with owned := fun r => Λa3.owned r ∨ r = ⟨eA, .pos⟩, incoming := setAt Λa3.incoming ⟨eA, .pos⟩ 0 }
+abbrev Λa5 : LocalView E D :=
   { Λa4 with owned := fun r => Λa4.owned r ∧ (r ≠ ⟨fA, .pos⟩ ∨ Λa4.owned (⟨eA, .pos⟩ : Endpoint E).dual) }
-abbrev Λa6 : LView E D :=
+abbrev Λa6 : LocalView E D :=
   { Λa5 with
     owned := fun r => (Λa5.owned r ∨ r = ⟨gA, .pos⟩) ∨
       (r = ⟨gA, Sign.pos.flip⟩ ∧ Λa5.owned (⟨eA, .pos⟩ : Endpoint E).dual),
-    inc := setAt (setAt Λa5.inc ⟨gA, .pos⟩ 0) ⟨gA, Sign.pos.flip⟩ 0 }
-abbrev Λa7 : LView E D :=
+    incoming := setAt (setAt Λa5.incoming ⟨gA, .pos⟩ 0) ⟨gA, Sign.pos.flip⟩ 0 }
+abbrev Λa7 : LocalView E D :=
   { Λa6 with owned := fun r => Λa6.owned r ∧ (r ≠ ⟨gA, .pos⟩ ∨ Λa6.owned fn.dual) }
-abbrev Λa8 : LView E D := { Λa7 with priv := encP e1n }
+abbrev Λa8 : LocalView E D := { Λa7 with data := encP e1n }
 
 def tPa : List (GlobalStep Nat E D) :=
   [.read fp (mk [.make 2]) (mk [.make 1]), .compute 2 (encP e1n + va), .duplicate 2 1 e1n fA .pos,
@@ -748,7 +748,7 @@ theorem provPa : ProvStep decP encP Prov id ΛP0 lwPa :=
   ProvStep.provision e1n e1n fn (mk [.make 2]) (mk [.make 1]) va fA eA gA .pos .pos .pos
     (by decide) ⟨1, rfl, rfl⟩
 
-theorem lexecPa : LExecN ℓ 0 ΛP0 lwPa (some Λa8) := by
+theorem lexecPa : LocalExecutionAtCount ℓ 0 ΛP0 lwPa (some Λa8) := by
   refine ⟨⟨by simp [lwPa, provisionSteps], ⟨(by decide : ownerOf k7.M fn = some 2), by decide⟩,
     trivial, ⟨(by decide : ownerOf k7.M e1n = some 2), ?_⟩, ⟨⟨encP e1n, rfl⟩, ?_⟩,
     ⟨Or.inl (Or.inl (Or.inr rfl)), Or.inr rfl⟩, ⟨⟨Or.inr rfl, Or.inl (by decide)⟩, ?_⟩,
@@ -790,15 +790,15 @@ theorem provisioned_a :
 def s18 : S := { s17 with right := setAt s17.right creP none }
 
 theorem step18 : CStepL ℓ M0 s17 (.release creP 2 5) s18 :=
-  .other (DStepL.release rfl) (fun _ _ _ _ _ h => by cases h)
+  .other (DEMStep.release rfl) (fun _ _ _ _ _ h => by cases h)
 
-def ΛP1 : LView E D := observe k8 2
+def ΛP1 : LocalView E D := observe k8 2
 def s19 : S :=
   { s18 with right := setAt s18.right creP (some ⟨2, 6, 0, ΛP1, 8⟩),
              issued := fun y => s18.issued y ∨ y = 6 }
 
 theorem step19 : CStepL ℓ M0 s18 (.acquire creP 2 6) s19 :=
-  .other (DStepL.acquire (a := 2) rfl (by decide) (exec_of (cre := creP) (by decide) (by decide) rfl)
+  .other (DEMStep.acquire (a := 2) rfl (by decide) (exec_of (cre := creP) (by decide) (by decide) rfl)
     (by rintro ((((((h | h) | h) | h) | h) | h) | h) <;> cases h)) (fun _ _ _ _ _ h => by cases h)
 
 /-- The names of `P`'s second provisioning commit, canonical for right `6`, number `0`. -/
@@ -807,29 +807,29 @@ def eB : E := .alloc 6 0 4
 def gB : E := .alloc 6 0 6
 def vb : D := mk [.dev 2]
 
-def lwPb : List (LStep E D) :=
+def lwPb : List (LocalStep E D) :=
   provisionSteps fn 0 (mk [.make 2]) (encP e1n + vb) e1n fB .pos vb eB .pos gB .pos (encP e1n)
 
-abbrev Λb1 : LView E D :=
-  { ΛP1 with priv := ΛP1.priv + mk [.make 2], inc := setAt ΛP1.inc fn 0 }
-abbrev Λb2 : LView E D := { Λb1 with priv := encP e1n + vb }
-abbrev Λb3 : LView E D :=
+abbrev Λb1 : LocalView E D :=
+  { ΛP1 with data := ΛP1.data + mk [.make 2], incoming := setAt ΛP1.incoming fn 0 }
+abbrev Λb2 : LocalView E D := { Λb1 with data := encP e1n + vb }
+abbrev Λb3 : LocalView E D :=
   { Λb2 with
     owned := fun r => (Λb2.owned r ∨ r = ⟨fB, .pos⟩) ∨
       (r = ⟨fB, Sign.pos.flip⟩ ∧ Λb2.owned e1n.dual),
-    inc := setAt (setAt Λb2.inc ⟨fB, .pos⟩ 0) ⟨fB, Sign.pos.flip⟩ 0 }
-abbrev Λb4 : LView E D :=
-  { Λb3 with owned := fun r => Λb3.owned r ∨ r = ⟨eB, .pos⟩, inc := setAt Λb3.inc ⟨eB, .pos⟩ 0 }
-abbrev Λb5 : LView E D :=
+    incoming := setAt (setAt Λb2.incoming ⟨fB, .pos⟩ 0) ⟨fB, Sign.pos.flip⟩ 0 }
+abbrev Λb4 : LocalView E D :=
+  { Λb3 with owned := fun r => Λb3.owned r ∨ r = ⟨eB, .pos⟩, incoming := setAt Λb3.incoming ⟨eB, .pos⟩ 0 }
+abbrev Λb5 : LocalView E D :=
   { Λb4 with owned := fun r => Λb4.owned r ∧ (r ≠ ⟨fB, .pos⟩ ∨ Λb4.owned (⟨eB, .pos⟩ : Endpoint E).dual) }
-abbrev Λb6 : LView E D :=
+abbrev Λb6 : LocalView E D :=
   { Λb5 with
     owned := fun r => (Λb5.owned r ∨ r = ⟨gB, .pos⟩) ∨
       (r = ⟨gB, Sign.pos.flip⟩ ∧ Λb5.owned (⟨eB, .pos⟩ : Endpoint E).dual),
-    inc := setAt (setAt Λb5.inc ⟨gB, .pos⟩ 0) ⟨gB, Sign.pos.flip⟩ 0 }
-abbrev Λb7 : LView E D :=
+    incoming := setAt (setAt Λb5.incoming ⟨gB, .pos⟩ 0) ⟨gB, Sign.pos.flip⟩ 0 }
+abbrev Λb7 : LocalView E D :=
   { Λb6 with owned := fun r => Λb6.owned r ∧ (r ≠ ⟨gB, .pos⟩ ∨ Λb6.owned fn.dual) }
-abbrev Λb8 : LView E D := { Λb7 with priv := encP e1n }
+abbrev Λb8 : LocalView E D := { Λb7 with data := encP e1n }
 
 def tPb : List (GlobalStep Nat E D) :=
   [.read fp 0 (mk [.make 2]), .compute 2 (encP e1n + vb), .duplicate 2 1 e1n fB .pos,
@@ -842,7 +842,7 @@ theorem provPb : ProvStep decP encP Prov id ΛP1 lwPb :=
   ProvStep.provision e1n e1n fn 0 (mk [.make 2]) vb fB eB gB .pos .pos .pos (by decide)
     ⟨2, rfl, rfl⟩
 
-theorem lexecPb : LExecN ℓ 0 ΛP1 lwPb (some Λb8) := by
+theorem lexecPb : LocalExecutionAtCount ℓ 0 ΛP1 lwPb (some Λb8) := by
   refine ⟨⟨by simp [lwPb, provisionSteps], ⟨(by decide : ownerOf k8.M fn = some 2), by decide⟩,
     trivial, ⟨(by decide : ownerOf k8.M e1n = some 2), ?_⟩, ⟨⟨encP e1n, rfl⟩, ?_⟩,
     ⟨Or.inl (Or.inl (Or.inr rfl)), Or.inr rfl⟩, ⟨⟨Or.inr rfl, Or.inl (by decide)⟩, ?_⟩,
@@ -879,23 +879,23 @@ theorem provisioned_b :
 
 /-! ## 7. `a` asks Root to register it; Root registers it and unregisters `P` -/
 
-def ΛA0 : LView E D := observe k9 3
+def ΛA0 : LocalView E D := observe k9 3
 def s21 : S :=
   { s20 with right := setAt s20.right creA (some ⟨3, 7, 0, ΛA0, 9⟩),
              issued := fun y => s20.issued y ∨ y = 7 }
 
 theorem step21 : CStepL ℓ M0 s20 (.acquire creA 3 7) s21 :=
-  .other (DStepL.acquire (a := 3) rfl (by decide) (exec_of (cre := creA) (by decide) (by decide) rfl)
+  .other (DEMStep.acquire (a := 3) rfl (by decide) (exec_of (cre := creA) (by decide) (by decide) rfl)
     (by rintro (((((((h | h) | h) | h) | h) | h) | h) | h) <;> cases h)) (fun _ _ _ _ _ h => by cases h)
 
 def fAp : Endpoint E := ⟨fA, .pos⟩
 def fAn : Endpoint E := ⟨fA, .neg⟩
 
-def lwA1 : List (LStep E D) := [.comp (mk [.dev 1] + mk [.register 9]), .write fAp (mk [.dev 1]) (mk [.register 9])]
-def ΛA1a : LView E D := { ΛA0 with priv := mk [.dev 1] + mk [.register 9] }
-def ΛA1 : LView E D :=
-  { ΛA1a with priv := mk [.dev 1],
-              inc := setAt ΛA1a.inc fAp.dual (ΛA1a.inc fAp.dual + mk [.register 9]) }
+def lwA1 : List (LocalStep E D) := [.compute (mk [.dev 1] + mk [.register 9]), .write fAp (mk [.dev 1]) (mk [.register 9])]
+def ΛA1a : LocalView E D := { ΛA0 with data := mk [.dev 1] + mk [.register 9] }
+def ΛA1 : LocalView E D :=
+  { ΛA1a with data := mk [.dev 1],
+              incoming := setAt ΛA1a.incoming fAp.dual (ΛA1a.incoming fAp.dual + mk [.register 9]) }
 def tA1 : List (GlobalStep Nat E D) :=
   [.compute 3 (mk [.dev 1] + mk [.register 9]), .write fAp (mk [.dev 1]) (mk [.register 9])]
 def k10 : EMState Nat E D := ⟨applyPath k9.M tA1, k9.J ++ [⟨k9.η, creA, tA1, none⟩], k9.η⟩
@@ -903,7 +903,7 @@ def s22 : S := { s21 with k := k10, right := setAt s21.right creA (some ⟨3, 7,
 
 theorem devA1 : DevStep ΛA0 lwA1 := DevStep.send 1 fAp (mk [.register 9]) (by decide)
 
-theorem lexecA1 : LExecN ℓ 0 ΛA0 lwA1 (some ΛA1) :=
+theorem lexecA1 : LocalExecutionAtCount ℓ 0 ΛA0 lwA1 (some ΛA1) :=
   ⟨⟨by simp [lwA1], trivial, ⟨(by decide : ownerOf k9.M fAp = some 3), rfl⟩, rfl⟩,
     fun h => by simp [lwA1] at h⟩
 
@@ -918,22 +918,22 @@ theorem step22 : CStepL ℓ M0 s21 (.commit creA 3 7 0 lwA1) s22 :=
 def s23 : S := { s22 with right := setAt s22.right creR none }
 
 theorem step23 : CStepL ℓ M0 s22 (.release creR 1 3) s23 :=
-  .other (DStepL.release rfl) (fun _ _ _ _ _ h => by cases h)
+  .other (DEMStep.release rfl) (fun _ _ _ _ _ h => by cases h)
 
-def ΛR5 : LView E D := observe k10 1
+def ΛR5 : LocalView E D := observe k10 1
 def s24 : S :=
   { s23 with right := setAt s23.right creR (some ⟨1, 8, 0, ΛR5, 10⟩),
              issued := fun y => s23.issued y ∨ y = 8 }
 
 theorem step24 : CStepL ℓ M0 s23 (.acquire creR 1 8) s24 :=
-  .other (DStepL.acquire (a := 1) rfl (by decide) (exec_of (cre := creR) (by decide) (by decide) rfl)
+  .other (DEMStep.acquire (a := 1) rfl (by decide) (exec_of (cre := creR) (by decide) (by decide) rfl)
     (by rintro ((((((((h | h) | h) | h) | h) | h) | h) | h) | h) <;> cases h))
     (fun _ _ _ _ _ h => by cases h)
 
-def lwR4 : List (LStep E D) := [.read fAn 0 (mk [.register 9]), .comp (encR [(9, fAn), (7, e1p)])]
-def ΛR6a : LView E D :=
-  { ΛR5 with priv := ΛR5.priv + mk [.register 9], inc := setAt ΛR5.inc fAn 0 }
-def ΛR6 : LView E D := { ΛR6a with priv := encR [(9, fAn), (7, e1p)] }
+def lwR4 : List (LocalStep E D) := [.read fAn 0 (mk [.register 9]), .compute (encR [(9, fAn), (7, e1p)])]
+def ΛR6a : LocalView E D :=
+  { ΛR5 with data := ΛR5.data + mk [.register 9], incoming := setAt ΛR5.incoming fAn 0 }
+def ΛR6 : LocalView E D := { ΛR6a with data := encR [(9, fAn), (7, e1p)] }
 def tR4 : List (GlobalStep Nat E D) := [.read fAp 0 (mk [.register 9]), .compute 1 (encR [(9, fAn), (7, e1p)])]
 def k11 : EMState Nat E D := ⟨applyPath k10.M tR4, k10.J ++ [⟨k10.η, creR, tR4, none⟩], k10.η⟩
 def s25 : S := { s24 with k := k11, right := setAt s24.right creR (some ⟨1, 8, 1, ΛR6, 10⟩) }
@@ -941,7 +941,7 @@ def s25 : S := { s24 with k := k11, right := setAt s24.right creR (some ⟨1, 8,
 theorem regR4 : RegStep Rg ΛR5 lwR4 :=
   RegStep.register [(7, e1p)] 9 fAn 0 (by decide) rfl
 
-theorem lexecR4 : LExecN ℓ 0 ΛR5 lwR4 (some ΛR6) :=
+theorem lexecR4 : LocalExecutionAtCount ℓ 0 ΛR5 lwR4 (some ΛR6) :=
   ⟨⟨by simp [lwR4], ⟨(by decide : ownerOf k10.M fAn = some 1), by decide⟩, trivial, rfl⟩,
     fun h => by simp [lwR4] at h⟩
 
@@ -954,8 +954,8 @@ theorem step25 : CStepL ℓ M0 s24 (.commit creR 1 8 0 lwR4) s25 :=
     ⟨⟨rfl, rfl, rfl⟩, execR4⟩ ⟨creR, execR4, by decide, rfl, rfl⟩ ⟨ΛR6, updR_id _, rfl⟩
     (by simp [tR4, PNames, allocName])
 
-def lwR5 : List (LStep E D) := [.comp (encR [(9, fAn)])]
-def ΛR7 : LView E D := { ΛR6 with priv := encR [(9, fAn)] }
+def lwR5 : List (LocalStep E D) := [.compute (encR [(9, fAn)])]
+def ΛR7 : LocalView E D := { ΛR6 with data := encR [(9, fAn)] }
 def tR5 : List (GlobalStep Nat E D) := [.compute 1 (encR [(9, fAn)])]
 def k12 : EMState Nat E D := ⟨applyPath k11.M tR5, k11.J ++ [⟨k11.η, creR, tR5, none⟩], k11.η⟩
 def s26 : S := { s25 with k := k12, right := setAt s25.right creR (some ⟨1, 8, 2, ΛR7, 10⟩) }
@@ -964,7 +964,7 @@ theorem regR5 : RegStep Rg ΛR6 lwR5 :=
   RegStep.unregister [(9, fAn), (7, e1p)] [(9, fAn)] rfl
     (fun _ h => List.mem_cons.2 (Or.inl (List.mem_singleton.1 h)))
 
-theorem lexecR5 : LExecN ℓ 1 ΛR6 lwR5 (some ΛR7) :=
+theorem lexecR5 : LocalExecutionAtCount ℓ 1 ΛR6 lwR5 (some ΛR7) :=
   ⟨⟨by simp [lwR5], trivial, rfl⟩, fun h => by simp [lwR5] at h⟩
 
 theorem execR5 : Execution ℓ k11.M 1 tR5 (applyPath k11.M tR5) :=
@@ -986,27 +986,27 @@ theorem registered :
 def s27 : S := { s26 with right := setAt s26.right creP none }
 
 theorem step27 : CStepL ℓ M0 s26 (.release creP 2 6) s27 :=
-  .other (DStepL.release rfl) (fun _ _ _ _ _ h => by cases h)
+  .other (DEMStep.release rfl) (fun _ _ _ _ _ h => by cases h)
 
-def ΛP2 : LView E D := observe k12 2
+def ΛP2 : LocalView E D := observe k12 2
 def s28 : S :=
   { s27 with right := setAt s27.right creP (some ⟨2, 9, 0, ΛP2, 12⟩),
              issued := fun y => s27.issued y ∨ y = 9 }
 
 theorem step28 : CStepL ℓ M0 s27 (.acquire creP 2 9) s28 :=
-  .other (DStepL.acquire (a := 2) rfl (by decide) (exec_of (cre := creP) (by decide) (by decide) rfl)
+  .other (DEMStep.acquire (a := 2) rfl (by decide) (exec_of (cre := creP) (by decide) (by decide) rfl)
     (by rintro (((((((((h | h) | h) | h) | h) | h) | h) | h) | h) | h) <;> cases h))
     (fun _ _ _ _ _ h => by cases h)
 
-def lwP3 : List (LStep E D) :=
-  [.xfer fn e1n, .xfer ⟨eA, .pos⟩ e1n, .xfer ⟨eB, .pos⟩ e1n, .xfer e1n e1n]
-abbrev Λh1 : LView E D :=
+def lwP3 : List (LocalStep E D) :=
+  [.transfer fn e1n, .transfer ⟨eA, .pos⟩ e1n, .transfer ⟨eB, .pos⟩ e1n, .transfer e1n e1n]
+abbrev Λh1 : LocalView E D :=
   { ΛP2 with owned := fun r => ΛP2.owned r ∧ (r ≠ fn ∨ ΛP2.owned e1n.dual) }
-abbrev Λh2 : LView E D :=
+abbrev Λh2 : LocalView E D :=
   { Λh1 with owned := fun r => Λh1.owned r ∧ (r ≠ ⟨eA, .pos⟩ ∨ Λh1.owned e1n.dual) }
-abbrev Λh3 : LView E D :=
+abbrev Λh3 : LocalView E D :=
   { Λh2 with owned := fun r => Λh2.owned r ∧ (r ≠ ⟨eB, .pos⟩ ∨ Λh2.owned e1n.dual) }
-abbrev Λh4 : LView E D :=
+abbrev Λh4 : LocalView E D :=
   { Λh3 with owned := fun r => Λh3.owned r ∧ (r ≠ e1n ∨ Λh3.owned e1n.dual) }
 def tP3 : List (GlobalStep Nat E D) :=
   [.transfer fn e1n 1, .transfer ⟨eA, .pos⟩ e1n 1, .transfer ⟨eB, .pos⟩ e1n 1, .transfer e1n e1n 1]
@@ -1016,7 +1016,7 @@ def s29 : S := { s28 with k := k13, right := setAt s28.right creP (some ⟨2, 9,
 theorem provP3 : ProvStep decP encP Prov id ΛP2 lwP3 :=
   ProvStep.handback e1n [fn, ⟨eA, .pos⟩, ⟨eB, .pos⟩] (by decide)
 
-theorem lexecP3 : LExecN ℓ 0 ΛP2 lwP3 (some Λh4) := by
+theorem lexecP3 : LocalExecutionAtCount ℓ 0 ΛP2 lwP3 (some Λh4) := by
   have hF : ΛP2.owned fn := (by decide : ownerOf k12.M fn = some 2)
   have hA : ΛP2.owned ⟨eA, .pos⟩ := (by decide : ownerOf k12.M ⟨eA, .pos⟩ = some 2)
   have hB : ΛP2.owned ⟨eB, .pos⟩ := (by decide : ownerOf k12.M ⟨eB, .pos⟩ = some 2)
@@ -1091,28 +1091,28 @@ theorem handed_back :
 def s30 : S := { s29 with right := setAt s29.right creP none }
 
 theorem step30 : CStepL ℓ M0 s29 (.release creP 2 9) s30 :=
-  .other (DStepL.release rfl) (fun _ _ _ _ _ h => by cases h)
+  .other (DEMStep.release rfl) (fun _ _ _ _ _ h => by cases h)
 
-def ΛP3 : LView E D := observe k13 2
+def ΛP3 : LocalView E D := observe k13 2
 def s31 : S :=
   { s30 with right := setAt s30.right creP (some ⟨2, 10, 0, ΛP3, 13⟩),
              issued := fun y => s30.issued y ∨ y = 10 }
 
 theorem step31 : CStepL ℓ M0 s30 (.acquire creP 2 10) s31 :=
-  .other (DStepL.acquire (a := 2) rfl (by decide) (exec_of (cre := creP) (by decide) (by decide) rfl)
+  .other (DEMStep.acquire (a := 2) rfl (by decide) (exec_of (cre := creP) (by decide) (by decide) rfl)
     (by rintro ((((((((((h | h) | h) | h) | h) | h) | h) | h) | h) | h) | h) <;> cases h))
     (fun _ _ _ _ _ h => by cases h)
 
 theorem closedP3 : Closed ΛP3 := fun p hp => absurd hp (none_P p)
 
-def lwP4 : List (LStep E D) := [.term]
+def lwP4 : List (LocalStep E D) := [.terminate]
 def tP4 : List (GlobalStep Nat E D) := [.terminate 2]
 def k14 : EMState Nat E D := ⟨applyPath k13.M tP4, k13.J ++ [⟨k13.η, creP, tP4, none⟩], k13.η⟩
 def s32 : S := { s31 with k := k14, right := setAt s31.right creP none }
 
 theorem provP4 : ProvStep decP encP Prov id ΛP3 lwP4 := ProvStep.stop e1n (by decide)
 
-theorem lexecP4 : LExecN ℓ 0 ΛP3 lwP4 none :=
+theorem lexecP4 : LocalExecutionAtCount ℓ 0 ΛP3 lwP4 none :=
   ⟨⟨by simp [lwP4], fun r hr => none_P r hr, rfl, rfl⟩, fun _ => ⟨rfl, closedP3⟩⟩
 
 theorem owns_none_P : k13.M.1.ownedEndpoints 2 = ∅ := by
@@ -1137,7 +1137,7 @@ theorem P_ended :
   ⟨by decide, rfl, by decide, by decide⟩
 
 /-- A commit from `P`'s earlier Worker is refused: no right of `P` is held. -/
-theorem stale_P_refused (w x n : Nat) (lw : List (LStep E D)) (s' : S) :
+theorem stale_P_refused (w x n : Nat) (lw : List (LocalStep E D)) (s' : S) :
     ¬ CStepL ℓ M0 s32 (.commit creP w x n lw) s' := by
   intro h
   have hn : s32.right creP = none := rfl
@@ -1150,13 +1150,13 @@ theorem stale_P_refused (w x n : Nat) (lw : List (LStep E D)) (s' : S) :
 
 /-! ## 9. `a` continues; `b` violates its program -/
 
-def lwA2 : List (LStep E D) :=
-  [.comp (mk [.dev 1] + mk [.data 1]), .write ⟨gA, .neg⟩ (mk [.dev 1]) (mk [.data 1])]
-def ΛA2a : LView E D := { ΛA1 with priv := mk [.dev 1] + mk [.data 1] }
-def ΛA2 : LView E D :=
-  { ΛA2a with priv := mk [.dev 1],
-              inc := setAt ΛA2a.inc (⟨gA, .neg⟩ : Endpoint E).dual
-                (ΛA2a.inc (⟨gA, .neg⟩ : Endpoint E).dual + mk [.data 1]) }
+def lwA2 : List (LocalStep E D) :=
+  [.compute (mk [.dev 1] + mk [.data 1]), .write ⟨gA, .neg⟩ (mk [.dev 1]) (mk [.data 1])]
+def ΛA2a : LocalView E D := { ΛA1 with data := mk [.dev 1] + mk [.data 1] }
+def ΛA2 : LocalView E D :=
+  { ΛA2a with data := mk [.dev 1],
+              incoming := setAt ΛA2a.incoming (⟨gA, .neg⟩ : Endpoint E).dual
+                (ΛA2a.incoming (⟨gA, .neg⟩ : Endpoint E).dual + mk [.data 1]) }
 def tA2 : List (GlobalStep Nat E D) :=
   [.compute 3 (mk [.dev 1] + mk [.data 1]), .write ⟨gA, .neg⟩ (mk [.dev 1]) (mk [.data 1])]
 def k15 : EMState Nat E D := ⟨applyPath k14.M tA2, k14.J ++ [⟨k14.η, creA, tA2, none⟩], k14.η⟩
@@ -1164,7 +1164,7 @@ def s33 : S := { s32 with k := k15, right := setAt s32.right creA (some ⟨3, 7,
 
 theorem devA2 : DevStep ΛA1 lwA2 := DevStep.send 1 ⟨gA, .neg⟩ (mk [.data 1]) rfl
 
-theorem lexecA2 : LExecN ℓ 1 ΛA1 lwA2 (some ΛA2) :=
+theorem lexecA2 : LocalExecutionAtCount ℓ 1 ΛA1 lwA2 (some ΛA2) :=
   ⟨⟨by simp [lwA2], trivial, ⟨(by decide : ownerOf k9.M ⟨gA, .neg⟩ = some 3), rfl⟩, rfl⟩,
     fun h => by simp [lwA2] at h⟩
 
@@ -1180,19 +1180,19 @@ theorem step33 : CStepL ℓ M0 s32 (.commit creA 3 7 1 lwA2) s33 :=
 theorem a_continues : payloadOf k15.M ⟨gA, .neg⟩ = some (mk [.data 1]) ∧
     ownerOf k15.M ⟨gA, .pos⟩ = some 0 := by decide
 
-def ΛB0 : LView E D := observe k15 4
+def ΛB0 : LocalView E D := observe k15 4
 def s34 : S :=
   { s33 with right := setAt s33.right creB (some ⟨4, 11, 0, ΛB0, 15⟩),
              issued := fun y => s33.issued y ∨ y = 11 }
 
 theorem step34 : CStepL ℓ M0 s33 (.acquire creB 4 11) s34 :=
-  .other (DStepL.acquire (a := 4) rfl (by decide) (exec_of (cre := creB) (by decide) (by decide) rfl)
+  .other (DEMStep.acquire (a := 4) rfl (by decide) (exec_of (cre := creB) (by decide) (by decide) rfl)
     (by rintro (((((((((((h | h) | h) | h) | h) | h) | h) | h) | h) | h) | h) | h) <;> cases h))
     (fun _ _ _ _ _ h => by cases h)
 
 /-- `b` violates its program: it overwrites its data with a message no type decodes. -/
-def lwB : List (LStep E D) := [.comp (mk [.ok])]
-def ΛB1 : LView E D := { ΛB0 with priv := mk [.ok] }
+def lwB : List (LocalStep E D) := [.compute (mk [.ok])]
+def ΛB1 : LocalView E D := { ΛB0 with data := mk [.ok] }
 def tB : List (GlobalStep Nat E D) := [.compute 4 (mk [.ok])]
 def k16 : EMState Nat E D := ⟨applyPath k15.M tB, k15.J ++ [⟨k15.η, creB, tB, none⟩], k15.η⟩
 def s35 : S := { s34 with k := k16, right := setAt s34.right creB (some ⟨4, 11, 1, ΛB1, 15⟩) }
@@ -1212,14 +1212,14 @@ def e2 : E := .alloc 8 2 3
 def e2p : Endpoint E := ⟨e2, .pos⟩
 def e2n : Endpoint E := ⟨e2, .neg⟩
 
-def lwR6 : List (LStep E D) :=
-  [.read e0n 0 (mk [.create 8]), .comp (encR [(9, fAn)] + mk [.prov e2n]),
-    .spawn (mk [.prov e2n]) e2 .pos, .comp (encR [(8, e2p), (9, fAn)])]
-def ΛR8a : LView E D := { ΛR7 with priv := ΛR7.priv + mk [.create 8], inc := setAt ΛR7.inc e0n 0 }
-def ΛR8b : LView E D := { ΛR8a with priv := encR [(9, fAn)] + mk [.prov e2n] }
-def ΛR8c : LView E D :=
-  { ΛR8b with owned := fun r => ΛR8b.owned r ∨ r = e2p, inc := setAt ΛR8b.inc e2p 0 }
-def ΛR8 : LView E D := { ΛR8c with priv := encR [(8, e2p), (9, fAn)] }
+def lwR6 : List (LocalStep E D) :=
+  [.read e0n 0 (mk [.create 8]), .compute (encR [(9, fAn)] + mk [.prov e2n]),
+    .spawn (mk [.prov e2n]) e2 .pos, .compute (encR [(8, e2p), (9, fAn)])]
+def ΛR8a : LocalView E D := { ΛR7 with data := ΛR7.data + mk [.create 8], incoming := setAt ΛR7.incoming e0n 0 }
+def ΛR8b : LocalView E D := { ΛR8a with data := encR [(9, fAn)] + mk [.prov e2n] }
+def ΛR8c : LocalView E D :=
+  { ΛR8b with owned := fun r => ΛR8b.owned r ∨ r = e2p, incoming := setAt ΛR8b.incoming e2p 0 }
+def ΛR8 : LocalView E D := { ΛR8c with data := encR [(8, e2p), (9, fAn)] }
 def tR6 : List (GlobalStep Nat E D) :=
   [.read e0p 0 (mk [.create 8]), .compute 1 (encR [(9, fAn)] + mk [.prov e2n]),
     .spawn 1 5 (mk [.prov e2n]) e2 .pos, .compute 1 (encR [(8, e2p), (9, fAn)])]
@@ -1229,13 +1229,13 @@ def s36 : S := { s35 with k := k17, right := setAt s35.right creR (some ⟨1, 8,
 theorem regR6 : RegStep Rg ΛR7 lwR6 :=
   RegStep.create [(9, fAn)] 8 e0n 0 _ (mk [.prov e2n]) e2 .pos rfl (Or.inr rfl) ⟨e2n, rfl⟩
 
-theorem fresh_e2 : ¬ ΛR8b.names e2 := by
+theorem fresh_e2 : ¬ ΛR8b.KnowsChannel e2 := by
   rintro ⟨s, h⟩
   cases s <;>
     simp only [ΛR8b, ΛR8a, ΛR7, ΛR6, ΛR6a, ΛR5, observe] at h <;>
     revert h <;> decide
 
-theorem lexecR6 : LExecN ℓ 2 ΛR7 lwR6 (some ΛR8) :=
+theorem lexecR6 : LocalExecutionAtCount ℓ 2 ΛR7 lwR6 (some ΛR8) :=
   ⟨⟨by simp [lwR6], ⟨(by decide : ownerOf k10.M e0n = some 1), by decide⟩, trivial,
     ⟨⟨encR [(9, fAn)], rfl⟩, fresh_e2⟩, trivial, rfl⟩, fun h => by simp [lwR6] at h⟩
 
@@ -1259,14 +1259,14 @@ theorem created_P2 :
 def s37 : S := { s36 with right := setAt s36.right creR none }
 
 theorem step37 : CStepL ℓ M0 s36 (.revoke creR) s37 :=
-  .other DStepL.revoke (fun _ _ _ _ _ h => by cases h)
+  .other DEMStep.revoke (fun _ _ _ _ _ h => by cases h)
 
 /-- A restore to the journal prefix of length `9`, after both provisioning commits. -/
 def k18 : EMState Nat E D := ⟨replay M0 (k17.J.take 9), k17.J.take 9, k17.η + 1⟩
 def s38 : S := { k := k18, right := fun _ => none, issued := s37.issued }
 
 theorem step38 : CStepL ℓ M0 s37 (.restore 9) s38 :=
-  .other (DStepL.restore ⟨by decide, rfl⟩) (fun _ _ _ _ _ h => by cases h)
+  .other (DEMStep.restore ⟨by decide, rfl⟩) (fun _ _ _ _ _ h => by cases h)
 
 /-- After the restore, executors, channels and registry agree: the registry has the entry
     for `P`, whose endpoint Root owns; `P`, `a` and `b` are live with their data; the later
@@ -1333,7 +1333,7 @@ theorem cs_other {s s' : S} {l : Label Nat Nat Nat E D} (h : CStepL ℓ M0 s l s
     (hl : ∀ cre w x n lw, l ≠ .commit cre w x n lw) : CS s s' :=
   ⟨l, h, fun cre w x n lw he => absurd he (hl cre w x n lw)⟩
 
-theorem cs_commit {s s' : S} {cre : ExecutorIdentity Nat} {w x n : Nat} {lw : List (LStep E D)}
+theorem cs_commit {s s' : S} {cre : ExecutorIdentity Nat} {w x n : Nat} {lw : List (LocalStep E D)}
     (h : CStepL ℓ M0 s (.commit cre w x n lw) s') (hc : A cre → ConfCommit I s cre lw)
     (ht : TypedCreation I (fun _ => True) M0 A s lw s') : CS s s' := by
   refine ⟨_, h, fun cre' w' x' n' lw' he => ?_⟩
@@ -1341,14 +1341,14 @@ theorem cs_commit {s s' : S} {cre : ExecutorIdentity Nat} {w x n : Nat} {lw : Li
   subst h1 h2 h3 h4 h5
   exact ⟨hc, ht⟩
 
-theorem tc_none {s s' : S} {lw : List (LStep E D)} (h : ∀ v e σ, LStep.spawn v e σ ∉ lw) :
+theorem tc_none {s s' : S} {lw : List (LocalStep E D)} (h : ∀ v e σ, LocalStep.spawn v e σ ∉ lw) :
     TypedCreation I (fun _ => True) M0 A s lw s' :=
   fun _ _ _ _ v e σ hm => absurd (List.mem_of_getElem? hm) (h v e σ)
 
 /-- A commit of a conforming executor: its program step, and typed children by clause 4. -/
-theorem cs_conf {s s' : S} {cre : ExecutorIdentity Nat} {w x n : Nat} {lw : List (LStep E D)}
+theorem cs_conf {s s' : S} {cre : ExecutorIdentity Nat} {w x n : Nat} {lw : List (LocalStep E D)}
     {r0 : Right Nat Nat E D} (h : CStepL ℓ M0 s (.commit cre w x n lw) s')
-    (hR : s.right cre = some r0) {τ : Ty} {st : St τ} (hd : I.dec r0.view.priv = some ⟨τ, st⟩)
+    (hR : s.right cre = some r0) {τ : Ty} {st : St τ} (hd : I.dec r0.view.data = some ⟨τ, st⟩)
     (hB : I.B τ r0.view lw) : CS s s' :=
   cs_commit h (fun _ r hr => by rw [hR] at hr; cases hr; exact ⟨τ, st, hd, hB⟩)
     (fun _ _ _ _ v e σ hm => by
@@ -1357,37 +1357,37 @@ theorem cs_conf {s s' : S} {cre : ExecutorIdentity Nat} {w x n : Nat} {lw : List
 
 theorem runCS35 : StateMachine.Steps ⟨CS⟩ s0 s35 :=
   .step (cs_other step1 (fun _ _ _ _ _ h => by cases h)) <|
-  .step (cs_conf step2 rfl (τ := .user) (st := ()) (by rw [show ΛU0.priv = mk [.user] by decide]; rfl) (Or.inr ⟨userU1, _, lexecU1.1⟩)) <|
+  .step (cs_conf step2 rfl (τ := .user) (st := ()) (by rw [show ΛU0.data = mk [.user] by decide]; rfl) (Or.inr ⟨userU1, _, lexecU1.1⟩)) <|
   .step (cs_other step3 (fun _ _ _ _ _ h => by cases h)) <|
-  .step (cs_conf step4 rfl (τ := .root) (st := []) (by rw [show ΛR0.priv = mk [.root []] by decide]; rfl) (Or.inr ⟨regR1, _, lexecR1.1⟩)) <|
+  .step (cs_conf step4 rfl (τ := .root) (st := []) (by rw [show ΛR0.data = mk [.root []] by decide]; rfl) (Or.inr ⟨regR1, _, lexecR1.1⟩)) <|
   .step (cs_conf step5 rfl (τ := .root) (st := [(7, e1p)]) rfl (Or.inr ⟨regR2, _, lexecR2.1⟩)) <|
   .step (cs_other step6 (fun _ _ _ _ _ h => by cases h)) <|
   .step (cs_other step7 (fun _ _ _ _ _ h => by cases h)) <|
-  .step (cs_conf step8 rfl (τ := .user) (st := ()) (by rw [show ΛU2.priv = mk [.user] by decide]; rfl) (Or.inr ⟨userU2, _, lexecU2.1⟩)) <|
+  .step (cs_conf step8 rfl (τ := .user) (st := ()) (by rw [show ΛU2.data = mk [.user] by decide]; rfl) (Or.inr ⟨userU2, _, lexecU2.1⟩)) <|
   .step (cs_conf step9 rfl (τ := .user) (st := ()) rfl (Or.inr ⟨userU3, _, lexecU3.1⟩)) <|
   .step (cs_other step10 (fun _ _ _ _ _ h => by cases h)) <|
   .step (cs_other step11 (fun _ _ _ _ _ h => by cases h)) <|
-  .step (cs_conf step12 rfl (τ := .root) (st := [(7, e1p)]) (by rw [show ΛR3.priv = mk [.root [(7, e1p)]] by decide]; rfl) (Or.inr ⟨regR3, _, lexecR3.1⟩)) <|
+  .step (cs_conf step12 rfl (τ := .root) (st := [(7, e1p)]) (by rw [show ΛR3.data = mk [.root [(7, e1p)]] by decide]; rfl) (Or.inr ⟨regR3, _, lexecR3.1⟩)) <|
   .step (cs_other step13 (fun _ _ _ _ _ h => by cases h)) <|
   .step (cs_other step14 (fun _ _ _ _ _ h => by cases h)) <|
-  .step (cs_conf step15 rfl (τ := .user) (st := ()) (by rw [show ΛU5.priv = mk [.user] by decide]; rfl) (Or.inr ⟨userU4, _, lexecU4.1⟩)) <|
+  .step (cs_conf step15 rfl (τ := .user) (st := ()) (by rw [show ΛU5.data = mk [.user] by decide]; rfl) (Or.inr ⟨userU4, _, lexecU4.1⟩)) <|
   .step (cs_other step16 (fun _ _ _ _ _ h => by cases h)) <|
-  .step (cs_conf step17 rfl (τ := .prov) (st := e1n) (by rw [show ΛP0.priv = mk [.prov e1n] by decide]; rfl) (Or.inr ⟨provPa, _, lexecPa.1⟩)) <|
+  .step (cs_conf step17 rfl (τ := .prov) (st := e1n) (by rw [show ΛP0.data = mk [.prov e1n] by decide]; rfl) (Or.inr ⟨provPa, _, lexecPa.1⟩)) <|
   .step (cs_other step18 (fun _ _ _ _ _ h => by cases h)) <|
   .step (cs_other step19 (fun _ _ _ _ _ h => by cases h)) <|
-  .step (cs_conf step20 rfl (τ := .prov) (st := e1n) (by rw [show ΛP1.priv = mk [.prov e1n] by decide]; rfl) (Or.inr ⟨provPb, _, lexecPb.1⟩)) <|
+  .step (cs_conf step20 rfl (τ := .prov) (st := e1n) (by rw [show ΛP1.data = mk [.prov e1n] by decide]; rfl) (Or.inr ⟨provPb, _, lexecPb.1⟩)) <|
   .step (cs_other step21 (fun _ _ _ _ _ h => by cases h)) <|
-  .step (cs_conf step22 rfl (τ := .dev) (st := (1 : Nat)) (by rw [show ΛA0.priv = mk [.dev 1] by decide]; rfl) (Or.inr ⟨devA1, _, lexecA1.1⟩)) <|
+  .step (cs_conf step22 rfl (τ := .dev) (st := (1 : Nat)) (by rw [show ΛA0.data = mk [.dev 1] by decide]; rfl) (Or.inr ⟨devA1, _, lexecA1.1⟩)) <|
   .step (cs_other step23 (fun _ _ _ _ _ h => by cases h)) <|
   .step (cs_other step24 (fun _ _ _ _ _ h => by cases h)) <|
-  .step (cs_conf step25 rfl (τ := .root) (st := [(7, e1p)]) (by rw [show ΛR5.priv = mk [.root [(7, e1p)]] by decide]; rfl) (Or.inr ⟨regR4, _, lexecR4.1⟩)) <|
+  .step (cs_conf step25 rfl (τ := .root) (st := [(7, e1p)]) (by rw [show ΛR5.data = mk [.root [(7, e1p)]] by decide]; rfl) (Or.inr ⟨regR4, _, lexecR4.1⟩)) <|
   .step (cs_conf step26 rfl (τ := .root) (st := [(9, fAn), (7, e1p)]) rfl (Or.inr ⟨regR5, _, lexecR5.1⟩)) <|
   .step (cs_other step27 (fun _ _ _ _ _ h => by cases h)) <|
   .step (cs_other step28 (fun _ _ _ _ _ h => by cases h)) <|
-  .step (cs_conf step29 rfl (τ := .prov) (st := e1n) (by rw [show ΛP2.priv = mk [.prov e1n] by decide]; rfl) (Or.inr ⟨provP3, _, lexecP3.1⟩)) <|
+  .step (cs_conf step29 rfl (τ := .prov) (st := e1n) (by rw [show ΛP2.data = mk [.prov e1n] by decide]; rfl) (Or.inr ⟨provP3, _, lexecP3.1⟩)) <|
   .step (cs_other step30 (fun _ _ _ _ _ h => by cases h)) <|
   .step (cs_other step31 (fun _ _ _ _ _ h => by cases h)) <|
-  .step (cs_conf step32 rfl (τ := .prov) (st := e1n) (by rw [show ΛP3.priv = mk [.prov e1n] by decide]; rfl) (Or.inr ⟨provP4, _, lexecP4.1⟩)) <|
+  .step (cs_conf step32 rfl (τ := .prov) (st := e1n) (by rw [show ΛP3.data = mk [.prov e1n] by decide]; rfl) (Or.inr ⟨provP4, _, lexecP4.1⟩)) <|
   .step (cs_conf step33 rfl (τ := .dev) (st := (1 : Nat)) rfl (Or.inr ⟨devA2, _, lexecA2.1⟩)) <|
   .step (cs_other step34 (fun _ _ _ _ _ h => by cases h)) <|
   .single (cs_commit step35 (fun h => by simp [A, creB, creU, creR, creP, creA, creP2] at h) (tc_none (by intro v e σ h; simp [lwB] at h)))
@@ -1421,7 +1421,7 @@ theorem a_typed : TypedInit I va := by
   obtain ⟨v, _, _, _, hv, ht⟩ := c_S2 children step17
     (fun r hr => by
       cases hr
-      exact ⟨.prov, e1n, by rw [show ΛP0.priv = mk [.prov e1n] by decide]; rfl, trivial,
+      exact ⟨.prov, e1n, by rw [show ΛP0.data = mk [.prov e1n] by decide]; rfl, trivial,
         Or.inr ⟨provPa, _, lexecPa.1⟩⟩)
     3 (by decide) (by decide)
   change k8.M.2.lookup 3 = some v at hv
@@ -1434,7 +1434,7 @@ theorem b_typed : TypedInit I vb := by
   obtain ⟨v, _, _, _, hv, ht⟩ := c_S2 children step20
     (fun r hr => by
       cases hr
-      exact ⟨.prov, e1n, by rw [show ΛP1.priv = mk [.prov e1n] by decide]; rfl, trivial,
+      exact ⟨.prov, e1n, by rw [show ΛP1.data = mk [.prov e1n] by decide]; rfl, trivial,
         Or.inr ⟨provPb, _, lexecPb.1⟩⟩)
     4 (by decide) (by decide)
   change k9.M.2.lookup 4 = some v at hv
@@ -1443,14 +1443,14 @@ theorem b_typed : TypedInit I vb := by
   exact ht
 
 /-- `b`, typed `dev` when it commits, violates its program: its commit is not in `B_dev`. -/
-theorem b_violates : typeOf I ΛB0.priv = some .dev ∧ ¬ ConfCommit I s34 creB lwB := by
-  have hp : ΛB0.priv = mk [.dev 2] := by decide
+theorem b_violates : typeOf I ΛB0.data = some .dev ∧ ¬ ConfCommit I s34 creB lwB := by
+  have hp : ΛB0.data = mk [.dev 2] := by decide
   refine ⟨by rw [hp]; rfl, fun h => ?_⟩
   obtain ⟨τ, st, hd, hB⟩ := h _ rfl
-  change I.dec ΛB0.priv = _ at hd
+  change I.dec ΛB0.data = _ at hd
   rw [hp] at hd
   cases hd
-  change lwB = [] ∨ (DevStep ΛB0 lwB ∧ ∃ r, LExec (fun _ _ => True) ΛB0 lwB r) at hB
+  change lwB = [] ∨ (DevStep ΛB0 lwB ∧ ∃ r, LocalExecution (fun _ _ => True) ΛB0 lwB r) at hB
   rcases hB with h | ⟨h, _⟩
   · cases h
   · revert h
@@ -1466,15 +1466,15 @@ theorem b_violates : typeOf I ΛB0.priv = some .dev ∧ ¬ ConfCommit I s34 creB
 def RStep (s s' : S) : Prop :=
   ∃ l, CStepL ℓ M0 s l s' ∧
     ∀ w x n lw, l = .commit (.initial 1) w x n lw → ∀ r, s.right (.initial 1) = some r →
-      (lw = [] ∨ RegStep Rg r.view lw) ∧ Canonical r.rid r.count 1 lw
+      (lw = [] ∨ RegStep Rg r.view lw) ∧ Canonical r.id r.count 1 lw
 
 theorem other_step {s s' : S} {l : Label Nat Nat Nat E D} (h : CStepL ℓ M0 s l s')
     (hl : ∀ w x n lw, l ≠ .commit (.initial 1) w x n lw) : RStep s s' :=
   ⟨l, h, fun w x n lw he => absurd he (hl w x n lw)⟩
 
-theorem root_step {s s' : S} {w x n : Nat} {lw : List (LStep E D)} {r0 : Right Nat Nat E D}
+theorem root_step {s s' : S} {w x n : Nat} {lw : List (LocalStep E D)} {r0 : Right Nat Nat E D}
     (h : CStepL ℓ M0 s (.commit creR w x n lw) s') (hr : s.right creR = some r0)
-    (hreg : RegStep Rg r0.view lw) (hc : Canonical r0.rid r0.count 1 lw) : RStep s s' := by
+    (hreg : RegStep Rg r0.view lw) (hc : Canonical r0.id r0.count 1 lw) : RStep s s' := by
   refine ⟨_, h, fun w' x' n' lw' he r hr' => ?_⟩
   injection he with _ h2 h3 h4 h5
   subst h2 h3 h4 h5
@@ -1594,7 +1594,7 @@ theorem keep_other {crc : ExecutorIdentity Nat} {c : Nat} {p : Endpoint E} {s s'
   ⟨l, h, hnr, fun w x n lw he => absurd he (hl w x n lw)⟩
 
 theorem keep_own {crc : ExecutorIdentity Nat} {c : Nat} {p : Endpoint E} {s s' : S} {w x n : Nat}
-    {lw : List (LStep E D)} (h : CStepL ℓ M0 s (.commit crc w x n lw) s')
+    {lw : List (LocalStep E D)} (h : CStepL ℓ M0 s (.commit crc w x n lw) s')
     (ho : ownerOf s'.k.M p = some c) : KeepStep ℓ M0 crc c p s s' := by
   refine ⟨.commit crc w x n lw, h, ?_⟩
   constructor
@@ -1605,7 +1605,7 @@ macro "nr'" : term =>
   `(fun _ _ _ _ he => by simp [creU, creR, creP, creA, creB, creP2] at he)
 
 /-- The provider's end does not remove the child's access: along the segment from the
-    provisioning of `a` to `P`'s `term` (Root's and `a`'s own commits keep their ends),
+    provisioning of `a` to `P`'s `terminate` (Root's and `a`'s own commits keep their ends),
     `a` and Root still hold the two ends of `a`'s access channel, with their creations,
     and `P` no longer exists. Derived from ownership (`c_owner_kept`), not evaluated. -/
 theorem access_kept :

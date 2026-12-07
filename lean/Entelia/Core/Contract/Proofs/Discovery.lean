@@ -40,11 +40,11 @@ theorem discovery_correctness {N K : Type} (ℓ : C → C → Prop) (M0 : RawSta
   have hV : ValidE ℓ M0 st.pre.k := by
     rw [hpre]
     exact reachable_valid (ℓ := ℓ) (M0 := M0) hrun.2.1 _
-      (d_1_reach (W := W) (X := X) (ℓ := ℓ) (M0 := M0) _ (core_run_reachable_dem hrun.1 j))
+      (projects_to_em_reachable (W := W) (X := X) (ℓ := ℓ) (M0 := M0) _ (core_run_reachable_dem hrun.1 j))
   have hV' : ValidE ℓ M0 st.post.k := by
     rw [hpost]
     exact reachable_valid (ℓ := ℓ) (M0 := M0) hrun.2.1 _
-      (d_1_reach (W := W) (X := X) (ℓ := ℓ) (M0 := M0) _ (core_run_reachable_dem hrun.1 (j + 1)))
+      (projects_to_em_reachable (W := W) (X := X) (ℓ := ℓ) (M0 := M0) _ (core_run_reachable_dem hrun.1 (j + 1)))
   -- the effect steps: the dup at `i` and the transfer of `g = ⟨f, σ⟩` at `i'`
   obtain ⟨_, -, i0, j0, q0, f0, σ0, hd0, -, hx0, -, hS0⟩ := hlook
   have hii : i = i0 := by
@@ -60,7 +60,7 @@ theorem discovery_correctness {N K : Type} (ℓ : C → C → Prop) (M0 : RawSta
     rw [hjj, hx0] at h1
     have h2 := hi
     rw [hii, hd0] at h2
-    simp only [Option.some.injEq, LStep.xfer.injEq, LStep.dup.injEq] at h1 h2
+    simp only [Option.some.injEq, LocalStep.transfer.injEq, LocalStep.duplicate.injEq] at h1 h2
     rw [← h1.1, h2.2.1, h2.2.2]
   -- only the transfer at `i'` moves an endpoint of the condition, and only `g`
   have hmoves : ∀ rr ∈ [q.dual, cb.dual, g, g.dual], ∀ (mm : Nat) (t0 : GlobalStep U E C),

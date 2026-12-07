@@ -23,8 +23,8 @@ variable {I : Instance E C} {M0 : RawState4 U E C}
 
 /-- Clause 3 for the types of `T`. -/
 def KeptFor (I : Instance E C) (T : I.T → Prop) : Prop :=
-  ∀ τ, T τ → ∀ (Λ Λ' : LView E C) w, I.B τ Λ w → LExec I.ℓ Λ w (some Λ') →
-    typeOf I Λ'.priv = some τ
+  ∀ τ, T τ → ∀ (Λ Λ' : LocalView E C) w, I.B τ Λ w → LocalExecution I.ℓ Λ w (some Λ') →
+    typeOf I Λ'.data = some τ
 
 /-- A typed initial state of a type in `T`. -/
 def TypedIn (I : Instance E C) (T : I.T → Prop) (v : C) : Prop :=
@@ -39,7 +39,7 @@ def InitTypedIn (I : Instance E C) (T : I.T → Prop) (M0 : RawState4 U E C) (A 
     initial states of types in `T`: the spawn at step `m` that allocates an identity of `A`
     has such data. -/
 def TypedCreation (I : Instance E C) (T : I.T → Prop) (M0 : RawState4 U E C) (A : ExecutorIdentity U → Prop)
-    (s : DState W X U E C) (lw : List (LStep E C)) (s' : DState W X U E C) : Prop :=
+    (s : DEMState W X U E C) (lw : List (LocalStep E C)) (s' : DEMState W X U E C) : Prop :=
   ∀ b m, (identities M0 s'.k.J).executor b = some (.allocated s.k.η (s.k.J.length + 1) m) →
     A (.allocated s.k.η (s.k.J.length + 1) m) →
     ∀ v e σ, lw[m - 1]? = some (.spawn v e σ) → TypedIn I T v
@@ -47,33 +47,33 @@ def TypedCreation (I : Instance E C) (T : I.T → Prop) (M0 : RawState4 U E C) (
 /-- A DEM step conforming for `A` with typed creation in `T`: every commit of an executor of
     `A` conforms, and every commit creates executors of `A` typed. -/
 def GStepL (I : Instance E C) (M0 : RawState4 U E C) (A : ExecutorIdentity U → Prop) (T : I.T → Prop)
-    (s : DState W X U E C) (l : Label W X U E C) (s' : DState W X U E C) : Prop :=
-  DStepL I.ℓ M0 s l s' ∧
+    (s : DEMState W X U E C) (l : Label W X U E C) (s' : DEMState W X U E C) : Prop :=
+  DEMStep I.ℓ M0 s l s' ∧
     ∀ cre w x n lw, l = .commit cre w x n lw →
       (A cre → ConfCommit I s cre lw) ∧ TypedCreation I T M0 A s lw s'
 
 /-- A realized spawn at a position is a local spawn at the same position, with the same
     data. -/
 theorem rpath_getElem_spawn {a a' b : U} {v : C} {e : E} {σ : Sign} :
-    ∀ {ρ : E → E} {α : Endpoint E → C} {lw : List (LStep E C)} {t : List (GlobalStep U E C)}
-      {ρn : E → E} {k : Nat}, RPath a ρ α lw t ρn → t[k]? = some (.spawn a' b v e σ) →
+    ∀ {ρ : E → E} {α : Endpoint E → C} {lw : List (LocalStep E C)} {t : List (GlobalStep U E C)}
+      {ρn : E → E} {k : Nat}, RealizationWalk a ρ α lw t ρn → t[k]? = some (.spawn a' b v e σ) →
       ∃ e', lw[k]? = some (.spawn v e' σ)
   | _, _, [], [], _, _, _, h => by simp at h
-  | _, _, [], _ :: _, _, _, h, _ => by simp [RPath] at h
-  | _, _, _ :: _, [], _, _, h, _ => by cases ‹LStep E C› <;> simp [RPath] at h
+  | _, _, [], _ :: _, _, _, h, _ => by simp [RealizationWalk] at h
+  | _, _, _ :: _, [], _, _, h, _ => by cases ‹LocalStep E C› <;> simp [RealizationWalk] at h
   | ρ, α, s :: lw, t0 :: w, ρn, k, h, hm => by
     cases k with
     | succ k =>
       simp only [List.getElem?_cons_succ] at hm ⊢
       cases s with
       | spawn => obtain ⟨_, _, _, hr⟩ := h; exact rpath_getElem_spawn hr hm
-      | dup => obtain ⟨_, _, _, hr⟩ := h; exact rpath_getElem_spawn hr hm
-      | xfer => obtain ⟨_, _, hr⟩ := h; exact rpath_getElem_spawn hr hm
-      | comp => exact rpath_getElem_spawn h.2 hm
+      | duplicate => obtain ⟨_, _, _, hr⟩ := h; exact rpath_getElem_spawn hr hm
+      | transfer => obtain ⟨_, _, hr⟩ := h; exact rpath_getElem_spawn hr hm
+      | compute => exact rpath_getElem_spawn h.2 hm
       | write => exact rpath_getElem_spawn h.2 hm
       | read => exact rpath_getElem_spawn h.2 hm
       | close => exact rpath_getElem_spawn h.2 hm
-      | term => exact rpath_getElem_spawn h.2 hm
+      | terminate => exact rpath_getElem_spawn h.2 hm
     | zero =>
       simp only [List.getElem?_cons_zero, Option.some.injEq] at hm ⊢
       subst hm
@@ -82,13 +82,13 @@ theorem rpath_getElem_spawn {a a' b : U} {v : C} {e : E} {σ : Sign} :
         obtain ⟨c, e1, ht, _⟩ := h
         cases ht
         exact ⟨e0, rfl⟩
-      | comp => obtain ⟨ht, _⟩ := h; cases ht
+      | compute => obtain ⟨ht, _⟩ := h; cases ht
       | write => obtain ⟨ht, _⟩ := h; cases ht
       | read => obtain ⟨ht, _⟩ := h; cases ht
-      | dup => obtain ⟨_, _, ht, _⟩ := h; cases ht
-      | xfer => obtain ⟨_, ht, _⟩ := h; cases ht
+      | duplicate => obtain ⟨_, _, ht, _⟩ := h; cases ht
+      | transfer => obtain ⟨_, ht, _⟩ := h; cases ht
       | close => obtain ⟨ht, _⟩ := h; cases ht
-      | term => obtain ⟨ht, _⟩ := h; cases ht
+      | terminate => obtain ⟨ht, _⟩ := h; cases ht
 
 variable {T : I.T → Prop}
 
@@ -143,12 +143,12 @@ theorem gInv_init {A : ExecutorIdentity U → Prop} (hinit : InitTypedIn I T M0 
 
 /-- The invariant across one conforming transition. -/
 theorem gInv_step (hv : Valid4 M0) {A : ExecutorIdentity U → Prop} (hk : KeptFor I T)
-    {s s' : DState W X U E C} {l : Label W X U E C} (hs : ReachD I.ℓ M0 s)
+    {s s' : DEMState W X U E C} {l : Label W X U E C} (hs : DEMReachable I.ℓ M0 s)
     (hst : GStepL I M0 A T s l s') (hI : GInv I M0 A T s.k.J) : GInv I M0 A T s'.k.J := by
   obtain ⟨hst, hconf⟩ := hst
-  have hs' : ReachD I.ℓ M0 s' := reachD_step hs ⟨l, hst⟩
-  have hV : ValidE I.ℓ M0 s.k := reachable_valid hv s.k (d_1_reach (W := W) (X := X) (ℓ := I.ℓ) (M0 := M0) s hs)
-  have hV' : ValidE I.ℓ M0 s'.k := reachable_valid hv s'.k (d_1_reach (W := W) (X := X) (ℓ := I.ℓ) (M0 := M0) s' hs')
+  have hs' : DEMReachable I.ℓ M0 s' := distributedReachable_step hs ⟨l, hst⟩
+  have hV : ValidE I.ℓ M0 s.k := reachable_valid hv s.k (projects_to_em_reachable (W := W) (X := X) (ℓ := I.ℓ) (M0 := M0) s hs)
+  have hV' : ValidE I.ℓ M0 s'.k := reachable_valid hv s'.k (projects_to_em_reachable (W := W) (X := X) (ℓ := I.ℓ) (M0 := M0) s' hs')
   have hGJ := gJ_of hI
   cases hst with
   | acquire => exact hI
@@ -190,12 +190,12 @@ theorem gInv_step (hv : Valid4 M0) {A : ExecutorIdentity U → Prop} (hk : KeptF
         have hc : c = cre := by rw [hid] at hb; exact (Option.some.inj hb).symm
         subst hc
         obtain ⟨τ, st, hdec, hB⟩ := (hconf _ _ _ _ _ rfl).1 hA _ hR
-        obtain ⟨hobs, a0, ha0, hpriv, _⟩ := d_4 (W := W) (X := X) (ℓ := I.ℓ) (M0 := M0) hv s hs
+        obtain ⟨hobs, a0, ha0, hpriv, _⟩ := held_views_related (W := W) (X := X) (ℓ := I.ℓ) (M0 := M0) hv s hs
           c _ hR
         have ha0b : a0 = b := hV.2.2.2.2.2.1 a0 b c ha0 hid
         subst ha0b
         obtain ⟨d0, τ0, s0, hc0, h1, hT0, h2, h3⟩ :=
-          hGJ a0 c Λ.priv hid hA (by rw [hrep]; exact hpriv)
+          hGJ a0 c Λ.data hid hA (by rw [hrep]; exact hpriv)
         have hτ : τ0 = τ := by rw [typeOf_of' hdec] at h3; exact (Option.some.inj h3).symm
         subst hτ
         refine ⟨d0, τ0, s0, creData_append _ hc0, h1, hT0, h2, ?_⟩
@@ -205,7 +205,7 @@ theorem gInv_step (hv : Valid4 M0) {A : ExecutorIdentity U → Prop} (hk : KeptF
           exact absurd hb' (path_rede_gone hw (rpath_term hreal.1 hterm))
         | some Λ' =>
           obtain ⟨Λ'', hupd, _⟩ := hnext
-          have hrel := d_V2 (ℓ := I.ℓ) (M0 := M0) Λ Λ' Λ'' obs s.k k' c a0 lw t ρ hV hobs
+          have hrel := own_commit_keeps_related (ℓ := I.ℓ) (M0 := M0) Λ Λ' Λ'' obs s.k k' c a0 lw t ρ hV hobs
             ⟨a0, ha0, hpriv, ‹_›⟩ hid hlx.1 hreal hcom0 hupd
           obtain ⟨a1, ha1, hpriv1, _⟩ := hrel
           have hb1 : (identities M0 k'.J).executor a0 = some c := by
@@ -243,24 +243,24 @@ theorem gInv_step (hv : Valid4 M0) {A : ExecutorIdentity U → Prop} (hk : KeptF
     typed creation in `T`: an executor of `A` decodes, in every reached state, restores
     included, with the type of its creation, a type of `T`. -/
 theorem g_S1 (hv : Valid4 M0) {A : ExecutorIdentity U → Prop} (hk : KeptFor I T) (hinit : InitTypedIn I T M0 A)
-    {s0 s : DState W X U E C} (hs0 : s0 = dinit M0)
+    {s0 s : DEMState W X U E C} (hs0 : s0 = distributedInit M0)
     (hs : StateMachine.Steps ⟨fun s s' => ∃ l, GStepL I M0 A T s l s'⟩ s0 s) :
     ∀ b c d, (identities M0 s.k.J).executor b = some c → A c → s.k.M.2.lookup b = some d →
       ∃ d0 τ st, creData M0 s.k.J c = some d0 ∧ I.dec d0 = some ⟨τ, st⟩ ∧ T τ ∧
         I.Init τ st ∧ typeOf I d = some τ := by
   intro b c d hb hA hd
-  have hinv : ∀ s1 s2 : DState W X U E C,
-      StateMachine.Steps ⟨fun s s' => ∃ l, GStepL I M0 A T s l s'⟩ s1 s2 → ReachD I.ℓ M0 s1 →
-      GInv I M0 A T s1.k.J → ReachD I.ℓ M0 s2 ∧ GInv I M0 A T s2.k.J := by
+  have hinv : ∀ s1 s2 : DEMState W X U E C,
+      StateMachine.Steps ⟨fun s s' => ∃ l, GStepL I M0 A T s l s'⟩ s1 s2 → DEMReachable I.ℓ M0 s1 →
+      GInv I M0 A T s1.k.J → DEMReachable I.ℓ M0 s2 ∧ GInv I M0 A T s2.k.J := by
     intro s1 s2 h
     induction h with
     | refl => exact fun h1 hI => ⟨h1, hI⟩
     | step hst _ ih =>
       obtain ⟨l, hst⟩ := hst
-      exact fun h1 hI => ih (reachD_step h1 ⟨l, hst.1⟩) (gInv_step hv hk h1 hst hI)
+      exact fun h1 hI => ih (distributedReachable_step h1 ⟨l, hst.1⟩) (gInv_step hv hk h1 hst hI)
   subst hs0
   obtain ⟨hsr, hI⟩ := hinv _ _ hs (.refl _) (gInv_init hinit)
-  have hV : ValidE I.ℓ M0 s.k := reachable_valid hv s.k (d_1_reach (W := W) (X := X) (ℓ := I.ℓ) (M0 := M0) s hsr)
+  have hV : ValidE I.ℓ M0 s.k := reachable_valid hv s.k (projects_to_em_reachable (W := W) (X := X) (ℓ := I.ℓ) (M0 := M0) s hsr)
   exact gJ_of hI b c d hb hA (by rw [hV.2.2.1]; exact hd)
 
 section CoreRun
@@ -270,8 +270,8 @@ variable {I : Instance (CName E0 X) C} {M0 : RawState4 U (CName E0 X) C} {T : I.
 
 /-- A CEM step conforming for `A` with typed creation in `T`. -/
 def CSStepL (I : Instance (CName E0 X) C) (M0 : RawState4 U (CName E0 X) C) (A : ExecutorIdentity U → Prop)
-    (T : I.T → Prop) (s : DState W X U (CName E0 X) C) (l : Label W X U (CName E0 X) C)
-    (s' : DState W X U (CName E0 X) C) : Prop :=
+    (T : I.T → Prop) (s : DEMState W X U (CName E0 X) C) (l : Label W X U (CName E0 X) C)
+    (s' : DEMState W X U (CName E0 X) C) : Prop :=
   CStepL I.ℓ M0 s l s' ∧
     ∀ cre w x n lw, l = .commit cre w x n lw →
       (A cre → ConfCommit I s cre lw) ∧ TypedCreation I T M0 A s lw s'
@@ -280,12 +280,12 @@ def CSStepL (I : Instance (CName E0 X) C) (M0 : RawState4 U (CName E0 X) C) (A :
     for `A` with typed creation in `T`, restores included, with the type of its creation, a
     type of `T`. Clause 3 is assumed only for `T`; nothing of other types. -/
 theorem c_S1 (hv : Valid4 M0) {A : ExecutorIdentity U → Prop} (hk : KeptFor I T) (hinit : InitTypedIn I T M0 A)
-    {s : DState W X U (CName E0 X) C}
-    (hs : StateMachine.Steps ⟨fun s s' => ∃ l, CSStepL I M0 A T s l s'⟩ (dinit M0) s) :
+    {s : DEMState W X U (CName E0 X) C}
+    (hs : StateMachine.Steps ⟨fun s s' => ∃ l, CSStepL I M0 A T s l s'⟩ (distributedInit M0) s) :
     ∀ b c d, (identities M0 s.k.J).executor b = some c → A c → s.k.M.2.lookup b = some d →
       ∃ d0 τ st, creData M0 s.k.J c = some d0 ∧ I.dec d0 = some ⟨τ, st⟩ ∧ T τ ∧
         I.Init τ st ∧ typeOf I d = some τ := by
-  have hmap : ∀ s1 s2 : DState W X U (CName E0 X) C,
+  have hmap : ∀ s1 s2 : DEMState W X U (CName E0 X) C,
       StateMachine.Steps ⟨fun s s' => ∃ l, CSStepL I M0 A T s l s'⟩ s1 s2 →
       StateMachine.Steps ⟨fun s s' => ∃ l, GStepL I M0 A T s l s'⟩ s1 s2 := by
     intro s1 s2 h
@@ -296,22 +296,22 @@ theorem c_S1 (hv : Valid4 M0) {A : ExecutorIdentity U → Prop} (hk : KeptFor I 
 
 /-- Clause 4 for the types of `T`. -/
 def ChildrenFor (I : Instance (CName E0 X) C) (T : I.T → Prop) : Prop :=
-  ∀ τ, T τ → ∀ (Λ : LView (CName E0 X) C) w v e σ, I.B τ Λ w → LStep.spawn v e σ ∈ w →
+  ∀ τ, T τ → ∀ (Λ : LocalView (CName E0 X) C) w v e σ, I.B τ Λ w → LocalStep.spawn v e σ ∈ w →
     TypedInit I v
 
 /-- The commit conforms, with a type of `T`. -/
 def ConfCommitIn (I : Instance (CName E0 X) C) (T : I.T → Prop)
-    (s : DState W X U (CName E0 X) C) (cre : ExecutorIdentity U) (lw : List (LStep (CName E0 X) C)) : Prop :=
-  ∀ r, s.right cre = some r → ∃ τ st, I.dec r.view.priv = some ⟨τ, st⟩ ∧ T τ ∧ I.B τ r.view lw
+    (s : DEMState W X U (CName E0 X) C) (cre : ExecutorIdentity U) (lw : List (LocalStep (CName E0 X) C)) : Prop :=
+  ∀ r, s.right cre = some r → ∃ τ st, I.dec r.view.data = some ⟨τ, st⟩ ∧ T τ ∧ I.B τ r.view lw
 
 /-- G6, S-2 for CEM steps: a child spawned by a commit that conforms with a type of `T`
     starts with the data its creator's local execution gave it, a typed initial state.
     Clause 4 is assumed only for `T`. -/
-theorem c_S2 (hch : ChildrenFor I T) {s s' : DState W X U (CName E0 X) C} {cre : ExecutorIdentity U} {w : W}
-    {x : X} {n : Nat} {lw : List (LStep (CName E0 X) C)}
+theorem c_S2 (hch : ChildrenFor I T) {s s' : DEMState W X U (CName E0 X) C} {cre : ExecutorIdentity U} {w : W}
+    {x : X} {n : Nat} {lw : List (LocalStep (CName E0 X) C)}
     (hst : CStepL I.ℓ M0 s (.commit cre w x n lw) s') (hconf : ConfCommitIn I T s cre lw) :
     ∀ b, b ∈ s'.k.M.2.dom → b ∉ s.k.M.2.dom →
-      ∃ v e σ, LStep.spawn v e σ ∈ lw ∧ s'.k.M.2.lookup b = some v ∧ TypedInit I v := by
+      ∃ v e σ, LocalStep.spawn v e σ ∈ lw ∧ s'.k.M.2.lookup b = some v ∧ TypedInit I v := by
   intro b hb' hb
   cases hst.toD with
   | commit hR hid hlx hreal hcom hnext =>
@@ -328,8 +328,8 @@ theorem c_S2 (hch : ChildrenFor I T) {s s' : DState W X U (CName E0 X) C} {cre :
 
 /-- G6, S-3 for CEM steps: a commit of one executor leaves every other live executor live,
     with the same identity and data. No conformance. -/
-theorem c_S3 {s s' : DState W X U (CName E0 X) C} {cre : ExecutorIdentity U} {w : W} {x : X} {n : Nat}
-    {lw : List (LStep (CName E0 X) C)} (hst : CStepL I.ℓ M0 s (.commit cre w x n lw) s') :
+theorem c_S3 {s s' : DEMState W X U (CName E0 X) C} {cre : ExecutorIdentity U} {w : W} {x : X} {n : Nat}
+    {lw : List (LocalStep (CName E0 X) C)} (hst : CStepL I.ℓ M0 s (.commit cre w x n lw) s') :
     ∀ b c d, (identities M0 s.k.J).executor b = some c → c ≠ cre → s.k.M.2.lookup b = some d →
       (identities M0 s'.k.J).executor b = some c ∧ s'.k.M.2.lookup b = some d :=
   s_3 (I := I) (M0 := M0) s s' cre w x n lw hst.toD

@@ -81,7 +81,7 @@ theorem retained_commitsAt {cre : ExecutorIdentity U} {tr : List (TraceStep W X 
         exact ⟨h1, by omega⟩
 
 /-- An endpoint has one owner, so one owning executor. -/
-theorem ownerIs_unique {M0 : RawState4 U E C} {s : DState W X U E C} {cre cre' : ExecutorIdentity U}
+theorem ownerIs_unique {M0 : RawState4 U E C} {s : DEMState W X U E C} {cre cre' : ExecutorIdentity U}
     {p : Endpoint E} (h : OwnerIs M0 s cre p) (h' : OwnerIs M0 s cre' p) : cre = cre' := by
   obtain ⟨a, ha, ho⟩ := h
   obtain ⟨a', ha', ho'⟩ := h'
@@ -93,8 +93,8 @@ theorem ownerIs_unique {M0 : RawState4 U E C} {s : DState W X U E C} {cre cre' :
 /-- A transfer of `p` in a commit is by the executor that owns `p` at the commit's start. -/
 theorem xfer_owner {ℓ : C → C → Prop} {M0 : RawState4 U E C} {tr : List (TraceStep W X U E C)}
     (hrun : RunHypotheses ℓ M0 tr) (hcan : CanonicalNamesAll tr) {t : Nat}
-    {cre : ExecutorIdentity U} {Λ : LView E C} {lw : List (LStep E C)} (hcom : CommitsAt tr t cre Λ lw)
-    {i : Nat} {p q : Endpoint E} (hi : lw[i]? = some (.xfer p q)) {creO : ExecutorIdentity U}
+    {cre : ExecutorIdentity U} {Λ : LocalView E C} {lw : List (LocalStep E C)} (hcom : CommitsAt tr t cre Λ lw)
+    {i : Nat} {p q : Endpoint E} (hi : lw[i]? = some (.transfer p q)) {creO : ExecutorIdentity U}
     (hO : OwnerIs M0 (stateAt M0 tr t) creO p) : creO = cre := by
   have hne : lw ≠ [] := fun h0 => by simp [h0] at hi
   obtain ⟨a, tt, ha, hw, -, -, ⟨-, hrz⟩, -, -, -⟩ := core_commit_at hrun (hcan cre) hcom hne
@@ -147,7 +147,7 @@ theorem system_composition {N K : Type} (I : Instance E C) (T : I.T → Prop) (M
     have hgL : gL = ⟨f, σ⟩ := (List.cons.inj hNs).1
     have hiS : i ∈ S := (hS i).2 (Or.inl rfl)
     have hi'S : i' ∈ S := (hS i').2 (Or.inr rfl)
-    have hi'' : cL.steps[i']? = some (LStep.xfer gL cb0) := by rw [hgL]; exact hi'
+    have hi'' : cL.steps[i']? = some (LocalStep.transfer gL cb0) := by rw [hgL]; exact hi'
     obtain ⟨h1, h2, h3⟩ := discovery_correctness (W := W) I.ℓ M0 Rg tr creReg cL.traceIndex cL.view
       cL.steps mL cb0 gL S n i i' q f σ creA creP hrun (hcan creReg) hcomL hreqn
       ⟨n, hreqn, i, i', q, f, σ, hi, hent, hi', hNs, hS⟩ hi hi'' hiS hi'S (hno i q f σ hi hiS) hAcb
@@ -221,7 +221,7 @@ theorem system_composition {N K : Type} (I : Instance E C) (T : I.T → Prop) (M
   have hnomove : ∀ t ∈ lwA, ¬ Moves hd.requesterEnd.dual t := by
     intro t ht hmv
     cases t with
-    | xfer p q' =>
+    | transfer p q' =>
       obtain ⟨i0, hi0⟩ := List.mem_iff_getElem?.1 ht
       have hmv' : p = hd.requesterEnd.dual := hmv
       subst hmv'

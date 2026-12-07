@@ -76,14 +76,14 @@ local notation "C" => Msgs Msg
 /-- A non-empty commit of a Core run with canonical names: its actor, its realization in
     actual names, its EM commit, and the validity of the states around it. -/
 theorem core_commit_at {ℓ : C → C → Prop} {M0 : RawState4 U E C}
-    {tr : List (TraceStep W X U E C)} {j : Nat} {cre : ExecutorIdentity U} {Λ : LView E C}
-    {lw : List (LStep E C)} (hrun : RunHypotheses ℓ M0 tr) (hcan : CanonicalNamesFor cre tr)
+    {tr : List (TraceStep W X U E C)} {j : Nat} {cre : ExecutorIdentity U} {Λ : LocalView E C}
+    {lw : List (LocalStep E C)} (hrun : RunHypotheses ℓ M0 tr) (hcan : CanonicalNamesFor cre tr)
     (hcom : CommitsAt tr j cre Λ lw) (hne : lw ≠ []) :
     ∃ a t, (identities M0 (stateAt M0 tr j).k.J).executor a = some cre ∧
       ExecutionPath ℓ a (stateAt M0 tr j).k.M t ∧
       (stateAt M0 tr (j + 1)).k.M = applyPath (stateAt M0 tr j).k.M t ∧
       Commit ℓ M0 (stateAt M0 tr j).k a t (stateAt M0 tr (j + 1)).k ∧
-      (t.length = lw.length ∧ ∀ (m : Nat) (sl : LStep E C), lw[m]? = some sl →
+      (t.length = lw.length ∧ ∀ (m : Nat) (sl : LocalStep E C), lw[m]? = some sl →
         ∃ t0, t[m]? = some t0 ∧ Realizes a sl t0) ∧
       (∃ x n, Canonical x n 1 lw) ∧
       ValidE ℓ M0 (stateAt M0 tr j).k ∧ ValidE ℓ M0 (stateAt M0 tr (j + 1)).k := by
@@ -98,15 +98,15 @@ theorem core_commit_at {ℓ : C → C → Prop} {M0 : RawState4 U E C}
   refine ⟨a, t, ha, hw, hM, hcom', rpath_realizes hrp hc hP, ⟨x, n, hc⟩, ?_, ?_⟩
   · rw [hpre]
     exact reachable_valid (ℓ := ℓ) (M0 := M0) hrun.2.1 _
-      (d_1_reach (W := W) (X := X) (ℓ := ℓ) (M0 := M0) _ (core_run_reachable_dem hrun.1 j))
+      (projects_to_em_reachable (W := W) (X := X) (ℓ := ℓ) (M0 := M0) _ (core_run_reachable_dem hrun.1 j))
   · rw [hpost]
     exact reachable_valid (ℓ := ℓ) (M0 := M0) hrun.2.1 _
-      (d_1_reach (W := W) (X := X) (ℓ := ℓ) (M0 := M0) _ (core_run_reachable_dem hrun.1 (j + 1)))
+      (projects_to_em_reachable (W := W) (X := X) (ℓ := ℓ) (M0 := M0) _ (core_run_reachable_dem hrun.1 (j + 1)))
 
 /-- A local execution none of whose steps moves `r` has a realization none of whose steps
     moves it. -/
-theorem no_tmoves {a : U} {lw : List (LStep E C)} {t : List (GlobalStep U E C)}
-    (h : t.length = lw.length ∧ ∀ (m : Nat) (sl : LStep E C), lw[m]? = some sl →
+theorem no_tmoves {a : U} {lw : List (LocalStep E C)} {t : List (GlobalStep U E C)}
+    (h : t.length = lw.length ∧ ∀ (m : Nat) (sl : LocalStep E C), lw[m]? = some sl →
       ∃ t0, t[m]? = some t0 ∧ Realizes a sl t0)
     {r : Endpoint E} (hn : ∀ sl ∈ lw, ¬ Moves r sl) : ∀ t0 ∈ t, ¬ TMoves r t0 := by
   intro t0 ht0 hm

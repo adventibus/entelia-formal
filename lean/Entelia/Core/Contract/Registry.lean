@@ -79,11 +79,11 @@ def environment (ref : Msgs Msg → Option (RegistryRef E)) : EnvironmentInterpr
 
 /-- C5.2 (1), on one local execution: if every designated endpoint is in the view, it still
     is at the end; and `EntriesUnreserved` is kept. -/
-def Consistent (ℓ : Msgs Msg → Msgs Msg → Prop) (Λ : LView E (Msgs Msg))
-    (lw : List (LStep E (Msgs Msg))) : Prop :=
-  ∀ Λ', LExec ℓ Λ lw (some Λ') →
-    ((∀ p, Designates R Λ.priv p → Λ.owned p) → ∀ p, Designates R Λ'.priv p → Λ'.owned p) ∧
-    (EntriesUnreserved R Λ.priv → EntriesUnreserved R Λ'.priv)
+def Consistent (ℓ : Msgs Msg → Msgs Msg → Prop) (Λ : LocalView E (Msgs Msg))
+    (lw : List (LocalStep E (Msgs Msg))) : Prop :=
+  ∀ Λ', LocalExecution ℓ Λ lw (some Λ') →
+    ((∀ p, Designates R Λ.data p → Λ.owned p) → ∀ p, Designates R Λ'.data p → Λ'.owned p) ∧
+    (EntriesUnreserved R Λ.data → EntriesUnreserved R Λ'.data)
 
 /-! ### 3. Lookup is fresh binding -/
 
@@ -94,42 +94,42 @@ def Consistent (ℓ : Msgs Msg → Msgs Msg → Prop) (Λ : LView E (Msgs Msg))
     `n` in it may bind to either: which one is the program's choice, and Core claims no
     ordering between a lookup and a change in the same commit. A connection through an entry
     that exists only inside a commit is legal CEM, but it is not this contract's lookup. -/
-def LookupEffect (m : Msg) (cb : Endpoint E) (Ns : List (Endpoint E)) (Λ : LView E (Msgs Msg))
-    (lw : List (LStep E (Msgs Msg))) (S : List Nat) : Prop :=
+def LookupEffect (m : Msg) (cb : Endpoint E) (Ns : List (Endpoint E)) (Λ : LocalView E (Msgs Msg))
+    (lw : List (LocalStep E (Msgs Msg))) (S : List Nat) : Prop :=
   ∃ n, R.request m = some (.lookup n) ∧
-    ∃ (i j : Nat), ∃ q f σ, lw[i]? = some (LStep.dup q f σ) ∧
-      (R.ent Λ.priv n = some q ∨ ∃ Λ', lviewAfter Λ lw = some Λ' ∧ R.ent Λ'.priv n = some q) ∧
-      lw[j]? = some (LStep.xfer ⟨f, σ⟩ cb) ∧ Ns = [⟨f, σ⟩] ∧ (∀ x, x ∈ S ↔ x = i ∨ x = j)
+    ∃ (i j : Nat), ∃ q f σ, lw[i]? = some (LocalStep.duplicate q f σ) ∧
+      (R.ent Λ.data n = some q ∨ ∃ Λ', lviewAfter Λ lw = some Λ' ∧ R.ent Λ'.data n = some q) ∧
+      lw[j]? = some (LocalStep.transfer ⟨f, σ⟩ cb) ∧ Ns = [⟨f, σ⟩] ∧ (∀ x, x ∈ S ↔ x = i ∨ x = j)
 
 /-- The table at the end of a commit with view `Λ` and steps `lw`, if it does not end the
     registry. -/
-def finalView (Λ : LView E (Msgs Msg)) (lw : List (LStep E (Msgs Msg))) :
-    Option (LView E (Msgs Msg)) :=
+def finalView (Λ : LocalView E (Msgs Msg)) (lw : List (LocalStep E (Msgs Msg))) :
+    Option (LocalView E (Msgs Msg)) :=
   lviewAfter Λ lw
 
 /-- The effects of a registry Create: provisioning by its provider part with no handover
     (environment clause E0 or E1), spawn at index `i`, spawn end `q`, steps `S`; and, on the
     committed table, the entry `(n, q)` is present at the end of the commit and was not at its
     start (`q` is new, so `n` was not bound to it). -/
-def CreateEffect (ρE : EnvironmentInterpretation E (Msgs Msg)) (m : Msg) (n : N) (Λ : LView E (Msgs Msg))
-    (lw : List (LStep E (Msgs Msg))) (S : List Nat) (i : Nat) (q : Endpoint E) : Prop :=
+def CreateEffect (ρE : EnvironmentInterpretation E (Msgs Msg)) (m : Msg) (n : N) (Λ : LocalView E (Msgs Msg))
+    (lw : List (LocalStep E (Msgs Msg))) (S : List Nat) (i : Nat) (q : Endpoint E) : Prop :=
   Provider.ProvisioningEffectAt (CreationEnvironment ρE) R.provider m none [] Λ lw S i q ∧
-    ∃ Λ', finalView Λ lw = some Λ' ∧ R.ent Λ'.priv n = some q ∧ R.ent Λ.priv n ≠ some q
+    ∃ Λ', finalView Λ lw = some Λ' ∧ R.ent Λ'.data n = some q ∧ R.ent Λ.data n ≠ some q
 
 /-- `ResultOf(register(n, f), c, ∅, ∅)`, on the committed table: at the end of the commit
     `ent(n) = f` with `f` owned and not reserved, and `(n, f)` was not an entry at its start. -/
-def RegisterEffect (m : Msg) (Λ : LView E (Msgs Msg)) (lw : List (LStep E (Msgs Msg)))
+def RegisterEffect (m : Msg) (Λ : LocalView E (Msgs Msg)) (lw : List (LocalStep E (Msgs Msg)))
     (S : List Nat) : Prop :=
   ∃ n f, R.request m = some (.register n f) ∧ S = [] ∧
-    ∃ Λ', finalView Λ lw = some Λ' ∧ R.ent Λ'.priv n = some f ∧ Λ'.owned f ∧
-      ¬ R.reserved Λ'.priv f ∧ R.ent Λ.priv n ≠ some f
+    ∃ Λ', finalView Λ lw = some Λ' ∧ R.ent Λ'.data n = some f ∧ Λ'.owned f ∧
+      ¬ R.reserved Λ'.data f ∧ R.ent Λ.data n ≠ some f
 
 /-- `ResultOf(unregister(n), c, ∅, ∅)`, on the committed table: `n` has no entry at the end
     of the commit. -/
-def UnregisterEffect (m : Msg) (Λ : LView E (Msgs Msg)) (lw : List (LStep E (Msgs Msg)))
+def UnregisterEffect (m : Msg) (Λ : LocalView E (Msgs Msg)) (lw : List (LocalStep E (Msgs Msg)))
     (S : List Nat) : Prop :=
   ∃ n, R.request m = some (.unregister n) ∧ S = [] ∧
-    ∃ Λ', finalView Λ lw = some Λ' ∧ R.ent Λ'.priv n = none
+    ∃ Λ', finalView Λ lw = some Λ' ∧ R.ent Λ'.data n = none
 
 /-- `ResultOf` of the registry role, for X1: a lookup is fresh binding; an ok-answer to a
     Create reports nothing and has the Create's provisioning steps and its committed entry;
@@ -152,12 +152,12 @@ def Acceptance : AcceptancePolicy E Msg := fun Λ cb m =>
 
 /-- Commit `c` adds entry `(n, p)`: it is an entry at the end and was not at the start. -/
 def Adds (c : CommittedExecution E (Msgs Msg)) (n : N) (p : Endpoint E) : Prop :=
-  ∃ Λ', commitFinal c = some Λ' ∧ R.ent Λ'.priv n = some p ∧ R.ent c.view.priv n ≠ some p
+  ∃ Λ', commitFinal c = some Λ' ∧ R.ent Λ'.data n = some p ∧ R.ent c.view.data n ≠ some p
 
 /-- A channel operation: a spawn, dup, transfer or close. One such step is one semantic object
     (a child, a new channel, a delivered endpoint); data steps are not. -/
-def IsChannelOperation : LStep E (Msgs Msg) → Prop
-  | .spawn .. | .dup .. | .xfer .. | .close .. => True
+def IsChannelOperation : LocalStep E (Msgs Msg) → Prop
+  | .spawn .. | .duplicate .. | .transfer .. | .close .. => True
   | _ => False
 
 /-- C5.2 (2): the assignment of additions on a history `h`, judged on committed tables: each
@@ -177,7 +177,7 @@ structure AdditionAssignment (ρE : EnvironmentInterpretation E (Msgs Msg)) (h :
       ((∃ κ, R.request (request k n).message = some (.create n κ) ∧
           CreateEffect R ρE (request k n).message n c.view c.steps (effect k n) (spawnIndex k n) p) ∨
        (R.request (request k n).message = some (.register n p) ∧
-          ∃ Λ', commitFinal c = some Λ' ∧ Λ'.owned p ∧ ¬ R.reserved Λ'.priv p))
+          ∃ Λ', commitFinal c = some Λ' ∧ Λ'.owned p ∧ ¬ R.reserved Λ'.data p))
   injective : ∀ k k' c c' n n' p p', h[k]? = some c → h[k']? = some c' → Adds R c n p →
     Adds R c' n' p' → (k, n) ≠ (k', n') → request k n ≠ request k' n'
   disjoint : ∀ k c n n' p p', h[k]? = some c → Adds R c n p → Adds R c n' p' → n ≠ n' →

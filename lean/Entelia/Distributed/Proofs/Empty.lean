@@ -19,15 +19,15 @@ variable {ℓ : C → C → Prop} {M0 : RawState4 U E C}
 /-! ## Held views are finite
 
 A proof device, not a definition of the model: the endpoints of every held view form a
-finite set, so the view has an EM context (`Rep`). Observation gives the executor's finite
+finite set, so the view has an EM context (`AsContext`). Observation gives the executor's finite
 set of endpoints; local steps and the renaming after a commit keep finiteness. -/
 
 /-- The endpoints of `Λ` form a finite set. -/
-def LView.Fin (Λ : LView E C) : Prop := ∃ S : FinSet (Endpoint E), ∀ r, r ∈ S ↔ Λ.owned r
+def LocalView.FiniteEndpoints (Λ : LocalView E C) : Prop := ∃ S : FinSet (Endpoint E), ∀ r, r ∈ S ↔ Λ.owned r
 
-theorem rep_of_fin {Λ : LView E C} (h : Λ.Fin) : ∃ V, Λ.Rep V := by
+theorem exists_asContext_of_finiteEndpoints {Λ : LocalView E C} (h : Λ.FiniteEndpoints) : ∃ V, Λ.AsContext V := by
   obtain ⟨S, hS⟩ := h
-  refine ⟨⟨Λ.priv, S, ⟨fun r => if r ∈ S then some (Λ.inc r) else none, ?_⟩⟩, rfl, hS,
+  refine ⟨⟨Λ.data, S, ⟨fun r => if r ∈ S then some (Λ.incoming r) else none, ?_⟩⟩, rfl, hS,
     fun r => ⟨fun hr => ?_, fun hr => ?_⟩⟩
   · obtain ⟨l, hl⟩ := S.finite
     refine ⟨l, fun r hr => hl r ?_⟩
@@ -37,8 +37,8 @@ theorem rep_of_fin {Λ : LView E C} (h : Λ.Fin) : ∃ V, Λ.Rep V := by
   · show (if r ∈ S then _ else _) = _; rw [if_pos ((hS r).2 hr)]
   · show (if r ∈ S then _ else _) = _; rw [if_neg (fun h => hr ((hS r).1 h))]
 
-theorem fin_filter {Λ Λ' : LView E C} (h : Λ.Fin) (P : Endpoint E → Prop) [DecidablePred P]
-    (ho : ∀ r, Λ'.owned r ↔ Λ.owned r ∧ P r) : Λ'.Fin := by
+theorem finiteEndpoints_filter {Λ Λ' : LocalView E C} (h : Λ.FiniteEndpoints) (P : Endpoint E → Prop) [DecidablePred P]
+    (ho : ∀ r, Λ'.owned r ↔ Λ.owned r ∧ P r) : Λ'.FiniteEndpoints := by
   obtain ⟨S, hS⟩ := h
   refine ⟨⟨fun r => S.mem r && decide (P r), ?_⟩, fun r => ?_⟩
   · obtain ⟨l, hl⟩ := S.finite
@@ -47,18 +47,18 @@ theorem fin_filter {Λ Λ' : LView E C} (h : Λ.Fin) (P : Endpoint E → Prop) [
     show (S.mem r && decide (P r)) = true ↔ S.mem r = true ∧ P r
     simp only [Bool.and_eq_true, decide_eq_true_eq]
 
-theorem fin_lapply {Λ Λ' : LView E C} (h : Λ.Fin) :
-    ∀ s : LStep E C, lapply Λ s = some Λ' → Λ'.Fin
-  | .comp _, hs => by simp only [lapply, Option.some.injEq] at hs; subst hs; exact h
-  | .write _ _ _, hs => by simp only [lapply, Option.some.injEq] at hs; subst hs; exact h
-  | .read _ _ _, hs => by simp only [lapply, Option.some.injEq] at hs; subst hs; exact h
+theorem finiteEndpoints_applyLocalStep {Λ Λ' : LocalView E C} (h : Λ.FiniteEndpoints) :
+    ∀ s : LocalStep E C, applyLocalStep Λ s = some Λ' → Λ'.FiniteEndpoints
+  | .compute _, hs => by simp only [applyLocalStep, Option.some.injEq] at hs; subst hs; exact h
+  | .write _ _ _, hs => by simp only [applyLocalStep, Option.some.injEq] at hs; subst hs; exact h
+  | .read _ _ _, hs => by simp only [applyLocalStep, Option.some.injEq] at hs; subst hs; exact h
   | .spawn _ e σ, hs => by
-    simp only [lapply, Option.some.injEq] at hs; subst hs
+    simp only [applyLocalStep, Option.some.injEq] at hs; subst hs
     obtain ⟨S, hS⟩ := h
     exact ⟨S.insert ⟨e, σ⟩, fun r => by
       rw [FinSet.mem_insert, hS]; exact Or.comm⟩
-  | .dup q f σ, hs => by
-    simp only [lapply, Option.some.injEq] at hs; subst hs
+  | .duplicate q f σ, hs => by
+    simp only [applyLocalStep, Option.some.injEq] at hs; subst hs
     obtain ⟨S, hS⟩ := h
     by_cases hq : q.dual ∈ S
     · refine ⟨(S.insert ⟨f, σ⟩).insert ⟨f, σ.flip⟩, fun r => ?_⟩
@@ -72,8 +72,8 @@ theorem fin_lapply {Λ Λ' : LView E C} (h : Λ.Fin) :
       exact ⟨fun h' => Or.inl (h'.elim Or.inr Or.inl),
         fun h' => h'.elim (fun h'' => h''.elim Or.inr Or.inl)
           (fun h'' => absurd ((hS _).2 h''.2) hq)⟩
-  | .xfer p q, hs => by
-    simp only [lapply, Option.some.injEq] at hs; subst hs
+  | .transfer p q, hs => by
+    simp only [applyLocalStep, Option.some.injEq] at hs; subst hs
     obtain ⟨S, hS⟩ := h
     by_cases hq : q.dual ∈ S
     · exact ⟨S, fun r => by rw [hS]; exact ⟨fun h' => ⟨h', Or.inr ((hS _).1 hq)⟩, And.left⟩⟩
@@ -82,42 +82,42 @@ theorem fin_lapply {Λ Λ' : LView E C} (h : Λ.Fin) :
       exact ⟨fun h' => ⟨h'.2, Or.inl h'.1⟩,
         fun h' => ⟨h'.2.resolve_right (fun h'' => hq ((hS _).2 h'')), h'.1⟩⟩
   | .close e, hs => by
-    simp only [lapply, Option.some.injEq] at hs; subst hs
-    exact fin_filter h (fun r => r.channel ≠ e) (fun _ => Iff.rfl)
-  | .term, hs => by simp [lapply] at hs
+    simp only [applyLocalStep, Option.some.injEq] at hs; subst hs
+    exact finiteEndpoints_filter h (fun r => r.channel ≠ e) (fun _ => Iff.rfl)
+  | .terminate, hs => by simp [applyLocalStep] at hs
 
-theorem fin_lexecPath {ℓ : C → C → Prop} :
-    ∀ (lw : List (LStep E C)) (Λ Λ' : LView E C), Λ.Fin → LExecPath ℓ Λ lw (some Λ') → Λ'.Fin
-  | [], Λ, Λ', h, hl => by simp only [LExecPath, Option.some.injEq] at hl; subst hl; exact h
+theorem finiteEndpoints_localExecutionPath {ℓ : C → C → Prop} :
+    ∀ (lw : List (LocalStep E C)) (Λ Λ' : LocalView E C), Λ.FiniteEndpoints → LocalExecutionPath ℓ Λ lw (some Λ') → Λ'.FiniteEndpoints
+  | [], Λ, Λ', h, hl => by simp only [LocalExecutionPath, Option.some.injEq] at hl; subst hl; exact h
   | s :: lw, Λ, Λ', h, ⟨_, hrest⟩ => by
-    cases hap : lapply Λ s with
+    cases hap : applyLocalStep Λ s with
     | none => rw [hap] at hrest; cases hrest.2
     | some Λ1 =>
       rw [hap] at hrest
-      exact fin_lexecPath lw Λ1 Λ' (fin_lapply h s hap) hrest
+      exact finiteEndpoints_localExecutionPath lw Λ1 Λ' (finiteEndpoints_applyLocalStep h s hap) hrest
 
-theorem fin_upd {Λ' Λ'' : LView E C} {ρ : E → E} (h : Λ'.Fin) (hu : UpdR ρ Λ' Λ'') :
-    Λ''.Fin := by
+theorem finiteEndpoints_viewAfterCommit {Λ' Λ'' : LocalView E C} {ρ : E → E} (h : Λ'.FiniteEndpoints) (hu : ViewAfterCommit ρ Λ' Λ'') :
+    Λ''.FiniteEndpoints := by
   obtain ⟨S, hS⟩ := h
   obtain ⟨l, hl⟩ := S.finite
-  refine ⟨⟨fun r => l.any (fun r0 => S.mem r0 && decide (rn ρ r0 = r)), ⟨l.map (rn ρ), ?_⟩⟩,
+  refine ⟨⟨fun r => l.any (fun r0 => S.mem r0 && decide (renameEndpoint ρ r0 = r)), ⟨l.map (renameEndpoint ρ), ?_⟩⟩,
     fun r => ?_⟩
   · intro r hr
     simp only [List.any_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hr
     obtain ⟨r0, hm, _, rfl⟩ := hr
     exact List.mem_map.2 ⟨r0, hm, rfl⟩
   · rw [hu.2.1 r]
-    show (l.any fun r0 => S.mem r0 && decide (rn ρ r0 = r)) = true ↔ _
+    show (l.any fun r0 => S.mem r0 && decide (renameEndpoint ρ r0 = r)) = true ↔ _
     simp only [List.any_eq_true, Bool.and_eq_true, decide_eq_true_eq]
     constructor
     · rintro ⟨r0, _, hm, he⟩; exact ⟨r0, (hS r0).1 hm, he⟩
     · rintro ⟨r0, hm, he⟩; exact ⟨r0, hl r0 ((hS r0).2 hm), (hS r0).2 hm, he⟩
 
 /-- Every held view of a DEM state is finite. -/
-def FinInv (s : DState W X U E C) : Prop := ∀ cre r, s.right cre = some r → r.view.Fin
+def FiniteViewsInvariant (s : DEMState W X U E C) : Prop := ∀ cre r, s.right cre = some r → r.view.FiniteEndpoints
 
-theorem finInv_step {s s' : DState W X U E C} {l : Label W X U E C}
-    (h : DStepL ℓ M0 s l s') (hI : FinInv s) : FinInv s' := by
+theorem finiteViewsInvariant_step {s s' : DEMState W X U E C} {l : Label W X U E C}
+    (h : DEMStep ℓ M0 s l s') (hI : FiniteViewsInvariant s) : FiniteViewsInvariant s' := by
   cases h with
   | @acquire cre w x a _ _ _ _ =>
     intro c r hr
@@ -145,7 +145,7 @@ theorem finInv_step {s s' : DState W X U E C} {l : Label W X U E C}
       | some Λ' =>
         obtain ⟨Λ'', hupd, hN⟩ := hN
         cases hN
-        exact fin_upd (fin_lexecPath lw Λ Λ' (hI c _ hown) hlx.1.2) hupd
+        exact finiteEndpoints_viewAfterCommit (finiteEndpoints_localExecutionPath lw Λ Λ' (hI c _ hown) hlx.1.2) hupd
     · simp only [setAt_ne _ _ hc] at hr; exact hI c r hr
   | @commitEmpty cre w x n obs Λ _ _ _ hown _ _ _ =>
     intro c r hr
@@ -155,39 +155,39 @@ theorem finInv_step {s s' : DState W X U E C} {l : Label W X U E C}
     · simp only [setAt_ne _ _ hc] at hr; exact hI c r hr
   | restore => intro c r hr; simp at hr
 
-theorem reachD_finInv {s : DState W X U E C} (h : ReachD ℓ M0 s) : FinInv s := by
-  unfold ReachD at h
-  suffices hs : ∀ s1 s2 : DState W X U E C, (distributed ℓ M0).Steps s1 s2 → FinInv s1 →
-      FinInv s2 from hs _ _ h (fun _ _ hr => by simp [dinit] at hr)
+theorem finiteViewsInvariant_of_reachable {s : DEMState W X U E C} (h : DEMReachable ℓ M0 s) : FiniteViewsInvariant s := by
+  unfold DEMReachable at h
+  suffices hs : ∀ s1 s2 : DEMState W X U E C, (distributed ℓ M0).Steps s1 s2 → FiniteViewsInvariant s1 →
+      FiniteViewsInvariant s2 from hs _ _ h (fun _ _ hr => by simp [distributedInit] at hr)
   intro s1 s2 hs
   induction hs with
   | refl => exact id
-  | step hst _ ih => obtain ⟨_, hst⟩ := hst; exact fun hI => ih (finInv_step hst hI)
+  | step hst _ ih => obtain ⟨_, hst⟩ := hst; exact fun hI => ih (finiteViewsInvariant_step hst hI)
 
 /-- D12: the empty commit is accepted under every held right. -/
-theorem d_T_empty : D_T_empty (W := W) (X := X) ℓ M0 := by
+theorem empty_commit_applicable : EmptyCommitApplicable (W := W) (X := X) ℓ M0 := by
   intro hv s hs cre w x n Λ obs a hR ha
-  obtain ⟨hV, _⟩ := reachD_simInv hv hs
+  obtain ⟨hV, _⟩ := relatedInvariant_of_reachable hv hs
   have hdom : a ∈ s.k.M.2.dom := (hV.2.2.2.2.1 a).1 (by rw [ha]; rfl)
-  obtain ⟨V, hrep⟩ := rep_of_fin (reachD_finInv hs cre _ hR)
-  exact ⟨_, DStepL.commitEmpty (k' := ⟨s.k.M, s.k.J ++ [⟨s.k.η, cre, [], some V⟩], s.k.η⟩)
+  obtain ⟨V, hrep⟩ := exists_asContext_of_finiteEndpoints (finiteViewsInvariant_of_reachable hs cre _ hR)
+  exact ⟨_, DEMStep.commitEmpty (k' := ⟨s.k.M, s.k.J ++ [⟨s.k.η, cre, [], some V⟩], s.k.η⟩)
     hR ha hrep ⟨cre, hdom, ha, rfl, rfl, rfl⟩⟩
 
 /-- D-W (the declared view is a context of the executor). -/
-theorem d_W : D_W (W := W) (X := X) ℓ M0 := by
+theorem held_view_is_context : HeldViewIsContext (W := W) (X := X) ℓ M0 := by
   intro hv s hs cre r a V hr ha hrep
-  obtain ⟨hV, hI⟩ := reachD_simInv hv hs
+  obtain ⟨hV, hI⟩ := relatedInvariant_of_reachable hv hs
   obtain ⟨_, b, hb, hpriv, hown⟩ := hI cre r hr
   have hba : b = a := hV.2.2.2.2.2.1 b a cre hb ha
   subst hba
   refine ⟨by rw [hrep.1]; exact hpriv, fun p hp => ?_⟩
   have hp' := (hrep.2.1 p).1 hp
   obtain ⟨h1, h2, _⟩ := hown p hp'
-  exact ⟨h1, r.view.inc p, (hrep.2.2 p).1 hp', h2⟩
+  exact ⟨h1, r.view.incoming p, (hrep.2.2 p).1 hp', h2⟩
 
 /-- The view observed at acquisition, as an EM context, is the executor's context. -/
-theorem rep_observe {k : EMState U E C} {a : U} {d : C} (hd : k.M.2.lookup a = some d) :
-    (observe k a).Rep ⟨d, k.M.1.ownedEndpoints a, incomingPayloads k.M.1 a⟩ := by
+theorem asContext_observe {k : EMState U E C} {a : U} {d : C} (hd : k.M.2.lookup a = some d) :
+    (observe k a).AsContext ⟨d, k.M.1.ownedEndpoints a, incomingPayloads k.M.1 a⟩ := by
   refine ⟨by simp [observe, hd], fun r => ⟨fun h => ownerOf_of_mem_ownedRefs h,
     fun h => mem_ownedRefs h⟩, fun r => ⟨fun h => ?_, fun h => ?_⟩⟩
   · have h' : ownerOf k.M r = some a := h

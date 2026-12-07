@@ -81,12 +81,12 @@ theorem legalFrom_split :
 
 /-- The view a legal local path reaches. -/
 theorem lexecPath_lviewAfter :
-    ∀ {Λ : LView E C} {w : List (LStep E C)} {r : Option (LView E C)},
-      LExecPath ℓ Λ w r → lviewAfter Λ w = r
+    ∀ {Λ : LocalView E C} {w : List (LocalStep E C)} {r : Option (LocalView E C)},
+      LocalExecutionPath ℓ Λ w r → lviewAfter Λ w = r
   | _, [], _, h => h.symm
   | Λ, t :: w, r, ⟨_, h⟩ => by
-    show (lapply Λ t).bind (fun Λ' => lviewAfter Λ' w) = r
-    cases hl : lapply Λ t with
+    show (applyLocalStep Λ t).bind (fun Λ' => lviewAfter Λ' w) = r
+    cases hl : applyLocalStep Λ t with
     | some Λ' =>
       rw [hl] at h
       exact lexecPath_lviewAfter h
@@ -95,13 +95,13 @@ theorem lexecPath_lviewAfter :
       obtain ⟨rfl, rfl⟩ := h
       rfl
 
-/-- A legal local path that ends the executor ends with `term`. -/
+/-- A legal local path that ends the executor ends with `terminate`. -/
 theorem lexecPath_none :
-    ∀ {Λ : LView E C} {w : List (LStep E C)},
-      LExecPath ℓ Λ w none → ∃ m, w[m]? = some .term ∧ m + 1 = w.length
+    ∀ {Λ : LocalView E C} {w : List (LocalStep E C)},
+      LocalExecutionPath ℓ Λ w none → ∃ m, w[m]? = some .terminate ∧ m + 1 = w.length
   | _, [], h => by cases h
   | Λ, t :: w, ⟨_, h⟩ => by
-    cases hl : lapply Λ t with
+    cases hl : applyLocalStep Λ t with
     | some Λ' =>
       rw [hl] at h
       obtain ⟨m, hm, hlen⟩ := lexecPath_none h
@@ -109,7 +109,7 @@ theorem lexecPath_none :
     | none =>
       rw [hl] at h
       obtain ⟨rfl, -⟩ := h
-      cases t <;> simp [lapply] at hl
+      cases t <;> simp [applyLocalStep] at hl
       exact ⟨0, rfl, rfl⟩
 
 end Generic
@@ -168,7 +168,7 @@ variable {W X U E C : Type} [DecidableEq U]
 
 /-- A commit keeps every retained commit of every executor. -/
 theorem mem_historyStep_commit {cre : ExecutorIdentity U} {j : Nat} {h : List (CommittedExecution E C)}
-    {st : TraceStep W X U E C} {c' : ExecutorIdentity U} {w : W} {x : X} {n : Nat} {lw : List (LStep E C)}
+    {st : TraceStep W X U E C} {c' : ExecutorIdentity U} {w : W} {x : X} {n : Nat} {lw : List (LocalStep E C)}
     (hl : st.l = .commit c' w x n lw) {c : CommittedExecution E C} (hc : c ∈ h) :
     c ∈ historyStep cre j h st := by
   unfold historyStep
@@ -201,7 +201,7 @@ def WritesFrom (tr : List (TraceStep W X U E C)) (creA : ExecutorIdentity U) (g 
   ∀ (k : Nat) r, p0 ≤ k → J[k]? = some r → ∀ μ, 0 < Msgs.count μ (wrP g r.steps) →
     ∃ c ∈ h, c.journalPosition = k ∧ j2 < c.traceIndex ∧ c.traceIndex < t ∧
       (∃ st, tr[c.traceIndex]? = some st ∧ ∃ w x n, st.l = .commit creA w x n c.steps) ∧
-      ∃ (i : Nat), ∃ u v, c.steps[i]? = some (LStep.write g u v) ∧ 0 < Msgs.count μ v
+      ∃ (i : Nat), ∃ u v, c.steps[i]? = some (LocalStep.write g u v) ∧ 0 < Msgs.count μ v
 
 theorem writesFrom_mono {tr : List (TraceStep W X U E C)} {creA : ExecutorIdentity U} {g : Endpoint E}
     {j2 p0 t : Nat} {J : List (Record U E C)} {h : List (CommittedExecution E C)}
@@ -216,7 +216,7 @@ theorem writesFrom_append {tr : List (TraceStep W X U E C)} {creA : ExecutorIden
     (hnew : ∀ μ, 0 < Msgs.count μ (wrP g r0.steps) →
       ∃ c ∈ h', c.journalPosition = J.length ∧ j2 < c.traceIndex ∧ c.traceIndex < t + 1 ∧
         (∃ st, tr[c.traceIndex]? = some st ∧ ∃ w x n, st.l = .commit creA w x n c.steps) ∧
-        ∃ (i : Nat), ∃ u v, c.steps[i]? = some (LStep.write g u v) ∧ 0 < Msgs.count μ v) :
+        ∃ (i : Nat), ∃ u v, c.steps[i]? = some (LocalStep.write g u v) ∧ 0 < Msgs.count μ v) :
     WritesFrom tr creA g j2 p0 (t + 1) (J ++ [r0]) h' := by
   intro k r hk hr μ hμ
   rcases Nat.lt_or_ge k J.length with hlt | hge
@@ -249,20 +249,20 @@ theorem writesFrom_restore {tr : List (TraceStep W X U E C)} {creA : ExecutorIde
   exact ⟨c, List.mem_filter.2 ⟨hc, by simp [h1, hki]⟩, h1, h2, Nat.lt_succ_of_lt h3, h4, h5⟩
 
 /-- A realized write is the local write. -/
-theorem realizes_write {a : U} {sl : LStep E C} {p : Endpoint E} {d v : C}
+theorem realizes_write {a : U} {sl : LocalStep E C} {p : Endpoint E} {d v : C}
     (h : Realizes a sl (.write p d v)) : sl = .write p d v := by
   cases sl with
   | write p' d' v' =>
     have h' : (GlobalStep.write p d v : GlobalStep U E C) = .write p' d' v' := h
     cases h'
     rfl
-  | comp => cases h
+  | compute => cases h
   | read => obtain ⟨_, h'⟩ := h; cases h'
   | spawn => obtain ⟨_, h'⟩ := h; cases h'
-  | dup => obtain ⟨_, h'⟩ := h; cases h'
-  | xfer => obtain ⟨_, h'⟩ := h; cases h'
+  | duplicate => obtain ⟨_, h'⟩ := h; cases h'
+  | transfer => obtain ⟨_, h'⟩ := h; cases h'
   | close => cases h
-  | term => cases h
+  | terminate => cases h
 
 /-- `WritesFrom` across one transition of the run at trace index `t > j2`, while `A` owns
     `g` at its source. -/
@@ -329,7 +329,7 @@ theorem writesFrom_step {ℓ : C → C → Prop} {M0 : RawState4 U E C}
       exact absurd hμ (Nat.lt_irrefl _)
 
 /-- How one transition changes the journal: a record appended, a prefix kept, or nothing. -/
-theorem journal_step {ℓ : C → C → Prop} {M0 : RawState4 U E C} {s s' : DState W X U E C}
+theorem journal_step {ℓ : C → C → Prop} {M0 : RawState4 U E C} {s s' : DEMState W X U E C}
     {l : Label W X U E C} (h : CStepL ℓ M0 s l s') :
     (∃ r0, s'.k.J = s.k.J ++ [r0]) ∨ (∃ i, s'.k.J = s.k.J.take i) ∨ s'.k.J = s.k.J := by
   cases h with
@@ -363,7 +363,7 @@ local notation "C" => Msgs Msg
 theorem validE_at {ℓ : C → C → Prop} {M0 : RawState4 U E C} {tr : List (TraceStep W X U E C)}
     (hrun : RunHypotheses ℓ M0 tr) (j : Nat) : ValidE ℓ M0 (stateAt M0 tr j).k :=
   reachable_valid (ℓ := ℓ) (M0 := M0) hrun.2.1 _
-    (d_1_reach (W := W) (X := X) (ℓ := ℓ) (M0 := M0) _ (core_run_reachable_dem hrun.1 j))
+    (projects_to_em_reachable (W := W) (X := X) (ℓ := ℓ) (M0 := M0) _ (core_run_reachable_dem hrun.1 j))
 
 theorem getElem?_isSome_lt {α : Type} {l : List α} {j : Nat} {a : α} (h : l[j]? = some a) :
     j < l.length := by
@@ -643,8 +643,8 @@ theorem composition_unit (ℓ : C → C → Prop) (M0 : RawState4 U E C) (π : P
     | some Λ' =>
       obtain ⟨Λ'', hupd, rfl⟩ := hnext
       -- `B`'s data after the commit is the view it reached
-      have hRel : Rel M0 Λ'' obs (stateAt M0 tr (j5 + 1)).k creB := by
-        have hsim := reachD_simInv hrun.2.1 hreach51
+      have hRel : ViewRelated M0 Λ'' obs (stateAt M0 tr (j5 + 1)).k creB := by
+        have hsim := relatedInvariant_of_reachable hrun.2.1 hreach51
         have hr := hsim.2 creB ⟨wB, xB, nB + 1, Λ'', obs⟩ (by
           rw [← hpostB]
           exact setAt_self _ _ _)
@@ -677,7 +677,7 @@ theorem composition_unit (ℓ : C → C → Prop) (M0 : RawState4 U E C) (π : P
           (identities M0 (stateAt M0 tr j').k.J).executor b = some creB →
           (stateAt M0 tr j').k.M.2.lookup b = some dB → ρE.ref dB = some (.endpoint d'') := by
         intro j' h1 h2 b dB hb hdB
-        rw [hkept j' h1 h2 b dB a' Λ'.priv hb hdB ha' hlook']
+        rw [hkept j' h1 h2 b dB a' Λ'.data hb hdB ha' hlook']
         exact hd''
       have hdata : ∀ b, (identities M0 (stateAt M0 tr j).k.J).executor b = some creB →
           ∃ dB, (stateAt M0 tr j).k.M.2.lookup b = some dB := by

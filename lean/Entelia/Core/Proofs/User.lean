@@ -27,9 +27,9 @@ namespace Admin
 
 variable (A : Admin N E K C)
 
-theorem mem_sendFrag {d : C} {s : LStep E C} :
+theorem mem_sendFrag {d : C} {s : LocalStep E C} :
     ∀ {rs : List (RReq N E K)}, s ∈ A.sendFrag d rs →
-      ∃ r ∈ rs, s = .comp (d + A.msg r) ∨ s = .write A.e0 d (A.msg r)
+      ∃ r ∈ rs, s = .compute (d + A.msg r) ∨ s = .write A.e0 d (A.msg r)
   | [], h => absurd h List.not_mem_nil
   | r :: rs, h => by
     simp only [sendFrag, List.mem_cons] at h
@@ -65,17 +65,17 @@ theorem userValid (hge : ∀ x, A.uget (A.uenc x) = some x)
     · simp [regFrag] at hs
 
 /-- Channel events leave the User's state unchanged. -/
-theorem user_chan {Λ : LView E C} {x x' : List (Item N E K)} {p : Endpoint E} {m : C}
+theorem user_chan {Λ : LocalView E C} {x x' : List (Item N E K)} {p : Endpoint E} {m : C}
     (h : (A.userP I τ).H Λ x (.chan p m) x') : x' = x := h
 
 /-- External events append their items. -/
-theorem user_ext {Λ : LView E C} {x x' l : List (Item N E K)}
+theorem user_ext {Λ : LocalView E C} {x x' l : List (Item N E K)}
     (h : (A.userP I τ).H Λ x (.ext l) x') : x' = x ++ l := h
 
 /-- Items enter the User's state only with external events: every item of the state an intake
     reaches was in the state it started from, or came with an external event it took in. -/
 theorem user_intake :
-    ∀ {Λ : LView E C} {x : List (Item N E K)} {w : List (LStep E C)} {Λk : LView E C}
+    ∀ {Λ : LocalView E C} {x : List (Item N E K)} {w : List (LocalStep E C)} {Λk : LocalView E C}
       {xk : List (Item N E K)} {evs : List (Ev E C (List (Item N E K)))},
       (A.userP I τ).Intake Λ x w Λk xk evs →
       ∀ i ∈ xk, i ∈ x ∨ ∃ l, Ev.ext l ∈ evs ∧ i ∈ l
@@ -98,11 +98,11 @@ theorem user_intake :
 
 /-- Every write of a User commit is on `e₀⁺`, and writes the request of an item of the state
     the commit's intake reached. -/
-theorem user_write {Λ : LView E C} {w : List (LStep E C)} (hB : (A.userP I τ).B Λ w)
-    {p : Endpoint E} {d v : C} (hw : LStep.write p d v ∈ w) :
-    p = A.e0 ∧ ∃ (x0 : List (Item N E K)) (wi : List (LStep E C)) (Λk : LView E C)
+theorem user_write {Λ : LocalView E C} {w : List (LocalStep E C)} (hB : (A.userP I τ).B Λ w)
+    {p : Endpoint E} {d v : C} (hw : LocalStep.write p d v ∈ w) :
+    p = A.e0 ∧ ∃ (x0 : List (Item N E K)) (wi : List (LocalStep E C)) (Λk : LocalView E C)
       (xk : List (Item N E K)) (evs : List (Ev E C (List (Item N E K)))),
-      A.uget Λ.priv = some x0 ∧ (A.userP I τ).Intake Λ x0 wi Λk xk evs ∧
+      A.uget Λ.data = some x0 ∧ (A.userP I τ).Intake Λ x0 wi Λk xk evs ∧
       ∃ i ∈ xk, A.ReqOf i v := by
   obtain ⟨x0, h0, ⟨rfl, _⟩ | ⟨wi, Λk, xk, evs, o, x', f, hi, ht, hf, rfl, _⟩⟩ := hB
   · exact absurd hw List.not_mem_nil
@@ -138,18 +138,18 @@ theorem user_write {Λ : LView E C} {w : List (LStep E C)} (hB : (A.userP I τ).
 /-- Program-level provenance (C11.1): every write of a User commit is on `e₀⁺` and is the request
     of an item that was in the User's decoded state or came with an external event the commit
     took in; channel events contribute no item (`user_chan`). -/
-theorem user_provenance {Λ : LView E C} {w : List (LStep E C)} (hB : (A.userP I τ).B Λ w)
-    {p : Endpoint E} {d v : C} (hw : LStep.write p d v ∈ w) :
+theorem user_provenance {Λ : LocalView E C} {w : List (LocalStep E C)} (hB : (A.userP I τ).B Λ w)
+    {p : Endpoint E} {d v : C} (hw : LocalStep.write p d v ∈ w) :
     p = A.e0 ∧ ∃ (x0 : List (Item N E K)) (evs : List (Ev E C (List (Item N E K))))
-      (i : Item N E K), A.uget Λ.priv = some x0 ∧
+      (i : Item N E K), A.uget Λ.data = some x0 ∧
       (∃ wi Λk xk, (A.userP I τ).Intake Λ x0 wi Λk xk evs) ∧
       (i ∈ x0 ∨ ∃ l, Ev.ext l ∈ evs ∧ i ∈ l) ∧ A.ReqOf i v := by
   obtain ⟨hp, x0, wi, Λk, xk, evs, h0, hi, i, hxi, hr⟩ := A.user_write hB hw
   exact ⟨hp, x0, evs, i, h0, ⟨wi, Λk, xk, hi⟩, A.user_intake hi i hxi, hr⟩
 
 /-- The User's commits keep `e₀⁺`. -/
-theorem user_keep {Λ Λ' : LView E C} {lw : List (LStep E C)} (hB : (A.userP I τ).B Λ lw)
-    (hl : LExec I.ℓ Λ lw (some Λ')) (he : Λ.owned A.e0) : Λ'.owned A.e0 := by
+theorem user_keep {Λ Λ' : LocalView E C} {lw : List (LocalStep E C)} (hB : (A.userP I τ).B Λ lw)
+    (hl : LocalExecution I.ℓ Λ lw (some Λ')) (he : Λ.owned A.e0) : Λ'.owned A.e0 := by
   obtain ⟨x0, wi, Λk, xk, evs, o, x', Λi, Λo, _, hi, ht, rfl, _, hio, ho, rfl⟩ := sprog_step hB hl
   have hi' : Λi.owned A.e0 := by rw [hio]; exact he
   show Λo.owned A.e0
@@ -160,7 +160,7 @@ theorem user_keep {Λ Λ' : LView E C} {lw : List (LStep E C)} (hB : (A.userP I 
       intro s hs
       obtain ⟨r, _, h | h⟩ := A.mem_sendFrag hs <;> (subst h; trivial)
     rw [lexecPath_rcw_owned ho hrcw]; exact hi'
-  · simp only [regFrag, LExecPath, lapply] at ho
+  · simp only [regFrag, LocalExecutionPath, applyLocalStep] at ho
     obtain ⟨⟨_, hng⟩, _, _, _, hΛ⟩ := ho
     have hΛ' := Option.some.inj hΛ
     subst hΛ'
@@ -182,21 +182,21 @@ variable {I : Instance (CName E0 X) C} {M0 : RawState4 U (CName E0 X) C}
 
 /-- A step of a run in which the commits of the executor created `c` are empty or steps of
     program `P`, with canonical names. -/
-def ConfBy {τ : I.T} (P : SProg I τ) (c : ExecutorIdentity U) (s : DState W X U (CName E0 X) C)
+def ConfBy {τ : I.T} (P : SProg I τ) (c : ExecutorIdentity U) (s : DEMState W X U (CName E0 X) C)
     (l : Label W X U (CName E0 X) C) : Prop :=
   ∀ w x n lw, l = .commit c w x n lw → ∀ r, s.right c = some r →
-    (lw = [] ∨ P.B r.view lw) ∧ Canonical r.rid r.count 1 lw
+    (lw = [] ∨ P.B r.view lw) ∧ Canonical r.id r.count 1 lw
 
 /-- Retention (C11.1): in every state of a CEM run in which the User `u₀` conforms with
     canonical names, from an initial state where it owns `e₀⁺`, the User owns `e₀⁺` while it
     is live. Worker faults and restores included; nothing is assumed of other executors. -/
 theorem core_retention (A : Admin N (CName E0 X) K C) {τ : I.T} (hv : Valid4 M0) {u0 : U}
-    (h0 : ownerOf M0 A.e0 = some u0) {s : DState W X U (CName E0 X) C}
+    (h0 : ownerOf M0 A.e0 = some u0) {s : DEMState W X U (CName E0 X) C}
     (hs : StateMachine.Steps ⟨fun s s' => ∃ l, CStepL I.ℓ M0 s l s' ∧
-      ConfBy (A.userP I τ) (.initial u0) s l⟩ (dinit M0) s) :
+      ConfBy (A.userP I τ) (.initial u0) s l⟩ (distributedInit M0) s) :
     ∀ b d, (identities M0 s.k.J).executor b = some (.initial u0) → s.k.M.2.lookup b = some d →
       ownerOf s.k.M A.e0 = some b := by
-  have hmap : ∀ s1 s2 : DState W X U (CName E0 X) C,
+  have hmap : ∀ s1 s2 : DEMState W X U (CName E0 X) C,
       StateMachine.Steps ⟨fun s s' => ∃ l, CStepL I.ℓ M0 s l s' ∧
         ConfBy (A.userP I τ) (.initial u0) s l⟩ s1 s2 →
       StateMachine.Steps ⟨fun s s' => ∃ l,

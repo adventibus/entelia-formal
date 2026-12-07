@@ -20,7 +20,7 @@ variable (I : Instance E C) (M0 : RawState4 U E C)
     initial state of a type `τ`, and its current data have type `τ`. -/
 def S_1 : Prop :=
   Valid4 M0 → ∀ A : ExecutorIdentity U → Prop, I.Programs → InitTyped I M0 A →
-    ∀ s : DState W X U E C, SReach I M0 A s →
+    ∀ s : DEMState W X U E C, SReach I M0 A s →
       ∀ b c d, (identities M0 s.k.J).executor b = some c → A c → s.k.M.2.lookup b = some d →
         ∃ d0 τ s0, creData M0 s.k.J c = some d0 ∧ I.dec d0 = some ⟨τ, s0⟩ ∧ I.Init τ s0 ∧
           typeOf I d = some τ
@@ -28,16 +28,16 @@ def S_1 : Prop :=
 /-- S-2 (typed creation): a child created by a conforming commit starts, in the actual EM
     state, with the data its creator's local execution gave it, a typed initial state. -/
 def S_2 : Prop :=
-  I.Programs → ∀ (s s' : DState W X U E C) cre w x n lw,
-    DStepL I.ℓ M0 s (.commit cre w x n lw) s' → ConfCommit I s cre lw →
+  I.Programs → ∀ (s s' : DEMState W X U E C) cre w x n lw,
+    DEMStep I.ℓ M0 s (.commit cre w x n lw) s' → ConfCommit I s cre lw →
     ∀ b, b ∈ s'.k.M.2.dom → b ∉ s.k.M.2.dom →
-      ∃ v e σ, LStep.spawn v e σ ∈ lw ∧ s'.k.M.2.lookup b = some v ∧ TypedInit I v
+      ∃ v e σ, LocalStep.spawn v e σ ∈ lw ∧ s'.k.M.2.lookup b = some v ∧ TypedInit I v
 
 /-- S-3 (preservation): a commit of one executor, conforming or not, empty or not, leaves
     every other live executor live, with the same identity and the same data. So S-1 and
     S-2 for an executor are not affected by the commits of others. -/
 def S_3 : Prop :=
-  ∀ (s s' : DState W X U E C) cre w x n lw, DStepL I.ℓ M0 s (.commit cre w x n lw) s' →
+  ∀ (s s' : DEMState W X U E C) cre w x n lw, DEMStep I.ℓ M0 s (.commit cre w x n lw) s' →
     ∀ b c d, (identities M0 s.k.J).executor b = some c → c ≠ cre → s.k.M.2.lookup b = some d →
       (identities M0 s'.k.J).executor b = some c ∧ s'.k.M.2.lookup b = some d
 

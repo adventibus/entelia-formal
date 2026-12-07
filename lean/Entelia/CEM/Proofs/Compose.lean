@@ -122,20 +122,20 @@ variable {ℓ : C → C → Prop} {M0 : RawState4 U (CName E0 X) C}
 
 /-- The registry's lookup-and-connect commit. -/
 def connectSteps (p : Endpoint E) (u v : C) (q : Endpoint E) (f : E) (σ : Sign) (d' : C) :
-    List (LStep E C) :=
-  [.read p u v, .dup q f σ, .xfer ⟨f, σ⟩ p, .comp d']
+    List (LocalStep E C) :=
+  [.read p u v, .duplicate q f σ, .transfer ⟨f, σ⟩ p, .compute d']
 
 /-- The provider's provisioning commit. -/
 def provisionSteps (p : Endpoint E) (u v d1 : C) (qR : Endpoint E) (f : E) (σ1 : Sign) (v0 : C) (e : E)
-    (σ : Sign) (g : E) (σ2 : Sign) (d2 : C) : List (LStep E C) :=
-  [.read p u v, .comp d1, .dup qR f σ1, .spawn v0 e σ, .xfer ⟨f, σ1⟩ ⟨e, σ⟩, .dup ⟨e, σ⟩ g σ2,
-    .xfer ⟨g, σ2⟩ p, .comp d2]
+    (σ : Sign) (g : E) (σ2 : Sign) (d2 : C) : List (LocalStep E C) :=
+  [.read p u v, .compute d1, .duplicate qR f σ1, .spawn v0 e σ, .transfer ⟨f, σ1⟩ ⟨e, σ⟩, .duplicate ⟨e, σ⟩ g σ2,
+    .transfer ⟨g, σ2⟩ p, .compute d2]
 
 /-- A non-empty CEM commit is a DEM commit with prescribed names. -/
-theorem cstep_commit {s s' : DState W X U E C} {cre : ExecutorIdentity U} {w : W} {x : X} {n : Nat}
-    {lw : List (LStep E C)} (h : CStepL ℓ M0 s (.commit cre w x n lw) s') (hne : lw ≠ []) :
+theorem cstep_commit {s s' : DEMState W X U E C} {cre : ExecutorIdentity U} {w : W} {x : X} {n : Nat}
+    {lw : List (LocalStep E C)} (h : CStepL ℓ M0 s (.commit cre w x n lw) s') (hne : lw ≠ []) :
     ∃ obs Λ a α t ρ k', s.right cre = some ⟨w, x, n, Λ, obs⟩ ∧ (identities M0 s.k.J).executor a = some cre ∧
-      RPath a id α lw t ρ ∧ ExecutionPath ℓ a s.k.M t ∧ s'.k.M = applyPath s.k.M t ∧
+      RealizationWalk a id α lw t ρ ∧ ExecutionPath ℓ a s.k.M t ∧ s'.k.M = applyPath s.k.M t ∧
       PNames x n 1 t ∧ s'.k = k' := by
   cases h with
   | other h hl => exact absurd (hl _ _ _ _ _ rfl) hne
@@ -146,7 +146,7 @@ theorem cstep_commit {s s' : DState W X U E C} {cre : ExecutorIdentity U} {w : W
 /-- Discovery: a CEM commit of the registry's lookup-and-connect step, with canonical names,
     gives the requester (the owner of `p̄`) one end of a new channel `f`, and the owner of
     `q̄` at that commit the other. -/
-theorem c_discovery {s s' : DState W X U E C} {cre : ExecutorIdentity U} {w : W} {x : X} {n : Nat}
+theorem c_discovery {s s' : DEMState W X U E C} {cre : ExecutorIdentity U} {w : W} {x : X} {n : Nat}
     {p q : Endpoint E} {u v d' : C} {f : E} {σ : Sign}
     (h : CStepL ℓ M0 s (.commit cre w x n (connectSteps p u v q f σ d')) s')
     (hc : Canonical x n 1 (connectSteps p u v q f σ d')) :
@@ -157,21 +157,21 @@ theorem c_discovery {s s' : DState W X U E C} {cre : ExecutorIdentity U} {w : W}
   have hf : f = .alloc x n 2 := hc.2.1 f rfl
   -- the realized steps
   rcases t with _ | ⟨t1, _ | ⟨t2, _ | ⟨t3, _ | ⟨t4, rest⟩⟩⟩⟩
-  · simp [connectSteps, RPath] at hr
-  · simp [connectSteps, RPath] at hr
-  · simp [connectSteps, RPath] at hr
-  · simp [connectSteps, RPath] at hr
-  simp only [connectSteps, RPath] at hr
+  · simp [connectSteps, RealizationWalk] at hr
+  · simp [connectSteps, RealizationWalk] at hr
+  · simp [connectSteps, RealizationWalk] at hr
+  · simp [connectSteps, RealizationWalk] at hr
+  simp only [connectSteps, RealizationWalk] at hr
   obtain ⟨rfl, c, f', rfl, c', rfl, rfl, hrest⟩ := hr
   have hnil : rest = [] := by
     cases rest with
     | nil => rfl
-    | cons _ _ => simp [RPath] at hrest
+    | cons _ _ => simp [RealizationWalk] at hrest
   subst hnil
   have hf' : f' = .alloc x n 2 := hP.2.1 f' rfl
   have hff : f' = f := hf'.trans hf.symm
   rw [hff] at hrest hw hM
-  simp only [setAt_id_self, rn_id] at hw hM hrest
+  simp only [setAt_id_self, renameEndpoint_id] at hw hM hrest
   obtain ⟨hl1, _, hl2, _, hl3, _, hl4, _, _⟩ := hw
   have hM' : s'.k.M = apply (apply (apply (apply s.k.M (.read p.dual (u + α p) v))
       (.duplicate a c q f σ)) (.transfer ⟨f, σ⟩ p c')) (.compute a d') := hM
@@ -198,7 +198,7 @@ theorem c_discovery {s s' : DState W X U E C} {cre : ExecutorIdentity U} {w : W}
     owner of `p̄`) holds an end of the new channel `g` whose other end the child owns; the
     child holds an end of the new channel `f` whose other end is owned by the owner of `q̄R`
     at that commit; the provider keeps its end of the child's channel `e`. -/
-theorem c_provision {s s' : DState W X U E C} {cre : ExecutorIdentity U} {w : W} {x : X} {n : Nat}
+theorem c_provision {s s' : DEMState W X U E C} {cre : ExecutorIdentity U} {w : W} {x : X} {n : Nat}
     {p qR : Endpoint E} {u v d1 v0 d2 : C} {f e g : E} {σ1 σ σ2 : Sign}
     (h : CStepL ℓ M0 s (.commit cre w x n (provisionSteps p u v d1 qR f σ1 v0 e σ g σ2 d2)) s')
     (hc : Canonical x n 1 (provisionSteps p u v d1 qR f σ1 v0 e σ g σ2 d2)) :
@@ -217,19 +217,19 @@ theorem c_provision {s s' : DState W X U E C} {cre : ExecutorIdentity U} {w : W}
   have hfg : f ≠ g := by rw [hf, hg]; intro h; cases h
   have heg : e ≠ g := by rw [he, hg]; intro h; cases h
   rcases t with _ | ⟨t1, _ | ⟨t2, _ | ⟨t3, _ | ⟨t4, _ | ⟨t5, _ | ⟨t6, _ | ⟨t7, _ | ⟨t8, rest⟩⟩⟩⟩⟩⟩⟩⟩ <;>
-    try (simp [provisionSteps, RPath] at hr; done)
-  simp only [provisionSteps, RPath] at hr
+    try (simp [provisionSteps, RealizationWalk] at hr; done)
+  simp only [provisionSteps, RealizationWalk] at hr
   obtain ⟨rfl, rfl, cR, f', rfl, ch, e', rfl, c5, rfl, c6, g', rfl, c7, rfl, rfl, hrest⟩ := hr
   have hnil : rest = [] := by
     cases rest with
     | nil => rfl
-    | cons _ _ => simp [RPath] at hrest
+    | cons _ _ => simp [RealizationWalk] at hrest
   subst hnil
   have hff : f' = f := (hP.2.2.1 f' rfl).trans hf.symm
   have hee : e' = e := (hP.2.2.2.1 e' rfl).trans he.symm
   have hgg : g' = g := (hP.2.2.2.2.2.1 g' rfl).trans hg.symm
   rw [hff, hee, hgg] at hw hM
-  simp only [setAt_id_self, rn_id] at hw hM
+  simp only [setAt_id_self, renameEndpoint_id] at hw hM
   have hw0 := hw
   obtain ⟨hl1, ha1, hl2, ha2, hl3, ha3, hl4, ha4, hl5, _, hl6, _, hl7, _, hl8, _, _⟩ := hw
   -- the intermediate states
@@ -316,7 +316,7 @@ theorem c_provision {s s' : DState W X U E C} {cre : ExecutorIdentity U} {w : W}
     (the actual registry, in the use of K9) at the commit, the new child owns an end of the
     new channel `f` whose other end `rR` owns. That `q̄R` is not the provider's is not
     enough: access to the registry needs its owner to be the registry. -/
-theorem c_access {s s' : DState W X U E C} {cre : ExecutorIdentity U} {w : W} {x : X} {n : Nat}
+theorem c_access {s s' : DEMState W X U E C} {cre : ExecutorIdentity U} {w : W} {x : X} {n : Nat}
     {p qR : Endpoint E} {u v d1 v0 d2 : C} {f e g : E} {σ1 σ σ2 : Sign} {rR : U}
     (h : CStepL ℓ M0 s (.commit cre w x n (provisionSteps p u v d1 qR f σ1 v0 e σ g σ2 d2)) s')
     (hc : Canonical x n 1 (provisionSteps p u v d1 qR f σ1 v0 e σ g σ2 d2))
@@ -335,7 +335,7 @@ end Commits
 Only its owner gives an endpoint away (or ends its channel, or ends), and only a restore
 rolls the state back: a commit of any other executor, a right transition and an empty
 commit leave it where it is (`path_owner_keep`, Rule 4.12). So once the child and the
-registry share a channel, the provider's later steps, its hand-back and its `term`
+registry share a channel, the provider's later steps, its hand-back and its `terminate`
 included, do not remove it; it stays as long as the child and the registry keep their ends
 and no restore rolls the state back before it. -/
 
@@ -378,7 +378,7 @@ theorem commit_owner_keep {k k' : EMState U E C} {a c : U} {t : List (GlobalStep
 /-- One CEM step that is not a restore keeps an endpoint `p` with its owner `c` and `c`
     with its creation `crc`, when every commit of `crc` it is keeps `p` with `c` (the owner
     retains its endpoint). Nothing is assumed of the other executors. -/
-theorem c_owner_step {s s' : DState W X U E C} {l : Label W X U E C}
+theorem c_owner_step {s s' : DEMState W X U E C} {l : Label W X U E C}
     (hV : ValidE ℓ M0 s.k) (hV' : ValidE ℓ M0 s'.k) (h : CStepL ℓ M0 s l s')
     (hnr : ∀ i, l ≠ .restore i) {c : U} {crc : ExecutorIdentity U} {p : Endpoint E}
     (hc : (identities M0 s.k.J).executor c = some crc)
@@ -399,13 +399,13 @@ theorem c_owner_step {s s' : DState W X U E C} {l : Label W X U E C}
 /-- The CEM steps of a segment in which the owner `c` (of creation `crc`) of `p` retains
     it and no restore happens. -/
 def KeepStep (ℓ : C → C → Prop) (M0 : RawState4 U E C) (crc : ExecutorIdentity U) (c : U) (p : Endpoint E)
-    (s s' : DState W X U E C) : Prop :=
+    (s s' : DEMState W X U E C) : Prop :=
   ∃ l, CStepL ℓ M0 s l s' ∧ (∀ i, l ≠ .restore i) ∧
     ∀ w x n lw, l = .commit crc w x n lw → ownerOf s'.k.M p = some c
 
 /-- An endpoint stays with its owner along a segment of a CEM run in which the owner
     retains it and no restore happens, whatever the other executors do. -/
-theorem c_owner_kept (hv : Valid4 M0) {s1 s2 : DState W X U E C} (h0 : CReach ℓ M0 s1)
+theorem c_owner_kept (hv : Valid4 M0) {s1 s2 : DEMState W X U E C} (h0 : CReach ℓ M0 s1)
     {crc : ExecutorIdentity U} {c : U} {p : Endpoint E}
     (hs : StateMachine.Steps ⟨KeepStep ℓ M0 crc c p⟩ s1 s2)
     (hc : (identities M0 s1.k.J).executor c = some crc) (hp : ownerOf s1.k.M p = some c) :
@@ -415,8 +415,8 @@ theorem c_owner_kept (hv : Valid4 M0) {s1 s2 : DState W X U E C} (h0 : CReach �
   | step hst _ ih =>
     obtain ⟨l, h1, hnr, hown⟩ := hst
     have h0' : CReach ℓ M0 _ := StateMachine.Steps.trans h0 (.single ⟨l, h1⟩)
-    have hV := reachable_valid hv _ (d_1_reach (W := W) (X := X) _ h0.toD)
-    have hV' := reachable_valid hv _ (d_1_reach (W := W) (X := X) _ h0'.toD)
+    have hV := reachable_valid hv _ (projects_to_em_reachable (W := W) (X := X) _ h0.toD)
+    have hV' := reachable_valid hv _ (projects_to_em_reachable (W := W) (X := X) _ h0'.toD)
     obtain ⟨hp', hc'⟩ := c_owner_step hV hV' h1 hnr hc hown hp
     exact ih h0' hc' hp'
 

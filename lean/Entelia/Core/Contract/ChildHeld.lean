@@ -103,18 +103,18 @@ variable {ℓ : C → C → Prop}
 
 local notation "E" => CName E0 X
 
-theorem childStep_nil (t : LStep E C) : childStep ([] : List (Endpoint E)) t = [] := by
+theorem childStep_nil (t : LocalStep E C) : childStep ([] : List (Endpoint E)) t = [] := by
   cases t <;> simp [childStep]
 
 /-- Under canonical names a realization from the identity renaming realizes a local spawn by
     a spawn of the same data, channel and orientation. -/
 theorem rpath_spawn_at {a : U} {x : X} {n : Nat} {v : C} {e : E} {σ : Sign} :
-    ∀ {k : Nat} {α : Endpoint E → C} {lw : List (LStep E C)} {t : List (GlobalStep U E C)}
-      {ρn : E → E} (j : Nat), RPath a id α lw t ρn → Canonical x n k lw → PNames x n k t →
+    ∀ {k : Nat} {α : Endpoint E → C} {lw : List (LocalStep E C)} {t : List (GlobalStep U E C)}
+      {ρn : E → E} (j : Nat), RealizationWalk a id α lw t ρn → Canonical x n k lw → PNames x n k t →
       lw[j]? = some (.spawn v e σ) → ∃ c, t[j]? = some (.spawn a c v e σ)
   | _, _, [], _, _, _, _, _, _, h => by simp at h
   | _, _, _ :: _, [], _, _, hr, _, _, _ => by
-    cases ‹LStep E C› <;> simp [RPath] at hr
+    cases ‹LocalStep E C› <;> simp [RealizationWalk] at hr
   | k, α, s :: lw, t0 :: w, ρn, 0, hr, ⟨hc0, _⟩, ⟨hp0, _⟩, h => by
     simp only [List.getElem?_cons_zero, Option.some.injEq] at h
     subst h
@@ -132,26 +132,26 @@ theorem rpath_spawn_at {a : U} {x : X} {n : Nat} {v : C} {e : E} {σ : Sign} :
       have h2 : e' = .alloc x n k := hp0 e' (by rw [ht]; rfl)
       rw [h1, h2, setAt_id_self] at hr'
       exact rpath_spawn_at j hr' hc hp h'
-    | dup q f σ' =>
+    | duplicate q f σ' =>
       obtain ⟨c, f', ht, hr'⟩ := hr
       have h1 : f = .alloc x n k := hc0 f rfl
       have h2 : f' = .alloc x n k := hp0 f' (by rw [ht]; rfl)
       rw [h1, h2, setAt_id_self] at hr'
       exact rpath_spawn_at j hr' hc hp h'
-    | xfer => obtain ⟨_, _, hr'⟩ := hr; exact rpath_spawn_at j hr' hc hp h'
-    | comp => exact rpath_spawn_at j hr.2 hc hp h'
+    | transfer => obtain ⟨_, _, hr'⟩ := hr; exact rpath_spawn_at j hr' hc hp h'
+    | compute => exact rpath_spawn_at j hr.2 hc hp h'
     | write => exact rpath_spawn_at j hr.2 hc hp h'
     | read => exact rpath_spawn_at j hr.2 hc hp h'
     | close => exact rpath_spawn_at j hr.2 hc hp h'
-    | term => exact rpath_spawn_at j hr.2 hc hp h'
+    | terminate => exact rpath_spawn_at j hr.2 hc hp h'
 
 /-- The invariant of the walk: after the realized steps before index `k`, the child `b` owns
     exactly the endpoints `childFold` has computed; before the spawn at `i` it owns nothing. -/
 theorem childFold_owner {a b : U} {x : X} {n : Nat} {q : Endpoint E} {i : Nat} {v0 : C}
     (hab : a ≠ b) :
-    ∀ (lw : List (LStep E C)) (t : List (GlobalStep U E C)) (k : Nat) (α : Endpoint E → C)
+    ∀ (lw : List (LocalStep E C)) (t : List (GlobalStep U E C)) (k : Nat) (α : Endpoint E → C)
       (ρn : E → E) (M : RawState4 U E C) (Ch : List (Endpoint E)),
-      RPath a id α lw t ρn → Canonical x n (k + 1) lw → PNames x n (k + 1) t →
+      RealizationWalk a id α lw t ρn → Canonical x n (k + 1) lw → PNames x n (k + 1) t →
       ExecutionPath ℓ a M t →
       (k ≤ i → lw[i - k]? = some (.spawn v0 q.channel q.sign) ∧
         t[i - k]? = some (.spawn a b v0 q.channel q.sign)) →
@@ -161,7 +161,7 @@ theorem childFold_owner {a b : U} {x : X} {n : Nat} {q : Endpoint E} {i : Nat} {
   | [], [], _, _, _, _, _, _, _, _, _, _, _, _, hown => hown
   | [], _ :: _, _, _, _, _, _, hr, _, _, _, _, _, _, _ => absurd hr id
   | s :: _, [], _, _, _, _, _, hr, _, _, _, _, _, _, _ => by
-    cases s <;> simp [RPath] at hr
+    cases s <;> simp [RealizationWalk] at hr
   | s :: lw, t0 :: w, k, α, ρn, M, Ch, hr, ⟨hc0, hc⟩, ⟨hp0, hp⟩, ⟨hl, ha, hw⟩, hi, hdom, hCh,
       hown => by
     have hba : b ≠ a := fun h => hab h.symm
@@ -173,7 +173,7 @@ theorem childFold_owner {a b : U} {x : X} {n : Nat} {q : Endpoint E} {i : Nat} {
       rw [this] at h
       simpa using h
     -- one step: the remaining realization and the owners after it
-    have key : ∃ α', RPath a id α' lw w ρn ∧
+    have key : ∃ α', RealizationWalk a id α' lw w ρn ∧
         (∀ r, ownerOf (apply M t0) r = some b ↔
           r ∈ (if k = i then [q.dual] else childStep Ch s)) := by
       by_cases hki : k = i
@@ -223,7 +223,7 @@ theorem childFold_owner {a b : U} {x : X} {n : Nat} {q : Endpoint E} {i : Nat} {
           · obtain ⟨_, _, hb, _⟩ := hl
             exact hb (hdom hgt)
         cases s with
-        | comp d' =>
+        | compute d' =>
           obtain ⟨ht, hr'⟩ := hr
           subst ht
           exact ⟨α, hr', fun r => by rw [own_comp]; exact hown r⟩
@@ -235,7 +235,7 @@ theorem childFold_owner {a b : U} {x : X} {n : Nat} {q : Endpoint E} {i : Nat} {
           obtain ⟨ht, hr'⟩ := hr
           subst ht
           exact ⟨α, hr', fun r => by rw [own_read]; exact hown r⟩
-        | term =>
+        | terminate =>
           obtain ⟨ht, hr'⟩ := hr
           subst ht
           exact ⟨α, hr', fun r => by rw [own_rede]; exact hown r⟩
@@ -261,7 +261,7 @@ theorem childFold_owner {a b : U} {x : X} {n : Nat} {q : Endpoint E} {i : Nat} {
               cases σ <;> cases rs <;> simp only [newOwner] at h <;>
                 first | exact hab h | exact hcb h
             · simp
-        | dup q' f σ =>
+        | duplicate q' f σ =>
           obtain ⟨c, f', ht, hr'⟩ := hr
           have h1 : f = .alloc x n (k + 1) := hc0 f rfl
           have h2 : f' = .alloc x n (k + 1) := hp0 f' (by rw [ht]; rfl)
@@ -270,7 +270,7 @@ theorem childFold_owner {a b : U} {x : X} {n : Nat} {q : Endpoint E} {i : Nat} {
           subst ht
           refine ⟨_, hr', fun r => ?_⟩
           obtain ⟨_, hqa, hqc, hfL⟩ := dup_peer hl
-          rw [rn_id] at hqa hqc
+          rw [renameEndpoint_id] at hqa hqc
           simp only [childStep]
           rw [own_dup]
           have hnot : ∀ r : Endpoint E, r.channel = f → r ∉ Ch := fun r hr hm => by
@@ -299,15 +299,15 @@ theorem childFold_owner {a b : U} {x : X} {n : Nat} {q : Endpoint E} {i : Nat} {
                 rw [ownerOf_none hrL] at this
                 exact absurd this (by simp)
               split <;> simp [hrCh, Ne.symm hrf]
-        | xfer p r0 =>
+        | transfer p r0 =>
           obtain ⟨c, ht, hr'⟩ := hr
           subst ht
           refine ⟨α, hr', fun r => ?_⟩
           obtain ⟨hp', hc'⟩ := xfer_peer hl
-          have hpa : ownerOf M (rn id p) = some a := ha
-          rw [rn_id] at hp' hc' hpa
+          have hpa : ownerOf M (renameEndpoint id p) = some a := ha
+          rw [renameEndpoint_id] at hp' hc' hpa
           simp only [childStep]
-          rw [rn_id, rn_id, own_xfer hp']
+          rw [renameEndpoint_id, renameEndpoint_id, own_xfer hp']
           have hpCh : p ∉ Ch := fun hm => by
             have := (hown p).2 hm
             rw [hpa] at this
@@ -375,7 +375,7 @@ theorem childFold_owner {a b : U} {x : X} {n : Nat} {q : Endpoint E} {i : Nat} {
 
 /-- `q̄` is among the endpoints `childFold` computes once the spawn at `i` is passed. -/
 theorem mem_childFold_keep {q : Endpoint E} {i : Nat} {r : Endpoint E} :
-    ∀ (lw : List (LStep E C)) (k : Nat) (Ch : List (Endpoint E)), i < k → r ∈ Ch →
+    ∀ (lw : List (LocalStep E C)) (k : Nat) (Ch : List (Endpoint E)), i < k → r ∈ Ch →
       r ∈ childFold q i k Ch lw
   | [], _, _, _, h => h
   | t :: lw, k, Ch, hlt, h => by
@@ -384,7 +384,7 @@ theorem mem_childFold_keep {q : Endpoint E} {i : Nat} {r : Endpoint E} :
     cases t <;> simp only [childStep] <;> (try split) <;> simp [h]
 
 theorem mem_childFold_spawn {q : Endpoint E} {i : Nat} :
-    ∀ (lw : List (LStep E C)) (k : Nat) (Ch : List (Endpoint E)), k ≤ i → i < k + lw.length →
+    ∀ (lw : List (LocalStep E C)) (k : Nat) (Ch : List (Endpoint E)), k ≤ i → i < k + lw.length →
       q.dual ∈ childFold q i k Ch lw
   | [], _, _, _, h => by simp at h; omega
   | t :: lw, k, Ch, hle, hlt => by
@@ -398,8 +398,8 @@ theorem mem_childFold_spawn {q : Endpoint E} {i : Nat} :
 /-- The child of the spawn at local step `i` (spawn end `q`) of a CEM commit with canonical
     names: a new executor that owns `q̄`, owns exactly `childHeld q i lw` and has the spawned
     data `v` after the commit. -/
-theorem spawned_child {M0 : RawState4 U E C} {s s' : DState W X U E C} {cre : ExecutorIdentity U} {w : W} {x : X} {n : Nat}
-    {lw : List (LStep E C)} {i : Nat} {v : C} {q : Endpoint E}
+theorem spawned_child {M0 : RawState4 U E C} {s s' : DEMState W X U E C} {cre : ExecutorIdentity U} {w : W} {x : X} {n : Nat}
+    {lw : List (LocalStep E C)} {i : Nat} {v : C} {q : Endpoint E}
     (h : CStepL ℓ M0 s (.commit cre w x n lw) s') (hc : Canonical x n 1 lw)
     (hV : Valid4 s.k.M) (hi : lw[i]? = some (.spawn v q.channel q.sign)) :
     ∃ b, b ∉ s.k.M.2.dom ∧ ownerOf s'.k.M q.dual = some b ∧ s'.k.M.2.lookup b = some v ∧
@@ -439,8 +439,8 @@ theorem spawned_child {M0 : RawState4 U E C} {s s' : DState W X U E C} {cre : Ex
     spawn end `q`, the child `b` is a new executor, owns `q̄`, and owns exactly the endpoints
     `childHeld q i lw` after the commit. Whatever steps give it endpoints, the set is computed
     from the commit's steps alone. -/
-theorem childHeld_owner {M0 : RawState4 U E C} {s s' : DState W X U E C} {cre : ExecutorIdentity U} {w : W} {x : X} {n : Nat}
-    {lw : List (LStep E C)} {i : Nat} {v : C} {q : Endpoint E}
+theorem childHeld_owner {M0 : RawState4 U E C} {s s' : DEMState W X U E C} {cre : ExecutorIdentity U} {w : W} {x : X} {n : Nat}
+    {lw : List (LocalStep E C)} {i : Nat} {v : C} {q : Endpoint E}
     (h : CStepL ℓ M0 s (.commit cre w x n lw) s') (hc : Canonical x n 1 lw)
     (hV : Valid4 s.k.M) (hi : lw[i]? = some (.spawn v q.channel q.sign)) :
     ∃ b, b ∉ s.k.M.2.dom ∧ ownerOf s'.k.M q.dual = some b ∧

@@ -36,7 +36,7 @@ namespace Provider
 structure Role (E Msg : Type) where
   isRequest : Msg → Prop
   accepts : AcceptancePolicy E Msg
-  prov : LView E (Msgs Msg) → Option (Endpoint E) → Msg → Msgs Msg → List (Endpoint E) → Prop
+  prov : LocalView E (Msgs Msg) → Option (Endpoint E) → Msg → Msgs Msg → List (Endpoint E) → Prop
 
 /-- One access endpoint `k ∈ G`: the dup across `k` at index `d` allocating `f` with sign
     `σ`, and the transfer of the provider's new end `⟨f, σ⟩` over `q` at index `x`. -/
@@ -69,19 +69,19 @@ def AccessGrant.childEnd (a : AccessGrant E) : Endpoint E := ⟨a.f, a.σ⟩
     dup across, an endpoint whose dual the child holds gives the child the moved or the far
     new endpoint (Rules 5.5, 5.6). The child takes no step and nobody else acts in this
     commit, so it loses nothing. -/
-def childStep (Ch : List (Endpoint E)) : LStep E C → List (Endpoint E)
-  | .xfer p r => if r.dual ∈ Ch then p :: Ch else Ch
-  | .dup r f σ => if r.dual ∈ Ch then ⟨f, σ.flip⟩ :: Ch else Ch
+def childStep (Ch : List (Endpoint E)) : LocalStep E C → List (Endpoint E)
+  | .transfer p r => if r.dual ∈ Ch then p :: Ch else Ch
+  | .duplicate r f σ => if r.dual ∈ Ch then ⟨f, σ.flip⟩ :: Ch else Ch
   | _ => Ch
 
 /-- The endpoints held by the child of the spawn at index `i` (spawn end `q`) after the
     steps from index `j` on, from `Ch`: the spawn gives it `q̄`; before it, it does not exist. -/
-def childFold (q : Endpoint E) (i : Nat) : Nat → List (Endpoint E) → List (LStep E C) → List (Endpoint E)
+def childFold (q : Endpoint E) (i : Nat) : Nat → List (Endpoint E) → List (LocalStep E C) → List (Endpoint E)
   | _, Ch, [] => Ch
   | j, Ch, t :: w => childFold q i (j + 1) (if j = i then [q.dual] else childStep Ch t) w
 
 /-- The endpoints the child of the spawn at `i` holds at the end of the local execution. -/
-def childHeld (q : Endpoint E) (i : Nat) (lw : List (LStep E C)) : List (Endpoint E) :=
+def childHeld (q : Endpoint E) (i : Nat) (lw : List (LocalStep E C)) : List (Endpoint E) :=
   childFold q i 0 [] lw
 
 /-- The provider-side ends of the child's channels made by `S`: `q`, the far ends of its
@@ -94,16 +94,16 @@ def providerEnds (q : Endpoint E) (acc : List (AccessGrant E)) (hand : Option (H
     data `v` at index `i` and spawn end `q`, the access steps `acc` (for `G = acc.map k`) and
     the handover `hand`. `env` is the environment clause (C6.1) that applies. -/
 def ProvisioningEffect (env : EnvironmentClause E (Msgs Msg)) (P : Role E Msg) (m : Msg)
-    (ρ : Option (Endpoint E)) (N : List (Endpoint E)) (Λ : LView E (Msgs Msg))
-    (lw : List (LStep E (Msgs Msg))) (S : List Nat) (i : Nat) (q : Endpoint E) (v : Msgs Msg)
+    (ρ : Option (Endpoint E)) (N : List (Endpoint E)) (Λ : LocalView E (Msgs Msg))
+    (lw : List (LocalStep E (Msgs Msg))) (S : List Nat) (i : Nat) (q : Endpoint E) (v : Msgs Msg)
     (acc : List (AccessGrant E)) (hand : Option (Handover E)) : Prop :=
-  lw[i]? = some (LStep.spawn v q.channel q.sign) ∧
+  lw[i]? = some (LocalStep.spawn v q.channel q.sign) ∧
   (∃ Λi, lviewAfter Λ (lw.take i) = some Λi ∧ P.prov Λi ρ m v (acc.map (·.k))) ∧
-  (∀ a ∈ acc, lw[a.d]? = some (LStep.dup a.k a.f a.σ) ∧ lw[a.x]? = some (LStep.xfer a.childEnd q)) ∧
+  (∀ a ∈ acc, lw[a.d]? = some (LocalStep.duplicate a.k a.f a.σ) ∧ lw[a.x]? = some (LocalStep.transfer a.childEnd q)) ∧
   (match ρ, hand with
    | none, none => N = []
    | some cb, some hd =>
-     lw[hd.j1]? = some (LStep.dup q hd.f hd.σ) ∧ lw[hd.j2]? = some (LStep.xfer hd.requesterEnd cb) ∧
+     lw[hd.j1]? = some (LocalStep.duplicate q hd.f hd.σ) ∧ lw[hd.j2]? = some (LocalStep.transfer hd.requesterEnd cb) ∧
        N = [hd.requesterEnd]
    | _, _ => False) ∧
   env v q.dual (acc.map (·.childEnd)) (hand.map (·.childEnd)) ∧
@@ -114,13 +114,13 @@ def ProvisioningEffect (env : EnvironmentClause E (Msgs Msg)) (P : Role E Msg) (
 
 /-- C4.2: `ResultOf` with the spawn at index `i` and spawn end `q`. -/
 def ProvisioningEffectAt (env : EnvironmentClause E (Msgs Msg)) (P : Role E Msg) (m : Msg)
-    (ρ : Option (Endpoint E)) (N : List (Endpoint E)) (Λ : LView E (Msgs Msg))
-    (lw : List (LStep E (Msgs Msg))) (S : List Nat) (i : Nat) (q : Endpoint E) : Prop :=
+    (ρ : Option (Endpoint E)) (N : List (Endpoint E)) (Λ : LocalView E (Msgs Msg))
+    (lw : List (LocalStep E (Msgs Msg))) (S : List Nat) (i : Nat) (q : Endpoint E) : Prop :=
   ∃ v acc hand, ProvisioningEffect env P m ρ N Λ lw S i q v acc hand
 
 /-- C4.2: `ResultOf` of the provider role, for X1: some spawn and spawn end. -/
 def ProvisioningResult (env : EnvironmentClause E (Msgs Msg)) (P : Role E Msg) (m : Msg) (ρ : Option (Endpoint E))
-    (N : List (Endpoint E)) (Λ : LView E (Msgs Msg)) (lw : List (LStep E (Msgs Msg))) (S : List Nat) :
+    (N : List (Endpoint E)) (Λ : LocalView E (Msgs Msg)) (lw : List (LocalStep E (Msgs Msg))) (S : List Nat) :
     Prop :=
   ∃ i q, ProvisioningEffectAt env P m ρ N Λ lw S i q
 

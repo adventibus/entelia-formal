@@ -159,29 +159,29 @@ local notation "E" => CName E0 X
 local notation "C" => Msgs Msg
 
 /-- The realized step of a local step of `a`, with the identity renaming. -/
-def Realizes (a : U) : LStep E C → GlobalStep U E C → Prop
-  | .comp d, t0 => t0 = .compute a d
+def Realizes (a : U) : LocalStep E C → GlobalStep U E C → Prop
+  | .compute d, t0 => t0 = .compute a d
   | .write p d v, t0 => t0 = .write p d v
   | .read p _ v, t0 => ∃ u', t0 = .read p.dual u' v
   | .spawn v e σ, t0 => ∃ c, t0 = .spawn a c v e σ
-  | .dup q f σ, t0 => ∃ c, t0 = .duplicate a c q f σ
-  | .xfer p q, t0 => ∃ c, t0 = .transfer p q c
+  | .duplicate q f σ, t0 => ∃ c, t0 = .duplicate a c q f σ
+  | .transfer p q, t0 => ∃ c, t0 = .transfer p q c
   | .close e, t0 => t0 = .close e
-  | .term, t0 => t0 = .terminate a
+  | .terminate, t0 => t0 = .terminate a
 
-theorem rpath_head {a : U} {x : X} {n k : Nat} {α : Endpoint E → C} {s : LStep E C}
-    {lw : List (LStep E C)} {t0 : GlobalStep U E C} {w : List (GlobalStep U E C)} {ρn : E → E}
-    (hr : RPath a id α (s :: lw) (t0 :: w) ρn) (hc : ∀ e, lallocName s = some e → e = .alloc x n k)
+theorem rpath_head {a : U} {x : X} {n k : Nat} {α : Endpoint E → C} {s : LocalStep E C}
+    {lw : List (LocalStep E C)} {t0 : GlobalStep U E C} {w : List (GlobalStep U E C)} {ρn : E → E}
+    (hr : RealizationWalk a id α (s :: lw) (t0 :: w) ρn) (hc : ∀ e, lallocName s = some e → e = .alloc x n k)
     (hp : ∀ e, allocName t0 = some e → e = .alloc x n k) :
-    Realizes a s t0 ∧ ∃ α', RPath a id α' lw w ρn := by
+    Realizes a s t0 ∧ ∃ α', RealizationWalk a id α' lw w ρn := by
   cases s with
-  | comp d => exact ⟨hr.1, _, hr.2⟩
+  | compute d => exact ⟨hr.1, _, hr.2⟩
   | write p d v =>
     obtain ⟨ht, hr'⟩ := hr
-    exact ⟨show t0 = _ by rw [ht, rn_id], _, hr'⟩
+    exact ⟨show t0 = _ by rw [ht, renameEndpoint_id], _, hr'⟩
   | read p u v =>
     obtain ⟨ht, hr'⟩ := hr
-    exact ⟨⟨u + α p, show t0 = _ by rw [ht, rn_id]⟩, _, hr'⟩
+    exact ⟨⟨u + α p, show t0 = _ by rw [ht, renameEndpoint_id]⟩, _, hr'⟩
   | spawn v e σ =>
     obtain ⟨c, e', ht, hr'⟩ := hr
     have h1 := hc e rfl
@@ -190,31 +190,31 @@ theorem rpath_head {a : U} {x : X} {n k : Nat} {α : Endpoint E → C} {s : LSte
     rw [hee] at ht hr'
     rw [setAt_id_self] at hr'
     exact ⟨⟨c, ht⟩, _, hr'⟩
-  | dup q f σ =>
+  | duplicate q f σ =>
     obtain ⟨c, f', ht, hr'⟩ := hr
     have h1 := hc f rfl
     have h2 := hp f' (by rw [ht]; rfl)
     have hff : f' = f := by rw [h1, h2]
-    rw [hff, rn_id] at ht
+    rw [hff, renameEndpoint_id] at ht
     rw [hff, setAt_id_self] at hr'
     exact ⟨⟨c, ht⟩, _, hr'⟩
-  | xfer p q =>
+  | transfer p q =>
     obtain ⟨c, ht, hr'⟩ := hr
-    exact ⟨⟨c, show t0 = _ by rw [ht, rn_id, rn_id]⟩, _, hr'⟩
+    exact ⟨⟨c, show t0 = _ by rw [ht, renameEndpoint_id, renameEndpoint_id]⟩, _, hr'⟩
   | close e =>
     obtain ⟨ht, hr'⟩ := hr
     exact ⟨ht, _, hr'⟩
-  | term => exact ⟨hr.1, _, hr.2⟩
+  | terminate => exact ⟨hr.1, _, hr.2⟩
 
 /-- Under canonical names the realization has the local steps' shape, index by index. -/
 theorem rpath_realizes {a : U} {x : X} {n : Nat} :
-    ∀ {k : Nat} {α : Endpoint E → C} {lw : List (LStep E C)} {t : List (GlobalStep U E C)} {ρn : E → E},
-      RPath a id α lw t ρn → Canonical x n k lw → PNames x n k t →
-      t.length = lw.length ∧ ∀ (m : Nat) (sl : LStep E C), lw[m]? = some sl →
+    ∀ {k : Nat} {α : Endpoint E → C} {lw : List (LocalStep E C)} {t : List (GlobalStep U E C)} {ρn : E → E},
+      RealizationWalk a id α lw t ρn → Canonical x n k lw → PNames x n k t →
+      t.length = lw.length ∧ ∀ (m : Nat) (sl : LocalStep E C), lw[m]? = some sl →
         ∃ t0, t[m]? = some t0 ∧ Realizes a sl t0
   | _, _, [], [], _, _, _, _ => ⟨rfl, fun m sl h => by simp at h⟩
   | _, _, [], _ :: _, _, hr, _, _ => absurd hr id
-  | _, _, s :: _, [], _, hr, _, _ => by cases s <;> simp [RPath] at hr
+  | _, _, s :: _, [], _, hr, _, _ => by cases s <;> simp [RealizationWalk] at hr
   | _, _, _ :: _, t0 :: _, _, hr, ⟨hc0, hc⟩, ⟨hp0, hp⟩ => by
     obtain ⟨hh, _, hr'⟩ := rpath_head hr hc0 hp0
     obtain ⟨hlen, hall⟩ := rpath_realizes hr' hc hp
@@ -227,8 +227,8 @@ theorem rpath_realizes {a : U} {x : X} {n : Nat} :
     | succ m => simpa using hall m sl (by simpa using h)
 
 /-- The local step at the index of a realized step. -/
-theorem rpath_realizes_back {a : U} {lw : List (LStep E C)} {t : List (GlobalStep U E C)}
-    (h : t.length = lw.length ∧ ∀ (m : Nat) (sl : LStep E C), lw[m]? = some sl →
+theorem rpath_realizes_back {a : U} {lw : List (LocalStep E C)} {t : List (GlobalStep U E C)}
+    (h : t.length = lw.length ∧ ∀ (m : Nat) (sl : LocalStep E C), lw[m]? = some sl →
         ∃ t0, t[m]? = some t0 ∧ Realizes a sl t0)
     {m : Nat} {t0 : GlobalStep U E C} (ht : t[m]? = some t0) :
     ∃ sl, lw[m]? = some sl ∧ Realizes a sl t0 := by
@@ -244,7 +244,7 @@ theorem rpath_realizes_back {a : U} {lw : List (LStep E C)} {t : List (GlobalSte
 
 /-- The name a local step at index `m` allocates under canonical names. -/
 theorem canonical_at {x : X} {n : Nat} :
-    ∀ {k : Nat} {lw : List (LStep E C)} {m : Nat} {sl : LStep E C} {e : E},
+    ∀ {k : Nat} {lw : List (LocalStep E C)} {m : Nat} {sl : LocalStep E C} {e : E},
       Canonical x n k lw → lw[m]? = some sl → lallocName sl = some e → e = .alloc x n (k + m)
   | _, [], _, _, _, _, h, _ => by simp at h
   | _, _ :: _, 0, _, e, ⟨h0, _⟩, h, he => by
@@ -257,10 +257,10 @@ theorem canonical_at {x : X} {n : Nat} :
     omega
 
 /-- A realized step that moves `r` comes from a local step that moves it. -/
-theorem realizes_moves {a : U} {sl : LStep E C} {t0 : GlobalStep U E C} {r : Endpoint E}
+theorem realizes_moves {a : U} {sl : LocalStep E C} {t0 : GlobalStep U E C} {r : Endpoint E}
     (h : Realizes a sl t0) (hm : TMoves r t0) : Moves r sl := by
   cases sl with
-  | xfer p q =>
+  | transfer p q =>
     obtain ⟨c, ht⟩ := h
     subst ht
     exact hm
@@ -268,12 +268,12 @@ theorem realizes_moves {a : U} {sl : LStep E C} {t0 : GlobalStep U E C} {r : End
     change t0 = _ at h
     subst h
     exact hm
-  | comp d => change t0 = _ at h; subst h; exact hm
+  | compute d => change t0 = _ at h; subst h; exact hm
   | write p d v => change t0 = _ at h; subst h; exact hm
   | read p u v => obtain ⟨_, ht⟩ := h; subst ht; exact hm
   | spawn v e σ => obtain ⟨_, ht⟩ := h; subst ht; exact hm
-  | dup q f σ => obtain ⟨_, ht⟩ := h; subst ht; exact hm
-  | term => change t0 = _ at h; subst h; exact hm
+  | duplicate q f σ => obtain ⟨_, ht⟩ := h; subst ht; exact hm
+  | terminate => change t0 = _ at h; subst h; exact hm
 
 end Realization
 
@@ -288,11 +288,11 @@ local notation "E" => CName E0 X
 local notation "C" => Msgs Msg
 
 /-- A non-empty CEM commit, with its realization and its EM commit. -/
-theorem cstep_commit_full {ℓ : C → C → Prop} {M0 : RawState4 U E C} {s s' : DState W X U E C}
-    {cre : ExecutorIdentity U} {w : W} {x : X} {n : Nat} {lw : List (LStep E C)}
+theorem cstep_commit_full {ℓ : C → C → Prop} {M0 : RawState4 U E C} {s s' : DEMState W X U E C}
+    {cre : ExecutorIdentity U} {w : W} {x : X} {n : Nat} {lw : List (LocalStep E C)}
     (h : CStepL ℓ M0 s (.commit cre w x n lw) s') (hne : lw ≠ []) :
     ∃ obs Λ a α t ρ, s.right cre = some ⟨w, x, n, Λ, obs⟩ ∧ (identities M0 s.k.J).executor a = some cre ∧
-      RPath a id α lw t ρ ∧ PNames x n 1 t ∧ Commit ℓ M0 s.k a t s'.k := by
+      RealizationWalk a id α lw t ρ ∧ PNames x n 1 t ∧ Commit ℓ M0 s.k a t s'.k := by
   cases h with
   | other h hl => exact absurd (hl _ _ _ _ _ rfl) hne
   | @commit _ _ _ _ obs Λ _ a ρ t _ k' _ hR hid _ hreal hcom _ hP =>
@@ -300,12 +300,12 @@ theorem cstep_commit_full {ℓ : C → C → Prop} {M0 : RawState4 U E C} {s s' 
 
 /-- The handover steps of a provisioning effect with a handover. -/
 theorem handover_steps {env : EnvironmentClause E C} {P : Provider.Role E Msg} {m : Msg}
-    {ρ : Option (Endpoint E)} {N : List (Endpoint E)} {Λ : LView E C} {lw : List (LStep E C)} {S : List Nat}
+    {ρ : Option (Endpoint E)} {N : List (Endpoint E)} {Λ : LocalView E C} {lw : List (LocalStep E C)} {S : List Nat}
     {i : Nat} {q : Endpoint E} {v : C} {acc : List (Provider.AccessGrant E)}
     {hand : Option (Provider.Handover E)} {hd : Provider.Handover E}
     (h : Provider.ProvisioningEffect env P m ρ N Λ lw S i q v acc hand) (hh : hand = some hd) :
-    ∃ cb, ρ = some cb ∧ lw[hd.j1]? = some (LStep.dup q hd.f hd.σ) ∧
-      lw[hd.j2]? = some (LStep.xfer hd.requesterEnd cb) ∧ N = [hd.requesterEnd] := by
+    ∃ cb, ρ = some cb ∧ lw[hd.j1]? = some (LocalStep.duplicate q hd.f hd.σ) ∧
+      lw[hd.j2]? = some (LocalStep.transfer hd.requesterEnd cb) ∧ N = [hd.requesterEnd] := by
   obtain ⟨-, -, -, hm, -⟩ := h
   subst hh
   cases ρ with
@@ -335,11 +335,11 @@ theorem child_counterparts (ℓ : C → C → Prop) (M0 : RawState4 U E C) (env 
   have hV : ValidE ℓ M0 st.pre.k := by
     rw [hpre]
     exact reachable_valid (ℓ := ℓ) (M0 := M0) hrun.2.1 _
-      (d_1_reach (W := W) (X := X) (ℓ := ℓ) (M0 := M0) _ (core_run_reachable_dem hrun.1 j))
+      (projects_to_em_reachable (W := W) (X := X) (ℓ := ℓ) (M0 := M0) _ (core_run_reachable_dem hrun.1 j))
   have hV' : ValidE ℓ M0 st.post.k := by
     rw [hpost]
     exact reachable_valid (ℓ := ℓ) (M0 := M0) hrun.2.1 _
-      (d_1_reach (W := W) (X := X) (ℓ := ℓ) (M0 := M0) _ (core_run_reachable_dem hrun.1 (j + 1)))
+      (projects_to_em_reachable (W := W) (X := X) (ℓ := ℓ) (M0 := M0) _ (core_run_reachable_dem hrun.1 (j + 1)))
   have hacc := heff.2.2.1
   -- the steps of `S` move only the access ends and `g`
   have hclass : ∀ (rr : Endpoint E) (mm : Nat) (t0 : GlobalStep U E C), t[mm]? = some t0 → TMoves rr t0 →
@@ -397,7 +397,7 @@ theorem child_counterparts (ℓ : C → C → Prop) (M0 : RawState4 U E C) (env 
       obtain ⟨t1, ht1, c', hc'⟩ := hreal.2 _ _ h1
       rw [hc'] at ht1
       exact alloc_ne_live hw ⟨c, hc0⟩ (hnoclose rr hrr) ht1 (by rw [hre]; rfl)
-  have hrs := fun (rr : Endpoint E) hrr (mm : Nat) (sl : LStep E C) hsl hS =>
+  have hrs := fun (rr : Endpoint E) hrr (mm : Nat) (sl : LocalStep E C) hsl hS =>
     hno mm sl hsl hS rr hrr
   have hqn : q.channel = CName.alloc x n (1 + i) := canonical_at hc hi rfl
   have hfn : ∀ a' ∈ acc, a'.f = CName.alloc x n (1 + a'.d) :=
@@ -462,7 +462,7 @@ theorem child_counterparts (ℓ : C → C → Prop) (M0 : RawState4 U E C) (env 
           ((hfn a' ha').symm.trans ((congrArg Endpoint.channel hre).trans (hfn a'' ha'')))
         have h2 := (hacc a'' ha'').1
         rw [← he, (hacc a' ha').1] at h2
-        simp only [Option.some.injEq, LStep.dup.injEq] at h2
+        simp only [Option.some.injEq, LocalStep.duplicate.injEq] at h2
         have hs : a'.σ.flip = a''.σ := congrArg Endpoint.sign hre
         rw [← h2.2.2] at hs
         exact Sign.flip_ne_self _ hs
@@ -470,7 +470,7 @@ theorem child_counterparts (ℓ : C → C → Prop) (M0 : RawState4 U E C) (env 
           ((hfn a' ha').symm.trans ((congrArg Endpoint.channel hre).trans (hgn hd hh)))
         obtain ⟨cb, -, h2, -, -⟩ := handover_steps heff hh
         rw [← he, (hacc a' ha').1] at h2
-        simp only [Option.some.injEq, LStep.dup.injEq] at h2
+        simp only [Option.some.injEq, LocalStep.duplicate.injEq] at h2
         have hs : a'.σ.flip = hd.σ := congrArg Endpoint.sign hre
         rw [← h2.2.2] at hs
         exact Sign.flip_ne_self _ hs

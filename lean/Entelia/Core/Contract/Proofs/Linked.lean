@@ -11,7 +11,7 @@
   The proof is an invariant over every prefix of the journal (as for G6 and C9.4): for each
   prefix, the data an executor has in its replay is where its retained commits below that
   prefix end. A commit appends an entry that starts from the data the right observed
-  (DEM `Rel`, D-4) and ends with the data after it (D-V2); a restore keeps the commits below
+  (DEM `ViewRelated`, D-4) and ends with the data after it (D-V2); a restore keeps the commits below
   its prefix, which are a prefix of the history.
 -/
 
@@ -31,16 +31,16 @@ variable {E C : Type} [DecidableEq E] [CommMonoid C]
     with, the first from `d`. -/
 def Linked : Option C → List (CommittedExecution E C) → Prop
   | _, [] => True
-  | d, c :: h => d = some c.view.priv ∧ Linked ((commitFinal c).map (·.priv)) h
+  | d, c :: h => d = some c.view.data ∧ Linked ((commitFinal c).map (·.data)) h
 
 /-- The data a history from data `d` ends with. -/
 def endData : Option C → List (CommittedExecution E C) → Option C
   | d, [] => d
-  | _, c :: h => endData ((commitFinal c).map (·.priv)) h
+  | _, c :: h => endData ((commitFinal c).map (·.data)) h
 
 theorem linked_append :
     ∀ (d : Option C) (h : List (CommittedExecution E C)) (c : CommittedExecution E C),
-      Linked d (h ++ [c]) ↔ Linked d h ∧ endData d h = some c.view.priv
+      Linked d (h ++ [c]) ↔ Linked d h ∧ endData d h = some c.view.data
   | d, [], c => by simp [Linked, endData]
   | d, c0 :: h, c => by
     simp only [List.cons_append, Linked, endData]
@@ -49,7 +49,7 @@ theorem linked_append :
 
 theorem endData_append :
     ∀ (d : Option C) (h : List (CommittedExecution E C)) (c : CommittedExecution E C),
-      endData d (h ++ [c]) = (commitFinal c).map (·.priv)
+      endData d (h ++ [c]) = (commitFinal c).map (·.data)
   | _, [], _ => rfl
   | _, _ :: h, c => endData_append _ h c
 
@@ -92,9 +92,9 @@ theorem filter_prefix (i : Nat) :
     starts from the data commit `k` ended with. -/
 theorem linked_get :
     ∀ {d : Option C} {h : List (CommittedExecution E C)}, Linked d h →
-      (∀ c, h[0]? = some c → d = some c.view.priv) ∧
+      (∀ c, h[0]? = some c → d = some c.view.data) ∧
       ∀ (k : Nat) c c', h[k]? = some c → h[k + 1]? = some c' →
-        (commitFinal c).map (·.priv) = some c'.view.priv
+        (commitFinal c).map (·.data) = some c'.view.data
   | _, [], _ => ⟨fun _ h => by simp at h, fun _ _ _ h => by simp at h⟩
   | _, c0 :: h, ⟨h1, h2⟩ => by
     obtain ⟨g1, g2⟩ := linked_get h2
@@ -211,13 +211,13 @@ theorem lInv_prefix_append {M0 : RawState4 U E C} {J : List (Record U E C)} {cre
   exact hI.2.2.2 i hi
 
 /-- The invariant across one CEM transition at trace index `j`. -/
-theorem lInv_step (hv : Valid4 M0) {s s' : DState W X U E C} {l : Label W X U E C}
-    (hs : ReachD ℓ M0 s) (hst : CStepL ℓ M0 s l s') (j : Nat)
+theorem lInv_step (hv : Valid4 M0) {s s' : DEMState W X U E C} {l : Label W X U E C}
+    (hs : DEMReachable ℓ M0 s) (hst : CStepL ℓ M0 s l s') (j : Nat)
     {hist : ExecutorIdentity U → List (CommittedExecution E C)} (hI : ∀ cre, LInvAt M0 s.k.J cre (hist cre)) :
     ∀ cre, LInvAt M0 s'.k.J cre (historyStep cre j (hist cre) ⟨s, l, s'⟩) := by
-  have hV : ValidE ℓ M0 s.k := reachable_valid hv s.k (d_1_reach (W := W) (X := X) (ℓ := ℓ) (M0 := M0) s hs)
-  have hs' : ReachD ℓ M0 s' := reachD_step hs ⟨l, hst.toD⟩
-  have hV' : ValidE ℓ M0 s'.k := reachable_valid hv s'.k (d_1_reach (W := W) (X := X) (ℓ := ℓ) (M0 := M0) s' hs')
+  have hV : ValidE ℓ M0 s.k := reachable_valid hv s.k (projects_to_em_reachable (W := W) (X := X) (ℓ := ℓ) (M0 := M0) s hs)
+  have hs' : DEMReachable ℓ M0 s' := distributedReachable_step hs ⟨l, hst.toD⟩
+  have hV' : ValidE ℓ M0 s'.k := reachable_valid hv s'.k (projects_to_em_reachable (W := W) (X := X) (ℓ := ℓ) (M0 := M0) s' hs')
   intro cre
   have hB' := historyBelow_step j hst (hI cre).1
   cases hst with
@@ -233,7 +233,7 @@ theorem lInv_step (hv : Valid4 M0) {s s' : DState W X U E C} {l : Label W X U E 
       have hrep' : replay M0 k'.J = k'.M := hV'.2.2.1
       have hrep : replay M0 s.k.J = s.k.M := hV.2.2.1
       -- the committer's data is the right's view
-      obtain ⟨_, a0, ha0, hpriv, _⟩ := d_4 (W := W) (X := X) (ℓ := ℓ) (M0 := M0) hv s hs creC _ hR
+      obtain ⟨_, a0, ha0, hpriv, _⟩ := held_views_related (W := W) (X := X) (ℓ := ℓ) (M0 := M0) hv s hs creC _ hR
       have ha0a : a0 = a := hV.2.2.2.2.2.1 a0 a creC ha0 hid
       subst ha0a
       obtain ⟨hBc, hpc, hlc, hCc⟩ := hI cre
@@ -275,7 +275,7 @@ theorem lInv_step (hv : Valid4 M0) {s s' : DState W X U E C} {l : Label W X U E 
               · rw [List.mem_singleton] at hc; subst hc; simp), endData_append]
             rw [hrep] at hd
             rw [hpriv] at hd
-            show some Λ.priv = some d
+            show some Λ.data = some d
             exact hd
           · rw [if_neg hc, List.filter_eq_self.2 (fun c hc => by
               simpa using Nat.lt_succ_of_lt (hBc c hc).1)]
@@ -326,7 +326,7 @@ theorem lInv_step (hv : Valid4 M0) {s s' : DState W X U E C} {l : Label W X U E 
     have hids := identities_commit (M0 := M0) hJ
     have hrep' : replay M0 k'.J = k'.M := hV'.2.2.1
     have hrep : replay M0 s.k.J = s.k.M := hV.2.2.1
-    obtain ⟨hobs, a0, ha0, hpriv, _⟩ := d_4 (W := W) (X := X) (ℓ := ℓ) (M0 := M0) hv s hs creC _ hR
+    obtain ⟨hobs, a0, ha0, hpriv, _⟩ := held_views_related (W := W) (X := X) (ℓ := ℓ) (M0 := M0) hv s hs creC _ hR
     have ha0a : a0 = a := hV.2.2.2.2.2.1 a0 a creC ha0 hid
     subst ha0a
     obtain ⟨hBc, hpc, hlc, hCc⟩ := hI cre
@@ -375,7 +375,7 @@ theorem lInv_step (hv : Valid4 M0) {s s' : DState W X U E C} {l : Label W X U E 
               exact absurd hb' (path_rede_gone hw (rpath_term hreal.1 hterm))
             | some Λ' =>
               obtain ⟨Λ'', hupd, _⟩ := hnext
-              have hrel := d_V2 (ℓ := ℓ) (M0 := M0) Λ Λ' Λ'' obs s.k k' creC b lw t ρ hV hobs
+              have hrel := own_commit_keeps_related (ℓ := ℓ) (M0 := M0) Λ Λ' Λ'' obs s.k k' creC b lw t ρ hV hobs
                 ⟨b, ha0, hpriv, ‹_›⟩ hid hlx.1 hreal hcom0 hupd
               obtain ⟨a1, ha1, hpriv1, _⟩ := hrel
               have hb1 : (identities M0 k'.J).executor b = some creC := by
@@ -385,7 +385,7 @@ theorem lInv_step (hv : Valid4 M0) {s s' : DState W X U E C} {l : Label W X U E 
               rw [hM] at hpriv1
               rw [hpriv1] at hd
               cases hd
-              show (lviewAfter Λ lw).map (·.priv) = some Λ''.priv
+              show (lviewAfter Λ lw).map (·.data) = some Λ''.data
               rw [lexecPath_lviewAfter hlx.1.2, hupd.1]
               rfl
           · rw [path_lookup_other hw hba hbd] at hd
@@ -434,7 +434,7 @@ theorem retained_linked {M0 : RawState4 U E C} {tr : List (TraceStep W X U E C)}
     induction t with
     | zero =>
       intro _ cre
-      have hz : stateAt M0 tr 0 = dinit M0 := by cases tr <;> rfl
+      have hz : stateAt M0 tr 0 = distributedInit M0 := by cases tr <;> rfl
       rw [hz]
       have he : retainedHistory cre (tr.take 0) = ([] : List (CommittedExecution E C)) := by
         simp [retainedHistory, historyFrom]

@@ -25,13 +25,13 @@ variable {E : Type} [DecidableEq E]
 
 /-- One transition of a run: its source, label and target. -/
 structure TraceStep (W X U E C : Type) where
-  pre : DState W X U E C
+  pre : DEMState W X U E C
   l : Label W X U E C
-  post : DState W X U E C
+  post : DEMState W X U E C
 
 /-- A trace from `s`: consecutive CEM transitions. -/
 def TraceFrom (ℓ : C → C → Prop) (M0 : RawState4 U (CName E0 X) C) :
-    DState W X U (CName E0 X) C → List (TraceStep W X U (CName E0 X) C) → Prop
+    DEMState W X U (CName E0 X) C → List (TraceStep W X U (CName E0 X) C) → Prop
   | _, [] => True
   | s, st :: tr => st.pre = s ∧ CStepL ℓ M0 st.pre st.l st.post ∧ TraceFrom ℓ M0 st.post tr
 
@@ -39,21 +39,21 @@ def TraceFrom (ℓ : C → C → Prop) (M0 : RawState4 U (CName E0 X) C) :
     restricted: a contract that fails makes a theorem inapplicable, never a step illegal. -/
 def CoreRun (ℓ : C → C → Prop) (M0 : RawState4 U (CName E0 X) C)
     (tr : List (TraceStep W X U (CName E0 X) C)) : Prop :=
-  TraceFrom ℓ M0 (dinit M0) tr
+  TraceFrom ℓ M0 (distributedInit M0) tr
 
 /-- The state after the first `j` transitions of a trace from `s`. -/
-def stateFrom (s : DState W X U E C) : List (TraceStep W X U E C) → Nat → DState W X U E C
+def stateFrom (s : DEMState W X U E C) : List (TraceStep W X U E C) → Nat → DEMState W X U E C
   | [], _ => s
   | _, 0 => s
   | st :: tr, j + 1 => stateFrom st.post tr j
 
 /-- The state after the first `j` transitions of a run (`j = 0`: the initial state). -/
 def stateAt (M0 : RawState4 U E C) (tr : List (TraceStep W X U E C)) (j : Nat) :
-    DState W X U E C :=
-  stateFrom (dinit M0) tr j
+    DEMState W X U E C :=
+  stateFrom (distributedInit M0) tr j
 
 theorem trace_from_steps {ℓ : C → C → Prop} {M0 : RawState4 U (CName E0 X) C} :
-    ∀ {s : DState W X U (CName E0 X) C} {tr : List (TraceStep W X U (CName E0 X) C)},
+    ∀ {s : DEMState W X U (CName E0 X) C} {tr : List (TraceStep W X U (CName E0 X) C)},
       TraceFrom ℓ M0 s tr → ∀ j, (cem ℓ M0).Steps s (stateFrom s tr j)
   | _, [], _, _ => .refl _
   | _, _ :: _, _, 0 => .refl _
@@ -70,7 +70,7 @@ theorem core_run_reachable {ℓ : C → C → Prop} {M0 : RawState4 U (CName E0 
 
 theorem core_run_reachable_dem {ℓ : C → C → Prop} {M0 : RawState4 U (CName E0 X) C}
     {tr : List (TraceStep W X U (CName E0 X) C)} (h : CoreRun ℓ M0 tr) (j : Nat) :
-    ReachD ℓ M0 (stateAt M0 tr j) :=
+    DEMReachable ℓ M0 (stateAt M0 tr j) :=
   (core_run_reachable h j).toD
 
 /-! ## Executor histories -/
@@ -80,8 +80,8 @@ theorem core_run_reachable_dem {ℓ : C → C → Prop} {M0 : RawState4 U (CName
 structure CommittedExecution (E C : Type) where
   traceIndex : Nat
   journalPosition : Nat
-  view : LView E C
-  steps : List (LStep E C)
+  view : LocalView E C
+  steps : List (LocalStep E C)
 
 /-- The history of executor `cre`, updated by one transition at trace index `j`: a commit of
     `cre` appends its local execution; a restore to `i` keeps the commits at journal
@@ -113,33 +113,33 @@ def retainedHistory (cre : ExecutorIdentity U) (tr : List (TraceStep W X U E C))
 /-! ## Positions in a history -/
 
 /-- The view after the steps `w`, if none ends the executor. -/
-def lviewAfter : LView E C → List (LStep E C) → Option (LView E C)
+def lviewAfter : LocalView E C → List (LocalStep E C) → Option (LocalView E C)
   | Λ, [] => some Λ
-  | Λ, t :: w => (lapply Λ t).bind fun Λ' => lviewAfter Λ' w
+  | Λ, t :: w => (applyLocalStep Λ t).bind fun Λ' => lviewAfter Λ' w
 
 /-- A step occurrence `(k, i)`: step `i` of commit `k`, both from 0. -/
 abbrev StepOccurrence := Nat × Nat
 
 /-- The step at an occurrence. -/
-def stepAt (h : List (CommittedExecution E C)) (o : StepOccurrence) : Option (LStep E C) :=
+def stepAt (h : List (CommittedExecution E C)) (o : StepOccurrence) : Option (LocalStep E C) :=
   (h[o.1]?).bind fun c => c.steps[o.2]?
 
 /-- The view just before the step at an occurrence. -/
-def viewAt (h : List (CommittedExecution E C)) (o : StepOccurrence) : Option (LView E C) :=
+def viewAt (h : List (CommittedExecution E C)) (o : StepOccurrence) : Option (LocalView E C) :=
   (h[o.1]?).bind fun c => lviewAfter c.view (c.steps.take o.2)
 
 /-- The step at index `i` of a commit, and the view just before it. -/
-def commitStep (c : CommittedExecution E C) (i : Nat) : Option (LStep E C) := c.steps[i]?
+def commitStep (c : CommittedExecution E C) (i : Nat) : Option (LocalStep E C) := c.steps[i]?
 
-def commitView (c : CommittedExecution E C) (i : Nat) : Option (LView E C) := lviewAfter c.view (c.steps.take i)
+def commitView (c : CommittedExecution E C) (i : Nat) : Option (LocalView E C) := lviewAfter c.view (c.steps.take i)
 
 /-- The view at the end of a commit, if it does not end the executor. -/
-def commitFinal (c : CommittedExecution E C) : Option (LView E C) := lviewAfter c.view c.steps
+def commitFinal (c : CommittedExecution E C) : Option (LocalView E C) := lviewAfter c.view c.steps
 
 /-! ## Ownership along a run -/
 
 /-- In state `s`, executor `cre` owns endpoint `p` (actual names). -/
-def OwnerIs (M0 : RawState4 U E C) (s : DState W X U E C) (cre : ExecutorIdentity U) (p : Endpoint E) : Prop :=
+def OwnerIs (M0 : RawState4 U E C) (s : DEMState W X U E C) (cre : ExecutorIdentity U) (p : Endpoint E) : Prop :=
   ∃ a, (identities M0 s.k.J).executor a = some cre ∧ ownerOf s.k.M p = some a
 
 /-- `cre` owns `p` in every state from trace index `j1` to `j2`. -/
@@ -152,7 +152,7 @@ def HoldsDuring (M0 : RawState4 U E C) (tr : List (TraceStep W X U E C)) (cre : 
     never a conformance condition. -/
 def CanonicalNamesFor (cre : ExecutorIdentity U) (tr : List (TraceStep W X U (CName E0 X) C)) : Prop :=
   ∀ st ∈ tr, ∀ w x n lw, st.l = .commit cre w x n lw → ∀ r, st.pre.right cre = some r →
-    Canonical r.rid r.count 1 lw
+    Canonical r.id r.count 1 lw
 
 /-- CanonicalNames for every commit of `tr`. -/
 def CanonicalNamesAll (tr : List (TraceStep W X U (CName E0 X) C)) : Prop := ∀ cre, CanonicalNamesFor cre tr

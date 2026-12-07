@@ -155,7 +155,7 @@ end Msgs
     states, initial states and programs, and an encoding of states as messages with its
     partial inverse. -/
 def cemInstance (E Msg : Type) [DecidableEq Msg] (T : Type) (S : T → Type)
-    (Init : (τ : T) → S τ → Prop) (B : T → LView E (Msgs Msg) → List (LStep E (Msgs Msg)) → Prop)
+    (Init : (τ : T) → S τ → Prop) (B : T → LocalView E (Msgs Msg) → List (LocalStep E (Msgs Msg)) → Prop)
     (decM : Msg → Option (Σ τ : T, S τ)) : Instance E (Msgs Msg) where
   ℓ _ _ := True
   T := T
@@ -166,7 +166,7 @@ def cemInstance (E Msg : Type) [DecidableEq Msg] (T : Type) (S : T → Type)
 
 /-- K2.3: `dec_Core(d) = (τ, s)` exactly on the singleton `{⟨τ, s⟩}`. -/
 theorem cemInstance_dec {E Msg : Type} [DecidableEq Msg] {T : Type} {S : T → Type}
-    {Init : (τ : T) → S τ → Prop} {B : T → LView E (Msgs Msg) → List (LStep E (Msgs Msg)) → Prop}
+    {Init : (τ : T) → S τ → Prop} {B : T → LocalView E (Msgs Msg) → List (LocalStep E (Msgs Msg)) → Prop}
     {decM : Msg → Option (Σ τ : T, S τ)} {enc : (Σ τ : T, S τ) → Msg}
     (henc : ∀ x, decM (enc x) = some x) (x : Σ τ : T, S τ) :
     (cemInstance E Msg T S Init B decM).dec (Msgs.single (enc x)) = some x :=
@@ -175,7 +175,7 @@ theorem cemInstance_dec {E Msg : Type} [DecidableEq Msg] {T : Type} {S : T → T
 /-- K2.3, both directions: when `decM` is the partial inverse of the encoding (it decodes
     exactly the encoded states), `dec_Core(d) = (τ, s)` if and only if `d = {⟨τ, s⟩}`. -/
 theorem cemInstance_dec_iff {E Msg : Type} [DecidableEq Msg] {T : Type} {S : T → Type}
-    {Init : (τ : T) → S τ → Prop} {B : T → LView E (Msgs Msg) → List (LStep E (Msgs Msg)) → Prop}
+    {Init : (τ : T) → S τ → Prop} {B : T → LocalView E (Msgs Msg) → List (LocalStep E (Msgs Msg)) → Prop}
     {decM : Msg → Option (Σ τ : T, S τ)} {enc : (Σ τ : T, S τ) → Msg}
     (henc : ∀ x, decM (enc x) = some x) (hdec : ∀ m x, decM m = some x → m = enc x)
     (d : Msgs Msg) (x : Σ τ : T, S τ) :

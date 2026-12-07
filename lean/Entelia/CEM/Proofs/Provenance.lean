@@ -194,9 +194,9 @@ theorem pl_journal {ℓ : C → C → Prop} :
 /-- The identity for every EM state reachable by a DEM run, at every prefix of its journal:
     `h(p) + reads(p) = h₀(p) + writes(p)` over the replayed history. -/
 theorem d_accounting {W X : Type} [DecidableEq X] {ℓ : C → C → Prop} {M0 : RawState4 U E C}
-    (hv : Valid4 M0) {s : DState W X U E C} (h : ReachD ℓ M0 s) (m : Nat) (p : Endpoint E) :
+    (hv : Valid4 M0) {s : DEMState W X U E C} (h : DEMReachable ℓ M0 s) (m : Nat) (p : Endpoint E) :
     pl (replay M0 (s.k.J.take m)) p + rdJ p (s.k.J.take m) = pl M0 p + wrJ p (s.k.J.take m) := by
-  have hV : ValidE ℓ M0 s.k := reachable_valid hv s.k (d_1_reach (W := W) (X := X) s h)
+  have hV : ValidE ℓ M0 s.k := reachable_valid hv s.k (projects_to_em_reachable (W := W) (X := X) s h)
   exact pl_journal (legalFrom_take m hV.2.1) p
 
 end Accounting
@@ -214,7 +214,7 @@ variable {ℓ : Msgs Msg → Msgs Msg → Prop} {M0 : RawState4 U (CName E0 X) (
     from `p` together are exactly the occurrences written at `p`: for every message `m`,
     `count m (h(p)) + count m (reads(p)) = count m (writes(p))`. -/
 theorem c_provenance (hv : Valid4 M0) (h0 : ∀ p, pl M0 p = 0)
-    {s : DState W X U (CName E0 X) (Msgs Msg)} (h : CReach ℓ M0 s) (n : Nat)
+    {s : DEMState W X U (CName E0 X) (Msgs Msg)} (h : CReach ℓ M0 s) (n : Nat)
     (p : Endpoint (CName E0 X)) (m : Msg) :
     Msgs.count m (pl (replay M0 (s.k.J.take n)) p) + Msgs.count m (rdJ p (s.k.J.take n)) =
       Msgs.count m (wrJ p (s.k.J.take n)) := by
@@ -226,7 +226,7 @@ theorem c_provenance (hv : Valid4 M0) (h0 : ∀ p, pl M0 p = 0)
     prefix of the journal, the occurrences of `m` read from `p` are at most those written at
     `p`. -/
 theorem c_read_written (hv : Valid4 M0) (h0 : ∀ p, pl M0 p = 0)
-    {s : DState W X U (CName E0 X) (Msgs Msg)} (h : CReach ℓ M0 s) (n : Nat)
+    {s : DEMState W X U (CName E0 X) (Msgs Msg)} (h : CReach ℓ M0 s) (n : Nat)
     (p : Endpoint (CName E0 X)) (m : Msg) :
     Msgs.count m (rdJ p (s.k.J.take n)) ≤ Msgs.count m (wrJ p (s.k.J.take n)) := by
   rw [← c_provenance hv h0 h n p m]
@@ -234,10 +234,10 @@ theorem c_read_written (hv : Valid4 M0) (h0 : ∀ p, pl M0 p = 0)
 
 /-- G5 in the current state: the payload at `p` is what was written at `p` and not read. -/
 theorem c_payload (hv : Valid4 M0) (h0 : ∀ p, pl M0 p = 0)
-    {s : DState W X U (CName E0 X) (Msgs Msg)} (h : CReach ℓ M0 s) (p : Endpoint (CName E0 X))
+    {s : DEMState W X U (CName E0 X) (Msgs Msg)} (h : CReach ℓ M0 s) (p : Endpoint (CName E0 X))
     (m : Msg) :
     Msgs.count m (pl s.k.M p) + Msgs.count m (rdJ p s.k.J) = Msgs.count m (wrJ p s.k.J) := by
-  have hV : ValidE ℓ M0 s.k := reachable_valid hv s.k (d_1_reach (W := W) (X := X) s h.toD)
+  have hV : ValidE ℓ M0 s.k := reachable_valid hv s.k (projects_to_em_reachable (W := W) (X := X) s h.toD)
   have := c_provenance hv h0 h s.k.J.length p m
   rw [List.take_length] at this
   rw [← hV.2.2.1]

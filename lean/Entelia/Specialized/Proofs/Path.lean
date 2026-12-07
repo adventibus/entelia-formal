@@ -77,15 +77,15 @@ theorem idPath_exec_cases {g i : Nat} {b : U} {c : ExecutorIdentity U} :
 
 /-- A realized spawn is a local spawn with the same data. -/
 theorem rpath_spawn {a a' b : U} {v : C} {e : E} {σ : Sign} :
-    ∀ {ρ : E → E} {α : Endpoint E → C} {lw : List (LStep E C)} {t : List (GlobalStep U E C)}
-      {ρn : E → E}, RPath a ρ α lw t ρn → GlobalStep.spawn a' b v e σ ∈ t →
-      ∃ e', LStep.spawn v e' σ ∈ lw
+    ∀ {ρ : E → E} {α : Endpoint E → C} {lw : List (LocalStep E C)} {t : List (GlobalStep U E C)}
+      {ρn : E → E}, RealizationWalk a ρ α lw t ρn → GlobalStep.spawn a' b v e σ ∈ t →
+      ∃ e', LocalStep.spawn v e' σ ∈ lw
   | _, _, [], [], _, _, h => by simp at h
-  | _, _, [], _ :: _, _, h, _ => by simp [RPath] at h
-  | _, _, _ :: _, [], _, h, _ => by cases ‹LStep E C› <;> simp [RPath] at h
+  | _, _, [], _ :: _, _, h, _ => by simp [RealizationWalk] at h
+  | _, _, _ :: _, [], _, h, _ => by cases ‹LocalStep E C› <;> simp [RealizationWalk] at h
   | ρ, α, s :: lw, t0 :: w, ρn, h, hm => by
-    have rest : ∀ {ρ' α'}, RPath a ρ' α' lw w ρn → GlobalStep.spawn a' b v e σ ∈ w →
-        ∃ e', LStep.spawn v e' σ ∈ s :: lw := fun hr hw => by
+    have rest : ∀ {ρ' α'}, RealizationWalk a ρ' α' lw w ρn → GlobalStep.spawn a' b v e σ ∈ w →
+        ∃ e', LocalStep.spawn v e' σ ∈ s :: lw := fun hr hw => by
       obtain ⟨e', he'⟩ := rpath_spawn hr hw
       exact ⟨e', List.mem_cons_of_mem _ he'⟩
     rcases List.mem_cons.1 hm with heq | hw
@@ -95,53 +95,53 @@ theorem rpath_spawn {a a' b : U} {v : C} {e : E} {σ : Sign} :
         rw [ht] at heq
         cases heq
         exact ⟨e0, List.mem_cons_self⟩
-      | comp => obtain ⟨ht, _⟩ := h; rw [ht] at heq; cases heq
+      | compute => obtain ⟨ht, _⟩ := h; rw [ht] at heq; cases heq
       | write => obtain ⟨ht, _⟩ := h; rw [ht] at heq; cases heq
       | read => obtain ⟨ht, _⟩ := h; rw [ht] at heq; cases heq
-      | dup => obtain ⟨_, _, ht, _⟩ := h; rw [ht] at heq; cases heq
-      | xfer => obtain ⟨_, ht, _⟩ := h; rw [ht] at heq; cases heq
+      | duplicate => obtain ⟨_, _, ht, _⟩ := h; rw [ht] at heq; cases heq
+      | transfer => obtain ⟨_, ht, _⟩ := h; rw [ht] at heq; cases heq
       | close => obtain ⟨ht, _⟩ := h; rw [ht] at heq; cases heq
-      | term => obtain ⟨ht, _⟩ := h; rw [ht] at heq; cases heq
+      | terminate => obtain ⟨ht, _⟩ := h; rw [ht] at heq; cases heq
     · cases s with
       | spawn => obtain ⟨_, _, _, hr⟩ := h; exact rest hr hw
-      | comp => exact rest h.2 hw
+      | compute => exact rest h.2 hw
       | write => exact rest h.2 hw
       | read => exact rest h.2 hw
-      | dup => obtain ⟨_, _, _, hr⟩ := h; exact rest hr hw
-      | xfer => obtain ⟨_, _, hr⟩ := h; exact rest hr hw
+      | duplicate => obtain ⟨_, _, _, hr⟩ := h; exact rest hr hw
+      | transfer => obtain ⟨_, _, hr⟩ := h; exact rest hr hw
       | close => exact rest h.2 hw
-      | term => exact rest h.2 hw
+      | terminate => exact rest h.2 hw
 
-/-- A local `term` is realized by `terminate` of the actor. -/
+/-- A local `terminate` is realized by `terminate` of the actor. -/
 theorem rpath_term {a : U} :
-    ∀ {ρ : E → E} {α : Endpoint E → C} {lw : List (LStep E C)} {t : List (GlobalStep U E C)}
-      {ρn : E → E}, RPath a ρ α lw t ρn → LStep.term ∈ lw → GlobalStep.terminate a ∈ t
+    ∀ {ρ : E → E} {α : Endpoint E → C} {lw : List (LocalStep E C)} {t : List (GlobalStep U E C)}
+      {ρn : E → E}, RealizationWalk a ρ α lw t ρn → LocalStep.terminate ∈ lw → GlobalStep.terminate a ∈ t
   | _, _, [], _, _, _, h => by simp at h
-  | _, _, _ :: _, [], _, h, _ => by cases ‹LStep E C› <;> simp [RPath] at h
+  | _, _, _ :: _, [], _, h, _ => by cases ‹LocalStep E C› <;> simp [RealizationWalk] at h
   | ρ, α, s :: lw, t0 :: w, ρn, h, hm => by
-    have rest : ∀ {ρ' α'}, RPath a ρ' α' lw w ρn → LStep.term ∈ lw →
+    have rest : ∀ {ρ' α'}, RealizationWalk a ρ' α' lw w ρn → LocalStep.terminate ∈ lw →
         GlobalStep.terminate a ∈ t0 :: w := fun hr hw =>
       List.mem_cons_of_mem _ (rpath_term hr hw)
     rcases List.mem_cons.1 hm with rfl | hw
     · obtain ⟨ht, _⟩ := h; rw [ht]; exact List.mem_cons_self
     · cases s with
       | spawn => obtain ⟨_, _, _, hr⟩ := h; exact rest hr hw
-      | comp => exact rest h.2 hw
+      | compute => exact rest h.2 hw
       | write => exact rest h.2 hw
       | read => exact rest h.2 hw
-      | dup => obtain ⟨_, _, _, hr⟩ := h; exact rest hr hw
-      | xfer => obtain ⟨_, _, hr⟩ := h; exact rest hr hw
+      | duplicate => obtain ⟨_, _, _, hr⟩ := h; exact rest hr hw
+      | transfer => obtain ⟨_, _, hr⟩ := h; exact rest hr hw
       | close => exact rest h.2 hw
-      | term => exact rest h.2 hw
+      | terminate => exact rest h.2 hw
 
-/-- A local execution that ends the executor contains `term`. -/
+/-- A local execution that ends the executor contains `terminate`. -/
 theorem lexecPath_none_term :
-    ∀ {Λ : LView E C} {w : List (LStep E C)}, LExecPath ℓ Λ w none → LStep.term ∈ w
-  | _, [], h => by simp [LExecPath] at h
+    ∀ {Λ : LocalView E C} {w : List (LocalStep E C)}, LocalExecutionPath ℓ Λ w none → LocalStep.terminate ∈ w
+  | _, [], h => by simp [LocalExecutionPath] at h
   | Λ, s :: w, ⟨_, h⟩ => by
-    cases hs : lapply Λ s with
+    cases hs : applyLocalStep Λ s with
     | none =>
-      cases s <;> simp [lapply] at hs
+      cases s <;> simp [applyLocalStep] at hs
       exact List.mem_cons_self
     | some Λ' =>
       rw [hs] at h
@@ -149,11 +149,11 @@ theorem lexecPath_none_term :
 
 /-- The result of a local execution is determined. -/
 theorem lexecPath_unique :
-    ∀ {Λ : LView E C} {w : List (LStep E C)} {r1 r2 : Option (LView E C)},
-      LExecPath ℓ Λ w r1 → LExecPath ℓ Λ w r2 → r1 = r2
-  | _, [], _, _, h1, h2 => by simp only [LExecPath] at h1 h2; rw [h1, h2]
+    ∀ {Λ : LocalView E C} {w : List (LocalStep E C)} {r1 r2 : Option (LocalView E C)},
+      LocalExecutionPath ℓ Λ w r1 → LocalExecutionPath ℓ Λ w r2 → r1 = r2
+  | _, [], _, _, h1, h2 => by simp only [LocalExecutionPath] at h1 h2; rw [h1, h2]
   | Λ, s :: w, _, _, ⟨_, h1⟩, ⟨_, h2⟩ => by
-    cases hs : lapply Λ s with
+    cases hs : applyLocalStep Λ s with
     | none => rw [hs] at h1 h2; rw [h1.2, h2.2]
     | some Λ' => rw [hs] at h1 h2; exact lexecPath_unique h1 h2
 

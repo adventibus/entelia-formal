@@ -31,9 +31,9 @@ def tinit (v : MaxNat) : Prop := ∃ τ s0, dec v = some ⟨τ, s0⟩ ∧ s0 ≤
 
 /-- A type's program: `()`, or a local execution that keeps the type and spawns typed
     initial states. -/
-def prog (τ : Bool) (Λ : LView Nat MaxNat) (w : List (LStep Nat MaxNat)) : Prop :=
-  w = [] ∨ ∃ r, LExec Entelia.Distributed.Run.ℓ Λ w r ∧
-    (∀ Λ', r = some Λ' → typ Λ'.priv = some τ) ∧ ∀ v e σ, LStep.spawn v e σ ∈ w → tinit v
+def prog (τ : Bool) (Λ : LocalView Nat MaxNat) (w : List (LocalStep Nat MaxNat)) : Prop :=
+  w = [] ∨ ∃ r, LocalExecution Entelia.Distributed.Run.ℓ Λ w r ∧
+    (∀ Λ', r = some Λ' → typ Λ'.data = some τ) ∧ ∀ v e σ, LocalStep.spawn v e σ ∈ w → tinit v
 
 /-- The instance. -/
 @[reducible] def I0 : Instance Nat MaxNat where
@@ -44,18 +44,18 @@ def prog (τ : Bool) (Λ : LView Nat MaxNat) (w : List (LStep Nat MaxNat)) : Pro
   Init _ s := s ≤ 9
   B := prog
 
-theorem agree_symm {Λ1 Λ2 : LView Nat MaxNat} (h : Λ1.Agree Λ2) : Λ2.Agree Λ1 :=
-  ⟨h.priv.symm, fun r => (h.owned r).symm, fun r hr => (h.inc r ((h.owned r).2 hr)).symm⟩
+theorem agree_symm {Λ1 Λ2 : LocalView Nat MaxNat} (h : Λ1.Agree Λ2) : Λ2.Agree Λ1 :=
+  ⟨h.data.symm, fun r => (h.owned r).symm, fun r hr => (h.incoming r ((h.owned r).2 hr)).symm⟩
 
-theorem prog_agree {τ : Bool} {Λ1 Λ2 : LView Nat MaxNat} {w : List (LStep Nat MaxNat)}
+theorem prog_agree {τ : Bool} {Λ1 Λ2 : LocalView Nat MaxNat} {w : List (LocalStep Nat MaxNat)}
     (h : Λ1.Agree Λ2) (hp : prog τ Λ1 w) : prog τ Λ2 w := by
   rcases hp with hw | ⟨r1, hl1, hty, hsp⟩
   · exact Or.inl hw
-  obtain ⟨r2, hl2, hn, ha⟩ := d_O (ℓ := Entelia.Distributed.Run.ℓ) Λ1 Λ2 w r1 h hl1
+  obtain ⟨r2, hl2, hn, ha⟩ := observation_suffices (ℓ := Entelia.Distributed.Run.ℓ) Λ1 Λ2 w r1 h hl1
   refine Or.inr ⟨r2, hl2, fun Λ2' h2 => ?_, hsp⟩
   cases r1 with
   | none => exact absurd (hn.1 rfl) (by rw [h2]; simp)
-  | some Λ1' => rw [typ, ← (ha Λ1' Λ2' rfl h2).priv]; exact hty Λ1' rfl
+  | some Λ1' => rw [typ, ← (ha Λ1' Λ2' rfl h2).data]; exact hty Λ1' rfl
 
 /-- The programs satisfy clauses 1–4. -/
 theorem programs : I0.Programs where
@@ -102,19 +102,19 @@ theorem no_creates {s s' : S} (h : s.k.J.length ≠ 3) : ¬ Creates M0 A s s' :=
 theorem conf2 : ConfCommit I0 s1 cre1 lw1a := fun r hr => by
   have : s1.right cre1 = some ⟨1, 1, 0, Λ1, 0⟩ := rfl
   rw [this] at hr; cases hr
-  exact ⟨false, (7 : Nat), by decide, Or.inr ⟨some Λ1a, lexec1a, fun Λ' h => by cases h; decide,
+  exact ⟨false, (7 : Nat), by decide, Or.inr ⟨some Λ1a, localExecution1a, fun Λ' h => by cases h; decide,
     fun v e σ h => by simp [lw1a] at h⟩⟩
 
 theorem conf4 : ConfCommit I0 s3 cre1 lw1b := fun r hr => by
   have : s3.right cre1 = some ⟨1, 1, 1, Λ1a, 0⟩ := rfl
   rw [this] at hr; cases hr
-  exact ⟨false, (7 : Nat), by decide, Or.inr ⟨some Λ1b, lexec1b, fun Λ' h => by cases h; decide,
+  exact ⟨false, (7 : Nat), by decide, Or.inr ⟨some Λ1b, localExecution1b, fun Λ' h => by cases h; decide,
     fun v e σ h => by simp [lw1b] at h⟩⟩
 
 theorem conf7 : ConfCommit I0 s6 cre0 lw0b := fun r hr => by
   have : s6.right cre0 = some ⟨0, 0, 1, Λ0', 1⟩ := rfl
   rw [this] at hr; cases hr
-  refine ⟨true, (6 : Nat), by decide, Or.inr ⟨some Λ0b, lexec0b, fun Λ' h => by cases h; decide,
+  refine ⟨true, (6 : Nat), by decide, Or.inr ⟨some Λ0b, localExecution0b, fun Λ' h => by cases h; decide,
     fun v e σ h => ?_⟩⟩
   simp [lw0b] at h
   obtain ⟨rfl, rfl, rfl⟩ := h
@@ -123,13 +123,13 @@ theorem conf7 : ConfCommit I0 s6 cre0 lw0b := fun r hr => by
 theorem conf10 : ConfCommit I0 s9 cre2 lw2 := fun r hr => by
   have : s9.right cre2 = some ⟨2, 2, 0, Λ2, 4⟩ := rfl
   rw [this] at hr; cases hr
-  exact ⟨true, (4 : Nat), by decide, Or.inr ⟨some Λ2x, lexec2.1, fun Λ' h => by cases h; decide,
+  exact ⟨true, (4 : Nat), by decide, Or.inr ⟨some Λ2x, localExecution2.1, fun Λ' h => by cases h; decide,
     fun v e σ h => by simp [lw2] at h⟩⟩
 
 theorem conf13 : ConfCommit I0 s12 cre2 lw2e := fun r hr => by
   have : s12.right cre2 = some ⟨2, 5, 0, Λ2e, 5⟩ := rfl
   rw [this] at hr; cases hr
-  exact ⟨true, (4 : Nat), by decide, Or.inr ⟨none, lexec2e.1, fun Λ' h => (by cases h),
+  exact ⟨true, (4 : Nat), by decide, Or.inr ⟨none, localExecution2e.1, fun Λ' h => (by cases h),
     fun v e σ h => by simp [lw2e] at h⟩⟩
 
 /-- The empty commit of `3` conforms: its program allows `()`. -/
@@ -142,12 +142,12 @@ theorem conf17 : ConfCommit I0 s16 cre3 [] := fun r hr => by
 theorem not_conf5 : ¬ ConfCommit I0 s4 cre0 lw0a := by
   intro h
   obtain ⟨τ, st, hdec, hB⟩ := h ⟨0, 0, 0, Λ0, 1⟩ rfl
-  have h5 : dec Λ0.priv = some ⟨false, 5⟩ := by decide
+  have h5 : dec Λ0.data = some ⟨false, 5⟩ := by decide
   have := hdec.symm.trans h5
   cases this
   rcases hB with h | ⟨r, hl, hty, _⟩
   · simp [lw0a] at h
-  · have hr : r = some Λ0' := lexecPath_unique hl.2 lexec0a.2
+  · have hr : r = some Λ0' := lexecPath_unique hl.2 localExecution0a.2
     have := hty Λ0' hr
     exact absurd this (by decide)
 
@@ -165,14 +165,14 @@ theorem nc {s s' : S} {l : Label Nat Nat Nat Nat MaxNat}
       ConfCommit I0 s cre lw :=
   fun cre w x n lw hl => absurd hl (h cre w x n lw)
 
-theorem cc {s s' : S} {cre : ExecutorIdentity Nat} {w x n : Nat} {lw : List (LStep Nat MaxNat)}
+theorem cc {s s' : S} {cre : ExecutorIdentity Nat} {w x n : Nat} {lw : List (LocalStep Nat MaxNat)}
     (h : ConfCommit I0 s cre lw) :
     ∀ cre' w' x' n' lw', Label.commit cre w x n lw = .commit cre' w' x' n' lw' →
       (A cre' ∨ Creates M0 A s s') → ConfCommit I0 s cre' lw' := by
   intro cre' w' x' n' lw' hl _
   cases hl; exact h
 
-theorem cn {s s' : S} {cre : ExecutorIdentity Nat} {w x n : Nat} {lw : List (LStep Nat MaxNat)}
+theorem cn {s s' : S} {cre : ExecutorIdentity Nat} {w x n : Nat} {lw : List (LocalStep Nat MaxNat)}
     (hA : ¬ A cre) (hl : s.k.J.length ≠ 3) :
     ∀ cre' w' x' n' lw', Label.commit cre w x n lw = .commit cre' w' x' n' lw' →
       (A cre' ∨ Creates M0 A s s') → ConfCommit I0 s cre' lw' := by
@@ -245,7 +245,7 @@ theorem child_typed :
 /-- S-2 on the run: the child is created by a conforming commit of `0` with the data of its
     local spawn, a typed initial state. -/
 theorem child_created :
-    ∃ v e σ, LStep.spawn v e σ ∈ lw0b ∧ s7.k.M.2.lookup 2 = some v ∧ TypedInit I0 v :=
+    ∃ v e σ, LocalStep.spawn v e σ ∈ lw0b ∧ s7.k.M.2.lookup 2 = some v ∧ TypedInit I0 v :=
   s_2 (W := Nat) (X := Nat) (I := I0) (M0 := M0) programs s6 s7 cre0 0 0 1 lw0b step7 conf7 2
     (by decide) (by decide)
 

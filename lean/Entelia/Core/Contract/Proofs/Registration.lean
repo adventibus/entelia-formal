@@ -78,8 +78,8 @@ theorem alloc_le_length {M0 : RawState4 U E C} {J : List (Record U E C)} {a : U}
   omega
 
 theorem historyBelow_append {M0 : RawState4 U E C} {creR : ExecutorIdentity U} {J : List (Record U E C)}
-    {h : List (CommittedExecution E C)} {a : U} {rec : Record U E C} {j : Nat} {Λ : LView E C}
-    {lw : List (LStep E C)} (hI : HistoryBelow creR J h) (hid : (identities M0 J).executor a = some creR) :
+    {h : List (CommittedExecution E C)} {a : U} {rec : Record U E C} {j : Nat} {Λ : LocalView E C}
+    {lw : List (LocalStep E C)} (hI : HistoryBelow creR J h) (hid : (identities M0 J).executor a = some creR) :
     HistoryBelow creR (J ++ [rec]) (h ++ [⟨j, J.length, Λ, lw⟩]) := by
   intro c hc
   rcases List.mem_append.1 hc with hc | hc
@@ -100,7 +100,7 @@ theorem historyBelow_keep {creR : ExecutorIdentity U} {J : List (Record U E C)}
 
 /-- `HistoryBelow` across one CEM transition. -/
 theorem historyBelow_step {M0 : RawState4 U E C} {creR : ExecutorIdentity U}
-    {h : List (CommittedExecution E C)} {s s' : DState W X U E C} {l : Label W X U E C} (j : Nat)
+    {h : List (CommittedExecution E C)} {s s' : DEMState W X U E C} {l : Label W X U E C} (j : Nat)
     (hst : CStepL ℓ M0 s l s') (hI : HistoryBelow creR s.k.J h) :
     HistoryBelow creR s'.k.J (historyStep creR j h ⟨s, l, s'⟩) := by
   cases hst with
@@ -142,18 +142,18 @@ theorem historyBelow_step {M0 : RawState4 U E C} {creR : ExecutorIdentity U}
 /-- `rInv_step` for a registry created in `M0` or at run time: a registry created by
     another executor's commit satisfies the invariant by `hnew`. -/
 theorem rInv_step_created {M0 : RawState4 U E C} (hv : Valid4 M0) {Reg : C → Endpoint E → Prop}
-    {creR : ExecutorIdentity U} {s s' : DState W X U E C} {l : Label W X U E C} (hs : ReachD ℓ M0 s)
+    {creR : ExecutorIdentity U} {s s' : DEMState W X U E C} {l : Label W X U E C} (hs : DEMReachable ℓ M0 s)
     (hst : CStepL ℓ M0 s l s')
     (hconf : ∀ w x n lw, l = .commit creR w x n lw → ∀ r, s.right creR = some r →
-      RegKeep ℓ Reg r.view lw ∧ Canonical r.rid r.count 1 lw)
+      RegKeep ℓ Reg r.view lw ∧ Canonical r.id r.count 1 lw)
     (hnew : ∀ b g m, (identities M0 s'.k.J).executor b = some creR → b ∉ s.k.M.2.dom →
       creR = .allocated g (s.k.J.length + 1) m → s'.k.J.length = s.k.J.length + 1 → ∀ d q,
       s'.k.M.2.lookup b = some d → Reg d q → ownerOf s'.k.M q = some b)
     (hI : RInv M0 Reg creR s) : RInv M0 Reg creR s' := by
   obtain ⟨hP, hW⟩ := hI
-  have hs' : ReachD ℓ M0 s' := reachD_step hs ⟨l, hst.toD⟩
-  have hV : ValidE ℓ M0 s.k := reachable_valid hv s.k (d_1_reach (W := W) (X := X) s hs)
-  have hV' : ValidE ℓ M0 s'.k := reachable_valid hv s'.k (d_1_reach (W := W) (X := X) s' hs')
+  have hs' : DEMReachable ℓ M0 s' := distributedReachable_step hs ⟨l, hst.toD⟩
+  have hV : ValidE ℓ M0 s.k := reachable_valid hv s.k (projects_to_em_reachable (W := W) (X := X) s hs)
+  have hV' : ValidE ℓ M0 s'.k := reachable_valid hv s'.k (projects_to_em_reachable (W := W) (X := X) s' hs')
   have hreg := regAt_of hV (prefInv_full hP)
   cases hst with
   | other h hne =>
@@ -168,7 +168,7 @@ theorem rInv_step_created {M0 : RawState4 U E C} (hv : Valid4 M0) {Reg : C → E
         obtain ⟨cre', hd, hcre', _⟩ := hex
         obtain ⟨d, hdd⟩ := FinMap.mem_dom_iff_exists.1 hd
         have hq' : Reg d q := by
-          have : (observe s.k a).priv = d := by simp [observe, hdd]
+          have : (observe s.k a).data = d := by simp [observe, hdd]
           rw [← this]; exact hq
         exact hreg a d q ha hdd hq'
       · rw [setAt_ne _ _ hc] at hr; exact hW r hr q hq
@@ -248,8 +248,8 @@ theorem rInv_step_created {M0 : RawState4 U E C} (hv : Valid4 M0) {Reg : C → E
         obtain ⟨Λ'', hupd, hr'⟩ := hnext
         subst hr'
         obtain ⟨hpriv, hown⟩ := updR_id_eq hupd
-        obtain ⟨hobs, hrel⟩ := (reachD_simInv hv hs).2 _ _ hR
-        have hrel' := d_V2 (ℓ := ℓ) (M0 := M0) Λ Λ' Λ'' obs s.k k' creR a lw t id hV hobs
+        obtain ⟨hobs, hrel⟩ := (relatedInvariant_of_reachable hv hs).2 _ _ hR
+        have hrel' := own_commit_keeps_related (ℓ := ℓ) (M0 := M0) Λ Λ' Λ'' obs s.k k' creR a lw t id hV hobs
           hrel hid hlx.1 hreal hcom0 hupd
         have hkeep' := hkeep Λ' hlx.1 (hW _ hR)
         refine ⟨?_, fun r hr q hq => ?_⟩
@@ -310,7 +310,7 @@ local notation "E" => CName E0 X
 local notation "C" => Msgs Msg
 
 theorem stateAt_zero (M0 : RawState4 U E C) (tr : List (TraceStep W X U E C)) :
-    stateAt M0 tr 0 = dinit M0 := by
+    stateAt M0 tr 0 = distributedInit M0 := by
   cases tr <;> rfl
 
 /-- C5.2, R-1 (`RegistrationConsistency`). -/
@@ -373,7 +373,7 @@ theorem registration_consistency {N K : Type} (ℓ : C → C → Prop) (M0 : Raw
   obtain ⟨hI, -⟩ := key j hj
   have hV : ValidE ℓ M0 (stateAt M0 tr j).k :=
     reachable_valid (ℓ := ℓ) (M0 := M0) hrun.2.1 _
-      (d_1_reach (W := W) (X := X) (ℓ := ℓ) (M0 := M0) _ (core_run_reachable_dem hrun.1 j))
+      (projects_to_em_reachable (W := W) (X := X) (ℓ := ℓ) (M0 := M0) _ (core_run_reachable_dem hrun.1 j))
   exact regAt_of hV (prefInv_full hI.1) b d p hb hd hp
 
 end Main

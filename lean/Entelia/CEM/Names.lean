@@ -29,9 +29,9 @@ def allocName : GlobalStep U (CName E0 X) C → Option (CName E0 X)
   | _ => none
 
 /-- The local name a local step allocates, if any. -/
-def lallocName : LStep (CName E0 X) C → Option (CName E0 X)
+def lallocName : LocalStep (CName E0 X) C → Option (CName E0 X)
   | .spawn _ e _ => some e
-  | .dup _ f _ => some f
+  | .duplicate _ f _ => some f
   | _ => none
 
 /-- K3.1: the realized execution allocates `(x, n, i)` at its step `i`, counting from
@@ -42,7 +42,7 @@ def PNames (x : X) (n : Nat) : Nat → List (GlobalStep U (CName E0 X) C) → Pr
 
 /-- K3.2: `CanonicalNames(x, n, ŵ)`: the local execution uses the local name `(x, n, i)`
     at its step `i`, counting from `i`. -/
-def Canonical (x : X) (n : Nat) : Nat → List (LStep (CName E0 X) C) → Prop
+def Canonical (x : X) (n : Nat) : Nat → List (LocalStep (CName E0 X) C) → Prop
   | _, [] => True
   | i, s :: w => (∀ e, lallocName s = some e → e = .alloc x n i) ∧ Canonical x n (i + 1) w
 

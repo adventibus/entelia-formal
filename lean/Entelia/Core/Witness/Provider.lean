@@ -55,9 +55,9 @@ structure ProviderParams (E Msg : Type) where
 
 /-- The steps of access grants `(k, f, σ)`: dup across `k` allocating `f` with sign `σ`, then
     transfer of the new end `⟨f, σ⟩` over `q` (C4.1 step 2). -/
-def grantSteps (q : Endpoint E) : List (Endpoint E × E × Sign) → List (LStep E C)
+def grantSteps (q : Endpoint E) : List (Endpoint E × E × Sign) → List (LocalStep E C)
   | [] => []
-  | (k, f, σ) :: gs => .dup k f σ :: .xfer ⟨f, σ⟩ q :: grantSteps q gs
+  | (k, f, σ) :: gs => .duplicate k f σ :: .transfer ⟨f, σ⟩ q :: grantSteps q gs
 
 /-- The child's end of a grant. -/
 def grantEnd (g : Endpoint E × E × Sign) : Endpoint E := ⟨g.2.1, g.2.2⟩
@@ -74,41 +74,41 @@ variable (W : ProviderParams E Msg)
 /-- The handover and the answer: dup across the spawn end `⟨e, σ⟩` allocating `⟨f, τ⟩`,
     transfer it over `ρ`, write `ok [⟨f, τ⟩]` through `ρ`. -/
 def hoFrag (d' : C) (e : E) (σ : Sign) (f : E) (τ : Sign) (ρ : Endpoint E) (m : Msg) :
-    List (LStep E C) :=
-  [.dup ⟨e, σ⟩ f τ, .xfer ⟨f, τ⟩ ρ,
-    .comp (d' + Msgs.single (W.okMsg m [⟨f, τ⟩])), .write ρ d' (Msgs.single (W.okMsg m [⟨f, τ⟩]))]
+    List (LocalStep E C) :=
+  [.duplicate ⟨e, σ⟩ f τ, .transfer ⟨f, τ⟩ ρ,
+    .compute (d' + Msgs.single (W.okMsg m [⟨f, τ⟩])), .write ρ d' (Msgs.single (W.okMsg m [⟨f, τ⟩]))]
 
 /-- The provisioning fragment for job `(m, ρ)` from data `d` (queue before) to `d'` (queue
     after): spawn the child with `v` (spawn end `⟨e, σ⟩`), the access grants `gs`, the
     handover and the answer. -/
 def provFrag (d d' v : C) (e : E) (σ : Sign) (gs : List (Endpoint E × E × Sign)) (f : E) (τ : Sign)
-    (ρ : Endpoint E) (m : Msg) : List (LStep E C) :=
-  .comp (d + v) :: .spawn v e σ :: (grantSteps ⟨e, σ⟩ gs ++ W.hoFrag d' e σ f τ ρ m)
+    (ρ : Endpoint E) (m : Msg) : List (LocalStep E C) :=
+  .compute (d + v) :: .spawn v e σ :: (grantSteps ⟨e, σ⟩ gs ++ W.hoFrag d' e σ f τ ρ m)
 
 /-- The refusal fragment: write `refused` through `ρ`. -/
-def refFrag (d' : C) (ρ : Endpoint E) (m : Msg) : List (LStep E C) :=
-  [.comp (d' + Msgs.single (W.refMsg m)), .write ρ d' (Msgs.single (W.refMsg m))]
+def refFrag (d' : C) (ρ : Endpoint E) (m : Msg) : List (LocalStep E C) :=
+  [.compute (d' + Msgs.single (W.refMsg m)), .write ρ d' (Msgs.single (W.refMsg m))]
 
 /-- The external provisioning fragment from data `d`: spawn the child with `v` (spawn end
     `⟨e, σ⟩`) and the access grants `gs`; no handover, no answer. -/
-def extFrag (d v : C) (e : E) (σ : Sign) (gs : List (Endpoint E × E × Sign)) : List (LStep E C) :=
-  .comp (d + v) :: .spawn v e σ :: grantSteps ⟨e, σ⟩ gs
+def extFrag (d v : C) (e : E) (σ : Sign) (gs : List (Endpoint E × E × Sign)) : List (LocalStep E C) :=
+  .compute (d + v) :: .spawn v e σ :: grantSteps ⟨e, σ⟩ gs
 
 /-- The transitions: the head job is executed, refused or dropped. A channel job `(m, ρ)`
     is refused with a written refusal or provisioned with a handover and an answer; an
     external job `(m, ext)` is provisioned with no handover and no answer, or dropped. -/
-def T (Λ : LView E C) (x : List (Msg × Option (Endpoint E))) (o : List (LStep E C))
+def T (Λ : LocalView E C) (x : List (Msg × Option (Endpoint E))) (o : List (LocalStep E C))
     (x' : List (Msg × Option (Endpoint E))) : Prop :=
   (∃ m ρ, x = (m, some ρ) :: x' ∧
     (o = [] ∨ o = W.refFrag (W.enc x') ρ m ∨
      ∃ v e σ gs f τ, Λ.owned ρ ∧ (∀ g ∈ gs, Λ.owned g.1) ∧
-       W.role.prov { Λ with priv := W.enc x + v } (some ρ) m v (gs.map (·.1)) ∧
+       W.role.prov { Λ with data := W.enc x + v } (some ρ) m v (gs.map (·.1)) ∧
        ProvisioningEnvironment W.ρE v ⟨e, σ.flip⟩ (gs.map grantEnd) (some ⟨f, τ.flip⟩) ∧
        o = W.provFrag (W.enc x) (W.enc x') v e σ gs f τ ρ m)) ∨
   (∃ m, x = (m, none) :: x' ∧
     (o = [] ∨
      ∃ v e σ gs, (∀ g ∈ gs, Λ.owned g.1) ∧
-       W.role.prov { Λ with priv := W.enc x + v } none m v (gs.map (·.1)) ∧
+       W.role.prov { Λ with data := W.enc x + v } none m v (gs.map (·.1)) ∧
        ProvisioningEnvironment W.ρE v ⟨e, σ.flip⟩ (gs.map grantEnd) none ∧
        o = extFrag (W.enc x) v e σ gs))
 
@@ -135,23 +135,23 @@ end ProviderParams
 /-! ## Generic facts -/
 
 theorem lviewAfter_append :
-    ∀ (Λ : LView E C) (w1 w2 : List (LStep E C)),
+    ∀ (Λ : LocalView E C) (w1 w2 : List (LocalStep E C)),
       lviewAfter Λ (w1 ++ w2) = (lviewAfter Λ w1).bind (fun Λ1 => lviewAfter Λ1 w2)
   | _, [], _ => rfl
   | Λ, s :: w1, w2 => by
-    show (lapply Λ s).bind (fun Λ' => lviewAfter Λ' (w1 ++ w2)) =
-      ((lapply Λ s).bind fun Λ' => lviewAfter Λ' w1).bind _
-    cases lapply Λ s with
+    show (applyLocalStep Λ s).bind (fun Λ' => lviewAfter Λ' (w1 ++ w2)) =
+      ((applyLocalStep Λ s).bind fun Λ' => lviewAfter Λ' w1).bind _
+    cases applyLocalStep Λ s with
     | none => rfl
     | some Λ' => exact lviewAfter_append Λ' w1 w2
 
 theorem lexecPath_append {ℓ : C → C → Prop} :
-    ∀ {Λ : LView E C} {w1 w2 : List (LStep E C)} {r : Option (LView E C)} {Λ1 : LView E C},
-      LExecPath ℓ Λ (w1 ++ w2) r → lviewAfter Λ w1 = some Λ1 → LExecPath ℓ Λ1 w2 r
+    ∀ {Λ : LocalView E C} {w1 w2 : List (LocalStep E C)} {r : Option (LocalView E C)} {Λ1 : LocalView E C},
+      LocalExecutionPath ℓ Λ (w1 ++ w2) r → lviewAfter Λ w1 = some Λ1 → LocalExecutionPath ℓ Λ1 w2 r
   | _, [], _, _, _, h, h1 => by cases h1; exact h
   | Λ, s :: w1, w2, r, Λ1, ⟨_, h⟩, h1 => by
-    change (lapply Λ s).bind (fun Λ' => lviewAfter Λ' w1) = some Λ1 at h1
-    cases hs : lapply Λ s with
+    change (applyLocalStep Λ s).bind (fun Λ' => lviewAfter Λ' w1) = some Λ1 at h1
+    cases hs : applyLocalStep Λ s with
     | none => rw [hs] at h1; cases h1
     | some Λ' =>
       rw [hs] at h h1
@@ -182,18 +182,18 @@ variable {W : ProviderParams E Msg} {I : Instance E (Msgs Msg)} {τ : I.T}
     jobs, each a channel job from a read of its single message through its endpoint, accepted
     on the view at that read, or an external job of a provisioning request; and it writes
     nothing, dups nothing and transfers nothing. -/
-def IntakeFacts (W : ProviderParams E Msg) (Λ : LView E C) (x : List (Msg × Option (Endpoint E)))
-    (wi : List (LStep E C)) (Λk : LView E C) (xk : List (Msg × Option (Endpoint E))) : Prop :=
-  lviewAfter Λ wi = some Λk ∧ (∀ p d v, LStep.write p d v ∉ wi) ∧
-  (∀ s ∈ wi, ∀ q f σ, s ≠ LStep.dup q f σ) ∧ (∀ s ∈ wi, ∀ p r, s ≠ LStep.xfer p r) ∧
+def IntakeFacts (W : ProviderParams E Msg) (Λ : LocalView E C) (x : List (Msg × Option (Endpoint E)))
+    (wi : List (LocalStep E C)) (Λk : LocalView E C) (xk : List (Msg × Option (Endpoint E))) : Prop :=
+  lviewAfter Λ wi = some Λk ∧ (∀ p d v, LocalStep.write p d v ∉ wi) ∧
+  (∀ s ∈ wi, ∀ q f σ, s ≠ LocalStep.duplicate q f σ) ∧ (∀ s ∈ wi, ∀ p r, s ≠ LocalStep.transfer p r) ∧
   ∃ new, xk = x ++ new ∧ ∀ j ∈ new,
     (∃ ρ, j.2 = some ρ ∧ ∃ (i : Nat), ∃ u Λr, i < wi.length ∧
       wi[i]? = some (.read ρ u (Msgs.single j.1)) ∧ lviewAfter Λ (wi.take i) = some Λr ∧
       W.role.isRequest j.1 ∧ W.role.accepts Λr ρ j.1) ∨
     (j.2 = none ∧ W.role.isRequest j.1)
 
-theorem intake {Λ : LView E C} {x : List (Msg × Option (Endpoint E))} {wi : List (LStep E C)}
-    {Λk : LView E C} {xk : List (Msg × Option (Endpoint E))} {evs : List (Ev E C (W.prog I τ).In)}
+theorem intake {Λ : LocalView E C} {x : List (Msg × Option (Endpoint E))} {wi : List (LocalStep E C)}
+    {Λk : LocalView E C} {xk : List (Msg × Option (Endpoint E))} {evs : List (Ev E C (W.prog I τ).In)}
     (hi : (W.prog I τ).Intake Λ x wi Λk xk evs) : W.IntakeFacts Λ x wi Λk xk := by
   refine SProg.Intake.rec
     (motive := fun Λ x wi Λk xk _ _ => W.IntakeFacts Λ x wi Λk xk) ?_ ?_ ?_ hi
@@ -234,10 +234,10 @@ theorem intake {Λ : LView E C} {x : List (Msg × Option (Endpoint E))} {wi : Li
     -- jobs: those of the rest, shifted by the two steps, and possibly this read's
     have shift : ∀ j ∈ new,
         (∃ ρ, j.2 = some ρ ∧ ∃ (i : Nat), ∃ u' Λr,
-          i < (LStep.read p u (Msgs.single μ) :: LStep.comp ((W.prog I τ).enc x1) :: w).length ∧
-          (LStep.read p u (Msgs.single μ) :: LStep.comp ((W.prog I τ).enc x1) :: w)[i]? =
+          i < (LocalStep.read p u (Msgs.single μ) :: LocalStep.compute ((W.prog I τ).enc x1) :: w).length ∧
+          (LocalStep.read p u (Msgs.single μ) :: LocalStep.compute ((W.prog I τ).enc x1) :: w)[i]? =
             some (.read ρ u' (Msgs.single j.1)) ∧
-          lviewAfter Λ ((LStep.read p u (Msgs.single μ) :: LStep.comp ((W.prog I τ).enc x1) :: w).take i) =
+          lviewAfter Λ ((LocalStep.read p u (Msgs.single μ) :: LocalStep.compute ((W.prog I τ).enc x1) :: w).take i) =
             some Λr ∧ W.role.isRequest j.1 ∧ W.role.accepts Λr ρ j.1) ∨
         (j.2 = none ∧ W.role.isRequest j.1) := by
       intro j hj
@@ -289,8 +289,8 @@ theorem intake {Λ : LView E C} {x : List (Msg × Option (Endpoint E))} {wi : Li
     · exact .inr hext
 
 theorem grantSteps_mem {q : Endpoint E} :
-    ∀ {gs : List (Endpoint E × E × Sign)} {s : LStep E C}, s ∈ grantSteps q gs →
-      (∃ k f σ, s = LStep.dup k f σ) ∨ ∃ p, s = LStep.xfer p q
+    ∀ {gs : List (Endpoint E × E × Sign)} {s : LocalStep E C}, s ∈ grantSteps q gs →
+      (∃ k f σ, s = LocalStep.duplicate k f σ) ∨ ∃ p, s = LocalStep.transfer p q
   | [], _, h => absurd h List.not_mem_nil
   | (k, f, σ) :: gs, s, h => by
     rcases List.mem_cons.1 h with rfl | h
@@ -300,8 +300,8 @@ theorem grantSteps_mem {q : Endpoint E} :
     · exact grantSteps_mem h
 
 /-- No fragment of the witness ends the executor, or writes outside its last two steps. -/
-theorem frag_no_term {Λk : LView E C} {xk x' : List (Msg × Option (Endpoint E))} {o : List (LStep E C)}
-    (ht : (o = [] ∧ x' = xk) ∨ W.T Λk xk o x') : LStep.term ∉ o := by
+theorem frag_no_term {Λk : LocalView E C} {xk x' : List (Msg × Option (Endpoint E))} {o : List (LocalStep E C)}
+    (ht : (o = [] ∧ x' = xk) ∨ W.T Λk xk o x') : LocalStep.terminate ∉ o := by
   rcases ht with ⟨rfl, -⟩ | ⟨m, ρ, -, rfl | rfl | ⟨_, _, _, _, _, _, _, _, _, _, rfl⟩⟩ |
       ⟨m, -, rfl | ⟨_, _, _, _, _, _, _, rfl⟩⟩
   · exact List.not_mem_nil
@@ -318,11 +318,11 @@ theorem frag_no_term {Λk : LView E C} {xk x' : List (Msg × Option (Endpoint E)
 
 /-- The shape of a non-empty commit of the provider witness: an intake from the decoded
     queue, then no transition or one, then the final Compute of the new queue. -/
-theorem commit_shape {Λ : LView E C} {w : List (LStep E C)} (hB : (W.prog I τ).B Λ w)
+theorem commit_shape {Λ : LocalView E C} {w : List (LocalStep E C)} (hB : (W.prog I τ).B Λ w)
     (hne : w ≠ []) :
-    ∃ x0 wi Λk xk evs o x', W.get Λ.priv = some x0 ∧ (W.prog I τ).Intake Λ x0 wi Λk xk evs ∧
-      ((o = [] ∧ x' = xk) ∨ W.T Λk xk o x') ∧ w = wi ++ o ++ [.comp (W.enc x')] ∧
-      ∃ r, LExec I.ℓ Λ w r := by
+    ∃ x0 wi Λk xk evs o x', W.get Λ.data = some x0 ∧ (W.prog I τ).Intake Λ x0 wi Λk xk evs ∧
+      ((o = [] ∧ x' = xk) ∨ W.T Λk xk o x') ∧ w = wi ++ o ++ [.compute (W.enc x')] ∧
+      ∃ r, LocalExecution I.ℓ Λ w r := by
   obtain ⟨x0, hx0, ⟨h0, _⟩ | ⟨wi, Λk, xk, evs, o, x', f, hi, ht, hf, hw, r, hl⟩⟩ := hB
   · exact absurd h0 hne
   have ht' : (o = [] ∧ x' = xk) ∨ W.T Λk xk o x' := by
@@ -335,15 +335,15 @@ theorem commit_shape {Λ : LView E C} {w : List (LStep E C)} (hB : (W.prog I τ)
     · exact absurd (ho ▸ List.mem_append_right o' (List.mem_singleton_self _)) (frag_no_term ht')
 
 /-- The view after a non-empty commit of the witness holds the new queue. -/
-theorem final_priv {Λ Λ' : LView E C} {wi o : List (LStep E C)} {x' : List (Msg × Option (Endpoint E))}
-    (hl : LExec I.ℓ Λ (wi ++ o ++ [LStep.comp (W.enc x')]) (some Λ')) : Λ'.priv = W.enc x' := by
+theorem final_priv {Λ Λ' : LocalView E C} {wi o : List (LocalStep E C)} {x' : List (Msg × Option (Endpoint E))}
+    (hl : LocalExecution I.ℓ Λ (wi ++ o ++ [LocalStep.compute (W.enc x')]) (some Λ')) : Λ'.data = W.enc x' := by
   rw [CEM.lexec_priv hl, lpriv_append_comp]
 
 /-- The witness's commits do not end the executor. -/
-theorem no_term {Λ : LView E C} {wi o : List (LStep E C)} {Λk : LView E C}
+theorem no_term {Λ : LocalView E C} {wi o : List (LocalStep E C)} {Λk : LocalView E C}
     {xk x' : List (Msg × Option (Endpoint E))} {x0 : List (Msg × Option (Endpoint E))} {evs : List (Ev E C (W.prog I τ).In)}
     (hi : (W.prog I τ).Intake Λ x0 wi Λk xk evs) (ht : (o = [] ∧ x' = xk) ∨ W.T Λk xk o x')
-    {r : Option (LView E C)} (hl : LExec I.ℓ Λ (wi ++ o ++ [LStep.comp (W.enc x')]) r) :
+    {r : Option (LocalView E C)} (hl : LocalExecution I.ℓ Λ (wi ++ o ++ [LocalStep.compute (W.enc x')]) r) :
     ∃ Λ', r = some Λ' := by
   cases r with
   | some Λ' => exact ⟨Λ', rfl⟩
@@ -356,11 +356,11 @@ theorem no_term {Λ : LView E C} {wi o : List (LStep E C)} {Λk : LView E C}
       · exact frag_no_term ht hterm
     · simp at hterm
 where
-  intake_no_term : ∀ {Λ : LView E C} {x : List (Msg × Option (Endpoint E))} {wi : List (LStep E C)}
-      {Λk : LView E C} {xk : List (Msg × Option (Endpoint E))} {evs : List (Ev E C (W.prog I τ).In)},
-      (W.prog I τ).Intake Λ x wi Λk xk evs → LStep.term ∉ wi := by
+  intake_no_term : ∀ {Λ : LocalView E C} {x : List (Msg × Option (Endpoint E))} {wi : List (LocalStep E C)}
+      {Λk : LocalView E C} {xk : List (Msg × Option (Endpoint E))} {evs : List (Ev E C (W.prog I τ).In)},
+      (W.prog I τ).Intake Λ x wi Λk xk evs → LocalStep.terminate ∉ wi := by
     intro Λ x wi Λk xk evs hi
-    refine SProg.Intake.rec (motive := fun _ _ wi _ _ _ _ => LStep.term ∉ wi) ?_ ?_ ?_ hi
+    refine SProg.Intake.rec (motive := fun _ _ wi _ _ _ _ => LocalStep.terminate ∉ wi) ?_ ?_ ?_ hi
     · intro _ _; exact List.not_mem_nil
     · intro _ _ _ _ _ _ _ _ _ _ _ _ _ ih
       simp only [List.mem_cons, reduceCtorEq, false_or]; exact ih
@@ -390,8 +390,8 @@ theorem jobs_sub {h : List (CommittedExecution E C)} {k : Nat} {x y : List (Msg 
 
 /-- The intake of commit `k` keeps the invariant, with the jobs it queues read in commit `k`. -/
 theorem jobs_intake {h : List (CommittedExecution E C)} {k : Nat} {c : CommittedExecution E C}
-    (hk : h[k]? = some c) {wi rest : List (LStep E C)} (hw : c.steps = wi ++ rest)
-    {x : List (Msg × Option (Endpoint E))} {Λk : LView E C} {xk : List (Msg × Option (Endpoint E))}
+    (hk : h[k]? = some c) {wi rest : List (LocalStep E C)} (hw : c.steps = wi ++ rest)
+    {x : List (Msg × Option (Endpoint E))} {Λk : LocalView E C} {xk : List (Msg × Option (Endpoint E))}
     {evs : List (Ev E C (W.prog I τ).In)} (hi : (W.prog I τ).Intake c.view x wi Λk xk evs)
     (hj : W.Jobs h k x) : W.Jobs h (k + 1) xk := by
   obtain ⟨-, -, -, -, new, hxk, hnew⟩ := intake hi
@@ -416,7 +416,7 @@ theorem jobs_intake {h : List (CommittedExecution E C)} {k : Nat} {c : Committed
 theorem jobs_invariant (hget : ∀ x, W.get (W.enc x) = some x) {d0 : C}
     (h0 : W.get d0 = some []) {h : List (CommittedExecution E C)} (hl : Linked (some d0) h)
     (hB : ∀ c ∈ h, (W.prog I τ).B c.view c.steps) :
-    ∀ k c, h[k]? = some c → ∃ x, W.get c.view.priv = some x ∧ W.Jobs h k x := by
+    ∀ k c, h[k]? = some c → ∃ x, W.get c.view.data = some x ∧ W.Jobs h k x := by
   obtain ⟨hfirst, hnext⟩ := linked_get hl
   intro k
   induction k with
@@ -443,8 +443,8 @@ theorem jobs_invariant (hget : ∀ x, W.get (W.enc x) = some x) {d0 : C}
       have hv : commitFinal h[k] = some Λ' := by
         simp only [commitFinal]; exact lexecPath_lviewAfter hlx.2
       rw [hv] at hfin; injection hfin with hp
-      have hp : Λ'.priv = c'.view.priv := hp
-      have hpr : Λ'.priv = W.enc x' := final_priv (hw ▸ hlx)
+      have hp : Λ'.data = c'.view.data := hp
+      have hpr : Λ'.data = W.enc x' := final_priv (hw ▸ hlx)
       refine ⟨x', by rw [← hp, hpr]; exact hget x', ?_⟩
       have hjk := jobs_intake hc (by rw [hw, List.append_assoc]) hi hj
       rcases ht with ⟨-, rfl⟩ | ⟨m, ρ, hxk, -⟩ | ⟨m, hxk, -⟩
@@ -467,7 +467,7 @@ theorem take_mid {α : Type} (wi L M : List α) {i : Nat} (hi : i ≤ L.length) 
     List.take_of_length_le (Nat.le_add_right _ _)]
 
 theorem childFold_append (q : Endpoint E) (i : Nat) :
-    ∀ (j : Nat) (Ch : List (Endpoint E)) (w1 w2 : List (LStep E C)),
+    ∀ (j : Nat) (Ch : List (Endpoint E)) (w1 w2 : List (LocalStep E C)),
       Provider.childFold q i j Ch (w1 ++ w2) =
         Provider.childFold q i (j + w1.length) (Provider.childFold q i j Ch w1) w2
   | _, _, [], _ => rfl
@@ -477,7 +477,7 @@ theorem childFold_append (q : Endpoint E) (i : Nat) :
     rfl
 
 theorem childFold_before (q : Endpoint E) (i : Nat) :
-    ∀ (j : Nat) (w : List (LStep E C)), j + w.length ≤ i → Provider.childFold q i j [] w = []
+    ∀ (j : Nat) (w : List (LocalStep E C)), j + w.length ≤ i → Provider.childFold q i j [] w = []
   | _, [], _ => rfl
   | j, t :: w, h => by
     simp only [List.length_cons] at h
@@ -493,7 +493,7 @@ theorem childFold_before (q : Endpoint E) (i : Nat) :
 /-! ## Access grants -/
 
 theorem length_grantSteps (q : Endpoint E) :
-    ∀ gs : List (Endpoint E × E × Sign), (grantSteps q gs : List (LStep E C)).length = 2 * gs.length
+    ∀ gs : List (Endpoint E × E × Sign), (grantSteps q gs : List (LocalStep E C)).length = 2 * gs.length
   | [] => rfl
   | _ :: gs => by
     simp only [grantSteps, List.length_cons, length_grantSteps q gs]; omega
@@ -524,36 +524,36 @@ theorem mem_grants_end {r : Endpoint E} : ∀ (j : Nat) (gs : List (Endpoint E �
     exact ⟨a, ha, he.symm⟩
 
 /-- The positions of the grant steps. -/
-theorem grants_idx (q : Endpoint E) : ∀ (gs : List (Endpoint E × E × Sign)) (A B : List (LStep E C)),
+theorem grants_idx (q : Endpoint E) : ∀ (gs : List (Endpoint E × E × Sign)) (A B : List (LocalStep E C)),
     ∀ a ∈ grants A.length gs,
-      (A ++ grantSteps q gs ++ B)[a.d]? = some (LStep.dup a.k a.f a.σ) ∧
-      (A ++ grantSteps q gs ++ B)[a.x]? = some (LStep.xfer a.childEnd q) ∧
+      (A ++ grantSteps q gs ++ B)[a.d]? = some (LocalStep.duplicate a.k a.f a.σ) ∧
+      (A ++ grantSteps q gs ++ B)[a.x]? = some (LocalStep.transfer a.childEnd q) ∧
       A.length ≤ a.d ∧ a.d < a.x ∧ a.x < A.length + 2 * gs.length
   | [], _, _, a, ha => absurd ha List.not_mem_nil
   | (k, f, σ) :: gs, A, B, a, ha => by
     have heq : A ++ grantSteps q ((k, f, σ) :: gs) ++ B =
-        (A ++ [LStep.dup k f σ, LStep.xfer ⟨f, σ⟩ q]) ++ grantSteps q gs ++ B := by
+        (A ++ [LocalStep.duplicate k f σ, LocalStep.transfer ⟨f, σ⟩ q]) ++ grantSteps q gs ++ B := by
       simp [grantSteps]
     rcases List.mem_cons.1 ha with rfl | ha
     · rw [heq]
-      have h1 := getElem?_mid A [LStep.dup k f σ, LStep.xfer (⟨f, σ⟩ : Endpoint E) q] (grantSteps q gs ++ B)
+      have h1 := getElem?_mid A [LocalStep.duplicate k f σ, LocalStep.transfer (⟨f, σ⟩ : Endpoint E) q] (grantSteps q gs ++ B)
         (i := 0) (by simp)
-      have h2 := getElem?_mid A [LStep.dup k f σ, LStep.xfer (⟨f, σ⟩ : Endpoint E) q] (grantSteps q gs ++ B)
+      have h2 := getElem?_mid A [LocalStep.duplicate k f σ, LocalStep.transfer (⟨f, σ⟩ : Endpoint E) q] (grantSteps q gs ++ B)
         (i := 1) (by simp)
       simp only [List.append_assoc] at h1 h2 ⊢
       refine ⟨h1, h2, Nat.le_refl _, Nat.lt_succ_self _, ?_⟩
       show A.length + 1 < A.length + 2 * (gs.length + 1)
       omega
-    · have hA : (A ++ [LStep.dup k f σ, LStep.xfer (⟨f, σ⟩ : Endpoint E) q]).length = A.length + 2 := by simp
-      obtain ⟨h1, h2, h3, h4, h5⟩ := grants_idx q gs (A ++ [LStep.dup k f σ, LStep.xfer ⟨f, σ⟩ q]) B a
+    · have hA : (A ++ [LocalStep.duplicate k f σ, LocalStep.transfer (⟨f, σ⟩ : Endpoint E) q]).length = A.length + 2 := by simp
+      obtain ⟨h1, h2, h3, h4, h5⟩ := grants_idx q gs (A ++ [LocalStep.duplicate k f σ, LocalStep.transfer ⟨f, σ⟩ q]) B a
         (by rw [hA]; exact ha)
       rw [heq]
       rw [hA] at h3 h5
       refine ⟨h1, h2, by omega, h4, ?_⟩
       simp only [List.length_cons]; omega
 
-theorem childFold_after (q : Endpoint E) {i j : Nat} (Ch : List (Endpoint E)) (t : LStep E C)
-    (w : List (LStep E C)) (h : j ≠ i) :
+theorem childFold_after (q : Endpoint E) {i j : Nat} (Ch : List (Endpoint E)) (t : LocalStep E C)
+    (w : List (LocalStep E C)) (h : j ≠ i) :
     Provider.childFold q i j Ch (t :: w) = Provider.childFold q i (j + 1) (Provider.childStep Ch t) w := by
   show Provider.childFold q i (j + 1) (if j = i then [q.dual] else Provider.childStep Ch t) w = _
   rw [if_neg h]
@@ -563,7 +563,7 @@ theorem childFold_after (q : Endpoint E) {i j : Nat} (Ch : List (Endpoint E)) (t
 theorem childFold_grants (q : Endpoint E) {i : Nat} : ∀ (gs : List (Endpoint E × E × Sign)) (j : Nat)
     (Ch : List (Endpoint E)), i < j → q.dual ∈ Ch →
     (∀ g ∈ gs, g.1.dual ∉ Ch ∧ ∀ g' ∈ gs, g.1.dual ≠ grantEnd g') →
-    ∀ r, r ∈ Provider.childFold q i j Ch (grantSteps q gs : List (LStep E C)) ↔
+    ∀ r, r ∈ Provider.childFold q i j Ch (grantSteps q gs : List (LocalStep E C)) ↔
       r ∈ Ch ∨ ∃ g ∈ gs, r = grantEnd g
   | [], _, _, _, _, _, r => by
     simp only [grantSteps, Provider.childFold, List.not_mem_nil, false_and, exists_false, or_false]
@@ -572,10 +572,10 @@ theorem childFold_grants (q : Endpoint E) {i : Nat} : ∀ (gs : List (Endpoint E
     rw [childFold_after q Ch _ _ (Nat.ne_of_gt hi),
       childFold_after q _ _ _ (Nat.ne_of_gt (Nat.lt_succ_of_lt hi))]
     have hk0 := (hk (k, f, σ) List.mem_cons_self).1
-    have e1 : Provider.childStep Ch (LStep.dup k f σ : LStep E C) = Ch := by
+    have e1 : Provider.childStep Ch (LocalStep.duplicate k f σ : LocalStep E C) = Ch := by
       show (if k.dual ∈ Ch then _ else Ch) = Ch
       rw [if_neg hk0]
-    have e2 : Provider.childStep Ch (LStep.xfer ⟨f, σ⟩ q : LStep E C) = ⟨f, σ⟩ :: Ch := by
+    have e2 : Provider.childStep Ch (LocalStep.transfer ⟨f, σ⟩ q : LocalStep E C) = ⟨f, σ⟩ :: Ch := by
       show (if q.dual ∈ Ch then _ else Ch) = _
       rw [if_pos hq]
     rw [e1, e2]
@@ -602,13 +602,13 @@ theorem childFold_grants (q : Endpoint E) {i : Nat} : ∀ (gs : List (Endpoint E
 /-- Along the grant steps, every endpoint owned before stays owned, and its channel is none of
     the grants' new channels. -/
 theorem grants_path {ℓ : C → C → Prop} (q : Endpoint E) : ∀ (gs : List (Endpoint E × E × Sign))
-    {Λ : LView E C} {rest : List (LStep E C)} {r' : Option (LView E C)},
-    LExecPath ℓ Λ (grantSteps q gs ++ rest) r' →
-    ∃ Λ2, LExecPath ℓ Λ2 rest r' ∧ lviewAfter Λ (grantSteps q gs) = some Λ2 ∧
+    {Λ : LocalView E C} {rest : List (LocalStep E C)} {r' : Option (LocalView E C)},
+    LocalExecutionPath ℓ Λ (grantSteps q gs ++ rest) r' →
+    ∃ Λ2, LocalExecutionPath ℓ Λ2 rest r' ∧ lviewAfter Λ (grantSteps q gs) = some Λ2 ∧
       ∀ r, Λ.owned r → Λ2.owned r ∧ ∀ g ∈ gs, r.channel ≠ g.2.1
   | [], Λ, _, _, hp => ⟨Λ, hp, rfl, fun _ h => ⟨h, fun _ hg => absurd hg List.not_mem_nil⟩⟩
   | (k, f, σ) :: gs, Λ, rest, r', hp => by
-    simp only [grantSteps, List.cons_append, LExecPath, lapply, LLegal] at hp
+    simp only [grantSteps, List.cons_append, LocalExecutionPath, applyLocalStep, LegalLocalStep] at hp
     obtain ⟨⟨-, hfresh⟩, -, hp⟩ := hp
     obtain ⟨Λ2, hp2, hv2, hown2⟩ := grants_path q gs hp
     refine ⟨Λ2, hp2, hv2, fun r hr => ?_⟩
@@ -630,7 +630,7 @@ variable {W : ProviderParams E Msg} {I : Instance E (Msgs Msg)} {τ : I.T}
 theorem childFold_ho {d' c : C} {e : E} {σ : Sign} {f : E} {τ' : Sign} {ρ : Endpoint E} {m : Msg}
     {i j : Nat} {Ch : List (Endpoint E)} (hij : i < j) (hq : (⟨e, σ⟩ : Endpoint E).dual ∈ Ch)
     (hρ : ρ.dual ∉ (⟨f, τ'.flip⟩ : Endpoint E) :: Ch) :
-    Provider.childFold ⟨e, σ⟩ i j Ch (W.hoFrag d' e σ f τ' ρ m ++ [LStep.comp c]) =
+    Provider.childFold ⟨e, σ⟩ i j Ch (W.hoFrag d' e σ f τ' ρ m ++ [LocalStep.compute c]) =
       (⟨f, τ'.flip⟩ : Endpoint E) :: Ch := by
   simp only [hoFrag, List.cons_append, List.nil_append]
   have l1 := Nat.lt_succ_of_lt hij
@@ -640,10 +640,10 @@ theorem childFold_ho {d' c : C} {e : E} {σ : Sign} {f : E} {τ' : Sign} {ρ : E
   rw [childFold_after _ _ _ _ (Nat.ne_of_gt hij), childFold_after _ _ _ _ (Nat.ne_of_gt l1),
     childFold_after _ _ _ _ (Nat.ne_of_gt l2), childFold_after _ _ _ _ (Nat.ne_of_gt l3),
     childFold_after _ _ _ _ (Nat.ne_of_gt l4)]
-  have e1 : Provider.childStep Ch (LStep.dup ⟨e, σ⟩ f τ' : LStep E C) = ⟨f, τ'.flip⟩ :: Ch := by
+  have e1 : Provider.childStep Ch (LocalStep.duplicate ⟨e, σ⟩ f τ' : LocalStep E C) = ⟨f, τ'.flip⟩ :: Ch := by
     show (if (⟨e, σ⟩ : Endpoint E).dual ∈ Ch then _ else Ch) = _
     rw [if_pos hq]
-  have e2 : Provider.childStep ((⟨f, τ'.flip⟩ : Endpoint E) :: Ch) (LStep.xfer ⟨f, τ'⟩ ρ : LStep E C) =
+  have e2 : Provider.childStep ((⟨f, τ'.flip⟩ : Endpoint E) :: Ch) (LocalStep.transfer ⟨f, τ'⟩ ρ : LocalStep E C) =
       (⟨f, τ'.flip⟩ : Endpoint E) :: Ch := by
     show (if ρ.dual ∈ (⟨f, τ'.flip⟩ : Endpoint E) :: Ch then _ else _) = _
     rw [if_neg hρ]
@@ -653,15 +653,15 @@ theorem childFold_ho {d' c : C} {e : E} {σ : Sign} {f : E} {τ' : Sign} {ρ : E
 /-- The local legality of the provisioning fragment: the child's channel, the grants' channels
     and the handover channel are fresh, so none of them is the channel of `ρ` or of an access
     endpoint, which the provider owns on the transition's view. -/
-theorem prov_fresh {Λk : LView E C} {d d' v : C} {e : E} {σ : Sign} {gs : List (Endpoint E × E × Sign)}
-    {f : E} {τ' : Sign} {ρ : Endpoint E} {m : Msg} {c : C} {r : Option (LView E C)} {ℓ : C → C → Prop}
-    (hp : LExecPath ℓ Λk (W.provFrag d d' v e σ gs f τ' ρ m ++ [LStep.comp c]) r)
+theorem prov_fresh {Λk : LocalView E C} {d d' v : C} {e : E} {σ : Sign} {gs : List (Endpoint E × E × Sign)}
+    {f : E} {τ' : Sign} {ρ : Endpoint E} {m : Msg} {c : C} {r : Option (LocalView E C)} {ℓ : C → C → Prop}
+    (hp : LocalExecutionPath ℓ Λk (W.provFrag d d' v e σ gs f τ' ρ m ++ [LocalStep.compute c]) r)
     (hown : Λk.owned ρ) (hG : ∀ g ∈ gs, Λk.owned g.1) :
     (∀ r0, Λk.owned r0 → r0.channel ≠ e ∧ ∀ g ∈ gs, r0.channel ≠ g.2.1) ∧ ρ.channel ≠ f := by
-  simp only [provFrag, List.cons_append, List.append_assoc, LExecPath, lapply, LLegal] at hp
+  simp only [provFrag, List.cons_append, List.append_assoc, LocalExecutionPath, applyLocalStep, LegalLocalStep] at hp
   obtain ⟨-, ⟨-, hsp⟩, hp⟩ := hp
   obtain ⟨Λ3, hp3, -, hown3⟩ := grants_path _ gs hp
-  simp only [hoFrag, List.cons_append, LExecPath, lapply, LLegal] at hp3
+  simp only [hoFrag, List.cons_append, LocalExecutionPath, applyLocalStep, LegalLocalStep] at hp3
   obtain ⟨⟨-, hdup⟩, -⟩ := hp3
   refine ⟨fun r0 hr0 => ⟨fun he => hsp ⟨r0.sign, by rw [← he]; exact hr0⟩,
     (hown3 r0 (.inl hr0)).2⟩, fun hf => hdup ⟨ρ.sign, ?_⟩⟩
@@ -673,24 +673,24 @@ theorem prov_fresh {Λk : LView E C} {d d' v : C} {e : E} {σ : Sign} {gs : List
     The commit of a provisioning transition has the effect of contract P (C4.2): the spawn at
     `n₀ + 1`, the grants from `n₀ + 2`, the handover after them, and the child holding exactly
     its spawn end's dual, the grants' ends and its handover end. -/
-theorem prov_effect_data {Λ Λk : LView E C} {wi : List (LStep E C)} {dk d' : C}
+theorem prov_effect_data {Λ Λk : LocalView E C} {wi : List (LocalStep E C)} {dk d' : C}
     {v : C} {e : E} {σ : Sign} {gs : List (Endpoint E × E × Sign)} {f : E} {τ' : Sign} {ρ : Endpoint E}
     {m : Msg} (hwi : lviewAfter Λ wi = some Λk)
     (hρe : ρ.channel ≠ e) (hρg : ∀ g ∈ gs, ρ.channel ≠ g.2.1) (hρf : ρ.channel ≠ f)
     (hke : ∀ g ∈ gs, g.1.channel ≠ e) (hkg : ∀ g ∈ gs, ∀ g' ∈ gs, g.1.channel ≠ g'.2.1)
-    (hprov : W.role.prov { Λk with priv := dk + v } (some ρ) m v (gs.map (·.1)))
+    (hprov : W.role.prov { Λk with data := dk + v } (some ρ) m v (gs.map (·.1)))
     (henv : ProvisioningEnvironment W.ρE v ⟨e, σ.flip⟩ (gs.map grantEnd) (some ⟨f, τ'.flip⟩)) :
     Provider.ProvisioningResult (ProvisioningEnvironment W.ρE) W.role m (some ρ) [⟨f, τ'⟩] Λ
-      (wi ++ W.provFrag dk d' v e σ gs f τ' ρ m ++ [LStep.comp d'])
+      (wi ++ W.provFrag dk d' v e σ gs f τ' ρ m ++ [LocalStep.compute d'])
       ((wi.length + 1) :: ((grants (wi.length + 2) gs).flatMap (fun a => [a.d, a.x]) ++
         [wi.length + 2 + 2 * gs.length, wi.length + 2 + 2 * gs.length + 1])) := by
-  have hlw : wi ++ W.provFrag dk d' v e σ gs f τ' ρ m ++ [LStep.comp d'] =
-      (wi ++ [LStep.comp (dk + v), LStep.spawn v e σ]) ++ grantSteps (⟨e, σ⟩ : Endpoint E) gs ++ (W.hoFrag d' e σ f τ' ρ m ++ [LStep.comp d']) := by
+  have hlw : wi ++ W.provFrag dk d' v e σ gs f τ' ρ m ++ [LocalStep.compute d'] =
+      (wi ++ [LocalStep.compute (dk + v), LocalStep.spawn v e σ]) ++ grantSteps (⟨e, σ⟩ : Endpoint E) gs ++ (W.hoFrag d' e σ f τ' ρ m ++ [LocalStep.compute d']) := by
     simp [provFrag, List.append_assoc]
-  have hAl : (wi ++ [LStep.comp (dk + v), LStep.spawn v e σ]).length = wi.length + 2 := by simp
-  have hAG : ((wi ++ [LStep.comp (dk + v), LStep.spawn v e σ]) ++ grantSteps (⟨e, σ⟩ : Endpoint E) gs).length = wi.length + 2 + 2 * gs.length := by
+  have hAl : (wi ++ [LocalStep.compute (dk + v), LocalStep.spawn v e σ]).length = wi.length + 2 := by simp
+  have hAG : ((wi ++ [LocalStep.compute (dk + v), LocalStep.spawn v e σ]) ++ grantSteps (⟨e, σ⟩ : Endpoint E) gs).length = wi.length + 2 + 2 * gs.length := by
     rw [List.length_append, hAl, length_grantSteps]
-  have hho : ∀ i, ((wi ++ [LStep.comp (dk + v), LStep.spawn v e σ]) ++ grantSteps (⟨e, σ⟩ : Endpoint E) gs ++ (W.hoFrag d' e σ f τ' ρ m ++ [LStep.comp d']))[wi.length + 2 + 2 * gs.length + i]? = (W.hoFrag d' e σ f τ' ρ m ++ [LStep.comp d'])[i]? := by
+  have hho : ∀ i, ((wi ++ [LocalStep.compute (dk + v), LocalStep.spawn v e σ]) ++ grantSteps (⟨e, σ⟩ : Endpoint E) gs ++ (W.hoFrag d' e σ f τ' ρ m ++ [LocalStep.compute d']))[wi.length + 2 + 2 * gs.length + i]? = (W.hoFrag d' e σ f τ' ρ m ++ [LocalStep.compute d'])[i]? := by
     intro i
     rw [List.getElem?_append_right (by rw [hAG]; exact Nat.le_add_right _ _), hAG,
       Nat.add_sub_cancel_left]
@@ -698,13 +698,13 @@ theorem prov_effect_data {Λ Λk : LView E C} {wi : List (LStep E C)} {dk d' : C
     some ⟨wi.length + 2 + 2 * gs.length, wi.length + 2 + 2 * gs.length + 1, f, τ'⟩,
     ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [getElem?_mid _ _ _ (by simp [provFrag])]; rfl
-  · refine ⟨{ Λk with priv := dk + v }, ?_, by rw [grants_map_k]; exact hprov⟩
+  · refine ⟨{ Λk with data := dk + v }, ?_, by rw [grants_map_k]; exact hprov⟩
     rw [take_mid _ _ _ (by simp [provFrag]), lviewAfter_append, hwi]
     rfl
   · intro a ha
     rw [hlw]
     rw [← hAl] at ha
-    obtain ⟨h1, h2, -⟩ := grants_idx (⟨e, σ⟩ : Endpoint E) gs (wi ++ [LStep.comp (dk + v), LStep.spawn v e σ]) (W.hoFrag d' e σ f τ' ρ m ++ [LStep.comp d']) a ha
+    obtain ⟨h1, h2, -⟩ := grants_idx (⟨e, σ⟩ : Endpoint E) gs (wi ++ [LocalStep.compute (dk + v), LocalStep.spawn v e σ]) (W.hoFrag d' e σ f τ' ρ m ++ [LocalStep.compute d']) a ha
     exact ⟨h1, h2⟩
   · refine ⟨?_, ?_, rfl⟩
     · rw [hlw, ← Nat.add_zero (wi.length + 2 + 2 * gs.length), hho]; rfl
@@ -750,8 +750,8 @@ theorem prov_effect_data {Λ Λk : LView E C} {wi : List (LStep E C)} {dk d' : C
           · exact hke g hgs (congrArg Endpoint.channel hm)
           · exact absurd hm List.not_mem_nil,
         fun g' hg' hm => hkg g hgs g' hg' (congrArg Endpoint.channel hm)⟩)
-    have hqC : (⟨e, σ⟩ : Endpoint E).dual ∈ (Provider.childFold (⟨e, σ⟩ : Endpoint E) (wi.length + 1) (wi.length + 2) [(⟨e, σ⟩ : Endpoint E).dual] (grantSteps (⟨e, σ⟩ : Endpoint E) gs : List (LStep E C))) := (hg (⟨e, σ⟩ : Endpoint E).dual).2 (.inl List.mem_cons_self)
-    have hρC : ρ.dual ∉ (⟨f, τ'.flip⟩ : Endpoint E) :: (Provider.childFold (⟨e, σ⟩ : Endpoint E) (wi.length + 1) (wi.length + 2) [(⟨e, σ⟩ : Endpoint E).dual] (grantSteps (⟨e, σ⟩ : Endpoint E) gs : List (LStep E C))) := by
+    have hqC : (⟨e, σ⟩ : Endpoint E).dual ∈ (Provider.childFold (⟨e, σ⟩ : Endpoint E) (wi.length + 1) (wi.length + 2) [(⟨e, σ⟩ : Endpoint E).dual] (grantSteps (⟨e, σ⟩ : Endpoint E) gs : List (LocalStep E C))) := (hg (⟨e, σ⟩ : Endpoint E).dual).2 (.inl List.mem_cons_self)
+    have hρC : ρ.dual ∉ (⟨f, τ'.flip⟩ : Endpoint E) :: (Provider.childFold (⟨e, σ⟩ : Endpoint E) (wi.length + 1) (wi.length + 2) [(⟨e, σ⟩ : Endpoint E).dual] (grantSteps (⟨e, σ⟩ : Endpoint E) gs : List (LocalStep E C))) := by
       intro hm
       rcases List.mem_cons.1 hm with hm | hm
       · exact hρf (congrArg Endpoint.channel hm)
@@ -761,14 +761,14 @@ theorem prov_effect_data {Λ Λk : LView E C} {wi : List (LStep E C)} {dk d' : C
         · exact absurd hm List.not_mem_nil
       · exact hρg g hgs (congrArg Endpoint.channel hm)
     have hc : Provider.childHeld (⟨e, σ⟩ : Endpoint E) (wi.length + 1)
-        (wi ++ W.provFrag dk d' v e σ gs f τ' ρ m ++ [LStep.comp d']) =
-        (⟨f, τ'.flip⟩ : Endpoint E) :: (Provider.childFold (⟨e, σ⟩ : Endpoint E) (wi.length + 1) (wi.length + 2) [(⟨e, σ⟩ : Endpoint E).dual] (grantSteps (⟨e, σ⟩ : Endpoint E) gs : List (LStep E C))) := by
+        (wi ++ W.provFrag dk d' v e σ gs f τ' ρ m ++ [LocalStep.compute d']) =
+        (⟨f, τ'.flip⟩ : Endpoint E) :: (Provider.childFold (⟨e, σ⟩ : Endpoint E) (wi.length + 1) (wi.length + 2) [(⟨e, σ⟩ : Endpoint E).dual] (grantSteps (⟨e, σ⟩ : Endpoint E) gs : List (LocalStep E C))) := by
       unfold Provider.childHeld
       rw [List.append_assoc, childFold_append,
         childFold_before _ _ 0 wi (by rw [Nat.zero_add]; exact Nat.le_succ _), Nat.zero_add]
       simp only [provFrag, List.cons_append, List.append_assoc]
       rw [childFold_after _ _ _ _ (Nat.ne_of_lt (Nat.lt_succ_self _))]
-      have e0 : Provider.childStep ([] : List (Endpoint E)) (LStep.comp (dk + v) : LStep E C) = [] := rfl
+      have e0 : Provider.childStep ([] : List (Endpoint E)) (LocalStep.compute (dk + v) : LocalStep E C) = [] := rfl
       rw [e0]
       show Provider.childFold (⟨e, σ⟩ : Endpoint E) (wi.length + 1) (wi.length + 1 + 1)
         (if wi.length + 1 = wi.length + 1 then [(⟨e, σ⟩ : Endpoint E).dual] else _) _ = _
@@ -792,15 +792,15 @@ theorem prov_effect_data {Λ Λk : LView E C} {wi : List (LStep E C)} {dk d' : C
 /-- The commit of a provisioning transition has the effect of contract P (C4.2): the spawn at
     `n₀ + 1`, the grants from `n₀ + 2`, the handover after them, and the child holding exactly
     its spawn end's dual, the grants' ends and its handover end. -/
-theorem prov_effect {Λ Λk : LView E C} {wi : List (LStep E C)} {xk x' : List (Msg × Option (Endpoint E))}
+theorem prov_effect {Λ Λk : LocalView E C} {wi : List (LocalStep E C)} {xk x' : List (Msg × Option (Endpoint E))}
     {v : C} {e : E} {σ : Sign} {gs : List (Endpoint E × E × Sign)} {f : E} {τ' : Sign} {ρ : Endpoint E}
     {m : Msg} (hwi : lviewAfter Λ wi = some Λk)
     (hρe : ρ.channel ≠ e) (hρg : ∀ g ∈ gs, ρ.channel ≠ g.2.1) (hρf : ρ.channel ≠ f)
     (hke : ∀ g ∈ gs, g.1.channel ≠ e) (hkg : ∀ g ∈ gs, ∀ g' ∈ gs, g.1.channel ≠ g'.2.1)
-    (hprov : W.role.prov { Λk with priv := W.enc xk + v } (some ρ) m v (gs.map (·.1)))
+    (hprov : W.role.prov { Λk with data := W.enc xk + v } (some ρ) m v (gs.map (·.1)))
     (henv : ProvisioningEnvironment W.ρE v ⟨e, σ.flip⟩ (gs.map grantEnd) (some ⟨f, τ'.flip⟩)) :
     Provider.ProvisioningResult (ProvisioningEnvironment W.ρE) W.role m (some ρ) [⟨f, τ'⟩] Λ
-      (wi ++ W.provFrag (W.enc xk) (W.enc x') v e σ gs f τ' ρ m ++ [LStep.comp (W.enc x')])
+      (wi ++ W.provFrag (W.enc xk) (W.enc x') v e σ gs f τ' ρ m ++ [LocalStep.compute (W.enc x')])
       ((wi.length + 1) :: ((grants (wi.length + 2) gs).flatMap (fun a => [a.d, a.x]) ++
         [wi.length + 2 + 2 * gs.length, wi.length + 2 + 2 * gs.length + 1])) :=
   prov_effect_data hwi hρe hρg hρf hke hkg hprov henv
@@ -810,11 +810,11 @@ theorem prov_effect {Λ Λk : LView E C} {wi : List (LStep E C)} {xk x' : List (
 /-- The local legality of the external fragment: the child's channel and the grants'
     channels are fresh, so none of them is the channel of an endpoint the provider owns on
     the transition's view. -/
-theorem ext_fresh {Λk : LView E C} {d v : C} {e : E} {σ : Sign} {gs : List (Endpoint E × E × Sign)}
-    {c : C} {r : Option (LView E C)} {ℓ : C → C → Prop}
-    (hp : LExecPath ℓ Λk (extFrag d v e σ gs ++ [LStep.comp c]) r) :
+theorem ext_fresh {Λk : LocalView E C} {d v : C} {e : E} {σ : Sign} {gs : List (Endpoint E × E × Sign)}
+    {c : C} {r : Option (LocalView E C)} {ℓ : C → C → Prop}
+    (hp : LocalExecutionPath ℓ Λk (extFrag d v e σ gs ++ [LocalStep.compute c]) r) :
     ∀ r0, Λk.owned r0 → r0.channel ≠ e ∧ ∀ g ∈ gs, r0.channel ≠ g.2.1 := by
-  simp only [extFrag, List.cons_append, LExecPath, lapply, LLegal] at hp
+  simp only [extFrag, List.cons_append, LocalExecutionPath, applyLocalStep, LegalLocalStep] at hp
   obtain ⟨-, ⟨-, hsp⟩, hp⟩ := hp
   obtain ⟨Λ3, -, -, hown3⟩ := grants_path _ gs hp
   exact fun r0 hr0 => ⟨fun he => hsp ⟨r0.sign, by rw [← he]; exact hr0⟩, (hown3 r0 (.inl hr0)).2⟩
@@ -823,31 +823,31 @@ theorem ext_fresh {Λk : LView E C} {d v : C} {e : E} {σ : Sign} {gs : List (En
     effect of contract P (C4.2) with `ρ = ext`: the spawn at `n₀ + 1`, the grants from
     `n₀ + 2`, no handover, `N = []`, and the child holding exactly its spawn end's dual and the
     grants' ends. -/
-theorem ext_effect_data {Λ Λk : LView E C} {wi : List (LStep E C)} {dk d' : C}
+theorem ext_effect_data {Λ Λk : LocalView E C} {wi : List (LocalStep E C)} {dk d' : C}
     {v : C} {e : E} {σ : Sign} {gs : List (Endpoint E × E × Sign)} {m : Msg}
     (hwi : lviewAfter Λ wi = some Λk)
     (hke : ∀ g ∈ gs, g.1.channel ≠ e) (hkg : ∀ g ∈ gs, ∀ g' ∈ gs, g.1.channel ≠ g'.2.1)
-    (hprov : W.role.prov { Λk with priv := dk + v } none m v (gs.map (·.1)))
+    (hprov : W.role.prov { Λk with data := dk + v } none m v (gs.map (·.1)))
     (henv : ProvisioningEnvironment W.ρE v ⟨e, σ.flip⟩ (gs.map grantEnd) none) :
     Provider.ProvisioningResult (ProvisioningEnvironment W.ρE) W.role m none [] Λ
-      (wi ++ extFrag dk v e σ gs ++ [LStep.comp d'])
+      (wi ++ extFrag dk v e σ gs ++ [LocalStep.compute d'])
       ((wi.length + 1) :: (grants (wi.length + 2) gs).flatMap (fun a => [a.d, a.x])) := by
-  have hlw : wi ++ extFrag dk v e σ gs ++ [LStep.comp d'] =
-      (wi ++ [LStep.comp (dk + v), LStep.spawn v e σ]) ++ grantSteps (⟨e, σ⟩ : Endpoint E) gs ++
-        [LStep.comp d'] := by
+  have hlw : wi ++ extFrag dk v e σ gs ++ [LocalStep.compute d'] =
+      (wi ++ [LocalStep.compute (dk + v), LocalStep.spawn v e σ]) ++ grantSteps (⟨e, σ⟩ : Endpoint E) gs ++
+        [LocalStep.compute d'] := by
     simp [extFrag, List.append_assoc]
-  have hAl : (wi ++ [LStep.comp (dk + v), LStep.spawn v e σ]).length = wi.length + 2 := by simp
+  have hAl : (wi ++ [LocalStep.compute (dk + v), LocalStep.spawn v e σ]).length = wi.length + 2 := by simp
   refine ⟨wi.length + 1, (⟨e, σ⟩ : Endpoint E), v, grants (wi.length + 2) gs, none,
     ?_, ?_, ?_, rfl, ?_, ?_, ?_⟩
   · rw [getElem?_mid _ _ _ (by simp [extFrag])]; rfl
-  · refine ⟨{ Λk with priv := dk + v }, ?_, by rw [grants_map_k]; exact hprov⟩
+  · refine ⟨{ Λk with data := dk + v }, ?_, by rw [grants_map_k]; exact hprov⟩
     rw [take_mid _ _ _ (by simp [extFrag]), lviewAfter_append, hwi]
     rfl
   · intro a ha
     rw [hlw]
     rw [← hAl] at ha
     obtain ⟨h1, h2, -⟩ := grants_idx (⟨e, σ⟩ : Endpoint E) gs
-      (wi ++ [LStep.comp (dk + v), LStep.spawn v e σ]) [LStep.comp d'] a ha
+      (wi ++ [LocalStep.compute (dk + v), LocalStep.spawn v e σ]) [LocalStep.compute d'] a ha
     exact ⟨h1, h2⟩
   · rw [grants_map_end]; exact henv
   · intro j
@@ -880,15 +880,15 @@ theorem ext_effect_data {Λ Λk : LView E C} {wi : List (LStep E C)} {dk d' : C}
           · exact absurd hm List.not_mem_nil,
         fun g' hg' hm => hkg g hgs g' hg' (congrArg Endpoint.channel hm)⟩)
     have hc : Provider.childHeld (⟨e, σ⟩ : Endpoint E) (wi.length + 1)
-        (wi ++ extFrag dk v e σ gs ++ [LStep.comp d']) =
+        (wi ++ extFrag dk v e σ gs ++ [LocalStep.compute d']) =
         Provider.childFold (⟨e, σ⟩ : Endpoint E) (wi.length + 1) (wi.length + 2)
-          [(⟨e, σ⟩ : Endpoint E).dual] (grantSteps (⟨e, σ⟩ : Endpoint E) gs : List (LStep E C)) := by
+          [(⟨e, σ⟩ : Endpoint E).dual] (grantSteps (⟨e, σ⟩ : Endpoint E) gs : List (LocalStep E C)) := by
       unfold Provider.childHeld
       rw [List.append_assoc, childFold_append,
         childFold_before _ _ 0 wi (by rw [Nat.zero_add]; exact Nat.le_succ _), Nat.zero_add]
       simp only [extFrag, List.cons_append, List.append_assoc]
       rw [childFold_after _ _ _ _ (Nat.ne_of_lt (Nat.lt_succ_self _))]
-      have e0 : Provider.childStep ([] : List (Endpoint E)) (LStep.comp (dk + v) : LStep E C) = [] := rfl
+      have e0 : Provider.childStep ([] : List (Endpoint E)) (LocalStep.compute (dk + v) : LocalStep E C) = [] := rfl
       rw [e0]
       show Provider.childFold (⟨e, σ⟩ : Endpoint E) (wi.length + 1) (wi.length + 1 + 1)
         (if wi.length + 1 = wi.length + 1 then [(⟨e, σ⟩ : Endpoint E).dual] else _) _ = _
@@ -914,15 +914,15 @@ theorem ext_effect_data {Λ Λk : LView E C} {wi : List (LStep E C)} {dk d' : C}
     `Λk`, with the access endpoints owned, `Prov` with `ρ = ext` and the environment clause
     with no handover end, give the existing `ProvisioningEffect` with no handover and
     `N = []`. With `provisioning_correctness` this gives V-1/V-2 for the child. -/
-theorem ext_effect {Λ Λk : LView E C} {wi : List (LStep E C)} {dk d' : C}
-    {v : C} {e : E} {σ : Sign} {gs : List (Endpoint E × E × Sign)} {m : Msg} {r : Option (LView E C)}
+theorem ext_effect {Λ Λk : LocalView E C} {wi : List (LocalStep E C)} {dk d' : C}
+    {v : C} {e : E} {σ : Sign} {gs : List (Endpoint E × E × Sign)} {m : Msg} {r : Option (LocalView E C)}
     {ℓ : C → C → Prop} (hwi : lviewAfter Λ wi = some Λk)
-    (hp : LExecPath ℓ Λk (extFrag dk v e σ gs ++ [LStep.comp d']) r)
+    (hp : LocalExecutionPath ℓ Λk (extFrag dk v e σ gs ++ [LocalStep.compute d']) r)
     (hG : ∀ g ∈ gs, Λk.owned g.1)
-    (hprov : W.role.prov { Λk with priv := dk + v } none m v (gs.map (·.1)))
+    (hprov : W.role.prov { Λk with data := dk + v } none m v (gs.map (·.1)))
     (henv : ProvisioningEnvironment W.ρE v ⟨e, σ.flip⟩ (gs.map grantEnd) none) :
     Provider.ProvisioningResult (ProvisioningEnvironment W.ρE) W.role m none [] Λ
-      (wi ++ extFrag dk v e σ gs ++ [LStep.comp d'])
+      (wi ++ extFrag dk v e σ gs ++ [LocalStep.compute d'])
       ((wi.length + 1) :: (grants (wi.length + 2) gs).flatMap (fun a => [a.d, a.x])) :=
   ext_effect_data hwi (fun g hgs => ((ext_fresh hp) g.1 (hG g hgs)).1)
     (fun g hgs => ((ext_fresh hp) g.1 (hG g hgs)).2) hprov henv
@@ -930,14 +930,14 @@ theorem ext_effect {Λ Λk : LView E C} {wi : List (LStep E C)} {dk d' : C}
 /-! ## Validity as an SEM program (C9 clauses 2–4) -/
 
 /-- Changing the data of two agreeing views keeps them agreeing. -/
-theorem agree_priv {Λ1 Λ2 : LView E C} (h : Λ1.Agree Λ2) (d : C) :
-    ({ Λ1 with priv := d } : LView E C).Agree { Λ2 with priv := d } :=
-  ⟨rfl, h.owned, h.inc⟩
+theorem agree_priv {Λ1 Λ2 : LocalView E C} (h : Λ1.Agree Λ2) (d : C) :
+    ({ Λ1 with data := d } : LocalView E C).Agree { Λ2 with data := d } :=
+  ⟨rfl, h.owned, h.incoming⟩
 
-/-- The policies of a provider role read only what a Worker observes (`LView.Agree`). -/
+/-- The policies of a provider role read only what a Worker observes (`LocalView.Agree`). -/
 structure Observable (W : ProviderParams E Msg) : Prop where
-  accepts : ∀ Λ1 Λ2 : LView E C, Λ1.Agree Λ2 → ∀ p μ, W.role.accepts Λ1 p μ → W.role.accepts Λ2 p μ
-  prov : ∀ Λ1 Λ2 : LView E C, Λ1.Agree Λ2 → ∀ r m v ks, W.role.prov Λ1 r m v ks → W.role.prov Λ2 r m v ks
+  accepts : ∀ Λ1 Λ2 : LocalView E C, Λ1.Agree Λ2 → ∀ p μ, W.role.accepts Λ1 p μ → W.role.accepts Λ2 p μ
+  prov : ∀ Λ1 Λ2 : LocalView E C, Λ1.Agree Λ2 → ∀ r m v ks, W.role.prov Λ1 r m v ks → W.role.prov Λ2 r m v ks
 
 /-- C9 validity of the provider witness: the encoding decodes and is typed, the policies are
     observable, and `Prov` allows only typed initial data. -/
@@ -1022,7 +1022,7 @@ theorem answers_grounded (hans : W.Answers) (hget : ∀ x, W.get (W.enc x) = som
   cases hk : h[mo.step.1]? with
   | none => simp [stepAt, hk] at hst
   | some c =>
-  have hs : c.steps[mo.step.2]? = some (LStep.write cb d v) := by simpa [stepAt, hk] using hst
+  have hs : c.steps[mo.step.2]? = some (LocalStep.write cb d v) := by simpa [stepAt, hk] using hst
   obtain ⟨x, hx, hj⟩ := jobs_invariant hget h0 hl hB mo.step.1 c hk
   have hne : c.steps ≠ [] := fun he => by rw [he] at hs; simp at hs
   obtain ⟨x0, wi, Λk, xk, evs, o, x', hx0, hi, ht, hw, r, hlx⟩ :=
@@ -1030,7 +1030,7 @@ theorem answers_grounded (hans : W.Answers) (hget : ∀ x, W.get (W.enc x) = som
   rw [hx] at hx0; injection hx0 with hx0; subst hx0
   obtain ⟨hwi, hnw, -, -, -⟩ := intake hi
   have hjk := jobs_intake hk (by rw [hw, List.append_assoc]) hi hj
-  have hmem : LStep.write cb d v ∈ c.steps := List.mem_of_getElem? hs
+  have hmem : LocalStep.write cb d v ∈ c.steps := List.mem_of_getElem? hs
   rw [hw] at hmem
   rcases List.mem_append.1 hmem with hmem | hmem
   · rcases List.mem_append.1 hmem with hmem | hmem
@@ -1039,13 +1039,13 @@ theorem answers_grounded (hans : W.Answers) (hget : ∀ x, W.get (W.enc x) = som
           ⟨m0, hxk, rfl | ⟨v', e, σ, gs, hG, hprov, henv, rfl⟩⟩
       · cases hmem
       · cases hmem
-      · simp only [refFrag, List.mem_cons, LStep.write.injEq, List.mem_nil_iff, or_false,
+      · simp only [refFrag, List.mem_cons, LocalStep.write.injEq, List.mem_nil_iff, or_false,
           reduceCtorEq, false_or] at hmem
         obtain ⟨-, -, rfl⟩ := hmem
         rw [count_single_pos (Nat.lt_of_le_of_lt (Nat.zero_le _) hcnt), hans.refused] at hans'
         cases hans'
-      · have hmem' : LStep.write cb d v = (LStep.write ρ (W.enc x')
-            (Msgs.single (W.okMsg m0 [⟨f, τ'⟩])) : LStep E C) := by
+      · have hmem' : LocalStep.write cb d v = (LocalStep.write ρ (W.enc x')
+            (Msgs.single (W.okMsg m0 [⟨f, τ'⟩])) : LocalStep E C) := by
           simp only [provFrag, hoFrag, List.mem_cons, List.mem_append, List.mem_nil_iff,
             or_false] at hmem
           rcases hmem with h1 | h1 | h1 | h1 | h1 | h1 | h1
@@ -1100,7 +1100,7 @@ variable {ℓ : Msgs Msg → Msgs Msg → Prop}
 
 /-- A property of every commit of `cre` under its right holds of every retained commit, at
     every point of the trace (restores only drop commits). -/
-theorem historyFrom_all {E1 Cc : Type} [CommMonoid Cc] {P : LView E1 Cc → List (LStep E1 Cc) → Prop} {cre : ExecutorIdentity U} :
+theorem historyFrom_all {E1 Cc : Type} [CommMonoid Cc] {P : LocalView E1 Cc → List (LocalStep E1 Cc) → Prop} {cre : ExecutorIdentity U} :
     ∀ (tr : List (TraceStep Wk X U E1 Cc)) (j : Nat) (h : List (CommittedExecution E1 Cc)),
       (∀ c ∈ h, P c.view c.steps) →
       (∀ st ∈ tr, ∀ a rid n lw r, st.l = .commit cre a rid n lw → st.pre.right cre = some r →
@@ -1128,7 +1128,7 @@ theorem historyFrom_all {E1 Cc : Type} [CommMonoid Cc] {P : LView E1 Cc → List
     · exact hh
 
 /-- Conformance throughout a trace, from conformance of each commit of `cre` under its right. -/
-theorem conformsThroughout_of_commits {P : LView (CName E0 X) (Msgs Msg) → List (LStep (CName E0 X) (Msgs Msg)) → Prop}
+theorem conformsThroughout_of_commits {P : LocalView (CName E0 X) (Msgs Msg) → List (LocalStep (CName E0 X) (Msgs Msg)) → Prop}
     {cre : ExecutorIdentity U} {tr : List (TraceStep Wk X U (CName E0 X) (Msgs Msg))}
     (hc : ∀ st ∈ tr, ∀ a rid n lw r, st.l = .commit cre a rid n lw → st.pre.right cre = some r →
       P r.view lw) :
@@ -1139,7 +1139,7 @@ theorem conformsThroughout_of_commits {P : LView (CName E0 X) (Msgs Msg) → Lis
 /-- Along a trace whose transitions only extend the journal (no restore), the journal at an
     earlier point is a prefix of the journal at a later one. -/
 theorem stateFrom_journal {M0 : RawState4 U (CName E0 X) (Msgs Msg)} :
-    ∀ (s : DState Wk X U (CName E0 X) (Msgs Msg)) (tr : List (TraceStep Wk X U (CName E0 X) (Msgs Msg))),
+    ∀ (s : DEMState Wk X U (CName E0 X) (Msgs Msg)) (tr : List (TraceStep Wk X U (CName E0 X) (Msgs Msg))),
       TraceFrom ℓ M0 s tr → (∀ st ∈ tr, st.pre.k.J <+: st.post.k.J) →
       ∀ t t', t ≤ t' → (stateFrom s tr t).k.J <+: (stateFrom s tr t').k.J
   | _, [], _, _, _, _, _ => List.prefix_refl _

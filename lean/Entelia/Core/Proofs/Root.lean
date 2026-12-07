@@ -65,7 +65,7 @@ theorem rootValid (hge : ∀ x, A.rget (A.renc x) = some x)
 
 /-- Admin-only configuration (program level): a handler that changes Root's entries or records
     creation work reads a configuration request through `e₀⁻`. -/
-theorem root_config {Λ : LView E C} {x x' : List (N × Endpoint E) × List (Job N E K)} {p : Endpoint E}
+theorem root_config {Λ : LocalView E C} {x x' : List (N × Endpoint E) × List (Job N E K)} {p : Endpoint E}
     {m : C} (h : A.RootH Λ x p m x')
     (hc : x'.1 ≠ x.1 ∨ ∃ n k, Job.create n k ∈ x'.2 ∧ Job.create n k ∉ x.2) :
     p = A.e0.dual ∧ ((∃ n k, A.req m = some (.create n k)) ∨
@@ -85,7 +85,7 @@ theorem root_config {Λ : LView E C} {x x' : List (N × Endpoint E) × List (Job
       · cases h1
 
 /-- A transition changes Root's entries only by doing creation work. -/
-theorem root_T_entries {x x' : List (N × Endpoint E) × List (Job N E K)} {o : List (LStep E C)}
+theorem root_T_entries {x x' : List (N × Endpoint E) × List (Job N E K)} {o : List (LocalStep E C)}
     (h : A.RootT x o x') (hc : x'.1 ≠ x.1) : ∃ n k js, x.2 = .create n k :: js := by
   rcases h with ⟨_, _, _, _, rfl⟩ | ⟨n, k, js, _, _, hx, _⟩ | ⟨_, _, _, _, _, _, _, _, _, rfl⟩
   · exact absurd rfl hc
@@ -93,7 +93,7 @@ theorem root_T_entries {x x' : List (N × Endpoint E) × List (Job N E K)} {o : 
   · exact absurd rfl hc
 
 /-- A handler adds to Root's entries only an endpoint of the view that is not `e₀⁻`. -/
-theorem root_H_entries {Λ : LView E C} {x x' : List (N × Endpoint E) × List (Job N E K)} {p : Endpoint E}
+theorem root_H_entries {Λ : LocalView E C} {x x' : List (N × Endpoint E) × List (Job N E K)} {p : Endpoint E}
     {m : C} (h : A.RootH Λ x p m x') :
     ∀ nq ∈ x'.1, nq ∈ x.1 ∨ (Λ.owned nq.2 ∧ nq.2 ≠ A.e0.dual) := by
   intro nq hnq
@@ -109,8 +109,8 @@ theorem root_H_entries {Λ : LView E C} {x x' : List (N × Endpoint E) × List (
 
 /-- An intake adds to Root's entries only endpoints of the view that are not `e₀⁻`. -/
 theorem root_intake :
-    ∀ {Λ : LView E C} {x : List (N × Endpoint E) × List (Job N E K)} {w : List (LStep E C)}
-      {Λk : LView E C} {xk : List (N × Endpoint E) × List (Job N E K)}
+    ∀ {Λ : LocalView E C} {x : List (N × Endpoint E) × List (Job N E K)} {w : List (LocalStep E C)}
+      {Λk : LocalView E C} {xk : List (N × Endpoint E) × List (Job N E K)}
       {evs : List (Ev E C Empty)}, (A.rootP I τ).Intake Λ x w Λk xk evs →
       ∀ nq ∈ xk.1, nq ∈ x.1 ∨ (Λ.owned nq.2 ∧ nq.2 ≠ A.e0.dual)
   | _, _, _, _, _, _, .nil _ _, nq, h => Or.inl h
@@ -125,8 +125,8 @@ theorem root_intake :
     what Root owns, and add an entry only for an endpoint they own afterwards that is not
     `e₀⁻`. -/
 theorem root_o {ℓ : C → C → Prop} {xk x' : List (N × Endpoint E) × List (Job N E K)}
-    {o : List (LStep E C)} {Λi Λo : LView E C} (h : A.RootT xk o x')
-    (ho : LExecPath ℓ Λi o (some Λo)) (he : Λi.owned A.e0.dual) :
+    {o : List (LocalStep E C)} {Λi Λo : LocalView E C} (h : A.RootT xk o x')
+    (ho : LocalExecutionPath ℓ Λi o (some Λo)) (he : Λi.owned A.e0.dual) :
     (∀ r, Λi.owned r → Λo.owned r) ∧
       ∀ nq ∈ x'.1, nq ∈ xk.1 ∨ (Λo.owned nq.2 ∧ nq.2 ≠ A.e0.dual) := by
   rcases h with ⟨_, _, _, rfl, rfl⟩ | ⟨n, k, js, e, σ, _, _, rfl, rfl⟩ |
@@ -134,7 +134,7 @@ theorem root_o {ℓ : C → C → Prop} {xk x' : List (N × Endpoint E) × List 
   · have h' : some Λo = some Λi := ho
     cases h'
     exact ⟨fun _ h => h, fun nq h => Or.inl h⟩
-  · simp only [LExecPath, lapply] at ho
+  · simp only [LocalExecutionPath, applyLocalStep] at ho
     obtain ⟨_, ⟨_, hne⟩, hΛ⟩ := ho
     have hΛ' := Option.some.inj hΛ
     subst hΛ'
@@ -144,7 +144,7 @@ theorem root_o {ℓ : C → C → Prop} {xk x' : List (N × Endpoint E) × List 
       show Λi.owned ⟨e, σ⟩
       rw [show (⟨e, σ⟩ : Endpoint E) = A.e0.dual from h]; exact he
     · exact Or.inl h
-  · simp only [LExecPath, lapply] at ho
+  · simp only [LocalExecutionPath, applyLocalStep] at ho
     obtain ⟨⟨_, hnf⟩, _, hΛ⟩ := ho
     have hΛ' := Option.some.inj hΛ
     subst hΛ'
@@ -158,9 +158,9 @@ def RReg (d : C) (q : Endpoint E) : Prop :=
     ((∃ n, (n, q) ∈ x.1) ∨ (q = A.e0 ∧ ∃ n, (n, A.e0.dual) ∈ x.1))
 
 /-- Root's commits keep `RReg` on its view. -/
-theorem root_keep (hge : ∀ x, A.rget (A.renc x) = some x) {Λ Λ' : LView E C}
-    {lw : List (LStep E C)} (hB : (A.rootP I τ).B Λ lw) (hl : LExec I.ℓ Λ lw (some Λ'))
-    (hown : ∀ q, A.RReg Λ.priv q → Λ.owned q) : ∀ q, A.RReg Λ'.priv q → Λ'.owned q := by
+theorem root_keep (hge : ∀ x, A.rget (A.renc x) = some x) {Λ Λ' : LocalView E C}
+    {lw : List (LocalStep E C)} (hB : (A.rootP I τ).B Λ lw) (hl : LocalExecution I.ℓ Λ lw (some Λ'))
+    (hown : ∀ q, A.RReg Λ.data q → Λ.owned q) : ∀ q, A.RReg Λ'.data q → Λ'.owned q := by
   obtain ⟨x0, wi, Λk, xk, evs, o, x', Λi, Λo, h0, hi, ht, rfl, _, hio, ho, rfl⟩ := sprog_step hB hl
   have hei : Λi.owned A.e0.dual := by rw [hio]; exact hown _ (Or.inl rfl)
   have hent : ∀ n q, (n, q) ∈ (x0 : List (N × Endpoint E) × List (Job N E K)).1 → Λ.owned q :=
@@ -199,7 +199,7 @@ theorem root_keep (hge : ∀ x, A.rget (A.renc x) = some x) {Λ Λ' : LView E C}
     · exact absurd rfl h
 
 /-- Name uniqueness is kept by every handler. -/
-theorem root_nodup_H {Λ : LView E C} {x x' : List (N × Endpoint E) × List (Job N E K)} {p : Endpoint E}
+theorem root_nodup_H {Λ : LocalView E C} {x x' : List (N × Endpoint E) × List (Job N E K)} {p : Endpoint E}
     {m : C} (h : A.RootH Λ x p m x') (hn : (regNames x.1).Nodup) : (regNames x'.1).Nodup := by
   rcases h with rfl | ⟨_, n, k, _, rfl⟩ | ⟨_, n, f, _, ⟨_, _, hnn⟩, rfl⟩ | ⟨_, n, _, rfl⟩ |
     ⟨n, _, rfl⟩
@@ -210,7 +210,7 @@ theorem root_nodup_H {Λ : LView E C} {x x' : List (N × Endpoint E) × List (Jo
   · exact hn
 
 /-- Name uniqueness is kept by every transition. -/
-theorem root_nodup_T {x x' : List (N × Endpoint E) × List (Job N E K)} {o : List (LStep E C)}
+theorem root_nodup_T {x x' : List (N × Endpoint E) × List (Job N E K)} {o : List (LocalStep E C)}
     (h : A.RootT x o x') (hn : (regNames x.1).Nodup) : (regNames x'.1).Nodup := by
   rcases h with ⟨_, _, _, _, rfl⟩ | ⟨n, k, js, _, _, _, hnn, _, rfl⟩ |
     ⟨_, _, _, _, _, _, _, _, _, rfl⟩

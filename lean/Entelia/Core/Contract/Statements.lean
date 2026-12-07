@@ -23,8 +23,8 @@
   own retained histories, not from what the requester reads, and needs no request-answer
   association, message origin or authentication. The general message provenance result
   (`Contract/Proofs/Origin.lean`) is a consequence of the CEM, kept apart and outside Core's import graph; Core does not use
-  it. Inherited and not restated: T2 (`d_T_commit`, `c_T_commit`), K7 for Stop
-  (`term_refused`, `D_I`), local naming R-3 (names are distinct because `ent` is a partial
+  it. Inherited and not restated: T2 (`commit_applicable`, `c_T_commit`), K7 for Stop
+  (`terminate_refused_open_view`, `ClosedObservedViewExact`), local naming R-3 (names are distinct because `ent` is a partial
   map), refusal (a refused request needs nothing).
 -/
 
@@ -45,8 +45,8 @@ local notation "C" => Msgs Msg
 /-! ## Common notions -/
 
 /-- `cre` commits the local execution `lw` on view `Λ` at trace index `j`. -/
-def CommitsAt (tr : List (TraceStep W X U E C)) (j : Nat) (cre : ExecutorIdentity U) (Λ : LView E C)
-    (lw : List (LStep E C)) : Prop :=
+def CommitsAt (tr : List (TraceStep W X U E C)) (j : Nat) (cre : ExecutorIdentity U) (Λ : LocalView E C)
+    (lw : List (LocalStep E C)) : Prop :=
   ∃ st w x n r, tr[j]? = some st ∧ st.l = .commit cre w x n lw ∧ st.pre.right cre = some r ∧
     r.view = Λ
 
@@ -57,19 +57,19 @@ def ConformsThroughout (P : List (CommittedExecution E C) → Prop) (cre : Execu
   ∀ j ≤ tr.length, P (retainedHistory cre (tr.take j))
 
 /-- An endpoint is moved by a step: transferred, or its channel closed. -/
-def Moves (r : Endpoint E) : LStep E C → Prop
-  | .xfer p _ => p = r
+def Moves (r : Endpoint E) : LocalStep E C → Prop
+  | .transfer p _ => p = r
   | .close e => e = r.channel
   | _ => False
 
 /-- No step of `lw` outside `S` moves an endpoint of `rs` (the no-later-move condition). -/
-def NoOtherMove (lw : List (LStep E C)) (S : List Nat) (rs : List (Endpoint E)) : Prop :=
+def NoOtherMove (lw : List (LocalStep E C)) (S : List Nat) (rs : List (Endpoint E)) : Prop :=
   ∀ (j : Nat), ∀ t, lw[j]? = some t → j ∉ S → ∀ r ∈ rs, ¬ Moves r t
 
 /-- The no-later-move condition of a delivery commit: nothing moves `d̄`, `g` or `r̄`, and `d`
     moves only by its transfer over `g`. -/
-def DeliveryUndisturbed (lw : List (LStep E C)) (g : Endpoint E) (r : Option (Endpoint E)) (d : Endpoint E) : Prop :=
-  ∀ t ∈ lw, ¬ Moves d.dual t ∧ ¬ Moves g t ∧ (Moves d t → t = .xfer d g) ∧
+def DeliveryUndisturbed (lw : List (LocalStep E C)) (g : Endpoint E) (r : Option (Endpoint E)) (d : Endpoint E) : Prop :=
+  ∀ t ∈ lw, ¬ Moves d.dual t ∧ ¬ Moves g t ∧ (Moves d t → t = .transfer d g) ∧
     ∀ r0, r = some r0 → ¬ Moves r0.dual t
 
 /-- `B`'s RegistryRef does not change from `j0 + 1` to `j`. -/
@@ -88,7 +88,7 @@ def RunHypotheses (ℓ : C → C → Prop) (M0 : RawState4 U E C) (tr : List (Tr
 
 /-- No step of `lw` after index `j` moves an endpoint of `rs`, whether or not it is an effect
     step. -/
-def NoMoveAfter (lw : List (LStep E C)) (j : Nat) (rs : List (Endpoint E)) : Prop :=
+def NoMoveAfter (lw : List (LocalStep E C)) (j : Nat) (rs : List (Endpoint E)) : Prop :=
   ∀ (j' : Nat), ∀ t, j < j' → lw[j']? = some t → ∀ r ∈ rs, ¬ Moves r t
 
 /-! ## Registry (C5.2) -/
@@ -140,7 +140,7 @@ def DiscoveryCorrectness {N K : Type} (ℓ : C → C → Prop) (M0 : RawState4 U
   ∀ (tr : List (TraceStep W X U E C)) creR j Λ lw m cb g S n i i' q f σ creA creP,
     RunHypotheses ℓ M0 tr → CanonicalNamesFor creR tr → CommitsAt tr j creR Λ lw →
     R.request m = some (.lookup n) → Registry.LookupEffect R m cb [g] Λ lw S →
-    lw[i]? = some (LStep.dup q f σ) → lw[i']? = some (LStep.xfer g cb) → i ∈ S → i' ∈ S →
+    lw[i]? = some (LocalStep.duplicate q f σ) → lw[i']? = some (LocalStep.transfer g cb) → i ∈ S → i' ∈ S →
     NoOtherMove lw S [q.dual, cb.dual, g, g.dual] →
     OwnerIs M0 (stateAt M0 tr j) creA cb.dual → OwnerIs M0 (stateAt M0 tr j) creP q.dual →
     OwnerIs M0 (stateAt M0 tr (j + 1)) creA g ∧ OwnerIs M0 (stateAt M0 tr (j + 1)) creP g.dual ∧
@@ -272,8 +272,8 @@ def CompositionHypotheses (M0 : RawState4 U E C) (π : Protocol E Msg) (ρE : En
     NoEnvironmentMessageOn π hd.requesterEnd c.steps) ∧
   -- acceptance (H3)
   HoldsDuring M0 tr creB hd.childEnd (j2 + 1) j ∧ ConformsThroughout (EnvironmentAcceptanceContract π ρE) creB tr ∧
-  (∃ ΛB lwB, CommitsAt tr j5 creB ΛB lwB ∧ ρE.ref ΛB.priv = some (.pending hd.childEnd) ∧
-    ∀ ΛB', lviewAfter ΛB lwB = some ΛB' → ∃ d', ρE.ref ΛB'.priv = some (.endpoint d')) ∧
+  (∃ ΛB lwB, CommitsAt tr j5 creB ΛB lwB ∧ ρE.ref ΛB.data = some (.pending hd.childEnd) ∧
+    ∀ ΛB', lviewAfter ΛB lwB = some ΛB' → ∃ d', ρE.ref ΛB'.data = some (.endpoint d')) ∧
   -- retention
   HoldsDuring M0 tr creR d.dual (j4 + 1) j ∧ HoldsDuring M0 tr creB d (j4 + 1) j ∧
   RegistryRefKept M0 ρE tr creB j5 j
@@ -330,9 +330,9 @@ def LookupConditions {N K : Type} (M0 : RawState4 U E C) (Rg : Registry.Role N K
   ∀ c ∈ h, ∀ S, Registry.LookupEffect Rg m cb [gL] c.view c.steps S →
     OwnerIs M0 (stateAt M0 tr c.traceIndex) creA cb.dual ∧
     (∀ n q, Rg.request m = some (.lookup n) →
-      (Rg.ent c.view.priv n = some q ∨ ∃ Λ', lviewAfter c.view c.steps = some Λ' ∧ Rg.ent Λ'.priv n = some q) →
+      (Rg.ent c.view.data n = some q ∨ ∃ Λ', lviewAfter c.view c.steps = some Λ' ∧ Rg.ent Λ'.data n = some q) →
       OwnerIs M0 (stateAt M0 tr c.traceIndex) creP q.dual) ∧
-    ∀ (i : Nat), ∀ q f σ, c.steps[i]? = some (LStep.dup q f σ) → i ∈ S →
+    ∀ (i : Nat), ∀ q f σ, c.steps[i]? = some (LocalStep.duplicate q f σ) → i ∈ S →
       NoOtherMove c.steps S [q.dual, cb.dual, gL, gL.dual]
 
 /-- The composition conditions on every commit of the provider's history `h` that provisions
@@ -399,8 +399,8 @@ def SystemComposition {N K : Type} (I : Instance E C) (T : I.T → Prop) (M0 : R
       NoEnvironmentMessageOn π g c.steps) →
     KeptByHolder M0 tr g.dual j → OwnerIs M0 (stateAt M0 tr j5) creB g.dual →
     ConformsThroughout (EnvironmentAcceptanceContract π ρE) creB tr →
-    (∃ ΛB lwB, CommitsAt tr j5 creB ΛB lwB ∧ ρE.ref ΛB.priv = some (.pending g.dual) ∧
-      ∀ ΛB', lviewAfter ΛB lwB = some ΛB' → ∃ d', ρE.ref ΛB'.priv = some (.endpoint d')) →
+    (∃ ΛB lwB, CommitsAt tr j5 creB ΛB lwB ∧ ρE.ref ΛB.data = some (.pending g.dual) ∧
+      ∀ ΛB', lviewAfter ΛB lwB = some ΛB' → ∃ d', ρE.ref ΛB'.data = some (.endpoint d')) →
     Keeps M0 tr creR d.dual j → Keeps M0 tr creB d j → RegistryRefKept M0 ρE tr creB j5 j →
     -- conclusion: an accepted lookup executed at `jR < jL` connects `A` and `P` by `gL`; an
     -- accepted request through `ḡL`, executed at `j2` with `jR < j2 < jP` while `A` still

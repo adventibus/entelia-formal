@@ -24,24 +24,24 @@ variable {I : Instance E C} {τ : I.T} {P : SProg I τ}
 
 /-! ## Local executions -/
 
-/-- A local execution that does not end the executor contains no `term`. -/
+/-- A local execution that does not end the executor contains no `terminate`. -/
 theorem lexecPath_some_noterm {ℓ : C → C → Prop} :
-    ∀ {Λ : LView E C} {w : List (LStep E C)} {Λ' : LView E C}, LExecPath ℓ Λ w (some Λ') →
-      LStep.term ∉ w
+    ∀ {Λ : LocalView E C} {w : List (LocalStep E C)} {Λ' : LocalView E C}, LocalExecutionPath ℓ Λ w (some Λ') →
+      LocalStep.terminate ∉ w
   | _, [], _, _ => List.not_mem_nil
   | Λ, s :: w, Λ', ⟨_, h⟩ => by
     intro hm
-    cases hs : lapply Λ s with
+    cases hs : applyLocalStep Λ s with
     | none => rw [hs] at h; cases h.2
     | some Λ1 =>
       rw [hs] at h
       rcases List.mem_cons.1 hm with rfl | hm
-      · simp [lapply] at hs
+      · simp [applyLocalStep] at hs
       · exact lexecPath_some_noterm h hm
 
 /-- The data after a final Compute. -/
 theorem lpriv_append_comp (c : C) :
-    ∀ (d : C) (w : List (LStep E C)), CEM.lpriv d (w ++ [.comp c]) = c
+    ∀ (d : C) (w : List (LocalStep E C)), CEM.lpriv d (w ++ [.compute c]) = c
   | _, [] => rfl
   | d, s :: w => by
     cases s <;> simp only [List.cons_append, CEM.lpriv] <;> exact lpriv_append_comp c _ w
@@ -49,8 +49,8 @@ theorem lpriv_append_comp (c : C) :
 /-! ## P-1: clause 1 (observation) -/
 
 theorem intake_agree (hV : P.Valid) :
-    ∀ {Λ1 : LView E C} {x : P.X} {w : List (LStep E C)} {Λk : LView E C} {xk : P.X}
-      {evs : List (Ev E C P.In)}, P.Intake Λ1 x w Λk xk evs → ∀ {Λ2 : LView E C}, Λ1.Agree Λ2 →
+    ∀ {Λ1 : LocalView E C} {x : P.X} {w : List (LocalStep E C)} {Λk : LocalView E C} {xk : P.X}
+      {evs : List (Ev E C P.In)}, P.Intake Λ1 x w Λk xk evs → ∀ {Λ2 : LocalView E C}, Λ1.Agree Λ2 →
       ∃ Λk2, P.Intake Λ2 x w Λk2 xk evs ∧ Λk.Agree Λk2
   | _, _, _, _, _, _, .nil Λ x, Λ2, h => ⟨Λ2, .nil Λ2 x, h⟩
   | Λ1, x, _, _, _, _, @SProg.Intake.chan _ _ _ _ _ _ _ _ x1 p u m _ _ _ _ ha hh hi, Λ2, h => by
@@ -60,36 +60,36 @@ theorem intake_agree (hV : P.Valid) :
     obtain ⟨Λk2, hi2, hk⟩ := intake_agree hV hi (agree_comp h (P.enc x1))
     exact ⟨Λk2, .ext (hV.admit_agree _ _ h _ _ ha) (hV.h_agree _ _ h _ _ _ hh) hi2, hk⟩
 
-theorem sprog_obs_imp (hV : P.Valid) {Λ1 Λ2 : LView E C} (h : Λ1.Agree Λ2)
-    {w : List (LStep E C)} (hB : P.B Λ1 w) : P.B Λ2 w := by
+theorem sprog_obs_imp (hV : P.Valid) {Λ1 Λ2 : LocalView E C} (h : Λ1.Agree Λ2)
+    {w : List (LocalStep E C)} (hB : P.B Λ1 w) : P.B Λ2 w := by
   obtain ⟨x0, hx0, hc⟩ := hB
-  refine ⟨x0, h.priv ▸ hx0, ?_⟩
+  refine ⟨x0, h.data ▸ hx0, ?_⟩
   rcases hc with ⟨hw, hr⟩ | ⟨wi, Λk, xk, evs, o, x', f, hi, ht, hf, hw, r, hl⟩
   · exact Or.inl ⟨hw, hV.rest_agree _ _ h _ hr⟩
   · obtain ⟨Λk2, hi2, hk⟩ := intake_agree hV hi h
-    obtain ⟨r2, hl2, _, _⟩ := d_O (ℓ := I.ℓ) Λ1 Λ2 w r h hl
+    obtain ⟨r2, hl2, _, _⟩ := observation_suffices (ℓ := I.ℓ) Λ1 Λ2 w r h hl
     refine Or.inr ⟨wi, Λk2, xk, evs, o, x', f, hi2, ?_, hf, hw, r2, hl2⟩
     rcases ht with h0 | ht
     · exact Or.inl h0
     · exact Or.inr (hV.t_agree _ _ hk _ _ _ ht)
 
 /-- Clause 1. -/
-theorem sprog_obs (hV : P.Valid) {Λ1 Λ2 : LView E C} (h : Λ1.Agree Λ2) (w : List (LStep E C)) :
+theorem sprog_obs (hV : P.Valid) {Λ1 Λ2 : LocalView E C} (h : Λ1.Agree Λ2) (w : List (LocalStep E C)) :
     P.B Λ1 w ↔ P.B Λ2 w :=
   ⟨sprog_obs_imp hV h, sprog_obs_imp hV (agree_symm h)⟩
 
 /-! ## P-1: clauses 2–4 -/
 
 /-- Clause 2. -/
-theorem sprog_legal {Λ : LView E C} {w : List (LStep E C)} (hB : P.B Λ w) (hw : w ≠ []) :
-    ∃ r, LExec I.ℓ Λ w r := by
+theorem sprog_legal {Λ : LocalView E C} {w : List (LocalStep E C)} (hB : P.B Λ w) (hw : w ≠ []) :
+    ∃ r, LocalExecution I.ℓ Λ w r := by
   obtain ⟨_, _, ⟨h0, _⟩ | ⟨_, _, _, _, _, _, _, _, _, _, _, r, hl⟩⟩ := hB
   · exact absurd h0 hw
   · exact ⟨r, hl⟩
 
 /-- Clause 3: the final Compute writes the typed state. -/
-theorem sprog_kept (hV : P.Valid) {Λ Λ' : LView E C} {w : List (LStep E C)} (hB : P.B Λ w)
-    (hl : LExec I.ℓ Λ w (some Λ')) : typeOf I Λ'.priv = some τ := by
+theorem sprog_kept (hV : P.Valid) {Λ Λ' : LocalView E C} {w : List (LocalStep E C)} (hB : P.B Λ w)
+    (hl : LocalExecution I.ℓ Λ w (some Λ')) : typeOf I Λ'.data = some τ := by
   obtain ⟨_, _, ⟨h0, _⟩ | ⟨wi, _, _, _, o, x', f, _, _, hf, hw, _⟩⟩ := hB
   · exact absurd h0 hl.1
   · rcases hf with ⟨rfl, _⟩ | ⟨rfl, o', rfl⟩
@@ -97,8 +97,8 @@ theorem sprog_kept (hV : P.Valid) {Λ Λ' : LView E C} {w : List (LStep E C)} (h
     · exact absurd (by rw [hw]; simp) (lexecPath_some_noterm hl.2)
 
 theorem intake_no_spawn :
-    ∀ {Λ : LView E C} {x : P.X} {w : List (LStep E C)} {Λk : LView E C} {xk : P.X}
-      {evs : List (Ev E C P.In)}, P.Intake Λ x w Λk xk evs → ∀ v e σ, LStep.spawn v e σ ∉ w
+    ∀ {Λ : LocalView E C} {x : P.X} {w : List (LocalStep E C)} {Λk : LocalView E C} {xk : P.X}
+      {evs : List (Ev E C P.In)}, P.Intake Λ x w Λk xk evs → ∀ v e σ, LocalStep.spawn v e σ ∉ w
   | _, _, _, _, _, _, .nil _ _, _, _, _ => List.not_mem_nil
   | _, _, _, _, _, _, .chan _ _ hi, v, e, σ => by
     simp only [List.mem_cons, reduceCtorEq, false_or]; exact intake_no_spawn hi v e σ
@@ -108,10 +108,10 @@ theorem intake_no_spawn :
 /-- Every read of an intake takes in a channel event that is admitted and handled on the view
     reached so far. -/
 theorem intake_read :
-    ∀ {Λ : LView E C} {x : P.X} {w : List (LStep E C)} {Λk : LView E C} {xk : P.X}
+    ∀ {Λ : LocalView E C} {x : P.X} {w : List (LocalStep E C)} {Λk : LocalView E C} {xk : P.X}
       {evs : List (Ev E C P.In)}, P.Intake Λ x w Λk xk evs → ∀ {p u m},
-      LStep.read p u m ∈ w →
-      ∃ (Λ' : LView E C) (x x' : P.X), P.Admit Λ' x (.chan p m) ∧ P.H Λ' x (.chan p m) x'
+      LocalStep.read p u m ∈ w →
+      ∃ (Λ' : LocalView E C) (x x' : P.X), P.Admit Λ' x (.chan p m) ∧ P.H Λ' x (.chan p m) x'
   | _, _, _, _, _, _, .nil _ _, _, _, _, hr => absurd hr List.not_mem_nil
   | Λ, x, _, _, _, _, .chan (x1 := x1) ha hh hi, p, u, m, hr => by
     rcases List.mem_cons.1 hr with he | hr
@@ -127,9 +127,9 @@ theorem intake_read :
 /-- P-3 (structural part): input from channels is taken in only by handlers, only when
     admitted: every read of a commit of `B_τ[P]` reads a channel event that `Admit` admits and a
     handler handles, on the view reached so far. -/
-theorem sprog_read (hV : P.Valid) {Λ : LView E C} {w : List (LStep E C)} (hB : P.B Λ w)
-    {p : Endpoint E} {u m : C} (hr : LStep.read p u m ∈ w) :
-    ∃ (Λ' : LView E C) (x x' : P.X), P.Admit Λ' x (.chan p m) ∧ P.H Λ' x (.chan p m) x' := by
+theorem sprog_read (hV : P.Valid) {Λ : LocalView E C} {w : List (LocalStep E C)} (hB : P.B Λ w)
+    {p : Endpoint E} {u m : C} (hr : LocalStep.read p u m ∈ w) :
+    ∃ (Λ' : LocalView E C) (x x' : P.X), P.Admit Λ' x (.chan p m) ∧ P.H Λ' x (.chan p m) x' := by
   obtain ⟨_, _, ⟨rfl, _⟩ | ⟨wi, _, _, _, o, x', f, hi, ht, hf, rfl, _⟩⟩ := hB
   · exact absurd hr List.not_mem_nil
   · rcases List.mem_append.1 hr with hr | hr
@@ -143,8 +143,8 @@ theorem sprog_read (hV : P.Valid) {Λ : LView E C} {w : List (LStep E C)} (hB : 
       · exact absurd hr List.not_mem_nil
 
 /-- Clause 4: only the transition's fragment spawns, and its children are typed. -/
-theorem sprog_children (hV : P.Valid) {Λ : LView E C} {w : List (LStep E C)} {v : C} {e : E}
-    {σ : Sign} (hB : P.B Λ w) (hs : LStep.spawn v e σ ∈ w) : TypedInit I v := by
+theorem sprog_children (hV : P.Valid) {Λ : LocalView E C} {w : List (LocalStep E C)} {v : C} {e : E}
+    {σ : Sign} (hB : P.B Λ w) (hs : LocalStep.spawn v e σ ∈ w) : TypedInit I v := by
   obtain ⟨_, _, ⟨rfl, _⟩ | ⟨wi, _, _, _, o, x', f, hi, ht, hf, rfl, _⟩⟩ := hB
   · exact absurd hs List.not_mem_nil
   · rcases List.mem_append.1 hs with hs | hs
@@ -182,7 +182,7 @@ theorem chain_trans {x y z : P.X} (h1 : P.Chain x y) (h2 : P.Chain y z) : P.Chai
   | tedge Λ o ht _ ih => exact .tedge Λ o ht (ih h2)
 
 theorem intake_chain :
-    ∀ {Λ : LView E C} {x : P.X} {w : List (LStep E C)} {Λk : LView E C} {xk : P.X}
+    ∀ {Λ : LocalView E C} {x : P.X} {w : List (LocalStep E C)} {Λk : LocalView E C} {xk : P.X}
       {evs : List (Ev E C P.In)}, P.Intake Λ x w Λk xk evs → P.Chain x xk
   | _, _, _, _, _, _, .nil _ x => .refl x
   | Λ, _, _, _, _, _, .chan _ hh hi => .hedge Λ _ hh (intake_chain hi)
@@ -191,9 +191,9 @@ theorem intake_chain :
 /-- C9.4: a conforming commit that leaves the executor live goes from the decoded state of
     its view to the decoded state after it along its expansion: the handler edges of its
     intake, then at most one transition edge. -/
-theorem sprog_expansion (hV : P.Valid) {Λ Λ' : LView E C} {w : List (LStep E C)}
-    (hB : P.B Λ w) (hl : LExec I.ℓ Λ w (some Λ')) :
-    ∃ x0 x', P.get Λ.priv = some x0 ∧ P.get Λ'.priv = some x' ∧ P.Chain x0 x' := by
+theorem sprog_expansion (hV : P.Valid) {Λ Λ' : LocalView E C} {w : List (LocalStep E C)}
+    (hB : P.B Λ w) (hl : LocalExecution I.ℓ Λ w (some Λ')) :
+    ∃ x0 x', P.get Λ.data = some x0 ∧ P.get Λ'.data = some x' ∧ P.Chain x0 x' := by
   obtain ⟨x0, hx0, ⟨h0, _⟩ | ⟨wi, Λk, xk, _, o, x', f, hi, ht, hf, hw, _⟩⟩ := hB
   · exact absurd h0 hl.1
   · refine ⟨x0, x', hx0, ?_, ?_⟩
@@ -206,8 +206,8 @@ theorem sprog_expansion (hV : P.Valid) {Λ Λ' : LView E C} {w : List (LStep E C
 
 /-! ## P-2 and P-6 on expansions -/
 
-theorem intake_of_reindex {P : SProg I τ} {I' : Instance E C} {τ' : I'.T} {Λ : LView E C}
-    {x : (P.reindex I' τ').X} {w : List (LStep E C)} {Λk : LView E C} {xk : (P.reindex I' τ').X}
+theorem intake_of_reindex {P : SProg I τ} {I' : Instance E C} {τ' : I'.T} {Λ : LocalView E C}
+    {x : (P.reindex I' τ').X} {w : List (LocalStep E C)} {Λk : LocalView E C} {xk : (P.reindex I' τ').X}
     {evs : List (Ev E C (P.reindex I' τ').In)}
     (h : (P.reindex I' τ').Intake Λ x w Λk xk evs) : P.Intake Λ x w Λk xk evs := by
   induction h with
@@ -215,8 +215,8 @@ theorem intake_of_reindex {P : SProg I τ} {I' : Instance E C} {τ' : I'.T} {Λ 
   | chan h1 h2 _ ih => exact .chan h1 h2 ih
   | ext h1 h2 _ ih => exact .ext h1 h2 ih
 
-theorem reindex_of_intake {P : SProg I τ} {I' : Instance E C} {τ' : I'.T} {Λ : LView E C}
-    {x : P.X} {w : List (LStep E C)} {Λk : LView E C} {xk : P.X} {evs : List (Ev E C P.In)}
+theorem reindex_of_intake {P : SProg I τ} {I' : Instance E C} {τ' : I'.T} {Λ : LocalView E C}
+    {x : P.X} {w : List (LocalStep E C)} {Λk : LocalView E C} {xk : P.X} {evs : List (Ev E C P.In)}
     (h : P.Intake Λ x w Λk xk evs) : (P.reindex I' τ').Intake Λ x w Λk xk evs := by
   induction h with
   | nil => exact .nil _ _
