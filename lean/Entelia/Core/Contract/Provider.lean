@@ -124,13 +124,14 @@ def ProvisioningResult (env : EnvironmentClause E (Msgs Msg)) (P : Role E Msg) (
     Prop :=
   ∃ i q, ProvisioningEffectAt env P m ρ N Λ lw S i q
 
-/-- C4.2 (contract P) on the provider's retained history: X1 with the provider's acceptance
-    policy and effects (environment clause E0, E2, E3), and X2 for its requests. A refusal
-    has no effect steps assigned. -/
+/-- C4.2 (contract P) on the provider's retained history: X1 for its own requests, with its
+    acceptance policy and its effects (provisioning allowed by `Prov`, environment clause E0,
+    E2, E3), and X2 for its requests. A refusal needs nothing. Provisioning the provider does
+    for its own purposes or from external input writes no ok-answer and is unconstrained. -/
 def Contract (π : Protocol E Msg) (ρE : EnvironmentInterpretation E (Msgs Msg)) (P : Role E Msg)
     (h : List (CommittedExecution E (Msgs Msg))) : Prop :=
-  AnswerContract π (fun Λ cb m => P.isRequest m ∧ P.accepts Λ cb m)
-    (fun m cb N Λ lw S => P.isRequest m ∧ ProvisioningResult (ProvisioningEnvironment ρE) P m (some cb) N Λ lw S) h ∧
+  AnswersGrounded π P.isRequest P.accepts
+    (fun m cb N Λ lw S => ProvisioningResult (ProvisioningEnvironment ρE) P m (some cb) N Λ lw S) h ∧
   StopReserved π P.isRequest
 
 end Provider

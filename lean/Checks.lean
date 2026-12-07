@@ -493,7 +493,8 @@ every DEM theorem of D4, D5 and D8. -/
 -- Entelia-Core: contracts (C3.4–C3.6, C4.2, C5.2, C6.1–C6.2) and the C8.4 statements
 #print axioms Entelia.Core.core_run_reachable
 #print axioms Entelia.Core.core_run_reachable_dem
-#print axioms Entelia.Core.answer_contract_of_no_answer
+#print axioms Entelia.Core.answers_grounded_of_no_answer
+#print axioms Entelia.Core.answer_accepted
 #print axioms Entelia.Core.release_step
 #print axioms Entelia.Core.additions_accepted
 #print axioms Entelia.Core.persistent_access_of_retention
@@ -513,3 +514,7 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Core.payload_from_prefix
 #print axioms Entelia.Core.journal_provenance
 #print axioms Entelia.Core.write_owner
+#print axioms Entelia.Core.retained_commitsAt
+#print axioms Entelia.Core.ownerIs_unique
+#print axioms Entelia.Core.xfer_owner
+#print axioms Entelia.Core.system_composition

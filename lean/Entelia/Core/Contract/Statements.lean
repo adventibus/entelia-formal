@@ -8,19 +8,24 @@
   legal.
 
   Proved here, because they are projections of the contracts or combinations of their
-  hypotheses: R-4 (`additions_accepted`) and persistent access (`persistent_access_of_retention`). V-1/V-2 (`ProvisioningCorrectness`, with SEM typed initialization) is proved in
+  hypotheses: R-4 (`additions_accepted`), persistent access (`persistent_access_of_retention`);
+  the R-4 shape of X1 for lookup and provisioning is `answer_accepted` (`Request.lean`).
+  V-1/V-2 (`ProvisioningCorrectness`, with SEM typed initialization) is proved in
   `Contract/Proofs/Provisioning.lean`, V-2′ (`ChildCounterparts`) in `Contract/Proofs/Counterparts.lean`,
   R-5/R-5′ (`DiscoveryCorrectness`) in `Contract/Proofs/Discovery.lean`, X4.1
   (`EnvironmentDeliveryCorrectness`) in `Contract/Proofs/Delivery.lean`, X4.3 (`ObservedOwnership`) in
   `Contract/Proofs/Observed.lean`, R-1 (`RegistrationConsistency`) in `Contract/Proofs/Registration.lean`,
-  C6.4 steps 2–5 (`CompositionUnit`) in `Contract/Proofs/Composition.lean`.
-  The others are open
-  (C12.3 steps 2–4): X-1 (`RequestResultAssociation`, `ResultHandover`) and C6.4 steps 1–5
-  (`SystemComposition`). X-1 is split: `RequestResultAssociation` is the association X1 gives for any effects, and
-  `ResultHandover` adds ownership of the reported endpoints from a property of the role's effects
-  (`ResultRelation.TransfersResults`). Inherited and not restated: T2 (`d_T_commit`, `c_T_commit`), K7 for
-  Stop (`term_refused`, `D_I`), local naming R-3 (names are distinct because `ent` is a
-  partial map), refusal (an answer `refused` has no effect steps assigned, by `AnswerAssignment`).
+  C6.4 steps 2–5 (`CompositionUnit`) in `Contract/Proofs/Composition.lean`, and C6.4 steps 1–5
+  (`SystemComposition`) in `Contract/Proofs/System.lean`.
+
+  X1 is policy conformance only (simplification approved 2026-12-07): the composition theorem
+  finds the registry's and the provider's effect commits from their own ok-answers in their
+  own retained histories, not from what the requester reads, and needs no request-answer
+  association, message origin or authentication. The general message provenance result
+  (`Contract/Proofs/Origin.lean`) is a consequence of the CEM, kept apart; Core does not use
+  it. Inherited and not restated: T2 (`d_T_commit`, `c_T_commit`), K7 for Stop
+  (`term_refused`, `D_I`), local naming R-3 (names are distinct because `ent` is a partial
+  map), refusal (a refused request needs nothing).
 -/
 
 import Entelia.Core.Contract.Registry
@@ -81,75 +86,10 @@ def RegistryRefKept (M0 : RawState4 U E C) (ρE : EnvironmentInterpretation E C)
 def RunHypotheses (ℓ : C → C → Prop) (M0 : RawState4 U E C) (tr : List (TraceStep W X U E C)) : Prop :=
   CoreRun ℓ M0 tr ∧ Valid4 M0 ∧ ∀ p, pl M0 p = 0
 
-/-! ## X-1 (C3.4) -/
-
-/-- The common hypotheses of X-1: their channel is allocated by the transition at `j1` (not
-    live before it); `A` holds `c` and the conforming responder `R` holds `c̄` from then until
-    `A`'s commit at `jv` (H1, H-resp), canonical names; that commit reads through `c` a payload with an occurrence of
-    `μ`, `ans(μ) = (m, ok N)`. -/
-def AnswerHypotheses (ℓ : C → C → Prop) (M0 : RawState4 U E C) (π : Protocol E Msg) (Acc : AcceptancePolicy E Msg)
-    (RO : ResultRelation E Msg) (tr : List (TraceStep W X U E C)) (creA creR : Cre U) (c : Ref E)
-    (j1 jv : Nat) (m : Msg) (Ns : List (Ref E)) : Prop :=
-  RunHypotheses ℓ M0 tr ∧ CanonicalNamesAll tr ∧ ConformsThroughout (AnswerContract π Acc RO) creR tr ∧
-    c.chan ∉ (stateAt M0 tr j1).k.M.1.L ∧
-    HoldsDuring M0 tr creA c (j1 + 1) jv ∧ HoldsDuring M0 tr creR c.dual (j1 + 1) jv ∧
-    ∃ Λ lw u v μ, CommitsAt tr jv creA Λ lw ∧ LStep.read c u v ∈ lw ∧ 0 < Msgs.count μ v ∧
-      π.ans μ = some (m, .ok Ns)
-
-/-- C3.4, Theorem X-1, the association, for any effects `RO`. Under `AnswerHypotheses`, `R`'s retained
-    history has a read occurrence of `m` through `c̄`, accepted at its view; a commit `cE` of
-    `R` between that read and `jv` has effect steps `S` with `ResultOf(m, c, N, S)`.
-    Provenance is by the writing occurrence (G5), with the writer's ownership at that write:
-    some executor `W` has a write occurrence of `m` through `c` in its retained history, no
-    later than the read and not before the allocation; if it is after the allocation commit,
-    `W` is `A`, who holds `c` from then on. In the allocation commit itself the allocator may
-    write `m` and then give `c` to `A`, so `W` need not be `A` there. The bounds are `≤`: the
-    allocation commit may also write the request (and, for a self-channel, read and answer
-    it). X1 alone says nothing about who owns `N`: that depends on what `RO` is
-    (`ResultHandover`). -/
-def RequestResultAssociation (ℓ : C → C → Prop) (M0 : RawState4 U E C) (π : Protocol E Msg) (Acc : AcceptancePolicy E Msg)
-    (RO : ResultRelation E Msg) : Prop :=
-  ∀ (tr : List (TraceStep W X U E C)) creA creR (c : Ref E) j1 jv m Ns,
-    AnswerHypotheses ℓ M0 π Acc RO tr creA creR c j1 jv m Ns →
-    let hR := retainedHistory creR (tr.take (jv + 1))
-    ∃ (mo : MessageOccurrence Msg), ∃ cR cE, ∃ (S : List Nat), ∃ Λo,
-      ReadOccurrence hR mo c.dual ∧ mo.message = m ∧ hR[mo.step.1]? = some cR ∧ j1 ≤ cR.traceIndex ∧
-      viewAt hR mo.step = some Λo ∧ Acc Λo c.dual m ∧
-      (∃ creW, ∃ (oW : MessageOccurrence Msg), ∃ cW,
-        let hW := retainedHistory creW (tr.take (jv + 1))
-        WriteOccurrence hW oW c ∧ oW.message = m ∧ hW[oW.step.1]? = some cW ∧ j1 ≤ cW.traceIndex ∧
-        cW.traceIndex ≤ cR.traceIndex ∧ (j1 < cW.traceIndex → creW = creA)) ∧
-      cE ∈ hR ∧ cR.traceIndex ≤ cE.traceIndex ∧ cE.traceIndex ≤ jv ∧ RO m c.dual Ns cE.view cE.steps S
-
 /-- No step of `lw` after index `j` moves an endpoint of `rs`, whether or not it is an effect
     step. -/
 def NoMoveAfter (lw : List (LStep E C)) (j : Nat) (rs : List (Ref E)) : Prop :=
   ∀ (j' : Nat), ∀ t, j < j' → lw[j']? = some t → ∀ r ∈ rs, ¬ Moves r t
-
-/-- C3.4, Theorem X-1, capability handover, for effects that transfer every reported endpoint
-    over `c̄` (`ResultRelation.TransfersResults`, a property of R's lookup and P's handover). Two facts, kept
-    apart:
-    * at the transfer: the effect commit `cE` has, for each `g ∈ N`, a step `xfer g c̄` at
-      some `j`, which moves `g` to the owner of `c` at that step (Rule 5.6). That owner is a
-      fact of the step, not of the commit boundary: the channel may be allocated in `cE`, and
-      `c` may change hands inside it. Only `R` acts during `cE`, so if no later step of `cE`
-      moves `c` or `g`, the owner of `c` at the step is its owner right after `cE`, and so is
-      the owner of `g` (in `S` or not; in a self-request `R` may still hold both);
-    * the requester: with `A` holding `c` right after `cE` (from H1 when `cE.traceIndex < jv`), `A`
-      owns `g` right after `cE`. -/
-def ResultHandover (ℓ : C → C → Prop) (M0 : RawState4 U E C) (π : Protocol E Msg) (Acc : AcceptancePolicy E Msg)
-    (RO : ResultRelation E Msg) : Prop :=
-  RO.TransfersResults →
-  ∀ (tr : List (TraceStep W X U E C)) creA creR (c : Ref E) j1 jv m Ns,
-    AnswerHypotheses ℓ M0 π Acc RO tr creA creR c j1 jv m Ns →
-    let hR := retainedHistory creR (tr.take (jv + 1))
-    ∃ cE, ∃ (S : List Nat), cE ∈ hR ∧ j1 ≤ cE.traceIndex ∧ cE.traceIndex ≤ jv ∧
-      RO m c.dual Ns cE.view cE.steps S ∧
-      ∀ g ∈ Ns, ∃ j ∈ S, cE.steps[j]? = some (LStep.xfer g c.dual) ∧
-        (NoMoveAfter cE.steps j [g, c] →
-          (∀ cre, OwnerIs M0 (stateAt M0 tr (cE.traceIndex + 1)) cre c →
-            OwnerIs M0 (stateAt M0 tr (cE.traceIndex + 1)) cre g) ∧
-          (cE.traceIndex < jv → OwnerIs M0 (stateAt M0 tr (cE.traceIndex + 1)) creA g))
 
 /-! ## Registry (C5.2) -/
 
@@ -237,7 +177,7 @@ def ProvisioningCorrectness (I : Instance E C) (T : I.T → Prop) (M0 : RawState
     For `h`, the transfer of `g` over `ρ` gives `g` to the owner of `ρ̄` at that step; it is
     still theirs after the commit only if no later step moves `g`, in `S` or not (review
     correction 2026-12-07): in a self-request the provider receives `g` and an access step of
-    `S` with `k = q` may transfer it on to the child (`NoMoveAfter`, as in `ResultHandover`). -/
+    `S` with `k = q` may transfer it on to the child (`NoMoveAfter`). -/
 def ChildCounterparts (ℓ : C → C → Prop) (M0 : RawState4 U E C) (env : EnvironmentClause E C) (P : Provider.Role E Msg) :
     Prop :=
   ∀ (tr : List (TraceStep W X U E C)) creP j Λ lw m ρ Ns S i q v acc hand,
@@ -360,8 +300,9 @@ def CompositionUnit (ℓ : C → C → Prop) (M0 : RawState4 U E C) (π : Protoc
 /-! ### Hypotheses of the system composition theorem
 
   Each is a hypothesis on one party's behaviour, stated without presupposing the ownership it
-  is used for: retention says "once held, kept", and the registry and provider hypotheses
-  quantify over their effect commits, which the theorem finds through X-1. -/
+  is used for: retention says "once held, kept", and the registry and provider conditions
+  quantify over the commits of their histories that execute the request in question; the
+  theorem finds those commits from the roles' own ok-answers (X1). -/
 
 /-- Retention: whenever `cre` owns `p` at some state up to `j2`, it owns it from then to
     `j2`. It does not say that `cre` ever owns `p`. -/
@@ -376,84 +317,100 @@ def KeptByHolder (M0 : RawState4 U E C) (tr : List (TraceStep W X U E C)) (p : R
     Prop :=
   ∀ cre, Keeps M0 tr cre p j2
 
-/-- In state `j`, the committed data of registry `creReg` has the entry `(n, q)`. -/
-def EntryAt {N K : Type} (M0 : RawState4 U E C) (Rg : Registry.Role N K E Msg)
-    (tr : List (TraceStep W X U E C)) (creReg : Cre U) (j : Nat) (n : N) (q : Ref E) : Prop :=
-  ∃ b d, (ids M0 (stateAt M0 tr j).k.J).exec b = some creReg ∧
-    (stateAt M0 tr j).k.M.2.lookup b = some d ∧ Rg.ent d n = some q
-
-/-- The no-later-move condition of R-5 for every lookup of the registry's history: no step
-    outside the lookup's effect steps moves `q̄`, `cb̄`, `g` or `ḡ`. -/
-def LookupUndisturbed {N K : Type} (Rg : Registry.Role N K E Msg) (h : List (CommittedExecution E C)) : Prop :=
-  ∀ c ∈ h, ∀ m cb Ns S, Registry.LookupEffect Rg m cb Ns c.view c.steps S →
-    ∀ (i j : Nat), ∀ q f σ, c.steps[i]? = some (LStep.dup q f σ) →
-      c.steps[j]? = some (LStep.xfer ⟨f, σ⟩ cb) → i ∈ S → j ∈ S →
-      NoOtherMove c.steps S [q.dual, cb.dual, ⟨f, σ⟩, (⟨f, σ⟩ : Ref E).dual]
-
-/-- The provider's choices for request `m` in every provisioning commit of its history that
-    hands over: environment E3 (`Pending(h)`), no `env` occurrence on `g` (H2 in the
-    provisioning commit), and the no-later-move condition of V-2′. -/
-def ProvisionsPending (π : Protocol E Msg) (ρE : EnvironmentInterpretation E C) (P : Provider.Role E Msg) (m : Msg)
+/-- The composition conditions on every commit of the registry's history `h` that executes
+    the lookup `m` received through `cb` with result `[gL]`: the requester `A` holds `c = cb̄`
+    at the commit's start; the service `P` holds the far end of every entry of the looked-up
+    name in the commit's tables (R-5′, PeerRetained); and nothing outside the lookup's
+    effect steps moves `q̄`, `cb̄`, `gL` or `ḡL` (the no-later-move condition of R-5).
+    Excluded: lookups executed while the requester does not hold its end, or while the
+    service does not hold its entry. -/
+def LookupConditions {N K : Type} (M0 : RawState4 U E C) (Rg : Registry.Role N K E Msg)
+    (tr : List (TraceStep W X U E C)) (creA creP : Cre U) (m : Msg) (cb gL : Ref E)
     (h : List (CommittedExecution E C)) : Prop :=
-  ∀ c ∈ h, ∀ cb S i q v acc hd,
-    Provider.ProvisioningEffect (ProvisioningEnvironment ρE) P m (some cb) [hd.requesterEnd] c.view c.steps S i q v acc (some hd) →
-    ρE.ref v = some (.pending hd.childEnd) ∧ NoEnvironmentMessageOn π hd.requesterEnd c.steps ∧
-    NoOtherMove c.steps S (Provider.providerEnds q acc (some hd) ++ [cb.dual])
+  ∀ c ∈ h, ∀ S, Registry.LookupEffect Rg m cb [gL] c.view c.steps S →
+    OwnerIs M0 (stateAt M0 tr c.traceIndex) creA cb.dual ∧
+    (∀ n q, Rg.request m = some (.lookup n) →
+      (Rg.ent c.view.priv n = some q ∨ ∃ Λ', lviewAfter c.view c.steps = some Λ' ∧ Rg.ent Λ'.priv n = some q) →
+      OwnerIs M0 (stateAt M0 tr c.traceIndex) creP q.dual) ∧
+    ∀ (i : Nat), ∀ q f σ, c.steps[i]? = some (LStep.dup q f σ) → i ∈ S →
+      NoOtherMove c.steps S [q.dual, cb.dual, gL, gL.dual]
 
-/-- C6.4, steps 1–5 as one theorem (discovery, provisioning, environment), with every
-    interaction through X-1. The chain of the proof:
-    1. discovery: `A` reads at `jL` the answer `ok [gL]` to `lookup(nL)`; X-1 on the registry
-       gives its lookup commit, and R-5 with R-5′ (PeerRetained: `P` owns the far end of every
-       entry of `nL` in the registry's committed tables from the allocation of `A`'s registry
-       channel through the answer; `LookupUndisturbed`) gives `gL` to `A` and `ḡL` to `P`, allocated
+/-- The composition conditions on every commit of the provider's history `h` that provisions
+    for `m` received through `cb` with result `[g]`: the requester `A` holds `cb̄` at the
+    commit's start; the provider's choices: environment E3 (`Pending(h)`), no `env` occurrence
+    on `g` (H2 in the provisioning commit), and the no-later-move conditions of V-2′.
+    Excluded: provisioning executed while the requester does not hold its end. -/
+def ProvisioningConditions (M0 : RawState4 U E C) (π : Protocol E Msg) (ρE : EnvironmentInterpretation E C)
+    (P : Provider.Role E Msg) (tr : List (TraceStep W X U E C)) (creA : Cre U) (m : Msg) (cb g : Ref E)
+    (h : List (CommittedExecution E C)) : Prop :=
+  ∀ c ∈ h, ∀ S i q v acc hd,
+    Provider.ProvisioningEffect (ProvisioningEnvironment ρE) P m (some cb) [g] c.view c.steps S i q v acc (some hd) →
+    OwnerIs M0 (stateAt M0 tr c.traceIndex) creA cb.dual ∧
+    ρE.ref v = some (.pending hd.childEnd) ∧ NoEnvironmentMessageOn π hd.requesterEnd c.steps ∧
+    NoOtherMove c.steps S (Provider.providerEnds q acc (some hd) ++ acc.map (fun a => a.k.dual) ++ [cb.dual]) ∧
+    NoMoveAfter c.steps hd.j2 [hd.requesterEnd]
+
+/-- C6.4, steps 1–5 as one theorem (discovery, provisioning, environment), from the roles'
+    contracts at the observation points and the proved role theorems:
+    1. discovery: the registry's history retained at `jL` has an ok-answer `[gL]` to
+       `lookup(nL)` through `cb0`; X1 gives the accepted read (`Allow`) and a commit
+       executing the lookup, and R-5 with R-5′ give `gL` to `A` and `ḡL` to `P`, allocated
        there;
-    2. retention: `A` keeps `gL` and `P` keeps `ḡL` up to `jP`, so H1 and H-resp of X-1 hold
-       for the provisioning request;
-    3. provisioning: `A` reads at `jP` through `gL` the answer `ok [g]` to `mP`; X-1 on `P`
-       gives its provisioning commit with handover `g`, and V-1, V-2, V-2′ give the child, its
-       data `v` (allowed by `Prov`, typed by SEM), and `ḡ = h` its handover end;
-    4. environment: `A` delivers `d` over `g` at `j4`, the executor `B` holding `h` at `j5`
-       accepts, and with the retention hypotheses `CompositionUnit` applies.
-    No ownership that a step derives is assumed again: the hypotheses are the interactions
-    observed by `A` and `B`, conformance, and retention. -/
+    2. provisioning: the provider's history retained at `jP` has an ok-answer `[g]` to `mP`
+       through `ḡL`; X1 gives the accepted read (`P.accepts`) and a provisioning commit at
+       `j2 < jP` with handover `g`, and V-1, V-2, V-2′ give the child, its data `v` (allowed
+       by `Prov`, typed by SEM), `A` holding `g` and the child holding `ḡ = h`;
+    3. environment: `A` delivers `d` over `g` at `j4 ≥ jP`, the executor `B` holding `h` at
+       `j5` accepts, and with the retention hypotheses `CompositionUnit` applies.
+    The two interactions are joined by the bound channel: the provider answers through `ḡL`,
+    the end discovery gave it. No ownership that a step derives is assumed again, and nothing
+    is said of who wrote a request or reads an answer. -/
 def SystemComposition {N K : Type} (I : Instance E C) (T : I.T → Prop) (M0 : RawState4 U E C)
     (π : Protocol E Msg) (ρE : EnvironmentInterpretation E C) (Rg : Registry.Role N K E Msg) (P : Provider.Role E Msg) : Prop :=
-  ∀ (tr : List (TraceStep W X U E C)) creA creReg creP creB creR c0 j0 jL mL nL gL jP mP g j4 j5
-    j d,
+  ∀ (tr : List (TraceStep W X U E C)) creA creReg creP creB creR cb0 jL mL nL gL jP mP g j4 j5 j d,
     RunHypotheses I.ℓ M0 tr → CanonicalNamesAll tr →
-    -- 1. discovery: the lookup and its answer (X-1 on the registry), R-5′
-    AnswerHypotheses I.ℓ M0 π (Registry.Acceptance Rg) (Registry.Result Rg ρE) tr creA creReg c0 j0 jL mL [gL] →
-    Rg.request mL = some (.lookup nL) → LookupUndisturbed Rg (retainedHistory creReg tr) →
-    (∀ j', j0 ≤ j' → j' ≤ jL + 1 → ∀ q, EntryAt M0 Rg tr creReg j' nL q →
-      OwnerIs M0 (stateAt M0 tr j') creP q.dual) →
-    -- 2. retention of the bound channel
-    Keeps M0 tr creA gL jP → Keeps M0 tr creP gL.dual jP → jL < jP →
-    -- 3. provisioning: the request and its answer through `gL` (X-1 on the provider)
-    ConformsThroughout (Provider.Contract π ρE P) creP tr → P.isRequest mP →
-    (∃ Λ lw u v μ, CommitsAt tr jP creA Λ lw ∧ LStep.read gL u v ∈ lw ∧
-      0 < Msgs.count μ v ∧ π.ans μ = some (mP, .ok [g])) →
-    ProvisionsPending π ρE P mP (retainedHistory creP tr) →
+    -- 1. discovery: the registry's answer, in its history retained at `jL`
+    Registry.Contract Rg π ρE I.ℓ (retainedHistory creReg (tr.take jL)) →
+    Rg.request mL = some (.lookup nL) →
+    (∃ mo, AnswerOccurrence π (retainedHistory creReg (tr.take jL)) mo cb0 mL (.ok [gL])) →
+    LookupConditions M0 Rg tr creA creP mL cb0 gL (retainedHistory creReg (tr.take jL)) →
+    -- 2. provisioning: the provider's answer through `ḡL`, in its history retained at `jP`
+    Provider.Contract π ρE P (retainedHistory creP (tr.take jP)) → P.isRequest mP →
+    (∃ mo, AnswerOccurrence π (retainedHistory creP (tr.take jP)) mo gL.dual mP (.ok [g])) →
+    ProvisioningConditions M0 π ρE P tr creA mP gL.dual g (retainedHistory creP (tr.take jP)) →
     ChildrenFor I T →
     (∀ j' Λ lw, CommitsAt tr j' creP Λ lw → ConfCommitIn I T (stateAt M0 tr j') creP lw) →
-    -- 4. delivery (H1, H2), acceptance (H3), retention
-    jP < j4 → j4 < j5 → j5 < j →
+    -- 3. delivery (H1, H2), acceptance (H3), retention
+    jP ≤ j4 → j4 < j5 → j5 < j →
     Keeps M0 tr creA g j →
     (∃ ΛA lwA r, CommitsAt tr j4 creA ΛA lwA ∧ EnvironmentDelivery π g r d lwA ∧
       DeliveryUndisturbed lwA g r d ∧
       (match r with
        | some r0 => OwnerIs M0 (stateAt M0 tr j4) creR r0.dual
        | none => creR = creA)) →
-    (∀ c ∈ retainedHistory creA (tr.take (j5 + 1)), c.traceIndex ≠ j4 → c.traceIndex ≤ j5 → NoEnvironmentMessageOn π g c.steps) →
+    (∀ c ∈ retainedHistory creA (tr.take (j5 + 1)), c.traceIndex ≠ j4 → c.traceIndex ≤ j5 →
+      NoEnvironmentMessageOn π g c.steps) →
     KeptByHolder M0 tr g.dual j → OwnerIs M0 (stateAt M0 tr j5) creB g.dual →
     ConformsThroughout (EnvironmentAcceptanceContract π ρE) creB tr →
     (∃ ΛB lwB, CommitsAt tr j5 creB ΛB lwB ∧ ρE.ref ΛB.priv = some (.pending g.dual) ∧
       ∀ ΛB', lviewAfter ΛB lwB = some ΛB' → ∃ d', ρE.ref ΛB'.priv = some (.endpoint d')) →
     Keeps M0 tr creR d.dual j → Keeps M0 tr creB d j → RegistryRefKept M0 ρE tr creB j5 j →
-    -- conclusion: `B` was created by `P` with data allowed by `Prov` and typed, `A` and `B`
-    -- are connected by `g`, and `B` has persistent access to `R`
-    ∃ j2 v, j2 < jP ∧ (∃ Λi G, P.prov Λi (some gL.dual) mP v G) ∧ TypedInit I v ∧
+    -- conclusion
+    -- discovery: an accepted lookup, executed at `jR < jL`, connects `A` and `P` by `gL`
+    (∃ jR, jR < jL ∧
+      (∃ (ro : MessageOccurrence Msg), ∃ Λ, ReadOccurrence (retainedHistory creReg (tr.take jL)) ro cb0 ∧
+        ro.message = mL ∧ viewAt (retainedHistory creReg (tr.take jL)) ro.step = some Λ ∧ Rg.allow Λ cb0 mL) ∧
+      OwnerIs M0 (stateAt M0 tr (jR + 1)) creA gL ∧ OwnerIs M0 (stateAt M0 tr (jR + 1)) creP gL.dual ∧
+      gL.chan ∉ (stateAt M0 tr jR).k.M.1.L) ∧
+    -- provisioning and environment: an accepted request, executed at `j2 < jP`, creates `B`
+    -- with data allowed by `Prov` and typed; `A` and `B` are connected by `g`, and `B` has
+    -- persistent access to `R`
+    ∃ j2 v, j2 < jP ∧
+      (∃ (ro : MessageOccurrence Msg), ∃ Λ, ReadOccurrence (retainedHistory creP (tr.take jP)) ro gL.dual ∧
+        ro.message = mP ∧ viewAt (retainedHistory creP (tr.take jP)) ro.step = some Λ ∧ P.accepts Λ gL.dual mP) ∧
+      (∃ Λi G, P.prov Λi (some gL.dual) mP v G) ∧ TypedInit I v ∧
       (∃ b, (ids M0 (stateAt M0 tr (j2 + 1)).k.J).exec b = some creB ∧
-        (stateAt M0 tr (j2 + 1)).k.M.2.lookup b = some v) ∧
+        b ∉ (stateAt M0 tr j2).k.M.2.dom ∧ (stateAt M0 tr (j2 + 1)).k.M.2.lookup b = some v) ∧
       OwnerIs M0 (stateAt M0 tr j) creA g ∧ OwnerIs M0 (stateAt M0 tr j) creB g.dual ∧
       PersistentAccess M0 ρE (stateAt M0 tr j) creB creR d
 

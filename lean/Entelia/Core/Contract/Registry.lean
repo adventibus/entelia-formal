@@ -7,7 +7,7 @@
   1. consistency, per commit, on the local view: designated endpoints owned stay owned, and
      `ran(ent) ∩ Res = ∅` is kept. `Initial` (RInit) is its local part on initial data;
   2. additions, on the history: an entry is added only for an accepted `create` or
-     `register`, assigned injectively as in X1. Removals are free;
+     `register`. Removals are free;
   3. lookup is fresh binding: a dup across `q`, with `(n, q)` an entry of a committed table
      of that commit (at its start or at its end), and the transfer of its new end over `c̄`.
 
@@ -17,8 +17,8 @@
   commit adds the entry `(n, q)` with `q` the spawn end; `register(n, f)`: the commit adds
   `(n, f)` with `f` owned and not reserved at its end; `unregister(n)`: `n` has no entry at
   its end. Register and Unregister have no effect steps of their own: one computation may
-  apply several requests (X1 keeps only channel operations exclusive). (Approved in meaning
-  2026-12-07.)
+  apply several requests, and one table update may ground several identical requests.
+  (Approved in meaning 2026-12-07.)
 
   Nothing is said about other steps: a registry may return, close or transfer any
   non-designated endpoint, and may use its services as a client.
@@ -157,7 +157,8 @@ def Adds (c : CommittedExecution E (Msgs Msg)) (n : N) (p : Ref E) : Prop :=
     addition `(k, n)` (commit `k` adds an entry of name `n`) gets a read occurrence of an
     accepted request, in commit `k` or earlier, and, for a Create, its effect steps `cs k n`
     with spawn index `sp k n` in commit `k`; a Register adds an endpoint owned and not
-    reserved at the end of commit `k`. Different Creates share no channel operation. -/
+    reserved at the end of commit `k`. Only the accepted read and the effect are required: no
+    assignment of distinct requests to distinct additions, and no exclusive effects. -/
 structure AdditionAssignment (ρE : EnvironmentInterpretation E (Msgs Msg)) (h : List (CommittedExecution E (Msgs Msg))) where
   request : Nat → N → MessageOccurrence Msg
   spawnIndex : Nat → N → Nat
@@ -169,18 +170,14 @@ structure AdditionAssignment (ρE : EnvironmentInterpretation E (Msgs Msg)) (h :
           CreateEffect R ρE (request k n).message n c.view c.steps (effect k n) (spawnIndex k n) p) ∨
        (R.request (request k n).message = some (.register n p) ∧
           ∃ Λ', commitFinal c = some Λ' ∧ Λ'.owned p ∧ ¬ R.reserved Λ'.priv p))
-  injective : ∀ k k' c c' n n' p p', h[k]? = some c → h[k']? = some c' → Adds R c n p →
-    Adds R c' n' p' → (k, n) ≠ (k', n') → request k n ≠ request k' n'
-  disjoint : ∀ k c n n' p p', h[k]? = some c → Adds R c n p → Adds R c n' p' → n ≠ n' →
-    ∀ (i : Nat), ∀ t, c.steps[i]? = some t → IsChannelOperation t → i ∈ effect k n → i ∉ effect k n'
 
 /-- C5.2 (contract R) on the registry's retained history: consistency in every commit,
-    additions only from accepted requests, X1 with fresh-binding lookup, and X2 for its
-    requests. -/
+    additions only from accepted requests, X1 for its own requests (registry requests and its
+    provider part's) with fresh-binding lookup, and X2 for its requests. -/
 def Contract (π : Protocol E Msg) (ρE : EnvironmentInterpretation E (Msgs Msg)) (ℓ : Msgs Msg → Msgs Msg → Prop)
     (h : List (CommittedExecution E (Msgs Msg))) : Prop :=
   (∀ c ∈ h, Consistent R ℓ c.view c.steps) ∧ Nonempty (AdditionAssignment R ρE h) ∧
-  AnswerContract π (Acceptance R) (Result R ρE) h ∧ StopReserved π (fun v => R.request v ≠ none ∨ R.provider.isRequest v)
+  AnswersGrounded π (fun v => R.request v ≠ none ∨ R.provider.isRequest v) (Acceptance R) (Result R ρE) h ∧ StopReserved π (fun v => R.request v ≠ none ∨ R.provider.isRequest v)
 
 end Registry
 

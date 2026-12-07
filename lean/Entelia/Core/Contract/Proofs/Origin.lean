@@ -1,5 +1,5 @@
 /-
-  Entelia-Core — Proofs: message provenance over a run (`spec/core.md` C3.4, X-1 layer 1)
+  Entelia-Core — Proofs: message provenance over a run (a CEM consequence, kept apart from Core's theorems; `spec/core.md` C12.3)
 
   G5 (`c_provenance`) counts occurrences over the journal of one state. This file adds where
   each counted occurrence comes from, with the multiset occurrence semantics and no message
@@ -213,7 +213,7 @@ theorem count_wrJ_pos {μ : Msg} {p : Ref E} :
     · obtain ⟨k, r', hk, hr'⟩ := count_wrJ_pos (μ := μ) (p := p) (J := J) (by omega)
       exact ⟨k + 1, r', by simpa using hk, hr'⟩
 
-/-- X-1, layer 1 (message provenance): an occurrence of `μ` in the payload at `p` at `t` that
+/-- Message provenance: an occurrence of `μ` in the payload at `p` at `t` that
     was not there at `t0`, when the journal at `t` extends the journal at `t0`, was written
     through `p` by a commit made at a trace index in `[t0, t)` and retained, at `t`, in the
     history of its executor `creW`, the executor of its record. -/
@@ -255,7 +255,7 @@ theorem path_actor {ℓ : C → C → Prop} {a : U} {M : RawState4 U E C} {t : L
   obtain ⟨_, ⟨_, hact, _⟩⟩ := execPath_append hw'
   exact hact
 
-/-- X-1, layer 3 (attribution): a write through `p` in a commit is by the executor that owns
+/-- Attribution: a write through `p` in a commit is by the executor that owns
     `p` at the commit's start. Only the actor acts in a commit, so an endpoint another
     executor owns stays with it, and a write needs its endpoint. -/
 theorem write_owner {ℓ : C → C → Prop} {M0 : RawState4 U E C} {tr : List (TraceStep W X U E C)}

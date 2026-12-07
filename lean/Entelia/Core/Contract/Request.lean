@@ -1,21 +1,17 @@
 /-
   Entelia-Core — Contracts: requests, results, Stop, resources (`spec/core.md` C3.4–C3.6)
 
-  * X1 (C3.4): a protocol fixes a shared answer function `ans`. On the responder's retained
-    history, an injective assignment maps each answer occurrence written through `c̄` to a
-    read occurrence of its request through `c̄`, in the same commit or an earlier one. An
-    ok-answer's read was accepted by the role's policy on the view at that read, and some
-    commit between them contains a step set `S` with `ResultOf`; different answers share no
-    channel operation (`IsChannelOperation`) of their step sets, while data steps may be shared, so one
-    computation may apply several requests. Several answers may lie in one commit. A refusal
-    needs nothing. Order inside
-    a commit is free.
+  * X1 (C3.4): policy conformance of request-driven operations. On a role's retained
+    history, an ok-answer to a request of the role's own class is grounded in a read of that
+    request accepted by the role's policy and in a commit with the role's effects. Only these
+    answers are constrained; no assignment, exclusivity, provenance or answer tracking.
   * X2 (C3.5): one protocol-fixed class `Stop`; no role gives it another meaning. No
     obligation.
   * X3 (C3.6): derived; the release lemma is about the step `xfer e e`.
 
-  The contracts constrain only answer messages and the steps assigned to them (operation
-  scope): every other step of the executor is free. They are predicates on a history, never
+  The contracts constrain only a role's ok-answers to its own requests (operation scope):
+  every other step and message of the executor is free, and roles with disjoint request
+  classes compose in one executor without constraining each other. They are predicates on a history, never
   premises of a transition.
 
   Occurrences are message occurrences, as in G5 (`c_provenance`): payloads are multisets in the
@@ -93,54 +89,54 @@ abbrev AcceptancePolicy (E Msg : Type) := LView E (Msgs Msg) → Ref E → Msg �
 abbrev ResultRelation (E Msg : Type) :=
   Msg → Ref E → List (Ref E) → LView E (Msgs Msg) → List (LStep E (Msgs Msg)) → List Nat → Prop
 
-/-- A property of a role's effects, not of X1: every reported endpoint is transferred over
-    `cb` by a step of `S`. The effects of R (lookup) and P (handover) have it. -/
-def ResultRelation.TransfersResults (RO : ResultRelation E Msg) : Prop :=
-  ∀ m cb N Λ lw S, RO m cb N Λ lw S → ∀ g ∈ N, ∃ j ∈ S, lw[j]? = some (LStep.xfer g cb)
+/-! ## X1: policy-conforming answers -/
 
-/-! ## X1 -/
+/-- C3.4 (X1), narrowed to policy conformance (simplification approved 2026-12-07): on a
+    role's retained history, every ok-answer it writes through `cb` to a request `m` of its own
+    class `cls` is grounded: some read occurrence of `m` through `cb`, in the same commit or an
+    earlier one, was accepted by the role's policy `Acc` on the view at that read, and some
+    commit between them (inclusive) contains steps `S` with `RO m cb N`.
 
-/-- A channel operation: a step that creates an executor or a channel, or moves or removes an
-    endpoint. One such step is one semantic object (a child, a new channel, a delivered
-    endpoint), so two answers cannot both claim it (counterexample #2). Data steps (`comp`,
-    `read`, `write`) are not: one computation may apply several requests at once. -/
-def IsChannelOperation : LStep E C → Prop
-  | .spawn .. | .dup .. | .xfer .. | .close .. => True
-  | _ => False
+    The ok-answer is the role's own declaration, in its own history, that it executed `m`; it
+    is what tells a request-driven operation apart from the same steps done for the role's own
+    purposes. So internal spawns and channel operations, self-directed work and externally
+    initiated provisioning (no answer) are unconstrained, and so is every other message.
 
-/-- C3.4: the assignment of X1 on a history `h`: `asg` sends an answer occurrence to the read
-    occurrence of its request; `eff` gives an ok-answer its commit and step set. -/
-structure AnswerAssignment (π : Protocol E Msg) (Acc : AcceptancePolicy E Msg) (RO : ResultRelation E Msg)
-    (h : List (CommittedExecution E (Msgs Msg))) where
-  request : MessageOccurrence Msg → MessageOccurrence Msg
-  effect : MessageOccurrence Msg → Nat × List Nat
-  read : ∀ mo cb m out, AnswerOccurrence π h mo cb m out →
-    ReadOccurrence h (request mo) cb ∧ (request mo).message = m ∧ (request mo).step.1 ≤ mo.step.1
-  ok : ∀ mo cb m N, AnswerOccurrence π h mo cb m (.ok N) →
-    (∃ Λ, viewAt h (request mo).step = some Λ ∧ Acc Λ cb m) ∧
-    (request mo).step.1 ≤ (effect mo).1 ∧ (effect mo).1 ≤ mo.step.1 ∧
-    ∃ c, h[(effect mo).1]? = some c ∧ RO m cb N c.view c.steps (effect mo).2
-  injective : ∀ mo mo' cb cb' m m' out out', AnswerOccurrence π h mo cb m out → AnswerOccurrence π h mo' cb' m' out' →
-    mo ≠ mo' → request mo ≠ request mo'
-  disjoint : ∀ mo mo' cb cb' m m' N N', AnswerOccurrence π h mo cb m (.ok N) →
-    AnswerOccurrence π h mo' cb' m' (.ok N') → mo ≠ mo' → (effect mo).1 = (effect mo').1 →
-    ∀ c, h[(effect mo).1]? = some c → ∀ (i : Nat), ∀ t, c.steps[i]? = some t → IsChannelOperation t →
-      i ∈ (effect mo).2 → i ∉ (effect mo').2
+    `Acc` is an arbitrary developer-defined policy (resources, names, anything), not an
+    authorization scheme: identity, credentials and access control are SEL's.
 
-/-- C3.4 (X1): the executor contract on the responder's retained history. -/
-def AnswerContract (π : Protocol E Msg) (Acc : AcceptancePolicy E Msg) (RO : ResultRelation E Msg)
-    (h : List (CommittedExecution E (Msgs Msg))) : Prop :=
-  Nonempty (AnswerAssignment π Acc RO h)
+    Nothing more: no assignment of answers to distinct requests, no exclusive effects (one
+    table update may ground two identical `register` answers), no tracking of who wrote the
+    request or who reads the answer. The order is by commit index only; inside a commit the
+    steps are in any legal order, so the correspondence is semantic, in the committed history,
+    not a claim that the read caused the effects. -/
+def AnswersGrounded (π : Protocol E Msg) (cls : Msg → Prop) (Acc : AcceptancePolicy E Msg)
+    (RO : ResultRelation E Msg) (h : List (CommittedExecution E (Msgs Msg))) : Prop :=
+  ∀ mo cb m N, AnswerOccurrence π h mo cb m (.ok N) → cls m →
+    ∃ ro, ReadOccurrence h ro cb ∧ ro.message = m ∧ ro.step.1 ≤ mo.step.1 ∧
+      (∃ Λ, viewAt h ro.step = some Λ ∧ Acc Λ cb m) ∧
+      ∃ (k : Nat), ∃ c S, ro.step.1 ≤ k ∧ k ≤ mo.step.1 ∧ h[k]? = some c ∧
+        RO m cb N c.view c.steps S
 
-/-- X1 constrains only answers: a history with no answer occurrence conforms, whatever else
-    it contains (operation scope). -/
-theorem answer_contract_of_no_answer {π : Protocol E Msg} {Acc : AcceptancePolicy E Msg} {RO : ResultRelation E Msg}
-    {h : List (CommittedExecution E (Msgs Msg))} (hn : ∀ mo cb m out, ¬ AnswerOccurrence π h mo cb m out) :
-    AnswerContract π Acc RO h :=
-  ⟨⟨id, fun _ => (0, []), fun mo cb m out ha => absurd ha (hn mo cb m out),
-    fun mo cb m _N ha => absurd ha (hn mo cb m _),
-    fun mo _ cb _ m _ out _ ha => absurd ha (hn mo cb m out),
-    fun mo _ cb _ m _ _N _ ha => absurd ha (hn mo cb m _)⟩⟩
+/-- X1 constrains only ok-answers to the role's requests: a history with none conforms,
+    whatever else it contains (operation scope). -/
+theorem answers_grounded_of_no_answer {π : Protocol E Msg} {cls : Msg → Prop} {Acc : AcceptancePolicy E Msg}
+    {RO : ResultRelation E Msg} {h : List (CommittedExecution E (Msgs Msg))}
+    (hn : ∀ mo cb m N, cls m → ¬ AnswerOccurrence π h mo cb m (.ok N)) :
+    AnswersGrounded π cls Acc RO h :=
+  fun mo cb m N ha hc => absurd ha (hn mo cb m N hc)
+
+/-- R-4 shape for every request-driven operation (lookup, provisioning, Create, Register): an
+    ok-answer of the role to one of its requests comes from a read of that request through the
+    same end, no later, accepted by the role's policy on the view at the read. -/
+theorem answer_accepted {π : Protocol E Msg} {cls : Msg → Prop} {Acc : AcceptancePolicy E Msg}
+    {RO : ResultRelation E Msg} {h : List (CommittedExecution E (Msgs Msg))}
+    (hg : AnswersGrounded π cls Acc RO h) {mo : MessageOccurrence Msg} {cb : Ref E} {m : Msg}
+    {N : List (Ref E)} (ha : AnswerOccurrence π h mo cb m (.ok N)) (hc : cls m) :
+    ∃ ro Λ, ReadOccurrence h ro cb ∧ ro.message = m ∧ ro.step.1 ≤ mo.step.1 ∧
+      viewAt h ro.step = some Λ ∧ Acc Λ cb m := by
+  obtain ⟨ro, hr, hm, hle, ⟨Λ, hv, hacc⟩, -⟩ := hg mo cb m N ha hc
+  exact ⟨ro, Λ, hr, hm, hle, hv, hacc⟩
 
 /-! ## X3: the release lemma (about the step) -/
 

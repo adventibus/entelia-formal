@@ -152,7 +152,7 @@ Core can use these facts; it cannot change them.
 
 | Item | Locally satisfiable from own observation (2) | Within one executor's commit (3) | Parametric, no peer internals (1) | Role composition kept | Failure only disables a theorem (4) |
 |---|---|---|---|---|---|
-| X1 grounding | yes: own reads, own steps, own data | yes; the requester's handling is its own later commit | yes; $\operatorname{Ans}$ is a shared message relation | yes | yes |
+| X1 policy conformance | yes: own reads, own steps, own data | yes | yes; $\operatorname{Ans}$ is a shared message relation | yes: scoped to the role's own requests and answers | yes |
 | X2 Stop | no obligation | — | yes | yes | yes |
 | R1 consistency | yes: $\operatorname{ent}$, $\mathrm{Res}$ and $O^\Lambda$ are observed | yes | yes | yes; other endpoints free | yes |
 | R2 additions | yes: $f\in O^\Lambda$, own table, own policy | yes | yes | yes | yes |
@@ -160,7 +160,6 @@ Core can use these facts; it cannot change them.
 | P exact capabilities | yes: only the commit's own steps toward its own spawn end | yes; the child's first execution is a later commit of the child | yes | yes; helper spawns free | yes |
 | R-5, R-5′, R-6 | — | — | yes | — | yes: PeerRetained is a hypothesis, never a commit condition |
 | X4.1–X4.4 | — | delivery and acceptance are separate commits | yes | framing kept | yes: the actual-state conditions are hypotheses; non-observation proves nothing |
-| X-1 | — | — | yes | — | yes: H1 and H-resp are hypotheses |
 | Inheritance, reconfiguration, dismantling | — | compositions of commits | yes | yes | yes |
 
 No contract refers to a counterpart's ownership, data or program. Every condition on another executor is a hypothesis of a theorem.
@@ -179,32 +178,19 @@ No contract refers to a counterpart's ownership, data or program. Every conditio
 - **Provenance (G5, with $h=0$ in $M_0$):** an occurrence read through $\bar c$ was written through $c$ by the owner of $c$ at the time of writing, in the replayed history, and symmetrically.
 
 
-### C3.4 X1 Requests and results
+### C3.4 X1 Policy-conforming answers (narrowed 2026-12-07)
 
-- **Requirement.** A requester can identify, from what it observes, which delivered endpoints are the result of which of its requests, and tell a refusal apart from no answer yet. No order, identifier, dedicated channel, per-request commit, ordering of steps inside a commit, or eventual answer is required.
+- **Requirement.** Standard request-driven operations (lookup, provisioning, Create, Register) respect the role's policy: an operation a role performs *as the answer to a request* was requested and accepted by its policy. In the R-4 form: executes the request $\Rightarrow$ accepted the request. Nothing else: no request–answer tracking, no message origin, no authentication.
+- **Policy is not authorization.** $\operatorname{Allow}$, $\operatorname{Accepts}$ and $\operatorname{Prov}$ are arbitrary developer-defined semantic policies (resources, names, anything the program decides on its view). Authentication, user identity, credentials and specific access control are SEL's.
 - **Definition.**
-  - **Shared answer relation.** The protocol fixes, for all programs that interoperate through it, a partial function from answer messages to request messages and outcomes, $\operatorname{ans}(v)=(m,\mathit{out})$, with $\mathit{out}=\mathsf{ok}(N)$ or $\mathsf{refused}$. Its encoding is the protocol's, not Core's.
-    - Because $\operatorname{ans}$ is a function of $v$, the requester identifies the request from the message alone.
-    - Requests that are equal as messages are interchangeable. A requester that needs to tell two apart makes them different, for example with a tag of its own inside $m$.
-  - **Effects.** The role fixes $\operatorname{ResultOf}(m,c,N,S)$: a set $S$ of steps of one commit that executes request $m$ received through $\bar c$, produces the endpoints $N$, and transfers them over $\bar c$ (R and P below).
-  - **Occurrences** are message occurrences, as in G5 (`c_provenance`): a payload is a multiset, and a read or write step carries every copy of every message in it. One read may take in several requests and one write may carry several answers; each is an occurrence of its own (`MessageOccurrence`). (Review correction 2026-12-07.)
-  - **Executor contract**, on the responder's committed history. There is an injective assignment from the answer occurrences it writes through $\bar c$, with $\operatorname{ans}(v)=(m,\mathit{out})$, to read occurrences of $m$ through $\bar c$, each read in the same commit as its answer or in an earlier one, such that:
-    - if $\mathit{out}=\mathsf{ok}(N)$, the read was accepted by the role's policy on the view at that read, and some commit between the read and the answer (inclusive) contains a step set $S$ with $\operatorname{ResultOf}(m,c,N,S)$. Different answers share no channel operation of their step sets (spawn, dup, xfer, close: each is one semantic object, a child, a channel or a delivered endpoint). Data steps may be shared: one computation may apply several requests, which are answered together. Several answers may lie in one commit;
-    - if $\mathit{out}=\mathsf{refused}$, nothing more is required: a refused request need not have been accepted.
-  - Within a commit, the order of steps is free. One commit may read, execute and answer several requests.
-- **Restriction.** Ok-answers must be grounded in an accepted read and effect steps whose channel operations are their own. Without this, counterexample #2 occurs. Requiring only that the endpoint was already transferred is too weak.
-- **Assumption.** The responder conforms. It holds $\bar c$ from the read to the answer (H-resp). $h=0$ in $M_0$. CanonicalNames for the commits that allocate the names in $N$ (G4); without it the names in an answer need not be actual (`cem.md` K3.2).
-- **Theorem X-1.** Suppose the requester holds $c$ from writing $m$ to reading $v$ (H1), and reads $v$ through $c$ with $\operatorname{ans}(v)=(m,\mathsf{ok}(N))$. Then:
-  - an occurrence of $m$ written by the requester was accepted;
-  - a set of effect steps, sharing no channel operation with another answer's, produced exactly $N$;
-  - the endpoints of $N$ were transferred to the requester.
-
-  Formally two statements (review corrections 2026-12-07): the *association* holds for any $\operatorname{ResultOf}$ (`RequestResultAssociation`); *handover* needs a property of the role's effects, that each endpoint of $N$ is transferred over $\bar c$ by a step of $S$ (R's lookup, P's handover) (`ResultHandover`).
-  - **Provenance** is by the writing occurrence (G5) and the writer's ownership at that write: an occurrence of $m$ was written through $c$ no later than the read; if after the commit that allocates the channel, by the requester, who holds $c$ from then on. In the allocation commit the allocator may write $m$ and then give $c$ to the requester, so the writer there need not be the requester.
-  - **Handover** is a fact of the transfer step: $\mathsf{xfer}\ g\ \bar c$ moves $g$ to the owner of $c$ at that step, not at a commit boundary (the channel may be allocated in that commit). Only the responder acts during it, so if no later step of the commit moves $c$ or $g$, the owner of $c$ right after the commit owns $g$; with H1 that is the requester.
-  - The channel's allocation, the request's write and, for a self-channel, its read and answer may all be in one commit.
-
-  Distinct answers correspond to distinct request occurrences. The association is historical, from the assignment, and identifiable, from $\operatorname{ans}$ and the requester's own choice of distinct messages.
+  - **Shared answer relation.** The protocol fixes a partial function from answer messages to request messages and outcomes, $\operatorname{ans}(v)=(m,\mathit{out})$, with $\mathit{out}=\mathsf{ok}(N)$ or $\mathsf{refused}$. Its encoding is the protocol's, not Core's.
+  - **Effects.** The role fixes $\operatorname{ResultOf}(m,c,N,S)$: steps $S$ of one commit that execute request $m$ received through $\bar c$ and produce $N$ (R and P below).
+  - **Occurrences** are message occurrences, as in G5: a payload is a multiset, and one read or write may carry several messages (`MessageOccurrence`).
+  - **Executor contract** (`AnswersGrounded`), on the role's retained history, for the requests of the role's own class only: every ok-answer $\operatorname{ans}(v)=(m,\mathsf{ok}(N))$ it writes through $\bar c$ has a read occurrence of $m$ through $\bar c$, in the same commit or an earlier one, accepted by the role's policy on the view at that read, and some commit between them (inclusive) contains $S$ with $\operatorname{ResultOf}(m,c,N,S)$. A refusal needs nothing.
+- **Operation scope.** The ok-answer is the role's own declaration, in its own history, that it executed a request; it is what tells a request-driven operation apart from the same steps done for the role's own purposes. Internal spawns and channel operations, self-directed work and externally initiated provisioning write no ok-answer and are unconstrained. Roles with disjoint request classes compose in one executor without constraining each other.
+- **What is not required.** No assignment of distinct answers to distinct requests, no exclusive effect steps (one table update may ground two identical $\mathsf{register}$ answers), no tracking of who wrote the request or who reads the answer. The order is by commit index only; inside a commit the steps are in any legal order, so the correspondence is semantic, in the committed history, not causal.
+- **Theorem (R-4 shape, `answer_accepted`).** On a history satisfying the contract, an ok-answer to a request of the role's class comes from a read of that request through the same end, no later, accepted by the policy at its read.
+- **Removed (2026-12-07).** Theorem X-1 (`RequestResultAssociation`, `ResultHandover`), the injective answer assignment and disjoint channel operations. X-1 claimed request provenance, result correspondence for the requester and capability handover from what the requester observes: that is message origin and counterpart attribution, which Core does not need. Handover is a fact of the role's effect steps (R-5, V-2′); composition uses the role theorems directly (C6.4). The general provenance result (`Contract/Proofs/Origin.lean`) stays as a consequence of the CEM; Core does not depend on it.
 - **Witness.** Accepted-work and result fields in the Standard Programs. This is one sufficient strategy.
 
 ### C3.5 X2 Stop
@@ -310,7 +296,7 @@ together with the environment clause of C6.1. The provider's own environment, an
     - of $h$, the owner of $g$;
     - of $f_k$, the owner of the dup's other new end.
 
-    These are the provider, $o(\bar\rho)$ at the transfer, and $o(\bar k)$ at the dup, respectively, **if** the provider does not move $q$, $g$ or those ends later in the same commit. That condition holds for the witness. In general it is a hypothesis, since the provider's other steps are free. For $g$, "later" means every later step of the commit, effect steps included (`NoMoveAfter` after the transfer, as in `ResultHandover`): in a self-request the provider receives $g$, and an access step with $k=q$ may transfer it on to the child, so a condition only on steps outside $S$ is not enough (Lean statement corrected 2026-12-07, in line with this text). For $q$ and the access ends the condition outside $S$ suffices: the steps of $S$ move only endpoints allocated in the commit, which canonical names and liveness keep apart from them.
+    These are the provider, $o(\bar\rho)$ at the transfer, and $o(\bar k)$ at the dup, respectively, **if** the provider does not move $q$, $g$ or those ends later in the same commit. That condition holds for the witness. In general it is a hypothesis, since the provider's other steps are free. For $g$, "later" means every later step of the commit, effect steps included (`NoMoveAfter` after the transfer): in a self-request the provider receives $g$, and an access step with $k=q$ may transfer it on to the child, so a condition only on steps outside $S$ is not enough (Lean statement corrected 2026-12-07, in line with this text). For $q$ and the access ends the condition outside $S$ suffices: the steps of $S$ move only endpoints allocated in the commit, which canonical names and liveness keep apart from them.
   - **Retention after the commit:** a composition hypothesis on the provider, the requester and the child.
   - **Refusal:** an answer $\mathsf{refused}$ has no effect steps assigned, so the refused request produces no child and no endpoint for the requester. Other steps of the same commit (other requests, returns) are unaffected and unconstrained.
 - **Ending.** A provider ends like any executor (K7). The release lemma is a witness strategy, and Core does not require a provider to stop provisioning before ending.
@@ -405,8 +391,8 @@ The empty table is the special case. A Session (SEL3) is a registry created with
   - Children are created by policy.
 - **Definition.** Interpretations $\operatorname{ent}$ and $\mathrm{Res}$, and the registry's policies $\operatorname{Allow}$ and $\operatorname{Prov}$:
   1. **Consistency**, in every commit: if $\operatorname{ran}(\operatorname{ent})\cup\mathrm{Res}\subseteq O^\Lambda$, then $\operatorname{ran}(\operatorname{ent})\cup\mathrm{Res}\subseteq O^{\Lambda'}$, on the local view and its local names. Distinct names and $\operatorname{ran}(\operatorname{ent})\cap\mathrm{Res}=\varnothing$ are kept. $\operatorname{RInit}$ holds of the initial state.
-  2. **Additions**, on the registry's history and its *committed* tables (the data at commit boundaries, which is what other executors observe; data inside a commit is free). An entry added by a commit is assigned, injectively as in X1, an accepted request, read with $\operatorname{Allow}$ true at that read:
-     - $\mathsf{create}(n,k)$: a spawn with an initial state allowed by $\operatorname{Prov}$ (E0 or E1), and the entry is its spawn end; different Creates share no channel operation;
+  2. **Additions**, on the registry's history and its *committed* tables (the data at commit boundaries, which is what other executors observe; data inside a commit is free). An entry added by a commit has an accepted request, read with $\operatorname{Allow}$ true at that read (no assignment of distinct requests to distinct additions):
+     - $\mathsf{create}(n,k)$: a spawn with an initial state allowed by $\operatorname{Prov}$ (E0 or E1), and the entry is its spawn end;
      - $\mathsf{register}(n,f)$: at the end of the adding commit, $f\in O^{\Lambda'}$ and $f\notin\mathrm{Res}$.
 
      $n\notin\operatorname{dom}$ is a condition of the Generic Registry witness (C5.1), not of the contract: $\operatorname{ent}$ is a function, so names stay distinct, and one commit may unregister and register a name together.
@@ -431,7 +417,7 @@ The empty table is the special case. A Session (SEL3) is a registry created with
   - **R-4 (additions only):** every entry added was requested through some $p$ and accepted by $\operatorname{Allow}$ at its read.
     - Removals are free, so admin-only *configuration* in general, removals included, is not derived from this contract.
     - It remains a property of the Root witness: `root_config` and `core_provenance`, with C11.1's provenance.
-  - **R-5:** a lookup connects the requester to the owner of $\bar q$ at the dup (`c_discovery`, X-1), by a channel allocated in that commit. If that owner is the registry (a deliberate self-channel, or a returned service end), the statement is the same.
+  - **R-5:** a lookup connects the owner of $c$ at the commit to the owner of $\bar q$ at the dup (`c_discovery`), by a channel allocated in that commit. If that owner is the registry (a deliberate self-channel, or a returned service end), the statement is the same.
   - **R-5′ (conditional):** if the service $P$ owns $\bar q$ from the registration through the lookup's dup (PeerRetained, a hypothesis on $P$, given for example by R-6), the requester is connected to $P$. When it fails, the lookup is still legal and R-5 describes it.
   - **R-6:** unchanged.
   - **Retention, derived:** the registry keeps its entries and $\mathrm{Res}$ while they are designated. Other endpoints it may return, close or transfer. Persistent access for its clients is a hypothesis on it (X4.2).
@@ -711,7 +697,7 @@ No guarantee holds merely because programs run: each states its conformance, ret
 | Guarantee | From | Hypotheses | Lower results |
 |---|---|---|---|
 | Core runs on CEM; open extensibility | definitions | — | CEM, `programs_of` |
-| X-1 | X1 | responder conforms; H-resp; H1; $h=0$ in $M_0$; CanonicalNames | G4, G5 |
+| Policy conformance of answers (`answer_accepted`) | X1 | role conforms | — |
 | Stop: send capability only; termination safety | X2 | — | G5, K7, D-I |
 | Release lemma (about the step $\mathsf{xfer}\ e\ e$) | — | — | Rule 5.6 |
 | R-1 over the lifecycle, run-time registries | R1 | RInit established by the creating commit; CanonicalNames for the registry's commits | Theorem 5.10, creation identities, restore over prefixes |
@@ -719,7 +705,7 @@ No guarantee holds merely because programs run: each states its conformance, ret
 | R-5 (fresh binding to the actual counterpart), R-5′ | R3 | conformance; CanonicalNames; for R-5′ PeerRetained | `c_discovery` |
 | R-6 | — | the service keeps its end | `c_owner_kept` |
 | V-1, V-2 (exact set), refusal (no effects for the refused request) | P | provider conforms | `c_provision`, S-2, Rules 5.5, 5.6 |
-| V-2′ counterparts at the end of the creating commit; handover | P, X-1 | the provider does not move $q$, $g$ or the access ends later in that commit | Rules 5.5, 5.6 |
+| V-2′ counterparts at the end of the creating commit; handover | P | the provider does not move $q$, $g$ or the access ends later in that commit | Rules 5.5, 5.6 |
 | EnvironmentAccess 1–3, inheritance, framing, provider independence (E3) | C6.1, X4 | H1–H3; the delivery-state condition; retention of every link | G5, Rule 5.5 |
 | Observed return | X4.3 | a held right | D simulation ($O^\Lambda\subseteq O_B$) |
 | Reconfiguration; creation independence; environment retention | derived | as stated | K7, G3, R-5 |
@@ -734,7 +720,7 @@ These are the theorem groups Core proves, in the user's order, mapped to the lab
 | Foundation | T1 CEM compatibility | C12.3 step 1 | a conforming run is a CEM run, by definition; CEM safety holds even where Core contracts fail |
 | | T2 realizability preserved | D-T, `d_T_commit` | inherited: a legal $\operatorname{LExec}_n$ under a valid right is committable whatever the contracts say |
 | | T3 implementation-independent composition | the form of every theorem below | parametric over conforming programs |
-| Interaction | request provenance; policy conformance; result correspondence; capability handover; refusal correctness | X-1 (C3.4) | historical association, plus identifiability through $\operatorname{ans}$ |
+| Interaction | policy conformance of request-driven operations | X1 (C3.4), `answer_accepted` | R-4 shape; no provenance or answer tracking |
 | | Stop: shared meaning; self-termination safety | C3.5; K7 | |
 | Registry | registration consistency | R-1 | initial, run-time, after register, unregister, return, close, restore |
 | | local naming | R-3 | part of the interpretation $\operatorname{ent}$ (distinct names), so not a headline theorem |
@@ -743,7 +729,7 @@ These are the theorem groups Core proves, in the user's order, mapped to the lab
 | | conditional binding stability | R-5′, R-6 | PeerRetained |
 | Provider | typed provisioning | V-1 | |
 | | exact initial capabilities | V-2 | |
-| | handover | V-2′, X-1 | under the no-later-move condition and the requester's retention |
+| | handover | V-2′ | under the no-later-move condition |
 | | provisioning independence | provider independence (E3), C6.1 | |
 | Environment | establishment; inheritance; framing; persistence; dissolution | C6.1 EnvironmentAccess, C6.2 X4.1–X4.4 | the user's E1–E5. Not to be confused with the cases E0–E3 of C6.1 |
 | System | composition theorem (the representative theorem) | C6.4 as one theorem | B correctly initialized, $A$ has access to $B$, $B$ has environment access to $R$ |
@@ -1076,7 +1062,7 @@ Then the Core closing review and the four gates. SEL formalization starts only a
    - Worker replacement and restores around each phase.
 6. Closing review and the four gates.
 
-**Statements after the review corrections of 2026-12-07** (Lean, `Contract/Statements.lean`): `RequestResultAssociation` (association, provenance by the writing occurrence), `ResultHandover` (handover at the transfer step, and after the commit if nothing later moves the endpoint or the channel end), R-1, R-4 (`additions_accepted`, proved), R-5/R-5′, V-1/V-2 (`ProvisioningCorrectness`, with SEM typed initialization), V-2′, X4.1, X4.2 (`persistent_access_of_retention`, proved), X4.3, C6.4 steps 2–5 (`CompositionUnit`) and steps 1–5 (`SystemComposition`), whose hypotheses are the interactions observed through X-1 (lookup and provisioning answers), conformance and retention ("once held, kept"); access to the provider, the child and its initialization are derived through X-1, R-5/R-5′ and V-1/V-2/V-2′, not assumed.
+**Statements after the X1 simplification of 2026-12-07** (Lean, `Contract/Statements.lean`): R-1, R-4 (`additions_accepted`, proved), the R-4 shape of X1 (`answer_accepted`, proved), R-5/R-5′, V-1/V-2 (`ProvisioningCorrectness`, with SEM typed initialization), V-2′, X4.1, X4.2 (`persistent_access_of_retention`, proved), X4.3, C6.4 steps 2–5 (`CompositionUnit`) and steps 1–5 (`SystemComposition`). `RequestResultAssociation` and `ResultHandover` are removed.
 
 **childHeld correspondence, proved 2026-12-07** (`Contract/ChildHeld.lean`): in a CEM commit with canonical names whose step $i$ spawns with spawn end $q$, the child $b$ is new, owns $\bar q$, and owns after the commit exactly `Provider.childHeld q i lw` (`Provider.childHeld_owner`, from `Provider.childFold_owner` along the realization). This is the ownership part of V-2: the contract's exactness, stated over `childHeld`, is exactness over actual ownership, under legality and CanonicalNames only.
 
@@ -1100,11 +1086,20 @@ Then the Core closing review and the four gates. SEL formalization starts only a
 
 Restored records are never sources, and no final history is used for an earlier observation.
 
-**X-1, layer 1 (message provenance) proved 2026-12-07** (`Contract/Proofs/Origin.lean`). This is infrastructure; no statement changes:
+**Message provenance (formerly X-1, layer 1) proved 2026-12-07** (`Contract/Proofs/Origin.lean`). A consequence of the CEM, kept apart; Core's theorems do not use it:
 - `origin_from`: every record of the journal at $t$, from the journal at $t_0$ on, that writes occurrences of $\mu$ at $p$ is the record of a commit of its own executor made in $[t_0,t)$. That commit is still in the executor's history retained at $t$, at the same journal position, and its local steps write occurrences of $\mu$ through $p$;
 - `payload_from_prefix`: when the journal at $t$ extends the journal at $t_0$, the payload at $p$ is bounded by the payload at $t_0$ plus what the later records wrote;
 - `journal_provenance`: the combination of the two, giving the actual writer of an occurrence new since $t_0$;
 - `write_owner` (attribution): a write through $p$ is by the owner of $p$ at the commit's start.
+
+**X1 simplified and C6.4 steps 1–5 proved 2026-12-07** (`Contract/Proofs/System.lean`, `system_composition`). The decision: X1 is policy conformance only (C3.4); Core keeps it, distinguished from authorization and authentication. The composition theorem is restated around the roles' actual guarantees:
+- the registry's and the provider's effect commits are found from their own ok-answers in their histories retained at the observation points $j_L$ and $j_P$ (X1), with the accepted read ($\operatorname{Allow}$, $\operatorname{Accepts}$) in the conclusion;
+- R-5/R-5′ give the requester $g_L$ and the service $\bar g_L$; V-1, V-2, V-2′ give the child, its data (allowed by $\operatorname{Prov}$, typed) and $g$ to the requester; X4.1 gives the delivered endpoints; `composition_unit` gives the rest;
+- the child is $B$ by retention of $h=\bar g$, and it is not $A$: its identity is allocated by the provisioning commit, and $A$'s exists before it; so $A$'s delivery commit cannot move $\bar g$ (`xfer_owner`), and the delivery-undisturbed condition excludes closing its channel;
+- the two interactions are joined by the bound channel: the provider answers through $\bar g_L$;
+- orders: $j_2<j_P\le j_4$, with $j_2$ found, not assumed; a self-request (the requester's own commit) is allowed.
+
+Composition conditions, each on one party (`LookupConditions`, `ProvisioningConditions`): on every commit of the role's retained history that executes the request in question, the requester holds its end at the commit's start; for the lookup, the service holds the far end of every entry of the name in the commit's tables (PeerRetained) and the no-later-move condition of R-5; for provisioning, E3 with $\mathsf{Pending}(h)$, no `env` occurrence on $g$, and the no-later-move conditions of V-2′. Excluded: operations executed while the requester does not hold its end. No message provenance is used (`Origin.lean` stays apart). New lemmas: `retained_commitsAt` (an entry of a retained history is a commit made before the observation point), `ownerIs_unique`, `xfer_owner`.
 
 ### C12.4 Four answers
 
@@ -1182,7 +1177,7 @@ Restored records are never sources, and no final history is used for an earlier 
 
 | Restriction | Requirement | Counterexample without it | Why weaker is insufficient | Excludes |
 |---|---|---|---|---|
-| X1 grounding | request–result association | an answer names an endpoint produced for another request | "already transferred" is too weak | ungrounded ok-answers only; several requests per commit allowed |
+| X1 policy conformance | request-driven operations respect the policy (R-4 shape) | a lookup or provisioning answered without an accepted request | none weaker gives the R-4 shape | ok-answers to the role's own requests without an accepted read and effect steps; nothing else |
 | R1 consistency | R-1 | a dangling entry after the endpoint is given away | none weaker gives R-1 | giving away a designated endpoint without first dropping the designation |
 | R2 additions | R-4 | unrequested entries | none weaker gives R-4 | entries added outside an accepted request |
 | R3 fresh binding | repeated, independent binds (C5.2 R3) | handing over an existing endpoint uses up the registration or shares one channel among clients | discovery alone does not give independence | lookup answers that are not fresh bindings; other access protocols stay available as non-Core protocols |
