@@ -1,0 +1,1309 @@
+/-
+  Entelia-Core — Witness: the Generic Registry (`spec/core.md` C5.1)
+
+  A Standard Program (C9) that conforms to contract R (C5.2). Implementation choices of this
+  witness, not Core requirements (approved 2026-12-07):
+  * one request per read step: a handler takes in a payload that is a single message; it
+    queues `(m, ρ, s)` if `m` is a registry request accepted by `Allow` at that read
+    (acceptance at intake), with `s` the job's sequence number, or ignores it;
+  * one job per transition, first in first out. The conditions of the head job are checked on
+    the transition's view (eligibility at execution): Create needs `n ∉ dom D`, a spawn end
+    that is not reserved and `Prov`; Register needs `f` owned, not reserved, `n ∉ dom D`;
+    Lookup needs `D(n) = q` with `q` and `ρ` owned. An executed job is answered `ok` in the
+    same commit as its effects; a job may instead be refused with a written refusal, or
+    dropped;
+  * the reserved endpoints are fixed in the state (`Res` may depend on the state; this witness
+    does not change it); the table is a list read by its first binding.
+  The witness has no ordinary provisioning (its provider part is used only by Create).
+  The queue, the sequence numbers and their invariants are local to this witness.
+-/
+
+import Entelia.Core.Witness.Provider
+import Entelia.Core.Contract.Registry
+
+namespace Entelia.Core
+
+open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.CEM Entelia.Specialized
+
+set_option linter.unusedSectionVars false
+
+namespace Witness
+
+variable {N K E Msg : Type} [DecidableEq N] [DecidableEq E] [DecidableEq Msg]
+
+/-- A job: the request, the endpoint it was read through, its sequence number. -/
+abbrev Job (E Msg : Type) := Msg × Ref E × Nat
+
+/-- The state of the registry witness: the table `D`, the reserved endpoints, the queue of
+    accepted jobs, and the number of jobs ever queued. -/
+structure RState (N E Msg : Type) where
+  D : List (N × Ref E)
+  res : List (Ref E)
+  Q : List (Job E Msg)
+  nq : Nat
+
+/-- The entry of `n`: its first binding in the table. -/
+def look (n : N) : List (N × Ref E) → Option (Ref E)
+  | [] => none
+  | (a, p) :: D => if a = n then some p else look n D
+
+/-- The table without the bindings of `n`. -/
+def unbind (n : N) : List (N × Ref E) → List (N × Ref E)
+  | [] => []
+  | (a, p) :: D => if a = n then unbind n D else (a, p) :: unbind n D
+
+theorem look_unbind_self (n : N) : ∀ D : List (N × Ref E), look n (unbind n D) = none
+  | [] => rfl
+  | (a, p) :: D => by
+    by_cases h : a = n
+    · simp only [unbind, h, ↓reduceIte]; exact look_unbind_self n D
+    · simp only [unbind, h, ↓reduceIte, look]; exact look_unbind_self n D
+
+theorem look_unbind_of {n n' : N} {p : Ref E} :
+    ∀ D : List (N × Ref E), look n' (unbind n D) = some p → look n' D = some p
+  | [], h => h
+  | (a, q) :: D, h => by
+    by_cases hn : n = n'
+    · subst hn; rw [look_unbind_self] at h; cases h
+    have key : look n' D = some p → look n' ((a, q) :: D) = some p := fun h' => by
+      by_cases ha' : a = n'
+      · subst ha'
+        by_cases ha : a = n
+        · exact absurd ha.symm hn
+        · simp only [unbind, ha, ↓reduceIte, look] at h; simp only [look, ↓reduceIte]; exact h
+      · show (if a = n' then some q else look n' D) = some p
+        rw [if_neg ha']; exact h'
+    by_cases ha : a = n
+    · have h2 : look n' (unbind n D) = some p := by
+        have : unbind n ((a, q) :: D) = unbind n D := by
+          show (if a = n then unbind n D else (a, q) :: unbind n D) = unbind n D
+          rw [if_pos ha]
+        rw [this] at h; exact h
+      exact key (look_unbind_of D h2)
+    · have h2 : unbind n ((a, q) :: D) = (a, q) :: unbind n D := by
+        show (if a = n then unbind n D else (a, q) :: unbind n D) = _
+        rw [if_neg ha]
+      rw [h2] at h
+      by_cases ha' : a = n'
+      · show (if a = n' then some q else look n' D) = some p
+        have : (if a = n' then some q else look n' (unbind n D)) = some p := h
+        rw [if_pos ha'] at this ⊢; exact this
+      · have : (if a = n' then some q else look n' (unbind n D)) = some p := h
+        rw [if_neg ha'] at this
+        exact key (look_unbind_of D this)
+
+theorem look_cons_self (n : N) (p : Ref E) (D : List (N × Ref E)) : look n ((n, p) :: D) = some p := by
+  simp [look]
+
+theorem look_cons_ne {n n' : N} (p : Ref E) (D : List (N × Ref E)) (h : n ≠ n') :
+    look n' ((n, p) :: D) = look n' D := by
+  simp [look, h]
+
+/-- Queueing a job. -/
+def RState.push (x : RState N E Msg) (μ : Msg) (p : Ref E) : RState N E Msg :=
+  { x with Q := x.Q ++ [(μ, p, x.nq)], nq := x.nq + 1 }
+
+/-- The parameters of the registry witness: the protocol and its answer messages, the
+    registry role (requests, interpretations, `Allow`, its provider part), the environment
+    interpretation, and the encoding of the state. -/
+structure RegistryParams (N K E Msg : Type) where
+  π : Protocol E Msg
+  role : Registry.Role N K E Msg
+  ρE : EnvironmentInterpretation E (Msgs Msg)
+  okMsg : Msg → List (Ref E) → Msg
+  refMsg : Msg → Msg
+  enc : RState N E Msg → Msgs Msg
+  get : Msgs Msg → Option (RState N E Msg)
+
+namespace RegistryParams
+
+variable (W : RegistryParams N K E Msg)
+
+local notation "C" => Msgs Msg
+
+/-- The answer fragment: write `ok N` through `ρ`, then the new state. -/
+def okFrag (d' : C) (ρ : Ref E) (m : Msg) (Ns : List (Ref E)) : List (LStep E C) :=
+  [.comp (d' + Msgs.single (W.okMsg m Ns)), .write ρ d' (Msgs.single (W.okMsg m Ns))]
+
+/-- The refusal fragment. -/
+def refFrag (d' : C) (ρ : Ref E) (m : Msg) : List (LStep E C) :=
+  [.comp (d' + Msgs.single (W.refMsg m)), .write ρ d' (Msgs.single (W.refMsg m))]
+
+/-- The Create fragment: spawn the child with `v` (spawn end `⟨e, σ⟩`, kept and registered),
+    then answer `ok`. -/
+def createFrag (d d' v : C) (e : E) (σ : Sign) (ρ : Ref E) (m : Msg) : List (LStep E C) :=
+  .comp (d + v) :: .spawn v e σ :: W.okFrag d' ρ m []
+
+/-- The Lookup fragment: dup across the entry `q`, transfer the new end over `ρ`, answer `ok`
+    with it. -/
+def lookFrag (d' : C) (q : Ref E) (f : E) (σ : Sign) (ρ : Ref E) (m : Msg) : List (LStep E C) :=
+  .dup q f σ :: .xfer ⟨f, σ⟩ ρ :: W.okFrag d' ρ m [⟨f, σ⟩]
+
+/-- The transitions: the head job is dropped, refused, or executed when its conditions hold
+    on the transition's view. -/
+def T (Λ : LView E C) (x : RState N E Msg) (o : List (LStep E C)) (x' : RState N E Msg) : Prop :=
+  ∃ m ρ s rest, x.Q = (m, ρ, s) :: rest ∧
+    ((o = [] ∧ x' = { x with Q := rest }) ∨
+     (o = W.refFrag (W.enc x') ρ m ∧ x' = { x with Q := rest }) ∨
+     (∃ n k v e σ, W.role.request m = some (.create n k) ∧ look n x.D = none ∧
+        (⟨e, σ⟩ : Ref E) ∉ x.res ∧
+        W.role.provider.prov { Λ with priv := W.enc x + v } none m v [] ∧
+        CreationEnvironment W.ρE v ⟨e, σ.flip⟩ [] none ∧
+        x' = { x with Q := rest, D := (n, ⟨e, σ⟩) :: x.D } ∧
+        o = W.createFrag (W.enc x) (W.enc x') v e σ ρ m) ∨
+     (∃ n f, W.role.request m = some (.register n f) ∧ Λ.owned f ∧ f ∉ x.res ∧
+        look n x.D = none ∧ x' = { x with Q := rest, D := (n, f) :: x.D } ∧
+        o = W.okFrag (W.enc x') ρ m []) ∨
+     (∃ n, W.role.request m = some (.unregister n) ∧
+        x' = { x with Q := rest, D := unbind n x.D } ∧ o = W.okFrag (W.enc x') ρ m []) ∨
+     (∃ n q f σ, W.role.request m = some (.lookup n) ∧ look n x.D = some q ∧ Λ.owned q ∧
+        Λ.owned ρ ∧ x' = { x with Q := rest } ∧ o = W.lookFrag (W.enc x') q f σ ρ m))
+
+/-- C5.1: the registry witness for type `τ` of instance `I`. -/
+def prog (I : Instance E C) (τ : I.T) : SProg I τ where
+  X := RState N E Msg
+  Ctl := Unit
+  ctl _ := ()
+  In := Empty
+  get := W.get
+  enc := W.enc
+  Init x := x.Q = [] ∧ x.nq = 0
+  Admit _ _ e := ∃ p μ, e = .chan p (Msgs.single μ)
+  H Λ x e x' := ∃ p μ, e = .chan p (Msgs.single μ) ∧
+    (x' = x ∨ (W.role.request μ ≠ none ∧ W.role.allow Λ p μ ∧ x' = x.push μ p))
+  T := W.T
+  Rest _ _ := True
+  Rt _ _ := True
+  Rh _ _ := True
+
+end RegistryParams
+
+/-! ## Sequence numbers -/
+
+/-- The queue's sequence numbers increase from at least `lo` and stay below `nq`. -/
+def Chain : Nat → List (Job E Msg) → Nat → Prop
+  | lo, [], nq => lo ≤ nq
+  | lo, j :: Q, nq => lo ≤ j.2.2 ∧ Chain (j.2.2 + 1) Q nq
+
+theorem chain_push {μ : Msg} {p : Ref E} :
+    ∀ {lo : Nat} {Q : List (Job E Msg)} {nq : Nat}, Chain lo Q nq → Chain lo (Q ++ [(μ, p, nq)]) (nq + 1)
+  | _, [], _, h => ⟨h, Nat.le_refl _⟩
+  | _, _ :: _, _, ⟨h1, h2⟩ => ⟨h1, chain_push h2⟩
+
+theorem chain_mono : ∀ {lo lo' : Nat} {Q : List (Job E Msg)} {nq : Nat}, lo' ≤ lo → Chain lo Q nq →
+    Chain lo' Q nq
+  | _, _, [], _, hl, h => Nat.le_trans hl h
+  | _, _, _ :: _, _, hl, ⟨h1, h2⟩ => ⟨Nat.le_trans hl h1, h2⟩
+
+theorem chain_bound : ∀ {lo : Nat} {Q : List (Job E Msg)} {nq : Nat}, Chain lo Q nq →
+    lo ≤ nq ∧ ∀ j ∈ Q, lo ≤ j.2.2 ∧ j.2.2 < nq
+  | _, [], _, h => ⟨h, fun _ hj => absurd hj List.not_mem_nil⟩
+  | _, j :: Q, _, ⟨h1, h2⟩ => by
+    obtain ⟨b1, b2⟩ := chain_bound h2
+    refine ⟨Nat.le_trans h1 (Nat.le_trans (Nat.le_succ _) b1), fun j' hj' => ?_⟩
+    rcases List.mem_cons.1 hj' with rfl | hj'
+    · exact ⟨h1, b1⟩
+    · obtain ⟨c1, c2⟩ := b2 j' hj'
+      exact ⟨Nat.le_trans h1 (Nat.le_trans (Nat.le_succ _) c1), c2⟩
+
+namespace RegistryParams
+
+variable {W : RegistryParams N K E Msg} {I : Instance E (Msgs Msg)} {τ : I.T}
+
+local notation "C" => Msgs Msg
+
+/-! ## The intake of the registry witness -/
+
+/-- What an intake of the registry witness does. -/
+def IntakeFacts (W : RegistryParams N K E Msg) (Λ : LView E C) (x : RState N E Msg)
+    (wi : List (LStep E C)) (Λk : LView E C) (xk : RState N E Msg) : Prop :=
+  lviewAfter Λ wi = some Λk ∧
+  (∀ s ∈ wi, (∃ p u v, s = LStep.read p u v) ∨ ∃ d, s = LStep.comp d) ∧
+  xk.D = x.D ∧ xk.res = x.res ∧
+  (∀ wm, Chain wm x.Q x.nq → Chain wm xk.Q xk.nq) ∧
+  (W.get Λ.priv = some x →
+    (∀ (i : Nat) p u v, wi[i]? = some (LStep.read p u v) →
+      ∃ Λr y y1 μ, lviewAfter Λ (wi.take i) = some Λr ∧ W.get Λr.priv = some y ∧
+        v = Msgs.single μ ∧ wi[i + 1]? = some (LStep.comp (W.enc y1)) ∧
+        (y1 = y ∨ (W.role.request μ ≠ none ∧ W.role.allow Λr p μ ∧ y1 = y.push μ p))) ∧
+    ∃ new, xk.Q = x.Q ++ new ∧ ∀ j ∈ new, ∃ (i : Nat), ∃ u Λr y,
+      wi[i]? = some (LStep.read j.2.1 u (Msgs.single j.1)) ∧
+      lviewAfter Λ (wi.take i) = some Λr ∧ W.get Λr.priv = some y ∧ y.nq = j.2.2 ∧
+      wi[i + 1]? = some (LStep.comp (W.enc (y.push j.1 j.2.1))) ∧
+      W.role.request j.1 ≠ none ∧ W.role.allow Λr j.2.1 j.1)
+
+theorem intake (hget : ∀ x, W.get (W.enc x) = some x) {Λ : LView E C} {x : RState N E Msg}
+    {wi : List (LStep E C)} {Λk : LView E C} {xk : RState N E Msg}
+    {evs : List (Ev E C (W.prog I τ).In)} (hi : (W.prog I τ).Intake Λ x wi Λk xk evs) :
+    W.IntakeFacts Λ x wi Λk xk := by
+  refine SProg.Intake.rec
+    (motive := fun Λ x wi Λk xk _ _ => W.IntakeFacts Λ x wi Λk xk) ?_ ?_ ?_ hi
+  · intro Λ x
+    refine ⟨rfl, fun _ h => absurd h List.not_mem_nil, rfl, rfl, fun _ h => h, fun _ => ⟨?_, [], ?_, ?_⟩⟩
+    · intro i _ _ _ h; simp at h
+    · exact (List.append_nil _).symm
+    · intro _ h; exact absurd h List.not_mem_nil
+  · intro Λ x x1 p u m w Λk xk evs _ hh _ ih
+    obtain ⟨h1, h2, h3, h4, h5, h6⟩ := ih
+    obtain ⟨p', μ, he, hx1⟩ := hh
+    injection he with hp hm
+    subst hp hm
+    have hD : x1.D = x.D ∧ x1.res = x.res ∧ (∀ wm, Chain wm x.Q x.nq → Chain wm x1.Q x1.nq) := by
+      rcases hx1 with rfl | ⟨-, -, rfl⟩
+      · exact ⟨rfl, rfl, fun _ h => h⟩
+      · exact ⟨rfl, rfl, fun _ h => chain_push h⟩
+    refine ⟨h1, ?_, h3.trans hD.1, h4.trans hD.2.1, fun wm h => h5 wm (hD.2.2 wm h), fun hx => ?_⟩
+    · intro s hs
+      rcases List.mem_cons.1 hs with rfl | hs
+      · exact .inl ⟨_, _, _, rfl⟩
+      rcases List.mem_cons.1 hs with rfl | hs
+      · exact .inr ⟨_, rfl⟩
+      · exact h2 s hs
+    have hx1' : W.get (W.enc x1) = some x1 := hget x1
+    obtain ⟨g1, new, hnew, g2⟩ := h6 hx1'
+    refine ⟨?_, ?_⟩
+    · intro i p' u' v' hr
+      match i, hr with
+      | 0, hr =>
+        simp only [List.getElem?_cons_zero, Option.some.injEq, LStep.read.injEq] at hr
+        obtain ⟨rfl, rfl, rfl⟩ := hr
+        exact ⟨Λ, x, x1, μ, rfl, hx, rfl, rfl, hx1⟩
+      | 1, hr => simp at hr
+      | i + 2, hr =>
+        obtain ⟨Λr, y, y1, μ', hv, hy, hv', hc, hb⟩ := g1 i p' u' v' hr
+        exact ⟨Λr, y, y1, μ', by rw [List.take_succ_cons, List.take_succ_cons]; exact hv, hy, hv',
+          hc, hb⟩
+    · have shift : ∀ j ∈ new, ∃ (i : Nat), ∃ u' Λr y,
+          (LStep.read p u (Msgs.single μ) :: LStep.comp ((W.prog I τ).enc x1) :: w)[i]? =
+            some (LStep.read j.2.1 u' (Msgs.single j.1)) ∧
+          lviewAfter Λ ((LStep.read p u (Msgs.single μ) :: LStep.comp ((W.prog I τ).enc x1) :: w).take i)
+            = some Λr ∧ W.get Λr.priv = some y ∧ y.nq = j.2.2 ∧
+          (LStep.read p u (Msgs.single μ) :: LStep.comp ((W.prog I τ).enc x1) :: w)[i + 1]? =
+            some (LStep.comp (W.enc (y.push j.1 j.2.1))) ∧
+          W.role.request j.1 ≠ none ∧ W.role.allow Λr j.2.1 j.1 := by
+        intro j hj
+        obtain ⟨i, u', Λr, y, hr, hv, hy, hn, hc, hq, ha⟩ := g2 j hj
+        exact ⟨i + 2, u', Λr, y, hr, by rw [List.take_succ_cons, List.take_succ_cons]; exact hv,
+          hy, hn, hc, hq, ha⟩
+      rcases hx1 with rfl | ⟨hreq, hacc, rfl⟩
+      · exact ⟨new, hnew, shift⟩
+      · refine ⟨(μ, p, x.nq) :: new, ?_, fun j hj => ?_⟩
+        · rw [hnew]; exact List.append_assoc x.Q [(μ, p, x.nq)] new
+        rcases List.mem_cons.1 hj with rfl | hj
+        · exact ⟨0, u, Λ, x, rfl, rfl, hx, rfl, rfl, hreq, hacc⟩
+        · exact shift j hj
+  · intro _ _ _ i; exact Empty.elim (i : Empty)
+
+/-! ## Commits of the registry witness -/
+
+theorem frag_no_term {Λk : LView E C} {xk x' : RState N E Msg} {o : List (LStep E C)}
+    (ht : (o = [] ∧ x' = xk) ∨ W.T Λk xk o x') : LStep.term ∉ o := by
+  rcases ht with ⟨rfl, -⟩ | ⟨m, ρ, s, rest, -, ⟨rfl, -⟩ | ⟨rfl, -⟩ |
+      ⟨_, _, _, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, rfl⟩ |
+      ⟨_, _, _, _, _, _, _, _, _, rfl⟩⟩ <;>
+    simp [refFrag, okFrag, createFrag, lookFrag]
+
+/-- The shape of a non-empty commit of the registry witness. -/
+theorem commit_shape {Λ : LView E C} {w : List (LStep E C)} (hB : (W.prog I τ).B Λ w)
+    (hne : w ≠ []) :
+    ∃ x0 wi Λk xk evs o x', W.get Λ.priv = some x0 ∧ (W.prog I τ).Intake Λ x0 wi Λk xk evs ∧
+      ((o = [] ∧ x' = xk) ∨ W.T Λk xk o x') ∧ w = wi ++ o ++ [LStep.comp (W.enc x')] ∧
+      ∃ r, LExec I.ℓ Λ w r := by
+  obtain ⟨x0, hx0, ⟨h0, _⟩ | ⟨wi, Λk, xk, evs, o, x', f, hi, ht, hf, hw, r, hl⟩⟩ := hB
+  · exact absurd h0 hne
+  have ht' : (o = [] ∧ x' = xk) ∨ W.T Λk xk o x' := by
+    rcases ht with ⟨h1, h2, _⟩ | ht
+    · exact .inl ⟨h1, h2⟩
+    · exact .inr ht
+  refine ⟨x0, wi, Λk, xk, evs, o, x', hx0, hi, ht', ?_, r, hl⟩
+  rcases hf with ⟨rfl, _⟩ | ⟨rfl, o', ho⟩
+  · exact hw
+  · exact absurd (ho ▸ List.mem_append_right o' (List.mem_singleton_self _)) (frag_no_term ht')
+
+theorem final_priv {Λ Λ' : LView E C} {wi o : List (LStep E C)} {x' : RState N E Msg}
+    (hl : LExec I.ℓ Λ (wi ++ o ++ [LStep.comp (W.enc x')]) (some Λ')) : Λ'.priv = W.enc x' := by
+  rw [CEM.lexec_priv hl, lpriv_append_comp]
+
+theorem no_term (hget : ∀ x, W.get (W.enc x) = some x) {Λ : LView E C} {wi o : List (LStep E C)}
+    {Λk : LView E C} {xk x' x0 : RState N E Msg} {evs : List (Ev E C (W.prog I τ).In)}
+    (hi : (W.prog I τ).Intake Λ x0 wi Λk xk evs) (ht : (o = [] ∧ x' = xk) ∨ W.T Λk xk o x')
+    {r : Option (LView E C)} (hl : LExec I.ℓ Λ (wi ++ o ++ [LStep.comp (W.enc x')]) r) :
+    ∃ Λ', r = some Λ' := by
+  cases r with
+  | some Λ' => exact ⟨Λ', rfl⟩
+  | none =>
+    exfalso
+    have hterm := lexecPath_none_term hl.2
+    obtain ⟨-, honly, -⟩ := intake hget hi
+    rcases List.mem_append.1 hterm with hterm | hterm
+    · rcases List.mem_append.1 hterm with hterm | hterm
+      · rcases honly _ hterm with ⟨_, _, _, h⟩ | ⟨_, h⟩ <;> cases h
+      · exact frag_no_term ht hterm
+    · simp at hterm
+
+/-! ## The head job, computed from a commit -/
+
+/-- The first job in a queue decoded from a Compute step of `w`. -/
+def firstQ (W : RegistryParams N K E Msg) : List (LStep E C) → Option (Job E Msg)
+  | [] => none
+  | .comp d :: w =>
+    match W.get d with
+    | some y =>
+      match y.Q with
+      | j :: _ => some j
+      | [] => W.firstQ w
+    | none => W.firstQ w
+  | _ :: w => W.firstQ w
+
+/-- The job a commit takes from its queue, if it takes one: the head of the queue it starts
+    with, or else the first job its intake queues. -/
+def headJob (W : RegistryParams N K E Msg) (c : CommittedExecution E C) : Option (Job E Msg) :=
+  match W.get c.view.priv with
+  | some x0 =>
+    match x0.Q with
+    | j :: _ => some j
+    | [] => W.firstQ c.steps
+  | none => none
+
+theorem firstQ_intake (hget : ∀ x, W.get (W.enc x) = some x) {Λ : LView E C}
+    {x : RState N E Msg} {wi : List (LStep E C)} {Λk : LView E C} {xk : RState N E Msg}
+    {evs : List (Ev E C (W.prog I τ).In)} (hi : (W.prog I τ).Intake Λ x wi Λk xk evs) :
+    (∃ new, xk.Q = x.Q ++ new) ∧
+    (x.Q = [] → ∀ rest, W.firstQ (wi ++ rest) =
+      match xk.Q with
+      | j :: _ => some j
+      | [] => W.firstQ rest) := by
+  refine SProg.Intake.rec (motive := fun _ (x : RState N E Msg) wi _ (xk : RState N E Msg) _ _ =>
+    (∃ new, xk.Q = x.Q ++ new) ∧
+    (x.Q = [] → ∀ rest, W.firstQ (wi ++ rest) =
+      match xk.Q with
+      | j :: _ => some j
+      | [] => W.firstQ rest)) ?_ ?_ ?_ hi
+  · intro _ x
+    refine ⟨⟨[], (List.append_nil _).symm⟩, fun h rest => ?_⟩
+    show W.firstQ rest = _
+    rw [h]
+  · intro Λ x x1 p u m w Λk xk evs _ hh _ ih
+    obtain ⟨⟨new, hnew⟩, ih2⟩ := ih
+    obtain ⟨p', μ, -, hx1⟩ := hh
+    have hx1Q : ∃ a, x1.Q = x.Q ++ a := by
+      rcases hx1 with rfl | ⟨-, -, rfl⟩
+      · exact ⟨[], (List.append_nil _).symm⟩
+      · exact ⟨_, rfl⟩
+    obtain ⟨a, ha⟩ := hx1Q
+    refine ⟨⟨a ++ new, by rw [hnew, ha, List.append_assoc]⟩, fun h0 rest => ?_⟩
+    show W.firstQ (LStep.read p u m :: LStep.comp (W.enc x1) :: (w ++ rest)) = _
+    have hg : W.get (W.enc x1) = some x1 := hget x1
+    simp only [firstQ, hg]
+    rcases hx1 with rfl | ⟨-, -, rfl⟩
+    · rw [h0]; exact ih2 h0 rest
+    · simp only [RState.push, h0, List.nil_append]
+      rw [hnew]
+      simp only [RState.push, h0, List.nil_append, List.cons_append]
+  · intro _ _ _ i; exact Empty.elim (i : Empty)
+
+/-- A commit that executes, refuses or drops a job takes the head job `headJob`. -/
+theorem headJob_of_T (hget : ∀ x, W.get (W.enc x) = some x) {c : CommittedExecution E C}
+    {x0 : RState N E Msg} (hx0 : W.get c.view.priv = some x0) {wi : List (LStep E C)}
+    {Λk : LView E C} {xk : RState N E Msg} {evs : List (Ev E C (W.prog I τ).In)}
+    (hi : (W.prog I τ).Intake c.view x0 wi Λk xk evs) {rest : List (LStep E C)}
+    (hw : c.steps = wi ++ rest) {j : Job E Msg} {Q : List (Job E Msg)} (hq : xk.Q = j :: Q) :
+    W.headJob c = some j := by
+  obtain ⟨⟨new, hnew⟩, h2⟩ := firstQ_intake hget hi
+  unfold headJob
+  rw [hx0]
+  cases hQ : x0.Q with
+  | cons j0 Q0 =>
+    rw [hnew, hQ] at hq
+    injection hq with hj
+    show (match x0.Q with
+      | j :: _ => some j
+      | [] => W.firstQ c.steps) = some j
+    rw [hQ, hj]
+  | nil =>
+    show (match x0.Q with
+      | j :: _ => some j
+      | [] => W.firstQ c.steps) = some j
+    rw [hQ]
+    show W.firstQ c.steps = some j
+    rw [hw, h2 hQ rest, hq]
+
+/-! ## Reads in a commit, and the queue reads of a history -/
+
+theorem frag_no_read {Λk : LView E C} {xk x' : RState N E Msg} {o : List (LStep E C)}
+    (ht : (o = [] ∧ x' = xk) ∨ W.T Λk xk o x') (p : Ref E) (u v : C) : LStep.read p u v ∉ o := by
+  rcases ht with ⟨rfl, -⟩ | ⟨m, ρ, s, rest, -, ⟨rfl, -⟩ | ⟨rfl, -⟩ |
+      ⟨_, _, _, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, rfl⟩ |
+      ⟨_, _, _, _, _, _, _, _, _, rfl⟩⟩ <;>
+    simp [refFrag, okFrag, createFrag, lookFrag]
+
+/-- Every read in a commit of the witness is a handler's read: of a single message, followed
+    by the Compute of the handled state, which queues the request only if it is a registry
+    request accepted by `Allow` on the view at the read. -/
+theorem read_in_commit (hget : ∀ x, W.get (W.enc x) = some x) {c : CommittedExecution E C}
+    (hB : (W.prog I τ).B c.view c.steps) {i : Nat} {p : Ref E} {u v : C}
+    (hr : c.steps[i]? = some (LStep.read p u v)) :
+    ∃ Λr y y1 μ, lviewAfter c.view (c.steps.take i) = some Λr ∧ W.get Λr.priv = some y ∧
+      v = Msgs.single μ ∧ c.steps[i + 1]? = some (LStep.comp (W.enc y1)) ∧
+      (y1 = y ∨ (W.role.request μ ≠ none ∧ W.role.allow Λr p μ ∧ y1 = y.push μ p)) := by
+  have hne : c.steps ≠ [] := fun he => by rw [he] at hr; simp at hr
+  obtain ⟨x0, wi, Λk, xk, evs, o, x', hx0, hi, ht, hw, -⟩ := commit_shape hB hne
+  obtain ⟨-, -, -, -, -, hchar⟩ := intake hget hi
+  obtain ⟨hchar, -⟩ := hchar hx0
+  rw [hw, List.append_assoc] at hr ⊢
+  by_cases hlt : i < wi.length
+  · rw [List.getElem?_append_left hlt] at hr
+    obtain ⟨Λr, y, y1, μ, hv, hy, hvμ, hc, hb⟩ := hchar i p u v hr
+    have hlt' : i + 1 < wi.length := (List.getElem?_eq_some_iff.1 hc).1
+    refine ⟨Λr, y, y1, μ, ?_, hy, hvμ, ?_, hb⟩
+    · rw [take_append_of_le (Nat.le_of_lt hlt)]; exact hv
+    · rw [List.getElem?_append_left hlt']; exact hc
+  · exfalso
+    rw [List.getElem?_append_right (Nat.le_of_not_lt hlt)] at hr
+    have hm := List.mem_of_getElem? hr
+    rcases List.mem_append.1 hm with hm | hm
+    · exact frag_no_read ht p u v hm
+    · simp at hm
+
+/-- The queue read of job `j` at step occurrence `o`: a read through the job's endpoint whose
+    handler took the decoded state from `nq = s` to `nq = s + 1` with `j` as its last job.
+    Decidable, so that the addition assignment is computed from the history. -/
+def QueueReadB (W : RegistryParams N K E Msg) (h : List (CommittedExecution E C)) (j : Job E Msg)
+    (o : StepOccurrence) : Bool :=
+  match stepAt h o, viewAt h o, stepAt h (o.1, o.2 + 1) with
+  | some (.read p _ _), some Λr, some (.comp d1) =>
+    match W.get Λr.priv, W.get d1 with
+    | some y, some y1 =>
+      decide (p = j.2.1 ∧ y.nq = j.2.2 ∧ y1.nq = j.2.2 + 1 ∧ y1.Q.getLast? = some j)
+    | _, _ => false
+  | _, _, _ => false
+
+/-- A queue read is an accepted read of the job's request through its endpoint. -/
+theorem queueRead_sound (hget : ∀ x, W.get (W.enc x) = some x)
+    {h : List (CommittedExecution E C)} (hB : ∀ c ∈ h, (W.prog I τ).B c.view c.steps)
+    {j : Job E Msg} {o : StepOccurrence} (hq : W.QueueReadB h j o = true) :
+    ReadOccurrence h ⟨o, j.1, 0⟩ j.2.1 ∧
+      ∃ Λ, viewAt h o = some Λ ∧ W.role.allow Λ j.2.1 j.1 ∧ W.role.request j.1 ≠ none := by
+  unfold QueueReadB at hq
+  cases hs : stepAt h o with
+  | none => rw [hs] at hq; cases hq
+  | some st =>
+  cases st with
+  | read p u v =>
+    cases hv : viewAt h o with
+    | none => rw [hs, hv] at hq; cases hq
+    | some Λr =>
+    cases hs1 : stepAt h (o.1, o.2 + 1) with
+    | none => rw [hs, hv, hs1] at hq; cases hq
+    | some st1 =>
+    cases st1 with
+    | comp d1 =>
+      rw [hs, hv, hs1] at hq
+      dsimp only at hq
+      cases hy : W.get Λr.priv with
+      | none => rw [hy] at hq; cases hq
+      | some y =>
+      cases hy1 : W.get d1 with
+      | none => rw [hy, hy1] at hq; cases hq
+      | some y1 =>
+      rw [hy, hy1] at hq
+      obtain ⟨hp, hn, hn1, hl⟩ := of_decide_eq_true hq
+      -- the read is a handler's read in its commit
+      cases hk : h[o.1]? with
+      | none => simp [stepAt, hk] at hs
+      | some c =>
+      have hr : c.steps[o.2]? = some (LStep.read p u v) := by simpa [stepAt, hk] using hs
+      obtain ⟨Λr', y', y1', μ, hv', hy', hvμ, hc', hb⟩ :=
+        read_in_commit hget (hB c (List.mem_of_getElem? hk)) hr
+      have hΛ : Λr' = Λr := by
+        have : viewAt h o = lviewAfter c.view (c.steps.take o.2) := by simp [viewAt, hk]
+        rw [this, hv'] at hv; injection hv
+      subst hΛ
+      rw [hy'] at hy; injection hy with hy; subst hy
+      have hd : d1 = W.enc y1' := by
+        have : stepAt h (o.1, o.2 + 1) = c.steps[o.2 + 1]? := by simp [stepAt, hk]
+        rw [this, hc'] at hs1; injection hs1 with hs1; injection hs1 with hs1; exact hs1.symm
+      subst hd
+      rw [hget] at hy1; injection hy1 with hy1; subst hy1
+      rcases hb with rfl | ⟨hreq, hacc, rfl⟩
+      · rw [hn] at hn1; exact absurd hn1 (Nat.succ_ne_self _).symm
+      · simp only [RState.push, List.getLast?_concat, Option.some.injEq] at hl
+        subst hl
+        refine ⟨⟨u, v, hs, ?_⟩, Λr', rfl, hacc, hreq⟩
+        show 0 < Msgs.count μ v
+        rw [hvμ, count_single_self]; exact Nat.one_pos
+    | _ => rw [hs, hv, hs1] at hq; cases hq
+  | _ => rw [hs] at hq; cases hq
+
+/-! ## Searching a history -/
+
+/-- The step occurrences of a history, from commit index `k`. -/
+def occsFrom : Nat → List (CommittedExecution E C) → List StepOccurrence
+  | _, [] => []
+  | k, c :: h => (List.range c.steps.length).map (fun i => (k, i)) ++ occsFrom (k + 1) h
+
+theorem mem_occsFrom : ∀ (k0 : Nat) (h : List (CommittedExecution E C)) (k i : Nat) (c : CommittedExecution E C),
+    h[k]? = some c → i < c.steps.length → (k0 + k, i) ∈ occsFrom k0 h
+  | _, [], _, _, _, hk, _ => by simp at hk
+  | k0, c0 :: h, 0, i, c, hk, hi => by
+    simp only [List.getElem?_cons_zero, Option.some.injEq] at hk; subst hk
+    exact List.mem_append_left _ (List.mem_map.2 ⟨i, List.mem_range.2 hi, rfl⟩)
+  | k0, _ :: h, k + 1, i, c, hk, hi => by
+    have := mem_occsFrom (k0 + 1) h k i c (by simpa using hk) hi
+    have e : k0 + (k + 1) = k0 + 1 + k := by rw [Nat.add_comm k 1, Nat.add_assoc]
+    rw [e]
+    exact List.mem_append_right _ this
+
+/-- The first element satisfying a test. -/
+def findFirst {α : Type} (t : α → Bool) : List α → Option α
+  | [] => none
+  | a :: l => if t a then some a else findFirst t l
+
+theorem findFirst_some {α : Type} {t : α → Bool} : ∀ {l : List α} {a : α}, findFirst t l = some a → t a = true
+  | [], _, h => by cases h
+  | b :: l, a, h => by
+    by_cases hb : t b = true
+    · simp only [findFirst, hb, ↓reduceIte, Option.some.injEq] at h; subst h; exact hb
+    · simp only [findFirst, hb] at h; exact findFirst_some h
+
+theorem findFirst_exists {α : Type} {t : α → Bool} : ∀ {l : List α} {a : α}, a ∈ l → t a = true →
+    ∃ b, findFirst t l = some b
+  | [], _, h, _ => absurd h List.not_mem_nil
+  | b :: l, a, h, ht => by
+    by_cases hb : t b = true
+    · exact ⟨b, by simp [findFirst, hb]⟩
+    · simp only [findFirst, hb]
+      rcases List.mem_cons.1 h with rfl | h
+      · exact absurd ht hb
+      · exact findFirst_exists h ht
+
+/-- The interpretations of the role read the decoded state: `ent` is the table's first
+    binding and `Res` the reserved list. -/
+structure Interp (W : RegistryParams N K E Msg) : Prop where
+  ent : ∀ d x n, W.get d = some x → W.role.ent d n = look n x.D
+  reserved : ∀ d x p, W.get d = some x → (W.role.reserved d p ↔ p ∈ x.res)
+
+/-! ## Commits that add an entry -/
+
+/-- A commit of the witness that adds an entry `(n, p)` executes a Create of `n` with spawn
+    end `p`, or a Register of `(n, p)`, on its head job. -/
+theorem adds_shape (hget : ∀ x, W.get (W.enc x) = some x) (hint : W.Interp)
+    {c : CommittedExecution E C} (hB : (W.prog I τ).B c.view c.steps) {n : N} {p : Ref E}
+    (hadd : Registry.Adds W.role c n p) :
+    ∃ x0 wi Λk xk evs o x', W.get c.view.priv = some x0 ∧
+      (W.prog I τ).Intake c.view x0 wi Λk xk evs ∧ c.steps = wi ++ o ++ [LStep.comp (W.enc x')] ∧
+      (∃ Λ', LExec I.ℓ c.view c.steps (some Λ')) ∧
+      ∃ m ρ s rest, xk.Q = (m, ρ, s) :: rest ∧
+        ((∃ k v e σ, W.role.request m = some (.create n k) ∧ look n xk.D = none ∧
+            (⟨e, σ⟩ : Ref E) ∉ xk.res ∧
+            W.role.provider.prov { Λk with priv := W.enc xk + v } none m v [] ∧
+            CreationEnvironment W.ρE v ⟨e, σ.flip⟩ [] none ∧
+            x' = { xk with Q := rest, D := (n, ⟨e, σ⟩) :: xk.D } ∧
+            o = W.createFrag (W.enc xk) (W.enc x') v e σ ρ m ∧ p = ⟨e, σ⟩) ∨
+         (W.role.request m = some (.register n p) ∧ Λk.owned p ∧ p ∉ xk.res ∧
+            look n xk.D = none ∧ x' = { xk with Q := rest, D := (n, p) :: xk.D } ∧
+            o = W.okFrag (W.enc x') ρ m [])) := by
+  obtain ⟨Λ', hf, he', he⟩ := hadd
+  have hne : c.steps ≠ [] := fun h0 => by
+    simp only [commitFinal, h0, lviewAfter, Option.some.injEq] at hf
+    subst hf; exact he he'
+  obtain ⟨x0, wi, Λk, xk, evs, o, x', hx0, hi, ht, hw, r, hl⟩ := commit_shape hB hne
+  obtain ⟨Λ'', rfl⟩ := no_term hget hi ht (hw ▸ hl)
+  have hΛ : Λ'' = Λ' := by
+    have := lexecPath_lviewAfter hl.2
+    simp only [commitFinal] at hf
+    rw [this] at hf; injection hf
+  subst hΛ
+  have hpr : Λ''.priv = W.enc x' := final_priv (hw ▸ hl)
+  have hend : look n (x' : RState N E Msg).D = some p := by
+    have h1 : W.get Λ''.priv = some x' := by rw [hpr]; exact hget x'
+    rw [← hint.ent _ _ n h1]; exact he'
+  obtain ⟨-, -, hD, -, -, -⟩ := intake hget hi
+  have hstart : look n (xk : RState N E Msg).D ≠ some p := by
+    rw [hD, ← hint.ent _ _ n hx0]; exact he
+  refine ⟨x0, wi, Λk, xk, evs, o, x', hx0, hi, hw, ⟨Λ'', hl⟩, ?_⟩
+  rcases ht with ⟨-, rfl⟩ | ⟨m, ρ, s, rest, hq, ht⟩
+  · exact absurd hend hstart
+  refine ⟨m, ρ, s, rest, hq, ?_⟩
+  rcases ht with ⟨-, rfl⟩ | ⟨-, rfl⟩ |
+      ⟨n', k, v, e, σ, hreq, hn, hres, hprov, henv, rfl, ho⟩ | ⟨n', f, hreq, hown, hres, hn, rfl, ho⟩ |
+      ⟨n', hreq, rfl, -⟩ | ⟨_, _, _, _, _, _, _, _, rfl, -⟩
+  · exact absurd hend hstart
+  · exact absurd hend hstart
+  · by_cases hnn : n' = n
+    · subst hnn
+      rw [look_cons_self] at hend
+      injection hend with hend
+      exact .inl ⟨k, v, e, σ, hreq, hn, hres, hprov, henv, rfl, ho, hend.symm⟩
+    · rw [look_cons_ne _ _ hnn] at hend; exact absurd hend hstart
+  · by_cases hnn : n' = n
+    · subst hnn
+      rw [look_cons_self] at hend
+      injection hend with hend
+      subst hend
+      exact .inr ⟨hreq, hown, hres, hn, rfl, ho⟩
+    · rw [look_cons_ne _ _ hnn] at hend; exact absurd hend hstart
+  · exact absurd (look_unbind_of _ hend) hstart
+  · exact absurd hend hstart
+
+/-! ## The queue invariant (local to the witness) -/
+
+/-- Every queued job has a queue read in a commit before `k`. -/
+def Jobs (W : RegistryParams N K E Msg) (h : List (CommittedExecution E C)) (k : Nat)
+    (x : RState N E Msg) : Prop :=
+  ∀ j ∈ x.Q, ∃ o : StepOccurrence, o.1 < k ∧ W.QueueReadB h j o = true
+
+/-- The jobs an intake of commit `k` queues have their queue reads in commit `k`. -/
+theorem jobs_intake (hget : ∀ x, W.get (W.enc x) = some x) {h : List (CommittedExecution E C)}
+    {k : Nat} {c : CommittedExecution E C} (hk : h[k]? = some c) {x : RState N E Msg}
+    (hx : W.get c.view.priv = some x) {wi rest : List (LStep E C)} (hw : c.steps = wi ++ rest)
+    {Λk : LView E C} {xk : RState N E Msg} {evs : List (Ev E C (W.prog I τ).In)}
+    (hi : (W.prog I τ).Intake c.view x wi Λk xk evs) (hj : W.Jobs h k x) : W.Jobs h (k + 1) xk := by
+  obtain ⟨-, -, -, -, -, hfacts⟩ := intake hget hi
+  obtain ⟨-, new, hnew, hjobs⟩ := hfacts hx
+  intro j hm
+  rw [hnew] at hm
+  rcases List.mem_append.1 hm with hm | hm
+  · obtain ⟨o, ho, hq⟩ := hj j hm
+    exact ⟨o, Nat.lt_succ_of_lt ho, hq⟩
+  · obtain ⟨i, u, Λr, y, hr, hv, hy, hn, hc, -, -⟩ := hjobs j hm
+    have hlt : i < wi.length := (List.getElem?_eq_some_iff.1 hr).1
+    have hlt' : i + 1 < wi.length := (List.getElem?_eq_some_iff.1 hc).1
+    refine ⟨(k, i), Nat.lt_succ_self k, ?_⟩
+    have h1 : stepAt h (k, i) = some (LStep.read j.2.1 u (Msgs.single j.1)) := by
+      simp only [stepAt, hk, Option.bind_some, hw]; rw [List.getElem?_append_left hlt]; exact hr
+    have h2 : viewAt h (k, i) = some Λr := by
+      simp only [viewAt, hk, Option.bind_some, hw]; rw [take_append_of_le (Nat.le_of_lt hlt)]; exact hv
+    have h3 : stepAt h (k, i + 1) = some (LStep.comp (W.enc (y.push j.1 j.2.1))) := by
+      simp only [stepAt, hk, Option.bind_some, hw]; rw [List.getElem?_append_left hlt']; exact hc
+    unfold QueueReadB
+    rw [h1, h2, h3]
+    dsimp only
+    rw [hy, hget]
+    dsimp only
+    apply decide_eq_true
+    refine ⟨rfl, hn, by simp [RState.push, hn], ?_⟩
+    simp only [RState.push, List.getLast?_concat, hn]
+
+/-- The invariant at the start of commit `k`: the decoded queue's jobs have queue reads
+    before `k`, its sequence numbers form a chain from a watermark `wm`, and every earlier
+    commit that adds an entry took a head job below `wm`. -/
+def Inv (W : RegistryParams N K E Msg) (h : List (CommittedExecution E C)) (k : Nat)
+    (c : CommittedExecution E C) : Prop :=
+  ∃ x, W.get c.view.priv = some x ∧ W.Jobs h k x ∧ ∃ wm, Chain wm x.Q x.nq ∧
+    ∀ k1 < k, ∀ c1, h[k1]? = some c1 → (∃ n p, Registry.Adds W.role c1 n p) →
+      ∃ j, W.headJob c1 = some j ∧ j.2.2 < wm
+
+theorem invariant (hget : ∀ x, W.get (W.enc x) = some x) (hint : W.Interp) {d0 : C}
+    {x00 : RState N E Msg} (h0 : W.get d0 = some x00) (hQ0 : x00.Q = [])
+    {h : List (CommittedExecution E C)} (hl : Linked (some d0) h)
+    (hB : ∀ c ∈ h, (W.prog I τ).B c.view c.steps) :
+    ∀ k c, h[k]? = some c → W.Inv h k c := by
+  obtain ⟨hfirst, hnext⟩ := linked_get hl
+  intro k
+  induction k with
+  | zero =>
+    intro c hc
+    have := hfirst c hc
+    injection this with hd
+    refine ⟨x00, hd ▸ h0, fun j hm => by rw [hQ0] at hm; exact absurd hm List.not_mem_nil, 0, ?_,
+      fun k1 hk1 => absurd hk1 (Nat.not_lt_zero _)⟩
+    rw [hQ0]; exact Nat.zero_le _
+  | succ k ih =>
+    intro c' hc'
+    have hlt : k < h.length := by
+      have := (List.getElem?_eq_some_iff.1 hc').1; omega
+    have hc : h[k]? = some h[k] := List.getElem?_eq_getElem hlt
+    obtain ⟨x, hx, hj, wm, hch, hbd⟩ := ih h[k] hc
+    have hfin := hnext k h[k] c' hc hc'
+    have hBc := hB h[k] (List.getElem_mem hlt)
+    by_cases hne : h[k].steps = []
+    · simp only [commitFinal, hne, lviewAfter, Option.map_some] at hfin
+      injection hfin with hp
+      refine ⟨x, hp ▸ hx, fun j hm => ?_, wm, hch, fun k1 hk1 c1 hc1 hadd => ?_⟩
+      · obtain ⟨o, ho, hq⟩ := hj j hm; exact ⟨o, Nat.lt_succ_of_lt ho, hq⟩
+      · rcases Nat.lt_succ_iff_lt_or_eq.1 hk1 with hk1 | rfl
+        · exact hbd k1 hk1 c1 hc1 hadd
+        · rw [hc] at hc1; injection hc1 with hc1; subst hc1
+          obtain ⟨n, p, Λ', hf, he', he⟩ := hadd
+          simp only [commitFinal, hne, lviewAfter, Option.some.injEq] at hf
+          subst hf; exact absurd he' he
+    · obtain ⟨x0, wi, Λk, xk, evs, o, x', hx0, hi, ht, hw, r, hlx⟩ := commit_shape hBc hne
+      rw [hx] at hx0; injection hx0 with hx0; subst hx0
+      obtain ⟨Λ', rfl⟩ := no_term hget hi ht (hw ▸ hlx)
+      have hv : commitFinal h[k] = some Λ' := by
+        simp only [commitFinal]; exact lexecPath_lviewAfter hlx.2
+      rw [hv] at hfin; injection hfin with hp
+      have hp : Λ'.priv = c'.view.priv := hp
+      have hpr : Λ'.priv = W.enc x' := final_priv (hw ▸ hlx)
+      have hx' : W.get c'.view.priv = some x' := by rw [← hp, hpr]; exact hget x'
+      have hjk := jobs_intake hget hc hx (by rw [hw, List.append_assoc]) hi hj
+      obtain ⟨-, -, hD, -, hchk, -⟩ := intake hget hi
+      have hchk := hchk wm hch
+      rcases ht with ⟨-, rfl⟩ | ⟨m, ρ, s, rest, hq, hT⟩
+      · -- no transition: nothing is added in this commit
+        refine ⟨x', hx', hjk, wm, hchk, fun k1 hk1 c1 hc1 hadd => ?_⟩
+        rcases Nat.lt_succ_iff_lt_or_eq.1 hk1 with hk1 | rfl
+        · exact hbd k1 hk1 c1 hc1 hadd
+        · rw [hc] at hc1; injection hc1 with hc1; subst hc1
+          obtain ⟨n, p, Λ'', hf, he', he⟩ := hadd
+          rw [hv] at hf; injection hf with hf; subst hf
+          apply absurd _ he
+          rw [hint.ent _ _ n (hpr ▸ hget _) ] at he'
+          rw [hint.ent _ _ n hx, ← hD]; exact he'
+      · -- a transition takes the head job `(m, ρ, s)`
+        have hhead : W.headJob h[k] = some (m, ρ, s) :=
+          headJob_of_T hget hx hi (by rw [hw, List.append_assoc]) hq
+        rw [hq] at hchk
+        obtain ⟨hws, hchr⟩ := hchk
+        have hx'Q : x'.Q = rest ∧ x'.nq = xk.nq := by
+          rcases hT with ⟨-, rfl⟩ | ⟨-, rfl⟩ | ⟨_, _, _, _, _, _, _, _, _, _, rfl, -⟩ |
+              ⟨_, _, _, _, _, _, rfl, -⟩ | ⟨_, _, rfl, -⟩ | ⟨_, _, _, _, _, _, _, _, rfl, -⟩ <;>
+            exact ⟨rfl, rfl⟩
+        refine ⟨x', hx', fun j hm => hjk j (by rw [hq, ← hx'Q.1]; exact List.mem_cons_of_mem _ hm),
+          s + 1, by rw [hx'Q.1, hx'Q.2]; exact hchr, fun k1 hk1 c1 hc1 hadd => ?_⟩
+        rcases Nat.lt_succ_iff_lt_or_eq.1 hk1 with hk1 | rfl
+        · obtain ⟨j, hj1, hj2⟩ := hbd k1 hk1 c1 hc1 hadd
+          exact ⟨j, hj1, Nat.lt_succ_of_lt (Nat.lt_of_lt_of_le hj2 hws)⟩
+        · rw [hc] at hc1; injection hc1 with hc1; subst hc1
+          exact ⟨(m, ρ, s), hhead, Nat.lt_succ_self s⟩
+
+/-! ## The addition assignment -/
+
+/-- One step occurrence is the queue read of at most one job. -/
+theorem queueRead_unique {h : List (CommittedExecution E C)} {j1 j2 : Job E Msg}
+    {o : StepOccurrence} (h1 : W.QueueReadB h j1 o = true) (h2 : W.QueueReadB h j2 o = true) :
+    j1 = j2 := by
+  unfold QueueReadB at h1 h2
+  revert h1 h2
+  cases stepAt h o with
+  | none => intro h1; cases h1
+  | some st =>
+  cases st with
+  | read p u v =>
+    cases viewAt h o with
+    | none => intro h1; cases h1
+    | some Λr =>
+    cases stepAt h (o.1, o.2 + 1) with
+    | none => intro h1; cases h1
+    | some st1 =>
+    cases st1 with
+    | comp d1 =>
+      dsimp only
+      cases W.get Λr.priv with
+      | none => intro h1; cases h1
+      | some y =>
+      cases W.get d1 with
+      | none => intro h1; cases h1
+      | some y1 =>
+      intro h1 h2
+      obtain ⟨-, -, -, l1⟩ := of_decide_eq_true h1
+      obtain ⟨-, -, -, l2⟩ := of_decide_eq_true h2
+      rw [l1] at l2; injection l2
+    | _ => intro h1; cases h1
+  | _ => intro h1; cases h1
+
+/-- A commit adds entries of one name at most. -/
+theorem adds_unique_name (hget : ∀ x, W.get (W.enc x) = some x) (hint : W.Interp)
+    {c : CommittedExecution E C} (hB : (W.prog I τ).B c.view c.steps) {n n' : N} {p p' : Ref E}
+    (ha : Registry.Adds W.role c n p) (ha' : Registry.Adds W.role c n' p') : n = n' := by
+  obtain ⟨x0, wi, Λk, xk, evs, o, x', hx0, hi, hw, ⟨Λ', hl⟩, m, ρ, s, rest, -, hcase⟩ :=
+    adds_shape hget hint hB ha
+  have hxD : x'.D = (n, p) :: (xk : RState N E Msg).D := by
+    rcases hcase with ⟨_, _, e, σ, _, _, _, _, _, rfl, -, rfl⟩ | ⟨_, _, _, _, rfl, -⟩ <;> rfl
+  obtain ⟨Λ'', hf, he', he⟩ := ha'
+  have hv : commitFinal c = some Λ' := by simp only [commitFinal]; exact lexecPath_lviewAfter hl.2
+  rw [hv] at hf; injection hf with hf; subst hf
+  have hpr : Λ'.priv = W.enc x' := final_priv (hw ▸ hl)
+  obtain ⟨-, -, hD, -, -, -⟩ := intake hget hi
+  by_cases hnn : n = n'
+  · exact hnn
+  exfalso
+  apply he
+  have h1 : W.get Λ'.priv = some x' := by rw [hpr]; exact hget x'
+  rw [hint.ent _ _ n' h1, hxD, look_cons_ne _ _ hnn] at he'
+  rw [hint.ent _ _ n' hx0, ← hD]; exact he'
+
+/-- The index of the first spawn of a local execution. -/
+def firstSpawn : List (LStep E C) → Nat
+  | [] => 0
+  | .spawn .. :: _ => 0
+  | _ :: w => firstSpawn w + 1
+
+theorem firstSpawn_append : ∀ (wi : List (LStep E C)) (rest : List (LStep E C)),
+    (∀ s ∈ wi, (∃ p u v, s = LStep.read p u v) ∨ ∃ d, s = LStep.comp d) →
+    firstSpawn (wi ++ rest) = wi.length + firstSpawn rest
+  | [], _, _ => by simp
+  | s :: wi, rest, h => by
+    rcases h s List.mem_cons_self with ⟨p, u, v, rfl⟩ | ⟨d, rfl⟩ <;>
+    · simp only [List.cons_append, firstSpawn, List.length_cons]
+      rw [firstSpawn_append wi rest (fun s hs => h s (List.mem_cons_of_mem _ hs))]
+      omega
+
+/-- The test of the scan: a queue read of job `j` no later than commit `k`. -/
+def searchTest (W : RegistryParams N K E Msg) (h : List (CommittedExecution E C)) (k : Nat)
+    (j : Job E Msg) (o : StepOccurrence) : Bool :=
+  decide (o.1 ≤ k) && W.QueueReadB h j o
+
+/-- The request occurrence assigned to an addition in commit `k`: the queue read of the head
+    job that commit takes, found by a scan of the history. -/
+def request [Inhabited Msg] (W : RegistryParams N K E Msg) (h : List (CommittedExecution E C))
+    (k : Nat) (_ : N) : MessageOccurrence Msg :=
+  match h[k]?.bind W.headJob with
+  | some j =>
+    match findFirst (W.searchTest h k j) (occsFrom 0 h) with
+    | some o => ⟨o, j.1, 0⟩
+    | none => ⟨(0, 0), j.1, 0⟩
+  | none => ⟨(0, 0), default, 0⟩
+
+/-- The spawn index assigned to an addition in commit `k`. -/
+def spawnIndex (h : List (CommittedExecution E C)) (k : Nat) (_ : N) : Nat :=
+  match h[k]? with
+  | some c => firstSpawn c.steps
+  | none => 0
+
+/-- The request occurrence of an addition: the queue read of the commit's head job, no later
+    than the commit. -/
+theorem request_spec [Inhabited Msg] (hget : ∀ x, W.get (W.enc x) = some x) (hint : W.Interp)
+    {h : List (CommittedExecution E C)} (hB : ∀ c ∈ h, (W.prog I τ).B c.view c.steps)
+    {k : Nat} {c : CommittedExecution E C} (hk : h[k]? = some c) (hinv : W.Inv h k c)
+    {n : N} {p : Ref E} (hadd : Registry.Adds W.role c n p) :
+    ∃ o j, W.headJob c = some j ∧ W.request h k n = ⟨o, j.1, 0⟩ ∧ W.QueueReadB h j o = true ∧
+      o.1 ≤ k := by
+  obtain ⟨x, hx, hj, -⟩ := hinv
+  obtain ⟨x0, wi, Λk, xk, evs, o, x', hx0, hi, hw, -, m, ρ, s, rest, hq, -⟩ :=
+    adds_shape hget hint (hB c (List.mem_of_getElem? hk)) hadd
+  rw [hx] at hx0; injection hx0 with hx0; subst hx0
+  have hjk := jobs_intake hget hk hx (by rw [hw, List.append_assoc]) hi hj
+  have hhead : W.headJob c = some (m, ρ, s) :=
+    headJob_of_T hget hx hi (by rw [hw, List.append_assoc]) hq
+  obtain ⟨o1, ho1, hq1⟩ := hjk (m, ρ, s) (by rw [hq]; exact List.mem_cons_self)
+  -- the queue read is an occurrence of the history
+  obtain ⟨⟨u, v, hs, -⟩, -⟩ := queueRead_sound hget hB hq1
+  have hmem : o1 ∈ occsFrom 0 h := by
+    cases hk1 : h[o1.1]? with
+    | none => simp [stepAt, hk1] at hs
+    | some c1 =>
+      have : c1.steps[o1.2]? = some (LStep.read ρ u v) := by simpa [stepAt, hk1] using hs
+      have := mem_occsFrom 0 h o1.1 o1.2 c1 hk1 (List.getElem?_eq_some_iff.1 this).1
+      rw [Nat.zero_add] at this; exact this
+  have ht : W.searchTest h k (m, ρ, s) o1 = true := by
+    simp only [searchTest, Bool.and_eq_true, decide_eq_true_eq]; exact ⟨Nat.le_of_lt_succ ho1, hq1⟩
+  obtain ⟨o2, ho2⟩ := findFirst_exists hmem ht
+  have ht2 := findFirst_some ho2
+  simp only [searchTest, Bool.and_eq_true, decide_eq_true_eq] at ht2
+  refine ⟨o2, (m, ρ, s), hhead, ?_, ht2.2, ht2.1⟩
+  unfold request
+  rw [hk, Option.bind_some, hhead]
+  dsimp only
+  rw [ho2]
+
+/-- The Create fragment has the provisioning effect of C4.2 with no access grant and no
+    handover: the spawn at `n₀ + 1`, and the child holding exactly its spawn end's dual. -/
+theorem create_effect {Λ Λk : LView E C} {wi : List (LStep E C)} {xk : RState N E Msg}
+    {d' d'' v : C} {e : E} {σ : Sign} {ρ : Ref E} {m : Msg}
+    (hwi : lviewAfter Λ wi = some Λk)
+    (hprov : W.role.provider.prov { Λk with priv := W.enc xk + v } none m v [])
+    (henv : CreationEnvironment W.ρE v ⟨e, σ.flip⟩ [] none) :
+    Provider.ProvisioningEffectAt (CreationEnvironment W.ρE) W.role.provider m none [] Λ
+      (wi ++ W.createFrag (W.enc xk) d' v e σ ρ m ++ [LStep.comp d'']) [wi.length + 1]
+      (wi.length + 1) ⟨e, σ⟩ := by
+  refine ⟨v, [], none, ?_, ?_, fun _ h => absurd h List.not_mem_nil, rfl, henv, ?_, ?_⟩
+  · rw [getElem?_mid _ _ _ (by simp [createFrag, okFrag])]; rfl
+  · refine ⟨{ Λk with priv := W.enc xk + v }, ?_, hprov⟩
+    rw [take_mid _ _ _ (by simp [createFrag, okFrag]), lviewAfter_append, hwi]
+    rfl
+  · intro j
+    constructor
+    · intro h
+      rcases List.mem_cons.1 h with h | h
+      · exact .inl h
+      · exact absurd h List.not_mem_nil
+    · rintro (h | ⟨a, ha, -⟩ | ⟨hd, hh, -⟩)
+      · rw [h]; exact List.mem_cons_self
+      · exact absurd ha List.not_mem_nil
+      · cases hh
+  · intro r
+    have n2 : wi.length + 1 + 1 ≠ wi.length + 1 := Nat.succ_ne_self _
+    have n3 : wi.length + 1 + 1 + 1 ≠ wi.length + 1 :=
+      Nat.ne_of_gt (Nat.lt_of_lt_of_le (Nat.lt_succ_self _) (Nat.le_add_right _ 1))
+    have n4 : wi.length + 1 + 1 + 1 + 1 ≠ wi.length + 1 :=
+      Nat.ne_of_gt (Nat.lt_of_lt_of_le (Nat.lt_succ_self _) (Nat.le_add_right _ 2))
+    have hc : Provider.childHeld ⟨e, σ⟩ (wi.length + 1)
+        (wi ++ W.createFrag (W.enc xk) d' v e σ ρ m ++ [LStep.comp d'']) = [(⟨e, σ⟩ : Ref E).dual] := by
+      unfold Provider.childHeld
+      rw [List.append_assoc, childFold_append,
+        childFold_before _ _ 0 wi (by rw [Nat.zero_add]; exact Nat.le_succ _), Nat.zero_add]
+      simp only [createFrag, okFrag, List.cons_append, List.nil_append, Provider.childFold,
+        Provider.childStep, n2, n3, n4, ↓reduceIte]
+    rw [hc]
+    constructor
+    · intro h
+      rcases List.mem_cons.1 h with h | h
+      · exact .inl h
+      · exact absurd h List.not_mem_nil
+    · rintro (h | ⟨a, ha, -⟩ | ⟨hd, hh, -⟩)
+      · rw [h]; exact List.mem_cons_self
+      · exact absurd ha List.not_mem_nil
+      · cases hh
+
+theorem owned_okFrag {Λk Λ'' : LView E C} {d' d'' : C} {ρ : Ref E} {m : Msg} {Ns : List (Ref E)}
+    (h : lviewAfter Λk (W.okFrag d' ρ m Ns ++ [LStep.comp d'']) = some Λ'') : Λ''.owned = Λk.owned := by
+  simp only [okFrag, List.cons_append, List.nil_append, lviewAfter, lapply, Option.bind_some,
+    Option.some.injEq] at h
+  subst h; rfl
+
+/-- Commits that add take head jobs above the watermark of the invariant. -/
+theorem head_above (hget : ∀ x, W.get (W.enc x) = some x) (hint : W.Interp)
+    {h : List (CommittedExecution E C)} {k : Nat} {c : CommittedExecution E C}
+    (hB : (W.prog I τ).B c.view c.steps) (hinv : W.Inv h k c) {n : N} {p : Ref E}
+    (hadd : Registry.Adds W.role c n p) :
+    ∃ wm, (∀ k1 < k, ∀ c1, h[k1]? = some c1 → (∃ n p, Registry.Adds W.role c1 n p) →
+      ∃ j, W.headJob c1 = some j ∧ j.2.2 < wm) ∧ ∃ j, W.headJob c = some j ∧ wm ≤ j.2.2 := by
+  obtain ⟨x, hx, -, wm, hch, hbd⟩ := hinv
+  obtain ⟨x0, wi, Λk, xk, evs, o, x', hx0, hi, hw, -, m, ρ, s, rest, hq, -⟩ :=
+    adds_shape hget hint hB hadd
+  rw [hx] at hx0; injection hx0 with hx0; subst hx0
+  obtain ⟨-, -, -, -, hchk, -⟩ := intake hget hi
+  have hchk := hchk wm hch
+  rw [hq] at hchk
+  exact ⟨wm, hbd, (m, ρ, s), headJob_of_T hget hx hi (by rw [hw, List.append_assoc]) hq, hchk.1⟩
+
+/-- C5.2 (2) for the registry witness: the additions of a linked history from an empty queue
+    have an assignment of accepted requests, injective, with disjoint Create effects. -/
+theorem addition_assignment [Inhabited Msg] (hget : ∀ x, W.get (W.enc x) = some x)
+    (hint : W.Interp) {d0 : C} {x00 : RState N E Msg} (h0 : W.get d0 = some x00)
+    (hQ0 : x00.Q = []) {h : List (CommittedExecution E C)} (hl : Linked (some d0) h)
+    (hB : ∀ c ∈ h, (W.prog I τ).B c.view c.steps) :
+    Nonempty (Registry.AdditionAssignment W.role W.ρE h) := by
+  have hinv := invariant hget hint h0 hQ0 hl hB
+  refine ⟨{ request := W.request h, spawnIndex := spawnIndex h,
+            effect := fun k n => [spawnIndex h k n], ok := ?_, injective := ?_, disjoint := ?_ }⟩
+  · intro k c n p hk hadd
+    have hBc := hB c (List.mem_of_getElem? hk)
+    obtain ⟨o1, j, hhead, hreq, hqr, hle⟩ := request_spec hget hint hB hk (hinv k c hk) hadd
+    obtain ⟨⟨u, v, hs, hcnt⟩, Λ, hv, hallow, -⟩ := queueRead_sound hget hB hqr
+    obtain ⟨x0, wi, Λk, xk, evs, o, x', hx0, hi, hw, ⟨Λ', hl'⟩, m, ρ, s, rest, hq, hcase⟩ :=
+      adds_shape hget hint hBc hadd
+    have hhead' : W.headJob c = some (m, ρ, s) :=
+      headJob_of_T hget hx0 hi (by rw [hw, List.append_assoc]) hq
+    rw [hhead] at hhead'; injection hhead' with hj; subst hj
+    obtain ⟨hwi, honly, -, hres, -, -⟩ := intake hget hi
+    rw [hreq]
+    refine ⟨ρ, ⟨u, v, hs, hcnt⟩, hle, ⟨Λ, hv, hallow⟩, ?_⟩
+    obtain ⟨Λa, hfa, hea, hsa⟩ := hadd
+    rcases hcase with ⟨κ, w, e, σ, hreqm, -, -, hprov, henv, hx', ho, rfl⟩ |
+        ⟨hreqm, hown, hnres, -, hx', ho⟩
+    · refine .inl ⟨κ, hreqm, ?_, Λa, hfa, hea, hsa⟩
+      have hsp : spawnIndex h k n = wi.length + 1 := by
+        simp only [spawnIndex, hk, hw, List.append_assoc]
+        rw [firstSpawn_append wi _ honly]
+        simp [ho, createFrag, firstSpawn]
+      rw [hsp, hw, ho]
+      exact create_effect hwi hprov henv
+    · refine .inr ⟨hreqm, Λa, hfa, ?_, ?_⟩
+      · have hf : lviewAfter Λk (o ++ [LStep.comp (W.enc x')]) = some Λa := by
+          simp only [commitFinal, hw, List.append_assoc] at hfa
+          rw [lviewAfter_append, hwi] at hfa; exact hfa
+        rw [ho] at hf
+        rw [owned_okFrag hf]; exact hown
+      · have hpr : Λa.priv = W.enc x' := by
+          have := lexecPath_lviewAfter hl'.2
+          simp only [commitFinal] at hfa
+          rw [this] at hfa; injection hfa with hfa; subst hfa
+          exact final_priv (hw ▸ hl')
+        have h1 : W.get Λa.priv = some x' := by rw [hpr]; exact hget x'
+        rw [hint.reserved _ _ p h1, hx']
+        exact hnres
+  · intro k k' c c' n n' p p' hk hk' ha ha' hne heq
+    by_cases hkk : k = k'
+    · subst hkk
+      rw [hk] at hk'; injection hk' with hk'; subst hk'
+      exact hne (by rw [adds_unique_name hget hint (hB c (List.mem_of_getElem? hk)) ha ha'])
+    · obtain ⟨o1, j1, hh1, hr1, hq1, -⟩ := request_spec hget hint hB hk (hinv k c hk) ha
+      obtain ⟨o2, j2, hh2, hr2, hq2, -⟩ := request_spec hget hint hB hk' (hinv k' c' hk') ha'
+      rw [hr1, hr2] at heq
+      injection heq with ho
+      subst ho
+      have hj := queueRead_unique hq1 hq2
+      subst hj
+      rcases Nat.lt_or_gt_of_ne hkk with hlt | hlt
+      · obtain ⟨wm, hbd, j, hj, hge⟩ :=
+          head_above hget hint (hB c' (List.mem_of_getElem? hk')) (hinv k' c' hk') ha'
+        obtain ⟨j', hj', hlt'⟩ := hbd k hlt c hk ⟨n, p, ha⟩
+        rw [hh2] at hj; injection hj with hj; subst hj
+        rw [hh1] at hj'; injection hj' with hj'; subst hj'
+        exact Nat.lt_irrefl _ (Nat.lt_of_lt_of_le hlt' hge)
+      · obtain ⟨wm, hbd, j, hj, hge⟩ :=
+          head_above hget hint (hB c (List.mem_of_getElem? hk)) (hinv k c hk) ha
+        obtain ⟨j', hj', hlt'⟩ := hbd k' hlt c' hk' ⟨n', p', ha'⟩
+        rw [hh1] at hj; injection hj with hj; subst hj
+        rw [hh2] at hj'; injection hj' with hj'; subst hj'
+        exact Nat.lt_irrefl _ (Nat.lt_of_lt_of_le hlt' hge)
+  · intro k c n n' p p' hk ha ha' hne
+    exact absurd (adds_unique_name hget hint (hB c (List.mem_of_getElem? hk)) ha ha') hne
+
+/-! ## Consistency -/
+
+theorem lviewAfter_owned_rc :
+    ∀ (w : List (LStep E C)) {Λ Λ2 : LView E C},
+      (∀ s ∈ w, (∃ p u v, s = LStep.read p u v) ∨ ∃ d, s = LStep.comp d) →
+      lviewAfter Λ w = some Λ2 → Λ2.owned = Λ.owned
+  | [], _, _, _, h => by cases h; rfl
+  | s :: w, Λ, Λ2, hrc, h => by
+    rcases hrc s List.mem_cons_self with ⟨p, u, v, rfl⟩ | ⟨d, rfl⟩
+    · have := lviewAfter_owned_rc w (fun s hs => hrc s (List.mem_cons_of_mem _ hs)) h
+      exact this
+    · have := lviewAfter_owned_rc w (fun s hs => hrc s (List.mem_cons_of_mem _ hs)) h
+      exact this
+
+/-- What a transition's fragment does to ownership, the reserved list and the table: it keeps
+    every endpoint owned, keeps `Res`, and every entry afterwards is an old entry or an
+    endpoint owned at the end and not reserved. -/
+theorem frag_owned {ℓ : C → C → Prop} {Λk Λ' : LView E C} {xk x' : RState N E Msg}
+    {o : List (LStep E C)} {d : C} (ht : (o = [] ∧ x' = xk) ∨ W.T Λk xk o x')
+    (hp : LExecPath ℓ Λk (o ++ [LStep.comp d]) (some Λ')) :
+    (∀ r, Λk.owned r → Λ'.owned r) ∧ x'.res = xk.res ∧
+      ∀ n p, look n x'.D = some p → look n xk.D = some p ∨ (Λ'.owned p ∧ p ∉ xk.res) := by
+  rcases ht with ⟨rfl, rfl⟩ | ⟨m, ρ, s, rest, -, ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
+      ⟨n0, k, v, e, σ, -, -, hres, -, -, rfl, rfl⟩ | ⟨n0, f, -, hown, hres, -, rfl, rfl⟩ |
+      ⟨n0, -, rfl, rfl⟩ | ⟨n0, q, f, σ, -, -, -, -, rfl, rfl⟩⟩
+  · simp only [List.nil_append, LExecPath, lapply, Option.some.injEq] at hp
+    obtain ⟨-, rfl⟩ := hp
+    exact ⟨fun _ h => h, rfl, fun _ _ h => .inl h⟩
+  · simp only [List.nil_append, LExecPath, lapply, Option.some.injEq] at hp
+    obtain ⟨-, rfl⟩ := hp
+    exact ⟨fun _ h => h, rfl, fun _ _ h => .inl h⟩
+  · simp only [refFrag, List.cons_append, List.nil_append, LExecPath, lapply,
+      Option.some.injEq] at hp
+    obtain ⟨-, -, -, rfl⟩ := hp
+    exact ⟨fun _ h => h, rfl, fun _ _ h => .inl h⟩
+  · simp only [createFrag, okFrag, List.cons_append, List.nil_append, LExecPath, lapply,
+      Option.some.injEq] at hp
+    obtain ⟨-, -, -, -, -, rfl⟩ := hp
+    refine ⟨fun _ h => .inl h, rfl, fun n p hl => ?_⟩
+    by_cases hn : n0 = n
+    · subst hn; rw [look_cons_self] at hl; injection hl with hl; subst hl
+      exact .inr ⟨.inr rfl, hres⟩
+    · rw [look_cons_ne _ _ hn] at hl; exact .inl hl
+  · simp only [okFrag, List.cons_append, List.nil_append, LExecPath, lapply,
+      Option.some.injEq] at hp
+    obtain ⟨-, -, -, rfl⟩ := hp
+    refine ⟨fun _ h => h, rfl, fun n p hl => ?_⟩
+    by_cases hn : n0 = n
+    · subst hn; rw [look_cons_self] at hl; injection hl with hl; subst hl
+      exact .inr ⟨hown, hres⟩
+    · rw [look_cons_ne _ _ hn] at hl; exact .inl hl
+  · simp only [okFrag, List.cons_append, List.nil_append, LExecPath, lapply,
+      Option.some.injEq] at hp
+    obtain ⟨-, -, -, rfl⟩ := hp
+    exact ⟨fun _ h => h, rfl, fun _ _ hl => .inl (look_unbind_of _ hl)⟩
+  · simp only [lookFrag, okFrag, List.cons_append, List.nil_append, LExecPath, lapply, LLegal,
+      Option.some.injEq] at hp
+    obtain ⟨⟨-, hfresh⟩, -, -, -, -, rfl⟩ := hp
+    refine ⟨fun r hr => ⟨.inl (.inl hr), .inl fun he => hfresh ⟨r.sign, ?_⟩⟩, rfl,
+      fun _ _ h => .inl h⟩
+    subst he; exact hr
+
+/-- C5.2 (1) for the registry witness: every commit is consistent. -/
+theorem consistent (hget : ∀ x, W.get (W.enc x) = some x) (hint : W.Interp) {ℓ : C → C → Prop}
+    {c : CommittedExecution E C} (hB : (W.prog I τ).B c.view c.steps) :
+    Registry.Consistent W.role ℓ c.view c.steps := by
+  intro Λ' hl
+  obtain ⟨x0, wi, Λk, xk, evs, o, x', hx0, hi, ht, hw, -⟩ := commit_shape hB hl.1
+  obtain ⟨hwi, honly, hD, hres, -, -⟩ := intake hget hi
+  rw [hw, List.append_assoc] at hl
+  have hp := lexecPath_append hl.2 hwi
+  obtain ⟨hkeep, hres', hnew⟩ := frag_owned ht hp
+  have hown := lviewAfter_owned_rc wi honly hwi
+  have hpr : Λ'.priv = W.enc x' := by
+    rw [CEM.lexec_priv hl, ← List.append_assoc, lpriv_append_comp]
+  have h1 : W.get Λ'.priv = some x' := by rw [hpr]; exact hget x'
+  refine ⟨fun hall p hp' => ?_, fun hun n p he hr => ?_⟩
+  · rcases hp' with ⟨n, he⟩ | hr
+    · rw [hint.ent _ _ n h1] at he
+      rcases hnew n p he with he | ⟨ho, -⟩
+      · apply hkeep; rw [hown]; apply hall
+        exact .inl ⟨n, by rw [hint.ent _ _ n hx0, ← hD]; exact he⟩
+      · exact ho
+    · rw [hint.reserved _ _ p h1, hres', hres] at hr
+      apply hkeep; rw [hown]; apply hall
+      exact .inr ((hint.reserved _ _ p hx0).2 hr)
+  · rw [hint.ent _ _ n h1] at he
+    rw [hint.reserved _ _ p h1, hres', hres] at hr
+    rcases hnew n p he with he | ⟨-, hnr⟩
+    · exact hun n p (by rw [hint.ent _ _ n hx0, ← hD]; exact he) ((hint.reserved _ _ p hx0).2 hr)
+    · exact hnr (hres ▸ hr)
+
+/-! ## Conformance to contract R -/
+
+/-- The answer messages of the witness are the protocol's answers: `ok N` and `refused`. -/
+structure Answers (W : RegistryParams N K E Msg) : Prop where
+  ok : ∀ m Ns, W.π.ans (W.okMsg m Ns) = some (m, .ok Ns)
+  refused : ∀ m, W.π.ans (W.refMsg m) = some (m, .refused)
+
+/-- X1 for the registry witness: every ok-answer to one of its requests is grounded in an
+    accepted read of that request and in the effect of C5.2 in its own commit, judged on the
+    committed table. -/
+theorem answers_grounded (hans : W.Answers) (hget : ∀ x, W.get (W.enc x) = some x)
+    (hint : W.Interp) {d0 : C} {x00 : RState N E Msg} (h0 : W.get d0 = some x00)
+    (hQ0 : x00.Q = []) {h : List (CommittedExecution E C)} (hl : Linked (some d0) h)
+    (hB : ∀ c ∈ h, (W.prog I τ).B c.view c.steps) :
+    AnswersGrounded W.π (fun v => W.role.request v ≠ none ∨ W.role.provider.isRequest v)
+      (Registry.Acceptance W.role) (Registry.Result W.role W.ρE) h := by
+  intro mo cb m Ns ⟨⟨d, v, hst, hcnt⟩, hans'⟩ _
+  cases hk : h[mo.step.1]? with
+  | none => simp [stepAt, hk] at hst
+  | some c =>
+  have hs : c.steps[mo.step.2]? = some (LStep.write cb d v) := by simpa [stepAt, hk] using hst
+  have hBc := hB c (List.mem_of_getElem? hk)
+  obtain ⟨x, hx, hj, -⟩ := invariant hget hint h0 hQ0 hl hB mo.step.1 c hk
+  have hne : c.steps ≠ [] := fun he => by rw [he] at hs; simp at hs
+  obtain ⟨x0, wi, Λk, xk, evs, o, x', hx0, hi, ht, hw, r, hlx⟩ := commit_shape hBc hne
+  rw [hx] at hx0; injection hx0 with hx0; subst hx0
+  obtain ⟨Λ', rfl⟩ := no_term hget hi ht (hw ▸ hlx)
+  have hfin : Registry.finalView c.view c.steps = some Λ' := lexecPath_lviewAfter hlx.2
+  have hpr : Λ'.priv = W.enc x' := final_priv (hw ▸ hlx)
+  have h1 : W.get Λ'.priv = some x' := by rw [hpr]; exact hget x'
+  obtain ⟨hwi, honly, hD, hres, -, -⟩ := intake hget hi
+  have hjk := jobs_intake hget hk hx (by rw [hw, List.append_assoc]) hi hj
+  have hfk : lviewAfter Λk (o ++ [LStep.comp (W.enc x')]) = some Λ' := by
+    have := hfin
+    simp only [Registry.finalView, hw, List.append_assoc] at this
+    rw [lviewAfter_append, hwi] at this; exact this
+  have hmem : LStep.write cb d v ∈ c.steps := List.mem_of_getElem? hs
+  rw [hw] at hmem
+  replace hmem : LStep.write cb d v ∈ o := by
+    rcases List.mem_append.1 hmem with hmem | hmem
+    · rcases List.mem_append.1 hmem with hmem | hmem
+      · rcases honly _ hmem with ⟨_, _, _, h⟩ | ⟨_, h⟩ <;> cases h
+      · exact hmem
+    · simp at hmem
+  rcases ht with ⟨rfl, -⟩ | ⟨m0, ρ, s, rest, hq, hT⟩
+  · cases hmem
+  -- the head job's accepted read
+  obtain ⟨o1, ho1, hq1⟩ := hjk (m0, ρ, s) (by rw [hq]; exact List.mem_cons_self)
+  obtain ⟨hread, Λr, hv, hallow, hreq⟩ := queueRead_sound hget hB hq1
+  have hle : o1.1 ≤ mo.step.1 := Nat.le_of_lt_succ ho1
+  -- an ok-answer of a fragment is the answer to the head job
+  have okAns : ∀ Ns0, v = Msgs.single (W.okMsg m0 Ns0) → m = m0 ∧ Ns = Ns0 := by
+    intro Ns0 hv0
+    rw [hv0] at hcnt
+    rw [count_single_pos (Nat.lt_of_le_of_lt (Nat.zero_le _) hcnt), hans.ok] at hans'
+    injection hans' with hans'
+    injection hans' with hm hN
+    injection hN with hN
+    exact ⟨hm.symm, hN.symm⟩
+  have start : ∀ n, W.role.ent c.view.priv n = look n xk.D := fun n => by
+    rw [hint.ent _ _ n hx, hD]
+  have stop : ∀ n, W.role.ent Λ'.priv n = look n x'.D := fun n => hint.ent _ _ n h1
+  rcases hT with ⟨rfl, -⟩ | ⟨rfl, -⟩ |
+      ⟨n, κ, w, e, σ, hreqm, hn, -, hprov, henv, hx', rfl⟩ |
+      ⟨n, f, hreqm, hown, hnres, hn, hx', rfl⟩ | ⟨n, hreqm, hx', rfl⟩ |
+      ⟨n, q, f, σ, hreqm, hq', -, -, hx', rfl⟩
+  · cases hmem
+  · simp only [refFrag, List.mem_cons, LStep.write.injEq, List.mem_nil_iff, or_false,
+      reduceCtorEq, false_or] at hmem
+    obtain ⟨-, -, rfl⟩ := hmem
+    rw [count_single_pos (Nat.lt_of_le_of_lt (Nat.zero_le _) hcnt), hans.refused] at hans'
+    cases hans'
+  · simp only [createFrag, okFrag, List.mem_cons, LStep.write.injEq, List.mem_nil_iff, or_false,
+      reduceCtorEq, false_or] at hmem
+    obtain ⟨rfl, -, hv0⟩ := hmem
+    obtain ⟨rfl, rfl⟩ := okAns [] hv0
+    refine ⟨⟨o1, m, 0⟩, hread, rfl, hle, ⟨Λr, hv, .inl ⟨hreq, hallow⟩⟩, mo.step.1, c,
+      [wi.length + 1], hle, Nat.le_refl _, hk, .inr (.inl ⟨n, κ, wi.length + 1, ⟨e, σ⟩, hreqm, rfl,
+        ?_, Λ', hfin, ?_, ?_⟩)⟩
+    · rw [hw]; exact create_effect hwi hprov henv
+    · rw [stop, hx']; exact look_cons_self _ _ _
+    · rw [start, hn]; intro h; cases h
+  · simp only [okFrag, List.mem_cons, LStep.write.injEq, List.mem_nil_iff, or_false,
+      reduceCtorEq, false_or] at hmem
+    obtain ⟨rfl, -, hv0⟩ := hmem
+    obtain ⟨rfl, rfl⟩ := okAns [] hv0
+    refine ⟨⟨o1, m, 0⟩, hread, rfl, hle, ⟨Λr, hv, .inl ⟨hreq, hallow⟩⟩, mo.step.1, c,
+      [], hle, Nat.le_refl _, hk, .inr (.inr (.inl ⟨rfl, n, f, hreqm, rfl, Λ', hfin, ?_, ?_, ?_, ?_⟩))⟩
+    · rw [stop, hx']; exact look_cons_self _ _ _
+    · rw [owned_okFrag hfk]; exact hown
+    · rw [hint.reserved _ _ f h1, hx']; exact hnres
+    · rw [start, hn]; intro h; cases h
+  · simp only [okFrag, List.mem_cons, LStep.write.injEq, List.mem_nil_iff, or_false,
+      reduceCtorEq, false_or] at hmem
+    obtain ⟨rfl, -, hv0⟩ := hmem
+    obtain ⟨rfl, rfl⟩ := okAns [] hv0
+    refine ⟨⟨o1, m, 0⟩, hread, rfl, hle, ⟨Λr, hv, .inl ⟨hreq, hallow⟩⟩, mo.step.1, c,
+      [], hle, Nat.le_refl _, hk, .inr (.inr (.inr (.inl ⟨rfl, n, hreqm, rfl, Λ', hfin, ?_⟩)))⟩
+    rw [stop, hx']; exact look_unbind_self _ _
+  · simp only [lookFrag, okFrag, List.mem_cons, LStep.write.injEq, List.mem_nil_iff, or_false,
+      reduceCtorEq, false_or] at hmem
+    obtain ⟨rfl, -, hv0⟩ := hmem
+    obtain ⟨rfl, rfl⟩ := okAns [⟨f, σ⟩] hv0
+    refine ⟨⟨o1, m, 0⟩, hread, rfl, hle, ⟨Λr, hv, .inl ⟨hreq, hallow⟩⟩, mo.step.1, c,
+      [wi.length + 0, wi.length + 1], hle, Nat.le_refl _, hk,
+      .inl ⟨n, hreqm, wi.length + 0, wi.length + 1, q, f, σ, ?_, .inl (by rw [start]; exact hq'),
+        ?_, rfl, fun j => ?_⟩⟩
+    · rw [hw, getElem?_mid _ _ _ (by simp [lookFrag, okFrag])]; rfl
+    · rw [hw, getElem?_mid _ _ _ (by simp [lookFrag, okFrag])]; rfl
+    · simp only [List.mem_cons, List.mem_nil_iff, or_false]
+
+/-- C5.2 (contract R) for the registry witness, on a linked history of its commits from an
+    empty queue: consistency, additions with their assignment, X1 and X2. -/
+theorem registry_contract [Inhabited Msg] (hans : W.Answers)
+    (hstop : StopReserved W.π (fun v => W.role.request v ≠ none ∨ W.role.provider.isRequest v))
+    (hget : ∀ x, W.get (W.enc x) = some x) (hint : W.Interp) {ℓ : C → C → Prop} {d0 : C}
+    {x00 : RState N E Msg} (h0 : W.get d0 = some x00) (hQ0 : x00.Q = [])
+    {h : List (CommittedExecution E C)} (hl : Linked (some d0) h)
+    (hB : ∀ c ∈ h, (W.prog I τ).B c.view c.steps) :
+    Registry.Contract W.role W.π W.ρE ℓ h :=
+  ⟨fun c hc => consistent hget hint (hB c hc), addition_assignment hget hint h0 hQ0 hl hB,
+    answers_grounded hans hget hint h0 hQ0 hl hB, hstop⟩
+
+end RegistryParams
+
+/-! ## Run-level corollary -/
+
+section Run
+
+variable {Wk X U E0 : Type} [DecidableEq U] [DecidableEq E0] [DecidableEq X]
+variable {ℓ : Msgs Msg → Msgs Msg → Prop}
+
+/-- C5.2 along a Core run: a registry executor `cre` whose commits follow the witness
+    (conformance, SEM S3) and whose creation data decode to a state with an empty queue
+    satisfies contract R on its retained history at every prefix of the run, restores
+    included. -/
+theorem RegistryParams.registry_conforms [Inhabited Msg] {W : RegistryParams N K (CName E0 X) Msg}
+    {I : Instance (CName E0 X) (Msgs Msg)} {τ : I.T}
+    {M0 : RawState4 U (CName E0 X) (Msgs Msg)} {tr : List (TraceStep Wk X U (CName E0 X) (Msgs Msg))}
+    (hrun : CoreRun ℓ M0 tr) (hv : Valid4 M0) (hans : W.Answers)
+    (hstop : StopReserved W.π (fun v => W.role.request v ≠ none ∨ W.role.provider.isRequest v))
+    (hget : ∀ x, W.get (W.enc x) = some x) (hint : W.Interp) {cre : Cre U}
+    (hinit : ∀ t ≤ tr.length, ∀ d, creData M0 (stateAt M0 tr t).k.J cre = some d →
+      ∃ x, W.get d = some x ∧ x.Q = [])
+    (hB : ConformsThroughout (fun h => ∀ c ∈ h, (W.prog I τ).B c.view c.steps) cre tr) :
+    ConformsThroughout (Registry.Contract W.role W.π W.ρE ℓ) cre tr := by
+  intro t ht
+  have hl := retained_linked hrun hv t ht cre
+  have hB' := hB t ht
+  cases hh : retainedHistory cre (tr.take t) with
+  | nil =>
+    have hA : Registry.AdditionAssignment W.role W.ρE ([] : List (CommittedExecution _ (Msgs Msg))) :=
+      { request := fun _ _ => { step := (0, 0), message := default, copy := 0 }
+        spawnIndex := fun _ _ => 0
+        effect := fun _ _ => []
+        ok := fun _ _ _ _ hk => by simp at hk
+        injective := fun _ _ _ _ _ _ _ _ hk => by simp at hk
+        disjoint := fun _ _ _ _ _ _ hk => by simp at hk }
+    exact ⟨fun _ h => absurd h List.not_mem_nil, ⟨hA⟩,
+      answers_grounded_of_no_answer fun mo _ _ _ _ ⟨⟨_, _, hst, _⟩, _⟩ => by simp [stepAt] at hst,
+      hstop⟩
+  | cons c h' =>
+    rw [hh] at hl hB'
+    have hd := hl.1
+    obtain ⟨x, hx, hxQ⟩ := hinit t ht _ hd
+    exact RegistryParams.registry_contract hans hstop hget hint hx hxQ (hd ▸ hl) hB'
+
+end Run
+
+end Witness
+
+end Entelia.Core

@@ -353,7 +353,9 @@ theorem jobs_invariant (hget : ∀ x, W.get (W.enc x) = some x) {d0 : C}
       · exact hjk
       · exact jobs_sub hjk (fun j hm => by rw [hxk]; exact List.mem_cons_of_mem _ hm)
 
-/-! ## The provisioning fragment -/
+end ProviderParams
+
+/-! ## Generic facts on positions and the child's endpoints -/
 
 theorem getElem?_mid {α : Type} (wi L M : List α) {i : Nat} (hi : i < L.length) :
     (wi ++ L ++ M)[wi.length + i]? = L[i]? := by
@@ -388,6 +390,12 @@ theorem childFold_before (q : Ref E) (i : Nat) :
     have : Provider.childStep ([] : List (Ref E)) t = [] := by cases t <;> simp [Provider.childStep]
     rw [this]
     exact childFold_before q i (j + 1) w h'
+
+namespace ProviderParams
+
+variable {W : ProviderParams E Msg} {I : Instance E (Msgs Msg)} {τ : I.T}
+
+/-! ## The provisioning fragment -/
 
 /-- The local legality of the provisioning fragment: the child's channel and the handover
     channel are fresh, so neither is the channel of the requester's end `ρ`. -/
