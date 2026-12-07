@@ -1,6 +1,6 @@
 # Entelia — Specialized Executor Machine (SEM)
 
-**Specification, started 2026-12-05, revised 2026-12-06 for E12, D12 and option 3 · approved 2026-12-06 · reduced 2026-12-06 to pure specialization and conformance (S10); authority, requests and the system's programs moved to Entelia-Core (since 2026-12-07 split into the CEM, [`cem.md`](cem.md), and Entelia-Core, [`core.md`](core.md))** · Depends on the DEM ([`distributed.md`](distributed.md)) and the EM ([`execution.md`](execution.md)), used unchanged. Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
+**Released in v0.1.0 (2026-12-07).** **Specification, started 2026-12-05, revised 2026-12-06 for E12, D12 and option 3 · approved 2026-12-06 · reduced 2026-12-06 to pure specialization and conformance (S10); authority, requests and the system's programs moved to Entelia-Core (since 2026-12-07 split into the CEM, [`cem.md`](cem.md), and Entelia-Core, [`core.md`](core.md))** · Depends on the DEM ([`distributed.md`](distributed.md)) and the EM ([`execution.md`](execution.md)), used unchanged. Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
 
 Approved items are marked **(approved)**. Items still proposed carry the four answers of the design rules (why necessary, why this model, why not derived, what it excludes) and are marked **(proposed)**. The earlier SEM draft (standard Providers on a Root and EM-level authorization) is in the Git history at `4ff51d2`. It depends on concepts that no longer exist and is not restored.
 

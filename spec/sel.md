@@ -1,6 +1,6 @@
 # Entelia-SEL (Standard Executor Library)
 
-**Proposal 2026-12-07, for review; not approved. Replaces the draft of 2026-12-06/07 (correspondence at the end).** This is SEL's specification phase: no Lean before approval. Standard functionality over Entelia-Core ([`core.md`](core.md), closed 2026-12-07) and CEM ([`cem.md`](cem.md)), both used unchanged, and through them over the SEM, the DEM and the EM. Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
+**Not part of v0.1.0. Proposal 2026-12-07, for review; not approved; developed on `docs/sel-spec` for a later version. Replaces the draft of 2026-12-06/07 (correspondence at the end).** This is SEL's specification phase: no Lean before approval. Standard functionality over Entelia-Core ([`core.md`](core.md), closed 2026-12-07) and CEM ([`cem.md`](cem.md)), both used unchanged, and through them over the SEM, the DEM and the EM. Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
 
 Items marked **(derived)** add no definition: they show how Core and CEM semantics give the result. Items marked **(proposed)** add a definition, a program contract or an assumption. Each carries the four answers (why necessary, why SEL, why not derived, what it excludes). Core's definitions, contracts and theorem statements are fixed; nothing here changes them.
 
