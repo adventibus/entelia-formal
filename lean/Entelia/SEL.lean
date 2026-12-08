@@ -11,3 +11,5 @@ import Entelia.SEL.Discovery
 import Entelia.SEL.Workspace
 import Entelia.SEL.Provisioning
 import Entelia.SEL.Statements
+import Entelia.SEL.Proofs.ToolRecord
+import Entelia.SEL.Proofs.ScopeAttenuation

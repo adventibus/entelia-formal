@@ -707,3 +707,6 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.SEL.Describing.empty_listing_of_no_entry
 #print axioms Entelia.SEL.Workspace.F_narrow
 #print axioms Entelia.SEL.Workspace.Scopes.within_of_le
+-- Entelia-SEL: general theorems (`spec/sel.md` SEL12, stage L2)
+#print axioms Entelia.SEL.tool_record_correctness
+#print axioms Entelia.SEL.scope_attenuation
