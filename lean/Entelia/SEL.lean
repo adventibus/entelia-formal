@@ -4,6 +4,7 @@
 
 import Entelia.SEL.Authorization
 import Entelia.SEL.Call
+import Entelia.SEL.Registry
 import Entelia.SEL.Session
 import Entelia.SEL.Tool
 import Entelia.SEL.Agent
@@ -11,6 +12,10 @@ import Entelia.SEL.Discovery
 import Entelia.SEL.Workspace
 import Entelia.SEL.Provisioning
 import Entelia.SEL.Statements
+import Entelia.SEL.Auth
+import Entelia.SEL.UserInteraction
+import Entelia.SEL.Operations
+import Entelia.SEL.CompositionStatements
 import Entelia.SEL.Proofs.ToolRecord
 import Entelia.SEL.Proofs.ScopeAttenuation
 import Entelia.SEL.Proofs.CallCorrespondence

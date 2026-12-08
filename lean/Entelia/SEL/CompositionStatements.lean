@@ -1,0 +1,226 @@
+/-
+  Entelia-SEL — Statements of the revision 5 theorems
+  (`reports/2026-12-08-sel-revision-5-draft.md` D11), as propositions.
+
+  Statements only: proofs come after the correspondence review, and must establish these
+  propositions unchanged. Contracts are hypotheses; no conclusion is part of a contract.
+
+  * SEL-14 `AdminAttenuation`, SEL-16 `IngressRecordCorrectness`: over a retained history linked
+    from creation data (`Linked`, as `retained_linked` gives every retained history).
+  * SEL-12 `MemberRecordSoundness`, SEL-13 `MigrationTransfer` and `AttachGrounding`, SEL-15
+    `ConditionalDelivery`, SEL-21 `CapabilityFlow`: over a CEM run.
+
+  Parent and environment use Core's relation: `RegistryRefAt` reads RegistryRef from the
+  executor's data in a state, `ParentAt` is `reg` (RegistryRef `Endpoint(d)`, `d` owned by the
+  executor, `d̄` by the parent), `EnvKept` is C6.2's retention named for SEL.
+
+  Derived results get no proposition here (D11): SEL-1, SEL-2 (from the Session Provider's and
+  User executor's contracts with Core's V-1/V-2), SEL-11 (SEL-4 with the upstream registry as
+  replier and `ResolveResult` as its result relation; the chain by induction), SEL-17 and SEL-20
+  (SEL-4), SEL-18 (SEL-3 with the User Interaction clauses), SEL-19 (external input is
+  nondeterminism, SEM S6, and is not visible in a committed execution: purity and `H_pure` are
+  hypotheses). SEL-A is optional and not stated in L1.
+-/
+
+import Entelia.SEL.Session
+import Entelia.SEL.Statements
+
+namespace Entelia.SEL
+
+open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.CEM Entelia.Core
+
+set_option linter.unusedSectionVars false
+
+/-! ## Statements on histories -/
+
+section History
+
+variable {E Msg : Type} [DecidableEq E] [DecidableEq Msg]
+
+local notation "C" => MessageMultiset Msg
+
+/-- SEL-14 (admin attenuation). For a standard registry whose retained history `h` is linked
+    from creation data `v` and satisfies `AdminAdded`: every admin end at the end of a commit
+    `h_k` is an initial admin end (of `v`) or was added by `grantAdmin` in a commit `h_i`,
+    `i ≤ k` (read through an admin end of its view, the registry's end of a dup across it). -/
+def AdminAttenuation {N K Key Req Mig : Type} (R : StandardRegistry N K E Msg Key Req Mig) : Prop :=
+  ∀ (v : C) (h : List (CommittedExecution E C)), Linked (some v) h → R.AdminAdded h →
+    ∀ (k : Nat), ∀ cm Λ' e, h[k]? = some cm → commitFinalView cm = some Λ' → R.admin Λ'.data e →
+      R.admin v e ∨ ∃ (i : Nat), ∃ cmi, i ≤ k ∧ h[i]? = some cmi ∧ R.GrantsAdmin cmi e
+
+/-- SEL-16 (keyed ingress). For a User executor whose retained history `h` is linked from
+    creation data `v` with an empty ingress record and satisfies I0–I2, for every key `κ`:
+    (i) after a commit ending with `accepted(m)`, every later commit ends with `accepted(m)` or
+        `dispatched(m, ·)`; after one ending with `dispatched(m, r)`, every later one keeps it;
+    (ii) at most one commit writes a dispatch for `κ`;
+    (iii) a commit writing a dispatch for `κ` has `accepted(m)` in its view, introduced by an
+          earlier commit whose input was authorized for the principal of its view. -/
+def IngressRecordCorrectness {K Usr Cl Q Key Inp Rcpt : Type} (U : UserExecutor E Msg K Usr Cl Q Key Inp Rcpt) :
+    Prop :=
+  ∀ (v : C) (h : List (CommittedExecution E C)), Linked (some v) h → U.RecordEmpty v → U.Contract h →
+    ∀ κ,
+      (∀ (i : Nat), ∀ cmi Λi m, h[i]? = some cmi → commitFinalView cmi = some Λi →
+        U.record Λi.data κ = some (.accepted m) →
+        ∀ (k : Nat), ∀ cm Λ', i ≤ k → h[k]? = some cm → commitFinalView cm = some Λ' →
+          U.record Λ'.data κ = some (.accepted m) ∨ ∃ r, U.record Λ'.data κ = some (.dispatched m r)) ∧
+      (∀ (i : Nat), ∀ cmi Λi m r, h[i]? = some cmi → commitFinalView cmi = some Λi →
+        U.record Λi.data κ = some (.dispatched m r) →
+        ∀ (k : Nat), ∀ cm Λ', i ≤ k → h[k]? = some cm → commitFinalView cm = some Λ' →
+          U.record Λ'.data κ = some (.dispatched m r)) ∧
+      (∀ (i j : Nat), ∀ cmi cmj p p' μ μ', h[i]? = some cmi → h[j]? = some cmj →
+        U.dispatchKey μ = some κ → U.dispatchKey μ' = some κ →
+        WritesMessage cmi p μ → WritesMessage cmj p' μ' → i = j) ∧
+      (∀ (j : Nat), ∀ cmj p μ, h[j]? = some cmj → U.dispatchKey μ = some κ → WritesMessage cmj p μ →
+        ∃ m, U.record cmj.view.data κ = some (.accepted m) ∧
+          ∃ (i : Nat), ∃ cmi Λi, i < j ∧ h[i]? = some cmi ∧ commitFinalView cmi = some Λi ∧
+            U.record cmi.view.data κ = none ∧ U.record Λi.data κ = some (.accepted m) ∧
+            ∃ u₀, U.principal cmi.view.data = some u₀ ∧
+              BoundAuthorized U.authorization U.cred U.dec u₀ (U.delegations cmi.view.data) m)
+
+end History
+
+/-! ## Statements over CEM runs -/
+
+section Run
+
+variable {W X U E0 Msg : Type} [DecidableEq U] [DecidableEq E0] [DecidableEq X] [DecidableEq Msg]
+
+local notation "E" => ChannelName E0 X
+local notation "C" => MessageMultiset Msg
+
+/-- Executor `cre` exists at trace index `j`. -/
+def ExistsAt (M0 : RawState4 U E C) (tr : List (TraceStep W X U E C)) (j : Nat) (cre : ExecutorIdentity U) : Prop :=
+  ∃ b, (identities M0 (stateAt M0 tr j).k.J).executor b = some cre
+
+/-- Executor `cre` has data `d` at trace index `j`. -/
+def DataAt (M0 : RawState4 U E C) (tr : List (TraceStep W X U E C)) (j : Nat) (cre : ExecutorIdentity U) (d : C) : Prop :=
+  ∃ b, (identities M0 (stateAt M0 tr j).k.J).executor b = some cre ∧ (stateAt M0 tr j).k.M.2.lookup b = some d
+
+/-- Executor `cre`'s RegistryRef at trace index `j`, read by `ρE`, is `ref`. -/
+def RegistryRefAt (M0 : RawState4 U E C) (ρE : EnvironmentInterpretation E C) (tr : List (TraceStep W X U E C))
+    (j : Nat) (cre : ExecutorIdentity U) (ref : RegistryRef E) : Prop :=
+  ∃ d, DataAt M0 tr j cre d ∧ ρE.registryRef d = some ref
+
+/-- D3.1 `parent_j(a) = r` through `d` (Core's `reg`): `a`'s RegistryRef is `Endpoint(d)`, `a`
+    owns `d` and `r` owns `d̄`. -/
+def ParentAt (M0 : RawState4 U E C) (ρE : EnvironmentInterpretation E C) (tr : List (TraceStep W X U E C))
+    (j : Nat) (a r : ExecutorIdentity U) (d : Endpoint E) : Prop :=
+  RegistryRefAt M0 ρE tr j a (.endpoint d) ∧ OwnerIs M0 (stateAt M0 tr j) a d ∧ OwnerIs M0 (stateAt M0 tr j) r d.dual
+
+/-- D3.1 `EnvKept(a, d, [j₁, j₂])` (C6.2's retention): `a`'s RegistryRef is `Endpoint(d)` and
+    `a` owns `d` at every trace index from `j₁` to `j₂`. -/
+def EnvKept (M0 : RawState4 U E C) (ρE : EnvironmentInterpretation E C) (tr : List (TraceStep W X U E C))
+    (a : ExecutorIdentity U) (d : Endpoint E) (j₁ j₂ : Nat) : Prop :=
+  ∀ j, j₁ ≤ j → j ≤ j₂ → RegistryRefAt M0 ρE tr j a (.endpoint d) ∧ OwnerIs M0 (stateAt M0 tr j) a d
+
+variable {N K Key Req Mig : Type}
+
+/-- SEL-12 (member record soundness), at trace index `j` of a CEM run with canonical names and
+    empty initial payloads. Let the standard registry `r` have a retained history at `j` linked
+    from data with no member records and satisfying `MemberRecord`, whose last commit ends with
+    the member record `e`. Then the record was added by an Attach (SEL-13), or some executor `w`
+    has a retained commit writing a `member` notice through `ē`, and if `w` keeps to the member
+    side (`MemberNotices`, with its own environment interpretation `ρM`), keeps its environment
+    `Endpoint(ē)` from that commit to `j`, and `r` keeps `e` over the same interval, then
+    `parent_j(w) = r`. -/
+def MemberRecordSoundness (ℓ : C → C → Prop) (M0 : RawState4 U E C) (ρM : EnvironmentInterpretation E C)
+    (R : StandardRegistry N K E Msg Key Req Mig) : Prop :=
+  ∀ (tr : List (TraceStep W X U E C)) (j : Nat) (creR : ExecutorIdentity U) (cm : CommittedExecution E C)
+    (Λ' : LocalView E C) (e : Endpoint E),
+    RunHypotheses ℓ M0 tr → CanonicalNamesAll tr → j ≤ tr.length →
+    (∃ v, Linked (some v) (retainedHistory creR (tr.take j)) ∧ ∀ e', ¬ R.members v e') →
+    R.MemberRecord (retainedHistory creR (tr.take j)) →
+    (retainedHistory creR (tr.take j)).getLast? = some cm → commitFinalView cm = some Λ' → R.members Λ'.data e →
+    (∃ cmr ∈ retainedHistory creR (tr.take j), R.Attaches cmr e) ∨
+    ∃ creW, ∃ cmw ∈ retainedHistory creW (tr.take j), ∃ μ, R.notice μ = some .member ∧ WritesMessage cmw e.dual μ ∧
+      (StandardRegistry.MemberNotices ρM R.notice (retainedHistory creW (tr.take j)) →
+        EnvKept M0 ρM tr creW e.dual (cmw.traceIndex + 1) j →
+        HoldsDuring M0 tr creR e (cmw.traceIndex + 1) j →
+        ParentAt M0 ρM tr j creW creR e.dual)
+
+/-- SEL-13 (a) (member migration: the transfer). A commit of `R₁` at trace index `j` transfers
+    `e` over `q`, and no later step of it moves `e`; `R₂ ≠ R₁` owns `q̄` and `a ≠ R₁` owns `ē`
+    before the commit. Then after the commit `R₂` owns `e`; every endpoint owned before by an
+    executor other than `R₁` keeps its owner (in particular `a` keeps `ē`); and if `a`'s
+    RegistryRef is then `Endpoint(ē)`, `parent(a) = R₂`. Other ownership changes among `R₁`'s own
+    endpoints in the same commit are not constrained. -/
+def MigrationTransfer (ℓ : C → C → Prop) (M0 : RawState4 U E C) (ρM : EnvironmentInterpretation E C) : Prop :=
+  ∀ (tr : List (TraceStep W X U E C)) (j : Nat) (creR1 creR2 creA : ExecutorIdentity U) (Λ : LocalView E C)
+    (lw : List (LocalStep E C)) (i : Nat) (e q : Endpoint E),
+    RunHypotheses ℓ M0 tr → CanonicalNamesAll tr →
+    CommitsAt tr j creR1 Λ lw → lw[i]? = some (LocalStep.transfer e q) → NoMoveAfter lw i [e] →
+    OwnerIs M0 (stateAt M0 tr j) creR2 q.dual → creR2 ≠ creR1 →
+    OwnerIs M0 (stateAt M0 tr j) creA e.dual → creA ≠ creR1 →
+    OwnerIs M0 (stateAt M0 tr (j + 1)) creR2 e ∧
+    (∀ p c, OwnerIs M0 (stateAt M0 tr j) c p → c ≠ creR1 → OwnerIs M0 (stateAt M0 tr (j + 1)) c p) ∧
+    (RegistryRefAt M0 ρM tr (j + 1) creA (.endpoint e.dual) → ParentAt M0 ρM tr (j + 1) creA creR2 e.dual)
+
+/-- SEL-13 (d) (member migration: the Attach is grounded). Let a retained commit of `R₂` at `j`
+    Attach `e`: it reads `moved(μ, e)` through `q̄` for a consent `(μ, e, q̄)` of its view. If
+    every executor with a retained commit writing a `moved` message has `MovedOnTransfer` on its
+    retained history, then an earlier retained commit of some executor transfers `e` over `q`
+    (so, by SEL-13 (a), `e` went to the owner of `q̄`). -/
+def AttachGrounding (ℓ : C → C → Prop) (M0 : RawState4 U E C) (R : StandardRegistry N K E Msg Key Req Mig) : Prop :=
+  ∀ (tr : List (TraceStep W X U E C)) (j : Nat) (creR2 : ExecutorIdentity U) (cm : CommittedExecution E C)
+    (e : Endpoint E),
+    RunHypotheses ℓ M0 tr → CanonicalNamesAll tr → j ≤ tr.length →
+    cm ∈ retainedHistory creR2 (tr.take j) →
+    (∀ creS, ∀ cms ∈ retainedHistory creS (tr.take j), ∀ p μm μ e', R.migration μm = some (.moved μ e') →
+      WritesMessage cms p μm → R.MovedOnTransfer (retainedHistory creS (tr.take j))) →
+    ∀ μ qb μm, R.consented cm.view.data μ = some (e, qb) → R.migration μm = some (.moved μ e) →
+      ReadsMessage cm qb μm →
+      ∃ creS, ∃ cms ∈ retainedHistory creS (tr.take j), cms.traceIndex < cm.traceIndex ∧
+        ∃ (i : Nat), cms.steps[i]? = some (LocalStep.transfer e qb.dual)
+
+/-- SEL-15 (delivery, conditional on a read). A commit at `j` writes `μ` through `p`; `b` owns
+    `p̄` from `j` to `j₂`; a commit at `j₂ > j` reads a payload containing `μ` through `p̄`. Then
+    that commit is `b`'s. Neither that a read happens nor delivery without retention is
+    claimed. -/
+def ConditionalDelivery (ℓ : C → C → Prop) (M0 : RawState4 U E C) : Prop :=
+  ∀ (tr : List (TraceStep W X U E C)) (j j₂ : Nat) (creA creB creR : ExecutorIdentity U)
+    (Λ Λ₂ : LocalView E C) (lw lw₂ : List (LocalStep E C)) (p : Endpoint E) (μ : Msg),
+    RunHypotheses ℓ M0 tr → j < j₂ →
+    CommitsAt tr j creA Λ lw →
+    (∃ (i : Nat), ∃ d v, lw[i]? = some (LocalStep.write p d v) ∧ 0 < MessageMultiset.count μ v) →
+    HoldsDuring M0 tr creB p.dual j j₂ →
+    CommitsAt tr j₂ creR Λ₂ lw₂ →
+    (∃ (i : Nat), ∃ u v, lw₂[i]? = some (LocalStep.read p.dual u v) ∧ 0 < MessageMultiset.count μ v) →
+    creR = creB
+
+/-- SEL-21 (conditional capability flow). Over a run segment from `t₀`, with protected channels
+    `K_j` and permitted holders `H_j` (monotone families over the segment) such that:
+    * at `t₀`, every end of a `K`-channel is owned by an `H`-executor;
+    * `K` grows only by dups across a `K`-end or by spawns of `H`-executors, and every dup across
+      a `K`-end is in `K`; every owner of an end of a protected spawn channel is in `H`;
+    * `H` grows only by executors new at that step, created by a commit of an `H`-executor that
+      spawns;
+    * every transfer of a `K`-end leaves it with an `H`-executor;
+    * every restore in the segment keeps the journal at `t₀`.
+    Then at every trace index of the segment every end of a `K`-channel is owned by an
+    `H`-executor. A conditional statement about capability flow: it does not show that a
+    registry's policy achieves confinement, and claims no isolation or secrecy. -/
+def CapabilityFlow (ℓ : C → C → Prop) (M0 : RawState4 U E C) : Prop :=
+  ∀ (tr : List (TraceStep W X U E C)) (t₀ : Nat) (Kp : Nat → E → Prop) (Hp : Nat → ExecutorIdentity U → Prop),
+    RunHypotheses ℓ M0 tr → CanonicalNamesAll tr → t₀ ≤ tr.length →
+    (∀ e σ c, Kp t₀ e → OwnerIs M0 (stateAt M0 tr t₀) c ⟨e, σ⟩ → Hp t₀ c) →
+    (∀ j, t₀ ≤ j → j < tr.length → (∀ e, Kp j e → Kp (j + 1) e) ∧ ∀ c, Hp j c → Hp (j + 1) c) →
+    (∀ j, t₀ ≤ j → j < tr.length → ∀ e, Kp (j + 1) e → ¬ Kp j e →
+      ∃ st cre w x n lw, tr[j]? = some st ∧ st.label = .commit cre w x n lw ∧
+        ((∃ (i : Nat), ∃ q σ, lw[i]? = some (LocalStep.duplicate q e σ) ∧ Kp j q.channel) ∨
+          (Hp j cre ∧ ∃ (i : Nat), ∃ v σ, lw[i]? = some (LocalStep.spawn v e σ)))) →
+    (∀ j, t₀ ≤ j → j < tr.length → ∀ st cre w x n lw, tr[j]? = some st → st.label = .commit cre w x n lw →
+      (∀ (i : Nat), ∀ q f σ, lw[i]? = some (LocalStep.duplicate q f σ) → Kp j q.channel → Kp (j + 1) f) ∧
+      (∀ (i : Nat), ∀ v f σ, lw[i]? = some (LocalStep.spawn v f σ) → Kp (j + 1) f →
+        ∀ σ' c, OwnerIs M0 (stateAt M0 tr (j + 1)) c ⟨f, σ'⟩ → Hp (j + 1) c) ∧
+      (∀ (i : Nat), ∀ p q, lw[i]? = some (LocalStep.transfer p q) → Kp (j + 1) p.channel →
+        ∀ c, OwnerIs M0 (stateAt M0 tr (j + 1)) c p → Hp (j + 1) c)) →
+    (∀ j, t₀ ≤ j → j < tr.length → ∀ c, Hp (j + 1) c → ¬ Hp j c →
+      ¬ ExistsAt M0 tr j c ∧ ∃ st cre w x n lw, tr[j]? = some st ∧ st.label = .commit cre w x n lw ∧ Hp j cre ∧
+        ∃ (i : Nat), ∃ v f σ, lw[i]? = some (LocalStep.spawn v f σ)) →
+    (∀ j, t₀ ≤ j → j < tr.length → ∀ st (i : Nat), tr[j]? = some st → st.label = .restore i →
+      (stateAt M0 tr t₀).k.J.length ≤ i) →
+    ∀ j, t₀ ≤ j → j ≤ tr.length → ∀ e σ c, Kp j e → OwnerIs M0 (stateAt M0 tr j) c ⟨e, σ⟩ → Hp j c
+
+end Run
+
+end Entelia.SEL

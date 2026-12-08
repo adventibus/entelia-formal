@@ -1,0 +1,122 @@
+/-
+  Entelia-SEL — User Interaction service (`reports/2026-12-08-sel-revision-5-draft.md` D6,
+  revision 5 L1; definitions only)
+
+  A User Interaction executor is a Tool (T0–T3) of the non-repeatable class whose record entry
+  for a call is `intent(ask(…))` while the question is pending and `done(ask(…), r)` once
+  resolved. The human decision is an input the service accepts, not an external invocation
+  its Worker performs, so `H_NR` is vacuous for it (as for narrowing, SEL7) and an open intent may
+  be completed by any later activation.
+
+  * Request identity: a channel name `ι` allocated in the commit that introduces the intent
+    (`IdentityAllocated`) and kept (`IdentityKept`); read as one name of the run under
+    CanonicalNames (CEM G3), a hypothesis of the theorems that use it.
+  * `𝓕_UI` (`ResolvesPending`): the result `r` is introduced with the state change that turns
+    `ι` from pending into `resolved(u, r)` with `u` an allowed responder.
+  * `ResponseAdmitted`: a resolution is admitted directly (a stored input whose credential
+    verifies to `u` and is allowed the response) or delegated (a response read through a
+    recorded delegation end).
+
+  SEL-18 is derived from SEL-3 (one introducing commit per key, results kept, per retained
+  history) with these clauses. Observation through the External API (`Obs`) is an interface
+  condition with no definition here.
+-/
+
+import Entelia.SEL.Registry
+import Entelia.SEL.Tool
+
+namespace Entelia.SEL
+
+open Entelia.Foundation Entelia.Distributed Entelia.CEM Entelia.Core
+
+set_option linter.unusedSectionVars false
+
+variable {E Msg : Type} [DecidableEq E] [DecidableEq Msg]
+
+local notation "C" => MessageMultiset Msg
+
+namespace UserInteraction
+
+/-- D6: a question with its allowed responders `A` and observers `Obs`. -/
+structure Ask (Qn Usr : Type) where
+  question : Qn
+  responders : List Usr
+  observers : List Usr
+
+/-- D6: the status of a request identity. -/
+inductive Status (Usr Ans : Type) where
+  | pending
+  | resolved (u : Usr) (r : Ans)
+
+end UserInteraction
+
+/-- D6: a User Interaction service: its Tool, the request identity of a call and the status of
+    an identity read from its state, the stored direct-response input of an identity, the
+    external relations and the response decision, the delegation ends read from data, and the
+    delegated response messages `(ι, u, r)`. -/
+structure UserInteractionService (E Msg S Key Qn Usr Ans Inp K Cl Q : Type) where
+  tool : Tool E Msg S Key (UserInteraction.Ask Qn Usr) Ans
+  identity : S → Endpoint E → Key → Option E
+  status : S → E → Option (UserInteraction.Status Usr Ans)
+  evidence : S → E → Option Inp
+  authorization : ExternalAuthorization K Usr Cl Q
+  cred : Inp → K
+  respond : E → Q
+  delegationEnd : MessageMultiset Msg → Endpoint E → Prop
+  response : Msg → Option (E × Usr × Ans)
+
+namespace UserInteractionService
+
+variable {S Key Qn Usr Ans Inp K Cl Q : Type} (UI : UserInteractionService E Msg S Key Qn Usr Ans Inp K Cl Q)
+
+/-- D6 `𝓕_UI(s, ask(q, A, Obs), s', r)`: some identity is pending in `s` and resolved in `s'`
+    as `resolved(u, r)` with `u ∈ A`. -/
+def ResolvesPending (s : S) (q : UserInteraction.Ask Qn Usr) (s' : S) (r : Ans) : Prop :=
+  ∃ ι u, UI.status s ι = some .pending ∧ UI.status s' ι = some (.resolved u r) ∧ u ∈ q.responders
+
+/-- D6: the Tool's external semantics is `𝓕_UI`, and its class is non-repeatable (T2 then
+    requires the intent before the result). -/
+def ToolFits : Prop :=
+  (∀ s q s' r, UI.tool.F s q s' r → UI.ResolvesPending s q s' r) ∧ UI.tool.effectClass = .nonRepeatable
+
+/-- D6, request identity: a commit that introduces `intent(q)` for `(c̄, κ)` records an identity
+    `ι` for `(c̄, κ)`, allocates the channel `ι` in a spawn or dup step, and has `ι` pending at its
+    end and unknown in its view. -/
+def IdentityAllocated (h : List (CommittedExecution E C)) : Prop :=
+  ∀ cm ∈ h, ∀ st st', UI.tool.viewState cm = some st → UI.tool.finalState cm = some st' →
+    ∀ cb κ q, st.record cb κ = none → st'.record cb κ = some (.intent q) →
+      ∃ ι, UI.identity st'.state cb κ = some ι ∧ UI.status st.state ι = none ∧
+        UI.status st'.state ι = some .pending ∧
+        ∃ (j : Nat), (∃ p σ, cm.steps[j]? = some (LocalStep.duplicate p ι σ)) ∨
+          ∃ v σ, cm.steps[j]? = some (LocalStep.spawn v ι σ)
+
+/-- D6: a recorded identity is kept by every commit that does not end the executor (it is the
+    same in the pending and resolved statuses). -/
+def IdentityKept (h : List (CommittedExecution E C)) : Prop :=
+  ∀ cm ∈ h, ∀ st st', UI.tool.viewState cm = some st → UI.tool.finalState cm = some st' →
+    ∀ cb κ ι, UI.identity st.state cb κ = some ι → UI.identity st'.state cb κ = some ι
+
+/-- D6, responses: a commit that turns `ι` from pending into `resolved(u, r)` admits the
+    response directly (the stored input for `ι` has a credential verifying to `u`, allowed the
+    response to `ι`) or delegated (it reads, through a delegation end of its view, a response
+    message `(ι, u, r)`). A resolved identity is never changed. -/
+def ResponseAdmitted (h : List (CommittedExecution E C)) : Prop :=
+  ∀ cm ∈ h, ∀ st st', UI.tool.viewState cm = some st → UI.tool.finalState cm = some st' →
+    ∀ ι,
+      (∀ u r, UI.status st.state ι = some (.resolved u r) → UI.status st'.state ι = some (.resolved u r)) ∧
+      ∀ u r, UI.status st.state ι = some .pending → UI.status st'.state ι = some (.resolved u r) →
+        (∃ m c, UI.evidence st'.state ι = some m ∧ UI.authorization.auth (UI.cred m) = some (u, c) ∧
+            UI.authorization.allow u c (UI.respond ι)) ∨
+          ∃ p μ, UI.delegationEnd cm.view.data p ∧ ReadsMessage cm p μ ∧ UI.response μ = some (ι, u, r)
+
+/-- D6: the User Interaction contract on a retained history: the Tool contract T0–T3, and the
+    identity and response clauses. -/
+structure Contract (h : List (CommittedExecution E C)) : Prop where
+  tool : UI.tool.Contract h
+  allocated : UI.IdentityAllocated h
+  kept : UI.IdentityKept h
+  admitted : UI.ResponseAdmitted h
+
+end UserInteractionService
+
+end Entelia.SEL

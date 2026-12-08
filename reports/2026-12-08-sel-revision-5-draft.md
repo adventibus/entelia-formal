@@ -598,20 +598,20 @@ This is a conditional theorem about capability flow. It does not show that a reg
 
 | Label | Statement | Kind |
 |---|---|---|
-| SEL-1 | restated on the registry's initial table (D4.2) | Lean, new statement |
+| SEL-1 | restated on the registry's initial table (D4.2) | derived (as in revision 4), from the Session Provider's effect obligation with V-1/V-2 |
 | SEL-2 | principal-bound authorized ingress (D4.3) | derived |
-| SEL-11 | resolution (a)–(e): bounded forwarding, final local refusal, attenuation with provenance (Pv1–Pv3, caller discipline on $d_r$), static nearest binding, dynamic (D3.3) | Lean |
+| SEL-11 | resolution (a)–(e): bounded forwarding, final local refusal, attenuation with provenance (Pv1–Pv3, caller discipline on $d_r$), static nearest binding, dynamic (D3.3) | derived (L1 finding): SEL-4 with the upstream registry as replier and `ResolveResult` as its result relation; (a), (b) from `ForwardRule`; the chain by induction |
 | SEL-12 | member record soundness under EnvKept and retention (D3.4) | Lean |
-| SEL-13 | member migration (a)–(f): transfer step vs commit, Detach, accessible unread requests, record after Attach, no revocation, restore (D3.5) | Lean |
+| SEL-13 | member migration (a)–(f): transfer step vs commit, Detach, accessible unread requests, record after Attach, no revocation, restore (D3.5) | Lean: (a), (e) `MigrationTransfer`; (d) `AttachGrounding`; (b) is `DetachTransfer`; (c) from (a) and Rule 5.6; (f) by retained histories |
 | SEL-14 | admin attenuation, registry-side ends (D3.2) | Lean |
 | SEL-15 | delivery conditional on a read and retention (D4.3) | Lean |
 | SEL-16 | keyed ingress: monotone record, at most one dispatch, dispatch grounded in acceptance (possibly a later commit), retries (D4.3) | Lean |
 | SEL-17 | Auth answer soundness for the call's arguments (D5) | derived from SEL-4 |
-| SEL-18 | User Interaction response correctness per retained history (D6) | Lean |
-| SEL-19 | purity on the journal; no Agent Worker interaction; attribution to services under $H_{\mathrm{svc}}$ (D7) | (a) Lean, (b), (c) derived under $H_{\mathrm{pure}}$, $H_{\mathrm{svc}}$ |
+| SEL-18 | User Interaction response correctness per retained history (D6) | derived (L1 finding): SEL-3 with the User Interaction clauses |
+| SEL-19 | purity on the journal; no Agent Worker interaction; attribution to services under $H_{\mathrm{svc}}$ (D7) | no Lean (L1 finding): external input is nondeterminism (SEM S6) and is not visible in a committed execution, so Pu1, $H_{\mathrm{pure}}$ and $H_{\mathrm{svc}}$ are hypotheses |
 | SEL-20 | description soundness for ok-results (D8) | derived from SEL-4 |
 | SEL-21 | conditional capability flow with dynamic $K$, $H$ (D10) | Lean |
-| SEL-A | optional acyclicity over a segment (D3.6) | Lean, optional |
+| SEL-A | optional acyclicity over a segment (D3.6) | optional, not stated in L1 |
 
 ## D12. New definitions, with the four answers (CLAUDE.md rule 2)
 
@@ -733,4 +733,61 @@ The keys of D3.3 add no definition: they are SEL3's caller discipline, applied t
 | whole-run attribution | SEL-19 (c) under $H_{\mathrm{svc}}$ | D7 |
 | Workspace storage order | $\prec$ over all operations that reach $w$, failed commits and direct access included; committed results agree with it | D8 |
 | boundary witnesses | initial admin authority, delayed resolve answers, deferred dispatch, createSession and access refusals, multi-activation User Interaction | D14 |
+
+## D16. L1: definitions and statements (2026-12-08; for the correspondence review, no proofs)
+
+New modules: `SEL/Registry.lean`, `SEL/Auth.lean`, `SEL/UserInteraction.lean`, `SEL/Operations.lean`, `SEL/CompositionStatements.lean`. `SEL/Session.lean` is rewritten. Unchanged: `Authorization`, `Call`, `Tool`, `Workspace`, `Statements`, `Agent`, `Discovery`, `Provisioning`, the L2 proofs and every lower model, as `git diff` confirms. **The four gates are green** (build, axioms only `propext`/`Quot.sound`, no gaps, leanchecker). That confirms D0: the five L2 theorems check unchanged with the revision 5 definitions present.
+
+### Correspondence
+
+| Specification | Lean |
+|---|---|
+| D3.2 the standard registry | `StandardRegistry` (Core `Registry.Role` plus SEL parameters), `StandardRegistry.Contract` |
+| D3.2 `grantAdmin`, admin ends registry-side, effect obligation for $\mathit{Mgmt}$ | `GrantsAdmin` (dup across an admin end $\rho$; the registry's new end is admin), `AdminAdded` |
+| D3.3 `resolve` as a SEL3 call, results | `Resolution`, `protocol`, `resolve`, `resolveAccepts` |
+| D3.3 Pv2 / the registry's own answers | `ResolveResult` (local fresh binding or passed from the recorded forward; `notFound` only without an entry), `ResolveGrounded` (`KeyedGrounded` per end) |
+| D3.3 step 2, non-branching | `ForwardWrite`, `ResolveRead`, `ForwardRuleIn`, `ForwardRule` |
+| D3.4 member record, member side | `Attaches`, `MemberRecord`, `MemberNotices` |
+| D3.5 offer, consent, Detach + Transfer, `moved` | `OfferRule`, `ConsentRule`, `DetachTransfer`, `MovedOnTransfer` |
+| D4.2 Session Provider, `createSession`, E0/E2, first admin end | `SessionProvider.prov`, `role`, `TableGranted`, `AdminInitial`, `ProvisioningEffect`, `RegistryTyped` |
+| D4.3 principal binding | `BoundAuthorized`, `authorized_of_boundAuthorized` |
+| D4.3 ingress record I0–I2 | `Ingress.Entry`, `UserExecutor`, `RecordMonotone`, `DispatchFromAcceptance`, `UserExecutor.Contract` |
+| D5 Auth requests, results, relations | `Auth.Request`, `Auth.Result`, `Auth.Relations`, `Auth.AuthRelation`, `Auth.Sound` |
+| D6 User Interaction as a Tool | `UserInteractionService`, `ResolvesPending` ($\mathcal F_{UI}$), `ToolFits` (non-repeatable), `IdentityAllocated`, `IdentityKept`, `ResponseAdmitted`, `Contract` |
+| D8 description soundness | `Operations`, `Operations.Sound` |
+| D3.1 parent, EnvKept | `RegistryRefAt`, `ParentAt` (Core's `reg`), `EnvKept` |
+| SEL-12 | `MemberRecordSoundness` |
+| SEL-13 (a), (e); (d) | `MigrationTransfer`; `AttachGrounding` |
+| SEL-14 | `AdminAttenuation` |
+| SEL-15 | `ConditionalDelivery` |
+| SEL-16 | `IngressRecordCorrectness` |
+| SEL-21 | `CapabilityFlow` |
+
+### Formalization findings and choices (for review)
+
+1. **Fewer new theorems than D11 first listed.**
+   - SEL-11 is SEL-4 applied with the upstream registry as replier and `ResolveResult` as its result relation. Pv2 *is* that registry's `KeyedGrounded`; (a) and (b) are `ForwardRule`; the chain is by induction.
+   - SEL-18 is SEL-3 with the User Interaction clauses.
+   - SEL-1 and SEL-2 stay derived, as in revision 4.
+
+   No statement or hypothesis changes; only the kind column of D11.
+2. **SEL-19 has no Lean statement.** External input is nondeterminism of a program (SEM S6). A committed execution shows its steps, not whether a Compute came from outside, so "contains external input" is not a property of the journal. Pu1, $H_{\mathrm{pure}}$ and $H_{\mathrm{svc}}$ are hypotheses on programs and Workers, and SEL-19 is a recorded derivation. D7's text is unchanged.
+3. **Admitted inputs are stored inputs.** For the same reason, I0's "a new entry requires the admitted input" is stated on the record: the entry's stored input satisfies `BoundAuthorized` for the principal and delegations of the commit's view. The direct User Interaction response likewise uses stored evidence.
+4. **Non-branching** is an injective map from the commit's forward write occurrences (step, message) to its resolve read occurrences.
+5. **Detach's "no accepted-but-unanswered request"** is stated for resolves: no outstanding forward with requester end $\bar e$ at the end of the commit. Other requests are answered in the commit that reads them; that is a choice of the witness.
+6. **SEL-13** is split by content:
+   - (a) the transfer and its ownership facts, with F1 as "every endpoint owned before by an executor other than $R_1$ keeps its owner";
+   - (d) the Attach grounded in a commit transferring $\bar e$ over $q$ (G5).
+
+   (b) is the `DetachTransfer` clause, (c) follows from (a) and Rule 5.6, and (f) holds by retained histories.
+7. **SEL-21** uses monotone families $K_j$, $H_j$ over the segment instead of resetting them on restore. Restores must keep the journal at $t_0$, and with canonical names no name or identity is reissued, so channels and executors of dropped commits no longer exist and the conclusion is the same. The spawn rule is stated as a condition on the owners of a protected spawn channel's ends.
+8. **SEL-15** is stated for any commit that reads $\mu$ through $\bar p$ while $b$ holds it. Which equal write a read consumes is not identified (multiset payloads, as in SEL-10.1).
+9. **No definition** for:
+   - the external and interface hypotheses ($H_W^{\mathrm{file}}$, $H_{\mathrm{MCP}}$, $H_{\mathrm{auth}}$, $H_{\mathrm{cred}}$, $H_{\mathrm{svc}}$, $H_{\mathrm{pure}}$, External API observation $\mathit{Obs}$);
+   - the Session initialization steps 2–6 (witness behaviour, L3);
+   - the file interface;
+   - SEL-A (optional).
+10. **Removed with SEL2.2:** `Session.allow`, `Session.listAccepts` and `SessionTyped` (now `RegistryTyped`). `prov` requires registry data with E0 or E2; that an E2 endpoint is one of the child's access ends is Core's `ProvisioningEnvironment`, inside `ProvisioningEffect`.
+
+Next, after the correspondence review: proofs of SEL-12, SEL-13 (a), (d), SEL-14, SEL-15, SEL-16 and SEL-21; then witnesses and runs (D13, D14).
 
