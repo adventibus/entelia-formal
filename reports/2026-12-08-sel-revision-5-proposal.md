@@ -1,336 +1,290 @@
 # SEL revision 5: requirements analysis and proposal
 
-**Proposal revision 2, 2026-12-08, `docs/sel-spec`, base `0714da4`.** Revision 1 (`7ec1bd0`) analysed the review asking that SEL supply the system environment of a real service. Revision 2 integrates the second review round:
-- corrections to N1–N6;
-- the Workspace-aware and agentic environment;
-- the Auth Provider and Auth Service;
-- external credential mediation;
-- the generic external-functionality interface with MCP as its first realization;
-- split acceptance scenarios.
+**Proposal revision 3, 2026-12-08, `docs/sel-spec`, base `d7bbf39`.**
 
-Two passages of that round were cut off in the paste: the Session-executor section and "10. 최종적으로 SEL이 제공할 구성". This revision uses the completion table of the last message (§0 below) as the scope, and the stated decomposition Session = GeneralRegistry + ExecutorManagement + AuthenticatedIngress + EventRouting (§3, N7).
+History:
+- Revision 1 (`7ec1bd0`): the system-environment requirements.
+- Revision 2 (`d7bbf39`): the second review round (N1–N12, three environments, MCP as the first adapter).
+- Revision 3 (this one): the third review, which recentres the design on three things:
+  - the standard interaction between external users and logical executors (§2);
+  - the concrete contract of each standard Registry, Provider and Leaf program, as protocols $(\operatorname{Acc},\operatorname{Effect},\operatorname{Result})$ (§3);
+  - a **pure standard Agent** separated from the executors that perform external effects (N13).
 
-This is a **proposal only**: `spec/sel.md` and Lean are unchanged. Revision 4's definitions, the approved L1 statements and the L2 proofs (`0714da4`) stay as they are.
+It also applies the review's correction table (§9 of the review).
 
-Every requirement is classified by rule 0:
-- **(D) derived:** Core, CEM or revision 4 gives it. Recorded, with no new definition.
-- **(N) new contract:** independent programs must agree on it and nothing existing gives it. Given with the four answers.
-- **(O) outside the formal model:** deployment, implementation, external protocol or Example System.
+This is a **proposal only**: `spec/sel.md` and Lean are unchanged. Revision 4's definitions, the approved L1 statements and the L2 proofs stay as they are.
 
-Some proposals **reopen approved decisions**. They are marked ⟲ and listed in §7.
+## 0. Principle and completion criterion
 
-## 0. Completion scope
+**Principle.** Core defines safe execution and composition. SEL defines, on that machine, the semantics of the standard programs through which real users and external systems interoperate. "No concrete implementation" does not mean abstract behaviour. For each standard program, SEL fixes:
+- which inputs it accepts and under which condition;
+- which committed state change and outputs follow;
+- how it connects to other executors;
+- which external-implementation hypotheses it needs.
 
-SEL completion gains the requirement that SEL supplies a working environment for Agents, not only the means to run them. There are three composable environments over an unchanged Core:
+Serialization, HTTP paths, SDKs and runtimes are not fixed.
 
-| Environment | Standard functionality |
-|---|---|
-| Authenticated User Environment | Auth Provider and Auth Service (N8), Session Provider, Session (N7), managed registries (N1, N2), authorized actions (N3), private providers (SEL9) |
-| Workspace-aware Execution Environment | Workspace with scopes and attachment (SEL7, SEL8), the resource interface (N10), Sandbox, native Workspace tools |
-| General Agentic Environment | any harness (SEL5, unchanged), Skills, tool discovery and binding (N11), Models, MCP as the first external adapter (N12), subagents, Human service (N6) |
+**Completion criterion (proposed change of SEL0).** SEL is complete when:
+- the standard programs are defined and individually correct;
+- the meaning of inputs, outputs, authority and state change is fixed for the compositions real users make of them, from authenticated ingress to observed result;
+- representative runs exercise those compositions (memory: completion = definitions, theorems, representative runs; no exhaustive witnesses).
 
-**Excluded:** A2A, ACP and any other external protocol, from both the specification and the acceptance scenarios. No abstraction is shaped in anticipation of them (rule 0).
+**Unchanged boundary.**
+- Every component is an ordinary executor.
+- No Engine state, primitive, execution restriction or control-plane mechanism is added.
+- Foundations through Core are unchanged.
+- Custom programs and arbitrary harnesses keep running on Core with no SEL contract.
+- No activation, release or scheduling pattern is mandatory (SEL0, SEL10). The pure-Agent contract (N13) is a contract of the *standard* Agent program, a hypothesis of the theorems that use it, never a condition for execution.
 
-Unchanged boundary (SEL0):
-- every component is an ordinary executor;
-- no Engine state, operation, right or transition is added;
-- no Agent architecture, activation or scheduling pattern is mandatory.
+**Scope.** Three composable environments: authenticated users; Workspace-aware execution; general agentic work. MCP is the first external adapter. **Excluded:** A2A, ACP and protocol-specific abstractions in anticipation of them.
 
 ## 1. Scenario
 
-The Coding Agent system as one CEM run from the bootstrap. Every step is an ordinary commit.
+As in revision 2 (Coding Agent, project registry, private providers, Workspace scopes, MCP with OAuth consent, human approval, retry, restore, result). Changes in revision 3:
+- **The Agent is pure (N13).** It calls a Model executor for inference, the Workspace for files, a Sandbox for commands, a User Interaction executor for input and approval, and the MCP adapter for external tools. It performs no external effect itself.
+- **Human input comes from the User Interaction executor** (N6) supplied by a User Provider. The user observes its committed pending requests through the External API and answers there.
+- **Registry lifecycle:** a service is unregistered, its existing connections are handled by policy, and it is asked to stop. This is distinct from revoking capabilities, which is not claimed.
 
-1. **Bootstrap.** The administrator creates the standard providers (Auth, Session, Registry, Configured, Agent, Tool, Workspace, Sandbox, Human, MCP) and registers them in Root.
-2. **Authentication and Session.** An external request with a credential reaches the Session Provider. The Auth Service verifies it (N8), and the Session gets exactly the allowed names (SEL-1).
-3. **Project environment.** The Session obtains a managed project registry $P$ and holds its management end (N1). Through configured providers it obtains a private Coding-Agent provider, a Sandbox provider, a Human service and an MCP executor, and registers them in $P$ with descriptions (N2).
-4. **Resources.** A Workspace service for the project. The Coding Agent gets a read-write scoped end and the Reviewer a read-only one (SEL7).
-5. **Task.** External API → Session, authorized for this action on this target (N3) → a call to the Coding Agent (SEL3). Retries carry a key (N4).
-6. **Agentic work.** The Agent:
-   - reads its Skills from the Workspace (§2);
-   - discovers and binds Model, Sandbox, Workspace tools and MCP operations through $P$ (N11);
-   - edits files and runs tests on the same Workspace (N10);
-   - provisions a Reviewer with read-only access. The composition depth is unbounded and need not be a tree.
-7. **External authorization.** The MCP executor needs an OAuth grant. The Auth Service mediates; the user consents through the Session and the External API; the MCP Worker calls the external server with a credential valid for that server (N9, N12).
-8. **Human approval.** The Agent calls the Human service. An authenticated user allowed to answer that request answers through the Session (N6).
-9. **Failure, retry, restore.** A Worker is replaced, an API request is retried and a restore drops a suffix. Requests, records and tables are those of the retained histories; external grants are not undone by the restore (N9).
-10. **Result.** The committed result reaches the authorized user through the Session (K4 egress).
+## 2. Interface boundaries (I1)
 
-**Confinement claim.** A second Session $B$ holds no endpoint of a protected set of channels of the project, directly or through any chain of executors (N5).
+The interfaces of CEM K4 are kept. SEL fixes how standard external interaction uses them.
 
-## 2. What already exists (D) and what is outside (O)
+| Interface | Who uses it | What it does | Formal status |
+|---|---|---|---|
+| **External API** (engine side) | external users and applications | authenticated input to a logical executor, events, observation of committed results | CEM K4: addresses an executor, never a Worker; the outside world owns no endpoint |
+| **Engine Control API** | Workers and legitimate operators | acquire, observe, commit, release, revoke, restore | CEM K4 "Engine API", **unchanged**: exactly the DEM transitions |
+| **Worker Effect Interface** | Worker implementations | external APIs, models, files, runtimes | O; it is the external part of SEM S6 |
+| **Worker Observation API** | operations tools | telemetry, diagnostics | O |
 
-Rows of revision 1 that are unchanged are kept short.
+Obligations, stated as hypotheses on implementations (as in K4):
+- The Worker Effect and Observation interfaces change no logical state outside a commit. They are not a bypass of committed execution or of logical authorization.
+- They expose no activation control to application users. Acquiring a right stays the Core execution contract.
+
+Several of these may share one server; their authority and meaning stay separate.
+
+**External input path, with no new Engine event injection.** Each step is an existing mechanism:
+1. **External request** (session, target, operation, key, input) to the Session through the External API (K4 ingress).
+2. **Authentication and authorization**: by the Auth Service (N8) or VerifiedAuth, $\operatorname{Allow}(u,c,(s,a,r))$ (N3).
+3. **Session ingress**: the accepted input is committed in the Session's state (K4: the input is the program's nondeterminism, committed by the Session's Worker); keyed requests are recorded (N4).
+4. **Target resolution**: from the Session's committed routing data to an endpoint the Session holds (N3).
+5. **Channel dispatch**: an ordinary write.
+6. **Target execution**: the target's program reads and processes it.
+
+**Delivery to the intended executor.** The far end of a channel may change owner (Core: discovery connects to the *current* owner of the dual). That the target executor receives a dispatched input is therefore a theorem under a **retention hypothesis**: the target owns the far end from the dispatch to the read (Core `HoldsDuring`, as in C6.4's retention of $g_L$). It is never inferred from the endpoint name (N3).
+
+**Result exposure.** The committed result is observed through the External API at the Session (K4 egress, an outbox in committed data). Observation reads committed state, never a Worker's memory.
+
+## 3. Standard program inventory and protocols
+
+### 3.1 Protocol form
+
+Each standard protocol fixes, for the role that answers it:
+- $\operatorname{Acc}(\Lambda,m)$: whether a request $m$ is accepted on view $\Lambda$ (an acceptance policy, as in Core X1 and SEL3);
+- $\operatorname{Effect}(\Lambda,m,\mathit{cm})$: which committed execution $\mathit{cm}$ realizes an accepted request (an effect obligation, as Core P and R and SEL2.1's `TableGranted`);
+- $\operatorname{Result}(\mathit{cm},r)$: the meaning of the reply $r$ (keyed grounding, SEL3).
+
+These are the existing forms (Core X1 and P/R, SEL3, SEL4). No message schema is shared beyond each protocol's own classes.
+
+| Protocol | Requests and results | Source |
+|---|---|---|
+| Auth | authenticate, authorize, validate delegation; credential acquire, resolve, refresh | N8, N9 |
+| Registry | register, create, lookup, list, unregister, delegate management | Core R + N1, N2 |
+| Provision | type, initial data, capabilities | Core P, SEL9 |
+| Environment | delivery and acceptance | Core E0–E3 |
+| Call | request, key, result | SEL3, SEL-4 |
+| User Interaction | question or approval request, user response | N6 |
+| Workspace | operations, narrowing, attachment | SEL7, SEL8, N10 |
+| External functionality | operation discovery and invocation | N11, N12 |
+| Lifecycle | stop request and the program's reaction | Core X2 (meaning only) |
+
+### 3.2 Inventory
+
+Role is Core's: Registry, Provider, Leaf, or a composition of roles in one Standard Program (Core Run D). "Leaf" is a role, not a restriction: a Leaf may create and call other executors. No program is a new executor kind.
+
+| Program | Role | Initial data | Accepts | Effect and result | External hypotheses |
+|---|---|---|---|---|---|
+| Root | Registry | Core C7 | Core C11.2 | Core R | — |
+| General Registry | Registry (+ Provider part) | table, $\mathit{Mgmt}$ | Registry protocol | Core R; N1 effect obligation | — |
+| Managed / describing registry | Registry | table, $\Delta$, $\mathit{Mgmt}$ | management only through $\mathit{Mgmt}$ (N1) | N1, N2 | — |
+| Session | Registry + Provider-requester + ingress + routing | provisioned table $T$, $\Delta_T$, user policy | External input (N3, N4), Registry protocol, Call replies | N3 effect correspondence, N7 | VerifiedAuth or N8 |
+| Auth Provider, Session Provider, Registry Provider, Configured Provider, Agent / User / Workspace / Tool / Sandbox / MCP Provider | Provider | $\mathcal T$, init, Ok | Provision protocol | SEL9, Core P | — |
+| Auth Service | Leaf (Tool) | policy refs | Auth protocol | keyed grounding to Auth, Allow, CredentialFor (N8, N9) | external IdP / AS; $H_{\mathrm{cred}}$ |
+| Agent (standard) | Leaf | work state | Call requests, replies | A1–A3 + purity (N13) | $H_{\mathrm{pure}}$ |
+| User Interaction | Leaf (Tool) | empty record | User Interaction protocol | N6 | none beyond K4 ingress |
+| Model | Leaf (Tool) | — | Call | T0–T3 | the model provider; $H_{\mathrm{NR}}$ |
+| Tool (general) | Leaf | — | Call, N11 operations | T0–T3, N11 | $H_{\mathrm{NR}}$ |
+| Workspace | Leaf (Tool) | scope record | Workspace protocol | W0–W3, N10 | $H_W$, $H_K$, $H_{\mathrm{scope}}$ |
+| Sandbox | Leaf (Tool) | — | Call with attachment | SEL8 | $H_W$, $H_{\mathrm{scope}}$ |
+| MCP adapter | Leaf (Tool) | server ref, credential ref | N11 operations | N11, N12 | $H_{\mathrm{MCP}}$, N9 |
+
+Provider kinds are policy specializations of the Generic and Configured Provider, with no separate model each.
+
+## 4. What already exists (D) and what is outside (O)
+
+As in revision 2 §2, with these rows changed or added:
 
 | Requirement | Class | Derivation or reason |
 |---|---|---|
-| Standard providers installed in Root | D + O | Each is a configured provider (SEL9). Which ones a deployment installs is a deployment choice; SEL11 lists the standard configuration |
-| Registration in Root is not exposure | D | SEL-1: a Session receives only $A(u,c,\Lambda)$ |
-| Composition to any depth, as a graph | D | Core C5, C6, and `composition_unit` per link |
-| Per-target decisions $\operatorname{Allow}(u,c,(s,a,r))$ | D | $\mathcal Q$ is abstract in SEL1 |
-| External API, gateway, no Engine payload insertion, acknowledgement after commit | D | CEM K4, DEM D7 |
-| Event lifecycle | D + O | Received and Authorized-before-commit are outside the model (O). Committed, Dispatched and Completed are notations on retained histories (D) |
-| Task request and response; registry requests | D | SEL3, A1–A3, SEL-4; Core R |
-| Recovery of requests, results, tables | D | SEL-3, SEL-5, SEL-10 item 2, `retained_linked`, R-1 |
-| **Workspace binding** $(w,e,\sigma)$ | D | $e$ is a held endpoint and $\sigma$ the service's scope record for it (SEL7); $w$ is the service's resource. Authority is the scope record plus ownership, never a Workspace id in an Agent's data (W2, `ScopeAttenuation`). Recorded as a notation, with no definition |
-| **Workspace-aware execution** (Agent, Tool, Sandbox use the granted scope) | D + hypotheses | Service access: W0–W3 and SEL-6. Direct access: attachment (SEL8) with $H_W$, $H_K$, $H_{\mathrm{scope}}$. Guarantees about committed results are separated from guarantees about external storage: the latter rest on those hypotheses, never on the journal |
-| **Skills** | D (+ N10) + O | A Skill reference is a Workspace location; reading it is a Workspace read (N10). "Required tools" in a Skill is a declaration and confers nothing: tools are obtained by lookup (N11). Formats, directory layout and interpretation are the harness's and the SDK's |
-| **Agentic composition** $\operatorname{AgenticAgent}(a)$ | D | A conjunction of existing and proposed contracts (Agent A1–A3, E0–E3, Workspace scopes, N11). Rule 6: composition, not a kind. Kept as a notation; it becomes a Lean definition only if a theorem uses it |
-| Generic external functionality: Discovery, Binding, Invocation, Result, Recovery | D, except operation descriptions (N11) and authorization (N3, N8, N9) | Discovery is SEL6 listing; Binding is lookup (R-5); Invocation and Result are SEL3 and SEL-4; Recovery is SEL-3 with $H_{\mathrm{NR}}$ |
-| MCP protocol, OAuth, OIDC, PKCE, token refresh, server discovery, STDIO credentials | O | External protocols, implemented by Workers and libraries; never formalized |
-| MCP export (external MCP clients reach Entelia executors) | D | An External API front (K4) that authenticates by the MCP standard and passes verified requests to a Session (N3, N4) |
-| Worker telemetry and diagnostic APIs; Worker supply | O | Implementation. K4 excludes logical state changes outside a commit |
-| Real-time revocation of policies or capabilities | excluded | SEL1. No contract proposed |
-| A2A, ACP, other protocols | excluded | §0 |
+| Engine-side External API, Control API unchanged | D | CEM K4 |
+| Worker Effect and Observation APIs as no bypass | O + stated hypothesis | K4 ("no executor has direct state access"); §2 obligations |
+| Target resolution and channel dispatch | D, with retention as a hypothesis | Core lookup, write, `HoldsDuring` |
+| Stop | D | Core X2: one Stop class, meaning only. No executor is ended except by its own termination |
+| Registration, capability, lifecycle and execution rights independent | D | Core: a table entry, an owned endpoint, a live executor and a held right are distinct facts. N1 and N7 state them separately |
+| Revocation of distributed capabilities by unregistering | excluded | Not claimed. A service-level revocation contract would be a separate requirement (none established). No Engine revocation or kill primitive |
+| Workflow | D | An ordinary pure program (N13 applies to it as to the Agent); no Workflow type (removed under rule 0, revision 3) |
 
-## 3. New contracts (N)
+## 5. Contracts (N), corrected
 
-Each is a program contract: a hypothesis of the theorems that use it, never a condition for execution.
+Each is a program contract: a hypothesis of the theorems that use it. The four answers are as in revision 2 unless shown.
 
-### N1. Managed registry (corrected)
+### N1. Managed registry, with lifecycle
 
-A Generic Registry whose role separates **management** (Create, register, unregister, management-end creation) from **access** (lookup, list). It has three parts, as the review asked: acceptance, effect obligation and grant of management.
+Revision 2's parts (state $\mathit{Mgmt}$, acceptance, effect obligation for additions *and* removals, grant of management) are kept. Added:
+- **Authenticated external management.** A management request originating outside reaches the registry only through a Session that holds a management end. It is an authorized action of the Session (N3): the external user must be authorized for that action on that registry.
+- **Endpoint condition.** `register` keeps Core R's condition: the registry owns the registered endpoint, received by a legitimate transfer. Knowing an executor's identity gives no right to register it.
+- **Unregister is not stop, and not revocation.**
+  - `unregister(n)` removes the entry (and $\Delta(n)$, N2): new lookups of $n$ fail.
+  - Endpoints already given to others are not affected, and the service keeps running.
+  - The **safe removal** composition is:
+    1. unregister;
+    2. a policy for existing connections and outstanding calls (the registry's or the service's);
+    3. optionally a Stop to the service (X2, meaning only);
+    4. the registry closes or transfers the endpoints it holds by ordinary Core steps.
 
-1. **State.** A set $\mathit{Mgmt}\subseteq O_R$ of the registry's own ends, recorded in its data. $\operatorname{Init}$ puts only the handover end in it.
-2. **Acceptance.** Management requests are accepted only through ends in $\mathit{Mgmt}$. Access requests are accepted through any end the registry holds that is not a table entry.
-3. **Effect obligation.** Every change of the table, both additions and removals, and every Create is the effect of an accepted management request in the same commit. This is stronger than Core R, where removals are free. *Decision requested:* whether the registry's own maintenance (removing entries whose endpoint it no longer owns) is also excluded, or allowed as a stated internal effect.
-4. **Grant of management.** $\mathit{Mgmt}$ grows only when the registry makes a new end and returns it as the result of an accepted management request through a management end, as narrowing is (W1). It shrinks only when the registry no longer holds the end. Ends made by lookups or grants are dups and are never added.
+  Each step is ordinary; no step claims that distributed capabilities are revoked.
+- **Delegate.** Management is delegated by moving a management end or by a new management end returned as a management result. Access is delegated by lookup or grant (dups, never management).
 
-The four answers:
-- **Why necessary:** the project registry must be modifiable by the Session and its delegates but not by Agents that only use it. Two independent clients cannot know which ends may register.
-- **Why SEL:** an interoperability policy of a Core program; Core leaves $\operatorname{Allow}$ to developers.
-- **Why not derived:** Core R grounds additions only, never removals, and records no management ends.
-- **What it excludes:**
-  - registration or removal through access ends;
-  - management obtained by lookup or grant;
-  - removal not caused by a management request (subject to the decision in 3);
-  - roles, groups, RBAC.
+Open decision kept from revision 2: whether the registry's own maintenance removals are allowed as a stated internal effect.
 
-Theorem candidate: **management attenuation**, the analogue of SEL-6: every end in $\mathit{Mgmt}$ is the initial end or a management result.
+### N2. Described registration
 
-### N2. Described registration (completed)
+As revision 2: register, create, unregister, lookup, list, with $\Delta$ changed only in the commit of the accepted request.
 
-The request set of a managed describing registry is as follows. Each request uses Core R's own conditions; none is a new mechanism.
+### N3. Authorized actions, target and recipient
 
-| Request | Meaning |
-|---|---|
-| `register(n, f, δ)` | Core register (the endpoint is owned by the registry, R's condition), with $\Delta'(n)=\delta$ in the same commit |
-| `create(n, τ, d, δ)` | Core Create with its entry, and $\Delta'(n)=\delta$ in the same commit |
-| `unregister(n)` | removes the entry and $\Delta'(n)$ in the same commit |
-| `lookup(n)` | Core lookup (R-5) |
-| `list` | SEL6 listing (D1), agreeing with the current table |
+Revision 2's three links (authenticated principal, authorized action, effect correspondence) are kept. Added: **recipient correspondence.** For a dispatch on target $r$, the target executor is the current owner of the far end of the endpoint resolved for $r$. The guarantee that this executor reads the input holds under the retention hypothesis of §2. Without it, only "written to the endpoint resolved for $r$" is claimed.
 
-The four answers: as in revision 1. **Why necessary:** a registrant must rely on its description being what listings show. **Why SEL:** descriptions are SEL6's. **Why not derived:** D1 relates listings to $\Delta'$, not $\Delta'$ to requests. **Excludes:** descriptions changed except by accepted requests of the registry; a description schema (N11 fixes only what interoperation needs).
+⟲ It changes SEL2.2's external-input obligation (special case: Allow holds exactly for the Session's user).
 
-### N3. Authorized actions with effect correspondence (corrected)
+### N4. Keyed ingress
 
-Every commit of a Session acting on external input $m$ must link three things:
-- the **authenticated principal**: $\operatorname{Auth}(\operatorname{cred}(m))=(u,c)$;
-- the **authorized action**: $\operatorname{Allow}(u,c,(s,a,r))$ with $\operatorname{dec}(m)=(s,a,r)$;
-- the **effect correspondence**: the commit's effects are those of action $a$ on target $r$, and on no other target.
+As revision 2 (key scope user × Session; same key and same request give the receipt; same key and a different request give a conflict; a receipt dropped by a restore is outside the guarantee), linked to dispatch.
 
-The target $r$ is resolved through the Session's own committed routing data, which consists of:
-- its table;
-- endpoints it holds, including management ends of registries it created;
-- keys of pending requests;
-- results of its own lookups in nested registries.
+### N5. Capability confinement
 
-Knowing a name gives no authority. A target is reachable only through an endpoint the Session holds.
+As revision 2: protected channels $K$ from $t_0$, permitted holders $H$ closed under transfer and dup, growth for new channels and executors, restore proved. Physical isolation and secrecy are not claimed.
 
-The four answers:
-- **Why necessary:** authorization succeeding says nothing about the effect being applied to the authorized target (the review's Agent X / Agent Y example). Dynamically created Agents and nested registries are targets too.
-- **Why SEL:** $\operatorname{Auth}$ and $\operatorname{Allow}$ are SEL1's.
-- **Why not derived:** the current obligation checks only the user's identity, not the action, the target or the effect.
-- **What it excludes:**
-  - effects on targets other than the authorized one;
-  - authority from names or from identities claimed in messages;
-  - a global executor directory;
-  - JWTs carried in internal messages.
+### N6. User Provider and User Interaction executor (replaces "Human service")
 
-⟲ This changes SEL2.2's approved external-input obligation, which becomes the special case where Allow holds exactly for the Session's user.
+- **User Provider:** a configured provider of User Interaction executors (SEL9).
+- **User Interaction:** a Tool (T0–T3) whose record has per request $(\bar c,\kappa)$ the states:
+  - $\mathsf{Pending}(q,A)$: the committed intent, with question or approval request $q$ and allowed responders $A$;
+  - $\mathsf{Resolved}(q,u,r)$: done, with the responder.
 
-### N4. Keyed ingress (now recommended)
+Conditions, each a separate predicate:
+1. **Observation:** a user may observe $\mathsf{Pending}(q,A)$ through the External API when their Session is authorized for that request (N3, action "observe"). What is observed is the executor's committed state, never a Worker's memory, so it survives Worker replacement.
+2. **Response:** a response resolves the request only if:
+   - the responder is authenticated, with $u\in A$ and Allow for the action "respond";
+   - the request is $\mathsf{Pending}$;
+   - the response names the **request identity**: the service, the key and the introducing occurrence (generation and journal position of the record introducing the intent).
+3. **Duplicates:** a response to a $\mathsf{Resolved}$ request is refused or answered with the recorded resolution (T1 stability), never re-resolved.
+4. **Stale responses after a restore:** the introducing occurrence carries the generation, so a response to a dropped request cannot resolve a new request that reuses the key.
+5. **Paths:** direct (the executor reads external input) or delegated (the user's Session forwards an authorized response through a delegation end). In both: $\operatorname{Resolved}(q,u,r)\Rightarrow\operatorname{AuthorizedResponse}(u,q,r)$.
+6. **Delivery to the Agent:** an ordinary keyed reply on the channel (SEL3).
 
-Retries are a confirmed requirement. Keyed external requests are recorded per key scope, which is the user together with the Session, as Tool calls are recorded (T0–T2):
+**Waiting (corrected).** Revision 2 said "no Worker holds a right while waiting". That contradicted the optional-pattern principle and is removed. What holds:
+- the pending request is durable committed state;
+- its resolution does not require any particular Worker to be alive;
+- whether a Worker holds or releases the right while waiting is its strategy.
 
-| Situation | Result |
-|---|---|
-| new key | a new request |
-| same key, same request | the recorded receipt |
-| same key, different request | a conflict; never the old result |
-| another user or Session | a separate key scope |
-| receipt dropped by a restore | outside the deduplication guarantee (stated, as SEL-3's limit) |
+Executability follows K4 and is not changed:
+- an executor awaiting *external* input (the direct path) has no empty "rest" for it;
+- an executor awaiting a *channel* input (the delegated path) may rest.
 
-Unkeyed requests are not made idempotent. The contract also links the recorded receipt to the dispatch that followed it (Committed → Dispatched).
+### N7. Session
 
-The four answers: **Why necessary:** clients retry, and a retried submission must not dispatch twice. **Why SEL:** it governs how independent clients address a Session. **Why not derived:** the Tool record is defined on channel calls, and external input is not a channel read. **Excludes:** exactly-once across a restore that drops the receipt; idempotence of unkeyed requests.
+Session = General Registry + logical Executor Management + Authenticated Ingress + Event Routing, a composition of roles in one Standard Program.
+- **Four facts kept distinct:**
+  - **registration:** table entries;
+  - **capability:** endpoints the Session or others own;
+  - **executor lifecycle:** live or ended, only by the executor's own termination;
+  - **execution rights:** Engine Control API, never addressed by the Session or by users.
 
-### N5. Capability confinement (restated after the counterexample)
+  "Executor management" means provisioning, delivery, Stop requests and registration on executors the Session reaches. It never means acquiring, releasing or revoking rights.
+- **Dynamic environments:** registration and authorized removal (N1, N3), nested registries, private providers, any finite depth (Core `composition_unit` per link).
+- **Ingress, resolution, dispatch, exposure:** §2 and N3, N4.
 
-**Counterexample to revision 1:**
-1. $X$ transfers a protected end to a trusted executor $T$.
-2. $T$ transfers it to $Y$.
+⟲ Reopens S1 F13, or the alternative of a separate managed user registry per Session (decision kept from revision 2).
 
-Revision 1's hypotheses hold and the conclusion fails. Revision 1 also protected only channels created by $X$ after $t_0$.
+### N8. Auth Service: common interface and basis of trust
 
-**Restatement, on Core ownership semantics only.** Over a run from $t_0$:
-- a set $K$ of **protected channels** is given at $t_0$, including existing private services;
-- a set $H$ of **permitted holders** is given (the environment and its trusted executors), with $Y\cap H=\emptyset$.
+As revision 2 (keyed grounding to Auth and Allow; consumers keep their own policies). Added: **basis of trust.**
+- A consumer may rely on an Auth answer only if it reached it through an endpoint to an Auth Service that the consumer obtained legitimately: from its initial capabilities, a lookup in a registry it trusts, or delivery. The trust is a hypothesis of the consumer's theorems, $H_{\mathrm{auth}}$: "the executor at the far end satisfies N8".
+- An answer arriving on any other channel, or an identity claimed in a message, carries no authority.
 
-Hypotheses:
-1. **Initial:** at $t_0$, every endpoint of a channel in $K$ is held by $H$.
-2. **Closure under flow:** no commit by a member of $H$ transfers an end of a $K$-channel to, or creates one in, an executor outside $H$. This applies to every member of $H$, trusted ones included.
-3. **Peer dups:** no dup across an end of a $K$-channel gives a new end to an executor outside $H$. A dup gives the dual's owner a new end (Foundations Rule 5.5), so the condition is on the dup's target.
-4. **Growth:** a channel created by a commit of a member of $H$ joins $K$ when the creating commit says so (stated per channel), and an executor created by a member of $H$ joins $H$ when it is spawned with a $K$-end, so new executors are covered.
+⟲ Reopens SEL1's exclusion of an Auth executor.
 
-**Conclusion:** at every state of the run, every end of a $K$-channel is held by a member of $H$. In particular, no executor of $Y$ holds one.
+### N9–N12
 
-- **Restore:** a restored state is the replay of a journal prefix. That state occurred earlier in the run, so the invariant holds there too. To be proved, not assumed.
-- **Not claimed:** physical network isolation, data secrecy, or channels outside the Engine (external APIs, attachment credentials, Workspace contents). They are stated as outside the theorem.
+As revision 2: credential mediation ($\operatorname{CredentialFor}$, opaque references, no secrets in committed data, restore does not revoke external grants), the resource interface, operation descriptions with soundness, and MCP as the first adapter witness.
 
-The four answers: **Why necessary:** confinement is otherwise only computed on runs, and the trusted-executor case needs indirect flows. **Why SEL:** it states when SEL environments are private, using the Core ownership rules. **Why not derived:** no Core or CEM theorem states confinement of a set of holders. **Excludes:** confinement for arbitrary programs; confinement through external channels.
+### N13. Pure standard Agent (new)
 
-### N6. Human service (completed)
+**Contract.** The standard SEL Agent satisfies A1–A3 and, in addition, **purity**: each commit's data change and writes are determined, through $\mathcal F_A$, by its committed work state and the messages it reads on channels. Domain-level external inputs and effects (model inference, Workspace access, command execution, external authentication, user interaction) are obtained only by calls to the corresponding service executors (Model, Workspace, Sandbox, Auth, User Interaction, Tool, MCP).
 
-A Human service is a Tool (T0–T3) whose external function is a person, with **authorized resolution**.
+What purity does **not** mean:
+- deterministic reasoning: $\mathcal F_A$ stays a relation, and the harness and its internal computation are free;
+- one commit per step, a mandatory release or a scheduling strategy;
+- a particular architecture (loop, planner, graph).
 
-1. **Request identity.** A response names its request by the Human service, the key and the **introducing occurrence**: the generation and journal position of the record that introduced the intent. Records carry the generation and restore increments it, so a late response to a request dropped by a restore cannot resolve a new request that reuses the key. No new Engine identity is introduced.
-2. **Two paths with one guarantee:**
-   - *direct*: the service reads external input with a credential;
-   - *delegated*: an authenticated user answers through their Session, which forwards an authorized response (N3) through an end it holds to the service. The service accepts forwarded responses only through ends recorded as delegation ends, granted by the service as management results (as in N1).
-
-   In both paths: $\operatorname{HumanResult}(q,r)\Rightarrow\exists u.\ \operatorname{AuthorizedResponse}(u,q,r)$. The Session's authorized forwarding is linked to the service's result introduction. No credential needs to travel in internal messages.
-3. **Waiting:** a pending request is a committed $\mathsf{intent}$. No Worker holds a right while waiting, and another Worker resolves it later (T-records, SEL-3).
-
-The four answers: **Why necessary:** independent Agents and user interfaces must agree on who may answer and on what an answer resolves. **Why SEL:** it uses $\operatorname{Auth}$, $\operatorname{Allow}$ and Tool. **Why not derived:** T0–T3 say nothing about the responder or about request identity across restores. **Excludes:** a guarantee that anyone answers; modelling decisions; addressing by Worker.
-
-### N7. Session as an environment manager ⟲
-
-Session = GeneralRegistry + ExecutorManagement + AuthenticatedIngress + EventRouting, as a composition of roles in one Standard Program (as Core Run D), not a new machine operation. Its parts:
-- **General registry:** the Session is a managed registry (N1, N2) for the user. Its initial table is the provisioned $T$ (SEL-1, unchanged). Later additions and removals come only from authorized user actions (N3) or management requests through its management ends.
-- **Executor management:** provisioning, delivery and termination requests on executors the Session reaches, each as an authorized action (N3).
-- **Authenticated ingress:** N3 with N4, verified by an Auth Service (N8) or VerifiedAuth.
-- **Event routing:** external events (task results, human requests, authorization prompts) are delivered through the Session's egress; Committed, Dispatched and Completed are as in §2.
+**The Worker hypothesis $H_{\mathrm{pure}}$, stated separately.** The Agent's Worker performs no external domain effect and reads no external domain input outside Compute of $\mathcal F_A$. The journal cannot show this, so it is a hypothesis, like VerifiedAuth and $H_{\mathrm{NR}}$. On the journal, purity gives:
+- no external input in the Agent's commits (SEM S6 / K4 ingress is not used by the Agent);
+- every external effect in a run is attributable to a service executor's commit.
 
 The four answers:
-- **Why necessary:** the scenario needs per-user dynamic environments (steps 3, 6), and the review places the user registry in the Session.
-- **Why SEL:** the Session is SEL's.
-- **Why not derived:** SEL2.2 fixes the Session's table (S1 F13).
-- **What it excludes:** a Session type or mechanism in the Engine; additions to the table except by N1/N3.
+- **Why necessary:** independent harnesses must share Model, Workspace, User and Auth services with their recovery and authorization guarantees. An Agent that calls an LLM, edits files or waits for a user directly bypasses those services' contracts (T-records, scopes, N6, N8), and its effects are recovered by nothing.
+- **Why SEL:** the Agent is SEL5's.
+- **Why not derived:** A1–A3 allow any harness, including one with direct external interaction. SEL10's separation is only an optional pattern.
+- **What it excludes:** the standard Agent performing external effects directly. Custom programs and SEL5's general Agent are unaffected.
 
-⟲ Reopens F13 ("the Session's table stays fixed"). SEL-1 then holds at creation, and SEL-7's listing claim holds over the current table. *Alternative:* keep F13 and give each Session a separate managed user registry. That changes no approved text.
+SEL5's general Agent stays. The standard Agent is general Agent plus purity.
 
-### N8. Auth Provider and Auth Service ⟲
+## 6. Theorem candidates
 
-- **Auth Provider:** a configured provider of Auth executors. **Auth Service:** a Tool (T0–T3) whose external function is an identity provider or policy engine (OIDC, API key, enterprise system: O).
-- **Requests:** `authenticate(cred)`, `authorize(u, c, a, r)` and `validateDelegation(ctx, a, r)`.
-- **Answer obligation:** keyed grounding, with result relations given by SEL1's relations:
-  - an ok-answer to `authenticate` is $\operatorname{Auth}(\mathit{cred})=(u,c)$;
-  - an ok-answer to `authorize` holds only if $\operatorname{Allow}(u,c,(a,r))$;
-  - delegation answers hold only within the delegated scope.
-- **Who decides:** every consumer (Session, Registry, Provider, Workspace, Human service, Agent, Tool) keeps its own acceptance policy and effect obligations. An Auth answer is evidence its policy may use, never a substitute for it.
-
-The four answers:
-- **Why necessary:** with Auth only as an abstract relation checked by each Worker (VerifiedAuth), independently written Session, Human service and external tools have no common interface, and their authentication does not interoperate.
-- **Why SEL:** SEL1 owns Auth and Allow.
-- **Why not derived:** nothing relates an executor's answers to Auth or Allow.
-- **What it excludes:**
-  - an Entelia identity system, role model or policy language (the external relations stay external);
-  - trusting an Auth answer in place of one's own policy;
-  - a user id in a message as authority.
-
-⟲ Reopens SEL1's exclusion of an Auth executor (rule 0, revision 3). The relations Auth and Allow are unchanged; the executor makes them reachable by message.
-
-### N9. External credential mediation
-
-The Auth Service also mediates credentials for external resources:
-- **Requests:** `acquireCredential`, `resolveAuthorization` (consent callbacks) and `refreshCredential`.
-- **Meaning:** $\operatorname{CredentialFor}(k,u,r,\sigma)$: credential $k$ gives principal (or delegated subject) $u$ access of scope $\sigma$ to external resource $r$. An external relation, like Auth; its truth is an implementation hypothesis.
-
-Contract:
-1. The service issues a **credential reference** for $(u,r,\sigma)$ only on an authorized request: an Allow for $u$ on $r$, and a delegation within scope when the requester acts for $u$.
-2. Committed data holds only opaque references and authorization-request state. Secrets are never in messages, the journal or Workspace contents (stated as an implementation obligation, $H_{\mathrm{cred}}$).
-3. An Entelia credential confers nothing on external resources. A credential is bound to its resource, principal and scope.
-4. **Recovery:** a replacement Worker resolves the reference again. A restore drops references and request state from the retained history but does not revoke external grants or tokens (stated, as the outside world is not restored).
-
-The four answers: **Why necessary:** MCP and other external tools need credentials valid for their own server, obtained through user consent mediated by the Session; independent tools must agree on how to get them. **Why SEL:** an authorization contract between SEL programs. **Why not derived:** Workspace attachment (SEL8) covers credentials for Workspace resources only. **Excludes:** formalizing OAuth, OIDC, MCP or a credential store; passing Entelia tokens to external servers.
-
-### N10. Resource interface (standard operation interpretation)
-
-A Workspace may declare the **file interface**. Its operations are `list`, `stat`, `read`, `write` and `delete`, besides `narrow` and `attach`. Each is an interpretation of SEL7's `op` with laws on $F_{\mathrm{op}}$, within the scope:
-- read after write returns what was written;
-- delete removes;
-- list agrees with stat;
-- operations outside the scope are refused (W2).
-
-The laws concern the external storage and are hypotheses of the same kind as $H_W$. The contract is that a Workspace declaring the interface answers by these laws.
-
-The four answers: **Why necessary:** independently written tools (Python runner, editor, Git, MCP) must act on the same project files with the same meaning. **Why SEL:** SEL7's `Op` and $F_{\mathrm{op}}$ are abstract. **Why not derived:** nothing fixes their meaning. **Excludes:** a mandatory backend; requiring every Workspace to be file-like; Engine file primitives.
-
-### N11. Operation descriptions and description soundness
-
-A description may declare **operations**: identifiers with input and result descriptions. **Soundness:** a Tool whose description declares operation $o$ accepts calls of $o$ with inputs as described and answers results as described; it accepts no undeclared operation.
-
-The four answers:
-- **Why necessary:** an Agent from one developer must discover and call a tool from another (Discover, Bind, Invoke). SEL6 leaves interface identifiers and schemas to the SDK, and D1 makes listings agree with descriptions but not descriptions with tools.
-- **Why SEL:** descriptions and Tool are SEL's.
-- **Why not derived:** no relation exists between a description and the tool's behaviour.
-- **What it excludes:** a schema language (the SDK's); a single "ExternalProtocol" type; required capabilities granting authority.
-
-One executor may offer several operations, or each operation may be a separate Tool.
-
-### N12. MCP adapter (first realization of the external interface)
-
-An MCP executor is a Tool satisfying N11. Its declared operations correspond to tools the MCP server advertised, and a call of $o$ is answered by the MCP server's result for that tool. The correspondence is an implementation hypothesis on its Worker ($H_{\mathrm{MCP}}$, like $H_{\mathrm{NR}}$). It authenticates by N9 with credentials valid for that server. MCP resources and prompts are content read through the adapter (as Skills are read through a Workspace).
-
-Classification: the contract is N11. MCP itself is O, and the adapter is a **witness**, the first concrete check that the generic interface is realizable. It is not a new kind (rule 6).
-
-## 4. Theorem candidates
+As revision 2 §4, plus:
 
 | Candidate | Status |
 |---|---|
-| Management attenuation (N1) | new Lean theorem, the analogue of SEL-6 |
-| Registration correctness (N1, N2) | derived from R-1 with N1 and N2 |
-| Authorized action with effect correspondence (N3) | derived, like SEL-2 |
-| Keyed ingress record and receipt stability (N4) | new Lean theorem, the analogue of SEL-3 |
-| Capability confinement (N5) | new Lean theorem, restore included |
-| Authorized human response, both paths (N6) | new Lean theorem (delegated path), with SEL-4 |
-| Auth answer soundness (N8) | derived from keyed grounding (SEL-4 shape) |
-| Credential reference soundness (N9) | derived from N9's effect obligation |
-| Description soundness used by a caller (N11) | derived from N11 with SEL-4 |
-| Recursive composition, any depth | derived (`composition_unit` per link) |
+| Delivery to the intended executor under retention (§2, N3) | new Lean theorem; uses Core retention, R-5, G5 |
+| User Interaction response correctness: authorized responder, request identity, no re-resolution, no stale resolution (N6) | new Lean theorem, with SEL-3 and SEL-4 |
+| Purity on the journal: no external input in the standard Agent's commits; effects attributed to service commits (N13) | new Lean theorem under $H_{\mathrm{pure}}$ |
+| Unregister does not affect existing endpoints (N1) | derived (a fact of Core R and ownership), recorded |
 
-## 5. Acceptance criteria
+## 7. Acceptance criteria
 
-The criteria can be met in one or more runs; each must be checked explicitly.
+As revision 2 §5 (S4-A to S4-G), with these additions checked explicitly:
+- **S4-C:** a dispatch reaches the intended executor under retention, and a variant where the far end moves shows the hypothesis is needed.
+- **S4-E:** a User Provider supplies a User Interaction executor; its pending request is observed through the External API after a Worker replacement; a duplicate response is refused; a stale response after a restore is refused.
+- **S4-B:** unregister followed by Stop, with a previously looked-up endpoint still usable (showing that unregister does not revoke).
+- **S4-G:** a pure Agent uses Model, Workspace, Sandbox, MCP and User Interaction executors in one run, and every external effect is a service executor's commit.
 
-| Scenario | Checked |
-|---|---|
-| S4-A Bootstrap | standard providers created and registered in Root |
-| S4-B Dynamic environments | a managed project registry, a nested registry, a private provider, registration with descriptions |
-| S4-C Authorization | an authorized task reaches the right target; a request for a wrong target or action is refused; a lookup end cannot register |
-| S4-D Confinement | another Session holds no protected end, including after a flow through a trusted executor that obeys N5's hypotheses (and a variant that breaks them, shown to violate the conclusion) |
-| S4-E Human interaction | a direct and a delegated response; a wrong responder refused; a late response after a restore does not resolve a new request |
-| S4-F Recovery | a Worker replaced; a retried keyed request returns the receipt; a same-key different request conflicts; a restore |
-| S4-G Agentic and external | Skills read from the Workspace; MCP and native Workspace tools discovered (N11) and called by one Agent; an external authorization with consent through the External API; an incorrect-resource credential refused; credential reference recovery after Worker replacement |
+## 8. Order
 
-## 6. Order
-
-1. Approve the scope (§0) and the scenario (§1).
-2. Approve the classification (§2).
-3. Approve or reject each of N1–N12, deciding ⟲ items explicitly.
-4. Write the `spec/sel.md` revision 5 sections.
-5. L1 definitions and statements, then approval.
+1. Approve §0 (principle, completion criterion, scope) and §2 (interfaces).
+2. Approve the inventory and protocols (§3) and the classification (§4).
+3. Approve or reject N1–N13, deciding the ⟲ items.
+4. Write the exact semantic definitions as the `spec/sel.md` revision 5 sections, as a draft report first, as revision 4 was.
+5. L1 definitions and statements, correspondence review, then approval.
 6. Proofs.
-7. Witnesses: MCP adapter, a Workspace-aware native Tool, Auth Service, Human service, managed registry, Session.
-8. Runs for S4-A–S4-G.
+7. Witnesses and integrated runs.
 
-## 7. Decisions requested
+## 9. Decisions requested
 
-1. Scope (§0): SEL completion includes the three environments; A2A and ACP are excluded.
-2. The classification of §2. Workspace binding, Skills, agentic composition and the generic Discovery/Binding/Invocation/Result/Recovery are derived (notations, no definitions).
-3. N1–N6 as corrected, including N1's question on internal maintenance.
-4. ⟲ N3: SEL2.2's external-input obligation generalized.
-5. ⟲ N7: the Session becomes a managed user registry (reopens S1 F13), or the alternative of a separate managed user registry per Session.
-6. ⟲ N8: an Auth Service executor (reopens SEL1's exclusion); N9 credential mediation.
-7. N10 resource interface; N11 operation descriptions and soundness; N12 MCP as the first adapter (a witness).
-8. **Revision 4's L3/L4.** Recommendation: hold the S1–S3 runs until the revision 5 definitions are approved, since N3 and N7 change the Session that S1 and S3 exercise. Tool and Workspace witnesses (unaffected) may proceed after the L2 proof review.
+1. §0: the principle and the revised completion criterion (a change of SEL0).
+2. §2: interface boundaries and the six-step input path with the retention hypothesis for delivery.
+3. §3: the inventory and the protocol form $(\operatorname{Acc},\operatorname{Effect},\operatorname{Result})$.
+4. N1 lifecycle (unregister ≠ stop ≠ revocation) and its open maintenance question; N3 recipient correspondence.
+5. N6 as User Provider and User Interaction, with the waiting text corrected.
+6. ⟲ N3, ⟲ N7 (or a separate user registry), ⟲ N8 with basis of trust.
+7. **N13:** the pure standard Agent with $H_{\mathrm{pure}}$.
+8. Whether to write the revision 5 specification draft (step 4) now, before the individual approvals, so that the decisions are taken on exact definitions. *Recommended:* yes, as a draft report that changes nothing approved.
