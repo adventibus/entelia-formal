@@ -1,5 +1,5 @@
 # Render the Entelia paper: `make` builds the PDF, `make rebuild` renders from a clean state,
-# `make clean` removes build files, `make distclean` also removes the PDF.
+# `make clean` removes build files, `make distclean` also removes the PDF (tracked: rebuild before committing).
 
 PAPER   := entelia-machine-paper
 BUILD   := build
