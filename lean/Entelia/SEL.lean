@@ -10,3 +10,4 @@ import Entelia.SEL.Agent
 import Entelia.SEL.Discovery
 import Entelia.SEL.Workspace
 import Entelia.SEL.Provisioning
+import Entelia.SEL.Statements

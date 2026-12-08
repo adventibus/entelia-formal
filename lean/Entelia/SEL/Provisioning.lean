@@ -13,6 +13,7 @@
 -/
 
 import Entelia.SEL.Call
+import Entelia.Specialized.Instance
 
 namespace Entelia.SEL
 
@@ -45,6 +46,13 @@ variable {Ty Def : Type} (P : ConfiguredProvider E Msg Ty Def)
 def prov (Λ : LocalView E C) (_ρ : Option (Endpoint E)) (m : Msg) (v : C) (G : List (Endpoint E)) : Prop :=
   ∃ τ d, P.request m = some (τ, d) ∧ P.types τ ∧ P.ok Λ τ d G ∧
     ∃ eb fs hh, v = P.init τ d eb fs hh
+
+/-- SEL9, "`init_τ(def, N)` is a typed initial state of `τ`": each allowed type `τ` names an SEM
+    type `sem τ` of the instance `I`, and every initial state `init` gives for `τ` decodes to
+    `sem τ` with an `Init` state. A condition on the provider's parameters, linking the
+    requested type to the SEM type of the data it creates; the Engine checks nothing. -/
+def InitTyped (I : Entelia.Specialized.Instance E C) (sem : Ty → I.T) : Prop :=
+  ∀ τ d eb fs hh, P.types τ → ∃ s, I.dec (P.init τ d eb fs hh) = some ⟨sem τ, s⟩ ∧ I.Init (sem τ) s
 
 /-- SEL9: the configured provider's role. -/
 def role : Provider.Role E Msg where

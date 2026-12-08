@@ -66,11 +66,27 @@ def ListingResult : Call.ResultRelation E Msg Key Req Res :=
   fun _ q r cm => ∃ φ L Λ', D.listRequest q = some φ ∧ D.listing r = some L ∧
     commitFinalView cm = some Λ' ∧ D.Sound φ L Λ'.data ∧ D.Complete φ L Λ'.data
 
-/-- SEL6 D1: the listing contract on a retained history: keyed grounding of every service end
-    with `RS_list` and the registry's listing acceptance. -/
+/-- SEL6: the listing class of the call protocol: calls as in `P`; a reply belongs to it when
+    it is an ok-reply whose result is a listing. D1 applies to this class only, so a registry
+    that also answers other calls through the same ends is not asked to make those answers
+    listings. -/
+def listingProtocol (P : Call.Protocol Msg Key Req Res) : Call.Protocol Msg Key Req Res where
+  call := P.call
+  reply μ := match P.reply μ with
+    | some (κ, .ok r) => if (D.listing r).isSome then some (κ, .ok r) else none
+    | _ => none
+
+/-- SEL6 D1: the listing contract on a retained history: keyed grounding of every service end,
+    for the listing class, with `RS_list` and the registry's listing acceptance. -/
 def ListingContract (P : Call.Protocol Msg Key Req Res) (Acc : Call.AcceptancePolicy E Msg Req)
     (h : List (CommittedExecution E C)) : Prop :=
-  ∀ cb, KeyedGrounded P cb Acc (D.ListingResult (Key := Key)) h
+  ∀ cb, KeyedGrounded (D.listingProtocol P) cb Acc (D.ListingResult (Key := Key)) h
+
+/-- SEL6, one table: the describing registry's table is the registry's table `entry` (for
+    example a Core registry role's), so listing speaks of the table lookups bind from. A
+    condition where the two roles are combined in one program (the Session); Core's registry
+    is unchanged. -/
+def TableAgrees (entry : C → Nm → Option (Endpoint E)) : Prop := ∀ d n, D.entry d n = entry d n
 
 end Describing
 

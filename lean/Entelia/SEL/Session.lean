@@ -36,6 +36,7 @@
 -/
 
 import Entelia.SEL.Call
+import Entelia.Specialized.Instance
 
 namespace Entelia.SEL
 
@@ -91,6 +92,12 @@ def prov (Λ : LocalView E C) (ρ : Option (Endpoint E)) (m : Msg) (v : C) (G : 
     (∃ Δ, SP.sessionDescriptions v = some Δ ∧
       ∀ n δ, Δ.lookup n = some δ ↔ SP.AllowedName u c Λ n ∧ SP.descriptions.lookup n = some δ) ∧
     SP.ρE.registryRef v = some .self ∧ SP.ρE.isRegistry v
+
+/-- SEL2.1 (SEL-1 item 2, "decodes to ⟨Session, init(u, c, T)⟩"): every datum that decodes to a
+    Session initial state decodes, in the SEM instance `I`, to the Session type `tS` with an
+    `Init` state. A condition on the parameters linking `sessionInit` to the SEM type. -/
+def SessionTyped (I : Entelia.Specialized.Instance E C) (tS : I.T) : Prop :=
+  ∀ v u c T, SP.sessionInit v = some (u, c, T) → ∃ s, I.dec v = some ⟨tS, s⟩ ∧ I.Init tS s
 
 /-- SEL2.1: the Session Provider's role. Its requests are session requests; they arrive as
     external input, so no channel request is accepted (contract P constrains only answered
