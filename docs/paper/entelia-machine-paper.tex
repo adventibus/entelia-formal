@@ -1,0 +1,1099 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype}
+\usepackage[margin=25mm,top=24mm,bottom=25mm]{geometry}
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{booktabs,tabularx,array,longtable}
+\usepackage{graphicx,tikz,float,placeins}
+\usetikzlibrary{arrows.meta,positioning,fit,calc,backgrounds}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true,linkcolor=blue!45!black,citecolor=blue!45!black,urlcolor=blue!45!black,pdftitle={Entelia: A Formal Model for Safe Distributed Execution and System Composition}}
+\usepackage{fancyhdr}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small Entelia}\fancyhead[R]{\small Formal system description / v0.1.0}\fancyfoot[C]{\thepage}\setlength{\headheight}{14pt}
+\setlength{\parskip}{4pt}\setlength{\parindent}{1em}
+\setlist[itemize]{nosep,leftmargin=1.5em}\setlist[enumerate]{nosep,leftmargin=1.6em}
+\newcommand{\M}{\mathsf M}
+\newcommand{\EM}{\mathsf{EM}}\newcommand{\DEM}{\mathsf{DEM}}\newcommand{\SEM}{\mathsf{SEM}}\newcommand{\CEM}{\mathsf{CEM}}
+\newcommand{\op}[1]{\mathsf{#1}}
+\newcommand{\id}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\repo}{https://github.com/adventibus/entelia-formal/blob/c6e3dbb469df6ff81b680e645d848c56c096ff04/}
+\newcommand{\src}[2]{\href{\repo#1}{#2}}
+\newcommand{\dirsrc}[2]{\href{https://github.com/adventibus/entelia-formal/tree/c6e3dbb469df6ff81b680e645d848c56c096ff04/#1}{#2}}
+\definecolor{stateblue}{HTML}{E8F0F7}
+\definecolor{resourcegreen}{HTML}{E5F2EA}
+\definecolor{historygold}{HTML}{F7ECD6}
+\definecolor{controlgray}{HTML}{EEF0F3}
+\tikzset{estate/.style={draw=black!65,rounded corners=2pt,fill=stateblue,minimum height=7mm,align=center}, eres/.style={estate,fill=resourcegreen}, ehist/.style={estate,fill=historygold}, ectrl/.style={estate,fill=controlgray}, earr/.style={-{Latex[length=2mm]},semithick}, elink/.style={semithick}, elabel/.style={font=\scriptsize,align=center}, epanel/.style={draw=black!35,rounded corners=3pt,inner sep=4pt}}
+\definecolor{keepcell}{HTML}{F1F3F5}
+\definecolor{changecell}{HTML}{FBE7BB}
+\definecolor{newcell}{HTML}{DCEBFA}
+\definecolor{removedcell}{HTML}{FBE0DE}
+\tikzset{cell/.style={draw=black!65,fill=keepcell,align=center,minimum height=7mm},change/.style={cell,fill=changecell},fresh/.style={cell,fill=newcell},removed/.style={cell,fill=removedcell},scopeframe/.style={draw=black!55,densely dashed,rounded corners=2pt},oparrow/.style={-{Latex[length=2mm]},thick,draw=black!80},own/.style={draw=green!45!black,thick},fignote/.style={font=\footnotesize,align=center,text=black!75}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\title{\textbf{Entelia: A Formal Model for Safe Distributed Execution and System Composition}\\[5pt]\large From abstract state transitions to compositional programs}
+\author{Technical report\\\small Based on the Entelia Formal Specification, version 0.1.0}
+\date{December 8, 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+Entelia is a general distributed execution system in which logical computational entities, called executors, retain private state and communicate through linearly owned channel endpoints, while replaceable physical workers realize their computations. The central problem is to preserve the semantics of independently defined programs in the presence of asynchronous communication, changing connectivity, worker failure, and restoration of committed history. Entelia separates structural safety, which does not depend on program conformance, from the semantic guarantees of particular programs, which do. Its mathematical construction begins with a hierarchy of resource and computation models, introduces atomic execution and replayable history in the Execution Machine, derives a distributed realization through execution rights and local views, and specializes executors by typed program relations. The Concrete Executor Machine instantiates this construction with message multisets and prescribed allocation names. Entelia-Core builds system composition---registration, discovery, provisioning, environment delivery, and lifecycle---using ordinary executor programs rather than privileged management operations. A Standard Program Model supplies a reusable semantics for event-driven state machines, including state-transition integrity, atomic intake and recovery of committed program state. This report explains the released formal model, the scope and significance of its mechanized results, and the distinction between mathematical guarantees and assumptions on physical or external implementations. It covers the pre-SEL release only; standard agent and tool libraries are not part of the results presented here.
+\end{abstract}
+\noindent\textbf{Keywords:} distributed execution, capability channels, operational semantics, refinement, program composition, formal verification, recovery.
+\vspace{5pt}
+\noindent\small\textbf{Reference artifact.} Formal Specification v0.1.0, released December 8, 2026; source commit \href{https://github.com/adventibus/entelia-formal/commit/c6e3dbb469df6ff81b680e645d848c56c096ff04}{\texttt{c6e3dbb469df6ff81b680e645d848c56c096ff04}}. The source specifications and Lean developments are authoritative. This report is an explanatory synthesis, not a new normative specification or a claim of a deployed implementation.\normalsize
+
+\FloatBarrier
+\section{Introduction}
+Distributed computation requires more than the ability to execute a function remotely. A long-lived computation has state; it receives messages that may arrive while it is running; it may create other computations, distribute access to services, and change its own connectivity. The physical process executing it can disappear without the logical computation having reached its end. A general system must distinguish these events, rather than representing them by a single notion of a process or by a collection of application-specific recovery rules.
+
+Entelia addresses this problem by defining an execution environment for arbitrary developer-defined programs. It does not prescribe a programming language, business workflow, scheduler, service taxonomy, or reasoning algorithm. A program can be a state machine, an adapter to an external service, or a composite system of other programs. The defining issue is whether these programs can share one model of computation, ownership, asynchronous interaction, and committed history, while remaining independently specified \cite{overview,principles}.
+
+The design has two distinct obligations. First, an ill-behaved program must not invalidate the structural state of the machine. Second, a program that satisfies its semantic contract should retain the corresponding guarantees when executed in the distributed environment. In schematic form, for valid initial configurations and runs of the specified machine,
+\begin{align}
+  &\forall\mathcal B,\quad \operatorname{Safe}(\M_{\mathcal B}),\label{eq:safety}\\
+  &\operatorname{Conforms}_{A}(\rho)\ \Longrightarrow\ \operatorname{Guarantees}_{A}(\rho).
+  \label{eq:conform}
+\end{align}
+Here $\mathcal B$ denotes the program relations, $\rho$ a run, and $A$ the set of executor identities addressed by a program guarantee. Equation~\eqref{eq:safety} abstracts a family of structural results, not a single theorem asserting all possible notions of safety. Equation~\eqref{eq:conform} suppresses the additional initial-state, policy, retention, typing and freshness hypotheses particular to each theorem. The distinction is essential: a machine may enforce legal ownership and atomicity without knowing whether a returned business result is correct.
+
+The exposition follows a constructive thread: an undifferentiated state is progressively factored into executable components, private data, directional resources and locally initiated changes; legal paths are then packaged, observed asynchronously, specialized and composed. The running examples are explanatory instances, not new machine rules or additional verification results. This report makes four contributions as an exposition of the released specification. It develops the model hierarchy from a single resource transformation to a distributed commit; explains the mechanism that preserves local computations across concurrent writes and transfers; describes how typed programs and ordinary provisioning and discovery programs compose; and identifies the exact status and limits of the corresponding verification. No performance measurements or production deployment results are asserted.
+
+\FloatBarrier
+\section{The semantic construction}\label{sec:hierarchy}
+The models are separated by the mathematical questions they answer. They are not a prescription for how many software services or layers a system must contain. A lower model introduces only the structure needed for its own guarantees. Higher models either construct a new semantic relation from it or instantiate it with particular parameters. This prevents an application requirement from silently becoming a primitive of computation.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small,
+ stage/.style={draw=black!55,fill=stateblue,minimum width=28mm,minimum height=7mm,align=center},
+ note/.style={font=\footnotesize,align=left,anchor=west,text width=64mm},
+ tag/.style={font=\scriptsize,align=center,text width=39mm}]
+\node[font=\scriptsize\bfseries,anchor=west] at (0,0) {CONSTRUCTION};
+\node[font=\scriptsize\bfseries,anchor=west] at (3.25,0) {DISTINCTION INTRODUCED};
+\node[font=\scriptsize\bfseries,anchor=west] at (10.0,0) {SEMANTIC PURPOSE};
+\foreach \n/\y/\a/\b in {
+ $\M_0$/-.65/{Abstract state and transition}/{General computation},
+ $\M_1$/-1.6/{Global data vs. executable data}/{Computational subject},
+ $\M_2$/-2.55/{Finite map of executable components}/{Actor frame},
+ $\M_3$/-3.5/{Complete private datum for each actor}/{Private access},
+ $\M_4$/-4.45/{Paired directional resources and owners}/{Structured access},
+ $\M_5$/-5.4/{Same state; local topology rules}/{Capability locality},
+ EM/-6.7/{One actor's path, journal and generation}/{Atomicity and replay},
+ DEM/-7.65/{Execution rights and earlier local views}/{Local realization},
+ SEM/-8.6/{Decoded types and program relations}/{Conditional semantics},
+ CEM/-9.55/{Message multiset and canonical names}/{Concrete instance},
+ Core/-10.5/{Contracts of ordinary programs}/{System composition}}
+ {\node[stage] at (1.45,\y) {\n};
+  \node[note] at (3.25,\y) {\a};
+  \node[font=\footnotesize,anchor=west,text width=45mm,align=left] at (10,\y) {\b};}
+\foreach \y in {-.65,-1.6,-2.55,-3.5,-4.45,-6.7,-7.65,-8.6,-9.55}
+ {\draw[earr] (1.45,\y-.35)--++(0,-.25);}
+\draw[earr] (1.45,-5.75)--(1.45,-6.35);
+\draw[black!40,dashed] (0,-6.05)--(14.3,-6.05);
+\node[fill=white,font=\scriptsize,anchor=west] at (3.25,-6.05) {End of the uniform one-step refinement chain};
+\end{tikzpicture}
+\caption{The construction of Entelia. Each row solves a distinct semantic problem; the Foundation rows are related by compatible one-step refinements, whereas the lower rows change execution granularity, realize a machine asynchronously, qualify programs, instantiate parameters, or compose ordinary programs. The arrows indicate exposition order, not a uniform refinement relation.}
+\label{fig:hierarchy}
+\end{figure}
+
+\paragraph{Executor versus worker.} An executor is a logical subject of computation whose private datum and owned endpoints persist in the authoritative state. Its identity is derived from creation history. A worker is the physical realization of computation; its temporary state is not an executor's committed state. A worker can fail, release a right, or be replaced without terminating the executor. A logical executor terminates only through its own legal termination step. This distinction underlies both fault recovery and composition: ownership belongs to the executor, not to the process that happens to execute it.
+
+\paragraph{Semantic boundaries.} The Foundations give a one-step refinement chain. EM packages Foundation steps into finite atomic executions; its forward commits refine Foundation paths, while restore is not a forward Foundation computation. DEM realizes EM asynchronously and projects its commits and restores to EM, abstracting physical control steps. SEM adds program conformance without changing the structural legality of DEM commits. CEM fixes an instance and a prescribed-name execution contract. Core introduces neither new machine state nor new machine operations. Figure~\ref{fig:hierarchy} summarizes these relationships \cite{overview}.
+
+\FloatBarrier
+\section{Mathematical foundations: computation and authority}\label{sec:foundation}
+The Foundations \cite{foundations} progressively replace unconstrained state changes with an explicit structure of resources and legal access. At $\M_0$, a machine is a state set $D$ and a relation $\delta\subseteq D\times D$. A one-step refinement is an injective embedding that maps each permitted source step to a step of the target machine. A refinement is directional; it does not imply that every target behavior is implementable by the source.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}l l Y@{}}
+\toprule Model & State (schematic) & Structure introduced \\\midrule
+$\M_0$ & $D$ & Abstract transition relation.\\
+$\M_1$ & $G\times X$ & Executable data and a common computation relation.\\
+$\M_2$ & $G\times\operatorname{FinMap}(U,X)$ & Multiple named executors, allocation and elimination.\\
+$\M_3$ & $G\times\operatorname{FinMap}(U,B)$ & Complete executor-local private data.\\
+$\M_4$ & $(L,o,h;\Gamma)$ & Paired endpoints, directional resources and access by ownership.\\
+$\M_5$ & Same as $\M_4$ & Local initiation of topology changes; capability-channel computation.\\
+\bottomrule
+\end{tabularx}
+\caption{The six Foundation machines. The refinements relate compatible instances, not arbitrary choices of unrelated parameters.}
+\end{table}
+
+\subsection{From one state to independently executing components}
+The six levels are best understood as successive answers to a representational question: which parts of the state may a step inspect or change? The answer is initially unconstrained, then increasingly structured. The two independent axes are the representation of a state and the restriction of admissible operations. Figure~\ref{fig:relation} states the exact refinement relation and connects each specialization to its structural purpose. The figures in the following machine-specific subsections compare the source and target of a representative step, using a producer $a$ and a consumer $b$ where useful. Amber marks a changed coordinate, blue a newly created one, and gray an unchanged coordinate. Unchanged in an example does not imply immutable in every legal step. The examples are compatible presentations of a computation, not transitions between machines. For instance, one may take $D$ at level zero to be the structured state space of level one and choose $\delta=\chi$. The construction does not split an arbitrary opaque state automatically, nor refine a previously fixed arbitrary transition relation.
+
+
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small]
+\node[font=\bfseries,anchor=west] at (0,0) {A. What one-step refinement actually asserts};
+\node[estate,minimum width=28mm] (s) at (3,-1.0) {$s\in D_{i+1}$};
+\node[estate,minimum width=28mm] (t) at (10,-1.0) {$t\in D_{i+1}$};
+\node[ectrl,minimum width=28mm] (is) at (3,-2.7) {$\iota_i(s)\in D_i$};
+\node[ectrl,minimum width=28mm] (it) at (10,-2.7) {$\iota_i(t)\in D_i$};
+\draw[earr] (s)--(t) node[midway,above] {$\longrightarrow_{i+1}$};
+\draw[earr] (is)--(it) node[midway,below] {$\longrightarrow_i$};
+\draw[earr] (s)--(is) node[midway,left,font=\scriptsize] {embedding};
+\draw[earr] (t)--(it) node[midway,right,font=\scriptsize] {embedding};
+\node[font=\footnotesize,align=center,text width=60mm] at (6.5,-1.85) {Every lower step maps to an upper step.\\No reverse implication is required.};
+\draw[black!25] (0,-3.4)--(13.4,-3.4);
+\node[font=\bfseries,anchor=west] at (0,-3.75) {B. Restrictions and the properties they make expressible};
+\node[font=\scriptsize\bfseries,anchor=west] at (0,-4.35) {MODEL};
+\node[font=\scriptsize\bfseries,anchor=west] at (1.7,-4.35) {STATE / RELATION DISCIPLINE};
+\node[font=\scriptsize\bfseries,anchor=west] at (7.6,-4.35) {RESULT OR STRUCTURAL PROPERTY};
+\foreach \n/\y/\a/\b in {
+ $\M_0$/-5.05/{Abstract $D,\delta$}/{No distinguished resource frame},
+ $\M_1$/-5.98/{Common relation on $(g,x)$}/{Exact realization in compatible $\M_0$},
+ $\M_2$/-6.91/{Select an actor; frame other components}/{Ordinary execution frame (2.9)},
+ $\M_3$/-7.84/{Private payload in the actor's coordinate}/{Private access (3.4)},
+ $\M_4$/-8.77/{Read/write by owned endpoint; valid topology}/{Validity and resource access},
+ $\M_5$/-9.70/{Restrict topology changes to local authority}/{Linear ownership, locality, isolation (5.9--5.12)}}{
+ \node[anchor=west,font=\small\bfseries] at (0,\y) {\n};
+ \node[anchor=west,font=\footnotesize,align=left,text width=53mm] at (1.7,\y) {\a};
+ \node[anchor=west,font=\footnotesize,align=left,text width=56mm] at (7.6,\y) {\b};
+ \draw[black!20] (0,\y-.43)--(13.4,\y-.43);}
+\node[draw=black!55,fill=resourcegreen,align=left,text width=124mm,font=\footnotesize,inner sep=5pt,anchor=north west] at (0,-10.35) {\textbf{The special case $\M_5\preceq\M_4$:} both have the same state space. Hence $\to_5\subseteq\to_4$ literally. Global creation of a channel between disconnected existing executors is possible at $\M_4$ but is not a local $\M_5$ operation.};
+\end{tikzpicture}
+\caption{Relation refinement and the increasingly precise structural properties it supports. In general the state spaces differ, so raw relation inclusion across all levels is not meaningful; the embedding gives the correct comparison. An upper invariant pulls back along the embedding when initial states are compatible. The result column contains frame properties, access restrictions, and invariants, not a claim that every row introduces a new invariant or that their sets are strictly nested.}
+\label{fig:relation}
+\end{figure}
+
+\subsection{\texorpdfstring{$\M_0$}{M0} --- State Machine} A state $d\in D$ is a single mathematical value and a step exists whenever $(d,d')\in\delta$. There is no designated actor, executable component, locality, ownership, or history. One could encode all of these in $D$, but none is distinguished by the interface. Consequently the abstract machine alone says nothing about which components of the value may be inspected or changed.
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small]
+\node[font=\footnotesize\bfseries] at (3,0.35) {SOURCE STATE};\node[font=\footnotesize\bfseries] at (10.5,0.35) {TARGET STATE};
+\node[change,minimum width=4.8cm,minimum height=1.7cm,inner sep=1pt] at (3,-1) {$d\in D$};
+\node[change,minimum width=4.8cm,minimum height=1.7cm,inner sep=1pt] at (10.5,-1) {$d'\in D$};
+\draw[oparrow] (5.7,-1)--(7.8,-1) node[midway,above,font=\footnotesize] {$\delta$};
+\node[fignote,text width=12.5cm] at (6.75,-2.45) {Only $(d,d\prime)\in\delta$ is required; no designated substate is protected.};
+\end{tikzpicture}
+\caption{An $\M_0$ transition acts on an undifferentiated value. No actor, frame, or access boundary is specified by the interface.}\label{fig:m0}
+\end{figure}
+
+
+\subsection{\texorpdfstring{$\M_1$}{M1} --- Executor Machine} Choose spaces $G$ and $X$, set $D_1=G\times X$, and let a common relation $\chi\subseteq(G\times X)^2$ determine execution:
+\[
+ (g,x)\longrightarrow_1(g',x')\quad\text{iff}\quad ((g,x),(g',x'))\in\chi.
+\]
+Here $x$ is executable data, not a persistent identity, process, or necessarily a code pointer. This is the first distinction between the subject of execution and its surrounding data. Theorem 1.4 realizes it exactly in $\M_0$ by choosing $\delta=\chi$. It does not yet protect global data or express multiple independently selected subjects.
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small]
+\node[font=\footnotesize\bfseries] at (3,0.35) {SOURCE STATE};\node[font=\footnotesize\bfseries] at (10.5,0.35) {TARGET STATE};
+\node[change,minimum width=2.4cm,minimum height=1.65cm,inner sep=1pt] at (1.8,-1) {$g$};
+\node[change,minimum width=2.4cm,minimum height=1.65cm,inner sep=1pt] at (4.2,-1) {$x$};
+\node[change,minimum width=2.4cm,minimum height=1.65cm,inner sep=1pt] at (9.3,-1) {$g'$};
+\node[change,minimum width=2.4cm,minimum height=1.65cm,inner sep=1pt] at (11.7,-1) {$x'$};
+\draw[oparrow] (5.7,-1)--(7.8,-1) node[midway,above,font=\footnotesize] {$\chi$};
+\node[fignote,text width=12.5cm] at (6.75,-2.45) {The common relation acts on $(g,x)$; the compatible $\M_0$ instance has $D=G\times X$.};
+\end{tikzpicture}
+\caption{At $\M_1$, the state is factored into global data and executable data. A common relation may change both coordinates; executable data are not a separate physical process.}\label{fig:m1}
+\end{figure}
+
+
+\subsection{\texorpdfstring{$\M_2$}{M2} --- Concurrent Executor Machine} Replace one executable value by a finite map $\Gamma:U\rightharpoonup_{\mathrm{fin}}X$. An ordinary step selects one coordinate $a$:
+\[
+ g;\Gamma+a[x]\longrightarrow_2 g';\Gamma+a[x'].
+\]
+The unmentioned existing components are framed. Common allocation and elimination relations add or remove a component, including allocation initiated by an existing executor. Names label coordinates and can be reused after removal; they are not persistent identities. A scheduler may select any enabled action, with no fairness or physical parallelism assumption. The entire finite map can itself be the executable value of a compatible $\M_1$ dispatcher (Theorem 2.8). This explains why introducing concurrency does not require a more powerful underlying state-machine formalism.
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small]
+\node[font=\footnotesize\bfseries] at (3,0.35) {SOURCE STATE};\node[font=\footnotesize\bfseries] at (10.5,0.35) {TARGET STATE};
+\node[change,minimum width=1.8cm,minimum height=1.8cm,inner sep=1pt] at (1.5,-1) {$g$};
+\node[cell,minimum width=3cm,minimum height=0.6cm,inner sep=1pt] at (3.9,-0.4) {$a[x_a]$};
+\node[change,minimum width=3cm,minimum height=0.6cm,inner sep=1pt] at (3.9,-1.0) {$b[x_b]$};
+\node[cell,minimum width=3cm,minimum height=0.6cm,inner sep=1pt] at (3.9,-1.6) {$c[x_c]$};
+\node[change,minimum width=1.8cm,minimum height=1.8cm,inner sep=1pt] at (9.0,-1) {$g'$};
+\node[cell,minimum width=3cm,minimum height=0.6cm,inner sep=1pt] at (11.4,-0.4) {$a[x_a]$};
+\node[change,minimum width=3cm,minimum height=0.6cm,inner sep=1pt] at (11.4,-1.0) {$b[x_b']$};
+\node[cell,minimum width=3cm,minimum height=0.6cm,inner sep=1pt] at (11.4,-1.6) {$c[x_c]$};
+\draw[oparrow] (5.7,-1)--(7.8,-1) node[midway,above,font=\footnotesize] {$\op{execute}_b$};
+\node[fignote,text width=12.5cm] at (6.75,-2.45) {$a$ and $c$ are unchanged. The actor is a coordinate, not an allocation identity.};
+\end{tikzpicture}
+\caption{An ordinary execution selects $b$. The shared value and selected executable value may change, while the other existing executor values are framed. Allocation and elimination are separate rules.}\label{fig:m2}
+\end{figure}
+
+
+\subsection{\texorpdfstring{$\M_3$}{M3} --- Private Executor Machine} The selected component now contains all its local data $d_a\in B$, which may be represented by $B=X\times V$ (executable data and private payload), but need not be a product. Ordinary private data is not stored in the shared $g$. Hence a step can depend on $g$ and $d_a$ but cannot directly inspect or modify $d_b$ for $b\ne a$. The transition is still an instance of the $\M_2$ frame rule with $X:=B$ (Theorem 3.3). Private isolation is not secrecy: data can still be deliberately communicated through the global component.
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small]
+\node[font=\footnotesize\bfseries] at (3,0.35) {SOURCE STATE};\node[font=\footnotesize\bfseries] at (10.5,0.35) {TARGET STATE};
+\node[change,minimum width=1.4cm,minimum height=1.8cm,inner sep=1pt] at (1.35,-1) {$g$};
+\node[cell,minimum width=0.9cm,minimum height=0.6cm,inner sep=1pt] at (2.5,-0.4) {$a$};
+\node[cell,minimum width=1.2cm,minimum height=0.6cm,inner sep=1pt] at (3.55,-0.4) {$x_a$};
+\node[cell,minimum width=1.2cm,minimum height=0.6cm,inner sep=1pt] at (4.75,-0.4) {$v_a$};
+\node[cell,minimum width=0.9cm,minimum height=0.6cm,inner sep=1pt] at (2.5,-1.0) {$b$};
+\node[change,minimum width=1.2cm,minimum height=0.6cm,inner sep=1pt] at (3.55,-1.0) {$x_b$};
+\node[change,minimum width=1.2cm,minimum height=0.6cm,inner sep=1pt] at (4.75,-1.0) {$v_b$};
+\node[cell,minimum width=0.9cm,minimum height=0.6cm,inner sep=1pt] at (2.5,-1.6) {$c$};
+\node[cell,minimum width=1.2cm,minimum height=0.6cm,inner sep=1pt] at (3.55,-1.6) {$x_c$};
+\node[cell,minimum width=1.2cm,minimum height=0.6cm,inner sep=1pt] at (4.75,-1.6) {$v_c$};
+\draw[scopeframe] (2.04,-1.32) rectangle (5.37,-.68);
+\node[change,minimum width=1.4cm,minimum height=1.8cm,inner sep=1pt] at (8.85,-1) {$g'$};
+\node[cell,minimum width=0.9cm,minimum height=0.6cm,inner sep=1pt] at (10.0,-0.4) {$a$};
+\node[cell,minimum width=1.2cm,minimum height=0.6cm,inner sep=1pt] at (11.05,-0.4) {$x_a$};
+\node[cell,minimum width=1.2cm,minimum height=0.6cm,inner sep=1pt] at (12.25,-0.4) {$v_a$};
+\node[cell,minimum width=0.9cm,minimum height=0.6cm,inner sep=1pt] at (10.0,-1.0) {$b$};
+\node[change,minimum width=1.2cm,minimum height=0.6cm,inner sep=1pt] at (11.05,-1.0) {$x_b'$};
+\node[change,minimum width=1.2cm,minimum height=0.6cm,inner sep=1pt] at (12.25,-1.0) {$v_b'$};
+\node[cell,minimum width=0.9cm,minimum height=0.6cm,inner sep=1pt] at (10.0,-1.6) {$c$};
+\node[cell,minimum width=1.2cm,minimum height=0.6cm,inner sep=1pt] at (11.05,-1.6) {$x_c$};
+\node[cell,minimum width=1.2cm,minimum height=0.6cm,inner sep=1pt] at (12.25,-1.6) {$v_c$};
+\draw[oparrow] (5.7,-1)--(7.8,-1) node[midway,above,font=\footnotesize] {$\chi_3$};
+\node[fignote,text width=12.5cm] at (6.75,-2.45) {The dashed row is the selected local datum; the shared coordinate $g$ remains accessible.};
+\end{tikzpicture}
+\caption{The optional presentation $d_b=(x_b,v_b)$ illustrates the full private datum of the selected executor. The relation can depend on $g$ and $d_b$, not directly on the other private data. Shared data may still change.}\label{fig:m3}
+\end{figure}
+
+
+\paragraph{A running interpretation of the factorization.} Consider a producer with a next-item counter and a consumer with a processed-item counter. At $\M_0$ both counters and a collection of pending items can be represented by a single value. At $\M_1$ one executable value describes the computation and the pending items can reside in $g$. At $\M_2$ two named executable components can advance separately, with the pending collection still in $g$. At $\M_3$ their counters are private data rather than globally accessible variables. At $\M_4$ the pending items are no longer an undifferentiated shared collection: they reside in a directional resource whose write and read permissions are assigned to the two endpoints. At $\M_5$ the same producer can establish another connection only through its existing channels or by creating a child. The example illustrates the increasing expressiveness of the \emph{structural descriptions} and the narrowing of permissible access, not an increase in the computational power of the machines.
+
+\subsection{\texorpdfstring{$\M_4$}{M4} --- Channel Machine}
+Rather than allowing an arbitrary global component, choose a commutative data algebra, explicit directional channel resources and an ownership map. Ownership restricts readable and writable coordinates, as developed below. The model still admits global topology transformations; it does not yet require an existing actor's local authority to initiate every structural change. Its realization in $\M_3$ uses a compatible global space representing the channel structure.
+
+
+Fix a commutative monoid $(C,+,0)$ for data. A channel has two endpoints, with opposite signs, $e^+$ and $e^-$. Write $\bar p$ for the endpoint complementary to $p$. For live channel names $L$ and executor names in the finite domain $A$ of $\Gamma$, a channel state has the form
+\[
+ M=(L,o,h;\Gamma),\qquad P_L=L\times\{+,-\},
+\]
+where $o:P_L\to A$ assigns an owner to every live endpoint, $h:P_L\to C$ assigns directional payloads, and $\Gamma:A\to C$ gives private data. The underlying Lean representation uses finite configurations and functions; this presentation is restricted to their live domains. Validity requires owners to exist and channel endpoints to be paired. The set of endpoints owned by $a$ is $O_a=o^{-1}(a)$.
+
+An endpoint owner may write to the outgoing resource $h(p)$ and read from the complementary resource $h(\bar p)$. It may not inspect its own outgoing payload merely by owning $p$; it would also need $\bar p$. The exact accessible context is
+\[
+ V_a(M)=\bigl(\Gamma(a),O_a,(h(\bar p))_{p\in O_a}\bigr).
+\]
+This context, rather than the entire global state, defines the information available for computation. Ownership confers both read and write permissions associated with the endpoint. A channel name carried in a message does not confer ownership.
+
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small]
+
+\node[font=\footnotesize\bfseries] at (6.8,.7) {ONE CHANNEL, TWO DIRECTIONAL RESOURCES};
+\node[cell,minimum width=2.5cm,minimum height=1.3cm] (a) at (1.5,-.35) {$a[d_a]$};
+\node[cell,minimum width=2.5cm,minimum height=1.3cm] (b) at (12,-.35) {$b[d_b]$};
+\node[cell,minimum width=3cm] (p) at (6.75,.15) {$h(p)=u$};
+\node[cell,minimum width=3cm] (q) at (6.75,-.85) {$h(\bar p)=w$};
+\draw[oparrow] (a.east) -- (p.west) node[midway,above,sloped,font=\scriptsize]{write $p$};
+\draw[oparrow] (p.east) -- (b.west) node[midway,above,sloped,font=\scriptsize]{read $\bar p$};
+\draw[oparrow] (b.west) -- (q.east) node[midway,below,sloped,font=\scriptsize]{write $\bar p$};
+\draw[oparrow] (q.west) -- (a.east) node[midway,below,sloped,font=\scriptsize]{read $p$};
+\node[fignote] at (1.5,-1.35) {$o(p)=a$};\node[fignote] at (12,-1.35) {$o(\bar p)=b$};
+\draw[black!30] (0,-1.8)--(13.5,-1.8);
+\node[font=\footnotesize\bfseries] at (2.2,-2.15) {BEFORE WRITE};\node[font=\footnotesize\bfseries] at (6.75,-2.15) {AFTER WRITE};\node[font=\footnotesize\bfseries] at (11.3,-2.15) {AFTER READ};
+\node[cell,minimum width=3.35cm,minimum height=0.58cm,inner sep=1pt] at (2.2,-2.65) {$\Gamma(a)=d_a+v$};
+\node[cell,minimum width=3.35cm,minimum height=0.58cm,inner sep=1pt] at (2.2,-3.23) {$h(p)=u$};
+\node[cell,minimum width=3.35cm,minimum height=0.58cm,inner sep=1pt] at (2.2,-3.8099999999999996) {$h(\bar p)=w$};
+\node[cell,minimum width=3.35cm,minimum height=0.58cm,inner sep=1pt] at (2.2,-4.39) {$\Gamma(b)=d_b$};
+\node[change,minimum width=3.35cm,minimum height=0.58cm,inner sep=1pt] at (6.75,-2.65) {$\Gamma(a)=d_a$};
+\node[change,minimum width=3.35cm,minimum height=0.58cm,inner sep=1pt] at (6.75,-3.23) {$h(p)=u+v$};
+\node[cell,minimum width=3.35cm,minimum height=0.58cm,inner sep=1pt] at (6.75,-3.8099999999999996) {$h(\bar p)=w$};
+\node[cell,minimum width=3.35cm,minimum height=0.58cm,inner sep=1pt] at (6.75,-4.39) {$\Gamma(b)=d_b$};
+\node[cell,minimum width=3.35cm,minimum height=0.58cm,inner sep=1pt] at (11.3,-2.65) {$\Gamma(a)=d_a$};
+\node[change,minimum width=3.35cm,minimum height=0.58cm,inner sep=1pt] at (11.3,-3.23) {$h(p)=u$};
+\node[cell,minimum width=3.35cm,minimum height=0.58cm,inner sep=1pt] at (11.3,-3.8099999999999996) {$h(\bar p)=w$};
+\node[change,minimum width=3.35cm,minimum height=0.58cm,inner sep=1pt] at (11.3,-4.39) {$\Gamma(b)=d_b+v$};
+\draw[oparrow] (3.95,-3.5)--(5,-3.5) node[midway,above,font=\scriptsize]{Write};
+\draw[oparrow] (8.5,-3.5)--(9.55,-3.5) node[midway,above,font=\scriptsize]{Read};
+\node[fignote] at (6.75,-5.15) {$L$ and $o$ unchanged throughout; write does not change $\Gamma(b)$, read does not change $\Gamma(a)$.};
+\end{tikzpicture}
+\caption{The first panel depicts a channel with two payload coordinates and their endpoint owners. The second tracks an actual transfer of a monoid summand through two separate transitions. Neither actor directly changes the other actor's private datum; the reverse resource is unchanged. In each target column, amber marks the coordinates changed by the immediately preceding operation.}\label{fig:m4}
+\end{figure}
+
+
+\subsection{\texorpdfstring{$\M_5$}{M5} --- Capability Channel Machine}
+Keep exactly the $\M_4$ state representation. Replace unrestricted topology transformations by locally initiated Spawn, Duplicate and Transfer, retaining the relevant computation, communication and reduction rules. Because the data structure and ownership relation are already present at $\M_4$, no new ownership state is necessary. It is the permissible transformation relation that becomes narrower. This distinction between state specialization and transition restriction is central to the rest of the construction.
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small]
+
+\node[font=\bfseries] at (3.2,.45) {$\M_4$: global topology rule};\node[font=\bfseries] at (10.2,.45) {$\M_5$: local initiation};
+\foreach \x/\y/\n/\lab in {1/-.6/a/a,5.4/-.6/b/b,8/-.6/c/a,12.4/-.6/d/b,1/-2.6/aa/a,5.4/-2.6/bb/b,8/-2.6/cc/a,12.4/-2.6/dd/b}{\node[cell,circle,minimum size=8mm,inner sep=0pt] (\n) at (\x,\y) {$\lab$};}
+\draw[own] (c)--(d) node[midway,above,font=\scriptsize] {$q,\bar q$};
+\draw[oparrow] (3.2,-1.05)--(3.2,-2.1) node[midway,right,font=\scriptsize]{create};
+\draw[oparrow] (10.2,-1.05)--(10.2,-2.1) node[midway,right,font=\scriptsize]{duplicate};
+\draw[blue!65!black,very thick] (aa)--(bb) node[midway,below,font=\scriptsize] {fresh $f$};
+\draw[own] (cc) to[bend left=13] node[midway,above,font=\scriptsize] {$q$} (dd);
+\draw[blue!65!black,very thick] (cc) to[bend right=18] node[midway,below,font=\scriptsize] {fresh $f$} (dd);
+\node[fignote,text width=5.8cm] at (3.2,-3.9) {No existing connection required. Not locally authorized in $\M_5$.};
+\node[fignote,text width=5.8cm] at (10.2,-3.9) {Actor owns $q$; peer resolved through $\bar q$. Existing connectivity preserved.};
+
+\end{tikzpicture}
+\caption{Both machines use the same state representation. An arbitrary channel creation across disconnected components is an $\M_4$ rule instance, but not an $\M_5$ step. In $\M_5$ a fresh parallel channel can instead be created from a held endpoint.}\label{fig:m5boundary}
+\end{figure}
+
+
+
+The distinguishing move from $\M_4$ to $\M_5$ is that topology changes must be initiated through the actor's existing authority. The following eight operations suffice. In each case unmentioned state components are framed; fresh names are fresh in the full source state.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule Step & Effect & Essential condition \\\midrule
+Compute & Replace own private datum $d$ by $d'$ & $(d,d')\in\ell$, the common computation relation.\\
+Write & Move $v$ from private data to outgoing $h(p)$ & Actor owns $p$; $v$ occurs as a monoid summand in its data.\\
+Read & Consume $v$ from incoming $h(\bar p)$ into private data & Actor owns $p$; a valid decomposition of incoming data.\\
+Spawn & Create a child with data $v$ and an empty channel to the parent & Fresh executor and channel; parent can supply $v$, retains its data.\\
+Duplicate & Create an empty channel parallel to $q$ & Actor owns $q$; the far owner is the current owner of $\bar q$.\\
+Transfer & Move endpoint $p$ to the owner of $\bar q$ & Actor owns $p$ and $q$; payloads and channel identity stay.\\
+Close & Remove a channel and both endpoints & Actor owns both ends; both directional payloads are empty.\\
+Terminate & Remove the actor and its private datum & Actor owns no endpoint.\\
+\bottomrule
+\end{tabularx}
+\caption{Foundation rules 4.8--4.10, 4.14--4.15 and 5.4--5.6, expressed using the final vocabulary.}
+\end{table}
+
+For example, writing and reading have the algebraic form
+\begin{align*}
+ a[d+v]+p[u]&\longrightarrow a[d]+p[u+v],\quad o(p)=a,\\
+ \bar p[u+v]+a[d]&\longrightarrow \bar p[u]+a[d+v],\quad o(p)=a.
+\end{align*}
+The old outgoing value $u$ is not an observation on which a write can depend. The monoid need not have cancellation, and the model assumes neither FIFO ordering nor an intrinsic message representation. Duplication creates a new channel, rather than a second owner of an existing endpoint. Transfer preserves the endpoint's pending payloads. Self-targets are legal: duplication may create a self-channel and transfer may be a no-op on ownership. In particular, $p=q$ is permitted in Transfer. This avoids a hidden dependency on whether a complementary endpoint is currently owned by the actor.
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[font=\small,x=1cm,y=1cm,ex/.style={estate,circle,inner sep=1pt,minimum size=7mm},lab/.style={font=\scriptsize,fill=white,inner sep=1pt}]
+% spawn
+\node[font=\bfseries,anchor=west] at (0,0) {Spawn};
+\node[ex] (a) at (1,-.65) {$a$};
+\draw[earr] (2.1,-.65)--(3.2,-.65);
+\node[ex] (aa) at (4,-.65) {$a$};\node[ex] (bb) at (5.7,-.65) {$b$};
+\draw[elink] (aa)--(bb) node[midway,above,lab] {$e$};
+\node[elabel,anchor=west] at (6.5,-.65) {fresh child and empty channel};
+% duplicate
+\node[font=\bfseries,anchor=west] at (0,-1.45) {Duplicate across $q$};
+\node[ex] (a) at (.6,-2.15) {$a$};\node[ex] (b) at (1.8,-2.15) {$b$};\draw[elink] (a)--(b) node[midway,above,lab] {$q$};
+\draw[earr] (2.3,-2.15)--(3.2,-2.15);
+\node[ex] (aa) at (4,-2.15) {$a$};\node[ex] (bb) at (5.7,-2.15) {$b$};
+\draw[elink] (aa) to[bend left=22] node[midway,above,lab] {$q$} (bb);
+\draw[elink,green!45!black] (aa) to[bend right=22] node[midway,below,lab] {$f$} (bb);
+\node[elabel,anchor=west] at (6.5,-2.15) {new channel, same current peer};
+% transfer
+\node[font=\bfseries,anchor=west] at (0,-3.05) {Transfer $p$ over $q$};
+\node[ex] (a) at (1.1,-3.8) {$a$};\node[ex] (b) at (2.1,-4.55) {$b$};\node[ex] (c) at (.1,-4.55) {$c$};
+\draw[elink] (a)--(b) node[midway,right,lab] {$q$};\draw[elink,green!45!black] (a)--(c) node[midway,left,lab] {$p$};
+\draw[earr] (2.65,-4.2)--(3.5,-4.2);
+\node[ex] (aa) at (4.8,-3.8) {$a$};\node[ex] (bb) at (5.8,-4.55) {$b$};\node[ex] (cc) at (3.8,-4.55) {$c$};
+\draw[elink] (aa)--(bb) node[midway,right,lab] {$q$};\draw[elink,green!45!black] (cc)--(bb) node[midway,below,lab] {$p$};
+\node[elabel,anchor=west] at (6.5,-4.2) {owner of $p$ moves $a\to b$;\\same channel and payloads};
+% close
+\node[font=\bfseries,anchor=west] at (0,-5.25) {Close};
+\node[ex] (a) at (1,-6.0) {$a$};\draw[elink] (a) to[loop left,min distance=7mm] node[left,lab] {$e$} (a);
+\draw[earr] (2.1,-6)--(3.2,-6);\node[ex] at (4,-6) {$a$};
+\node[elabel,anchor=west] at (6.5,-6) {both ends owned, both buffers empty};
+% terminate
+\node[font=\bfseries,anchor=west] at (0,-6.8) {Terminate};
+\node[ex] at (1,-7.45) {$a$};\draw[earr] (2.1,-7.45)--(3.2,-7.45);\node at (4,-7.45) {$\varnothing$};
+\node[elabel,anchor=west] at (6.5,-7.45) {actor owns no endpoint};
+\end{tikzpicture}
+\caption{Topology as a programmable but local resource. Lines denote channels (two distinct endpoints), not data-flow arrows. The actor is $a$ in each example. Transfer moves an existing endpoint, not the entire channel or a copied capability. Close and Terminate require the stated conditions; DEM later adds its own termination condition. The examples show distinct peers for clarity; self-targets are also admitted by the rules.}
+\label{fig:topology}
+\end{figure}
+
+\subsection{Structural consequences}
+Theorems 5.8--5.12 establish refinement, linear ownership, private isolation, structural locality, and component isolation. Every live endpoint has exactly one owner; a computation of an existing executor never directly accesses another existing executor's private data. New connectivity is constrained to creation and existing neighbor relations, and transferred endpoints move to the complementary owner of a channel already held. Distinct connected components of the ownership graph cannot merge through forward $\M_5$ transitions. They can split, so this is not a conservation of connected components. Restore, introduced later, is not such a forward step.
+
+Figure~\ref{fig:relation} distinguishes the operation discipline from the properties it supports; Figure~\ref{fig:topology} illustrates the structural rules that give rise to these properties. These properties give the meaning of capability-based authority in Entelia. They do not establish information-flow noninterference: an authorized message can disclose private information, and programs can act on the data they legitimately receive. They do not establish isolation of native worker memory or a physical network. Such an implementation must enforce the access limits of the abstract machine.
+
+\FloatBarrier
+\section{The Execution Machine: atomicity, identity and history}\label{sec:em}
+The Execution Machine \cite{em} specifies how a logical executor's computation is realized as one observable unit. A nonempty execution is a finite path of legal global steps of a single actor, with the actor live at every step at which it acts. Its intermediate Foundation states are not externally visible EM states. This supports composite transformations without introducing separate primitives for every useful operation.
+
+\subsection{Commit and replay}
+The authoritative EM state is
+\[
+ k=(M,J,\eta),
+\]
+where $M$ is a Foundation state, $J$ a journal of committed executions and $\eta$ a restore generation. Initially $k_0=(M_0,[],0)$ for valid $M_0$. A record contains the generation, the actor's creation identity and the execution's global steps; an empty record also contains the context on which it declares rest. A successful nonempty commit appends exactly one record and atomically changes $M$ to the result of its legal execution:
+\[
+ \frac{\operatorname{Exec}(M,a,\varepsilon,M')}{
+ (M,J,\eta)\xrightarrow{a,\varepsilon}_{E}
+ (M',J\mathbin\| (\eta,\operatorname{Id}_J(a),\varepsilon),\eta)}.
+\]
+An invalid proposal has no committed effect. Physical failure during local computation is not an EM transition. The implementation is responsible for realizing atomic and durable storage; atomicity in the mathematical relation is not a proof that any particular storage system is durable.
+
+The journal explains the state by replay from $M_0$. Legal history, replay correctness, and validity preservation are invariants, not independent databases that are assumed to agree. Restore to a prefix of length $i\leq |J|$ replaces $M$ by the replay of that prefix and increases the generation:
+\[
+ (M,J,\eta)\xrightarrow{\operatorname{restore}(i)}_E
+ (\operatorname{replay}(M_0,J_{\le i}),J_{\le i},\eta+1).
+\]
+The discarded history is no longer part of the retained logical run. Restore is an explicit operation on the authoritative history, not the same as a worker failure or ordinary resumption.
+
+\paragraph{Running example: from steps to a commit.} In an instance where the data algebra is a message multiset and Compute is unrestricted (the later CEM choice), suppose $a$ owns $p$ and has data $d_a$. It can prepare a message $v$ by Compute, write $v$ through $p$, and encode its next state $d'_a$ by Compute. The three steps act on one executor and its outgoing resource, and constitute one legal execution. The consumer $b$, which owns $\bar p$, has no private-state change in this execution. It may subsequently read $v$ in a separate commit. Figure~\ref{fig:commitrestore} emphasizes that a journal records the execution rather than every intermediate state as a separately committed state.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[font=\small,x=1cm,y=1cm]
+\node[elabel,anchor=west] at (0,.65) {Foundation path (one actor)};
+\foreach \x/\n/\t in {0.9/m0/$M$,4.0/m1/$M^{(1)}$,7.1/m2/$M^{(2)}$,10.2/m3/$M'$}{\node[estate,minimum width=16mm] (\n) at (\x,0) {\t};}
+\draw[earr] (m0)--(m1) node[midway,above,elabel]{Compute};
+\draw[earr] (m1)--(m2) node[midway,above,elabel]{Write};
+\draw[earr] (m2)--(m3) node[midway,above,elabel]{Compute};
+\node[elabel,anchor=west] at (0,-.9) {EM: one atomic transition};
+\node[estate] (k0) at (1.7,-1.55) {$(M,J,\eta)$};
+\node[estate] (k1) at (9.0,-1.55) {$(M',J\mathbin\| r,\eta)$};
+\draw[earr] (k0)--(k1) node[midway,above,elabel]{commit of all three steps};
+\node[elabel,anchor=west] at (0,-2.5) {Restore: retained prefix, new generation};
+\foreach \i in {1,...,5}{\node[ehist,minimum width=13mm] (r\i) at (1.3+1.5*\i,-3.25) {$r_{\i}$};}
+\node[elabel,anchor=west] at (0,-3.25) {$J$, $\eta$};
+\draw[earr] (5.8,-3.7)--(5.8,-4.3) node[midway,right,elabel]{restore to 3};
+\foreach \i in {1,...,3}{\node[ehist,minimum width=13mm] at (1.3+1.5*\i,-4.8) {$r_{\i}$};}
+\foreach \i in {4,5}{\node[draw=black!35,dashed,minimum width=13mm,minimum height=7mm,text=black!45] at (1.3+1.5*\i,-4.8) {$r_{\i}$};}
+\node[elabel,anchor=west] at (0,-4.8) {$J_{\le3}$, $\eta+1$};
+\node[elabel] at (8.1,-5.45) {discarded, not replayed};
+\end{tikzpicture}
+\caption{The change of granularity from Foundation steps to EM commits, and the separate restore operation. Intermediate states in the upper row are not EM states. The lower rows depict a retained prefix, not a forward Foundation execution or a reversal of external effects. A new allocation at a reused journal position carries a new generation.}
+\label{fig:commitrestore}
+\end{figure}
+
+\subsection{Names are not identities}
+Executor and channel names can be reused after removal at the Foundation level. Entelia therefore derives identities from the history of allocation. In separate identity types, an initial object has a genesis identity, and an allocated object has an identity $\operatorname{at}(\eta,i,n)$ referring to its generation, journal position and allocating step. A spawn allocates both an executor and a channel; the identity types distinguish those two objects even when their allocation positions coincide. A duplicate allocates only a channel.
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small]
+
+\node[cell] at (1.3,0) {$J_{\le i}$};\node[change] at (4.4,0) {spawn $a$};\node[fignote,anchor=west] at (6.0,0) {$\op{allocated}(\eta,i+1,1)$};
+\draw[oparrow] (2.5,0)--(3.45,0);
+\draw[oparrow] (4.4,-.45) -- (4.4,-.75) -| (1.3,-1.35) node[pos=.25,below,font=\scriptsize]{restore to $i$};
+\node[cell] at (1.3,-1.8) {$J_{\le i}$};\node[fresh] at (4.4,-1.8) {spawn $a$};\node[fignote,anchor=west] at (6.0,-1.8) {$\op{allocated}(\eta+1,i+1,1)$};
+\draw[oparrow] (2.5,-1.8)--(3.45,-1.8);
+\node[fignote] at (6.5,-2.65) {Same name and allocating step position; different generation and identity.};
+
+\end{tikzpicture}
+\caption{The journal position and the name can be reused after restore. Generation distinguishes the two allocation identities. A delayed identity for the discarded allocation does not resolve to the new object.}\label{fig:identity}
+\end{figure}
+
+
+An identity resolves to a live name only while that created object exists in the retained history. Restore can remove an allocation and reuse a journal position in a new generation, but this does not give the new object the old identity. This distinction is important when reasoning about delayed requests to workers, ownership across history and recovery. It is not an application-level naming service.
+
+\subsection{Executability and robustness}
+EM does not introduce a separate scheduling-state machine. A nonempty commit records work; an empty commit declares that the actor is done on a particular observed context $\bar V$. Let $\bar V_a(k)$ be the context in the last record of the live identity $a$ if that record is empty, and $\bot$ otherwise. Then
+\[
+ \operatorname{Executable}(k)=\{a\text{ live}:\bar V_a(k)=\bot\ \lor\ V_a(k)\ne\bar V_a(k)\}.
+\]
+A new actor is executable, as is a live actor after a nonempty commit. An actor that has declared rest becomes executable when its current context differs from the declaration. This is an exact context comparison, not a flag set by every write. A change that subsequently returns the context to its declared value can remove that execution opportunity. Empty commits are recorded, so they affect journal positions even though they leave the resource state unchanged.
+
+A synchronous proposal names the basis $(\eta,|J|)$ on which it was computed. An accepted proposal must match the current basis. Since commit extends the journal and restore increments the generation, the basis increases lexicographically, preventing reapplication of the same proposal at an old basis. It does not forbid a program from deliberately repeating the same computation on a new basis.
+
+In the terminology of the specification, E-A2 is forward refinement; E-S1/S2 preserve validity; E-D1/D2 give replay and prefix restore; E-D3 distinguishes allocation identities. E12 extends the execution relation with empty declarations and a proposal basis. These results are complementary: replay alone would not prevent a delayed proposal from being applied at a reused history position.
+
+The significance of EM is that an executor's committed state does not depend on uncommitted worker state. A replacement can recover its current context without reconstructing an interrupted local computation. Actual progress still requires execution opportunities to be served and computations or administrative actions to complete. EM does not establish unconditional termination, fairness or availability.
+
+\FloatBarrier
+\section{The Distributed Execution Machine}\label{sec:dem}
+The synchronous EM is a reference semantics. Independent workers in a distributed setting cannot in general compute and commit against an unchanged global state. DEM \cite{dem} gives a construction in which they compute from earlier local views but their committed work still realizes legal EM executions. Its central result is not merely mutual exclusion: it is the realizability of a legal local execution despite interference from other executors.
+
+\subsection{Execution rights and observation}
+The DEM state adds a partial right map and a set of all previously issued right identities to the EM state:
+\[
+ e=(k,\operatorname{Right},\operatorname{Issued}),\qquad
+ \operatorname{Right}(\mathrm{cre})=(w,x,n,\Lambda,j).
+\]
+Here $\mathrm{cre}$ is an executor identity, $w$ a worker, $x$ a fresh right identity, $n$ the count of commits under that right, $\Lambda$ its local view, and $j$ the journal position at acquisition. A right is exclusive per executor and concerns who may propose executions, not what an executor may access. Endpoints remain owned by the logical executor. Acquisition requires a live executable executor, absence of a held right and a never-issued right identity.
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small]
+
+\node[font=\bfseries,anchor=west] at (0,.65) {Current authoritative state $k$};
+\draw[rounded corners,draw=black!60] (0,-2.9) rectangle (6.1,.3);
+\node[cell] at (1.4,-.25) {$\Gamma(a)=d$};\node[cell] at (4.65,-.25) {$\Gamma(b)$};
+\node[cell,minimum width=2.35cm] at (1.4,-1.1) {$O_a\supseteq\{p\}$};\node[cell,minimum width=2.35cm] at (4.65,-1.1) {$h(p)$};
+\node[change,minimum width=2.35cm] at (1.4,-2) {$h(\bar p)=v+z$};\node[cell,minimum width=2.35cm] at (4.65,-2) {other resources};
+\node[font=\bfseries,anchor=west] at (7.5,.65) {Held right of $a$};
+\draw[rounded corners,draw=black!60] (7.5,-2.9) rectangle (13.5,.3);
+\node[cell,minimum width=5.6cm] at (10.5,-.25) {$w,\ x,\ n,\ j$};
+\node[cell,minimum width=5.6cm] at (10.5,-1.1) {$\Lambda.data=d,\quad O^\Lambda=\{p\}$};
+\node[cell,minimum width=5.6cm] at (10.5,-2) {$h^\Lambda(p)=v$};
+\draw[densely dashed,black!65] (6.18,-1.5)--(7.42,-1.5) node[midway,above,font=\scriptsize]{related};
+\node[fignote,text width=12cm] at (6.75,-3.5) {The snapshot was taken at journal position $j$. Later writes contribute $z$ to the actual incoming resource, not to the held view.};
+
+\end{tikzpicture}
+\caption{A right belongs to an executor identity and records a worker, right id, count, local view and observation position. The local view is not the full authoritative state. This example shows an additional incoming value absent from the held view; the relation is maintained rather than the view refreshed.}\label{fig:right}
+\end{figure}
+
+
+An activation is the period from acquisition through zero or more commits until release, revoke, a terminating commit, or restore. Observation occurs at acquisition. The worker's local view is updated by its own commits but does not automatically include other executors' subsequent arrivals. A release followed by a new acquisition observes the new context. This is a deliberate semantic boundary, not a promise of continuously refreshed state.
+
+\subsection{Why a stale view can remain usable}
+Let $\Lambda=(d,O^\Lambda,h^\Lambda)$ be a local view and $a$ the live executor to which the right belongs. The key relation $\operatorname{ViewRelated}$ states, in particular,
+\begin{align*}
+ \Gamma_k(a)&=d,\\
+ p\in O^\Lambda&\Rightarrow o_k(p)=a,\\
+ h_k(\bar p)&=h^\Lambda(p)+\operatorname{Arr}_J(j,\mathrm{cre},p)
+ \quad(p\in O^\Lambda).
+\end{align*}
+Arrivals are the sum of writes by other identities to the known incoming direction after observation and the channel's allocation. They are derived from the journal, not an additional buffer stored by DEM. When both ends are known to the view, arrivals from other executors are zero. The actual owned set may be larger than the observed set: another actor can transfer an endpoint to $a$ while it runs. Non-observation therefore is not evidence of non-ownership.
+
+Other executors cannot modify $a$'s private data, remove its known owned endpoints, or consume its known incoming payloads. They may write toward it and give it additional endpoints. These permitted changes are exactly the reason a local computation can be preserved. The proof uses the monoid decomposition rather than subtracting a quantity from the global buffer, and so does not require cancellation.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[font=\small,>=Latex]
+\draw[->] (0,0)--(13,0) node[right]{time};
+\draw[thick] (1,0.15)--(1,-.15) node[below=3mm,align=center]{acquire\\view $h^\Lambda(p)=u+v$};
+\draw[thick] (5.4,0.15)--(5.4,-.15) node[below=3mm,align=center]{other actor writes $z$\\actual $h(\bar p)=u+v+z$};
+\draw[thick] (10.5,0.15)--(10.5,-.15) node[below=3mm,align=center]{commit Read $v$\\actual residual $u+z$};
+\draw[very thick,blue!50!black] (1,0.65)--(10.5,0.65);
+\node[above] at (5.75,.65) {worker computes from the original view};
+\end{tikzpicture}
+\caption{An illustrative interference pattern. Other writes are framed as arrivals, so a read of $v$ computed on the earlier view leaves the new payload $z$ intact. The actual buffer is not overwritten by the worker's stale residual.}
+\end{figure}
+
+\paragraph{Running example: two clocks of observation.} Continue the producer--consumer example, now with $v$ already in the consumer's incoming payload at acquisition. The consumer's worker computes a read of $v$. A second worker may commit a new write of $z$ before the read commits. The consumer's right protects its private data and known endpoints; it does not prevent messages from arriving. The actual read removes $v$ while preserving $z$. Under the same right, $z$ remains unobserved. Releasing and acquiring again can reveal it. Thus distribution is not obtained by assuming that local views are current, nor by globally rejecting every proposal when another actor commits.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[font=\small,x=1cm,y=1cm]
+\node[elabel,anchor=east] at (0,0) {actual};
+\node[elabel,anchor=east] at (0,-1.6) {worker $b$};
+\draw[earr] (.2,0)--(12,0) node[right,elabel]{time};
+\draw[earr] (.2,-1.6)--(12,-1.6);
+\foreach \x/\t in {1.1/$v$,4.2/$v+z$,7.3/$z$,10.6/$z$}{\node[eres,minimum width=14mm] at (\x,0) {\t};}
+\node[ectrl] at (1.1,-1.6) {acquire $x$};\node[estate] at (4.2,-1.6) {read $v$ locally};
+\node[ectrl] at (7.3,-1.6) {commit $(x,n)$};\node[ectrl] at (10.6,-1.6) {new acquire};
+\draw[earr,dashed] (1.1,-.35)--(1.1,-1.2) node[midway,right,elabel]{observe $v$};
+\draw[earr,dashed] (7.3,-1.2)--(7.3,-.35);
+\draw[earr,dashed] (10.6,-.35)--(10.6,-1.2) node[midway,right,elabel]{observe $z$};
+\node[elabel] at (4.2,.65) {other actor writes $z$};
+\draw[semithick] (1.1,-2.1)--(1.1,-2.35)--(8.7,-2.35)--(8.7,-2.1);
+\node[elabel] at (4.9,-2.65) {one activation: observation position fixed; own commits update local view};
+\node[elabel] at (8.7,-1.05) {release};
+\end{tikzpicture}
+\caption{The authoritative incoming resource and the worker's observed resource evolve differently. The consumer's residual view after the read is zero, while the actual resource is $z$. D-V1, D-V2 and D-T are the reason this is legal without a global refresh or overwriting unseen arrivals. The last acquisition assumes release and executability.}
+\label{fig:observation}
+\end{figure}
+
+\subsection{Local realization and termination}
+A local execution is a sequence of legal local steps, using only the actor's data and known endpoints. Its relation to a global execution is constructive: the realization walk transports local names to fresh actual names and carries out corresponding global steps, preserving the relation between the resulting view and the authoritative state. DEM's D-T theorem provides this realization under validity, a related view, fresh allocation capacity and the local execution conditions. At the DEM level, \id{commit_applicable} ensures applicability under the held-right hypotheses. D-V1 and D-V2 preserve the view relation across other and own commits. D-O states that agreeing views suffice for the same local computations.
+
+Termination is a crucial boundary case. An apparently empty observed ownership set need not be actually empty if an endpoint arrived after acquisition. Thus the local termination condition requires a fresh activation ($n=0$) from a closed view (both ends of every known channel are known), and a legal local path that removes all owned endpoints before terminating. The closed observed view is exact for ownership under the stated conditions; D-I and the necessity result explain why one cannot infer safe termination from an arbitrary stale view. Returning endpoints, draining and closing channels, then reacquiring for termination is a composition of existing operations, not a separate lifecycle mechanism.
+
+\subsection{Commit protocol and recovery}
+A commit must match the live identity, holder, right identity and count. It must be a legal local execution at that count with an appropriate global realization. A successful commit appends its global execution to EM's journal and advances the count, or ends the right with the actor. A separate empty-commit case records the view's context and advances the count. Release and revoke remove rights without changing the committed resource state. Restore truncates EM history and ends all rights; the set of issued identities is not rolled back.
+
+Consequently, the pair $(x,n)$ is applied at most once along a run, including across restore. Old proposals cannot acquire authority just because a name or journal position is reused. Every reachable DEM state projects to a reachable EM state; acquire, release and revoke do not create logical resource transitions. These results establish structural safety under arbitrary worker behavior that passes through the specified machine interface. They neither guarantee that a worker will submit a conforming proposal nor establish physical consensus, network availability or malicious code isolation.
+
+\FloatBarrier
+\section{The Specialized Executor Machine}\label{sec:sem}
+Up to DEM, the machine describes how computation is carried out safely but does not define what an executor is supposed to compute. SEM \cite{sem} introduces a type-indexed family of program relations. An instance fixes a data monoid $C$, computation relation $\ell$, type set $\mathcal T$, state spaces $S_\tau$, initial-state predicates $\operatorname{Init}_\tau$, a partial decoder and a relation for each type:
+\[
+ \operatorname{dec}: C\rightharpoonup\coprod_{\tau\in\mathcal T} S_\tau,
+ \qquad \mathcal B_\tau\subseteq\operatorname{View}\times\operatorname{LocalExecutionSyntax}.
+\]
+The type of an executor is decoded from its committed datum; it is not an independent mutable field. The dispatch relation selects the program corresponding to that type. The program is a mathematical relation, not necessarily deterministic, total or computable. A concrete worker chooses an allowed local execution.
+
+SEM's well-formedness clauses require observability under view agreement, local legality for nonempty executions, preservation of type for live successors, and typed initial data for spawned children. Conformance of a commit is membership in the appropriate program relation (with the actual local execution and view). A conforming run for a specified set of executor identities restricts the relevant commits; the rest of the system need not conform to those programs.
+
+The separation between structural legality and semantic conformance is fundamental. A structurally legal execution can fail to conform. The machine's ownership and validity theorems still apply, while a program theorem about the nonconforming executor may no longer apply. SEM S-1--S-3 establish type stability, typed creation and preservation of other executors under their respective clause and conformance hypotheses, including restore. Type preservation is not a theorem about the truth of a program's messages or its application-level result.
+
+External interaction is represented by the nondeterminism of program relations. A user input may select a local execution that incorporates its data by Compute; a program can depend on an external function relation. The actual truth of a credential, return value or external effect remains a hypothesis on the external implementation and worker. SEM is the last general machine: further functionality is expressed by instances and programs rather than by extending the primitive transition relation.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[font=\small]
+\node[estate,minimum width=32mm] (d) at (0,0) {private data $d_a$};
+\node[ectrl,minimum width=30mm] (dec) at (4.2,0) {decode};
+\node[estate,minimum width=37mm] (t) at (8.5,0) {$\langle\tau,s\rangle$};
+\draw[earr] (d)--(dec);\draw[earr] (dec)--(t);
+\node[estate,minimum width=35mm] (prog) at (8.5,-1.35) {$\mathcal B_\tau(\Lambda,\hat w)$};
+\draw[earr] (t)--(prog) node[midway,right,elabel]{dispatch};
+\node[ectrl,minimum width=34mm] (lc) at (4.2,-1.35) {local execution $\hat w$};
+\draw[earr] (prog)--(lc) node[midway,above=5mm,elabel]{conforming choice};
+\node[eres,minimum width=32mm] (leg) at (0,-1.35) {DEM legality};
+\draw[earr] (lc)--(leg);
+\node[elabel,text width=38mm] at (0,-2.5) {structural safety for legal commits, independent of program conformance};
+\node[elabel,text width=43mm] at (8.5,-2.5) {program guarantees require conformance and the applicable typing clauses};
+\end{tikzpicture}
+\caption{SEM specializes the common execution environment by decoding a type and selecting a program relation. The program relation describes permitted local executions; the underlying DEM still checks structural legality. A structurally legal nonconforming commit is possible.}
+\label{fig:dispatch}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small]
+\node[font=\footnotesize\bfseries] at (2,.65) {TYPED SOURCE};
+\node[cell,minimum width=3.5cm,minimum height=.75cm] (a) at (2,-.05) {$a[\langle\tau,s\rangle]$};
+\node[cell,minimum width=3.5cm,minimum height=.75cm] at (2,-.95) {$b[\langle\sigma,t\rangle]$};
+\node[font=\footnotesize\bfseries] at (8.5,.65) {TWO POSSIBLE LEGAL SUCCESSORS};
+\node[change,minimum width=3.35cm] (good) at (8.5,-.05) {$a[\langle\tau,s'\rangle]$};
+\node[cell,minimum width=3.35cm] at (8.5,-.85) {$b[\langle\sigma,t\rangle]$};
+\node[removed,minimum width=3.35cm] (bad) at (8.5,-2.1) {$a[\langle\sigma,u\rangle]$};
+\node[cell,minimum width=3.35cm] at (8.5,-2.9) {$b[\langle\sigma,t\rangle]$};
+\draw[oparrow] (a.east)--(good.west) node[midway,above,font=\scriptsize]{conforming};
+\draw[oparrow] (a.east) to[out=-15,in=180] node[pos=.53,below,font=\scriptsize,fill=white,inner sep=1pt]{nonconforming} (bad.west);
+\node[fignote,text width=2.8cm,anchor=west] at (10.35,-.45) {Type of $a$ preserved.};
+\node[fignote,text width=2.8cm,anchor=west] at (10.35,-2.5) {Type guarantee for $a$ does not apply.};
+\node[fignote,text width=12cm] at (6.75,-3.7) {In either case, $b$'s private datum is framed by the common machine.};
+\end{tikzpicture}
+\caption{An illustrative SEM instance with unrestricted computation (as later chosen in CEM) and a type-preserving well-formed program for $\tau$. A Compute changing the type of $a$ can be structurally legal but nonconforming. The other executor's private datum is unchanged in either case. The example does not claim that every SEM computation relation allows both transitions.}
+\label{fig:sem-safety}
+\end{figure}
+
+
+\paragraph{Running example: a producer and a consumer as programs.} The producer can have type $\tau_P$ with a relation that chooses to emit a message and update a counter; the consumer can have type $\tau_C$ with a relation that consumes a message and updates its own data. These are relations on local executions, not new primitive rules. Their correctness properties depend on their own relations and their conformance, whereas neither can directly alter the other's private data even if it fails to conform. The two types may be arbitrary developer-defined types. The example does not imply a mandatory producer--consumer taxonomy.
+
+\FloatBarrier
+\section{The Concrete Executor Machine}\label{sec:cem}
+CEM \cite{cem} instantiates SEM to obtain a common execution environment. It fixes the data representation, computation relation, decoder convention, channel allocation names and the execution contract, while leaving the type and program family open. It adds no primitive operation, no state component and no machine transition.
+
+\subsection{Messages and provenance}
+CEM chooses the free commutative monoid of finite message multisets,
+\[
+ C_{\mathrm{CEM}}=\mathbb N^{(\mathcal M)},\qquad +=\uplus,\qquad 0=\varnothing,
+\]
+where $\mathcal M$ includes typed-state messages and the messages exchanged by programs. A committed typed state has the singleton form $\{\langle\tau,s\rangle\}$; temporary local data may contain other messages while the execution prepares reads, writes and spawns. Private Compute is unrestricted at the CEM instance level ($\ell=C\times C$); program relations constrain what a conforming worker computes.
+
+The choice of free monoid is necessary for message-occurrence provenance. In a general monoid, decomposition does not preserve a notion of individual messages: for example, a maximum-valued resource of $5$ admits a decomposition including $3$ without any write of $3$. In a free monoid, reads consume actual message multiplicities. For a directional resource and its retained lifetime, the accounting identity has the form
+\[
+ \text{initial payload}\uplus\text{retained writes}
+ =\text{current payload}\uplus\text{retained reads}.
+\]
+With initially empty payloads, this yields the G5 result that every read message occurrence has a corresponding write in the replayed history, with the writer owning the endpoint when it wrote. It accounts for multiplicities, not just membership of message values. Restore changes the retained history and replays its accounting. G5 is not FIFO, authentication, uniqueness of a logical request, or a guarantee that a message's content is correct.
+
+\paragraph{Running example: from algebraic payloads to occurrences.} With $v$ and $z$ interpreted as individual messages, the producer's two writes and the consumer's one read give the equality $\{v,z\}=\{z\}\uplus\{v\}$. If instead $z=v$, the multiplicity is two before the read and one afterwards. This is a property of the retained history, including the case in which a restore discards one of the writes. It is the CEM instantiation of the algebraic accounting identity, not an extra message-delivery mechanism. In particular, the two equal messages need not carry distinct application-level request identifiers.
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small]
+
+\node[font=\bfseries] at (2.1,.4) {Retained writes};\node[font=\bfseries] at (6.8,.4) {Actual payload};\node[font=\bfseries] at (11.5,.4) {After read};
+\node[cell,minimum width=3.6cm] at (2.1,-.35) {$r_1:\ \op{write}(v)$};
+\node[cell,minimum width=3.6cm] at (2.1,-1.1) {$r_2:\ \op{write}(v)$};
+\node[cell,minimum width=3.6cm] at (2.1,-1.85) {$r_3:\ \op{write}(z)$};
+\draw[oparrow] (4.05,-1.1)--(5.15,-1.1);
+\foreach \x/\lab in {5.8/v,6.8/v,7.8/z}{\node[cell,circle,minimum size=8mm,inner sep=0] at (\x,-1.1) {$\lab$};}
+\draw[oparrow] (8.5,-1.1)--(9.7,-1.1) node[midway,above,font=\scriptsize]{read $v$};
+\foreach \x/\lab in {11/v,12/z}{\node[cell,circle,minimum size=8mm,inner sep=0] at (\x,-1.1) {$\lab$};}
+\node[change] at (11.5,-2.05) {consumed occurrence $v$};
+\node[fignote] at (6.8,-2.85) {$\{v,v,z\}=\{v,z\}\uplus\{v\}$};
+
+\end{tikzpicture}
+\caption{A concrete CEM payload with two equal messages and one different message. A retained read consumes one occurrence of $v$; the other occurrences remain. The allocation lifetime and the retained journal provide the accounting basis, not a FIFO queue or application request identity.}\label{fig:provenance}
+\end{figure}
+
+
+\subsection{Allocation names and the execution contract}
+A channel allocated in step $i$ of commit $(x,n)$ receives the prescribed name $(x,n,i)$, disjoint from the initial channel-name set $E_0$:
+\[
+ E_{\mathrm{CEM}}=E_0\sqcup(X\times\mathbb N\times\mathbb N).
+\]
+The freshness argument combines never-reissued right identities, at-most-once commit pairs and distinct step positions. G2 proves realizability with prescribed names; G3 provides allocation freshness and uniqueness; G4 gives name preservation for canonical local names. Canonical local naming is a condition on execution construction. It matters because an endpoint name embedded in private data is ordinary data and is not automatically rewritten when a noncanonical local allocation is realized. An SDK can therefore construct the name of an endpoint that will be allocated later in the same commit.
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small]
+
+\node[cell,minimum width=3.5cm] (r) at (2,.15) {right $x$, count $n$};
+\node[cell,minimum width=2.8cm] (a) at (2,-1) {Compute};\node[fresh,minimum width=2.8cm] (b) at (6.7,-1) {Spawn at $i$};\node[fresh,minimum width=2.8cm] (c) at (11.4,-1) {Duplicate at $i+1$};
+\draw[oparrow] (a)--(b);\draw[oparrow] (b)--(c);\draw[oparrow] (r)--(a);
+\node[fresh,minimum width=3.2cm] at (6.7,-2.25) {$(x,n,i)$};\node[fresh,minimum width=3.2cm] at (11.4,-2.25) {$(x,n,i+1)$};
+\draw[oparrow] (6.7,-1.4)--(6.7,-1.85);\draw[oparrow] (11.4,-1.4)--(11.4,-1.85);
+\node[fignote,text width=12cm] at (6.7,-3.1) {Names are fresh even across restores: issued right ids are never reused and each $(x,n)$ commits at most once.};
+
+\end{tikzpicture}
+\caption{Prescribed channel names are determined by the right identity, commit count and allocating step position. A canonical local name is already the actual name of its allocation; no data-rewriting rule is needed.}\label{fig:canonical}
+\end{figure}
+
+
+The worker contract is uniform: acquire an executable executor, observe its view, decode its type, execute its program, submit the local execution, and continue or end the activation as appropriate. Structural safety is enforced by the machine, not by special privileges for selected types. CEM G6 specializes SEM's guarantees to conforming sets with the relevant type-clause hypotheses. The run in the CEM formalization includes a nonconforming executor alongside conforming executors, a worker failure, topology changes and restore; it illustrates the separation of structural legality and program conformance rather than universal program correctness.
+
+\subsection{Interaction with the outside world}
+CEM distinguishes the physical control plane (rights and commits) from logical interaction. Every endpoint is owned by an executor; an external client is not the far owner of a Foundation channel. An external interface exposes an executor, not a particular worker. Ingress is outside the logical state until an input is committed. Egress can be an external effect during computation or the observation of committed data. An acknowledgement should follow the commit it acknowledges, but does not make that commit immune to later restore.
+
+In particular, repeating a local computation after failure may repeat an external action even if no logical commit is duplicated. Restore can undo the recorded state of the action without undoing the action itself. External effects, authenticated input, physical persistence and other boundary properties must be covered by appropriate external implementation assumptions. A program waiting for an external input cannot use rest to assert completion on an unchanged context unless another mechanism makes the context change, such as a boundary executor delivering a channel message.
+
+\FloatBarrier
+\section{Entelia-Core: composition as ordinary computation}\label{sec:core}
+A distributed execution machine is not yet a system in which independent programs can find services, create children and establish their operating environments. Entelia-Core \cite{core} specifies these system-level functions using ordinary CEM programs. Its contribution is a set of compositional contracts, not a management authority above the machine.
+
+\subsection{Bootstrap and uniformity}
+The initial configuration of the actual system consists of two ordinary executors, User $u$ and Root $r$, and a channel $e_0$ with empty payloads:
+\[
+ A_0=\{u,r\},\qquad L_0=\{e_0\},\qquad
+ o_0(e_0^+)=u,\quad o_0(e_0^-)=r.
+\]
+Both executors have typed initial data. Initially only User is exposed to the external interface. There are no issued rights, and the first acquisition is an ordinary DEM acquisition. Root is an initial Generic Registry, not a privileged proxy of the Engine. Neither Root nor User may bypass ownership, create arbitrary global connections, or terminate another executor. The bootstrap is a choice of initial state, not a new transition. Other initial configurations satisfying CEM's conditions remain possible in the general model.
+
+A system composed from these two executors may grow by Spawn, Duplicate and Transfer. A child is independent of the parent that created it; no parent-child ownership hierarchy is imposed on subsequent execution. A registry can itself be created through provisioning, and can create or register other services. A provider may supply children of multiple types. The structure of an actual system is expressed by the composition of its programs and channels, not by a fixed global service topology.
+
+\subsection{Common interaction contracts}
+Core distinguishes three levels of reasoning: structural legality of steps, conformance of commits to the executor's SEM program, and satisfaction of a role's history-level contract. These are not interchangeable. The latter can be established by a standard program witness or assumed for an independently implemented program.
+
+Core X1, policy-conforming answers, supplies the common pattern for request-driven operations. The protocol provides a partial answer interpretation
+\[
+ \operatorname{ans}(v)=(m,\operatorname{ok}(N))\quad\text{or}\quad(m,\operatorname{refused}),
+\]
+where $m$ is a request and $N$ is a list of returned endpoints in the success case. A role specifies an acceptance relation on the view at a read and a result relation identifying effect steps in a commit. The predicate \id{AnswersGrounded} requires each declared successful answer in a retained history to have an accepted read of the corresponding request through the same service endpoint, no later than the answer, and an appropriate effect in an intervening commit (including the endpoints of that interval).
+
+This is a deliberately limited contract. It does not require every request to be answered, associate answers bijectively with request occurrences, authenticate a requester, or constrain operations that are not declared as successful answers. In particular, a provider's own helper creation or externally initiated provisioning does not become policy-conforming merely because X1 holds. Such effects must have their own program obligations. A refusal alone does not establish the absence of all other effects in a commit.
+
+X2 reserves the shared Stop message: a Stop request is not a privileged termination command and a receiving program decides whether and how to act on it. X3 explains resource release as a composition of existing operations, rather than imposing universal cleanup. Returning an endpoint across itself transfers it to its current complementary owner; that owner may subsequently observe both ends and drain and close the channel. Closing does not prove that the former peer has ended. The external implementation contract of C3.7 is a form for conditional semantic relations and worker hypotheses, not a new model of the external world.
+
+\subsection{Generic Provider}
+A Provider is an ordinary program with a role defining its request class and provisioning policy. On a request $m$, received through endpoint $\rho$ or from external input, its policy has the form
+\[
+ \operatorname{Prov}(\Lambda,\rho,m,v,G),
+\]
+where $v$ is the child's initial data and $G$ is a finite list of access endpoints held by the provider. The policy chooses the allowed initialization and access. It is not a user authentication service.
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small]
+
+\node[font=\bfseries] at (3,.4) {Before provisioning};\node[font=\bfseries] at (10.25,.4) {After one creating commit};
+\foreach \x/\y/\n/\lab in {.6/-1.25/a/A,3/-1.25/p/P,5.4/-1.25/s/S,7.8/-1.25/aa/A,10.25/-.4/pp/P,12.7/-1.25/ss/S}{\node[cell,circle,minimum size=9mm,inner sep=0pt] (\n) at (\x,\y) {$\lab$};}
+\node[fresh,circle,minimum size=9mm,inner sep=0pt] (bb) at (10.25,-2.5) {$B$};
+\draw[own] (a)--(p) node[midway,above,font=\scriptsize] {$\rho$ at $P$};\draw[own] (p)--(s) node[midway,above,font=\scriptsize] {$k$ at $P$};
+\draw[oparrow] (5.95,-1.25)--(7.15,-1.25);
+\draw[own] (aa)--(pp);\draw[own] (pp)--(ss);
+\draw[blue!65!black,thick] (pp)--(bb) node[midway,right,font=\scriptsize] {$q,\bar q$};
+\draw[blue!65!black,thick] (aa)--(bb) node[midway,below,sloped,font=\scriptsize] {$g,h$};
+\draw[blue!65!black,thick] (bb)--(ss) node[midway,below,sloped,font=\scriptsize] {$f_k,\bar f_k$};
+\node[fignote] at (10.25,-3.3) {$O_B=\{\bar q,h,f_k\}$};
+
+\end{tikzpicture}
+\caption{Illustrative channel-request provisioning with one grant. The provider $P$ spawns $B$, duplicates its access to service $S$ and gives the provider-side fresh end to $B$. It also duplicates its spawn connection and hands the fresh end to requester $A$. At the end of this creating commit, $B$ owns exactly its spawn, access and handover ends. Other connection retention is not implied.}\label{fig:provider}
+\end{figure}
+
+
+The provisioning effect consists of a spawn, grants made by duplicating access channels and transferring the new provider-side ends to the child, and, for a channel request, a fresh handover channel connecting the requester and child. Let $q$ be the provider's spawn end, $\bar q$ the child's spawn end, $h$ the child's handover end, and $f_k$ the child end of the grant across $k\in G$. The effect's exactness condition counts all endpoints actually given to the child during the creating commit, not just transfers written in one prescribed syntactic form. Under the provisioning-effect, run, canonical-name and typing hypotheses, V-1 and V-2 establish typed initial data and the exact initial ownership set
+\[
+ O_b=\{\bar q\}\cup\{h:\rho\ne\operatorname{ext}\}\cup\{f_k:k\in G\}.
+\]
+Here the conditional singleton is absent for external requests. V-1 combines two independent facts: the policy allows the initialization and SEM's typed-child clause establishes its type and admissible initial state. V-2 establishes an equality, not merely that each requested capability occurs among some unspecified others. This excludes unrelated additional endpoints being given to that child in its creating commit. The counterpart relation (V-2') additionally depends on the relevant ownership and non-movement hypotheses; the initial guarantee does not imply permanent connectivity.
+
+Provider contract P grounds the declared successful answers of its request class in these effects, using X1. It does not require every spawn to be a provisioning operation. External provisioning has no channel handover answer, so the actual provisioning-effect hypothesis must be supplied separately. A Generic Provider witness realizes ordinary and external provisioning under appropriate parameters, and its effect lemmas expose the external creation steps. This is a distinction between a general contract and one concrete program that satisfies it.
+
+\subsection{Generic Registry}
+A Registry maps local names to endpoints it owns. It does not assign globally unique service identities. It interprets a partial table $\operatorname{ent}$ and a set of reserved endpoints $\operatorname{Res}$; an initial consistency condition requires the table and reserved endpoints to be owned and disjoint as specified. Its ordinary operations are Create, Register, Unregister and Lookup.
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small]
+
+\node[font=\bfseries] at (3.1,.55) {Before lookup};\node[font=\bfseries] at (10.3,.55) {After lookup};
+\foreach \x/\y/\n/\lab in {.65/-1.4/a/A,3.1/-.25/r/R,5.55/-1.4/s/S,7.8/-1.4/aa/A,10.3/-.25/rr/R,12.75/-1.4/ss/S}{\node[cell,circle,minimum size=9mm,inner sep=0pt] (\n) at (\x,\y) {$\lab$};}
+\draw[own] (a)--(r) node[midway,left,font=\scriptsize] {request};\draw[own] (r)--(s) node[midway,right,font=\scriptsize] {$q,\bar q$};
+\draw[own] (aa)--(rr);\draw[own] (rr)--(ss) node[midway,right,font=\scriptsize] {$q,\bar q$};
+\draw[blue!65!black,very thick] (aa)--(ss) node[midway,below,font=\scriptsize] {$g,\bar g$};
+\draw[oparrow] (5.95,-1.4)--(7.2,-1.4);
+\node[cell] at (3.1,-2.3) {$\operatorname{ent}(n)=q$};\node[cell] at (10.3,-2.3) {$\operatorname{ent}(n)=q$};
+\node[fignote] at (6.7,-3.05) {The lookup answer identifies $g$; authority follows the actual transfer, not the answer data.};
+
+\end{tikzpicture}
+\caption{A Registry lookup is not a global name resolution primitive. The registry $R$ owns endpoint $q$ at entry $n$. Duplicating that connection and transferring the new registry-side end to $A$ produces a fresh connection from requester $A$ to actual peer $S$. The existing registry entry is preserved in this illustrative lookup.}\label{fig:registry}
+\end{figure}
+
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule Request & Meaning of a successful effect & Important boundary \\\midrule
+Create & Spawn a policy-allowed child and record its spawn end at a name. & Creation is not equivalent to Register of an existing endpoint.\\
+Register & Add a name bound to a held, non-reserved endpoint. & Names can alias a service; authority follows ownership, not the name.\\
+Unregister & Remove a binding from the table. & Does not revoke already established channels.\\
+Lookup & Duplicate the channel at the named entry and transfer the fresh registry-side end to the requester. & The requester connects to the entry's actual counterpart; freshness and retention matter.\\
+\bottomrule
+\end{tabularx}
+\caption{The Registry's standard interaction vocabulary. The role's policy governs request acceptance; the Generic Registry witness supplies one realization.}
+\end{table}
+
+Registry contract R combines ownership consistency, the grounding of additions, and the successful-answer contract. The consistency condition is an invariant on the actual committed table, propagated from the initial condition through each commit and replay. Additions are assigned injectively to accepted Create or Register request occurrences, with distinct Creates having distinct creation effects. This prevents one accepted request from serving as a permanent license for arbitrarily many additions. Removals are free as far as this contract is concerned. The witness refuses additions at already occupied names; the general contract does not impose that extra witness restriction on every implementation.
+
+R-1 establishes registration consistency; R-4 establishes grounding of additions. R-5 establishes that a successful Lookup produces a fresh independent connection to the actual complementary owner of the entry under its hypotheses. R-5' expresses the corresponding retention guarantee, when the endpoint owners keep their ends. Neither discovery nor registration implies identity equality of separately named programs, persistent availability, or global enumeration of all services.
+
+\subsection{Environments are logical access, not global namespaces}
+A child may use a Registry as its environment, via an endpoint it owns, be an independent registry itself, or have no registry requirement. A registry reference (\id{RegistryRef}) in the program data expresses the interpretation of that environment; it is not authority by itself. Core provides four initialization patterns (C6.1):
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}l l Y@{}}
+\toprule Case & Initial registry reference & Meaning \\\midrule
+E0 & $\operatorname{Self}$ & Child is an independent registry program.\\
+E1 & $\operatorname{Endpoint}(\bar q)$ & Registry Create gives access to the creating registry through the spawn channel.\\
+E2 & $\operatorname{Endpoint}(f_k)$ & A grant from the provider gives access to an existing registry at creation.\\
+E3 & $\operatorname{Pending}(h)$ & A channel requester supplies the environment after handover; the child later accepts it.\\
+\bottomrule
+\end{tabularx}
+\caption{Four permitted initialization patterns for standard provisioning. A type that does not use a registry needs no such reference. E3 requires a channel requester.}
+\end{table}
+
+E3 illustrates the decoupling of creation and environment selection. The provider supplies a child with a handover endpoint, but does not receive the requester's environment endpoint as a delegable resource. The requester duplicates an existing registry connection (or its own connection when framing an environment), transfers a fresh endpoint directly to the child over the handover channel, and writes an environment message identifying that endpoint. A subsequent child commit accepts the delivered environment according to its program contract. The provider need not know which registry the child will use. This avoids attributing incoming endpoints to a particular message merely because they arrived at the same executor. It also confines the requester's transfers to endpoints the requester actually owns.
+
+The environment results X4 distinguish historical delivery, persistent access and observed return. Delivery establishes the complementary owner of the transferred endpoint in the actual post-delivery state. Persistent access additionally requires the registry and child to retain their respective ends and the child to retain the accepted reference. An observed return of the other end proves that it is now held by the child; failure to observe it proves no such fact. The same view can arise from a raced delivery or a legitimate self-channel, so there is no general automatic repair or lifecycle implication. Inheritance along a chain uses the delivery and retention hypotheses at each link.
+
+\subsection{Composition: discover, provision, deliver, accept}
+The central composition unit C6.4 connects a requester $A$ in environment $R$ to a newly created executor $B$ through a Provider $P$. It is independent of the internal business logic of $A$ and $B$.
+
+\paragraph{From local authority to composition.} The producer and consumer need not be installed in the initial configuration. Let a requester $A$ obtain access to a provider $P$ through registry $R$, then ask $P$ to create $B$ (for example the consumer). The registry duplicates its existing connection to $P$ and transfers a fresh end to $A$. The provider spawns $B$, duplicates across the spawn connection and transfers a fresh handover end to $A$. The requester can now duplicate its own registry connection and transfer a fresh end directly to $B$. These are applications of exactly the same three Foundation topology rules in Figure~\ref{fig:topology}, now organized by role contracts and performed in separate commits. Figure~\ref{fig:comptop} shows the connectivity, whereas Figure~\ref{fig:compose} shows the ordering of interactions.
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[font=\small,x=1cm,y=1cm,ex/.style={estate,circle,inner sep=1pt,minimum size=8mm}]
+\foreach \dx/\name/\stage in {0/i/Initial,4.3/ii/After lookup,8.6/iii/After delivery}{
+ \node[font=\footnotesize\bfseries] at (\dx+1.65,.8) {\stage};
+ \node[ex] (\name A) at (\dx+.35,0) {$A$};\node[ex] (\name R) at (\dx+2.95,0) {$R$};
+ \node[ex] (\name P) at (\dx+2.95,-1.65) {$P$};
+ \draw[elink] (\name A)--(\name R);\draw[elink] (\name R)--(\name P);
+}
+\draw[elink,green!45!black] (iiA)--(iiP);
+\draw[elink] (iiiA)--(iiiP);
+\node[ex] (iiiB) at (8.95,-1.65) {$B$};
+\draw[elink] (iiiP)--(iiiB);\draw[elink,green!45!black] (iiiA)--(iiiB);
+\draw[elink,green!45!black] (iiiR)--(iiiB);
+\draw[earr] (3.45,-.8)--(4.0,-.8);\draw[earr] (7.75,-.8)--(8.3,-.8);
+\node[elabel] at (1.65,-2.3) {requester and registered\\provider connected to $R$};
+\node[elabel] at (5.95,-2.3) {fresh independent\\$A$--$P$ channel};
+\node[elabel] at (10.25,-2.3) {new child, handover\\and registry access};
+\end{tikzpicture}
+\caption{An illustrative composition topology with no subsequent endpoint moves. Initially $A$ and $P$ are neighbors of $R$. Lookup, provisioning and environment delivery add new connectivity by existing local operations; green marks the newly shown connections. In the last panel the original spawn connection $P$--$B$ is retained for illustration, not required to persist by the contract. The child must still accept its environment before it is ready.}
+\label{fig:comptop}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[font=\small,>=Latex]
+\foreach \x/\n/\t in {0/a/Requester $A$,4/r/Registry $R$,8/p/Provider $P$,12/b/Child $B$}{
+ \node[draw,rounded corners,minimum width=28mm,minimum height=8mm] (\n) at (\x,0) {\t};
+ \draw[densely dashed,gray] (\x,-.42)--(\x,-6.4);
+}
+\draw[->] (0,-.8)--(4,-.8) node[midway,above]{lookup};
+\draw[->] (4,-1.5)--(0,-1.5) node[midway,above]{fresh connection to $P$};
+\draw[->] (0,-2.2)--(8,-2.2) node[midway,above]{provision};
+\draw[->] (8,-2.9)--(12,-2.9) node[midway,above]{spawn and grant};
+\draw[->] (8,-3.6)--(0,-3.6) node[midway,above]{handover end $g$};
+\draw[->] (0,-4.3)--(12,-4.3) node[midway,above]{transfer $d$ and write $\operatorname{env}(d)$};
+\node[fill=white,draw,rounded corners,font=\footnotesize] at (12,-5.0) {accept $d$};
+\draw[->] (12,-5.7)--(4,-5.7) node[midway,above]{lookup using environment};
+\draw[<->] (0,-6.4)--(12,-6.4) node[midway,above]{ordinary interaction};
+\end{tikzpicture}
+\caption{The composition unit (C6.4), shown as an explanatory message/operation sequence. The lookup and provisioning responses represent fresh channel effects; the diagram is not a single atomic transaction or a claim that these actions eventually occur.}
+\label{fig:compose}
+\end{figure}
+
+The general \id{system_composition} theorem combines accepted lookup and provisioning occurrences, actual effects and typed creation, the requester holding its fresh connections, correct environment delivery and acceptance, and retention to the target state. Its conclusion identifies the connection to the discovered provider, the created child and the requester's connection to it, together with the child's persistent access to the selected registry. The proof does not depend on a globally privileged registry or a mandatory hierarchy. It does depend on the non-interference and ownership hypotheses of the component theorems. In particular, an arbitrary later transfer of an endpoint can defeat the conclusion; the theorem does not force a service to retain it.
+
+The unit can be composed recursively because a newly created child can be a registry, a provider or another program. A name can be unregistered and bound to a different endpoint without invalidating existing channels; later successful lookups use the new entry. This does not promise an atomic replacement operation or a system-wide upgrade. The old service may continue independently, return its endpoints, or terminate when legal. Graceful dismantling is possible when counterparts actually return their ends and the relevant executors observe, drain and close them. No eventual cleanup or remote kill is imposed by the machine.
+
+\FloatBarrier
+\section{The Standard Program Model}\label{sec:standard}
+SEM intentionally allows arbitrary program relations, but a developer's intended business semantics are frequently expressed as a state machine with asynchronous events. Core C9 supplies a generic construction connecting these two views. Its goal is to preserve the meaning of a program under asynchronous input, worker replacement and restoration, not to restrict all programs to a fixed state-machine template.
+
+\subsection{Program structure}
+In the specification, the program state may be written $X=S\times D$, where $S$ is a control state and $D$ is durable data. The Lean definition is more general: it uses a state space $X$, a control space $S$ and a projection $\operatorname{control}:X\to S$. Let $\operatorname{enc}:X\to C$ and $\operatorname{dec}:C\rightharpoonup X$ encode and decode this state. The program defines initial states, event admission, handlers, normal transitions and a rest policy. The two event forms are channel events $(p,m)$ and external events $\iota$.
+
+\begin{align*}
+ \operatorname{Admit}&\subseteq \operatorname{View}\times X\times\operatorname{Event},\\
+ H&\subseteq\operatorname{View}\times X\times\operatorname{Event}\times X,\\
+ T&\subseteq\operatorname{View}\times X\times\operatorname{LocalStep}^{*}\times X,\\
+ \operatorname{Rest}&\subseteq\operatorname{View}\times X.
+\end{align*}
+An admitted event may be handled without advancing the control state, for example by buffering an additional request. A handler may change control state through a permitted handler edge. Normal transitions have their own intended graph; their fragments contain no Read steps. The division is a semantic discipline: channel consumption belongs to intake, and channel effects and normal work belong to transitions. Neither graph determines an algorithm for choosing which event or transition to take.
+
+\subsection{Translation into the SEM relation}
+Let $x_0$ decode from the view's datum. The translation $\mathcal B_\tau[\mathsf P](\Lambda_0,\hat w)$ holds in either a rest case, where $\hat w=[]$ and Rest allows it, or a nonempty step case of the form
+\[
+ \hat w=\hat w_1\cdots\hat w_k\cdot \hat o\cdot\hat f .
+\]
+Each intake fragment $\hat w_i$ consumes an admitted channel event and encodes its handler's new state, or encodes the new state after an admitted external event:
+\[
+ \hat w_i=\begin{cases}
+ [\op{read}(p_i,u_i,m_i),\op{compute}(\operatorname{enc}(x_i))],&\text{channel},\\
+ [\op{compute}(\operatorname{enc}(x_i))],&\text{external}.
+ \end{cases}
+\]
+Each handler sees the view reached after earlier reads, not a freshly acquired view. The fragment $\hat o$ is from at most one selected normal transition; a step requires at least one intake or a selected transition. The final fragment $\hat f$ encodes the final program state unless the transition ends with Terminate. The complete fragment must be a legal local execution. No additional Engine operation is needed.
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[font=\small,>=Latex,block/.style={draw,rounded corners,align=center,minimum height=12mm,minimum width=32mm}]
+\node[block] (v) at (0,0) {Decoded view\\$x_0,\Lambda_0$};
+\node[block] (i) at (4,0) {Intake\\$H^{*}$};
+\node[block] (t) at (8,0) {Transition\\$T$ or none};
+\node[block] (f) at (12,0) {Final encoding\\or terminate};
+\foreach \a/\b in {v/i,i/t,t/f}{\draw[->] (\a)--(\b);}
+\draw (i.south west) ++(0,-.3)--++(0,-.22)--([yshift=-.52cm]f.south east)--++(0,.22);
+\node[below=10mm of t] {one legal local execution, one atomic commit};
+\draw[->,gray] (v.south) -- ++(0,-1.45) node[below,align=center]{rest allowed:\\empty commit};
+\end{tikzpicture}
+\caption{Standard Program translation. Intake and an optional normal transition are internal parts of a single committed execution; they are not independently visible commits.}
+\label{fig:program}
+\end{figure}
+
+The Lean structure \id{StandardProgram.WellFormed} states the necessary encoding round-trip, typed encoding, view-agreement, typed spawn and no-Read conditions. \id{FollowsGraph} separately requires each handler and normal transition to be a permitted control edge or a stutter. \id{InitAgree} relates typed creation data to admissible initial program states. These conditions are not automatically true of an arbitrary developer program; they are the hypotheses that make the translation and the subsequent program guarantees applicable.
+
+\subsection{What the program theorems establish}
+A live-successor commit has an expansion in which the state follows handler and transition edges. The Lean expansion relation captures the existence of such a path; it is not a unique reconstruction of every internal choice from the final state. Across a conforming run, the history result establishes that the data of a live executor decodes to a state reached from a permitted initial state by an expansion. Restore is included, since the proof maintains the history invariant at every journal prefix. For a projection $\pi:X\to X_b$, if each handler and transition maps to a stutter or a step in a base relation $R_b$, the expansion projects to a path in $R_b$ up to stuttering. Similarly, an invariant holding initially and preserved by every handler and transition holds at all reached committed program states.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule Label & Guarantee & Qualification \\\midrule
+P-1 & Translation is an SEM program. & Well-formedness and corresponding instance/program identification.\\
+P-2 & State-transition integrity and optional refinement. & Intended graph or projection conditions; initialization and conformance. Multiple edges may occur in one commit.\\
+P-3 & Reads are admitted and handled. & Deferral of work after consumption depends on the program storing it; no eventual handling.\\
+P-4 & A state-preserving handler keeps control state. & By definition; not necessarily all durable data.\\
+P-5 & Channel intake and handler update are atomic. & Multiplicity/provenance in retained history; no deduplication of external input.\\
+P-6 & Invariant preservation. & Invariant at initialization and preserved by all edges.\\
+P-7 & Recovery of committed program state. & Conforming history, typed initialization; not a guarantee of resumption or external-effect reversal.\\
+\bottomrule
+\end{tabularx}
+\caption{C9's guarantees. Some are proved directly in Lean; others are consequences of the translation and lower theorems or are definitional. See Appendix~\ref{app:map}.}
+\end{table}
+
+There are two different forms of deferral. An event not admitted remains unconsumed in the incoming payload, subject to the machine's channel lifetime and ownership. An admitted event may instead be consumed and its unfinished work placed in durable program data. The latter is a program decision and does not follow automatically from the machine. An external input not yet committed is outside the retained history altogether.
+
+As a small example, a program may accept a request, enter a Working control state and buffer further requests while computing. A normal transition can send a request to a service and enter a Waiting state. A subsequent reply handler can change the control state or store the reply for later work. The same semantics supports both simple service programs and larger workflows. The program, not the Engine, determines which steps constitute its work and what a correct result is. This example illustrates expressiveness; no mandatory task states, event ordering or workflow language are imposed by C9.
+
+The Standard Program Model is therefore a semantic bridge from programmer-defined state machines to the common execution contract. Its generality is useful beyond any one software library. It is optional: a program may define its SEM relation directly, and the other Core contracts do not require every executor to use this construction.
+
+\FloatBarrier
+\section{Mechanized results and realization evidence}\label{sec:verification}
+The release is a formal system specification mechanized in Lean~4 (version \id{v4.35.0}, no external library dependencies), not a verification of a production distributed implementation. The verification has three distinct forms: definitions and structural invariants; general theorems with explicit hypotheses; and concrete runs demonstrating that the contracts are jointly realizable. The release closes these obligations for the pre-SEL scope. A theorem about a particular role is not automatically a theorem about arbitrary native programs or about all imaginable combinations of roles.
+
+\subsection{General guarantees and their dependencies}
+The proof architecture follows the semantic construction. The Foundations establish the locality and resource invariants; EM proves validity, replay and identity properties and relates forward commits to Foundation paths. DEM proves realizability and preserves the view relation, then projects distributed runs to EM. SEM obtains typed program guarantees under conformance, and CEM specializes those results while establishing allocation names and message accounting. Core derives composition from these lower results and the role-level contracts. This dependency structure is why Core does not need a new proof of a general distributed execution semantics for each application.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule Model & Principal result families & Main significance \\\midrule
+Foundations & $\M_5\preceq\cdots\preceq\M_0$; 5.9--5.12 & Structural ownership, isolation, locality.\\
+EM & E-A1/A2, E-T, E-S, E-D, E12 & Legal atomic execution; replay and restore; identities and execution opportunities.\\
+DEM & D-O, D-V1/V2, D-T, D-I, D-1--D-5, D12 & Local-to-global execution, exclusive rights, at-most-once commits and restore.\\
+SEM & S-1--S-3 & Typed programs and preservation under selected conformance hypotheses.\\
+CEM & G1--G6 & Uniform concrete instance; names and retained-message provenance.\\
+Core & X1--X4, R-1--R-6, V-1/V-2/V-2', C6.4, P-1--P-7 & Compositional contracts and preservation of program semantics.\\
+\bottomrule
+\end{tabularx}
+\caption{Result families in the released specification. Labels identify groups of results; not every label is a distinct Lean theorem, and each claim is subject to its exact statement.}
+\end{table}
+
+\subsection{Realization runs}
+Realization evidence is intentionally representative rather than exhaustive. In addition to Foundation, EM, DEM, SEM and CEM witnesses, Core has a program run, a bootstrap run and five principal composition runs. These exercise the relations in concrete settings and apply general results to them. They demonstrate that the hypotheses can be satisfied together, not that any future implementation is automatically correct.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule Run & Scenario & Evidence of realizability \\\midrule
+Program & A User sends input to a two-state program; state-changing and state-preserving handlers consume events in one commit. & Standard Program translation, graph and invariant results.\\
+Bootstrap & User--Root administrative channel, Create, Register, Lookup, and refused requests. & Ordinary program management, ownership and request provenance.\\
+A: Provisioning & Registry and provider with granted access and child use. & Initial ownership, discovery and provisioning effects, refusal.\\
+B: Runtime Registry & A dynamically created registry with a nonempty initial table; restore and worker replacement. & Registration consistency, initialization and retained history.\\
+C: Composition & Lookup of a provider, creation with handover, requester-selected environment, acceptance and use. & The actual composition theorem and environment correctness.\\
+D: Combined Roles & One executor satisfies both registry and provider roles. & Role composition under the witness's request-class conditions.\\
+E: External Provisioning & External creation, return of endpoints, fresh-activation termination and later provisioning. & Actual external effect, exact child ownership and independent lifecycle.\\
+\bottomrule
+\end{tabularx}
+\caption{Core's representative runs, recorded in C12.1--C12.3. The corresponding Lean modules are in \id{Core/Runs/}.}
+\end{table}
+
+The release explicitly distinguishes general contracts from witness coverage. For example, a registry contract does not require its witness to implement every permitted lifecycle, Stop policy or external provisioning pattern. The principal Generic Provider implements ordinary and external provisioning; the Generic Registry witness covers its specified ordinary operations and combined roles. The existence of a legal step or composition is not an obligation that every program implement it. The Core closing review records this scope rather than adding features to exhaust every possible execution.
+
+\subsection{Verification status and reproducibility}
+The published release notes \cite{release} and recorded naming audit \cite{audit} report a successful Lean build, an axiom audit permitting only \id{propext} and \id{Quot.sound}, successful kernel checking with \id{leanchecker Entelia}, and no \id{sorry}, \id{admit} or introduced \id{axiom} gaps in the library. The release followed a terminology and naming refactor. The recorded semantic audit compares 7,519 constants before and after the refactor, excluding five approved duplicate removals, with no missing, additional or differing constants under the documented rename and generated-name normalizations. This audit compares elaborated types, definition bodies, inductive data and axiom dependencies; theorem proof terms are intentionally not required to be identical. Certain generated syntax and representation bodies have explicitly documented normalizations. The audit supports preservation under refactoring, not independent validation of the adequacy of the original mathematical model.
+
+The source release remains the evidence for these results. This explanatory report inspected the specifications and the recorded verification artifacts but did not independently rerun the Lean build or the semantic audit. The repository provides reproducible scripts for that purpose. E-A3 (reverse refinement) remains an optional stated result rather than a proved release theorem. Other claims may be derived or recorded rather than represented by a separate general Lean declaration. Appendix~\ref{app:map} lists a selection of authoritative theorem names and where to locate them; it is not a replacement for the complete label tables in the source specifications.
+
+\FloatBarrier
+\section{Discussion: what the formal system does and does not say}\label{sec:discussion}
+Entelia's central architectural principle is to separate a small execution and ownership semantics from the semantics of the programs that use it. This has consequences for interpretation of the results.
+
+\paragraph{Safety is not application correctness.} A legal execution may implement a bad policy or return an incorrect result. Structural validity and ownership still hold. The program and role theorems establish only their stated properties for conforming executions satisfying their additional hypotheses. Logical ownership does not by itself prove confidentiality, authentication, operating-system isolation, filesystem permissions, or external API behavior.
+
+\paragraph{Recovery is not irreversible execution.} A worker failure does not erase committed state. A restore, by contrast, deliberately discards a suffix of history. At-most-once application of a commit identity is not at-most-once delivery of every external request, nor at-most-once external action. Internal message accounting is relative to the retained journal; external interactions may have already taken effect in a discarded suffix. Physical persistence of the authoritative state is an implementation obligation.
+
+\paragraph{Applicability is not progress.} The local-realizability theorem explains why an execution computed from a held view can be committed, subject to its hypotheses. It does not promise that a worker survives to submit it, that a request will be selected, or that an external function terminates. Scheduling, fairness, fault recovery policy, availability and external implementation liveness remain distinct assumptions. Even an executor with an environment reference need not still have a live connection to that environment unless the retention hypotheses hold.
+
+\paragraph{Composition is not central administration.} A registry is a local naming and discovery program; a provider is a program that creates children and supplies capabilities. Registration is not code loading, global naming, or deployment of arbitrary native code. Discovery does not confer all authority, and an executor with a channel to another cannot forcibly end it. The bootstrap has no privileged management operation.
+
+\paragraph{Abstraction is not a software architecture constraint.} The Standard Program Model describes the semantics of structured programs; its translation is a relation, not a prescribed language API or scheduling algorithm. The models do not determine the network protocol, journal storage engine, deployment strategy, resource quotas or concrete SDK. A realization that claims the formal guarantees must refine or conform to the relevant relations and respect the stated boundary assumptions.
+
+\subsection{Positioning in distributed systems}
+The executor and asynchronous communication perspective is related to the actor-model tradition \cite{agha}. The restriction of access through possessed endpoints is a capability-oriented approach to protection \cite{dennis}. The use of an authoritative sequence of applied state transitions and replay is conceptually related to state-machine approaches to dependable systems \cite{schneider}. These are conceptual points of comparison, not claims that Entelia implements those models unchanged. Entelia's particular construction combines local topology transformations, history-derived identity, replaceable workers, realization of computations on earlier views, and role-level composition. Its atomic transitions are specifications of logical effects; the release does not prove a concrete concurrent object implementation linearizable in the sense of Herlihy and Wing \cite{herlihy}, nor does it prescribe a consensus or replicated-log protocol. A full comparative evaluation of novelty, expressiveness and performance is outside this report's evidence.
+
+\FloatBarrier
+\section{Conclusion}
+Entelia provides a mathematical construction for safe distributed execution of arbitrary programs and their composition into systems. The Foundations establish the resource and authority structure; EM packages computation into atomic, replayable executions; DEM preserves that semantics under independent workers and asynchronous changes; SEM separates program meaning from structural legality; CEM fixes the concrete execution and messaging contract; and Core expresses system management and environment composition as ordinary programs. The Standard Program Model completes the connection to the semantics of event-driven, stateful programs without requiring a new execution model for each domain.
+
+The importance of this construction is not that every application has already been specified. It is that the rules governing how applications execute, communicate, acquire capabilities, compose and recover are explicit and reusable. The v0.1.0 release gives the formal baseline for subsequent standard libraries and application systems, while retaining the distinctions between safety and progress, legal execution and conformance, committed state and external effects. Those distinctions delimit both the power of the established results and the responsibilities of any future realization.
+
+\appendix
+\FloatBarrier
+\section{Selected definition and theorem correspondence}\label{app:map}
+This appendix provides an entry point into the formal artifact using the post-refactor vocabulary. Namespace qualifiers are omitted where the surrounding model identifies them; source links point to the pinned release. The statements in the specification and Lean remain normative.
+\small
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{.23\linewidth}>{\raggedright\arraybackslash}p{.43\linewidth}>{\raggedright\arraybackslash}p{.28\linewidth}@{}}
+\toprule Specification & Lean names & Significance \\\midrule
+\endfirsthead
+\toprule Specification & Lean names & Significance \\\midrule
+\endhead
+\bottomrule\endfoot
+Foundations 5.2, 5.8--5.12 & \id{Context}, \id{Endpoint}, \id{LiveEndpoint}; \id{RawState4}, \id{Valid4} & Accessible state, endpoint authority, refinement and structural invariants.\\
+\addlinespace
+EM E2--E6 & \id{GlobalStep}, \id{Execution}, \id{EMState}, \id{Record}, \id{ExecutorIdentity}, \id{ChannelIdentity} & Atomic execution and journal-based identity.\\
+EM E-A1, E-A2 & \id{initial_validity}, \id{commit_refines_m5} & Valid initial state and refinement of forward commits.\\
+EM E-T1--T4 & \id{commit_identities}, \id{execution_isolation}, \id{creation_by_spawn}, \id{removal_by_actor} & Effects on identity, privacy and lifecycle.\\
+EM E-C, E-E1 & \id{capability_gain}, \id{context_monotonicity} & Acquisition of authority and framing properties.\\
+EM E-S1/S2; E-D1--D3 & \id{validity_preserved}, \id{reachable_valid}, \id{replay_correct}, \id{restore_correct}, \id{identity_safety} & Reachable validity and retained history.\\
+\addlinespace
+DEM D1--D6 & \id{DEMState}, \id{Right}, \id{LocalView}, \id{LocalExecutionAtCount}, \id{ViewRelated}, \id{Realize} & Rights, observed state and transport.\\
+DEM D-O, D-V1/V2 & \id{observation_suffices}, \id{other_commit_keeps_related}, \id{own_commit_keeps_related} & Local computations respect observations and survive permitted interference.\\
+DEM D-T, D-I & \id{local_execution_realizable}, \id{commit_applicable}, \id{termination_condition_necessary}, \id{closed_observed_view_exact} & Applicability and exact termination condition.\\
+DEM D-1--D-5 & \id{projects_to_em_reachable}, \id{exclusive_rights}, \id{at_most_once}, \id{held_views_related}, \id{restore_ends_rights} & Distributed safety and projection.\\
+DEM D12 & \id{empty_commit_applicable}, \id{held_view_is_context} & Executability and context declarations.\\
+\addlinespace
+SEM S2/S3 & \id{Instance}, \id{Instance.WellFormed}, \id{ConformingCommit}, \id{TypedInitialData} & Specialization and conformance.\\
+SEM S-1--S-3 & \id{type_stability}, \id{typed_creation}, \id{other_executors_preserved} & Type guarantees with program hypotheses.\\
+\addlinespace
+CEM K2/K3 & \id{MessageMultiset}, \id{ChannelName}, \id{PrescribedNames}, \id{CanonicalNames} & Concrete data and name conventions.\\
+CEM G2--G4 & \id{prescribed_name_realizability}, \id{prescribed_names_fresh}, \id{name_preservation} & Actual allocation and canonical naming.\\
+CEM G5 & \id{message_provenance}, \id{read_occurrences_written}, \id{payload_accounting_journal} & Retained-history message accounting.\\
+CEM G6 & \id{type_stability_in}, \id{typed_creation_in}, \id{others_preserved_in} & Per-type and conforming-set guarantees.\\
+\addlinespace
+Core C3 / X1--X3 & \id{AnswersGrounded}, \id{answer_accepted}, \id{StopReserved}, \id{release_step} & Policy-grounded answers, Stop and return.\\
+Core C4 / V-1,V-2 & \id{Provider.ProvisioningEffect}, \id{Provider.childHeld_owner}, \id{provisioning_correctness} & Typed child and exact initial capabilities.\\
+Core C5 / R-1,R-4,R-5 & \id{registration_consistency}, \id{additions_accepted}, \id{discovery_correctness} & Consistency, accepted additions, fresh discovery.\\
+Core C6 / X4 & \id{environment_delivery_correctness}, \id{persistent_access_of_retention}, \id{observed_ownership} & Delivery, retention and observed return.\\
+Core C6.4 & \id{composition_unit}, \id{system_composition} & Composition of discovery, provisioning, delivery and acceptance.\\
+Core C9 / P-1 & \id{StandardProgram}, \id{StandardProgram.Translation}, \id{WellFormed}, \id{programs_of_wellFormed} & Program construction and SEM clauses.\\
+Core C9 / P-2,P-3 & \id{commit_expansion}, \id{history_follows_graph}, \id{history_refines}, \id{translation_read_handled} & Graph/refinement and intake.\\
+Core C9 / P-6,P-7 & \id{history_preserves_invariant}, \id{history_expansion}, \id{history_expansion_cem} & Invariant and committed-state recovery.\\
+\end{longtable}
+\normalsize
+\FloatBarrier
+\section{Reading the formal artifact}
+\begin{tabularx}{\linewidth}{@{}l Y@{}}
+\toprule Topic & Pinned source entry points \\\midrule
+Design and overview & \src{DESIGN_PRINCIPLES.md}{Design principles}, \src{spec/overview.md}{overview} \\
+Foundations & \src{spec/foundations.md}{Definitions and theorems 0--7}; \dirsrc{lean/Entelia/Foundation}{Foundation modules} \\
+EM & \src{spec/execution.md}{E0--E12}; \dirsrc{lean/Entelia/Execution}{Execution modules} \\
+DEM & \src{spec/distributed.md}{D0--D12}; \dirsrc{lean/Entelia/Distributed}{Distributed modules} \\
+SEM & \src{spec/specialized.md}{S0--S10}; \dirsrc{lean/Entelia/Specialized}{Specialized modules} \\
+CEM & \src{spec/cem.md}{K0--K11}; \dirsrc{lean/Entelia/CEM}{CEM modules} \\
+Core & \src{spec/core.md}{C0--C12}; \dirsrc{lean/Entelia/Core/Contract}{Contracts}, \dirsrc{lean/Entelia/Core/Witness}{witnesses}, \dirsrc{lean/Entelia/Core/Bootstrap}{bootstrap} \\
+Standard Program & \src{lean/Entelia/Core/StandardProgram.lean}{Definitions}; \dirsrc{lean/Entelia/Core/StandardProgram/Proofs}{Translation, History, Paths} \\
+Realization & \dirsrc{lean/Entelia/Core/Runs}{Core runs}; C12.3 closing review \\
+Verification & \src{lean/Checks.lean}{Axiom checks}; \dirsrc{reports/naming/audit}{audit scripts and results}; \src{docs/releases/0.1.0.md}{release notes} \\
+\bottomrule
+\end{tabularx}
+
+\clearpage\begin{thebibliography}{99}
+\bibitem{overview} Entelia Formal Specification. \emph{Overview}, version 0.1.0, December 8, 2026. \src{spec/overview.md}{Pinned source}.
+\bibitem{principles} Entelia Formal Specification. \emph{Architectural and Formalization Principles}, version 0.1.0. \src{DESIGN_PRINCIPLES.md}{Pinned source}.
+\bibitem{foundations} Entelia Formal Specification. \emph{Mathematical Foundations ($\M_0$--$\M_5$)}, version 0.1.0. \src{spec/foundations.md}{Pinned source}.
+\bibitem{em} Entelia Formal Specification. \emph{Execution Machine}, version 0.1.0. \src{spec/execution.md}{Pinned source}.
+\bibitem{dem} Entelia Formal Specification. \emph{Distributed Execution Machine}, version 0.1.0. \src{spec/distributed.md}{Pinned source}.
+\bibitem{sem} Entelia Formal Specification. \emph{Specialized Executor Machine}, version 0.1.0. \src{spec/specialized.md}{Pinned source}.
+\bibitem{cem} Entelia Formal Specification. \emph{Concrete Executor Machine}, version 0.1.0. \src{spec/cem.md}{Pinned source}.
+\bibitem{core} Entelia Formal Specification. \emph{Entelia-Core}, version 0.1.0. \src{spec/core.md}{Pinned source}.
+\bibitem{release} Entelia Formal Specification. \emph{Release Notes 0.1.0}, December 8, 2026. \src{docs/releases/0.1.0.md}{Pinned source}.
+\bibitem{audit} Entelia Formal Specification. \emph{Semantic Audit of the Naming Refactor}, 2026. \src{reports/naming/audit/README.md}{Method and scripts}; \src{reports/naming/audit/result.txt}{recorded result}.
+\bibitem{agha} G. Agha. \emph{Actors: A Model of Concurrent Computation in Distributed Systems}. MIT Press, 1986. \href{https://doi.org/10.7551/mitpress/1086.001.0001}{DOI}.
+\bibitem{dennis} J. B. Dennis and E. C. Van Horn. Programming semantics for multiprogrammed computations. \emph{Communications of the ACM}, 9(3):143--155, 1966. \href{https://doi.org/10.1145/365230.365252}{DOI}.
+\bibitem{schneider} F. B. Schneider. Implementing fault-tolerant services using the state machine approach: a tutorial. \emph{ACM Computing Surveys}, 22(4):299--319, 1990. \href{https://doi.org/10.1145/98163.98167}{DOI}.
+\bibitem{herlihy} M. P. Herlihy and J. M. Wing. Linearizability: a correctness condition for concurrent objects. \emph{ACM Transactions on Programming Languages and Systems}, 12(3):463--492, 1990. \href{https://doi.org/10.1145/78969.78972}{DOI}.
+\end{thebibliography}
+\end{document}
