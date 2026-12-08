@@ -891,4 +891,23 @@ The ninth review approved the eighth-review corrections and the channel-based Se
 | SEL-18 (b) delegated | `delegated_response_grounding` | `read_written_earlier`, then `ResponsesAuthorized` of the writer |
 | SEL-15 | `conditional_delivery` (`Proofs/Delivery.lean`) | `read_owner` (as Core's `write_owner`): the reader owns $\bar p$ at its commit |
 | SEL-13 (a) | `migration_transfer` | the realization's transfer moves $e$ to the owner of $\bar q$, not the actor, so unchanged (F1); `NoMoveAfter`; `commit_owner_keep` for every other executor |
-| SEL-21 | `CapabilityFlow` | in progress (next stage) |
+| SEL-21 | `CapabilityFlow` | not yet proved; one hypothesis to decide (below) |
+
+**SEL-21: a hypothesis to decide before the proof (rule 7).** The proof goes by induction over trace indices of the segment.
+- **A commit.** An invariant along the commit's realized path: every live end of a $K_{j+1}$ channel is owned by an executor whose identity at $j+1$ is in $H_{j+1}$.
+  - A transfer to another executor stays with it to the commit's end, since only the actor acts and a close needs both ends. So the transfer clause (owner at $j+1$) covers it.
+  - A dup across a protected end gives both new ends to owners of protected ends.
+  - A protected spawn needs $H_j(\mathit{actor})$.
+- **A restore.** The restored state equals the state at the trace index where the journal was that prefix, which lies in the segment because restores keep $|J_{t_0}|$. Monotonicity of $K$ and $H$ then gives the claim.
+
+Both steps need **allocation freshness**: a channel that enters $K$ by an allocation at $j$ was not live at $j$, and is not live at an earlier state that a restore returns to. Otherwise a name live at $j$, outside $K_j$, could be closed and reallocated in the same commit, or revived by a restore with owners the hypotheses never constrained.
+
+CEM G3 gives freshness (`prescribed_names_fresh`, `allocated_name_never_reallocated`, `restore_allocates_nothing`) under CanonicalNames **and** `InitialNames M0` (initial channel names are not allocation names; CEM K3, the condition the G3 theorems assume). SEL-21's statement has `CanonicalNamesAll` but not `InitialNames M0`.
+
+Proposal: add `InitialNames M0` to SEL-21, the same CEM condition as G3's.
+- **Why necessary:** freshness of allocated names.
+- **Why it belongs here:** it is the CEM's own condition for G3, not a new SEL notion.
+- **Why it cannot be derived:** `RunHypotheses` does not constrain initial names.
+- **What it excludes:** initial configurations whose channel names collide with allocation names.
+
+Proving SEL-21 without it would need a different and longer argument (that a reallocating actor is already in $H$). Whether the statement even holds then is not established.
