@@ -12,7 +12,7 @@
 \usepackage{amsthm}
 \hypersetup{colorlinks=true,linkcolor=blue!45!black,citecolor=blue!45!black,urlcolor=blue!45!black,pdftitle={Entelia: A Formal Model for Safe Distributed Execution and System Composition}}
 \usepackage{fancyhdr}
-\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small Entelia}\fancyhead[R]{\small Technical report, revision 2 / Formal Specification v0.1.0}\fancyfoot[C]{\thepage}\setlength{\headheight}{14pt}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small Entelia}\fancyhead[R]{\small Technical report, revision 3 / Formal Specification v0.1.0}\fancyfoot[C]{\thepage}\setlength{\headheight}{14pt}
 \setlength{\parskip}{4pt}\setlength{\parindent}{1em}
 \setlist[itemize]{nosep,leftmargin=1.5em}\setlist[enumerate]{nosep,leftmargin=1.6em}
 \newcommand{\M}{\mathsf M}
@@ -49,13 +49,13 @@
 \newcommand{\status}[1]{\textsf{\small[#1]}}
 \title{\textbf{Entelia: A Formal Model for Safe Distributed Execution and System Composition}\\[5pt]\large From abstract state transitions to compositional programs}
 \author{The Entelia project\\\small\url{https://github.com/adventibus/entelia-formal}}
-\date{Technical report, revision 2 (draft), December 8, 2026\\\small Describes Entelia Formal Specification version 0.1.0}
+\date{Technical report, revision 3 (draft), December 8, 2026\\\small Describes Entelia Formal Specification version 0.1.0}
 \begin{document}
 \maketitle
 \begin{abstract}
 Entelia is a formally specified computational model and execution contract for composing independently defined, stateful programs in a distributed environment. Logical computational entities, called executors, keep private state and communicate through linearly owned channel endpoints; replaceable physical workers carry out their computations under revocable execution rights. The problem Entelia addresses is to preserve the meaning of such programs while messages arrive asynchronously, connectivity changes, workers fail and are replaced, and committed history is restored. The model separates structural safety, which holds for every legal execution whatever the programs do, from program and composition guarantees, which hold under explicit conformance and composition hypotheses. It is constructed in stages: a hierarchy of resource machines ending in capability channels; an Execution Machine with atomic commits, a replayable journal and history-derived identities; a Distributed Execution Machine in which a computation built on an earlier local view is realized as a legal global execution despite permitted interference; a Specialized Executor Machine that attaches typed program relations; a Concrete Executor Machine with message multisets and prescribed allocation names; and Entelia-Core, which obtains registration, discovery, provisioning, environment delivery and lifecycle from ordinary programs, without privileged machine operations. A Standard Program Model connects event-driven state machines to this execution contract. The principal results are mechanized in Lean~4 with no axioms beyond \id{propext} and \id{Quot.sound}, the others are derived or definitional and are classified as such, and concrete runs show the hypotheses jointly satisfiable. The report describes the released specification only; it reports no implementation, deployment or performance results, and it does not cover the standard executor library (SEL).
 \end{abstract}
-\noindent\textbf{Keywords:} distributed execution, capability channels, operational semantics, refinement, program composition, formal verification, recovery.
+\noindent\textbf{Keywords:} distributed execution, capability channels, operational semantics, refinement, program composition, formal verification, recovery, durable execution.
 
 \vspace{4pt}
 \noindent\small\textbf{Reference artifact.} Formal Specification v0.1.0, released December 8, 2026; source commit \href{https://github.com/adventibus/entelia-formal/commit/c6e3dbb469df6ff81b680e645d848c56c096ff04}{\texttt{c6e3dbb}} (full hash in Appendix~\ref{app:repro}). The source specifications and Lean developments are normative. This report is an explanatory synthesis: it introduces no definition, theorem or hypothesis of its own, and every result it states is cited with its specification label and Lean declaration.
@@ -65,6 +65,7 @@ Entelia is a formally specified computational model and execution contract for c
 \begin{tabularx}{\linewidth}{@{}l Y@{}}
 Revision 1 & December 8, 2026: first explanatory report on v0.1.0.\\
 Revision 2 & December 8, 2026: restructured after review: problem statement and contributions; guarantee levels; theorem statements with hypotheses; end-to-end example; verification status and reproduction guide; consolidated guarantees and assumptions; related work; notation, abbreviations and operation appendices.\\
+Revision 3 & December 8, 2026: design goals of the project; theoretical background, related work and positioning, with a comparison of execution systems.\\
 \end{tabularx}\normalsize
 
 \clearpage
@@ -93,6 +94,28 @@ Realization & An engine, workers and SDKs that implement the contract. & Develop
 \end{table}
 
 Entelia prescribes no programming language, workflow, scheduler, service taxonomy or reasoning algorithm. A program may be a state machine, an adapter to an external service, or a composite system of other programs. The question is whether such programs, specified independently, can share one model of computation, ownership, asynchronous interaction and committed history \cite{overview,principles}.
+
+\subsection{Design goals}\label{sec:goals}
+The Entelia project aims at a general-purpose durable execution machine: one execution model in which workflows, long-lived services and agents are ordinary programs, that keeps committed state across worker and process failure, that lets programs create and reconfigure each other and their environments, and that runs with few processes and modest resources, from a single local engine to a server. AI agents are an important application of such a machine, not its definition. Table~\ref{tab:goals} separates the goals that the model of this report addresses from those that only a realization can meet. The second kind is stated for orientation; nothing in this report is evidence for it.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule Goal & Meaning & Basis in v0.1.0 \\\midrule
+General-purpose & Workflows, services and agents expressed in one computational model & Model: arbitrary program relations (SEM), Standard Program Model\\
+Durable & Committed state survives the failure of workers and processes & Model: state is the replay of committed executions (EM); physical durability is a realization obligation\\
+Reliable & Legal transitions and recovery with stated guarantees & Model: Level~1 results; Level~2 and~3 under their hypotheses\\
+Traceable & State and system structure reconstructed from the committed history & Model: replay, identities, message provenance\\
+Composable & Creation, connection, delegation of access and environment construction by ordinary operations & Model: Foundations, Core\\
+Formally grounded & An explicit criterion of correct execution for implementations & Model: the execution contract (Table~\ref{tab:three})\\
+Lightweight & Few processes, bounded CPU and memory & Realization only\\
+Shared engine & Several logical environments on one engine and one worker pool & Realization; the model offers component isolation (Theorem~\ref{thm:structural}) and logical executors independent of workers, not security isolation\\
+Portable & The same semantics locally and on servers & Realization; the model fixes the semantics, not the deployment\\
+\bottomrule
+\end{tabularx}
+\caption{Design goals of the Entelia project and their basis in this report.}
+\label{tab:goals}
+\end{table}
 
 \subsection{Problem statement}\label{sec:problem}
 Consider an executor $A$ whose worker fails in the middle of a computation. Meanwhile an executor $B$ writes a message to $A$, and an executor $C$ transfers an endpoint to $A$. A replacement worker must continue $A$. A general execution system has to answer, for every program and without application-specific recovery rules:
@@ -1329,19 +1352,124 @@ Correctness of programs' results & not established by the machine & program cont
 
 Four distinctions recur and are worth stating once. \emph{Safety is not correctness}: a legal execution may implement a bad policy. \emph{Recovery is not irreversible execution}: a worker failure loses no committed state, but a restore deliberately discards committed history, and at-most-once application of a commit is not at-most-once external action. \emph{Applicability is not progress}: an applicable commit need not be submitted. \emph{Composition is not central administration}: a registry is a local naming program, a provider a program that creates children; neither can forcibly end another executor.
 
-\section{Related work and technical positioning}\label{sec:related}
-The aim of this section is to say which established ideas Entelia combines and what its theorems say about their combination, not to claim features absent elsewhere. A systematic comparison of expressiveness and performance is outside this report.
+\section{Theoretical background, related work and positioning}\label{sec:related}
+Most of Entelia's individual principles are established: state machines, actors, capabilities, durable execution, history-based recovery and the separation of logical entities from physical resources all predate it. Its aim is to select the principles a general execution machine needs and to combine them into one model whose guarantees are stated and mechanized. This section names the lines of work it draws on (Section~\ref{sec:lineage}), the formal program models closest to it (Section~\ref{sec:faulttolerant}), the relation of DEM to local reasoning (Section~\ref{sec:localaction}), existing execution systems (Section~\ref{sec:systems}), and what is and is not new (Section~\ref{sec:position}). A systematic comparison of expressiveness and performance is outside this report.
+
+\subsection{Theoretical lineage}\label{sec:lineage}
+Table~\ref{tab:lineage} summarizes the lineage; the paragraphs below state the difference in each case.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{.2\linewidth} Y Y@{}}
+\toprule Area & Representative work & What Entelia takes from it \\\midrule
+State transition systems & abstract state machines \cite{asm}; refinement mappings \cite{abadilamport} & computation as transitions; layered refinement\\
+Actors & Hewitt et al.\ \cite{hewitt}; Agha \cite{agha} & independent stateful entities, asynchronous messages\\
+Process calculi & $\pi$-calculus \cite{milner}; join calculus \cite{join} & connectivity that changes during computation; locality\\
+Capability systems & Dennis and Van Horn \cite{dennis}; KeyKOS \cite{keykos}; EROS \cite{eros}; seL4 \cite{sel4} & authority as possession of unforgeable references\\
+Robust composition & E and object capabilities \cite{miller} & composition by passing capabilities, with concurrency control\\
+Fault-tolerant composition & Transactors \cite{transactors} & consistent state of composed components under failure\\
+Local reasoning & local action, abstract separation logic \cite{localaction} & local execution and its extension to a larger state\\
+Transactions & Gray and Reuter \cite{grayreuter}; optimistic concurrency \cite{kung} & atomic commit; validation of proposals\\
+State-machine replication & Schneider \cite{schneider} & state as the replay of applied transitions\\
+Distributed objects, leases & Argus \cite{liskov}; Emerald \cite{emerald}; leases \cite{grayleases} & identity separate from location; bounded rights\\
+Virtual actors & Orleans \cite{orleans} & logical entities independent of physical activations\\
+Durable computation & reliable state machines \cite{rsm}; Beldi \cite{beldi}; durable functions \cite{burckhardt}; Netherite \cite{netherite} & recoverable stateful programs, with formal semantics and engines\\
+\bottomrule
+\end{tabularx}
+\caption{Lines of work that Entelia draws on.}
+\label{tab:lineage}
+\end{table}
 
 \begin{description}[leftmargin=1em]
-\item[Actor model.] Executors with private state communicating asynchronously follow the actor tradition \cite{hewitt,agha}. Entelia replaces addresses by owned channel endpoints, so the right to communicate is a resource subject to linearity and locality (Theorem~\ref{thm:structural}), and separates the logical actor from the physical worker that executes it.
-\item[Process calculi.] The $\pi$-calculus \cite{milner} models dynamic change of connectivity by passing channel names. In Entelia an endpoint is transferred, not copied, and a name in a message confers nothing; the topology rules are a capability discipline on a state machine rather than a calculus with a behavioural equivalence.
-\item[Capability systems.] Authority as possession of unforgeable references goes back to Dennis and Van Horn \cite{dennis}; composition by passing capabilities is developed in object-capability work \cite{miller}. Entelia's Core is this principle applied to system management: registry and provider are ordinary programs whose authority is the endpoints they hold, with role contracts and a composition theorem.
-\item[Transactional models.] Atomic commit and concurrency control \cite{grayreuter,kung} are related to EM commits and DEM rights. The difference is that DEM does not validate a snapshot against concurrent updates: exclusive rights per executor and the frame of the Foundations make the permitted interference harmless, which Theorem~\ref{thm:dt} states precisely.
-\item[State-machine replication.] A replayed sequence of applied transitions \cite{schneider} is the basis of EM's journal. Entelia specifies the logical effect of commits and restore, and prescribes no consensus or replication protocol; nor does it prove an implementation linearizable \cite{herlihy}.
-\item[Durable execution.] Systems that persist the progress of long-running code and replay it after failure face the same split between committed progress and repeated external effects \cite{burckhardt}. Entelia's version is that state is the replay of committed executions, workers are replaceable, and external effects are explicit assumptions.
-\item[Distributed objects and leases.] Separating an object's identity from where it runs is a theme of Argus and Emerald \cite{liskov,emerald}; leases \cite{grayleases} bound how long a holder keeps a right. Entelia's identities are derived from allocation history, and revoke is abstract, so leases and failure detection belong to a realization.
-\item[Refinement.] The Foundations use one-step refinement embeddings, EM a multi-step simulation of Foundation paths, and DEM a projection to EM. These are standard tools of refinement reasoning \cite{abadilamport}; their use here is to make each layer's guarantees transfer to the next.
+\item[State machines and refinement.] Every Entelia model is a state machine, and the models are related by refinement: one-step embeddings in the Foundations, a multi-step simulation of Foundation paths in EM, a projection of DEM to EM. These are standard tools \cite{asm,abadilamport}; their use here is to transfer each layer's guarantees to the next.
+\item[Actors.] Executors with private state communicating asynchronously follow the actor tradition \cite{hewitt,agha}. Entelia replaces addresses by owned channel endpoints, so the right to communicate is a resource subject to linearity and locality (Theorem~\ref{thm:structural}), and separates the logical actor from the physical worker that executes it.
+\item[Process calculi.] The $\pi$-calculus \cite{milner} models change of connectivity by passing channel names, and the join calculus \cite{join} adds locality for distributed implementation. In Entelia an endpoint is transferred, not copied, and a name in a message confers nothing; the topology rules are a capability discipline on a state machine rather than a calculus with a behavioural equivalence. The operations that change structure (spawn, duplicate, transfer, close, terminate; Appendix~\ref{app:ops}) make the structure of the system, not only its results, part of the committed state.
+\item[Capability systems and persistence.] Authority as possession of unforgeable references goes back to Dennis and Van Horn \cite{dennis}; capability operating systems such as KeyKOS and EROS \cite{keykos,eros} combined it with transparent persistence of processes, and seL4 \cite{sel4} verified a capability kernel. Composition by passing capabilities, together with concurrency control, is developed in E \cite{miller}, the design philosophy closest to Entelia's. Entelia's Core is this principle applied to system management: registry and provider are ordinary programs whose authority is the endpoints they hold. Changing a program's environment therefore changes what it can actually reach, not a configuration value.
+\item[Transactions.] Atomic commit and concurrency control \cite{grayreuter,kung} relate to EM commits and DEM rights. DEM does not validate a snapshot against concurrent updates: exclusive rights per executor and the frame of the Foundations make the permitted interference harmless (Section~\ref{sec:dem}, and the comparison there).
+\item[Replication.] A replayed sequence of applied transitions \cite{schneider} is the basis of EM's journal. Entelia specifies the logical effect of commits and restore and prescribes no consensus or replication protocol; nor does it prove an implementation linearizable \cite{herlihy}.
+\item[Distributed objects, leases, virtual actors.] Separating an object's identity from where it runs is a theme of Argus and Emerald \cite{liskov,emerald}; Orleans \cite{orleans} makes logical actors independent of their activations. Entelia's executor is such a logical entity; its activation is a DEM right, held by a worker and revocable. Leases \cite{grayleases} bound how long a holder keeps a right; in Entelia revoke is abstract, so leases and failure detection belong to a realization, which may use them as a witness of revocation.
 \end{description}
+
+\subsection{Formal models of fault-tolerant stateful computation}\label{sec:faulttolerant}
+The closest formal relatives are models of stateful programs under failure. Transactors \cite{transactors} give a calculus for composing components whose distributed state stays globally consistent in unreliable environments. Reliable state machines \cite{rsm} give a programming model for cloud services with a formal treatment of failure transparency and a working framework. Beldi \cite{beldi} composes fault-tolerant, transactional stateful serverless functions. Durable functions \cite{burckhardt} give a formal semantics for stateful serverless workflows, and Netherite \cite{netherite} executes them efficiently on a distributed engine. Together they show that a formal program model can lead to a practical execution system.
+
+Entelia differs in what is persistent and what is recovered. The persistent object is an executor's committed private state together with the channel structure it owns, and recovery applies the committed executions in the journal: it does not re-run program code, so no determinism of programs is required, and a nondeterministic computation (such as a call to a language model) is recovered by recording its result and committing the transition it leads to. The connection structure, the ownership of endpoints and the remaining messages are part of the replayed state. External effects that were not committed are outside the guarantee (Table~\ref{tab:guarantees}): whether a repeated computation repeats an effect is a property of the external service's contract.
+
+\subsection{Local action and the DEM}\label{sec:localaction}
+Local action and abstract separation logic \cite{localaction} relate an action on part of a resource to its effect on a larger state: a local action is determined by its footprint and extends by framing. This is the most relevant comparison for the DEM's mathematical result. The Foundations' frame property (an execution of one executor leaves the private data of the others untouched; Theorem~\ref{thm:structural}) is a locality property of this kind. The DEM adds a different element: the larger state is not fixed while the local computation runs. Other executors may append messages to the executor's channels and transfer endpoints to it after its observation, and Theorems~\ref{thm:dt} and~\ref{thm:applicable} state that an admissible local execution is still realized as a legal execution of the current global state, and that its commit is applicable. In separation-logic terms the frame grows in a constrained way during the computation, and the theorem identifies the growth that the Foundations permit as harmless. No formal relation between the two developments is established in this report.
+
+For a realization the consequence is that a worker need not replicate the global state or wait for other executors to quiesce while it computes; how much concurrency and resource saving this yields is a question for implementations.
+
+\subsection{Execution systems}\label{sec:systems}
+Systems that persist the progress of long-running code fall into four groups: durable workflow and function engines, persistent and virtual actors, general durable runtimes, and agent orchestration frameworks. Table~\ref{tab:systems} lists representative open-source systems by their primary abstraction and recovery mechanism, as described in their own documentation on the date of this report; it is a conceptual classification, not a ranking of maturity or performance, and the systems change quickly.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule System & Primary abstraction & Recovery \\\midrule
+\multicolumn{3}{@{}l}{\emph{Durable workflow and function engines}}\\
+Temporal \cite{temporal} & workflows & replay of the event history\\
+Restate \cite{restate} & durable services, virtual objects, workflows & replay of the invocation journal, skipping completed steps\\
+Resonate \cite{resonate} & durable functions and promises (distributed async await) & checkpoints and replay\\
+Duroxide \cite{duroxide} & orchestrations in asynchronous Rust, embeddable & replay of the recorded history\\
+DBOS Transact \cite{dbos} & durable workflows and steps, as a library & checkpoints in a database\\
+Netherite \cite{netherite,netheritegh} & Durable Functions orchestrations & log and checkpoints\\
+\multicolumn{3}{@{}l}{\emph{Persistent and virtual actors}}\\
+Orleans \cite{orleansgh} & grains (virtual actors) & persisted grain state, reactivation on demand\\
+Rivet \cite{rivet} & long-lived actors with in-memory state and a database & persisted actor state\\
+Dapr \cite{dapr} & building-block APIs, including actors and workflows & event sourcing with replay (workflows)\\
+\multicolumn{3}{@{}l}{\emph{General durable runtimes}}\\
+Golem \cite{golem} & durable agents in WebAssembly instances & replay of an operation log, re-running the code against it\\
+\multicolumn{3}{@{}l}{\emph{Agent orchestration}}\\
+LangGraph \cite{langgraph} & stateful graphs for agents, as a library & checkpoints of graph state\\\midrule
+Entelia (model) & executors with private state and owned channel endpoints & replay of committed executions; program code is not re-run\\
+\bottomrule
+\end{tabularx}
+\caption{Representative execution systems by primary abstraction and recovery mechanism, from each project's documentation as of December 8, 2026.}
+\label{tab:systems}
+\end{table}
+
+\begin{description}[leftmargin=1em]
+\item[Resonate] is the closest in method: a protocol specified as an executable abstract machine in Lean~4, a server, and language SDKs. Its centre is the durable promise and the distributed function call; Entelia's is the executor with persistent state and changing channel structure.
+\item[Restate] is the closest as a product: durable services, stateful virtual objects and workflows in one Rust system. It centres on service calls and object state; Entelia treats connection structure and communication authority themselves as execution state.
+\item[Golem] is the closest in its goal of a durable agent runtime. Its version 1.6 documents \emph{permission cards}, unforgeable runtime capabilities checked on every operation \cite{golemperm}, which invites comparison with Entelia's endpoint ownership. Golem uses the WebAssembly virtual machine as its trust boundary and recovers by re-running code against an operation log; Entelia specifies a commit interface and replays committed executions, so ordinary libraries and external computation are easy to use, but controlling what arbitrary user code can reach requires a separate sandbox.
+\item[Duroxide] is the closest in implementation shape: an embeddable Rust runtime with SQLite storage, further storage providers and SDKs including Python, for local and server use.
+\item[Others.] Temporal for operations, versioning and observability of long-running workflows; DBOS for durable execution as a library without a separate server; Orleans, Rivet and Dapr for long-lived logical entities on bounded physical resources; LangGraph for agent graphs, checkpoints and human interaction.
+\end{description}
+
+All of these systems face the same split between committed progress and repeated external effects \cite{burckhardt}. Entelia's version is that state is the replay of committed executions, workers are replaceable, and external effects are explicit assumptions. Where most of them persist the progress of a workflow, a function invocation or an object's state, Entelia persists, in addition, the structure of interaction: which executors exist, which channels connect them, and who owns each endpoint. Workflow engines also support dynamic child workflows and long-lived entities; the difference is that connection structure and ownership are part of the basic execution state, created and changed only by the operations of Appendix~\ref{app:ops}.
+
+\paragraph{Agent frameworks and agent runtimes.} Agent frameworks decide in what order and structure models and tools are invoked. Entelia addresses the layer below: how such executions persist, are recorded and recovered, and share bounded resources with other programs. Two graphs should be kept apart. A \emph{control-flow graph} is the execution flow inside one program; in Entelia it is a program's state graph (Section~\ref{sec:standard}) or a composition of executors. A \emph{capability graph} is the actual connection and access structure between programs; in Entelia it is the ownership graph of the Foundations. Agent graph frameworks address the first; Entelia's execution state contains the second, so a reconfiguration of an agent system (a new tool connected, an agent replaced, an environment delegated) is itself a committed, replayable execution.
+
+\paragraph{From specification to implementation.} A formal specification strengthens an implementation only if their relation can be checked. Resonate checks its server by differential random testing against an independent oracle, its TypeScript SDK by deterministic simulation, and captured server traces against its Lean abstract machine \cite{resonatetest}. IronFleet \cite{ironfleet} proved a practical distributed implementation correct by refinement. Entelia's realization is developed separately and is outside this report; the execution contract (Table~\ref{tab:three}) is the criterion such checking would use.
+
+\subsection{Positioning}\label{sec:position}
+Table~\ref{tab:novelty} separates what Entelia inherits from what may be a contribution. It is a judgement of this report, not a priority claim; integrated designs exist, for example a recent kernel that unifies objects, history and transactions behind a single interface \cite{send}, so the combination as such is not claimed to be unprecedented.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}Y l@{}}
+\toprule Element & Assessment \\\midrule
+State machines; actor-style computation; capability ownership & established principles\\
+Durable execution; history-based recovery & established principles\\
+Logical executors separate from physical workers & established principle\\
+Local-to-global realization under permitted interference (DEM) & candidate research contribution\\
+Dynamic capability structure as part of durable, replayable state & candidate technical distinction\\
+System composition by ordinary programs, with role contracts and a composition theorem & candidate distinction\\
+One mechanized model from resource machines to program composition & candidate distinction\\
+Formal model combined with a lightweight general engine & to be shown by a realization\\
+Resource-bounded, multi-environment execution on a shared engine & to be shown by a realization\\
+\bottomrule
+\end{tabularx}
+\caption{What Entelia inherits, and what may be new.}
+\label{tab:novelty}
+\end{table}
+
+A useful execution machine does not need a new theory of computation; selecting established principles precisely and making their combination explicit is itself the work. What this report can support is narrower than the project's goals: the properties are stated, defined and mechanized, with their hypotheses. Whether a realization is lighter or more reliable than existing systems is not shown here and has no evidence yet.
+
+\paragraph{Shared engines and isolation.} Component isolation (Theorem~\ref{thm:structural}) means that disjoint connected components of the ownership graph are never merged by the machine's operations. A realization may build separate logical environments on it, each with its own initial capabilities and environment. The released bootstrap has a single initial configuration (Section~\ref{sec:core}); a multi-environment initialization would be a further contract. Capability isolation is logical access isolation only: storage, CPU and memory, file system and network isolation, authentication and protection against resource exhaustion are obligations of a realization, and untrusted code in a shared process can bypass the capability discipline altogether.
+
+\paragraph{Retained history.} Replay, restore and provenance are stated over the retained journal. A realization that snapshots, compacts or archives the journal keeps the state but may narrow which prefixes can be restored and which origins can be shown; such a policy should state what it preserves.
 
 \section{Conclusion}\label{sec:conclusion}
 Entelia gives a mathematical construction for safe distributed execution of arbitrary programs and for their composition into systems. Each model answers one part of the problem of Section~\ref{sec:problem}: the Foundations fix resource and authority structure; EM makes executions atomic and history replayable; DEM preserves that semantics under independent workers and asynchronous change, by realizing executions computed on earlier views; SEM separates program meaning from structural legality; CEM fixes the concrete execution and messaging contract; and Core expresses system management as ordinary programs. The Standard Program Model connects event-driven state machines to this contract without a new execution model per domain.
@@ -1530,6 +1658,32 @@ Verification & \src{lean/Checks.lean}{Axiom checks}; \dirsrc{reports/naming/audi
 \bibitem{emerald} E. Jul, H. Levy, N. Hutchinson and A. Black. Fine-grained mobility in the Emerald system. \emph{ACM Transactions on Computer Systems}, 6(1):109--133, 1988. \href{https://doi.org/10.1145/35037.42182}{DOI}.
 \bibitem{grayleases} C. Gray and D. Cheriton. Leases: an efficient fault-tolerant mechanism for distributed file cache consistency. In \emph{Proceedings of the 12th ACM Symposium on Operating Systems Principles (SOSP)}, pages 202--210, 1989. \href{https://doi.org/10.1145/74851.74870}{DOI}.
 \bibitem{abadilamport} M. Abadi and L. Lamport. The existence of refinement mappings. \emph{Theoretical Computer Science}, 82(2):253--284, 1991. \href{https://doi.org/10.1016/0304-3975(91)90224-P}{DOI}.
+\bibitem{asm} Y. Gurevich. Sequential abstract-state machines capture sequential algorithms. \emph{ACM Transactions on Computational Logic}, 1(1):77--111, 2000. \href{https://doi.org/10.1145/343369.343384}{DOI}.
+\bibitem{join} C. Fournet and G. Gonthier. The reflexive CHAM and the join-calculus. In \emph{Proceedings of the 23rd ACM SIGPLAN-SIGACT Symposium on Principles of Programming Languages (POPL)}, pages 372--385, 1996. \href{https://doi.org/10.1145/237721.237805}{DOI}.
+\bibitem{keykos} N. Hardy. KeyKOS architecture. \emph{ACM SIGOPS Operating Systems Review}, 19(4):8--25, 1985. \href{https://doi.org/10.1145/858336.858337}{DOI}.
+\bibitem{eros} J. S. Shapiro, J. M. Smith and D. J. Farber. EROS: a fast capability system. In \emph{Proceedings of the 17th ACM Symposium on Operating Systems Principles (SOSP)}, pages 170--185, 1999. \href{https://doi.org/10.1145/319151.319163}{DOI}.
+\bibitem{sel4} G. Klein, K. Elphinstone, G. Heiser, J. Andronick, D. Cock, P. Derrin, D. Elkaduwe, K. Engelhardt, R. Kolanski, M. Norrish, T. Sewell, H. Tuch and S. Winwood. seL4: formal verification of an OS kernel. In \emph{Proceedings of the 22nd ACM Symposium on Operating Systems Principles (SOSP)}, pages 207--220, 2009. \href{https://doi.org/10.1145/1629575.1629596}{DOI}.
+\bibitem{transactors} J. Field and C. A. Varela. Transactors: a programming model for maintaining globally consistent distributed state in unreliable environments. In \emph{Proceedings of the 32nd ACM SIGPLAN-SIGACT Symposium on Principles of Programming Languages (POPL)}, pages 195--208, 2005. \href{https://doi.org/10.1145/1040305.1040322}{DOI}.
+\bibitem{localaction} C. Calcagno, P. W. O'Hearn and H. Yang. Local action and abstract separation logic. In \emph{Proceedings of the 22nd Annual IEEE Symposium on Logic in Computer Science (LICS)}, pages 366--378, 2007. \href{https://doi.org/10.1109/LICS.2007.30}{DOI}.
+\bibitem{orleans} S. Bykov, A. Geller, G. Kliot, J. R. Larus, R. Pandya and J. Thelin. Orleans: cloud computing for everyone. In \emph{Proceedings of the 2nd ACM Symposium on Cloud Computing (SoCC)}, pages 1--14, 2011. \href{https://doi.org/10.1145/2038916.2038932}{DOI}.
+\bibitem{rsm} S. Mukherjee, N. J. Raj, K. Govindraj, P. Deligiannis, C. Ravichandran, A. Lal, A. Rastogi and R. Krishnaswamy. Reliable State Machines: a framework for programming reliable cloud services. In \emph{33rd European Conference on Object-Oriented Programming (ECOOP)}, LIPIcs 134, pages 18:1--18:29, 2019. \href{https://doi.org/10.4230/LIPIcs.ECOOP.2019.18}{DOI}.
+\bibitem{beldi} H. Zhang, A. Cardoza, P. B. Chen, S. Angel and V. Liu. Fault-tolerant and transactional stateful serverless workflows. In \emph{Proceedings of the 14th USENIX Symposium on Operating Systems Design and Implementation (OSDI)}, pages 1187--1204, 2020. \href{https://www.usenix.org/conference/osdi20/presentation/zhang-haoran}{URL}.
+\bibitem{netherite} S. Burckhardt, B. Chandramouli, C. Gillum, D. Justo, K. Kallas, C. McMahon, C. S. Meiklejohn and X. Zhu. Netherite: efficient execution of serverless workflows. \emph{Proceedings of the VLDB Endowment}, 15(8):1591--1604, 2022. \href{https://doi.org/10.14778/3529337.3529344}{DOI}.
+\bibitem{ironfleet} C. Hawblitzel, J. Howell, M. Kapritsos, J. R. Lorch, B. Parno, M. L. Roberts, S. Setty and B. Zill. IronFleet: proving practical distributed systems correct. In \emph{Proceedings of the 25th Symposium on Operating Systems Principles (SOSP)}, pages 1--17, 2015. \href{https://doi.org/10.1145/2815400.2815428}{DOI}.
+\bibitem{send} C. Goes. Send: objects, history, and transactions in a single-verb kernel. arXiv:2605.17401 [cs.DC], 2026. \href{https://arxiv.org/abs/2605.17401}{arXiv}.
+\bibitem{temporal} Temporal. Source repository and documentation. \url{https://github.com/temporalio/temporal}, accessed December 8, 2026.
+\bibitem{restate} Restate. Source repository and documentation. \url{https://github.com/restatedev/restate}, accessed December 8, 2026.
+\bibitem{resonate} Resonate. Source repository and documentation. \url{https://github.com/resonatehq/resonate}, accessed December 8, 2026.
+\bibitem{duroxide} Duroxide. Source repository and documentation. \url{https://github.com/microsoft/duroxide}, accessed December 8, 2026.
+\bibitem{dbos} DBOS Transact (Python). Source repository and documentation. \url{https://github.com/dbos-inc/dbos-transact-py}, accessed December 8, 2026.
+\bibitem{netheritegh} Durable Task Netherite. Source repository and documentation. \url{https://github.com/microsoft/durabletask-netherite}, accessed December 8, 2026.
+\bibitem{orleansgh} Orleans. Source repository and documentation. \url{https://github.com/dotnet/orleans}, accessed December 8, 2026.
+\bibitem{rivet} Rivet. Source repository and documentation. \url{https://github.com/rivet-dev/rivet}, accessed December 8, 2026.
+\bibitem{dapr} Dapr. Source repository and documentation. \url{https://github.com/dapr/dapr}, accessed December 8, 2026.
+\bibitem{golem} Golem. Source repository and documentation. \url{https://github.com/golemcloud/golem}, accessed December 8, 2026.
+\bibitem{langgraph} LangGraph. Source repository and documentation. \url{https://github.com/langchain-ai/langgraph}, accessed December 8, 2026.
+\bibitem{golemperm} Golem. \emph{Permissions} (documentation, version 1.6). \url{https://learn.golem.cloud/v1.6/concepts/permissions}, accessed December 8, 2026.
+\bibitem{resonatetest} Resonate. \emph{How Resonate is tested} (documentation). \url{https://docs.resonatehq.io/evaluate/how-resonate-is-tested}, accessed December 8, 2026.
 \end{thebibliography}
 \end{document}
 
