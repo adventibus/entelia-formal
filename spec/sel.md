@@ -545,6 +545,23 @@ These are notations of this statement, not contracts. Then:
 | SEL4 T0–T3 | `Tool.RecordMonotone`, `Tool.RepliesGrounded` (with `Tool.RecordedResult` $=\operatorname{RS}_T$), `Tool.ResultIntroduced`, `Tool.UncertainJustified`; `Tool.Contract` (with `Tool.StatesDecode`) |
 | SEL5 A1–A2 | `Agent`, `Agent.Advancing`, `Agent.Stuttering`, `Agent.AdvanceOrStutter`, `Agent.TaskReply` $=\operatorname{RS}_A$, `Agent.TaskRepliesGrounded`; `Agent.Contract` |
 
+**L1 extension (revision 4, 2026-12-08)**, definitions only, with three sanity lemmas:
+
+| Specification | Lean |
+|---|---|
+| SEL2.1 $\Delta_{SP}$, $\Delta_T$ in policy clause 3 | `SessionProvider.descriptions`, `SessionProvider.sessionDescriptions`, clause in `SessionProvider.prov` |
+| SEL2.2 $\operatorname{Acc}^{\mathrm{list}}_{\mathrm{Session}}$ | `Session.listAccepts` |
+| SEL6 describing registry, $\mathrm{Desc}_\bot$, filters, listings | `Describing` (`entry`, `description`, `listRequest`, `selects`, `listing`) |
+| SEL6 D1 sound, complete, $\operatorname{RS}_{\mathrm{list}}$, D1 | `Describing.Sound`, `Describing.Complete`, `Describing.ListingResult`, `Describing.ListingContract`; `Describing.empty_listing_of_no_entry` |
+| SEL7 scopes, $\operatorname{within}$, scope compatibility | `Workspace.Scopes`, `Workspace.Scopes.Compatible`; `Workspace.Scopes.within_of_le` |
+| SEL7 requests, results, $\mathcal F_W$ (narrowing a pure result) | `Workspace.Request`, `Workspace.Result`, `Workspace.F`; `Workspace.F_narrow` |
+| SEL7 service, scope record, as a Tool | `Workspace`, `Workspace.tool`, `Workspace.viewScopes`, `Workspace.finalScopes`, `Workspace.ScopesDecode` |
+| SEL7 introduction of a result (T2's notion) | `Workspace.Introduces` |
+| SEL7 W0–W3; contract W | `Workspace.ScopeRecordKept`, `Workspace.NarrowingIntroduced`, `Workspace.OperationsWithinScope`, `Workspace.AttachmentWithinScope`; `Workspace.Contract` |
+| SEL9 $\operatorname{Prov}_{\mathrm{cfg}}$ with $N$, role, `InitLinked`, effect obligation | `ConfiguredProvider`, `ConfiguredProvider.prov`, `ConfiguredProvider.role`, `ConfiguredProvider.InitLinked`, `ConfiguredProvider.ProvisioningEffect` |
+
+Formalization choices of the extension: (6) W0–W3 speak of the commit that **introduces** a result (`Workspace.Introduces`, T2's notion), so commits that only repeat a recorded reply, narrowing included, need no dup; current ownership of a narrowed end is not part of W1. (7) W0's "set only by a narrowing dup" is stated as: a new scope entry is the service's new end $\langle f,\mathit{sg}\rangle$ of a dup across one of its ends in that commit, which introduces the matching narrowing result; with W1 this gives "exactly when". (8) The Workspace's credential relation is `credentialFor : Cred → Scope → Prop` for its one resource $w$. (9) `SessionProvider` gains the type parameter `Dsc` and two fields; clause 3 adds the descriptions, nothing else changes. (10) $H_{\mathrm{scope}}$, $H_W$, $H_K$, $H_S$ and the optional patterns get no definition.
+
 Formalization choices (approved): (1) SEL2.1 clause 3's link $T(n)=f_{D_{SP}(n)}$ is stated on the commit (`TableGranted`, in the effect obligation), because Core's $\operatorname{Prov}(\Lambda,\rho,m,v,G)$ does not see the names allocated for the child's ends; the policy keeps the rest of clause 3. (2) $D_{SP}$ is a parameter of the policy. (3) The Tool and Agent states are read from data by a decoder; the Tool contract requires the states to exist (`StatesDecode`). (4) $I_A$ is the commit's reads with a sub-multiset of the pending inputs committed in $x$, $O_A$ its writes. (5) A commit that ends the Agent leaves no work state and is not constrained by A1. For L2: the Tool record is keyed by the service end's name, so SEL-3 and SEL-6 assume canonical names (S1 §1).
 
 **Run S1 (authorization, standard environment, discovery).**

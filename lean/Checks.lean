@@ -703,3 +703,7 @@ every DEM theorem of D4, D5 and D8. -/
 -- Entelia-SEL: definitions (`spec/sel.md` SEL1–SEL5, stage L1)
 #print axioms Entelia.SEL.not_authorized_of_invalid
 #print axioms Entelia.SEL.keyedGrounded_of_no_reply
+-- Entelia-SEL revision 4: definitions (SEL6, SEL7, SEL9, stage L1 extension)
+#print axioms Entelia.SEL.Describing.empty_listing_of_no_entry
+#print axioms Entelia.SEL.Workspace.F_narrow
+#print axioms Entelia.SEL.Workspace.Scopes.within_of_le

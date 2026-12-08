@@ -9,8 +9,8 @@
     a view `Λ`, the allowed names are
       `A(u, c, Λ) = {n ∈ dom D_SP : Allow(u, c, access(n)) ∧ D_SP(n) ∈ O^Λ}`;
     the grants are `{D_SP(n) : n ∈ A}` without repetition, the child's data decodes to the
-    Session state `init(u, c, T)` with the table built per name, and the environment clause is
-    E0 (`Self`).
+    Session state `init(u, c, T, Δ_T)` with the table built per name and the descriptions
+    `Δ_T = Δ_SP|_A` (revision 4, SEL6), and the environment clause is E0 (`Self`).
   * The effect obligation (authorized effects): every commit of the Session Provider that
     spawns a child for an external request has the external provisioning effect of C4.2 with
     `Prov_Session` on the view at the spawn (`Provider.ProvisioningEffect`, no handover,
@@ -18,7 +18,10 @@
     endpoint (`TableGranted`).
   * SEL2.2 the Session: one Standard Program with a registry part (a Generic Registry,
     RegistryRef `Self`, initial table `T`) whose policy `Session.allow` accepts lookups through
-    endpoints the Session holds that are not table entries and refuses register and Create.
+    endpoints the Session holds that are not table entries and refuses register and Create;
+    and its listing acceptance `Session.listAccepts` (revision 4, SEL2.2), with the same
+    endpoint condition, for the listing contract D1 (`Describing.ListingContract`). The two
+    policies are separate; neither extends the other.
 
   Placement of `T(n) = f_{D_SP(n)}` (SEL2.1 clause 3, formalization finding of L1, reported
   for review). Core's `Prov(Λ, ρ, m, v, G)` sees the view at the spawn, the child's data and
@@ -48,19 +51,23 @@ local notation "C" => MessageMultiset Msg
     `createSession` and `access(n)`, the name map `D_SP` (a finite list; `List.lookup` reads it
     as a partial map, so a name has at most one endpoint, and distinct names may share one), the
     credential of a session request (`none`: not a session request), the decoder of a Session's
-    initial state `init(u, c, T)`, and the environment interpretation of the child's data. -/
-structure SessionProvider (E Msg K Usr Cl Q Nm : Type) where
+    initial state `init(u, c, T)`, the descriptions `Δ_SP` (a finite list read as a partial
+    map) with the decoder of a Session's initial descriptions `Δ_T` (revision 4, SEL6), and
+    the environment interpretation of the child's data. -/
+structure SessionProvider (E Msg K Usr Cl Q Nm Dsc : Type) where
   authorization : ExternalAuthorization K Usr Cl Q
   createSession : Q
   access : Nm → Q
   names : List (Nm × Endpoint E)
   sessionRequest : Msg → Option K
   sessionInit : MessageMultiset Msg → Option (Usr × Cl × List (Nm × Endpoint E))
+  descriptions : List (Nm × Dsc)
+  sessionDescriptions : MessageMultiset Msg → Option (List (Nm × Dsc))
   ρE : EnvironmentInterpretation E (MessageMultiset Msg)
 
 namespace SessionProvider
 
-variable {K Usr Cl Q Nm : Type} [DecidableEq Nm] (SP : SessionProvider E Msg K Usr Cl Q Nm)
+variable {K Usr Cl Q Nm Dsc : Type} [DecidableEq Nm] (SP : SessionProvider E Msg K Usr Cl Q Nm Dsc)
 
 /-- SEL2.1: `n ∈ A(u, c, Λ)`: `n` has an endpoint in `D_SP`, `Allow(u, c, access(n))`, and that
     endpoint is owned in the view. -/
@@ -72,7 +79,8 @@ def AllowedName (u : Usr) (c : Cl) (Λ : LocalView E C) (n : Nm) : Prop :=
     1. `Allow(u, c, createSession)`;
     2. `G = {D_SP(n) : n ∈ A(u, c, Λ)}`, without repetition;
     3. `v` decodes to `init(u, c, T)` whose table has exactly the names of `A(u, c, Λ)`, each
-       once (the link of each entry to its grant is `TableGranted`, on the commit);
+       once (the link of each entry to its grant is `TableGranted`, on the commit), and its
+       descriptions `Δ_T` are those of `Δ_SP` for the allowed names, nothing for others;
     4. the environment clause is E0: the Session is an independent registry (`Self`). -/
 def prov (Λ : LocalView E C) (ρ : Option (Endpoint E)) (m : Msg) (v : C) (G : List (Endpoint E)) : Prop :=
   ρ = none ∧ ∃ k u c, SP.sessionRequest m = some k ∧ SP.authorization.auth k = some (u, c) ∧
@@ -80,6 +88,8 @@ def prov (Λ : LocalView E C) (ρ : Option (Endpoint E)) (m : Msg) (v : C) (G : 
     G.Nodup ∧ (∀ g, g ∈ G ↔ ∃ n, SP.AllowedName u c Λ n ∧ SP.names.lookup n = some g) ∧
     (∃ T, SP.sessionInit v = some (u, c, T) ∧ (T.map Prod.fst).Nodup ∧
       ∀ n, n ∈ T.map Prod.fst ↔ SP.AllowedName u c Λ n) ∧
+    (∃ Δ, SP.sessionDescriptions v = some Δ ∧
+      ∀ n δ, Δ.lookup n = some δ ↔ SP.AllowedName u c Λ n ∧ SP.descriptions.lookup n = some δ) ∧
     SP.ρE.registryRef v = some .self ∧ SP.ρE.isRegistry v
 
 /-- SEL2.1: the Session Provider's role. Its requests are session requests; they arrive as
@@ -118,6 +128,13 @@ variable {N K : Type}
 def allow (request : Msg → Option (Registry.Request N K E)) (entry : C → N → Option (Endpoint E)) :
     AcceptancePolicy E Msg :=
   fun Λ cb m => (∃ n, request m = some (.lookup n)) ∧ Λ.owned cb ∧ ∀ n, entry Λ.data n ≠ some cb
+
+/-- SEL2.2 (revision 4): the Session's listing acceptance `Acc^list_Session(Λ, c̄, q)`: `q` is a
+    listing request, read through an endpoint the Session holds that is not a table entry (the
+    endpoint condition of `allow`). A call policy (SEL3), separate from the registry policy. -/
+def listAccepts {Req Flt : Type} (listRequest : Req → Option Flt) (entry : C → N → Option (Endpoint E)) :
+    Call.AcceptancePolicy E Msg Req :=
+  fun Λ cb q => (∃ φ, listRequest q = some φ) ∧ Λ.owned cb ∧ ∀ n, entry Λ.data n ≠ some cb
 
 end Session
 
