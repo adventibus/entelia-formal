@@ -252,3 +252,117 @@ The Worker hypotheses are met by the runs' activation sequences, which is all a 
 7. **$\operatorname{Prov}_{\mathrm{cfg}}$ with $N$ and `InitLinked`** (F26); SEL-9 as restated (F25).
 
 On approval, the draft replaces `spec/sel.md` and L1's extension starts (SEL13).
+
+## 8. Final corrections (2026-12-08, after the review of `3581483`)
+
+**Boundary.** The review of `3581483` and the boundary statement given with it fix a top-level principle, now in SEL0:
+- the execution model and contract are complete through Core;
+- SEL is ordinary programs and interoperability contracts;
+- SEL conformance is a condition for a program's guarantees, never for execution;
+- no scheduling, activation or Agent-architecture pattern is required without an established interoperability requirement.
+
+Every item below was checked against it. That check reverses part of F19.
+
+### F28 (P0). Scope order and `within` were unrelated
+
+**Counterexample.** Take $\sigma'\sqsubseteq\sigma$ with $\operatorname{within}(o,\sigma')$ and $\neg\operatorname{within}(o,\sigma)$. SEL-6's attenuation of *scopes* then says nothing about *operations*.
+
+**Resolution.** **Scope compatibility**, a condition on the instance's parameters: $\sigma'\sqsubseteq\sigma\wedge\operatorname{within}(o,\sigma')\Rightarrow\operatorname{within}(o,\sigma)$. SEL-6 item 5 derives operation-level attenuation: every operation introduced through a narrowed end is within every scope on its narrowing chain, and within some $\sigma_0\in\Sigma_0$. That credentials follow the same order is $H_W$'s.
+
+### F29 (P0). Provider names do not separate resources
+
+**Counterexample.** Two names, one per user, reach one provider whose $\operatorname{Ok}$ admits both users' resources. Either user can ask for the other's resource.
+
+**Resolution.** SEL7 states the guarantees and their bases:
+
+| Guarantee | Basis |
+|---|---|
+| allowed names | SEL-1 |
+| reachable providers | the endpoints held |
+| creatable resources | $\operatorname{Ok}$ |
+| external separation | $H_W$ |
+| whole-environment separation | a configuration condition |
+
+Per-user separation needs per-user provider instances whose $\operatorname{Ok}$ admits only that user's resources, reachable only through names only that user is allowed. $\operatorname{Ok}$ does not see the user, and no mechanism is added.
+
+### F30 (P0). The Worker disciplines are optional patterns, not contracts
+
+**Problem.** Under the boundary, $H_A^{\mathrm{step}}$ and $H_A^{\mathrm{act}}$ cannot be part of what a standard Agent is. A general agent loop, direct model calls and dynamic graph engineering must remain standard Agents.
+
+**Resolution.**
+- SEL10 now describes $P_{\mathrm{step}}$ and $P_{\mathrm{act}}$ as optional Worker patterns.
+- They are hypotheses of SEL-10 item 3 only. Workers outside them get items 1, 2 and 4.
+- The revision 4 claim "a standard Agent does not hold its right across a wait" and the exclusion "in-activation loops as standard Agents" are removed.
+- Q12 (task lifetime independent of activation) is met for every Agent by the interaction boundary, SEL-10 item 1, which is a fact of every CEM run.
+
+### F31 (P0). Release when idle, consistent with CEM K4
+
+$P_{\mathrm{act}}$ now applies at any point of an activation, including right after acquisition before any commit. When the harness has no step to take:
+
+| Waiting for | Empty commit (rest) | Release |
+|---|---|---|
+| channel arrivals only | commit, unless already at rest | release; D-W wakes the Agent |
+| external input it may take directly | none: K4, rest would leave it non-executable on an unchanged context | release; it stays executable |
+
+Run S2's claim "holds no right while its calls are awaitable" was wrong: an Agent with outstanding calls may keep working on other input. S2 now computes that it keeps working and releases only when it has no step.
+
+### F32 (P1). Narrowing within T0–T3
+
+$\mathsf{narrow}(\sigma')$ is a Tool call:
+- $\mathcal F_W$ contains $(s,\mathsf{narrow}(\sigma'),s,\bar e)$: the resource is unchanged and the result names an endpoint. W1 now says the result $\mathsf{done}(\mathsf{narrow}(\sigma'),\bar e)$ is introduced exactly in the commit that dups and sets the scope, so record, channel and scope are atomic.
+- Narrowing starts no external operation, so it is not an $H_{\mathrm{NR}}$ invocation, and an open narrowing intent may be completed by any activation.
+- T0–T2 make the narrowing per key unique, and repeated replies carry the recorded $\bar e$ (T1).
+
+Three facts are kept apart:
+- the narrowing occurred and gave $\bar e$ to the owner of $c$ then (W1, Rule 5.5);
+- a reply names it (T1, SEL-4);
+- who owns $\bar e$ now is Core ownership, which a retention hypothesis establishes. The end may have been transferred.
+
+No new definition.
+
+### F33 (P1). SEL-8's external chain
+
+$H_K$ alone allows an attach-shaped reply from any holder of $\bar c$. The recorded derivation now chains:
+1. $H_K$ (historical read) **and** SEL-4's (C2)–(C3) **and** a replier conforming to T0–T3 and W0–W3 give historical provenance;
+2. **then** $H_W$ and $H_S$ give external access within $\sigma'$.
+
+### F34 (P1). The interaction boundary as a Lean theorem
+
+SEL-10 item 1 is an argument about CEM runs (G5, D-V1, D-V2), not a definition unfolding. Its activation part needs neither (C2) nor (C3): a read of an occurrence written by another executor's commit $j_2$ belongs to an activation acquired after $j_2$. It moves to L2 as a general Lean theorem, with no external effects modelled.
+
+### F35 (P1). S1–S3 are acceptance criteria
+
+The draft spoke as if the runs were done. SEL13 now states them as criteria for L3–L4:
+- **model-internal hypotheses** must be established on each run;
+- every theorem is to be applied in some run, so that none is vacuous;
+- **Worker hypotheses are not established by a run.** Two Workers with the same DEM trace can differ externally; a run can only be consistent with them.
+
+### F36 (P1). Leftover grant wording
+
+SEL8 (Sandbox) and SEL9 (Agent definition table) still said Workspace endpoints may come by provisioning grant. Both now say:
+- scoped access comes only by transfer after the handover;
+- a grant gives at most an unscoped connection.
+
+### Four answers for the one addition
+
+| Item | Why necessary | Why this model | Why not derived | What it excludes |
+|---|---|---|---|---|
+| Scope compatibility (SEL7) | without it narrowing may widen the permitted operations (F28) | the Workspace contract is SEL's | $\sqsubseteq$ and $\operatorname{within}$ are independent parameters | scope orders inconsistent with $\operatorname{within}$; nothing about executions |
+
+The remaining items add no definition:
+- F29: a clarification;
+- F30, F31: weaken $H_A^{\mathrm{step}}$ and $H_A^{\mathrm{act}}$ to optional patterns;
+- F32: an instance of $\mathcal F_W$ and a precision of W1;
+- F33–F36: wording, proof status and run status.
+
+### Decisions requested (final)
+
+1. **The fundamental boundary** in SEL0.
+2. **Scope compatibility** and SEL-6 item 5 (F28).
+3. **Resource separation by configuration** (F29).
+4. **$P_{\mathrm{step}}$ and $P_{\mathrm{act}}$ as optional patterns** (F30, F31), replacing decision 4 of §7.
+5. **Narrowing as a Tool result** (F32), SEL-8's chain (F33).
+6. **SEL-10 item 1 in Lean** (F34).
+7. **S1–S3 as acceptance criteria** (F35).
+
+Decisions 1–3 and 5–7 of §7 stand, as corrected here. On approval, the draft replaces `spec/sel.md` and L1's extension starts.
