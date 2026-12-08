@@ -164,3 +164,7 @@ The review of `64fb83a` compared `Statements.lean` with the approved theorems. E
 No contract, Engine relation or execution rule is added. The four gates pass.
 
 **Decision requested.** The corrected `NarrowsIn`/`Narrows`, and SEL-6 items 1 and 5 using them, together with the decisions of §6.
+
+## 8. Approval
+
+The L1 definitions and theorem statements were approved at `7178f84` (2026-12-08), including `NarrowsIn`/`Narrows` and the decisions of §6. L2 proves the five propositions unchanged, in `SEL/Proofs/`. Any counterexample found during the proofs is reported before the specification changes.
