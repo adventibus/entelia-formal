@@ -21,6 +21,7 @@ The reference harnesses (Pi, OpenClaude, OpenCode, Codex, Hermes, as the user li
 | Q9 | Delegation, and deterministic and agentic workflows | subagents; graph-shaped flows whose nodes are functions, Tools, Agents, humans, workflows |
 | Q10 | Develop, register, discover and provision custom programs | the development loop |
 | Q11 | Restore does not undo external state; the contracts say what holds instead | Entelia's restore is internal |
+| Q12 | A logical task's lifetime is independent of an activation's: no right is held across a wait for an independently executable service, and uncommitted work is kept small (amendment 2026-12-08, §4.6) | an Agent that calls a model inside its activation loses the call's progress on Worker failure, cannot observe new inputs meanwhile, and may repeat the call |
 
 ## 2. Standard assets and their relationships
 
@@ -164,6 +165,47 @@ Workspace-aware provisioning needs no new operation: a provider grants a Workspa
 - **Why not derived.** $\operatorname{Prov}$ is free in Core.
 - **What it excludes.** A provider type per executor, Agent Providers as a kind, configuration languages, SDK syntax, provisioning of external resources atomically with the commit.
 
+### 4.6 Execution discipline: interaction boundaries (amendment 2026-12-08)
+
+**Requirement Q12** (the user, 2026-12-08). The concern is the duration of an activation and the amount of uncommitted work done under a held right, not the size of state. A standard Agent should send a service request through a channel, commit it with its pending work state, release its right, and resume in a new activation (by any Worker) when the reply is observable. The same reasoning applies to Model, Tool and Sandbox executors. No duration limit and no legality condition is added to the Engine, CEM or Core.
+
+**Review of the current specification.**
+1. *Core already gives the mechanism; nothing is missing below SEL.* Several commits under one right are allowed; a commit under a held right does not observe new arrivals (DEM D-V2, `cem.md` decision 8), so a Worker that must see a reply releases and reacquires; an executor that waits for a reply declares $()$ (E12.3) and becomes executable again when the reply arrives, with no lost wakeup (D-W); rights are lost on Worker failure or revoke, executability and committed state are not (D12); a Worker failure is, at the model level, a revoke or expiry of the right followed by an acquire by another Worker from the journal. How failure is detected (heartbeat, lease) is implementation policy (rule 5); see §11.
+2. *Using SEL3 calls is the discipline.* A reply to a call is written by the service's commit that read the call, so it originates after the caller's commit that wrote the call (CEM G5), and the caller reads it only in an activation acquired after that (D-V2). So a call and the read of its reply are never in one activation (derived; §6 SEL-10).
+3. *Gap in SEL5.* $\mathcal F_A$ is an arbitrary relation, so A1 cannot tell a harness step that only computes from $(h,\iota)$ from one that runs a whole model and tool loop inside the activation (inference inside a step is just nondeterminism of $\mathcal F_A$). Such a step holds the right for the whole loop, its external interactions are recorded nowhere, a Worker failure loses all of it, and a replacement may repeat its effects. $H_{\mathcal F_A}$ (harness state not in $h$ is reconstructible or lost) says nothing about this. The standard Agent therefore needs an implementation hypothesis on its harness adapter, as $H_{\mathrm{NR}}$ is on Tool Workers; it cannot be a contract on commits, since the commits look the same.
+4. *Tools already allow asynchronous operations; one precision is missing.* T0–T3 do not constrain $s$ in commits that introduce no $\mathsf{done}$, so $S_T$ can hold durable operation references, and the $\mathsf{done}$ commit can come from a later activation. $H_{\mathrm{NR}}$ item 1 ("invokes … only in the activation whose commit introduced the entry") does not say whether completing a started operation through a committed reference is an invocation. It must not be one, or asynchronous non-repeatable Tools are excluded.
+5. *No witness exists yet* (the Generic Agent template is L3). The L3 template is a scripted step function and satisfies the hypothesis by construction; the runs show its committed side.
+
+**Proposed (a): $H_A^{\mathrm{step}}$, step-local harness** (hypothesis on a standard Agent's Workers, i.e. its harness adapter):
+1. the $\mathcal F_A$ step of an advancing commit is computed from the view's $h$ and the commit's $\iota$; the Worker neither invokes an external service nor waits for one while computing it;
+2. model inference, tool and sandbox operations and subagent work are requested as calls in $o$ (SEL3), and their results enter a later step's $\iota$ as replies;
+3. the step has no direct external effect. Direct writes go through a Workspace service or a Sandbox (Tool records, §4.2, §4.4); direct reads of an attached workspace under K are allowed (they make the step nondeterministic, which $\mathcal F_A$ already permits).
+
+The adapter is thus resumable: $(h,\iota)\mapsto(h',o)$, with explicit interaction boundaries. For a standard Agent it replaces $H_{\mathcal F_A}$: the only harness state not in $h$ is the current step's computation.
+
+- **Why necessary.** Q12; without it a standard Agent may hold its right across every model and tool wait, and SEL-10 fails.
+- **Why SEL.** It is the Agent's external implementation contract (`core.md` C3.7), as $H_{\mathrm{NR}}$ is the Tool's.
+- **Why not derived.** A1 is the same for both kinds of step (finding 3).
+- **What it excludes.** Harness adapters that run inference or tool loops inside an activation, as *standard* Agents. They stay legal executors and still satisfy A1 with a nondeterministic $\mathcal F_A$; SEL-10 does not apply to them. It excludes no long local computation: no duration limit.
+
+**Proposed (b): $H_{\mathrm{NR}}$ precision and the asynchronous pattern** (a clarification, no new definition). *Invocation* means starting the external operation. Observing or completing an operation through a reference committed in $s$ is not an invocation, provided observation by reference has no effect and returns the operation's outcome (an assumption on the service, part of $H_{\mathcal F_T}$). The pattern, for Tools, Models and Sandboxes whose external service supports asynchronous operations with durable references:
+
+1. a commit introduces $\mathsf{intent}(q)$ (after reading the call, T0);
+2. in that activation, after that commit, the Worker starts the operation ($H_{\mathrm{NR}}$ item 1), passing $(\text{creation identity},\bar c,\kappa)$ as the external idempotency key where the service accepts one;
+3. a commit records the reference in $s$; the Worker releases. While operations are outstanding, the Tool does not declare $()$, so it stays executable (`cem.md` K4); alternatively a boundary executor turns completion notices into channel messages;
+4. a later activation, by any Worker, observes completion by the reference and commits $\mathsf{done}(q,r)$ with $(s,q,s',r)\in\mathcal F_T$, where $s$ holds the reference (T2), then replies.
+
+Three kinds of loss are kept apart:
+
+| | What it is | After a Worker failure |
+|---|---|---|
+| uncommitted computation | work in an activation not yet committed (an Agent step; a Tool's work before its intent) | lost; recomputed from committed state by any Worker |
+| recoverable operation state | $\mathsf{intent}(q)$ with a committed reference | completed by any later activation through the reference |
+| uncertain external effect | $\mathsf{intent}(q)$ with no reference and no $\mathsf{done}$ (failure between step 2 and step 3) | non-repeatable class: $\mathsf{uncertain}$ (T3); deduplicated class (the service's own key deduplicates): starting again with the same key, under the service's contract |
+
+Not claimed: exactly-once execution, atomicity of an external start with a commit, completion of an external operation.
+
+
 ## 5. Generic templates (L3 witnesses, only as the runs need)
 
 | Template | Standard Program (C9) | Parameters | Meets |
@@ -173,7 +215,7 @@ Workspace-aware provisioning needs no new operation: a provider grants a Workspa
 | Generic Tool | intake of calls, record, reply | $\mathcal F_T$, effect class | T0–T3 |
 | Workspace service | Generic Tool + scope record, narrow, attach | $\mathcal F_W$, scopes | T0–T3, W0–W3 |
 | Sandbox service | Generic Tool + attachments | $\mathcal F_S$, configuration | T0–T3, K |
-| Generic Agent | harness step as a transition | $\mathcal F_A$ | A1–A2, A3 |
+| Generic Agent | harness step as a transition (step-local, $H_A^{\mathrm{step}}$ by construction) | $\mathcal F_A$ | A1–A2, A3 |
 | Workflow | none needed in SEL | — | (Example System) |
 
 MCP adapters, model adapters and harness adapters are SDK implementations of these templates.
@@ -187,6 +229,7 @@ Revision 3's SEL-1–SEL-5 stay as stated. Added:
 | SEL-6 Scope attenuation | for a Workspace service meeting W0–W3 from initial scopes $\Sigma_0$: every recorded scope and every issued credential's scope is $\sqsubseteq$ the scope of the end it was requested through, hence $\sqsubseteq$ some $\sigma_0\in\Sigma_0$; over the retained history, restores included | Lean (induction over the retained history, as SEL-3) |
 | SEL-7 Listing grounded | a listed $(n,\delta)$ is an entry of the registry's committed table at the reply; for a Session, $n\in A(u,c,\Lambda)$, so listing reveals only allowed names, and a later lookup of $n$ succeeds while the table is unchanged | derived (D1, `KeyedGrounded`; SEL-1 for the table) |
 | SEL-8 Workspace binding | a K-conforming executor's attachments are credentials for $(w,\sigma)$ with $\sigma\sqsubseteq$ the scope of a Workspace endpoint it held: SEL-4 (the reply it read was written by the service and grounded) with W3 and SEL-6. Under $H_W$ and $H_S$, its direct access stays within $\sigma$ | derived (SEL-4, SEL-6); the external part a recorded derivation |
+| SEL-10 Resumption from committed state | for an Agent meeting A1 (and A3 for its calls): (i) a call it writes and the read of the reply to it are in different activations; (ii) after any Worker failure, revoke or restore, its work state is SEL-5's, its outstanding calls are those of retained commits, and a reply committed later makes it executable again (D-W), for any Worker to process; (iii) under $H_A^{\mathrm{step}}$, a failure loses at most the current step's computation. For a Tool under (b): an intent with a committed reference is completed by a later activation; without one the entry is uncertain | derived (CEM G5, DEM D-V2, D-W, SEL-5, SEL-3); (iii) under the hypothesis |
 | SEL-9 Configured provisioning | the child's initial data is $\operatorname{init}_\tau(\mathit{def})$ with $\operatorname{Ok}$, its endpoints exactly V-2's, its environment the requester's delivery | derived (`provisioning_correctness`, X4.1), as SEL-1 |
 
 Not claimed: isolation of an operating system, correctness of $\mathcal F$, revocation, exactly-once effects, consistency beyond $H_W$, rollback of external state on restore.
@@ -194,7 +237,7 @@ Not claimed: isolation of an operating system, correctness of $\mathcal F$, revo
 ## 7. Representative composition runs
 
 - **S1** (revision 3, extended): add a listing by the Agent before its lookup (SEL-7).
-- **S2** (revision 3): recovery, unchanged.
+- **S2, recovery and independent service execution** (revision 3, extended for Q12): a Session gives the Agent a task; the Agent writes a call to an asynchronous read-only Model Tool, commits its pending state, declares $()$ and releases. The Model Tool commits the intent, starts the operation, commits the reference; its Worker is revoked; another Worker observes completion by the reference, commits $\mathsf{done}$ and replies. Meanwhile the Agent advances on a second Session input. An Agent activation is revoked before committing; another Worker resumes from the committed state. The Agent reads the model reply and calls a non-repeatable Sandbox, whose Worker is revoked after the intent and before a reference: a new activation answers $\mathsf{uncertain}$. Revision 3's steps (an intent revoked, answered uncertain; a restore past an Agent commit) are kept. Applied: SEL-3, SEL-4, SEL-5, SEL-10 (i)–(ii). Computed: no Agent activation contains both a call and the read of its reply; the work state after each failure.
 - **S3, coding agent in a workflow** (new): a user's Session; a Workflow provisioned with E3; for its agentic node it asks a provider ($\operatorname{Prov}_{\mathrm{cfg}}$) for a Coding Agent with a harness type, a skill reference and service names. The Agent lists its environment, looks up the Workspace service and a Sandbox provider, narrows its Workspace endpoint to read-write on the project scope, provisions a Sandbox, transfers the narrowed endpoint, the Sandbox attaches; the Agent calls the Sandbox to run tests and replies to the Workflow, which moves to its next state. A reviewer subagent gets a read-only narrowed endpoint. Applied: SEL-1, SEL-4, SEL-6, SEL-7, SEL-8, SEL-9, Core P/R/X4.1. Computed: the reviewer's credentials are read-only; the Sandbox holds no endpoint outside its grants and transfers.
 
 ## 8. SEL, SDK, integrations and the Example System
@@ -202,7 +245,7 @@ Not claimed: isolation of an operating system, correctness of $\mathcal F$, revo
 | Layer | Contains |
 |---|---|
 | SEL (formal) | contracts SEL1–SEL5, D1, W0–W3, K, Sandbox, $\operatorname{Prov}_{\mathrm{cfg}}$; theorems SEL-1–SEL-9; templates as witnesses; runs S1–S3 |
-| SDK (`entelia`) | template implementations, interface schemas (model, file, command), description formats, Agent definition syntax, key and credential handling |
+| SDK (`entelia`) | the resumable harness adapter interface $(h,\iota)\mapsto(h',o)$, the asynchronous Tool pattern of §4.6 (b), template implementations, interface schemas (model, file, command), description formats, Agent definition syntax, key and credential handling |
 | Integrations | MCP import and export adapters, model APIs, storage backends, sandbox runtimes, harness adapters (Pi, Codex, Hermes, …) |
 | Example System | concrete Agents and Workflows, Skills and their formats, memory algorithms, sharing and conflict policies, the Graph Engineering Agent, UI |
 
@@ -211,7 +254,7 @@ Not claimed: isolation of an operating system, correctness of $\mathcal F$, revo
 - L1 (done, approved): kept. Extension for §4.1: descriptions in `SessionProvider` and the Session's initial state.
 - L2: SEL-3 and SEL-4 as planned, then SEL-6.
 - L3: the templates of §5 that the runs need.
-- L4: runs S1–S3, closing review, four gates.
+- L4: runs S1–S3 (S2 extended per §4.6), closing review, four gates. §4.6 adds no Lean definition: $H_A^{\mathrm{step}}$ and the $H_{\mathrm{NR}}$ precision are hypotheses in the specification; SEL-10 is derived and shown in S2.
 
 ## 10. Questions for review
 
@@ -220,3 +263,9 @@ Not claimed: isolation of an operating system, correctness of $\mathcal F$, revo
 3. The minimum $H_W$ of per-object linearizability for shared workspaces; snapshots, versions and conditional writes left to $\mathcal F_W$.
 4. One configured-provisioning policy shape for all standard executors, E3 by default, instead of per-executor provider kinds.
 5. Descriptions added to the Session table (a small extension of the approved SEL2.1 and L1).
+6. $H_A^{\mathrm{step}}$ (§4.6 (a)) as the standard Agent's implementation hypothesis, including item 3: no direct external effect inside an Agent step, direct reads allowed.
+7. The $H_{\mathrm{NR}}$ precision (§4.6 (b)): observing or completing an operation through a committed reference is not an invocation.
+
+## 11. Worker liveness: heartbeat and lease (amendment 2026-12-08)
+
+No change to the formal models. The DEM gives the logical transitions: acquire, held right, commit applicable only under a valid right, revoke, rejection of stale proposals, restore ending held rights. When to revoke (failure detection, heartbeat, lease duration, activation supervision, timeouts) is implementation policy, which rule 5 keeps out of general semantics. The implementation's protocol must refine these transitions: renewal is per right; an expired or restored right is never renewed; a commit under a revoked right is rejected. Defining and testing that protocol is the implementation's (`entelia`) Milestone 1 audit, not SEL's. SEL-10 and the S2 run use only revoke and acquire.
