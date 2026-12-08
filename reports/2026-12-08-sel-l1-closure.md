@@ -82,8 +82,49 @@ No proofs. L2 starts only after these definitions and statements are approved. T
 
 The four gates pass on this commit (build; 484 axiom reports, only `propext` and `Quot.sound`; no gaps; leanchecker exit 0). `git diff v0.1.0` over `lean/Entelia/{Foundation,Execution,Distributed,Specialized,CEM,Core}` is empty.
 
-## 5. Decisions requested
+## 5. Decisions requested (first round; superseded by §6)
 
 1. The definition-closure items of §1: `listingProtocol`, `TableAgrees`, `InitialScopes`, `InitTyped`, `SessionTyped`; narrowings may share one allocation within a commit.
 2. The five propositions of §2 as the L2 targets.
 3. SEL-3 and SEL-6 without the canonical-names hypothesis.
+
+## 6. Final statement review (second round, on `64fb83a`)
+
+The review of `64fb83a` compared `Statements.lean` with the approved theorems. Each finding was checked against `spec/sel.md`. All of them hold. The corrections follow; each makes the Lean match the approved text and does not change it.
+
+| # | Finding | Check | Correction |
+|---|---|---|---|
+| 1 | SEL-4 (C2) required every replier to be one `creS` | The spec's (C2) gives each replier $S$ its own $\operatorname{Acc}_S$, $\operatorname{RS}_S$ and lists "replier changes" among what it covers. The Lean narrowed the theorem | `Acc`, `RS` are functions of the executor; (C2) is `KeyedGrounded` for every writer of a `reply(κ, ·)` through `c̄`; the conclusion gives some `S` with `Acc S`, `RS S` |
+| 1′ | SEL-10.1 (c) had the same one-replier hypothesis, over $J$ at $j+1$ | The spec puts (C2) on the earliest writer $j_2$ only, over $J_{j_3}$; and concludes $j_1<j_2<\alpha$ | (C2) on the earliest record of $J_j$ writing $\mu$ through $\bar c$, with its own `Acc`, `RS`; (C3), (C3′) over $J_j$; the conclusion gives $k<k_2<$ `observedAt` with $k_2$ the earliest write (`WritesAt`) |
+| 2 | SEL-6 item 5 gave only "within some initial scope" | The spec says: within every scope on the narrowing chain from the initial entry | `Workspace.Narrows` (one link: a commit setting $\mathit{scope}(e')$ by a dup across $e$ with $\mathit{scope}(e)$ in its view); item 5: a chain from an initial entry to $(\bar c,\sigma)$ exists, and $o$ is within every scope on every chain ending there. A history relation read from committed records, no Engine relation |
+| 2′ | SEL-6 item 3 lacked $\sigma'\sqsubseteq\mathit{scope}(\bar c)$ | In the spec text and in W3 | added to the conclusion |
+| 3 | Uniqueness of a scope entry's setting versus a channel's allocation | Different statements | item 1 now says "the unique commit of $h$ that sets $\mathit{scope}(e)$" (history level, no canonical names). A derived CEM statement says that under canonical names that commit is the only one in the run allocating $e$'s name (W0, G3 `allocated_name_never_reallocated`, `commit_at_most_once`) |
+| 4 | `InitialScopes` held vacuously when the scope record does not decode | Yes: `∀ sc, scopeRecord v = some sc → …` | `∃ sc, scopeRecord v = some sc ∧ …`: decoding is part of the initial-state condition |
+| 5 | `SessionTyped`, `InitTyped`, `TableAgrees`, `InitialScopes` not in any statement | SEL-1 item 2 claims the Session *type* and SEL-9 the type $\tau$, but their derivations had only `TypedInitialData` (some type); SEL-7's Session part reads contract R's table, while D1 reads `Describing.entry` | SEL-1 (H4) `SessionTyped`; SEL-9 (P6) `InitTyped` and the Workspace sentence with `InitialScopes`; SEL-7's Session part with `TableAgrees`. These hypotheses are needed to derive the claims these statements already make |
+| 5′ | `InitTyped` quantified over every definition | Over-constrains providers: definitions `Ok` never admits need no typed data | over admitted configurations only (`P.ok Λ τ d G`) |
+
+**One precision found on recheck (point 7), for approval.**
+- **SEL-10.1 (a)'s hypothesis.** The spec said "no commit of $a$ in $J_{j_3}$ writes $\mu$ through $\bar c$". The commit $j_3$ itself is not in $J_{j_3}$.
+- *Counterexample:* $a$ owns $c$ and $\bar c$, writes $\mu$ through $\bar c$ and reads it through $c$ in one local execution, and no one else writes $\mu$. Then (a)'s conclusion is false.
+- The Lean statement has always excluded the reading commit's own writes. The spec text now says so: "and not the commit $j_3$ itself (an activation reads its own writes)".
+- This makes the text precise; it adds no requirement on programs.
+
+**Rechecked and unchanged.**
+- `ToolRecordCorrectness`: items 1–5 as in SEL-3. Item 3's $r'=r$ follows from item 1 and needs no separate conjunct.
+- `ObservableWrite`:
+  - (b) is now an explicit conjunct (the earliest record of $J_j$ writing $\mu$ is below `observedAt`);
+  - the hypothesis "no commit of $a$ in $J_j$ writes $\mu$" is stated on the journal records.
+
+**Minimality.**
+- No contract is strengthened.
+- New hypotheses appear only where a statement already claims what they give.
+- `InitTyped` is weakened.
+- No Core program is constrained, and no Engine state or rule is added.
+- Foundations through Core are unchanged since v0.1.0.
+
+**Decisions requested (replacing §5).**
+1. The definitions: `listingProtocol`, `TableAgrees`, `InitialScopes` (with decoding), `InitTyped` (admitted configurations), `SessionTyped`, `Workspace.Narrows`, `WritesAt`.
+2. The corrected propositions of `Statements.lean`, as the L2 targets.
+3. SEL-3 and SEL-6 without canonical names, with the derived channel-allocation statement.
+4. The added hypotheses of the derived statements: SEL-1 (H4), SEL-9 (P6), SEL-7 `TableAgrees`.
+5. The SEL-10.1 (a) precision.

@@ -48,11 +48,14 @@ def prov (Λ : LocalView E C) (_ρ : Option (Endpoint E)) (m : Msg) (v : C) (G :
     ∃ eb fs hh, v = P.init τ d eb fs hh
 
 /-- SEL9, "`init_τ(def, N)` is a typed initial state of `τ`": each allowed type `τ` names an SEM
-    type `sem τ` of the instance `I`, and every initial state `init` gives for `τ` decodes to
-    `sem τ` with an `Init` state. A condition on the provider's parameters, linking the
-    requested type to the SEM type of the data it creates; the Engine checks nothing. -/
+    type `sem τ` of the instance `I`, and for every admitted configuration (`Ok` holds in some
+    view for some granted endpoints) the initial state `init` gives decodes to `sem τ` with an
+    `Init` state. Definitions `Ok` never admits are unconstrained. A condition on the provider's
+    parameters, linking the requested type to the SEM type of the data it creates; the Engine
+    checks nothing. -/
 def InitTyped (I : Entelia.Specialized.Instance E C) (sem : Ty → I.T) : Prop :=
-  ∀ τ d eb fs hh, P.types τ → ∃ s, I.dec (P.init τ d eb fs hh) = some ⟨sem τ, s⟩ ∧ I.Init (sem τ) s
+  ∀ Λ τ d G, P.types τ → P.ok Λ τ d G → ∀ eb fs hh,
+    ∃ s, I.dec (P.init τ d eb fs hh) = some ⟨sem τ, s⟩ ∧ I.Init (sem τ) s
 
 /-- SEL9: the configured provider's role. -/
 def role : Provider.Role E Msg where

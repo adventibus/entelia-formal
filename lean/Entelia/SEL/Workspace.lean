@@ -135,11 +135,13 @@ def Introduces (cm : CommittedExecution E C) (cb : Endpoint E) (κ : Key) (q : R
     st'.record cb κ = some (.done q r) ∧ ∀ q' r', st.record cb κ ≠ some (.done q' r')
 
 /-- SEL7, the initial-state condition ("`Init` gives scopes for initial ends only"): the scope
-    record of the initial data `v` names only endpoints of `ends`, the child's initial ends.
+    record of the initial data `v` decodes, and names only endpoints of `ends`, the child's
+    initial ends. Decoding is part of the condition, so it is not met vacuously by data with
+    no scope record.
     Under configured provisioning `ends` are `q̄`, the access ends and the handover end, linked
     to the allocated names by `InitLinked`. -/
 def InitialScopes (v : C) (ends : List (Endpoint E)) : Prop :=
-  ∀ sc, W.scopeRecord v = some sc → ∀ e σ, sc e = some σ → e ∈ ends
+  ∃ sc, W.scopeRecord v = some sc ∧ ∀ e σ, sc e = some σ → e ∈ ends
 
 /-- SEL7 W0: scope entries are kept; a new entry `scope(e) = σ` is set only for the service's
     new end `e = ⟨f, sg⟩` of a dup across one of its ends `c̄` in that commit, the commit
