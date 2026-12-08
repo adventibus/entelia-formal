@@ -2,7 +2,10 @@
 
 **Draft, 2026-12-08, `docs/sel-spec`.**
 - **First round:** `44deb1d`, base `adbfab4`.
-- **Second round:** corrected in place after the sixth review. That review approved the architecture and scope in principle and required semantic corrections before L1. Its findings are recorded in D15.
+- **Second round:** corrected in place after the sixth review. That review approved the architecture and scope in principle and required semantic corrections before L1.
+- **Third round:** corrected in place after the seventh review. That review approved the architecture, scope, program inventory and formalization plan, and asked for closure of eight contract-composition points before L1 statements.
+
+All three rounds' findings are recorded in D15.
 
 - **Source:** proposal revision 4 (`reports/2026-12-08-sel-revision-5-proposal.md`), approved in principle with corrections by the fifth review.
 - **Status:** a draft for review. It replaces or extends the `spec/sel.md` sections named below **on approval only**. Until then `spec/sel.md` and Lean are unchanged.
@@ -181,7 +184,7 @@ A registry $r$ reads `resolve(n, k)` with key $\kappa$ through an end $\rho$; th
 
 1. **Local first:** if $n\in\operatorname{dom}D_r$, answer as `lookup(n)` by $\operatorname{Allow}$: a fresh binding, or refused. **A local refusal is final and is never forwarded.**
 2. **Forward:** if $n\notin\operatorname{dom}D_r$, $k>0$, $\operatorname{RegistryRef}(r)=\mathsf{Endpoint}(d_r)$ with $d_r$ owned, and the **delegation condition** $\operatorname{Fwd}(\Lambda,\rho,n)$ holds, then $r$:
-   - writes `resolve(n, k-1)` with a key $\kappa'$ fresh among its outstanding forwards, through $d_r$;
+   - writes `resolve(n, k-1)` with a key $\kappa'$ through $d_r$, under **SEL3's caller discipline** on that channel: $r$ never reuses a key on $d_r$, so every write occurrence with key $\kappa'$ through $d_r$ in the journal carries the same request. The witness takes keys from a counter in its data. A restore rolls the counter back together with the writes it numbered, so the discipline, which is about the journal, still holds;
    - records $F(\kappa')=(\rho,\kappa)$.
 
    **Each read request is forwarded at most once (non-branching).** A request read once leads to at most one forward, and only in the commit that reads it.
@@ -191,7 +194,7 @@ A registry $r$ reads `resolve(n, k)` with key $\kappa$ through an end $\rho$; th
    - **refused or not found:** $r$ passes it on;
    - either way, $\kappa'$ is removed from $F$.
 
-   Answers for keys not in $F$ are ignored.
+   Answers for keys not in $F$ are ignored. That covers late or repeated answers to a forward already passed on: since keys are never reused, such an answer cannot be taken for a later forward.
 
 **Provenance comes from the upstream registry's contract, not from a local test.** Being newly owned and named by an answer does not show that an endpoint was supplied for *that* forward. Two forwards may be outstanding, and a wrong answer could name the endpoint supplied for the other. Grounding instead rests on three facts:
 - **(Pv1) Writer.** By F2, an answer read through $d_r$ was written by $o(\bar d_r)$ at its write. With $\operatorname{EnvKept}(r)$ and the parent keeping $\bar d_r$, that writer is $\operatorname{parent}(r)$.
@@ -202,7 +205,9 @@ A registry $r$ reads `resolve(n, k)` with key $\kappa$ through an end $\rho$; th
   Each $g$ is named in exactly one answer, and its keys are those it read.
 - **(Pv3) Retention.** The requester keeps $\bar\rho$ from its request until the answer is passed, and $r$ keeps $\rho$ and $d_r$ over the same interval.
 
-Under these, the $g$ that $r$ passes for $\kappa'$ is the binding the parent produced for exactly the request $r$ forwarded under $\kappa'$. Pv2 is a theorem hypothesis about the parent, as Core's composition theorems assume conformance of the roles, so a non-conforming parent's answers carry no guarantee. Names are not reused (G3), and keys are distinct among outstanding forwards by construction.
+Under these and the caller discipline, the $g$ that $r$ passes for $\kappa'$ is the binding the parent produced for exactly the request $r$ forwarded under $\kappa'$. This is SEL-4's call correspondence, with the parent as replier, plus Pv2 for the transferred endpoint. Pv2 is a theorem hypothesis about the parent, as Core's composition theorems assume conformance of the roles, so a non-conforming parent's answers carry no guarantee. Names are not reused (G3).
+
+**Binding provenance is not persistent access.** SEL-11 says which commit produced the binding and what it connected to *at that commit* (R-5's meaning). That the far end still belongs to the registered service later, or that the requester still holds the end, is Core ownership. It holds only under a retention hypothesis on both ends (persistent access, C6.2).
 
 Two further points:
 - **Delegation, not mere access.** $\operatorname{Fwd}$ is $r$'s decision that its requester may receive, through $r$, a binding $r$ obtains upstream. The upstream registry judges $r$ by its own $\operatorname{Allow}$.
@@ -215,7 +220,7 @@ Two further points:
   - By non-branching, the request causes at most $k$ forward occurrences in total, even on a cyclic parent graph.
   - **No completion is claimed:** a registry or Worker that never runs leaves the request pending. Liveness needs a separate fairness hypothesis, as in E12.
 - (b) **Final local refusal:** no forward is caused by reading a request for a name in the local table.
-- (c) **Attenuation and provenance.** Under Pv1–Pv3 along the chain, an endpoint the requester receives in answer to its request is a fresh binding produced by some $r_j$ (with $j\le k$) such that:
+- (c) **Attenuation and provenance.** Under Pv1–Pv3 and the caller discipline along the chain, an endpoint the requester receives in answer to its request is a fresh binding produced by some $r_j$ (with $j\le k$) such that:
   - $n\in\operatorname{dom}D_{r_j}$ at its answering commit;
   - $r_j$'s $\operatorname{Allow}$ admitted the request as read from $r_{j-1}$;
   - each $r_i$ with $i<j$ had $n\notin\operatorname{dom}D_{r_i}$ and $\operatorname{Fwd}$ admitting its requester at its forwarding commit;
@@ -227,7 +232,7 @@ Two further points:
   - $\operatorname{Fwd}$ holds at $r_0,\dots,r_{j-1}$ and $\operatorname{Allow}$ at $r_j$;
   - the request is answered.
 
-  Then the answer is a binding by $r_j$, with R-5's meaning: it connects to $o(\overline{D_{r_j}(n)})$ at $r_j$'s answering commit.
+  Then the answer is a binding by $r_j$, with R-5's meaning: it connects to $o(\overline{D_{r_j}(n)})$ at $r_j$'s answering commit. It is still connected to that executor at a later state only if the executor keeps its end and every holder on the way keeps the passed end until the next transfer (retention).
 - (e) **Dynamic resolution:** without (d)'s stability hypotheses, (a)–(c) still hold. Each forward and each answer is justified at its own commit; no claim is made against a global snapshot.
 
 ### D3.4 Member record
@@ -260,7 +265,7 @@ Without these hypotheses the record may be stale. That is stated, not excluded.
 
 ### D3.5 Member migration (registry migration deferred)
 
-Member $a$ moves from $R_1$ to $R_2$ by transfer of $\bar e:=\bar d_a$, owned by $R_1$. $a$'s endpoint, data and other channels are not touched.
+Member $a$ moves from $R_1$ to $R_2$ by transfer of $\bar e:=\bar d_a$, owned by $R_1$. $a$'s endpoint, data and other channels are not touched. **$a$ is an executor that does not run the standard registry:** registry migration is deferred (D1), and $R_1$ refuses `migrateOut` for an end whose description or record marks it as a registry's.
 
 | Step | By | Content |
 |---|---|---|
@@ -293,7 +298,7 @@ Let $t$ be the state after the Detach+Transfer commit.
   - `moved(μ, ē)` read through $\bar q$ was written by $o(q)=R_1$ (F2);
   - a conforming $R_1$ writes it only in the Detach+Transfer commit for a consent to $(\mu,\bar e)$;
   - and by (a).
-- (e) **No revocation:** existing bindings and capabilities are unaffected; other endpoints are covered by (a). Bindings into $a$ or out of $a$ are other channels, untouched by the transfer.
+- (e) **No revocation by the migration:** the migration's transfer step moves only $\bar e$ (Rule 5.6). Every other binding, in particular every channel into or out of $a$, is unaffected *by that step*. Detach's stated removals (b) change only $R_1$'s records. Other legal operations in the same commit, such as answering already-read requests, are bounded only by (a), and this item makes no claim about them.
 - (f) **Restore:** after a restore the parent, records and consents are those of the prefix's state; SEL-13 applies to the migrations in the retained history.
 
 Core's environment guarantees (X4.1, persistent access) assume the registry keeps $\bar d$ (C6.2). They hold until the migration, and SEL-13 gives the guarantee after it. The member's participation is not required; a notice to it is optional.
@@ -315,7 +320,7 @@ Serialization of migrations alone does not give the hypothesis. Pending executor
 
 $$\mathsf{Session}=(R,U,\mathcal P)$$
 
-- $R$ is a standard registry with $\operatorname{RInit}$: table $T$ and $\Delta_T$ for the user's allowed services. It may also hold initial capabilities outside its table (for example a User Provider endpoint, D4.2).
+- $R$ is a standard registry with $\operatorname{RInit}$: table $T$ and $\Delta_T$ for the user's allowed services, and initial admin ends $\mathit{Mgmt}_0$ (D4.2).
 - $U$ is a User executor bound to principal $u_0$ (D4.3), with $\operatorname{parent}(U)=R$, holding an admin end of $R$.
 - $\mathcal P$ is the authorization policy: $\operatorname{Auth}$, $\operatorname{Allow}$, and $R$'s $\operatorname{Allow}$ and $\operatorname{Fwd}$.
 
@@ -323,36 +328,37 @@ There is no Session program, kind or proxy. A registry need not have a User exec
 
 ### D4.2 Session Provider and a realizable initialization
 
-A configured provider (SEL9). On a request with credential $k$ and $\operatorname{Auth}(k)=(u,c)$, it provisions $R$ with $\operatorname{RInit}$:
-- $T(n)$ is the granted endpoint for $D_{SP}(n)$, for exactly the allowed names $A(u,c,\Lambda)$ (SEL2.1 clause 3 and `TableGranted`, carried over);
-- $\Delta_T=\Delta_{SP}|_{A}$;
-- the forwarding policy $\operatorname{Fwd}_{u,c}$, fixed by the provider's configuration;
-- the principal $u_0:=u$, recorded for the User executor;
-- a User Provider endpoint as an initial capability outside $T$, granted by dup from the provider's own configured capabilities.
+A configured provider (SEL9). As in SEL2.1, a session request $m$ is **external input** on the provider's External API: $\operatorname{cred}(m)=k$, $\operatorname{dec}(m)=\mathsf{createSession}$. The provider acts only if
 
-**$R$'s environment, by the kind of request** (Core C6.1 availability):
+$$\operatorname{Auth}(k)=(u,c)\ \land\ \operatorname{Allow}(u,c,\mathsf{createSession}).$$
 
-| Request | Environment of $R$ |
-|---|---|
-| channel request from $A$ | E3: $\mathsf{Pending}$, then inheritance (the requester's parent) or substitution, delivered by $A$ |
-| external request | E0 ($\mathsf{Self}$; $\operatorname{Fwd}$ then never applies, since $R$ has no parent) or E2 (an endpoint among the provider's granted ends into a registry it holds) |
-| Create by a registry | E0 or E1 |
+Authentication alone does not grant session creation. The first draft's channel-request path is dropped: no requirement for it was established, and SEL2.1 has none (rule 0).
 
-**The User executor without new primitives.** $R$'s initialization, a sequence of ordinary commits:
-1. $R$ sends a provisioning request for a User executor over the User Provider endpoint, with RegistryRef $\mathsf{Pending}$ (E3) and initial data naming $u_0$;
-2. the User Provider hands the child's end to $R$ (P);
-3. $R$ delivers to $U$, by framing, an endpoint into itself;
-4. $R$ executes a `grantAdmin` for $U$, giving $U$ an admin end;
-5. $U$ accepts.
+**Initialization, a sequence of ordinary commits of the Session Provider $SP$:**
+1. **Provision $R$** (external provisioning, Core Run E shape).
+   - Spawn $R$ over a spawn channel $e$: $SP$ keeps $e^+$, $R$ owns $e^-$.
+   - $R$'s environment is E0 ($\mathsf{Self}$; then $\operatorname{Fwd}$ never applies) or E2 (an endpoint among the provider's granted ends into a registry it holds). An external request has no requester to deliver E3 (C6.1).
+   - $\operatorname{RInit}$:
+     - $T(n)$ is the granted endpoint for $D_{SP}(n)$, for exactly the allowed names $A(u,c,\Lambda)$ (SEL2.1 clause 3 and `TableGranted`, carried over);
+     - $\Delta_T=\Delta_{SP}|_{A}$;
+     - the forwarding policy $\operatorname{Fwd}_{u,c}$ fixed by the provider's configuration;
+     - **$\mathit{Mgmt}_0=\{e^-\}$: the initial admin end is $R$'s own end of the spawn channel.** This is ordinary initial capability supply: the end exists by Rule 5.4, and its far end $e^+$ is the provider's.
+2. **Request a User executor** over the provider's configured User Provider endpoint. This is an ordinary channel provisioning request by $SP$, with initial data naming $u_0:=u$ and RegistryRef $\mathsf{Pending}$ (E3). The User Provider hands $U$'s end $g$ to $SP$ (P).
+3. **Deliver $U$'s environment** by substitution (E3): $SP$ dups across $e^+$, creating $f$ with $f^+$ at $SP$ and $f^-$ at $R$ (Rule 5.5). It transfers $f^+$ over $g$ to $U$ and writes `env(f⁺)`. Then $\operatorname{reg}(U)=o(f^-)=R$.
+4. **Supply the initial admin authority to $U$:** $SP$ transfers $e^+$ over $g$ to $U$. Admin authority **moves**; it is not duplicated. $SP$ keeps no admin end of $R$.
+5. **Leave:** $SP$ transfers $g$ over itself to $U$ ($p=q$, Remark 5.6a). $U$ then owns both ends and may reduce the channel. $SP$ keeps nothing of the session.
+6. $U$ accepts its environment.
 
-**Ready:** $U$ is accepted, so $\operatorname{parent}(U)=R$, and holds the admin end. This uses neither $\operatorname{Fwd}$ nor $T$, so it is available with $\operatorname{Fwd}=\bot$ and a table without a User Provider.
+**Ready:** $U$ is accepted, so $\operatorname{parent}(U)=R$, and owns $e^+$, whose far end $e^-\in\mathit{Mgmt}_R$.
+
+**First authority versus later delegation.** The first admin end is supplied at creation ($\mathit{Mgmt}_0$, SEL-14's first case) and handed on by transfer. `grantAdmin` exists only for later delegation through an existing admin end. The initialization uses neither $\operatorname{Fwd}$ nor $T$, so it is available with $\operatorname{Fwd}=\bot$ and a table without a User Provider. Steps 2–5 may share commits; each commit is legal under Core's step rules, since $SP$ owns $e^+$, $g$ and $f^+$ where it uses them.
 
 **SEL-1 (restated).** In the provisioning commit of $R$:
 - $\operatorname{dom}T=A(u,c,\Lambda)$;
 - each $T(n)$ is owned by $R$ with far end $o(\overline{D_{SP}(n)})$;
 - $R$'s data decodes to the standard registry with this $\operatorname{RInit}$.
 
-The hypotheses are SEL2.1's H1–H4, with the Session type replaced by the standard registry type.
+The hypotheses are SEL2.1's H1–H4, with the Session type replaced by the standard registry type, including H1's $\operatorname{Allow}(u,c,\mathsf{createSession})$ for the request served. In addition, $\mathit{Mgmt}_0=\{e^-\}$, with $e^+$ owned by $SP$ at that commit.
 
 **What $\operatorname{Fwd}$ bounds.** SEL-1 bounds the *initial table*. $\operatorname{Fwd}_{u,c}$ bounds what `resolve` at $R$ obtains upstream (SEL-11 (c)). In particular, with $\operatorname{Fwd}=\bot$, the names resolvable through $R$ at a state are those in $D_R$ at that state. $\operatorname{Fwd}$ does **not** bound the environment's whole capability reach. Executors may also hold endpoints by:
 - initial capabilities;
@@ -373,23 +379,28 @@ $$\operatorname{BoundAuthorized}_{u_0,\mathit{Del}}(m):\iff \exists c,u.\ \opera
 It implies SEL1's `Authorized(m)`. Contract:
 - **Ingress:** external input $m$ is committed only with $\operatorname{BoundAuthorized}$.
 - **Effect correspondence:** the commit's effects are those of action $a$ on target $r$, and on no other target. $r$ is resolved through endpoints $U$ holds, or through `lookup`/`resolve`/admin requests to $R$. Never by name alone.
-- **Keyed requests:** with a key in scope $(u,U)$:
-  - the first request is recorded with a receipt;
-  - the same key with an equal request returns the recorded receipt and dispatches nothing new;
-  - the same key with a different request is a conflict;
-  - unkeyed requests are not deduplicated;
-  - a receipt dropped by a restore is outside the guarantee.
+- **Ingress record (acceptance is not dispatch).** Finding the target may need lookups or resolves, which take several commits. So $U$ keeps a record per key $\kappa$ in scope $(u,U)$, with the discipline of SEL4's record:
+  - $\mathsf{Accepted}(q)$: the input was admitted and committed;
+  - $\mathsf{Dispatched}(q,\mathit{receipt})$: its dispatch write was made.
+
+  Rules:
+  - (I0) **Monotone.** Entries are never removed. $\mathsf{Accepted}(q)$ stays or becomes $\mathsf{Dispatched}(q,\cdot)$ for the same $q$, and $\mathsf{Dispatched}$ is never changed. A new entry requires the admitted input in that commit.
+  - (I1) **Dispatch from acceptance.** A commit writes a dispatch for $\kappa$ only if it changes $\mathsf{Accepted}(q)$ in its view to $\mathsf{Dispatched}(q,\mathit{receipt})$, and its writes for $\kappa$ are that dispatch. Acceptance and dispatch may be the same commit or different ones.
+  - (I2) **Retries.** An input with a recorded key and an equal request writes no dispatch; $U$ exposes the recorded status (accepted, or the receipt). An input with a recorded key and a different request is a conflict and writes nothing. Unkeyed requests are not deduplicated.
+  - (I3) **Lookups and resolves** that $U$ needs for a dispatch are keyed calls under SEL3's caller discipline, so delayed answers are matched to their call (SEL-4).
+  - An entry dropped by a restore is outside the guarantee.
 - **Egress:** results and events (task results, User Interaction prompts, authorization prompts) are exposed from committed data (an outbox), never from a Worker's memory. Observation through the External API is authorized by the same binding.
 
 Theorems:
 - **SEL-2 (restated).** Every committed external input of $U$ satisfies $\operatorname{BoundAuthorized}_{u_0,\mathit{Del}}$. Hence an input with a valid credential of a different principal, without a covering delegation, is never committed. Derived from the contract.
 - **SEL-15 (delivery, conditional on a read).** A dispatch for target $r$ is a write $w$ through the endpoint $p$ that $U$ resolved for $r$. Let $b=o(\bar p)$ at $w$. If $b$ owns $\bar p$ from $w$ until some commit that reads $w$'s message occurrence, then that commit is $b$'s (G5 occurrence, F2). Neither that a read happens nor delivery without retention is claimed.
-- **SEL-16 (keyed ingress).** In every retained history of $U$:
-  - (i) **receipt monotonicity:** once a receipt for key $\kappa$ is recorded, it is never changed;
-  - (ii) **dispatch correspondence:** each recorded keyed request has its dispatch writes in the commit that recorded it and in no other commit;
-  - (iii) **conflict:** a commit reading a request with a recorded key and a different request dispatches nothing for it.
+- **SEL-16 (keyed ingress).** In every retained history of $U$ whose commits satisfy I0–I2, starting from the empty record, for every key $\kappa$:
+  - (i) **monotonicity:** once $\mathsf{Accepted}(q)$ is recorded, every later record for $\kappa$ is $\mathsf{Accepted}(q)$ or $\mathsf{Dispatched}(q,\cdot)$, and a recorded receipt is never changed;
+  - (ii) **at most one dispatch:** at most one commit writes a dispatch for $\kappa$, namely the commit introducing $\mathsf{Dispatched}$;
+  - (iii) **dispatch grounded in acceptance:** that commit's view, or an earlier commit, has $\mathsf{Accepted}(q)$, introduced by a commit that admitted the input;
+  - (iv) **retry and conflict:** commits after the introduction write no further dispatch for $\kappa$.
 
-  This is the analogue of SEL-3 for the receipt record.
+  This is the analogue of SEL-3 for the ingress record. The proof pattern is the same: linkage, I0, and a backward search.
 
 ## D5. Auth Service and credential mediation (amends SEL1; relations unchanged)
 
@@ -403,7 +414,7 @@ Theorems:
 | `authenticate(k)` | $\operatorname{Auth}(k)=(u,c)$, and the result is $(u,c)$ |
 | `authorize(u, c, q)` | $\operatorname{Allow}(u,c,q)$ |
 | `validateDelegation(ctx, q)` | $q$ within the scope of the delegation recorded for $ctx$ |
-| `acquireCredential(u, r, σ)` | the requester presented a credential or delegation context that the service authenticated as $u$ or as acting for $u$ within scope. The result is a **reference** $\iota$ with $\operatorname{CredentialFor}(\iota,u,r,\sigma)$ |
+| `acquireCredential(u, r, σ)` | both: (i) the requester presented a credential or delegation context that the service authenticated as $u$ (with claims $c$), or as acting for $u$ within a scope covering $\mathsf{access}(r,\sigma)$; and (ii) $\operatorname{Allow}(u,c,\mathsf{access}(r,\sigma))$, SEL1's relation with $\mathcal Q$'s access decision. The result is a **reference** $\iota$ with $\operatorname{CredentialFor}(\iota,u,r,\sigma)$. An authenticated user has no credential for a resource without (ii) |
 | `resolveAuthorization(…)`, `refreshCredential(ι)` | the external flow's completion for the recorded request, and the same $(u,r,\sigma)$ |
 
 **Answers are evidence of relations, not identity.** An ok-answer to `authorize(u, c, q)` says that $\operatorname{Allow}(u,c,q)$ holds; it does not say that the requester is $u$. A consumer acting on a request links the answer to that request itself:
@@ -419,7 +430,9 @@ Theorems:
 Answers on other channels and identities claimed in messages carry no authority. Every consumer keeps its own acceptance policy and effect obligations.
 
 **Credentials ($H_{\mathrm{cred}}$).**
-- Committed data contains references and request state only, never secret material.
+- Committed data, **message payloads in the journal included**, contains references and request state only, never secret material.
+- A credential $k\in\mathcal K$ carried in a request (SEL1, SEL3) is therefore an **opaque reference** or a token whose appearance in committed data the deployment accepts: for example a short-lived signed token, or a handle only the Auth Service can resolve outside the model. $\operatorname{Auth}$ interprets it. Long-lived secrets and external access tokens stay outside committed data, behind references $\iota$.
+- This is a hypothesis about what the deployment puts into $\mathcal K$. The model's relations are unchanged.
 - A restore drops references from retained histories but does not revoke external grants.
 - An Entelia credential confers no authority on external resources.
 
@@ -462,6 +475,19 @@ A response whose $\iota$ is not in the record, for example one introduced in a c
 
 **Delivery to the Agent:** an ordinary keyed reply (SEL3).
 
+**Compatibility with T0–T3 (how the service is a Tool).** The human decision is **an input the service accepts**, not an external invocation its Worker performs.
+
+| Tool notion | User Interaction |
+|---|---|
+| record entry for $(\bar c,\kappa)$ | $\mathsf{intent}(\mathsf{ask}(q,A,\mathit{Obs}))$ while Pending (the record keeps $\iota$); $\mathsf{done}(\mathsf{ask}(\dots),r)$ once Resolved |
+| effect class | non-repeatable: T2 then requires the intent in the view before the result |
+| $\mathcal F_{UI}(s,\mathsf{ask}(q,A,\mathit{Obs}),s',r)$ | $s'$ records $\mathsf{Resolved}(u,r)$ for $\iota$ with $u\in A$, and $s$ records $\iota$ as Pending. The response read in that commit, admitted by $\operatorname{BoundAuthorized}$ (direct) or read through a recorded delegation end (delegated), is what $s'$ records |
+| $H_{\mathrm{NR}}$ (one invocation, in the introducing activation) | **vacuous:** the Worker starts no external operation. The prompt is committed data exposed through the External API, and the response is a later committed input. As with narrowing (SEL7), an open intent may be completed by any later activation |
+| T3 (`uncertain`) | never needed. The service may leave the entry pending |
+| T0, T1 | unchanged: the resolution is kept, and replies repeat it |
+
+A commit may admit the response and introduce the result together. $\mathcal F_{UI}$ relates the view state and the final state, and the admission check belongs to the ingress clause. No new execution-right rule is used.
+
 **SEL-18 (response correctness, per retained history).** Under CanonicalNames and the conformance of the User Interaction executor and of the delegating User executors, in every retained history of the User Interaction executor:
 - (a) every resolution is of an $\iota$ that was pending in that history;
 - (b) its responder is in $A$ with $\operatorname{BoundAuthorized}$: directly, or delegated, with the User executor's authorized commit identified by F2;
@@ -471,18 +497,24 @@ A response whose $\iota$ is not in the record, for example one introduced in a c
 
 ## D7. Pure standard Agent (amends SEL5; the general Agent unchanged)
 
-**Standard Agent** = SEL5 Agent (A1–A3) + **purity**:
-- every commit's data change and writes are related by $\mathcal F_A$ to its committed work state and the messages it reads on channels;
-- it commits no external input (SEM S6 / K4 ingress is not used by the Agent);
-- model inference, Workspace access, command execution, authentication and user interaction are obtained by calls to the corresponding service executors (Model, Workspace, Sandbox, Auth, User Interaction, Tool, MCP).
+**Standard Agent** = SEL5 Agent (A1–A3, unchanged) + **purity**:
+- **(Pu1)** it commits no external input (SEM S6 / K4 ingress is not used by the Agent);
+- **(Pu2)** model inference, Workspace access, command execution, authentication and user interaction are obtained by calls to the corresponding service executors (Model, Workspace, Sandbox, Auth, User Interaction, Tool, MCP). On the Worker side this is $H_{\mathrm{pure}}$ below.
 
-Purity is not determinism. It requires neither one commit per step, nor release, nor any architecture.
+**Purity is a contract about the boundary of external domain interaction, not about the Agent's internal algorithm.** In particular it keeps A1–A3 as they are:
+- stuttering commits, environment acceptance and Stop handling;
+- committed pending inputs in $x$ (`pend ++ rest`);
+- calls, provisioning requests and transfers written by stuttering commits that do not come from $\mathcal F_A$ (SEL5, "what A1 does not claim");
+- registry messages and other bookkeeping.
+
+None of these needs to pass through a harness transition. Purity is not determinism, and requires neither one commit per step, nor release, nor any architecture.
 
 **$H_{\mathrm{pure}}$ (Worker hypothesis).** The Agent's Worker obtains no external domain input and performs no external domain effect at all, **including inside the computation of $\mathcal F_A$**. That excludes direct model calls, file access, command execution and user prompts. Its only interactions are with the Engine Control API (acquire, observe, commit, release) and, outside the domain, with the Worker Observation API. The journal cannot show $H_{\mathrm{pure}}$.
 
 **SEL-19 (purity).**
-- (a) **On the journal:** no commit of a standard Agent contains external input.
-- (b) **Attribution:** under $H_{\mathrm{pure}}$ for the Agents, every external domain interaction in a run is performed by the Worker of some service executor, never by an Agent's Worker.
+- (a) **On the journal:** no commit of a standard Agent contains external input (Pu1).
+- (b) **Attribution:** under $H_{\mathrm{pure}}$ for the Agents, no external domain interaction in a run is performed by an Agent's Worker.
+- (c) **Attribution to services:** if moreover every non-Agent executor whose Worker performs external domain interaction is a service executor satisfying its service contract ($H_{\mathrm{svc}}$), then every external domain interaction is performed by a conforming service executor's Worker. Agent purity alone says nothing about other Core programs; (c) needs $H_{\mathrm{svc}}$.
 
 **Not claimed:** that every external effect corresponds to a successful service commit. A service Worker may invoke an external API and then fail or have its commit rejected; the external effect has happened without a commit. The existing distinctions stand:
 
@@ -510,10 +542,18 @@ Satisfying $\mathrm{In}_o$ does not oblige the Tool to accept: acceptance remain
 - **MCP adapter:** a description-sound Tool whose declared operations are the MCP server's advertised tools and whose answers are the server's results ($H_{\mathrm{MCP}}$), with credentials by D5. MCP, OAuth and transport are outside the model. It is a **witness**, not a kind.
 
 **File interface** (an optional predicate on a SEL7 instance; `Workspace.lean` unchanged). Operations `list`, `stat`, `read`, `write` and `delete`, within the scope.
-- **Consistency assumption ($H_W^{\mathrm{file}}$, external).** For each scope, the storage's operations performed for committed calls have a linearization $\prec$ by the storage. Each committed result agrees with $\prec$:
-  - a read returns the content of the $\prec$-last write or delete before it;
-  - list and stat agree with the same prefix of $\prec$.
-- **$\prec$ is the storage's order, not journal order.** Journal order and $\prec$ coincide only under an additional hypothesis (for example one Workspace executor whose Worker performs each operation inside its commit's computation, with no restore in between). The model states such hypotheses where used.
+- **Consistency assumption ($H_W^{\mathrm{file}}$, external).** All operations that actually reach the resource $w$ have a linearization $\prec$ by the storage. These include:
+  - operations performed for committed calls;
+  - operations whose commits failed or were rejected (a Worker wrote and then failed);
+  - operations of attempts dropped by a restore;
+  - authorized direct access, such as a Sandbox attached under $H_K$, and any other access the deployment permits.
+
+  Each **committed** result agrees with $\prec$: a read returns the content of the $\prec$-last write or delete before it, and list and stat agree with the same prefix of $\prec$.
+- **Neither journal order nor the sequence of committed calls determines the storage state.** A committed read may return a write whose commit never applied. The model claims nothing about which operations reached $w$; that is $H_W^{\mathrm{file}}$'s matter and the deployment's. A stronger statement, such as "a read returns the last committed write", needs an extra stated hypothesis, for example:
+  - one Workspace executor;
+  - no failed operation with effects;
+  - no direct access;
+  - no restore in the interval.
 - Out-of-scope operations are refused (W2).
 - **Skills** are content read through the file interface. A Skill's declared requirements grant nothing.
 
@@ -560,15 +600,15 @@ This is a conditional theorem about capability flow. It does not show that a reg
 |---|---|---|
 | SEL-1 | restated on the registry's initial table (D4.2) | Lean, new statement |
 | SEL-2 | principal-bound authorized ingress (D4.3) | derived |
-| SEL-11 | resolution (a)–(e): bounded forwarding, final local refusal, attenuation with provenance (Pv1–Pv3), static nearest binding, dynamic (D3.3) | Lean |
+| SEL-11 | resolution (a)–(e): bounded forwarding, final local refusal, attenuation with provenance (Pv1–Pv3, caller discipline on $d_r$), static nearest binding, dynamic (D3.3) | Lean |
 | SEL-12 | member record soundness under EnvKept and retention (D3.4) | Lean |
 | SEL-13 | member migration (a)–(f): transfer step vs commit, Detach, accessible unread requests, record after Attach, no revocation, restore (D3.5) | Lean |
 | SEL-14 | admin attenuation, registry-side ends (D3.2) | Lean |
 | SEL-15 | delivery conditional on a read and retention (D4.3) | Lean |
-| SEL-16 | keyed ingress: receipt monotonicity, dispatch correspondence, conflict (D4.3) | Lean |
+| SEL-16 | keyed ingress: monotone record, at most one dispatch, dispatch grounded in acceptance (possibly a later commit), retries (D4.3) | Lean |
 | SEL-17 | Auth answer soundness for the call's arguments (D5) | derived from SEL-4 |
 | SEL-18 | User Interaction response correctness per retained history (D6) | Lean |
-| SEL-19 | purity on the journal; attribution to service Workers (D7) | (a) Lean, (b) derived under $H_{\mathrm{pure}}$ |
+| SEL-19 | purity on the journal; no Agent Worker interaction; attribution to services under $H_{\mathrm{svc}}$ (D7) | (a) Lean, (b), (c) derived under $H_{\mathrm{pure}}$, $H_{\mathrm{svc}}$ |
 | SEL-20 | description soundness for ok-results (D8) | derived from SEL-4 |
 | SEL-21 | conditional capability flow with dynamic $K$, $H$ (D10) | Lean |
 | SEL-A | optional acyclicity over a segment (D3.6) | Lean, optional |
@@ -587,6 +627,11 @@ Definitions added in this round beyond the first draft. The others were reported
 | $\mathit{Obs}$ for User Interaction | resolved results must not be revealed to unauthorized users | the User Interaction contract | the Tool record has no observer set | observation by users outside $\mathit{Obs}$ |
 | $H_W^{\mathrm{file}}$ with $\prec$ | "last write" needs an order, and journal order is not the storage's | the file interface's external hypothesis | SEL7's $F_{\mathrm{op}}$ fixes no order | storages without a per-scope linearization of committed operations |
 | dynamic $K_t$, $H_t$ | confinement must follow dup, spawn and restore | SEL-21's statement | Core has no protected-set notion | nothing beyond SEL-21's hypotheses |
+| ingress record I0–I2 (third round) | acceptance and dispatch can be separate commits when the target is resolved dynamically, and retries must not dispatch twice | the User executor's contract | SEL4's record is about Tool results; this reuses its discipline (T0/T2 shape) for dispatch | a second dispatch for a key, and dispatches not grounded in an accepted input |
+| $\mathit{Mgmt}_0=\{e^-\}$ in the Session initialization (third round) | the first admin authority cannot come from `grantAdmin` | the Session Provider's policy | it is an instance of "initial admin end", already in SEL-14 | a session without an admin holder |
+| $H_{\mathrm{svc}}$ (third round) | whole-run attribution needs the non-Agent programs to conform | SEL-19 (c)'s hypothesis | Agent purity says nothing about other programs | nothing: a hypothesis |
+
+The keys of D3.3 add no definition: they are SEL3's caller discipline, applied to the registry as a caller.
 
 ## D13. Formalization plan
 
@@ -614,12 +659,12 @@ Definitions added in this round beyond the first draft. The others were reported
 | Criterion | Checked |
 |---|---|
 | S5-A Bootstrap | standard providers created and registered in Root |
-| S5-B Environments | a Session $(R,U)$ initialized by D4.2 from a channel request (E3) and from an external request (E0 or E2), with $\operatorname{Fwd}=\bot$ and no User Provider in $T$; a nested registry; a private provider registered with a description |
-| S5-C Resolution | resolve finds the Model Provider upstream; a locally denied name is not forwarded; budget 0 answers locally only; $\operatorname{Fwd}=\bot$ blocks upstream resolution; **two outstanding forwards whose answers arrive in either order, each request getting its own binding**; **a cyclic parent graph in which forwarding stops after $k$ forwards** |
-| S5-D Authorization and routing | an authorized task reaches its target; a wrong target or action is refused; a lookup end cannot register; **another principal's valid credential refused by $U$**; delivery not claimed when the far end moves (retention variant) |
+| S5-B Environments | a Session $(R,U)$ initialized by D4.2 from an external `createSession` with E0 or E2, $\operatorname{Fwd}=\bot$ and no User Provider in $T$; **the initial admin end $e^-\in\mathit{Mgmt}_0$ moves to $U$, and $SP$ keeps none**; **a `createSession` with a valid credential but without $\operatorname{Allow}(u,c,\mathsf{createSession})$ is dropped**; **a `grantAdmin` through a non-admin end refused**; a nested registry; a private provider registered with a description |
+| S5-C Resolution | resolve finds the Model Provider upstream; a locally denied name is not forwarded; budget 0 answers locally only; $\operatorname{Fwd}=\bot$ blocks upstream resolution; **two outstanding forwards whose answers arrive in either order, each request getting its own binding**; **a delayed answer to a forward already passed on is ignored, and a later forward uses a new key**; **a cyclic parent graph in which forwarding stops after $k$ forwards** |
+| S5-D Authorization and routing | an authorized task reaches its target; **deferred dispatch: an input accepted in one commit, the target resolved through $R$ over later commits, and the dispatch in a later commit; a retry while accepted dispatches nothing, and a retry after dispatch gets the receipt**; a wrong target or action is refused; a lookup end cannot register; **another principal's valid credential refused by $U$**; delivery not claimed when the far end moves (retention variant) |
 | S5-E Migration | a member migrated with consent; an unread request accessible to $R_2$ and read by it; an already-read request answered by $R_1$ before the transfer; existing bindings still usable; **an offer through an end outside $\operatorname{MigAllow}$, and a `moved` for an id without consent, not acted on** |
-| S5-F User Interaction | a direct and a delegated response; a wrong responder refused; a duplicate gets the recorded resolution; **an unauthorized user cannot obtain a resolved result**; a response for a request dropped by a restore refused |
-| S5-G Agentic and external | a pure Agent binds the Model Provider once and provisions three inferences; it **reads a Skill** through the file interface and uses Workspace, Sandbox, **a native Tool and MCP**; an external authorization with consent through the External API; a wrong-resource credential refused; Worker replacement. **A non-pure Agent (one that commits external input) fails the purity predicate** |
+| S5-F User Interaction | a question pending across several activations, resolved by a later activation (the Tool record T0–T3 on the run); a direct and a delegated response; a wrong responder refused; a duplicate gets the recorded resolution; **an unauthorized user cannot obtain a resolved result**; a response for a request dropped by a restore refused |
+| S5-G Agentic and external | a pure Agent binds the Model Provider once and provisions three inferences; it **reads a Skill** through the file interface and uses Workspace, Sandbox, **a native Tool and MCP**; an external authorization with consent through the External API; a wrong-resource credential refused; **an authenticated user without $\operatorname{Allow}(u,c,\mathsf{access}(r,\sigma))$ gets no credential**; Worker replacement. **A non-pure Agent (one that commits external input) fails the purity predicate** |
 | S5-H Recovery and confinement | keyed retry returns the receipt; same key with a different request conflicts; a restore; **a Tool commit that fails after its external call: no committed result, and the run records no claim about the external effect**; a second Session holds no protected end; **an attempt to pass a protected end through an intermediary outside $H$ falsifies SEL-21's hypothesis, and the run shows where** |
 
 ## D15. Record of corrections
@@ -670,3 +715,22 @@ Definitions added in this round beyond the first draft. The others were reported
 | confinement dynamics | $K_t$, $H_t$ under dup, spawn, reduction, restore; restores at or after $t_0$; conditional only | D10, SEL-21 |
 | SEL-A precision | acyclic at $t_0$; edges only by adoption or migration with the no-descendant condition; no other edge change | D3.6 |
 | additional negative acceptance cases | S5-C to S5-H, marked in bold | D14 |
+
+### Seventh review (third round, this revision)
+
+| Review item | Correction | Where |
+|---|---|---|
+| resolve keys: freshness among outstanding forwards allows reuse | SEL3's caller discipline on $d_r$ (no key reused on the channel; counter in data); late answers to removed keys ignored | D3.3 step 2, step 4, SEL-11 (c) |
+| binding provenance vs persistent access | stated separately; later connection only under retention | D3.3, SEL-11 (d) |
+| first admin capability | $\mathit{Mgmt}_0=\{e^-\}$, $R$'s spawn end; $SP$ moves $e^+$ to $U$ by transfer; `grantAdmin` only for later delegation | D4.2, SEL-1 |
+| createSession authorization | $\operatorname{Allow}(u,c,\mathsf{createSession})$ restated as the precondition; the unrequired channel-request path dropped | D4.2 |
+| acceptance vs dispatch | ingress record Accepted → Dispatched (I0–I3); SEL-16 restated: at most one dispatch, grounded in acceptance, possibly later | D4.3, SEL-16 |
+| migration preservation scope | (e) scoped to the transfer step and Detach's stated removals; the member is not a registry | D3.5, SEL-13 (e) |
+| Auth: authorization for the resource | `acquireCredential` needs authentication or delegation **and** $\operatorname{Allow}(u,c,\mathsf{access}(r,\sigma))$ | D5 |
+| credentials in requests vs no secrets in committed data | $\mathcal K$ holds opaque references or deployment-accepted tokens; journal payloads included in $H_{\mathrm{cred}}$ | D5 |
+| User Interaction vs T0–T3 and $H_{\mathrm{NR}}$ | human response as accepted input; $\mathcal F_{UI}$ on view and final state; non-repeatable class with $H_{\mathrm{NR}}$ vacuous (no invocation), as for narrowing | D6 |
+| Pure Agent keeps A1–A3 | purity = Pu1 + $H_{\mathrm{pure}}$ only; the first draft's "every data change and write related by $\mathcal F_A$" removed (it contradicted A1's stuttering freedom) | D7 |
+| whole-run attribution | SEL-19 (c) under $H_{\mathrm{svc}}$ | D7 |
+| Workspace storage order | $\prec$ over all operations that reach $w$, failed commits and direct access included; committed results agree with it | D8 |
+| boundary witnesses | initial admin authority, delayed resolve answers, deferred dispatch, createSession and access refusals, multi-activation User Interaction | D14 |
+
