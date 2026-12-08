@@ -23,50 +23,75 @@ namespace Entelia.SEL
 namespace Auth
 
 /-- D5: Auth requests, with credentials `K`, users `Usr`, claims `Cl`, decisions `Q`, delegation
-    contexts `Ctx`, external resources `Rs` and scopes `Sc`. `acquireCredential` presents a
-    credential (or a delegation context) and asks for access to `r` within `σ`. -/
-inductive Request (K Usr Cl Q Ctx Rs Sc : Type) where
+    contexts `Ctx`, external resources `Rs`, scopes `Sc`, credential references `Ref` and
+    external authorization flows `Flow`. `acquireCredential` presents a credential (or a
+    delegation context) and asks for access to `r` within `σ`; it may answer with a credential
+    reference or with a pending external flow (for example an OAuth consent), which
+    `resolveAuthorization` completes; `refreshCredential` renews a reference. -/
+inductive Request (K Usr Cl Q Ctx Rs Sc Ref Flow : Type) where
   | authenticate (k : K)
   | authorize (u : Usr) (c : Cl) (q : Q)
   | validateDelegation (ctx : Ctx) (q : Q)
   | acquireCredential (k : K) (r : Rs) (σ : Sc)
   | acquireCredentialFor (ctx : Ctx) (r : Rs) (σ : Sc)
+  | resolveAuthorization (f : Flow)
+  | refreshCredential (ι : Ref)
 
-/-- D5: Auth results, with credential references `Ref`. -/
-inductive Result (Usr Cl Ref : Type) where
+/-- D5: Auth results, with credential references `Ref` and flows `Flow`. -/
+inductive Result (Usr Cl Ref Flow : Type) where
   | identity (u : Usr) (c : Cl)
   | allowed
   | valid
   | credential (ι : Ref)
+  | pending (f : Flow)
 
 /-- D5: the external relations an Auth Service answers by: SEL1's `Auth` and `Allow`, the
-    access decision `access(r, σ)`, the delegation relation (`delegates ctx u q`: context `ctx`
-    is a delegation from `u` covering `q`), and `CredentialFor(ι, u, r, σ)`. -/
-structure Relations (K Usr Cl Q Ctx Rs Sc Ref : Type) where
+    access decision `access(r, σ)`, the delegation relation (`delegates ctx u c q`: context `ctx`
+    is a delegation from user `u` with claims `c` covering `q`), `CredentialFor(ι, u, r, σ)`,
+    the flow started for `(u, r, σ)` (`flowFor`), and its external completion (`completed`;
+    outside the model, like `Auth`). -/
+structure Relations (K Usr Cl Q Ctx Rs Sc Ref Flow : Type) where
   authorization : ExternalAuthorization K Usr Cl Q
   access : Rs → Sc → Q
-  delegates : Ctx → Usr → Q → Prop
+  delegates : Ctx → Usr → Cl → Q → Prop
   credentialFor : Ref → Usr → Rs → Sc → Prop
+  flowFor : Flow → Usr → Rs → Sc → Prop
+  completed : Flow → Prop
 
-variable {K Usr Cl Q Ctx Rs Sc Ref : Type}
+variable {K Usr Cl Q Ctx Rs Sc Ref Flow : Type}
 
-/-- D5: the relation between an Auth request and a result. `acquireCredential` requires both
-    authentication (or a covering delegation) and `Allow(u, c, access(r, σ))`. -/
-def AuthRelation (Rel : Relations K Usr Cl Q Ctx Rs Sc Ref) :
-    Request K Usr Cl Q Ctx Rs Sc → Result Usr Cl Ref → Prop
+/-- D5: the user and claims a credential request establishes: `Auth(k)` for a presented
+    credential, a covering delegation for a context; and `Allow(u, c, access(r, σ))` in both
+    cases. -/
+def Entitled (Rel : Relations K Usr Cl Q Ctx Rs Sc Ref Flow) (u : Usr) (r : Rs) (σ : Sc) :
+    Request K Usr Cl Q Ctx Rs Sc Ref Flow → Prop
+  | .acquireCredential k r' σ' => r' = r ∧ σ' = σ ∧ ∃ c, Rel.authorization.auth k = some (u, c) ∧
+      Rel.authorization.allow u c (Rel.access r σ)
+  | .acquireCredentialFor ctx r' σ' => r' = r ∧ σ' = σ ∧ ∃ c, Rel.delegates ctx u c (Rel.access r σ) ∧
+      Rel.authorization.allow u c (Rel.access r σ)
+  | _ => False
+
+/-- D5: the relation between an Auth request and a result. A credential (or a pending flow) for
+    `(r, σ)` requires authentication or a covering delegation **and**
+    `Allow(u, c, access(r, σ))`; completing a flow gives a credential for the flow's
+    `(u, r, σ)` once the flow is completed; a refresh keeps `(u, r, σ)`. -/
+def AuthRelation (Rel : Relations K Usr Cl Q Ctx Rs Sc Ref Flow) :
+    Request K Usr Cl Q Ctx Rs Sc Ref Flow → Result Usr Cl Ref Flow → Prop
   | .authenticate k, .identity u c => Rel.authorization.auth k = some (u, c)
   | .authorize u c q, .allowed => Rel.authorization.allow u c q
-  | .validateDelegation ctx q, .valid => ∃ u, Rel.delegates ctx u q
-  | .acquireCredential k r σ, .credential ι => ∃ u c, Rel.authorization.auth k = some (u, c) ∧
-      Rel.authorization.allow u c (Rel.access r σ) ∧ Rel.credentialFor ι u r σ
-  | .acquireCredentialFor ctx r σ, .credential ι => ∃ u, Rel.delegates ctx u (Rel.access r σ) ∧
-      Rel.credentialFor ι u r σ
+  | .validateDelegation ctx q, .valid => ∃ u c, Rel.delegates ctx u c q
+  | q@(.acquireCredential _ r σ), .credential ι => ∃ u, Entitled Rel u r σ q ∧ Rel.credentialFor ι u r σ
+  | q@(.acquireCredentialFor _ r σ), .credential ι => ∃ u, Entitled Rel u r σ q ∧ Rel.credentialFor ι u r σ
+  | q@(.acquireCredential _ r σ), .pending f => ∃ u, Entitled Rel u r σ q ∧ Rel.flowFor f u r σ
+  | q@(.acquireCredentialFor _ r σ), .pending f => ∃ u, Entitled Rel u r σ q ∧ Rel.flowFor f u r σ
+  | .resolveAuthorization f, .credential ι => Rel.completed f ∧ ∃ u r σ, Rel.flowFor f u r σ ∧ Rel.credentialFor ι u r σ
+  | .refreshCredential ι, .credential ι' => ∃ u r σ, Rel.credentialFor ι u r σ ∧ Rel.credentialFor ι' u r σ
   | _, _ => False
 
 /-- D5: an Auth Service: a Tool whose external semantics introduces only results related to
     their requests by `AuthRelation`. -/
-def Sound {E Msg S Key : Type} (Rel : Relations K Usr Cl Q Ctx Rs Sc Ref)
-    (T : Tool E Msg S Key (Request K Usr Cl Q Ctx Rs Sc) (Result Usr Cl Ref)) : Prop :=
+def Sound {E Msg S Key : Type} (Rel : Relations K Usr Cl Q Ctx Rs Sc Ref Flow)
+    (T : Tool E Msg S Key (Request K Usr Cl Q Ctx Rs Sc Ref Flow) (Result Usr Cl Ref Flow)) : Prop :=
   ∀ s q s' r, T.F s q s' r → AuthRelation Rel q r
 
 end Auth

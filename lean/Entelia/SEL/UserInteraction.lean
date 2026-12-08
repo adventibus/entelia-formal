@@ -9,16 +9,22 @@
   be completed by any later activation.
 
   * Request identity: a channel name `ι` allocated in the commit that introduces the intent
-    (`IdentityAllocated`) and kept (`IdentityKept`); read as one name of the run under
-    CanonicalNames (CEM G3), a hypothesis of the theorems that use it.
-  * `𝓕_UI` (`ResolvesPending`): the result `r` is introduced with the state change that turns
-    `ι` from pending into `resolved(u, r)` with `u` an allowed responder.
-  * `ResponseAdmitted`: a resolution is admitted directly (a stored input whose credential
-    verifies to `u` and is allowed the response) or delegated (a response read through a
-    recorded delegation end).
+    (`IdentityAllocated`), kept (`IdentityKept`), and distinct for distinct calls
+    (`IdentityInjective`); read as one name of the run under CanonicalNames (CEM G3), a
+    hypothesis of the theorems that use it.
+  * `𝓕_UI` (`ResolvesPending`) and, tied to the exact record entry, `ResultFromIdentity`: a
+    commit introduces `done(q, r)` for `(c̄, κ)` only with the state change that turns the
+    identity recorded **for `(c̄, κ)`** from pending into `resolved(u, r)`, `u` an allowed
+    responder.
+  * `ResponseAdmitted`: a resolution of `ι` with `(u, r)` is admitted directly (a stored input
+    that submitted `(ι, r)` and whose credential verifies to `u`, allowed the response) or
+    delegated (a response message `(ι, u, r)` read through a recorded delegation end; its
+    grounding in the User executor's authorized input is `DelegatedResponseGrounding`, with
+    `UserExecutor.ResponsesAuthorized`).
 
-  SEL-18 is derived from SEL-3 (one introducing commit per key, results kept, per retained
-  history) with these clauses. Observation through the External API (`Obs`) is an interface
+  SEL-18: (a), (c) from SEL-3 (one introducing commit per key, results kept, per retained
+  history) with `ResultFromIdentity` and `IdentityInjective`; (b) direct from
+  `ResponseAdmitted`, delegated from `DelegatedResponseGrounding`. Observation through the External API (`Obs`) is an interface
   condition with no definition here.
 -/
 
@@ -51,14 +57,15 @@ inductive Status (Usr Ans : Type) where
 end UserInteraction
 
 /-- D6: a User Interaction service: its Tool, the request identity of a call and the status of
-    an identity read from its state, the stored direct-response input of an identity, the
-    external relations and the response decision, the delegation ends read from data, and the
+    an identity read from its state, the stored direct-response input of an identity and the
+    response `(ι, r)` an input submits, the external relations and the response decision, the delegation ends read from data, and the
     delegated response messages `(ι, u, r)`. -/
 structure UserInteractionService (E Msg S Key Qn Usr Ans Inp K Cl Q : Type) where
   tool : Tool E Msg S Key (UserInteraction.Ask Qn Usr) Ans
   identity : S → Endpoint E → Key → Option E
   status : S → E → Option (UserInteraction.Status Usr Ans)
   evidence : S → E → Option Inp
+  responseOf : Inp → Option (E × Ans)
   authorization : ExternalAuthorization K Usr Cl Q
   cred : Inp → K
   respond : E → Q
@@ -90,6 +97,20 @@ def IdentityAllocated (h : List (CommittedExecution E C)) : Prop :=
         ∃ (j : Nat), (∃ p σ, cm.steps[j]? = some (LocalStep.duplicate p ι σ)) ∨
           ∃ v σ, cm.steps[j]? = some (LocalStep.spawn v ι σ)
 
+/-- D6: distinct calls have distinct identities, at the end of every commit. -/
+def IdentityInjective (h : List (CommittedExecution E C)) : Prop :=
+  ∀ cm ∈ h, ∀ st', UI.tool.finalState cm = some st' → ∀ cb κ cb' κ' ι,
+    UI.identity st'.state cb κ = some ι → UI.identity st'.state cb' κ' = some ι → cb = cb' ∧ κ = κ'
+
+/-- D6, the result and the call's identity: a commit that introduces `done(q, r)` for `(c̄, κ)`
+    (not `done` in its view) turns the identity recorded for `(c̄, κ)` in its view from pending
+    into `resolved(u, r)` with `u ∈ A`. -/
+def ResultFromIdentity (h : List (CommittedExecution E C)) : Prop :=
+  ∀ cm ∈ h, ∀ st st', UI.tool.viewState cm = some st → UI.tool.finalState cm = some st' →
+    ∀ cb κ q r, st'.record cb κ = some (.done q r) → (∀ q' r', st.record cb κ ≠ some (.done q' r')) →
+      ∃ ι u, UI.identity st.state cb κ = some ι ∧ UI.status st.state ι = some .pending ∧
+        UI.status st'.state ι = some (.resolved u r) ∧ u ∈ q.responders
+
 /-- D6: a recorded identity is kept by every commit that does not end the executor (it is the
     same in the pending and resolved statuses). -/
 def IdentityKept (h : List (CommittedExecution E C)) : Prop :=
@@ -97,23 +118,25 @@ def IdentityKept (h : List (CommittedExecution E C)) : Prop :=
     ∀ cb κ ι, UI.identity st.state cb κ = some ι → UI.identity st'.state cb κ = some ι
 
 /-- D6, responses: a commit that turns `ι` from pending into `resolved(u, r)` admits the
-    response directly (the stored input for `ι` has a credential verifying to `u`, allowed the
-    response to `ι`) or delegated (it reads, through a delegation end of its view, a response
-    message `(ι, u, r)`). A resolved identity is never changed. -/
+    response directly (the stored input for `ι` submitted `(ι, r)` and has a credential
+    verifying to `u`, allowed the response to `ι`) or delegated (it reads, through a delegation
+    end of its view, a response message `(ι, u, r)`). A resolved identity is never changed. -/
 def ResponseAdmitted (h : List (CommittedExecution E C)) : Prop :=
   ∀ cm ∈ h, ∀ st st', UI.tool.viewState cm = some st → UI.tool.finalState cm = some st' →
     ∀ ι,
       (∀ u r, UI.status st.state ι = some (.resolved u r) → UI.status st'.state ι = some (.resolved u r)) ∧
       ∀ u r, UI.status st.state ι = some .pending → UI.status st'.state ι = some (.resolved u r) →
-        (∃ m c, UI.evidence st'.state ι = some m ∧ UI.authorization.auth (UI.cred m) = some (u, c) ∧
-            UI.authorization.allow u c (UI.respond ι)) ∨
+        (∃ m c, UI.evidence st'.state ι = some m ∧ UI.responseOf m = some (ι, r) ∧
+            UI.authorization.auth (UI.cred m) = some (u, c) ∧ UI.authorization.allow u c (UI.respond ι)) ∨
           ∃ p μ, UI.delegationEnd cm.view.data p ∧ ReadsMessage cm p μ ∧ UI.response μ = some (ι, u, r)
 
 /-- D6: the User Interaction contract on a retained history: the Tool contract T0–T3, and the
-    identity and response clauses. -/
+    identity, result and response clauses. -/
 structure Contract (h : List (CommittedExecution E C)) : Prop where
   tool : UI.tool.Contract h
   allocated : UI.IdentityAllocated h
+  injective : UI.IdentityInjective h
+  result : UI.ResultFromIdentity h
   kept : UI.IdentityKept h
   admitted : UI.ResponseAdmitted h
 

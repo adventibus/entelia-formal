@@ -6,13 +6,16 @@
   A Session is the configuration `(R, U, 𝒫)`: a standard registry `R` (`StandardRegistry`), a
   User executor `U` and the authorization policy. There is no Session program.
 
-  * D4.2 the Session Provider: a provider of standard registries. A session request is
-    external input with credential `k` and decision `createSession`. For `Auth(k) = (u, c)` and
+  * D4.2 the Session Provider: a provider of standard registries. A session request carries a
+    credential `k` and the decision `createSession`; it arrives as external input or as a
+    channel request (for example from a User executor that found the provider by `resolve` in
+    any registry). For `Auth(k) = (u, c)` and
     a view `Λ`, the allowed names are
       `A(u, c, Λ) = {n ∈ dom D_SP : Allow(u, c, access(n)) ∧ D_SP(n) ∈ O^Λ}`;
     the grants are `{D_SP(n) : n ∈ A}` without repetition, the child's data decodes to the
     registry's initial table with exactly the names of `A` and descriptions `Δ_SP|_A`, and its
-    environment is E0 or E2 (an external request has no requester to deliver E3). The
+    environment is E0 or E2, or E3 for a channel request (an external request has no requester
+    to deliver E3; Core's `ProvisioningEnvironment` allows `Pending` only with a handover). The
     obligation on the commit: the table is linked to the grants (`TableGranted`, carried over)
     and the child's initial admin ends are exactly its spawn end (`AdminInitial`, `Mgmt₀ = {ē}`;
     the provider keeps `e⁺` and later moves it to `U`). The rest of the initialization (D4.2
@@ -20,7 +23,13 @@
   * D4.3 principal binding: `BoundAuthorized` adds to SEL1's `Authorized` that the verified user
     is the executor's principal or holds a covering delegation.
   * D4.3 the User executor's ingress record (`Ingress`): per key, `accepted(m)` then
-    `dispatched(m, receipt)`, I0–I2. Acceptance and dispatch may be different commits.
+    `dispatched(m, receipt)`, I0–I2. Acceptance and dispatch may be different commits. A
+    dispatch is exactly one message occurrence, carrying the input's action, written through
+    the route the executor recorded for the input's target; `dispatched` is introduced only
+    with it.
+  * D6 (delegated path): `ResponsesAuthorized`, a User executor writes a User Interaction
+    response `(ι, u, r)` only for a recorded input that submitted `(ι, r)` and whose credential
+    verifies to `u`, allowed its decision.
 -/
 
 import Entelia.SEL.Registry
@@ -64,34 +73,37 @@ variable {K Usr Cl Q Nm Dsc : Type} [DecidableEq Nm] (SP : SessionProvider E Msg
 def AllowedName (u : Usr) (c : Cl) (Λ : LocalView E C) (n : Nm) : Prop :=
   ∃ g, SP.names.lookup n = some g ∧ SP.authorization.allow u c (SP.access n) ∧ Λ.owned g
 
-/-- D4.2 `Prov_Session(Λ, ρ, m, v, G)`: an external session request `m` with credential `k` and
-    `Auth(k) = (u, c)` with
+/-- D4.2 `Prov_Session(Λ, ρ, m, v, G)`: a session request `m` (external, `ρ = none`, or a channel
+    request through `ρ`) with credential `k` and `Auth(k) = (u, c)` with
     1. `Allow(u, c, createSession)`;
     2. `G = {D_SP(n) : n ∈ A(u, c, Λ)}`, without repetition;
     3. `v` decodes to an initial table with exactly the names of `A(u, c, Λ)`, each once, and
        descriptions `Δ_SP|_A`;
-    4. the child is registry data with RegistryRef `Self` (E0) or an endpoint (E2; that it is
-       one of the child's access ends is the environment clause, `ProvisioningEnvironment`). -/
-def prov (Λ : LocalView E C) (ρ : Option (Endpoint E)) (m : Msg) (v : C) (G : List (Endpoint E)) : Prop :=
-  ρ = none ∧ ∃ k u c, SP.sessionRequest m = some k ∧ SP.authorization.auth k = some (u, c) ∧
+    4. the child is registry data with RegistryRef `Self` (E0), an endpoint (E2) or `Pending`
+       (E3, channel requests only); which endpoint is allowed is the environment clause,
+       `ProvisioningEnvironment`. -/
+def prov (Λ : LocalView E C) (_ρ : Option (Endpoint E)) (m : Msg) (v : C) (G : List (Endpoint E)) : Prop :=
+  ∃ k u c, SP.sessionRequest m = some k ∧ SP.authorization.auth k = some (u, c) ∧
     SP.authorization.allow u c SP.createSession ∧
     G.Nodup ∧ (∀ g, g ∈ G ↔ ∃ n, SP.AllowedName u c Λ n ∧ SP.names.lookup n = some g) ∧
     (∃ T, SP.sessionInit v = some (u, c, T) ∧ (T.map Prod.fst).Nodup ∧
       ∀ n, n ∈ T.map Prod.fst ↔ SP.AllowedName u c Λ n) ∧
     (∃ Δ, SP.sessionDescriptions v = some Δ ∧
       ∀ n δ, Δ.lookup n = some δ ↔ SP.AllowedName u c Λ n ∧ SP.descriptions.lookup n = some δ) ∧
-    SP.ρE.isRegistry v ∧ (SP.ρE.registryRef v = some .self ∨ ∃ f, SP.ρE.registryRef v = some (.endpoint f))
+    SP.ρE.isRegistry v ∧ (SP.ρE.registryRef v = some .self ∨ (∃ f, SP.ρE.registryRef v = some (.endpoint f)) ∨
+      ∃ hh, SP.ρE.registryRef v = some (.pending hh))
 
 /-- D4.2 (SEL-1 item 2): every datum that decodes to a session registry's initial state
     decodes, in the SEM instance `I`, to the standard registry type `tR` with an `Init` state. -/
 def RegistryTyped (I : Entelia.Specialized.Instance E C) (tR : I.T) : Prop :=
   ∀ v u c T, SP.sessionInit v = some (u, c, T) → ∃ s, I.dec v = some ⟨tR, s⟩ ∧ I.Init tR s
 
-/-- D4.2: the Session Provider's role. Its requests arrive as external input; no channel
-    request is accepted. -/
+/-- D4.2: the Session Provider's role. Channel requests are accepted at intake when they are
+    session requests; the credential and `createSession` are checked by `Prov_Session` at the
+    spawn. -/
 def role : Provider.Role E Msg where
   isRequest m := ∃ k, SP.sessionRequest m = some k
-  accepts _ _ _ := False
+  accepts _ _ m := ∃ k, SP.sessionRequest m = some k
   prov := SP.prov
 
 /-- D4.2 clause 3, on the commit (SEL2.1 carried over): each table entry `(n, f)` is the
@@ -105,12 +117,13 @@ def TableGranted (v : C) (acc : List (Provider.AccessGrant E)) : Prop :=
 def AdminInitial (v : C) (q : Endpoint E) : Prop := SP.sessionAdmin v = some [q.dual]
 
 /-- D4.2, the effect obligation of a commit with view `Λ` and steps `lw` that spawns a child at
-    index `i` (spawn end `q`, data `v`, access grants `acc`) for the external request `m`: the
-    external provisioning effect of C4.2 with `Prov_Session`, no handover and `N = []`, the
+    index `i` (spawn end `q`, data `v`, access grants `acc`, handover `hand`) for the request `m`
+    through `ρ` (`none`: external): the provisioning effect of C4.2 with `Prov_Session`, the
     table linked to the grants, and the first admin end. -/
-def ProvisioningEffect (m : Msg) (Λ : LocalView E C) (lw : List (LocalStep E C)) (S : List Nat) (i : Nat)
-    (q : Endpoint E) (v : C) (acc : List (Provider.AccessGrant E)) : Prop :=
-  Provider.ProvisioningEffect (ProvisioningEnvironment SP.ρE) SP.role m none [] Λ lw S i q v acc none ∧
+def ProvisioningEffect (m : Msg) (ρ : Option (Endpoint E)) (N : List (Endpoint E)) (Λ : LocalView E C)
+    (lw : List (LocalStep E C)) (S : List Nat) (i : Nat) (q : Endpoint E) (v : C)
+    (acc : List (Provider.AccessGrant E)) (hand : Option (Provider.Handover E)) : Prop :=
+  Provider.ProvisioningEffect (ProvisioningEnvironment SP.ρE) SP.role m ρ N Λ lw S i q v acc hand ∧
     SP.TableGranted v acc ∧ SP.AdminInitial v q
 
 end SessionProvider
@@ -149,24 +162,33 @@ def Entry.input {Inp Rcpt : Type} : Entry Inp Rcpt → Inp
 
 end Ingress
 
-/-- D4.3: a User executor: the external relations, the credential and decision of an input,
-    its principal and delegations read from data, its ingress record read from data, and the
-    dispatch messages with their keys. -/
-structure UserExecutor (E Msg K Usr Cl Q Key Inp Rcpt : Type) where
+/-- D4.3: a User executor: the external relations, the credential, decision, action and target
+    of an input, its principal and delegations read from data, its ingress record read from
+    data, the endpoint it recorded for a target (its route, obtained through endpoints it holds
+    or by `lookup`/`resolve`), and the dispatch messages with their key and action. -/
+structure UserExecutor (E Msg K Usr Cl Q Key Inp Rcpt Act Tgt : Type) where
   authorization : ExternalAuthorization K Usr Cl Q
   cred : Inp → K
   dec : Inp → Q
+  action : Inp → Act
+  target : Inp → Tgt
   principal : MessageMultiset Msg → Option Usr
   delegations : MessageMultiset Msg → Usr → Q → Prop
   record : MessageMultiset Msg → Key → Option (Ingress.Entry Inp Rcpt)
-  dispatchKey : Msg → Option Key
+  route : MessageMultiset Msg → Tgt → Endpoint E → Prop
+  dispatch : Msg → Option (Key × Act)
 
 namespace UserExecutor
 
-variable {Key Inp Rcpt : Type} (U : UserExecutor E Msg K Usr Cl Q Key Inp Rcpt)
+variable {Key Inp Rcpt Act Tgt : Type} (U : UserExecutor E Msg K Usr Cl Q Key Inp Rcpt Act Tgt)
 
 /-- The record is empty. -/
 def RecordEmpty (d : C) : Prop := ∀ κ, U.record d κ = none
+
+/-- A dispatch for key `κ` with action `a` in commit `cm`: a message occurrence written through
+    `p` (Core's `MessageOccurrence`, copy index included). -/
+def DispatchIn (cm : CommittedExecution E C) (κ : Key) (mo : MessageOccurrence Msg) (p : Endpoint E) (a : Act) : Prop :=
+  WriteIn cm mo p ∧ U.dispatch mo.message = some (κ, a)
 
 /-- D4.3 I0 (monotone record, admitted inputs): in every commit that does not end the executor,
     a `dispatched` entry is kept; an `accepted(m)` entry is kept or becomes `dispatched(m, ·)`;
@@ -180,18 +202,38 @@ def RecordMonotone (h : List (CommittedExecution E C)) : Prop :=
       ∃ u₀, U.principal cm.view.data = some u₀ ∧
         BoundAuthorized U.authorization U.cred U.dec u₀ (U.delegations cm.view.data) e.input)
 
-/-- D4.3 I1–I2 (dispatch from acceptance): a commit writes a dispatch for `κ` only if its view
-    has `accepted(m)` for `κ` and its end has `dispatched(m, r)`. Retries of a dispatched or
-    conflicting key therefore write no dispatch. -/
+/-- D4.3 I1–I2 (dispatch from acceptance, effect correspondence):
+    * a dispatch occurrence for `κ` in a commit is for the input `m` that the view has accepted
+      for `κ` (or that the commit admits, with no entry in the view); it carries `m`'s action, is
+      written through the route the view records for `m`'s target, the commit ends with
+      `dispatched(m, ·)`, and it is the commit's only dispatch occurrence for `κ`;
+    * a commit that ends with `dispatched(m, r)` not in its view writes a dispatch for `κ`.
+    Retries of a dispatched or conflicting key therefore write no dispatch. -/
 def DispatchFromAcceptance (h : List (CommittedExecution E C)) : Prop :=
-  ∀ cm ∈ h, ∀ p μ κ, U.dispatchKey μ = some κ → WritesMessage cm p μ →
-    ∃ m, U.record cm.view.data κ = some (.accepted m) ∧
-      ∀ Λ', commitFinalView cm = some Λ' → ∃ r, U.record Λ'.data κ = some (.dispatched m r)
+  ∀ cm ∈ h, ∀ κ,
+    (∀ mo p a, U.DispatchIn cm κ mo p a →
+      ∃ m, (U.record cm.view.data κ = some (.accepted m) ∨ U.record cm.view.data κ = none) ∧
+        a = U.action m ∧ U.route cm.view.data (U.target m) p ∧
+        (∀ Λ', commitFinalView cm = some Λ' → ∃ r, U.record Λ'.data κ = some (.dispatched m r)) ∧
+        ∀ mo' p' a', U.DispatchIn cm κ mo' p' a' → mo' = mo) ∧
+    ∀ Λ' m r, commitFinalView cm = some Λ' → U.record Λ'.data κ = some (.dispatched m r) →
+      U.record cm.view.data κ ≠ some (.dispatched m r) → ∃ mo p a, U.DispatchIn cm κ mo p a
 
 /-- D4.3: the User executor's ingress contract I0–I2 on a retained history. -/
 structure Contract (h : List (CommittedExecution E C)) : Prop where
   monotone : U.RecordMonotone h
   dispatch : U.DispatchFromAcceptance h
+
+/-- D6, delegated responses: the User executor writes a User Interaction response `(ι, u, r)`
+    (`response`) only for an input `m` of its record, in the view or at the end of the commit,
+    that submitted `(ι, r)` (`responseOf`) and whose credential verifies to `u`, allowed `m`'s
+    decision. -/
+def ResponsesAuthorized {Id Ans : Type} (response : Msg → Option (Id × Usr × Ans)) (responseOf : Inp → Option (Id × Ans))
+    (h : List (CommittedExecution E C)) : Prop :=
+  ∀ cm ∈ h, ∀ p μ ι u r, response μ = some (ι, u, r) → WritesMessage cm p μ →
+    ∃ κ e, (U.record cm.view.data κ = some e ∨ ∃ Λ', commitFinalView cm = some Λ' ∧ U.record Λ'.data κ = some e) ∧
+      responseOf e.input = some (ι, r) ∧
+      ∃ c, U.authorization.auth (U.cred e.input) = some (u, c) ∧ U.authorization.allow u c (U.dec e.input)
 
 end UserExecutor
 

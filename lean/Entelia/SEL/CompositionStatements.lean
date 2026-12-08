@@ -8,7 +8,8 @@
   * SEL-14 `AdminAttenuation`, SEL-16 `IngressRecordCorrectness`: over a retained history linked
     from creation data (`Linked`, as `retained_linked` gives every retained history).
   * SEL-12 `MemberRecordSoundness`, SEL-13 `MigrationTransfer` and `AttachGrounding`, SEL-15
-    `ConditionalDelivery`, SEL-21 `CapabilityFlow`: over a CEM run.
+    `ConditionalDelivery`, SEL-18 (b) delegated `DelegatedResponseGrounding`, SEL-21
+    `CapabilityFlow`: over a CEM run.
 
   Parent and environment use Core's relation: `RegistryRefAt` reads RegistryRef from the
   executor's data in a state, `ParentAt` is `reg` (RegistryRef `Endpoint(d)`, `d` owned by the
@@ -16,8 +17,9 @@
 
   Derived results get no proposition here (D11): SEL-1, SEL-2 (from the Session Provider's and
   User executor's contracts with Core's V-1/V-2), SEL-11 (SEL-4 with the upstream registry as
-  replier and `ResolveResult` as its result relation; the chain by induction), SEL-17 and SEL-20
-  (SEL-4), SEL-18 (SEL-3 with the User Interaction clauses), SEL-19 (external input is
+  replier and `ResolveResult` as its result relation, with `ForwardRule` for the forwards; the
+  derivation is recorded in the draft, D16), SEL-17 and SEL-20 (SEL-4), SEL-18 (a), (c) and
+  direct (b) (SEL-3 with the User Interaction clauses), SEL-19 (external input is
   nondeterminism, SEM S6, and is not visible in a committed execution: purity and `H_pure` are
   hypotheses). SEL-A is optional and not stated in L1.
 -/
@@ -43,7 +45,7 @@ local notation "C" => MessageMultiset Msg
     from creation data `v` and satisfies `AdminAdded`: every admin end at the end of a commit
     `h_k` is an initial admin end (of `v`) or was added by `grantAdmin` in a commit `h_i`,
     `i ≤ k` (read through an admin end of its view, the registry's end of a dup across it). -/
-def AdminAttenuation {N K Key Req Mig : Type} (R : StandardRegistry N K E Msg Key Req Mig) : Prop :=
+def AdminAttenuation {N K Key Req : Type} (R : StandardRegistry N K E Msg Key Req) : Prop :=
   ∀ (v : C) (h : List (CommittedExecution E C)), Linked (some v) h → R.AdminAdded h →
     ∀ (k : Nat), ∀ cm Λ' e, h[k]? = some cm → commitFinalView cm = some Λ' → R.admin Λ'.data e →
       R.admin v e ∨ ∃ (i : Nat), ∃ cmi, i ≤ k ∧ h[i]? = some cmi ∧ R.GrantsAdmin cmi e
@@ -52,11 +54,14 @@ def AdminAttenuation {N K Key Req Mig : Type} (R : StandardRegistry N K E Msg Ke
     creation data `v` with an empty ingress record and satisfies I0–I2, for every key `κ`:
     (i) after a commit ending with `accepted(m)`, every later commit ends with `accepted(m)` or
         `dispatched(m, ·)`; after one ending with `dispatched(m, r)`, every later one keeps it;
-    (ii) at most one commit writes a dispatch for `κ`;
-    (iii) a commit writing a dispatch for `κ` has `accepted(m)` in its view, introduced by an
-          earlier commit whose input was authorized for the principal of its view. -/
-def IngressRecordCorrectness {K Usr Cl Q Key Inp Rcpt : Type} (U : UserExecutor E Msg K Usr Cl Q Key Inp Rcpt) :
-    Prop :=
+    (ii) at most one dispatch message occurrence for `κ` in the whole history (one logical
+         dispatch, not only one commit);
+    (iii) the dispatch is for an input `m` authorized for the principal of the view of the
+          commit that introduced it (an earlier commit, or the dispatching commit itself when it
+          admits the input), carries `m`'s action, and is written through the route recorded for
+          `m`'s target. -/
+def IngressRecordCorrectness {K Usr Cl Q Key Inp Rcpt Act Tgt : Type}
+    (U : UserExecutor E Msg K Usr Cl Q Key Inp Rcpt Act Tgt) : Prop :=
   ∀ (v : C) (h : List (CommittedExecution E C)), Linked (some v) h → U.RecordEmpty v → U.Contract h →
     ∀ κ,
       (∀ (i : Nat), ∀ cmi Λi m, h[i]? = some cmi → commitFinalView cmi = some Λi →
@@ -67,13 +72,12 @@ def IngressRecordCorrectness {K Usr Cl Q Key Inp Rcpt : Type} (U : UserExecutor 
         U.record Λi.data κ = some (.dispatched m r) →
         ∀ (k : Nat), ∀ cm Λ', i ≤ k → h[k]? = some cm → commitFinalView cm = some Λ' →
           U.record Λ'.data κ = some (.dispatched m r)) ∧
-      (∀ (i j : Nat), ∀ cmi cmj p p' μ μ', h[i]? = some cmi → h[j]? = some cmj →
-        U.dispatchKey μ = some κ → U.dispatchKey μ' = some κ →
-        WritesMessage cmi p μ → WritesMessage cmj p' μ' → i = j) ∧
-      (∀ (j : Nat), ∀ cmj p μ, h[j]? = some cmj → U.dispatchKey μ = some κ → WritesMessage cmj p μ →
-        ∃ m, U.record cmj.view.data κ = some (.accepted m) ∧
-          ∃ (i : Nat), ∃ cmi Λi, i < j ∧ h[i]? = some cmi ∧ commitFinalView cmi = some Λi ∧
-            U.record cmi.view.data κ = none ∧ U.record Λi.data κ = some (.accepted m) ∧
+      (∀ (i j : Nat), ∀ cmi cmj moi moj p p' a a', h[i]? = some cmi → h[j]? = some cmj →
+        U.DispatchIn cmi κ moi p a → U.DispatchIn cmj κ moj p' a' → i = j ∧ moi = moj) ∧
+      (∀ (j : Nat), ∀ cmj mo p a, h[j]? = some cmj → U.DispatchIn cmj κ mo p a →
+        ∃ m, a = U.action m ∧ U.route cmj.view.data (U.target m) p ∧
+          ∃ (i : Nat), ∃ cmi Λi e, i ≤ j ∧ h[i]? = some cmi ∧ commitFinalView cmi = some Λi ∧
+            U.record cmi.view.data κ = none ∧ U.record Λi.data κ = some e ∧ e.input = m ∧
             ∃ u₀, U.principal cmi.view.data = some u₀ ∧
               BoundAuthorized U.authorization U.cred U.dec u₀ (U.delegations cmi.view.data) m)
 
@@ -113,7 +117,7 @@ def EnvKept (M0 : RawState4 U E C) (ρE : EnvironmentInterpretation E C) (tr : L
     (a : ExecutorIdentity U) (d : Endpoint E) (j₁ j₂ : Nat) : Prop :=
   ∀ j, j₁ ≤ j → j ≤ j₂ → RegistryRefAt M0 ρE tr j a (.endpoint d) ∧ OwnerIs M0 (stateAt M0 tr j) a d
 
-variable {N K Key Req Mig : Type}
+variable {N K Key Req : Type}
 
 /-- SEL-12 (member record soundness), at trace index `j` of a CEM run with canonical names and
     empty initial payloads. Let the standard registry `r` have a retained history at `j` linked
@@ -124,7 +128,7 @@ variable {N K Key Req Mig : Type}
     `Endpoint(ē)` from that commit to `j`, and `r` keeps `e` over the same interval, then
     `parent_j(w) = r`. -/
 def MemberRecordSoundness (ℓ : C → C → Prop) (M0 : RawState4 U E C) (ρM : EnvironmentInterpretation E C)
-    (R : StandardRegistry N K E Msg Key Req Mig) : Prop :=
+    (R : StandardRegistry N K E Msg Key Req) : Prop :=
   ∀ (tr : List (TraceStep W X U E C)) (j : Nat) (creR : ExecutorIdentity U) (cm : CommittedExecution E C)
     (Λ' : LocalView E C) (e : Endpoint E),
     RunHypotheses ℓ M0 tr → CanonicalNamesAll tr → j ≤ tr.length →
@@ -155,22 +159,49 @@ def MigrationTransfer (ℓ : C → C → Prop) (M0 : RawState4 U E C) (ρM : Env
     (∀ p c, OwnerIs M0 (stateAt M0 tr j) c p → c ≠ creR1 → OwnerIs M0 (stateAt M0 tr (j + 1)) c p) ∧
     (RegistryRefAt M0 ρM tr (j + 1) creA (.endpoint e.dual) → ParentAt M0 ρM tr (j + 1) creA creR2 e.dual)
 
-/-- SEL-13 (d) (member migration: the Attach is grounded). Let a retained commit of `R₂` at `j`
-    Attach `e`: it reads `moved(μ, e)` through `q̄` for a consent `(μ, e, q̄)` of its view. If
-    every executor with a retained commit writing a `moved` message has `MovedOnTransfer` on its
-    retained history, then an earlier retained commit of some executor transfers `e` over `q`
-    (so, by SEL-13 (a), `e` went to the owner of `q̄`). -/
-def AttachGrounding (ℓ : C → C → Prop) (M0 : RawState4 U E C) (R : StandardRegistry N K E Msg Key Req Mig) : Prop :=
+/-- SEL-13 (d) (member migration: the Attach is grounded in the consented migration). Let a
+    retained commit of `R₂` at `j` Attach `e`: it reads `moved(μ, e)` through `q̄` for a consent
+    `(μ, e, q̄)` of its view. If every executor with a retained commit writing a `moved` message
+    has `MovedInDetach` on its retained history, then an earlier retained commit of some
+    executor `S` is the Detach + Transfer of exactly that migration: it transfers `e` over `q`,
+    has `(e, q)` offered under `μ` in its view, and `S` read `consent(μ, e)` through `q` in it
+    or before (so, by SEL-13 (a), `e` went to the owner of `q̄`). -/
+def AttachGrounding (ℓ : C → C → Prop) (M0 : RawState4 U E C) (R : StandardRegistry N K E Msg Key Req) : Prop :=
   ∀ (tr : List (TraceStep W X U E C)) (j : Nat) (creR2 : ExecutorIdentity U) (cm : CommittedExecution E C)
     (e : Endpoint E),
     RunHypotheses ℓ M0 tr → CanonicalNamesAll tr → j ≤ tr.length →
     cm ∈ retainedHistory creR2 (tr.take j) →
     (∀ creS, ∀ cms ∈ retainedHistory creS (tr.take j), ∀ p μm μ e', R.migration μm = some (.moved μ e') →
-      WritesMessage cms p μm → R.MovedOnTransfer (retainedHistory creS (tr.take j))) →
+      WritesMessage cms p μm → R.MovedInDetach (retainedHistory creS (tr.take j))) →
     ∀ μ qb μm, R.consented cm.view.data μ = some (e, qb) → R.migration μm = some (.moved μ e) →
       ReadsMessage cm qb μm →
-      ∃ creS, ∃ cms ∈ retainedHistory creS (tr.take j), cms.traceIndex < cm.traceIndex ∧
-        ∃ (i : Nat), cms.steps[i]? = some (LocalStep.transfer e qb.dual)
+      ∃ creS, ∃ (k : Nat), ∃ cms, (retainedHistory creS (tr.take j))[k]? = some cms ∧
+        cms.traceIndex < cm.traceIndex ∧
+        (∃ (i : Nat), cms.steps[i]? = some (LocalStep.transfer e qb.dual)) ∧
+        R.offered cms.view.data μ = some (e, qb.dual) ∧
+        ∃ ro, ReadOccurrence (retainedHistory creS (tr.take j)) ro qb.dual ∧
+          R.migration ro.message = some (.consent μ e) ∧ ro.step.1 ≤ k
+
+/-- SEL-18 (b), delegated responses. Let a retained commit of a User Interaction executor at `j`
+    read a response message `(ι, u, r)` through `p`. If every executor with a retained commit
+    writing a response message has `ResponsesAuthorized` on its retained history (a User
+    executor), then some retained commit wrote that message through `p̄`, for an input of the
+    writer's record that submitted `(ι, r)` and whose credential verifies to `u`, allowed its
+    decision. -/
+def DelegatedResponseGrounding {K Usr Cl Q Key Inp Rcpt Act Tgt Ans : Type} (ℓ : C → C → Prop) (M0 : RawState4 U E C)
+    (Ux : UserExecutor E Msg K Usr Cl Q Key Inp Rcpt Act Tgt) (response : Msg → Option (E × Usr × Ans))
+    (responseOf : Inp → Option (E × Ans)) : Prop :=
+  ∀ (tr : List (TraceStep W X U E C)) (j : Nat) (creI : ExecutorIdentity U) (cm : CommittedExecution E C)
+    (p : Endpoint E) (μ : Msg) (ι : E) (u : Usr) (r : Ans),
+    RunHypotheses ℓ M0 tr → CanonicalNamesAll tr → j ≤ tr.length →
+    cm ∈ retainedHistory creI (tr.take j) → response μ = some (ι, u, r) → ReadsMessage cm p μ →
+    (∀ creS, ∀ cms ∈ retainedHistory creS (tr.take j), ∀ p' μ' ι' u' r', response μ' = some (ι', u', r') →
+      WritesMessage cms p' μ' → Ux.ResponsesAuthorized response responseOf (retainedHistory creS (tr.take j))) →
+    ∃ creS, ∃ cms ∈ retainedHistory creS (tr.take j), cms.traceIndex < cm.traceIndex ∧ WritesMessage cms p.dual μ ∧
+      ∃ κ e, (Ux.record cms.view.data κ = some e ∨
+          ∃ Λ', commitFinalView cms = some Λ' ∧ Ux.record Λ'.data κ = some e) ∧
+        responseOf e.input = some (ι, r) ∧
+        ∃ c, Ux.authorization.auth (Ux.cred e.input) = some (u, c) ∧ Ux.authorization.allow u c (Ux.dec e.input)
 
 /-- SEL-15 (delivery, conditional on a read). A commit at `j` writes `μ` through `p`; `b` owns
     `p̄` from `j` to `j₂`; a commit at `j₂ > j` reads a payload containing `μ` through `p̄`. Then
@@ -189,12 +220,14 @@ def ConditionalDelivery (ℓ : C → C → Prop) (M0 : RawState4 U E C) : Prop :
 
 /-- SEL-21 (conditional capability flow). Over a run segment from `t₀`, with protected channels
     `K_j` and permitted holders `H_j` (monotone families over the segment) such that:
-    * at `t₀`, every end of a `K`-channel is owned by an `H`-executor;
-    * `K` grows only by dups across a `K`-end or by spawns of `H`-executors, and every dup across
-      a `K`-end is in `K`; every owner of an end of a protected spawn channel is in `H`;
-    * `H` grows only by executors new at that step, created by a commit of an `H`-executor that
-      spawns;
-    * every transfer of a `K`-end leaves it with an `H`-executor;
+    * every channel of `K_{t₀}` exists at `t₀`, and every end of it is owned by an `H`-executor;
+    * a channel enters `K` only when allocated at that step: by a dup across an end of a channel
+      of `K_{j+1}` (so chains of dups inside one commit are covered) or by a spawn of an
+      `H`-executor; every dup across an end of a `K_{j+1}` channel in the commit is in `K_{j+1}`;
+      every owner of an end of a protected spawn channel is in `H`;
+    * an executor enters `H` only as the executor created by a spawn step of a commit of an
+      `H`-executor (its creation identity `allocated(η, i, n)` from that record and step);
+    * every transfer of an end of a `K_{j+1}` channel leaves it with an `H`-executor;
     * every restore in the segment keeps the journal at `t₀`.
     Then at every trace index of the segment every end of a `K`-channel is owned by an
     `H`-executor. A conditional statement about capability flow: it does not show that a
@@ -202,21 +235,24 @@ def ConditionalDelivery (ℓ : C → C → Prop) (M0 : RawState4 U E C) : Prop :
 def CapabilityFlow (ℓ : C → C → Prop) (M0 : RawState4 U E C) : Prop :=
   ∀ (tr : List (TraceStep W X U E C)) (t₀ : Nat) (Kp : Nat → E → Prop) (Hp : Nat → ExecutorIdentity U → Prop),
     RunHypotheses ℓ M0 tr → CanonicalNamesAll tr → t₀ ≤ tr.length →
+    (∀ e, Kp t₀ e → ∃ σ c, OwnerIs M0 (stateAt M0 tr t₀) c ⟨e, σ⟩) →
     (∀ e σ c, Kp t₀ e → OwnerIs M0 (stateAt M0 tr t₀) c ⟨e, σ⟩ → Hp t₀ c) →
     (∀ j, t₀ ≤ j → j < tr.length → (∀ e, Kp j e → Kp (j + 1) e) ∧ ∀ c, Hp j c → Hp (j + 1) c) →
     (∀ j, t₀ ≤ j → j < tr.length → ∀ e, Kp (j + 1) e → ¬ Kp j e →
       ∃ st cre w x n lw, tr[j]? = some st ∧ st.label = .commit cre w x n lw ∧
-        ((∃ (i : Nat), ∃ q σ, lw[i]? = some (LocalStep.duplicate q e σ) ∧ Kp j q.channel) ∨
+        ((∃ (i : Nat), ∃ q σ, lw[i]? = some (LocalStep.duplicate q e σ) ∧ Kp (j + 1) q.channel) ∨
           (Hp j cre ∧ ∃ (i : Nat), ∃ v σ, lw[i]? = some (LocalStep.spawn v e σ)))) →
     (∀ j, t₀ ≤ j → j < tr.length → ∀ st cre w x n lw, tr[j]? = some st → st.label = .commit cre w x n lw →
-      (∀ (i : Nat), ∀ q f σ, lw[i]? = some (LocalStep.duplicate q f σ) → Kp j q.channel → Kp (j + 1) f) ∧
+      (∀ (i : Nat), ∀ q f σ, lw[i]? = some (LocalStep.duplicate q f σ) → Kp (j + 1) q.channel → Kp (j + 1) f) ∧
       (∀ (i : Nat), ∀ v f σ, lw[i]? = some (LocalStep.spawn v f σ) → Kp (j + 1) f →
         ∀ σ' c, OwnerIs M0 (stateAt M0 tr (j + 1)) c ⟨f, σ'⟩ → Hp (j + 1) c) ∧
       (∀ (i : Nat), ∀ p q, lw[i]? = some (LocalStep.transfer p q) → Kp (j + 1) p.channel →
         ∀ c, OwnerIs M0 (stateAt M0 tr (j + 1)) c p → Hp (j + 1) c)) →
     (∀ j, t₀ ≤ j → j < tr.length → ∀ c, Hp (j + 1) c → ¬ Hp j c →
-      ¬ ExistsAt M0 tr j c ∧ ∃ st cre w x n lw, tr[j]? = some st ∧ st.label = .commit cre w x n lw ∧ Hp j cre ∧
-        ∃ (i : Nat), ∃ v f σ, lw[i]? = some (LocalStep.spawn v f σ)) →
+      ∃ st cre w x n lw rec, tr[j]? = some st ∧ st.label = .commit cre w x n lw ∧ Hp j cre ∧
+        (stateAt M0 tr (j + 1)).k.J[(stateAt M0 tr j).k.J.length]? = some rec ∧
+        ∃ (s : Nat), ∃ a b v f σ, rec.steps[s]? = some (GlobalStep.spawn a b v f σ) ∧
+          c = .allocated rec.generation ((stateAt M0 tr j).k.J.length + 1) (s + 1)) →
     (∀ j, t₀ ≤ j → j < tr.length → ∀ st (i : Nat), tr[j]? = some st → st.label = .restore i →
       (stateAt M0 tr t₀).k.J.length ≤ i) →
     ∀ j, t₀ ≤ j → j ≤ tr.length → ∀ e σ c, Kp j e → OwnerIs M0 (stateAt M0 tr j) c ⟨e, σ⟩ → Hp j c

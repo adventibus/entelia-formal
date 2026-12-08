@@ -328,16 +328,26 @@ There is no Session program, kind or proxy. A registry need not have a User exec
 
 ### D4.2 Session Provider and a realizable initialization
 
-A configured provider (SEL9). As in SEL2.1, a session request $m$ is **external input** on the provider's External API: $\operatorname{cred}(m)=k$, $\operatorname{dec}(m)=\mathsf{createSession}$. The provider acts only if
+A configured provider (SEL9). A session request $m$ carries $\operatorname{cred}(m)=k$ and $\operatorname{dec}(m)=\mathsf{createSession}$. It arrives in one of two ways:
+- as **external input** on the provider's External API (SEL2.1);
+- as a **channel request** through $\rho$, for example from a User executor that found the provider by `resolve` in any registry. This is the established requirement of discovering and binding a Session Provider from an arbitrary registry; the third round's removal of this path is withdrawn (eighth review). The credential is the principal's, carried by the requester under its own principal binding (D4.3) and $H_{\mathrm{cred}}$.
+
+Either way, the provider acts only if
 
 $$\operatorname{Auth}(k)=(u,c)\ \land\ \operatorname{Allow}(u,c,\mathsf{createSession}).$$
 
-Authentication alone does not grant session creation. The first draft's channel-request path is dropped: no requirement for it was established, and SEL2.1 has none (rule 0).
+Authentication alone does not grant session creation.
 
 **Initialization, a sequence of ordinary commits of the Session Provider $SP$:**
-1. **Provision $R$** (external provisioning, Core Run E shape).
+1. **Provision $R$** (Core C4.1: external provisioning in Run E's shape, or ordinary provisioning with a handover).
    - Spawn $R$ over a spawn channel $e$: $SP$ keeps $e^+$, $R$ owns $e^-$.
-   - $R$'s environment is E0 ($\mathsf{Self}$; then $\operatorname{Fwd}$ never applies) or E2 (an endpoint among the provider's granted ends into a registry it holds). An external request has no requester to deliver E3 (C6.1).
+   - $R$'s environment:
+     - E0 ($\mathsf{Self}$; then $\operatorname{Fwd}$ never applies);
+     - E2 (an endpoint among the provider's granted ends into a registry it holds);
+     - for a channel request only, E3: $\mathsf{Pending}(h)$ on $R$'s handover end. The requester then delivers by inheritance (its own parent) or substitution.
+
+     An external request has no requester to deliver E3 (C6.1).
+   - For a channel request, the handover gives the requester $\bar h$, an ordinary (non-admin) endpoint to $R$, with the ok-answer (P).
    - $\operatorname{RInit}$:
      - $T(n)$ is the granted endpoint for $D_{SP}(n)$, for exactly the allowed names $A(u,c,\Lambda)$ (SEL2.1 clause 3 and `TableGranted`, carried over);
      - $\Delta_T=\Delta_{SP}|_{A}$;
@@ -346,7 +356,9 @@ Authentication alone does not grant session creation. The first draft's channel-
 2. **Request a User executor** over the provider's configured User Provider endpoint. This is an ordinary channel provisioning request by $SP$, with initial data naming $u_0:=u$ and RegistryRef $\mathsf{Pending}$ (E3). The User Provider hands $U$'s end $g$ to $SP$ (P).
 3. **Deliver $U$'s environment** by substitution (E3): $SP$ dups across $e^+$, creating $f$ with $f^+$ at $SP$ and $f^-$ at $R$ (Rule 5.5). It transfers $f^+$ over $g$ to $U$ and writes `env(f⁺)`. Then $\operatorname{reg}(U)=o(f^-)=R$.
 4. **Supply the initial admin authority to $U$:** $SP$ transfers $e^+$ over $g$ to $U$. Admin authority **moves**; it is not duplicated. $SP$ keeps no admin end of $R$.
-5. **Leave:** $SP$ transfers $g$ over itself to $U$ ($p=q$, Remark 5.6a). $U$ then owns both ends and may reduce the channel. $SP$ keeps nothing of the session.
+5. **Leave:** $SP$ keeps nothing of the session.
+   - **External request:** $SP$ transfers $g$ over itself to $U$ ($p=q$, Remark 5.6a). $U$ then owns both ends and may reduce the channel.
+   - **Channel request:** $SP$ transfers $g$ over $\rho$ to the requester, which thereby holds a connection to $U$ (and $\bar h$ to $R$): an authenticated registry and User executor.
 6. $U$ accepts its environment.
 
 **Ready:** $U$ is accepted, so $\operatorname{parent}(U)=R$, and owns $e^+$, whose far end $e^-\in\mathit{Mgmt}_R$.
@@ -746,21 +758,23 @@ New modules: `SEL/Registry.lean`, `SEL/Auth.lean`, `SEL/UserInteraction.lean`, `
 | D3.2 `grantAdmin`, admin ends registry-side, effect obligation for $\mathit{Mgmt}$ | `GrantsAdmin` (dup across an admin end $\rho$; the registry's new end is admin), `AdminAdded` |
 | D3.3 `resolve` as a SEL3 call, results | `Resolution`, `protocol`, `resolve`, `resolveAccepts` |
 | D3.3 Pv2 / the registry's own answers | `ResolveResult` (local fresh binding or passed from the recorded forward; `notFound` only without an entry), `ResolveGrounded` (`KeyedGrounded` per end) |
-| D3.3 step 2, non-branching | `ForwardWrite`, `ResolveRead`, `ForwardRuleIn`, `ForwardRule` |
+| D3.3 step 2, non-branching over message occurrences, fresh keys, the record $F$ | `WriteIn`, `ReadIn` (Core's `MessageOccurrence`, copy index included), `ForwardWrite`, `ResolveRead`, `ForwardRuleIn`, `ForwardKeysFresh`, `ForwardRecordIn`, `ForwardRule` |
 | D3.4 member record, member side | `Attaches`, `MemberRecord`, `MemberNotices` |
-| D3.5 offer, consent, Detach + Transfer, `moved` | `OfferRule`, `ConsentRule`, `DetachTransfer`, `MovedOnTransfer` |
-| D4.2 Session Provider, `createSession`, E0/E2, first admin end | `SessionProvider.prov`, `role`, `TableGranted`, `AdminInitial`, `ProvisioningEffect`, `RegistryTyped` |
+| D3.5 offer (fresh id, no registry members), consent, Detach + Transfer (aliases, descriptions, records, admin ends, forwards, accepted work), `moved` | `OfferRule`, `ConsentRule`, `DetachTransfer`, `MovedInDetach`; fields `registryMember`, `pendingFrom`, `described` |
+| D4.2 Session Provider, external and channel requests, `createSession`, E0/E2/E3, first admin end | `SessionProvider.prov`, `role`, `TableGranted`, `AdminInitial`, `ProvisioningEffect` (with $\rho$, $N$, handover), `RegistryTyped` |
 | D4.3 principal binding | `BoundAuthorized`, `authorized_of_boundAuthorized` |
-| D4.3 ingress record I0–I2 | `Ingress.Entry`, `UserExecutor`, `RecordMonotone`, `DispatchFromAcceptance`, `UserExecutor.Contract` |
-| D5 Auth requests, results, relations | `Auth.Request`, `Auth.Result`, `Auth.Relations`, `Auth.AuthRelation`, `Auth.Sound` |
-| D6 User Interaction as a Tool | `UserInteractionService`, `ResolvesPending` ($\mathcal F_{UI}$), `ToolFits` (non-repeatable), `IdentityAllocated`, `IdentityKept`, `ResponseAdmitted`, `Contract` |
+| D4.3 ingress record I0–I2, effect correspondence (action, target route, one occurrence), `dispatched` only with its dispatch | `Ingress.Entry`, `UserExecutor` (`action`, `target`, `route`, `dispatch`), `DispatchIn`, `RecordMonotone`, `DispatchFromAcceptance`, `UserExecutor.Contract` |
+| D6 delegated responses (User executor side) | `UserExecutor.ResponsesAuthorized` |
+| D5 Auth requests (incl. `resolveAuthorization`, `refreshCredential`), results (incl. pending flows), relations; credentials need authentication or delegation **and** `Allow` on both paths | `Auth.Request`, `Auth.Result`, `Auth.Relations` (`flowFor`, `completed`), `Auth.Entitled`, `Auth.AuthRelation`, `Auth.Sound` |
+| D6 User Interaction as a Tool; identity per call, distinct; result tied to the call's identity; responses tied to identity, value and authorization | `UserInteractionService` (`responseOf`), `ResolvesPending` ($\mathcal F_{UI}$), `ToolFits` (non-repeatable), `IdentityAllocated`, `IdentityInjective`, `ResultFromIdentity`, `IdentityKept`, `ResponseAdmitted`, `Contract` |
 | D8 description soundness | `Operations`, `Operations.Sound` |
 | D3.1 parent, EnvKept | `RegistryRefAt`, `ParentAt` (Core's `reg`), `EnvKept` |
 | SEL-12 | `MemberRecordSoundness` |
 | SEL-13 (a), (e); (d) | `MigrationTransfer`; `AttachGrounding` |
 | SEL-14 | `AdminAttenuation` |
 | SEL-15 | `ConditionalDelivery` |
-| SEL-16 | `IngressRecordCorrectness` |
+| SEL-16 | `IngressRecordCorrectness` (one dispatch occurrence in the whole history) |
+| SEL-18 (b) delegated | `DelegatedResponseGrounding` |
 | SEL-21 | `CapabilityFlow` |
 
 ### Formalization findings and choices (for review)
@@ -790,4 +804,45 @@ New modules: `SEL/Registry.lean`, `SEL/Auth.lean`, `SEL/UserInteraction.lean`, `
 10. **Removed with SEL2.2:** `Session.allow`, `Session.listAccepts` and `SessionTyped` (now `RegistryTyped`). `prov` requires registry data with E0 or E2; that an E2 endpoint is one of the child's access ends is Core's `ProvisioningEnvironment`, inside `ProvisioningEffect`.
 
 Next, after the correspondence review: proofs of SEL-12, SEL-13 (a), (d), SEL-14, SEL-15, SEL-16 and SEL-21; then witnesses and runs (D13, D14).
+
+### L1 correspondence corrections (eighth review, 2026-12-08)
+
+The review approved the design and found that several L1 definitions were weaker than the specification. Each counterexample is now excluded by a definition:
+
+| Finding | Correction |
+|---|---|
+| non-branching identified occurrences by (step, message), losing multiplicity | Core's `MessageOccurrence` (copy index) via `WriteIn`/`ReadIn`; distinct forward occurrences have distinct sources and distinct keys |
+| $F$ entries could be inserted, replaced or kept arbitrarily | `ForwardRecordIn`: an entry is added only with its forward, never replaced, removed only with a reply to the requester (or when the requester end is gone); passing consumes it (`ReadsUpstreamBinding`); keys never reused in the history (`ForwardKeysFresh`), so late answers cannot match later forwards |
+| SEL-11 is more than SEL-4 | derivation recorded below |
+| dispatch identified only by key | `UserExecutor` gains `action`, `target`, `route`; a dispatch carries the input's action through the route recorded for its target (effect correspondence) |
+| one commit ≠ one dispatch | exactly one dispatch occurrence per key per commit; SEL-16 (ii) is now one occurrence in the whole history |
+| `dispatched` without a dispatch | introducing `dispatched` requires the commit's dispatch occurrence |
+| UI identities could be shared | `IdentityInjective` |
+| UI result not tied to the call's identity | `ResultFromIdentity`: the identity recorded for $(\bar c,\kappa)$ is the one resolved |
+| UI evidence not tied to identity and value | direct: the stored input submitted $(\iota,r)$ (`responseOf`); delegated: `UserExecutor.ResponsesAuthorized` and the run statement `DelegatedResponseGrounding` |
+| delegated credential path missed `Allow` | `Auth.Entitled`: both paths need authentication or delegation **and** $\operatorname{Allow}(u,c,\mathsf{access}(r,\sigma))$ |
+| `resolveAuthorization`, `refreshCredential` missing | added, with pending flows (`flowFor`, `completed`; the flow itself external) |
+| migration id, registry exclusion, consent ↔ transfer ↔ attach, descriptions, accepted work | `OfferRule` (fresh allocated id, `¬registryMember`), `DetachTransfer` (`pendingFrom`, `described`), `MovedInDetach` (`moved` only in the Detach of the offered and consented migration); `AttachGrounding` concludes that exact Detach |
+| intra-commit dup chains | dup closure stated against $K_{j+1}$ |
+| initial protected channels might not exist | existence at $t_0$ required |
+| $H$ growth not tied to the spawn | the new executor's creation identity is `allocated(η, i, n)` of that record and spawn step |
+| channel-based Session provisioning dropped | restored (D4.2), with E3 and handover; the external path kept |
+
+**SEL-11 derivation (recorded; no further Lean statement).**
+1. **One hop (c).** Let $r$ pass $g$ for $(\rho,\kappa)$. By `ResolveGrounded` at $r$, `ResolveResult` gives either:
+   - a local fresh binding (Core R-5 shape); or
+   - `ReadsUpstreamBinding`: an answer `reply(κ', ok(bound g₀))` read through $d_r$ for $F(\kappa')=(\rho,\kappa)$.
+
+   For the answer, $F(\kappa')$ was added only with $r$'s forward of key $\kappa'$, sourced by the read of $(\rho,\kappa)$ with $n\notin\operatorname{dom}D_r$ and $\operatorname{Fwd}$ (`ForwardRuleIn`, `ForwardRecordIn`). By `ForwardKeysFresh`, the caller discipline holds for $\kappa'$ on $d_r$. SEL-4, with the parent's `ResolveGrounded` as (C2), gives the parent's commit that read that forward and introduced `bound g₀` by its own `ResolveResult`.
+2. **Chain (c).** Induction on the number of hops, each hop by step 1. The budget decreases by one per hop (`ForwardRuleIn`'s $k'+1$), so the chain ends at a local binding within $k$ hops.
+3. **(a).** Per commit, forward occurrences inject into resolve read occurrences of budget $k'+1$ (`ForwardRuleIn`). Each upstream read occurrence is matched to a unique forward occurrence by SEL-4's call correspondence, and a single forward occurrence can be read at most once (G5 accounting). So the forwards caused by one request form a path, not a tree, of length at most $k$. No completion is claimed.
+4. **(b)** is the entry condition of `ForwardRuleIn`.
+5. **(d)** is (c) with the stability hypotheses, plus R-5 for the binding's meaning and retention for later states.
+6. **(e)** is (a)–(c) without them.
+
+If the review prefers, (a)'s path property can be stated and proved as a Lean lemma at the proof stage. It needs only the definitions above.
+
+**Still without definitions:** the external hypotheses (D16 item 9). The file interface's operation contract is the SEL7 Workspace contract (W0–W3 with $F_{\mathrm{op}}$); its storage consistency $H_W^{\mathrm{file}}$ stays external.
+
+**Gates:** green after these corrections (build, axioms, no gaps, leanchecker), and L2 unchanged.
 
