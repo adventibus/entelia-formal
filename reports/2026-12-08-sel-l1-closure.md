@@ -168,3 +168,18 @@ No contract, Engine relation or execution rule is added. The four gates pass.
 ## 8. Approval
 
 The L1 definitions and theorem statements were approved at `7178f84` (2026-12-08), including `NarrowsIn`/`Narrows` and the decisions of §6. L2 proves the five propositions unchanged, in `SEL/Proofs/`. Any counterexample found during the proofs is reported before the specification changes.
+
+## 9. L2 proofs (2026-12-08)
+
+The five approved propositions are proved at `b609ec6`, unchanged. No definition, statement, hypothesis or lower model changed: since `7178f84` the Lean diff touches only `SEL/Proofs/`, `SEL.lean` and `Checks.lean`. No counterexample was found. The four gates are green, with only `propext` and `Quot.sound`.
+
+| Proposition | Theorem | Proof idea |
+|---|---|---|
+| `ToolRecordCorrectness` | `tool_record_correctness` | linkage makes each commit's final state the next commit's view; T0 keeps entries and `done` forward; a backward search finds the introducing commit |
+| `ScopeAttenuation` | `scope_attenuation` | W0 keeps entries forward; each narrowing link narrows (W1); an invariant gives every entry a chain from an initial scope; under compatibility, `within` follows |
+| `CallCorrespondence` | `call_correspondence` | a retained read is a journal read (realization under canonical names); G5 and `originFrom_of_run` give a retained writer; (C2) gives the replier's read of the call; the same step traces it back to a write through `c`, and (C3) fixes `q` |
+| `ObservableWrite` | `observable_write` | invariant over held rights (`ViewIncomingWritten`): a message in an endpoint's incoming payload was written through the peer below `observedAt` (at acquire, by G5) or by the right's own executor (own commits, by the local-path lemma, with renaming the identity under canonical names). A read with no own write of `μ` reads from the right's view; the hypothesis excludes own records, so the write is below `observedAt`. (b) follows from (a) |
+| `CallReplyBoundary` | `call_reply_boundary` | the earliest write `k₂` (constructive minimum); its retained commit (`originFrom_of_run`); (C2) gives a read of the call at or before it in the replier's history, which is in journal order; G5 on the journal just after that read gives a write of the call through `c` before it, by `a` (C3′), so before `k₂` |
+
+Notes for the review. D-4 (`held_views_related`) is not used: SEL-10.1 needs only the positivity of incoming payloads, not their exact accounting, and no name-reuse argument (G3). The journal order of retained histories is re-derived in `Proofs/` from Core's exported `linkedInvariantAt_step`; Core's `retained_linked` keeps that fact internal. `omega` was avoided where it introduced `Classical.choice`.
+
