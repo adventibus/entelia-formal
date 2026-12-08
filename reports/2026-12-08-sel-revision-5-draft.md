@@ -1,14 +1,19 @@
 # SEL revision 5: specification draft (exact semantics)
 
-**Draft, 2026-12-08, `docs/sel-spec`, base `adbfab4`.**
+**Draft, 2026-12-08, `docs/sel-spec`.**
+- **First round:** `44deb1d`, base `adbfab4`.
+- **Second round:** corrected in place after the sixth review. That review approved the architecture and scope in principle and required semantic corrections before L1. Its findings are recorded in D15.
 
 - **Source:** proposal revision 4 (`reports/2026-12-08-sel-revision-5-proposal.md`), approved in principle with corrections by the fifth review.
-- **Status:** a draft for review. It replaces or extends the `spec/sel.md` sections named below **on approval only**, as revision 4's draft did. Until then `spec/sel.md` and Lean are unchanged.
+- **Status:** a draft for review. It replaces or extends the `spec/sel.md` sections named below **on approval only**. Until then `spec/sel.md` and Lean are unchanged.
 - **Unchanged:** Foundations, EM, DEM, SEM, CEM, Core v0.1.0 and the Engine execution contract.
 
 Reading notes:
 - $o_t$ is endpoint ownership at state $t$, and $\mathsf{reg}$, `RegistryRef`, E0–E3, R-1–R-5, X2, P/V-1/V-2, G3 and G5 are Core's and CEM's (`core.md` C4–C7, `cem.md`).
 - "Standard" means a program SEL defines. Every standard program is a Core program, $\mathcal B^{\mathrm{SEL}}_\tau\subseteq\mathcal L^{\mathrm{Core}}_\tau$, and its contract is a hypothesis of SEL's theorems, never a condition for execution.
+- **Two Foundation facts used throughout:**
+  - (F1) In one step, only endpoints the acting executor owns change owner. Transfer (Rule 5.6) moves one owned endpoint; spawn and dup (Rules 5.4, 5.5) create new channels; reduction (Rule 4.14) removes a channel whose two ends one executor owns.
+  - (F2) By G5 (`write_owner`), the writer through $p$ is $p$'s owner at the write, so a message read through $q$ was written by the owner of $\bar q$ at its write.
 
 ## D0. Impact on existing SEL definitions and proofs (checked, not assumed)
 
@@ -17,19 +22,19 @@ Reading notes:
 - `SEL.Statements`;
 - the four proof files themselves.
 
-`SEL.Session`, `SEL.Discovery`, `SEL.Provisioning` and `SEL.Agent` are **not** in the closure.
+`SEL.Session`, `SEL.Discovery`, `SEL.Provisioning` and `SEL.Agent` are **not** in the closure. The sixth review re-checked this independently.
 
-**Consequence.** The five L2 theorems stay valid exactly as long as `Authorization`, `Call`, `Tool`, `Workspace` and `Statements` are unchanged. This draft is written to keep them unchanged. Every revision 5 definition is a new module or a change to a module outside the closure. The four gates will confirm it after L1.
+**Consequence.** The five L2 theorems stay valid as long as `Authorization`, `Call`, `Tool`, `Workspace`, `Statements` and the lower models are unchanged. This draft keeps them unchanged; every revision 5 definition is a new module or a change outside the closure. **The final confirmation is the full build, axiom audit and checker after the revised definitions are added (L1).** Until then the claim rests on the import analysis.
 
 | Existing item | Revision 5 | Lean impact |
 |---|---|---|
-| SEL1 `ExternalAuthorization`, `Authorized` | kept. The Auth Service (D5) is a Tool instance that answers by these relations | none (`Authorization.lean` unchanged) |
-| SEL2.1 Session Provider (`SessionProvider`, `prov`, `TableGranted`, `ProvisioningEffect`) | **replaced** by the Session Provider policy of D4 (child: a registry with initial table) | `Session.lean` rewritten. Not in the L2 closure |
+| SEL1 `ExternalAuthorization`, `Authorized` | kept. The User executor adds a principal binding (D4.3) as a separate predicate over these relations | none (`Authorization.lean` unchanged) |
+| SEL2.1 Session Provider (`SessionProvider`, `prov`, `TableGranted`, `ProvisioningEffect`) | **replaced** by the Session Provider policy of D4 (child: a standard registry with initial table) | `Session.lean` rewritten. Not in the L2 closure |
 | SEL2.2 Session program (`Session.allow`, `Session.listAccepts`, `SessionTyped`) | **replaced** by the configuration $(R,U,\mathcal P)$ and the User executor (D4) | as above |
 | SEL3 Call, `KeyedGrounded` | kept | none |
 | SEL4 Tool T0–T3 | kept. User Interaction, Auth Service and Model are instances | none |
 | SEL5 Agent A1–A3 | kept. Purity added as a separate predicate (D7) | `Agent.lean` gains a predicate. Not in the closure |
-| SEL6 Describing, listing, `TableAgrees` | kept. The standard registry describes (D3.2) | `Discovery.lean`: `TableAgrees` is now used for the standard registry. Not in the closure |
+| SEL6 Describing, listing, `TableAgrees` | kept. Operation descriptions are added in a new module (D8) | `Discovery.lean` unchanged or extended outside the closure |
 | SEL7 Workspace W0–W3 | kept. The file interface is a separate predicate on an instance (D8) | none (`Workspace.lean` unchanged) |
 | SEL8 Sandbox, SEL9 `Prov_cfg`, `InitLinked`, `InitTyped` | kept | none |
 | SEL10 patterns | kept | none |
@@ -47,14 +52,25 @@ Reading notes:
 - the capabilities it supplies;
 - its external-implementation hypotheses.
 
-Serialization, transport, SDKs, Worker placement and Worker strategy are not fixed. SEL defines only what Core does not derive and independent programs need to agree on (minimality).
+Serialization, transport, SDKs, Worker placement and Worker strategy are not fixed. SEL defines only what Core does not derive and independent programs need to agree on (minimality). SEL does not become another Core: no new composition relation where Core's suffices.
 
 **Completion criterion.** SEL is complete when:
 - the standard programs are defined and individually correct;
 - the meaning of inputs, acceptance, state change, outputs and authority is fixed for the compositions users make of them, from authenticated ingress to observed result;
-- representative compositional runs exercise those compositions, including refusals, wrong routing, registration and removal, human input, scoped Workspace access, an external MCP invocation and recovery.
+- representative compositional runs exercise those compositions, including the negative cases of D13.
 
-**Scope.** Standard environment (D3), Session (D4), Auth (D5), User Interaction (D6), pure standard Agent (D7), external functionality with MCP as the first adapter and the Workspace file interface (D8), Model and Tool patterns (D9), confinement (D10). **Excluded:** A2A, ACP and other protocols; registry migration (deferred); a universal acyclicity invariant; global hierarchy management; revocation of distributed capabilities; Engine state, primitives, execution restrictions or control-plane mechanisms.
+The runs are minimal non-vacuity witnesses, not tests of every implementation.
+
+**Scope.** Standard environment (D3), Session (D4), Auth (D5), User Interaction (D6), pure standard Agent (D7), external functionality with MCP as the first adapter and the Workspace file interface (D8), Model and Tool patterns (D9), confinement (D10).
+
+**Excluded:**
+- A2A, ACP and other external protocols;
+- registry migration (deferred);
+- a universal acyclicity invariant;
+- global hierarchy management;
+- revocation of distributed capabilities;
+- exactly-once guarantees across abandoned histories;
+- Engine state, primitives, execution restrictions, mandatory activation strategies and control-plane mechanisms.
 
 ## D2. Interfaces (new section)
 
@@ -69,38 +85,49 @@ Serialization, transport, SDKs, Worker placement and Worker strategy are not fix
 
 **External input path.** All steps are existing mechanisms:
 1. external request $(\text{target},\text{operation},\text{key},\text{input},\text{credential})$ to a **User executor** (D4.3) through the External API;
-2. authentication and authorization (D5 or VerifiedAuth);
+2. authentication, authorization and binding to the executor's principal (D4.3);
 3. the input is committed by the User executor's Worker (K4 ingress);
 4. target resolution through endpoints the User executor holds, or through `lookup` and `resolve` (D3);
 5. an ordinary channel write;
-6. the target reads it.
+6. the target reads it, if it runs.
 
-**Delivery** to the intended executor holds under a retention hypothesis: the target owns the far end from the dispatch to the read. The endpoint name alone never establishes it (D4.3, SEL-15).
+Delivery is stated in SEL-15.
 
 ## D3. The standard environment (new section; replaces nothing)
 
 ### D3.1 Parent and membership are Core's environment relation
 
-For an executor $a$ whose committed RegistryRef is $\mathsf{Endpoint}(d_a)$, with $a$ owning $d_a$ at $t$ and $o_t(\bar d_a)$ running the standard registry:
+For an executor $a$ at state $t$, $\operatorname{parent}_t(a)$ is defined when:
+- (i) $a$'s committed data records RegistryRef $\mathsf{Endpoint}(d_a)$;
+- (ii) $a$ owns $d_a$;
+- (iii) $o_t(\bar d_a)$ runs the standard registry.
+
+Then
 
 $$\operatorname{parent}_t(a):=\mathsf{reg}_t(a)=o_t(\bar d_a).$$
 
-It is undefined otherwise: $\mathsf{Self}$ (an independent registry), $\mathsf{Pending}$ (before acceptance), no registry use, or $d_a$ not owned. This is a notation for Core's relation, not a new one. By M4 it is a partial function. By Core acceptance, once $a$ is ready its RegistryRef stays $\mathsf{Endpoint}(d_a)$, so $\operatorname{parent}$ changes only if $a$ gives up $d_a$ or the owner of $\bar d_a$ changes.
+It is undefined otherwise: $\mathsf{Self}$ (an independent registry), $\mathsf{Pending}$ (before acceptance), no RegistryRef, or $d_a$ not owned. This is a notation for Core's relation, not a new one. By M4 it is a partial function.
+
+**Stability is a hypothesis, not a consequence.** Core's acceptance clause fixes what an accepted executor does on reading another `env` message. It does not make RegistryRef invariant under every commit. Keeping the environment is a composition hypothesis (C6.2). SEL uses the same hypothesis by name:
+
+$$\operatorname{EnvKept}(a,d_a,[t_1,t_2]):\iff \forall t\in[t_1,t_2],\ \operatorname{RegistryRef}_t(a)=\mathsf{Endpoint}(d_a)\land o_t(d_a)=a.$$
+
+On an interval with $\operatorname{EnvKept}$, $\operatorname{parent}$ changes exactly when the owner of $\bar d_a$ changes. The standard programs of this section keep their environment by their own contracts. Other programs may not.
 
 - **Adoption** is E3 delivery followed by acceptance:
   - inheritance gives the requester's parent;
   - framing makes the delivering registry the parent;
   - substitution gives another registry the requester holds an endpoint into.
-- **Membership is not registration.** Entries may name members or non-members (Core's general table). A member is named by registering $\bar d_a$.
+- **Membership is not registration.** Entries may name members or non-members (Core's general table). Membership is never recorded as "direct members only".
 - **Binding is not membership.** A lookup or resolve result changes no RegistryRef.
-- **Root:** $u$'s environment endpoint is $e_0^+$, so $\operatorname{parent}(u)=\mathrm{Root}$, with no change to the initial state (`core.md` C7).
+- **Root's initial User.** Core's User data records no RegistryRef (C11.1), so $\operatorname{parent}(u)$ is undefined. $e_0^+$ is $u$'s administrative endpoint to Root, used as such; SEL does not claim it is an environment.
 
 ### D3.2 The standard registry program
 
 One program: Core's Generic Registry, which is also describing (SEL6), with the following parameters and protocols. No other registry type exists.
 
 **State (in data).**
-- $D:\mathrm{Name}\rightharpoonup\mathrm{Endpoint}$, with Core's R-1 and R-3;
+- $D:\mathrm{Name}\rightharpoonup\mathrm{Endpoint}$, with Core's R-1 and R-3; several names may map to one endpoint (aliases);
 - descriptions $\Delta$ with $\operatorname{dom}\Delta\subseteq\operatorname{dom}D$;
 - admin ends $\mathit{Mgmt}\subseteq O_r$;
 - member records $M_r\subseteq O_r$ (D3.4);
@@ -110,117 +137,177 @@ One program: Core's Generic Registry, which is also describing (SEL6), with the 
 **Policies (parameters).**
 - $\operatorname{Allow}$ for lookup, resolve and list;
 - the forwarding policy $\operatorname{Fwd}(\Lambda,\rho,n)$, the delegation condition (D3.3);
-- the admin policy;
+- the migration policy $\operatorname{MigAllow}(\Lambda,q)$: through which ends offers are made and accepted;
+- the admin policy (membership of $\mathit{Mgmt}$);
 - the maintenance effects (below).
 
-**Requests.** Each line gives Acc / Effect / Result.
+**Requests.** Each line gives Acc / Effect / Result; $\rho$ is the end the request is read through.
 
 | Request | Accepted through | Effect (same commit) | Result |
 |---|---|---|---|
-| `register(n, f, δ)` | an end in $\mathit{Mgmt}$ | Core register ($f$ owned by $r$, R-1; $n\notin\operatorname{dom}D$); $\Delta(n):=\delta$ | ok / refused |
-| `unregister(n)` | $\mathit{Mgmt}$ | remove $D(n)$ and $\Delta(n)$. The endpoint stays owned: unregister is not Stop and not revocation | ok / refused |
-| `create(n, τ, d, δ)` | $\mathit{Mgmt}$ | Core Create (E0/E1), entry, $\Delta(n):=\delta$ | ok / refused |
+| `register(n, f, δ)` | $\rho\in\mathit{Mgmt}$ | Core register ($f$ owned by $r$, R-1; $n\notin\operatorname{dom}D$); $\Delta(n):=\delta$ | ok / refused |
+| `unregister(n)` | $\rho\in\mathit{Mgmt}$ | remove $D(n)$ and $\Delta(n)$. The endpoint stays owned: unregister is not Stop and not revocation | ok / refused |
+| `create(n, τ, d, δ)` | $\rho\in\mathit{Mgmt}$ | Core Create (E0/E1), entry, $\Delta(n):=\delta$ | ok / refused |
 | `lookup(n)` | per $\operatorname{Allow}$ | Core R-5 fresh binding | endpoint / refused / not found |
 | `resolve(n, k)` | per $\operatorname{Allow}$ | D3.3 | endpoint / refused / not found |
 | `list(φ)` | per $\operatorname{Allow}$ | none | listing sound and complete over $D$, $\Delta$ (SEL6 D1) |
-| `members` | $\mathit{Mgmt}$ | none | $M_r$ |
-| `grantAdmin` | $\mathit{Mgmt}$ | a new end, added to $\mathit{Mgmt}$, returned as the result | the new end |
-| `migrateOut(a, R₂)`, `migrateIn` | $\mathit{Mgmt}$, and D3.5 | D3.5 | D3.5 |
+| `members` | $\rho\in\mathit{Mgmt}$ | none | $M_r$ |
+| `grantAdmin` | $\rho\in\mathit{Mgmt}$ | dup across $\rho$: a new channel with $e$ to $o(\bar\rho)$ and $\bar e$ to $r$ (Rule 5.5); $\bar e$ added to $\mathit{Mgmt}$ | ok, naming $e$ |
+| `migrateOut(a, …)` | $\rho\in\mathit{Mgmt}$ | starts D3.5 | D3.5 |
+| `offer`, `consent`, `moved` | per $\operatorname{MigAllow}$ (D3.5) | D3.5 | D3.5 |
 
-**Admin authority is a policy, not a reserved-endpoint test.** Reserved endpoints ($\mathrm{Res}$, R-3) may not be table entries, but requests may arrive through them. For example, Root's administrator resolves through $e_0^-$. $\mathit{Mgmt}$ decides management; $\operatorname{Allow}$ decides access.
+**Admin ends are the registry's own ends.** The requester holds $e$ with $o(e)=a$ and $o(\bar e)=r$; the registry records $\bar e\in\mathit{Mgmt}_r$. Requests $a$ writes through $e$ are read by $r$ through $\bar e$, so the test is "read through an end in $\mathit{Mgmt}$".
+
+**Admin authority is a policy, not a reserved-endpoint test.** Reserved endpoints ($\mathrm{Res}$, R-3) may not be table entries, but requests may arrive through them. For example, Root's administrator resolves through $e_0^-$ if Root's $\operatorname{Allow}$ admits it. $\mathit{Mgmt}$ decides management; $\operatorname{Allow}$ decides access. **A connection between two registries confers no migration authority:** only $\operatorname{MigAllow}$ does.
 
 **Effect obligation.** Every change of $D$, $\Delta$, $\mathit{Mgmt}$ or $M_r$ is one of:
 - the effect of an accepted request in the same commit;
 - an enumerated **maintenance effect**:
-  - (m1) removing an entry, record or admin end whose endpoint the registry no longer owns or whose channel it has closed;
-  - (m2) removing a member record whose member's notice of departure it read (D3.4);
-  - (m3) the removals forced by R-1 in a migration commit (D3.5).
+  - (m1) removing an entry, record or admin end whose endpoint the registry does not own at the end of the commit;
+  - (m2) removing a member record whose member's `leave` notice it read through that record's end (D3.4);
+  - (m3) the removals of a migration's Detach (D3.5).
 
 No other change is allowed, so maintenance cannot bypass the admin policy.
 
-**Admin attenuation (SEL-14).** Every end in $\mathit{Mgmt}$ is an initial admin end or the result of an accepted `grantAdmin`. Ends obtained by lookup, resolve or grants (dups) are never admin ends.
+**SEL-14 (admin attenuation).** For a conforming registry $r$, every end in $\mathit{Mgmt}_r$ at every state of a retained history is either:
+- an initial admin end; or
+- the registry's end $\bar e$ of a channel created by `grantAdmin` in a commit that read that request through an end then in $\mathit{Mgmt}_r$.
+
+Ends $r$ hands out by lookup, resolve, provisioning grants or `grantAdmin`'s requester side are never added to $\mathit{Mgmt}_r$ by any other effect.
 
 ### D3.3 Hierarchical resolution
 
-A registry $r$ receives `resolve(n, k)` with key $\kappa$ through an end $\rho$, from the requester $a=o(\bar\rho)$:
+A registry $r$ reads `resolve(n, k)` with key $\kappa$ through an end $\rho$; the requester is the writer, $o(\bar\rho)$ at the write (F2).
 
 1. **Local first:** if $n\in\operatorname{dom}D_r$, answer as `lookup(n)` by $\operatorname{Allow}$: a fresh binding, or refused. **A local refusal is final and is never forwarded.**
-2. **Forward:** if $n\notin\operatorname{dom}D_r$, $k>0$, $\operatorname{parent}(r)$ is defined, and the **delegation condition** $\operatorname{Fwd}(\Lambda,\rho,n)$ holds, then:
-   - write `resolve(n, k-1)` with a fresh key $\kappa'$ through $d_r$;
-   - record $(\kappa'\mapsto(\rho,\kappa,O^{\Lambda}))$ in $F$: the requester, its key and the endpoints $r$ owns at this commit.
+2. **Forward:** if $n\notin\operatorname{dom}D_r$, $k>0$, $\operatorname{RegistryRef}(r)=\mathsf{Endpoint}(d_r)$ with $d_r$ owned, and the **delegation condition** $\operatorname{Fwd}(\Lambda,\rho,n)$ holds, then $r$:
+   - writes `resolve(n, k-1)` with a key $\kappa'$ fresh among its outstanding forwards, through $d_r$;
+   - records $F(\kappa')=(\rho,\kappa)$.
+
+   **Each read request is forwarded at most once (non-branching).** A request read once leads to at most one forward, and only in the commit that reads it.
 3. **Otherwise:** not found. In particular $k=0$ still answers locally (step 1) and only stops forwarding.
-4. **Answer passing:** on reading the upstream answer for $\kappa'$:
-   - if it names an endpoint $g$ such that $g\in O^{\Lambda}$ now and $g$ was not in the set recorded with $\kappa'$, then $r$ passes it to $a$ by transferring $g$ over $\rho$ (minimal witness), or by duplicating across $g$ and transferring the new end;
-   - otherwise $r$ passes the refusal or not-found;
-   - $\kappa'$ is then removed from $F$.
+4. **Answer passing:** on reading, through $d_r$, an upstream answer for a key $\kappa'\in\operatorname{dom}F$:
+   - **ok, naming $g$:** if $g\in O^\Lambda$, then $r$ passes $g$ to the requester by transferring it over $\rho$ (minimal witness), or by duplicating across $g$ and transferring the new end;
+   - **refused or not found:** $r$ passes it on;
+   - either way, $\kappa'$ is removed from $F$.
 
-   **Provenance:** the forwarded endpoint must be newly owned and named by the answer to *that* forward. That is the C6.6 lesson: never hand on an endpoint because a message names it. The keys make the correspondence; names are not reused (CEM G3).
+   Answers for keys not in $F$ are ignored.
 
-Two points to note:
-- **Delegation, not mere access.** $\operatorname{Fwd}$ is $r$'s decision that $a$ may receive, through $r$, a binding $r$ obtains upstream. The upstream registry judges $r$. Hence (SEL-11 (c)) what $a$ obtains through $r$ is bounded by $\operatorname{Fwd}$ at $r$ and by the upstream's $\operatorname{Allow}$ for $r$, and so on up the path.
+**Provenance comes from the upstream registry's contract, not from a local test.** Being newly owned and named by an answer does not show that an endpoint was supplied for *that* forward. Two forwards may be outstanding, and a wrong answer could name the endpoint supplied for the other. Grounding instead rests on three facts:
+- **(Pv1) Writer.** By F2, an answer read through $d_r$ was written by $o(\bar d_r)$ at its write. With $\operatorname{EnvKept}(r)$ and the parent keeping $\bar d_r$, that writer is $\operatorname{parent}(r)$.
+- **(Pv2) Upstream conformance.** A conforming standard registry writes `ok(κ', g)` only for a forward it read with key $\kappa'$. It writes it in the commit in which:
+  - it obtains $g$ as the fresh binding for that request (R-5), or passes it on by step 4 of its own forward;
+  - it transfers $g$ across its end $\bar d_r$, which by Rule 5.6 moves $g$ to $o(d_r)=r$.
+
+  Each $g$ is named in exactly one answer, and its keys are those it read.
+- **(Pv3) Retention.** The requester keeps $\bar\rho$ from its request until the answer is passed, and $r$ keeps $\rho$ and $d_r$ over the same interval.
+
+Under these, the $g$ that $r$ passes for $\kappa'$ is the binding the parent produced for exactly the request $r$ forwarded under $\kappa'$. Pv2 is a theorem hypothesis about the parent, as Core's composition theorems assume conformance of the roles, so a non-conforming parent's answers carry no guarantee. Names are not reused (G3), and keys are distinct among outstanding forwards by construction.
+
+Two further points:
+- **Delegation, not mere access.** $\operatorname{Fwd}$ is $r$'s decision that its requester may receive, through $r$, a binding $r$ obtains upstream. The upstream registry judges $r$ by its own $\operatorname{Allow}$.
 - **Caching** of bindings is an implementation choice of a registry. A cached endpoint is then an ordinary owned endpoint, and the minimal witness has none.
 
-**SEL-11 (resolution).** For a standard registry and conforming registries on the path:
+**SEL-11 (resolution).** Let $r_0$ read a request `resolve(n, k)`, and let the registries reached by its forwards be conforming standard registries.
 
-- (a) **Bounded depth (safety).** Each forward strictly decreases $k$, so a request with budget $k$ causes at most $k$ forwards. There is no infinite forwarding even on a cyclic parent graph. **No completion is claimed:** a registry or Worker that never runs leaves the request pending (liveness needs a separate fairness hypothesis, as in E12).
-- (b) **Final local refusal:** no forward is caused for a name in the local table.
-- (c) **Attenuation:** an endpoint $a$ receives in answer to `resolve` is:
-  - a fresh binding by the first registry on the path whose table had $n$ at its answering commit and whose $\operatorname{Allow}$ admitted its requester;
-  - passed down only through registries whose $\operatorname{Fwd}$ admitted their requester at their forwarding commits.
-- (d) **Static nearest binding.** Hypotheses:
-  - the parent path $r=r_0,r_1,\dots$ and the tables are unchanged during the resolution;
+- (a) **Bounded forwarding (safety, no liveness).**
+  - Each forward carries a strictly smaller budget, so the chain of forwards caused by the request has length at most $k$.
+  - By non-branching, the request causes at most $k$ forward occurrences in total, even on a cyclic parent graph.
+  - **No completion is claimed:** a registry or Worker that never runs leaves the request pending. Liveness needs a separate fairness hypothesis, as in E12.
+- (b) **Final local refusal:** no forward is caused by reading a request for a name in the local table.
+- (c) **Attenuation and provenance.** Under Pv1–Pv3 along the chain, an endpoint the requester receives in answer to its request is a fresh binding produced by some $r_j$ (with $j\le k$) such that:
+  - $n\in\operatorname{dom}D_{r_j}$ at its answering commit;
+  - $r_j$'s $\operatorname{Allow}$ admitted the request as read from $r_{j-1}$;
+  - each $r_i$ with $i<j$ had $n\notin\operatorname{dom}D_{r_i}$ and $\operatorname{Fwd}$ admitting its requester at its forwarding commit;
+  - the endpoint was passed down by each $r_i$ (with $i<j$) in the commit that read $r_{i+1}$'s answer to $r_i$'s forward.
+- (d) **Static nearest binding.** Additional hypotheses:
+  - $\operatorname{EnvKept}$ and parent retention along the path $r_0,r_1,\dots$ during the resolution;
+  - each table's membership of $n$ unchanged during it;
   - $k\geq j$, where $r_j$ is the first on the path with $n\in\operatorname{dom}D_{r_j}$;
   - $\operatorname{Fwd}$ holds at $r_0,\dots,r_{j-1}$ and $\operatorname{Allow}$ at $r_j$;
-  - every registry keeps $\bar d$ of the next and the forwarded endpoints until passed on (retention);
   - the request is answered.
 
-  Then the result connects $a$ to $o(\overline{D_{r_j}(n)})$, by R-5's meaning, with retention of the entry's far end.
-- (e) **Dynamic resolution:** each forward and each answer is justified at its own commit, as in (b) and (c). No claim is made against a global snapshot.
+  Then the answer is a binding by $r_j$, with R-5's meaning: it connects to $o(\overline{D_{r_j}(n)})$ at $r_j$'s answering commit.
+- (e) **Dynamic resolution:** without (d)'s stability hypotheses, (a)–(c) still hold. Each forward and each answer is justified at its own commit; no claim is made against a global snapshot.
 
 ### D3.4 Member record
 
-The registry's committed representation of members, **not** a definition of membership.
+The registry's committed representation of members, **not** a definition of membership (D3.1).
 
-- **Member side (contract of standard programs that use a registry):** after acceptance, a member writes `member` notices only through its environment endpoint $d_a$, and writes `leave` before it gives up $d_a$.
+- **Member side** (contract of the standard programs that use a registry, under their own $\operatorname{EnvKept}$):
+  - after acceptance, a member writes `member` notices only through its environment endpoint $d_a$;
+  - it writes `leave` before it gives up $d_a$ or changes its RegistryRef.
 - **Registry side:** $\bar d\in M_r$ is added only:
   - (i) in a commit that reads a `member` notice through $\bar d$; or
-  - (ii) by a grounded migration (D3.5).
+  - (ii) in an Attach grounded in a migration (D3.5).
 
-  $\bar d$ is removed by (m1), by (m2), or by migration out (m3).
+  $\bar d$ is removed by (m1), by (m2), or by Detach (m3).
 
-**SEL-12 (record soundness).** Hypotheses: conforming members, and records added by (i). If $\bar d\in M_r$ at $t$, $r$ has kept $\bar d$, and the writer of the notice has kept $d$ since, then that writer is a member: $\operatorname{parent}_t(\text{writer})=r$. The writer is the owner of $d$ at the notice, by G5 (`write_owner`). Its RegistryRef was then $\mathsf{Endpoint}(d)$ by its contract, and it stays so by Core acceptance.
+**SEL-12 (record soundness).** Let $\bar d\in M_r$ at $t$, added by (i) at $t_0\le t$, with writer $w$ of the notice. Hypotheses:
+- $w$ conforms;
+- $\operatorname{EnvKept}(w,d,[t_0,t])$;
+- $r$ owns $\bar d$ throughout $[t_0,t]$;
+- $w$ wrote no `leave` that $r$ read in $[t_0,t]$.
 
-**Validity conditions** (the hypotheses above):
-- the registry keeps $\bar d$, or removes the record when it gives it up (m1, m3);
-- the member keeps $d$, or announces `leave` (m2).
+Then $\operatorname{parent}_t(w)=r$. Proof sketch:
+- by F2, $w$ owned $d$ at the notice;
+- by $w$'s contract, $w$'s RegistryRef was $\mathsf{Endpoint}(d)$;
+- the hypotheses keep both until $t$, and $r$ runs the standard registry.
 
-Without them the record may be stale. That is stated, not excluded.
+For records added by (ii), SEL-13 (d) gives the same conclusion.
+
+Without these hypotheses the record may be stale. That is stated, not excluded.
 
 ### D3.5 Member migration (registry migration deferred)
 
-Member $a$ moves from $R_1$ to $R_2$ by transfer of $\bar d_a$. $a$'s endpoint, data and other channels are unchanged.
+Member $a$ moves from $R_1$ to $R_2$ by transfer of $\bar e:=\bar d_a$, owned by $R_1$. $a$'s endpoint, data and other channels are not touched.
 
 | Step | By | Content |
 |---|---|---|
-| Offer | $R_1$ | over an end $q$ with $o(\bar q)=R_2$: `offer(μ, ē)`, where μ is a fresh migration id (a name allocated in this commit, unique by G3) and $\bar e=\bar d_a$ |
-| Consent | $R_2$ | `consent(μ, ē)` through the end it holds for $q$'s channel. It consents to *this* $\mu$ and *this* endpoint, from the registry at the other end of that channel |
-| Detach + Transfer | $R_1$, one commit | requires the consent for $(\mu,\bar e)$ read through $q$, and that $R_1$ holds **no accepted-but-unanswered request of $a$**: it answers or refuses each one in this commit or earlier. Then it removes $\bar e$ from $M_r$, from $D$ (forced by R-1) and from $F$, transfers $\bar e$ over $q$, and writes `moved(μ, ē)` |
-| Attach | $R_2$, a later commit | reads `moved(μ, ē)` for a consent it gave, now owns $\bar e$, and adds $\bar e$ to $M_{R_2}$: the **grounded migration** basis (ii) of D3.4 |
+| Request | an admin of $R_1$ | `migrateOut(ē, …)` through an end in $\mathit{Mgmt}_{R_1}$ |
+| Offer | $R_1$ | over an end $q$ with $\operatorname{MigAllow}_{R_1}(q)$: `offer(μ, ē)`. μ is a fresh migration id (the name of a channel allocated in this commit, unique by G3) |
+| Consent | $R_2$ | reads the offer through $\bar q$ with $\operatorname{MigAllow}_{R_2}(\bar q)$. Writes `consent(μ, ē)` through $\bar q$ and records $(\mu,\bar e,\bar q)$ as consented. The consent binds the migration id, the endpoint, the source (the writer of the offer, F2) and itself as target |
+| Detach + Transfer | $R_1$, one commit | requires a `consent(μ, ē)` read through $q$ for its own offer $(\mu,\bar e,q)$, and that $R_1$ has no accepted-but-unanswered request of $a$. It answers or refuses each one in this commit or earlier. Then it removes every alias $n$ with $D(n)=\bar e$ together with $\Delta(n)$, $\bar e$ from $M_{R_1}$ and $\mathit{Mgmt}_{R_1}$, and the forwards whose requester end is $\bar e$ (answering those not found). It transfers $\bar e$ over $q$ and writes `moved(μ, ē)` through $q$ |
+| Attach | $R_2$, a later commit | reads `moved(μ, ē)` through $\bar q$ for a recorded consent $(\mu,\bar e,\bar q)$ and owns $\bar e$. It adds $\bar e$ to $M_{R_2}$ and drops the consent record |
 
-**SEL-13 (member migration).** Hypotheses: $R_1$ and $R_2$ conform, and the far end of $q$ stays $R_2$'s from consent to transfer (retention of $q$). After the Detach+Transfer commit:
+**SEL-13 (member migration).** Hypotheses:
+- $R_1$ and $R_2$ conform;
+- $o(q)=R_1$ and $o(\bar q)=R_2$ from the offer to the Attach (retention of $q$'s channel);
+- $\operatorname{EnvKept}(a,d_a)$ over the migration.
 
-- (a) $\operatorname{parent}(a)=R_2$, and every endpoint other than $\bar e$ keeps its owner (Rule 5.6, transfer property);
-- (b) no entry or record of $R_1$ contains $\bar e$;
-- (c) **unread** requests on $\bar e$ move with it and are read by $R_2$, while requests $R_1$ had already read were answered or refused by $R_1$ before the transfer;
-- (d) $R_2$'s record of $\bar e$ (after Attach) is sound in SEL-12's sense, with basis (ii): the member was $R_1$'s by a sound record, and the transfer preserved $a$'s ownership of $d_a$;
-- (e) **existing bindings and capabilities are unaffected:** migration revokes nothing;
-- (f) **restore:** the parent and records after a restore are those of the journal prefix's state.
+Let $t$ be the state after the Detach+Transfer commit.
+
+- (a) **Structural:**
+  - the transfer step moves $\bar e$ to $R_2$ and changes no other owner (Rule 5.6);
+  - over the whole commit, every endpoint $R_1$ did not own before it keeps its owner (F1), in particular $d_a$ (since $R_1\ne a$);
+  - hence $\operatorname{parent}_t(a)=R_2$.
+
+  **The commit may change other ownership** among $R_1$'s own endpoints, for example when answering already-read requests; no claim about those is made.
+- (b) **Detach:** at $t$, no alias, description, member record, admin end or outstanding forward of $R_1$ contains $\bar e$.
+- (c) **Requests:**
+  - every request of $a$ that $R_1$ had read before or in this commit was answered or refused by $R_1$;
+  - requests on $\bar e$'s channel not yet read stay in the channel's payload (Rule 5.6: payloads are not copied or erased) and become accessible to $R_2$ as the owner of $\bar e$.
+
+  That $R_2$ runs and reads them is a separate progress hypothesis and is not claimed.
+- (d) **Record after Attach:** if $\bar e\in M_{R_1}$ was sound in SEL-12's sense at the Detach, then $R_2$'s record of $\bar e$ added by the Attach is sound. That is, $\operatorname{parent}(a)=R_2$ while $R_2$ keeps $\bar e$ and $\operatorname{EnvKept}(a,d_a)$ holds. Grounding:
+  - `moved(μ, ē)` read through $\bar q$ was written by $o(q)=R_1$ (F2);
+  - a conforming $R_1$ writes it only in the Detach+Transfer commit for a consent to $(\mu,\bar e)$;
+  - and by (a).
+- (e) **No revocation:** existing bindings and capabilities are unaffected; other endpoints are covered by (a). Bindings into $a$ or out of $a$ are other channels, untouched by the transfer.
+- (f) **Restore:** after a restore the parent, records and consents are those of the prefix's state; SEL-13 applies to the migrations in the retained history.
 
 Core's environment guarantees (X4.1, persistent access) assume the registry keeps $\bar d$ (C6.2). They hold until the migration, and SEL-13 gives the guarantee after it. The member's participation is not required; a notice to it is optional.
 
 ### D3.6 Acyclicity (optional composition property)
 
-Not a universal invariant. **SEL-A (optional):** the parent relation stays acyclic over a run segment if every adoption and migration in it delivers or moves into a registry that is not the receiving executor and not one of its descendants at that commit, and no other change of environment relations in the segment makes it one. Pending executors may act before acceptance (C6.1), so adoption is covered by the same hypothesis and is not exempt. Resolution is safe without SEL-A (SEL-11 (a)).
+Not a universal invariant. **SEL-A (optional).** Over a run segment $[t_0,t_1]$, assume:
+- the parent relation is acyclic at $t_0$;
+- at every commit that changes it, the new edge $a\to R$ is created by acceptance (adoption) or by a migration Detach+Transfer, and $R\notin\{a\}\cup\operatorname{Desc}_t(a)$ at that commit;
+- no other step in the segment changes a parent edge. That includes giving up $d_a$, changing ownership of $\bar d_a$ outside a migration, and restore to a state outside the segment.
+
+Then the parent relation is acyclic at every state of the segment.
+
+Serialization of migrations alone does not give the hypothesis. Pending executors may act before acceptance (C6.1), so adoption is covered by the same hypothesis and is not exempt. Resolution is safe without SEL-A (SEL-11 (a)).
 
 ## D4. Session (replaces SEL2.1 and SEL2.2)
 
@@ -228,39 +315,81 @@ Not a universal invariant. **SEL-A (optional):** the parent relation stays acycl
 
 $$\mathsf{Session}=(R,U,\mathcal P)$$
 
-- $R$ is a standard registry with $\operatorname{RInit}$: table $T$ and $\Delta_T$ for the user's allowed services.
-- $U$ is a User executor with $\operatorname{parent}(U)=R$ (framing), holding an admin end of $R$.
-- $\mathcal P$ is the authorization policy ($\operatorname{Auth}$, $\operatorname{Allow}$, and $R$'s $\operatorname{Allow}$ and $\operatorname{Fwd}$).
+- $R$ is a standard registry with $\operatorname{RInit}$: table $T$ and $\Delta_T$ for the user's allowed services. It may also hold initial capabilities outside its table (for example a User Provider endpoint, D4.2).
+- $U$ is a User executor bound to principal $u_0$ (D4.3), with $\operatorname{parent}(U)=R$, holding an admin end of $R$.
+- $\mathcal P$ is the authorization policy: $\operatorname{Auth}$, $\operatorname{Allow}$, and $R$'s $\operatorname{Allow}$ and $\operatorname{Fwd}$.
 
-$\operatorname{parent}(R)$ is chosen at provisioning: inheritance or substitution. There is no Session program, kind or proxy. A registry need not have a User executor: internal environments have none.
+There is no Session program, kind or proxy. A registry need not have a User executor: internal environments have none.
 
-### D4.2 Session Provider
+### D4.2 Session Provider and a realizable initialization
 
-A configured provider (SEL9) with this policy. On a request (external, $\rho=\mathsf{ext}$, or through a User executor) with credential $k$ and $\operatorname{Auth}(k)=(u,c)$:
-1. it provisions $R$ with $\operatorname{RInit}$, where $T(n)$ is the granted endpoint for $D_{SP}(n)$ for exactly the allowed names $A(u,c,\Lambda)$ (SEL2.1 clause 3 and `TableGranted`, carried over), $\Delta_T=\Delta_{SP}|_{A}$, and the forwarding policy $\operatorname{Fwd}_{u,c}$ fixed by the provider's configuration;
-2. a User executor is obtained for $R$ from a User Provider found by `resolve` (by $R$ or by the provider);
-3. $R$ frames $U$ and gives it an admin end;
-4. $U$ accepts.
+A configured provider (SEL9). On a request with credential $k$ and $\operatorname{Auth}(k)=(u,c)$, it provisions $R$ with $\operatorname{RInit}$:
+- $T(n)$ is the granted endpoint for $D_{SP}(n)$, for exactly the allowed names $A(u,c,\Lambda)$ (SEL2.1 clause 3 and `TableGranted`, carried over);
+- $\Delta_T=\Delta_{SP}|_{A}$;
+- the forwarding policy $\operatorname{Fwd}_{u,c}$, fixed by the provider's configuration;
+- the principal $u_0:=u$, recorded for the User executor;
+- a User Provider endpoint as an initial capability outside $T$, granted by dup from the provider's own configured capabilities.
 
-**Ready:** $U$ is ready and holds the admin end. Several ordinary commits, no initialization operation.
+**$R$'s environment, by the kind of request** (Core C6.1 availability):
 
-**SEL-1 (restated).** In the provisioning commit of $R$, $\operatorname{dom}T=A(u,c,\Lambda)$, each $T(n)$ is owned by $R$ with far end $o(\overline{D_{SP}(n)})$, and $R$'s data decodes to the standard registry with this $\operatorname{RInit}$. The hypotheses are SEL2.1's H1–H4, with the Session type replaced by the standard registry type.
+| Request | Environment of $R$ |
+|---|---|
+| channel request from $A$ | E3: $\mathsf{Pending}$, then inheritance (the requester's parent) or substitution, delivered by $A$ |
+| external request | E0 ($\mathsf{Self}$; $\operatorname{Fwd}$ then never applies, since $R$ has no parent) or E2 (an endpoint among the provider's granted ends into a registry it holds) |
+| Create by a registry | E0 or E1 |
 
-**Initial table vs upstream authority.** SEL-1 bounds the *table*. What $R$'s users can *reach* additionally is bounded by $\operatorname{Fwd}_{u,c}$ at $R$ and the policies upstream (SEL-11 (c)). The two are stated separately, and a deployment that wants the table to be the whole reach sets $\operatorname{Fwd}=\bot$.
+**The User executor without new primitives.** $R$'s initialization, a sequence of ordinary commits:
+1. $R$ sends a provisioning request for a User executor over the User Provider endpoint, with RegistryRef $\mathsf{Pending}$ (E3) and initial data naming $u_0$;
+2. the User Provider hands the child's end to $R$ (P);
+3. $R$ delivers to $U$, by framing, an endpoint into itself;
+4. $R$ executes a `grantAdmin` for $U$, giving $U$ an admin end;
+5. $U$ accepts.
+
+**Ready:** $U$ is accepted, so $\operatorname{parent}(U)=R$, and holds the admin end. This uses neither $\operatorname{Fwd}$ nor $T$, so it is available with $\operatorname{Fwd}=\bot$ and a table without a User Provider.
+
+**SEL-1 (restated).** In the provisioning commit of $R$:
+- $\operatorname{dom}T=A(u,c,\Lambda)$;
+- each $T(n)$ is owned by $R$ with far end $o(\overline{D_{SP}(n)})$;
+- $R$'s data decodes to the standard registry with this $\operatorname{RInit}$.
+
+The hypotheses are SEL2.1's H1–H4, with the Session type replaced by the standard registry type.
+
+**What $\operatorname{Fwd}$ bounds.** SEL-1 bounds the *initial table*. $\operatorname{Fwd}_{u,c}$ bounds what `resolve` at $R$ obtains upstream (SEL-11 (c)). In particular, with $\operatorname{Fwd}=\bot$, the names resolvable through $R$ at a state are those in $D_R$ at that state. $\operatorname{Fwd}$ does **not** bound the environment's whole capability reach. Executors may also hold endpoints by:
+- initial capabilities;
+- provisioning grants;
+- capabilities received from other executors;
+- later authorized `register` requests.
+
+Bounding all of that is a confinement statement under SEL-21's hypotheses, not a consequence of $\operatorname{Fwd}$.
 
 ### D4.3 User executor (new Leaf)
 
-The interface through which one external principal uses the system. It is distinct from the User Interaction service (D6), which Agents call to ask a person something. Contract:
+The interface through which one external principal uses the system. It is distinct from the User Interaction service (D6), which Agents call to ask a person something.
 
-- **Ingress:** external input $m$ is committed only with $\operatorname{Authorized}(m)$ (SEL1), $\operatorname{dec}(m)=(s,a,r)$.
+**Principal binding (the gap the existential `Authorized` leaves).** $U$'s data records its principal $u_0$ and recorded delegations $\mathit{Del}$: pairs $(u,\sigma)$, meaning that $u$ may act for $u_0$ within scope $\sigma$. An external input $m$ with $\operatorname{dec}(m)=(s,a,r)$, credential $k=\operatorname{cred}(m)$ and request $q=\operatorname{req}(m)$ is admitted by
+
+$$\operatorname{BoundAuthorized}_{u_0,\mathit{Del}}(m):\iff \exists c,u.\ \operatorname{Auth}(k)=(u,c)\land\operatorname{Allow}(u,c,q)\land\big(u=u_0\lor\exists\sigma.\,(u,\sigma)\in\mathit{Del}\land q\in\sigma\big).$$
+
+It implies SEL1's `Authorized(m)`. Contract:
+- **Ingress:** external input $m$ is committed only with $\operatorname{BoundAuthorized}$.
 - **Effect correspondence:** the commit's effects are those of action $a$ on target $r$, and on no other target. $r$ is resolved through endpoints $U$ holds, or through `lookup`/`resolve`/admin requests to $R$. Never by name alone.
-- **Keyed requests:** with a key in scope $(u,U)$, the first request is recorded with a receipt. The same key with an equal request returns the receipt; the same key with a different request is a conflict; unkeyed requests are not deduplicated; a receipt dropped by a restore is outside the guarantee.
-- **Egress:** results and events (task results, User Interaction prompts, authorization prompts) are exposed from committed data (an outbox), never from a Worker's memory.
+- **Keyed requests:** with a key in scope $(u,U)$:
+  - the first request is recorded with a receipt;
+  - the same key with an equal request returns the recorded receipt and dispatches nothing new;
+  - the same key with a different request is a conflict;
+  - unkeyed requests are not deduplicated;
+  - a receipt dropped by a restore is outside the guarantee.
+- **Egress:** results and events (task results, User Interaction prompts, authorization prompts) are exposed from committed data (an outbox), never from a Worker's memory. Observation through the External API is authorized by the same binding.
 
 Theorems:
-- **SEL-2 (restated, authorized ingress):** every committed external input of $U$ satisfies $\operatorname{Authorized}$ (derived from the contract, as before).
-- **SEL-15 (delivery):** a dispatch for target $r$ is a write to the endpoint resolved for $r$. If the executor $b$ owning its far end at the dispatch keeps it until it reads, then $b$ reads the input (G5 occurrence). Without retention, only the write is claimed.
-- **SEL-16 (keyed ingress):** the analogue of SEL-3 for the receipt record.
+- **SEL-2 (restated).** Every committed external input of $U$ satisfies $\operatorname{BoundAuthorized}_{u_0,\mathit{Del}}$. Hence an input with a valid credential of a different principal, without a covering delegation, is never committed. Derived from the contract.
+- **SEL-15 (delivery, conditional on a read).** A dispatch for target $r$ is a write $w$ through the endpoint $p$ that $U$ resolved for $r$. Let $b=o(\bar p)$ at $w$. If $b$ owns $\bar p$ from $w$ until some commit that reads $w$'s message occurrence, then that commit is $b$'s (G5 occurrence, F2). Neither that a read happens nor delivery without retention is claimed.
+- **SEL-16 (keyed ingress).** In every retained history of $U$:
+  - (i) **receipt monotonicity:** once a receipt for key $\kappa$ is recorded, it is never changed;
+  - (ii) **dispatch correspondence:** each recorded keyed request has its dispatch writes in the commit that recorded it and in no other commit;
+  - (iii) **conflict:** a commit reading a request with a recorded key and a different request dispatches nothing for it.
+
+  This is the analogue of SEL-3 for the receipt record.
 
 ## D5. Auth Service and credential mediation (amends SEL1; relations unchanged)
 
@@ -271,39 +400,61 @@ Theorems:
 
 | Request | ok-result holds only if |
 |---|---|
-| `authenticate(k)` | $\operatorname{Auth}(k)=(u,c)$ |
+| `authenticate(k)` | $\operatorname{Auth}(k)=(u,c)$, and the result is $(u,c)$ |
 | `authorize(u, c, q)` | $\operatorname{Allow}(u,c,q)$ |
 | `validateDelegation(ctx, q)` | $q$ within the scope of the delegation recorded for $ctx$ |
-| `acquireCredential(u, r, σ)` | an authorized request for $u$ on $r$ (and a delegation within scope if the requester acts for $u$), and the result is a **reference** $\iota$ with $\operatorname{CredentialFor}(\iota,u,r,\sigma)$ |
+| `acquireCredential(u, r, σ)` | the requester presented a credential or delegation context that the service authenticated as $u$ or as acting for $u$ within scope. The result is a **reference** $\iota$ with $\operatorname{CredentialFor}(\iota,u,r,\sigma)$ |
 | `resolveAuthorization(…)`, `refreshCredential(ι)` | the external flow's completion for the recorded request, and the same $(u,r,\sigma)$ |
 
-**Basis of trust ($H_{\mathrm{auth}}$).** A consumer relies on an Auth answer only if it arrived through an endpoint to an Auth Service the consumer obtained legitimately: initial capabilities, lookup or resolve in a registry it trusts, or delivery. Answers on other channels and identities claimed in messages carry no authority. Every consumer keeps its own acceptance policy and effect obligations.
+**Answers are evidence of relations, not identity.** An ok-answer to `authorize(u, c, q)` says that $\operatorname{Allow}(u,c,q)$ holds; it does not say that the requester is $u$. A consumer acting on a request links the answer to that request itself:
+- it takes the credential $k$ or delegation context *carried in the request it is serving*;
+- it obtains `authenticate(k)` (or `validateDelegation`) for exactly that $k$ or context;
+- it uses the returned $(u,c)$ in `authorize`.
+
+**Basis of trust ($H_{\mathrm{auth}}$).** A consumer relies on an Auth answer only if:
+- it read the answer through an endpoint whose far end, at the write, was owned by an Auth Service (F2);
+- it obtained that endpoint legitimately: initial capabilities, lookup or resolve in a registry it trusts, or delivery;
+- the service conforms and keeps its end until the answer.
+
+Answers on other channels and identities claimed in messages carry no authority. Every consumer keeps its own acceptance policy and effect obligations.
 
 **Credentials ($H_{\mathrm{cred}}$).**
 - Committed data contains references and request state only, never secret material.
 - A restore drops references from retained histories but does not revoke external grants.
 - An Entelia credential confers no authority on external resources.
 
-**SEL-17 (Auth answer soundness),** derived from SEL-4: an ok-answer received from a conforming Auth Service corresponds to the relation of its request kind.
+**SEL-17 (Auth answer soundness),** derived from SEL-4 under $H_{\mathrm{auth}}$. An ok-answer received in reply to a keyed call to a conforming Auth Service corresponds to the relation of its request kind, for exactly the arguments of that call. Combined with the linking discipline above, the consumer's authorization decision concerns the principal of the credential in the request it serves. This is not a proof that the network peer is that principal.
 
 ## D6. User Interaction service (new; formerly "Human service")
 
-- **User Provider:** a configured provider of User Interaction executors.
-- **User Interaction executor:** a Tool. Its record per call $(\bar c,\kappa)$ is $\mathsf{Pending}(q,A,\iota)$ (the intent) or $\mathsf{Resolved}(q,u,r,\iota)$ (done). Here:
-  - $A$ is the set of allowed responders;
-  - $\iota$ is the **request identity**: a channel name allocated in the commit that introduces the intent. It is known to the program under CanonicalNames and never reallocated, restores included (CEM G3, `allocated_name_never_reallocated`, `restore_allocates_nothing`).
+- **User Provider:** a configured provider of User Interaction executors (and of User executors, D4.2).
+- **User Interaction executor:** a Tool. Its record per request identity $\iota$ has:
+  - the call $(\bar c,\kappa)$, the question $q$, the allowed responders $A$ and the allowed observers $\mathit{Obs}\supseteq A$;
+  - a status: $\mathsf{Pending}$ or $\mathsf{Resolved}(u,r)$.
 
-  Journal positions and generations are not visible to programs and are not used.
+  The identity $\iota$ is the same in both statuses.
+
+**Request identity.**
+- $\iota$ is the name of a channel allocated in the commit that introduces the intent.
+- Each intent has its own allocation occurrence: no name serves two intents.
+- Under **CanonicalNames** (CEM K3.2; a hypothesis of the theorems that use $\iota$) the name the program records is the allocated name.
+- By CEM G3 (`allocated_name_never_reallocated`, `restore_allocates_nothing`) it is never allocated again, restores included, and whether or not the channel is live at the end of the commit.
+- The witness allocates and reduces the channel in the same commit (both ends owned, empty; Rule 4.14), so no channel is left to clean up.
+- Journal positions and generations are not visible to programs and are not used.
 
 **Responses.** A response $(\iota,r)$ resolves the request only if all of the following hold:
 - it arrives either:
-  - directly as external input with $\operatorname{Authorized}$ for a responder $u\in A$; or
-  - delegated, through an end the service recorded as a delegation end for a User executor, carrying a response that User executor committed with $\operatorname{Authorized}$ for $u\in A$;
+  - directly as external input with $\operatorname{BoundAuthorized}$ for a responder $u\in A$; or
+  - delegated, through an end the service recorded as a delegation end for a User executor, carrying a response that User executor committed with $\operatorname{BoundAuthorized}$ for $u\in A$;
 - the record for $\iota$ is $\mathsf{Pending}$.
 
-A response for a $\mathsf{Resolved}$ $\iota$ gets the recorded resolution and is never re-resolved. A response whose $\iota$ is not in the record (for example a request dropped by a restore) is refused.
+A response for a $\mathsf{Resolved}$ $\iota$:
+- from a $u\in A$, gets the recorded resolution and changes nothing;
+- from anyone else, is refused and reveals nothing.
 
-**Observation.** A pending request is visible through the External API to authorized users. What is observed is committed state.
+A response whose $\iota$ is not in the record, for example one introduced in a commit a restore dropped, is refused.
+
+**Observation.** A pending request and a recorded resolution are visible through the External API only to authorized users in $\mathit{Obs}$, and repeated retrieval checks the same authorization. What is observed is committed state.
 
 **Waiting.** The pending request is durable. No particular Worker must be alive, and a Worker may hold or release its right while waiting (strategy). Executability is as in K4:
 - the direct path awaits external input (no empty rest for it);
@@ -311,11 +462,12 @@ A response for a $\mathsf{Resolved}$ $\iota$ gets the recorded resolution and is
 
 **Delivery to the Agent:** an ordinary keyed reply (SEL3).
 
-**SEL-18 (response correctness).** Every resolution in a retained history:
-- is for a pending $\iota$;
-- has an authorized responder $u\in A$ (direct, or delegated with the User executor's authorized commit, by G5);
-- is unique per $\iota$;
-- no $\iota$ introduced in a commit dropped by a restore is resolved after the restore.
+**SEL-18 (response correctness, per retained history).** Under CanonicalNames and the conformance of the User Interaction executor and of the delegating User executors, in every retained history of the User Interaction executor:
+- (a) every resolution is of an $\iota$ that was pending in that history;
+- (b) its responder is in $A$ with $\operatorname{BoundAuthorized}$: directly, or delegated, with the User executor's authorized commit identified by F2;
+- (c) each $\iota$ is resolved at most once in that history.
+
+**Not claimed:** uniqueness across abandoned histories. If a restore drops a resolution but keeps the intent, the request is pending again in the retained history and may be resolved again; the dropped resolution may already have been observed. Exactly-once over the physical execution is not derived from Core.
 
 ## D7. Pure standard Agent (amends SEL5; the general Agent unchanged)
 
@@ -326,107 +478,195 @@ A response for a $\mathsf{Resolved}$ $\iota$ gets the recorded resolution and is
 
 Purity is not determinism. It requires neither one commit per step, nor release, nor any architecture.
 
-**$H_{\mathrm{pure}}$ (Worker hypothesis):** the Agent's Worker performs no external domain effect outside Compute of $\mathcal F_A$. The journal cannot show it.
+**$H_{\mathrm{pure}}$ (Worker hypothesis).** The Agent's Worker obtains no external domain input and performs no external domain effect at all, **including inside the computation of $\mathcal F_A$**. That excludes direct model calls, file access, command execution and user prompts. Its only interactions are with the Engine Control API (acquire, observe, commit, release) and, outside the domain, with the Worker Observation API. The journal cannot show $H_{\mathrm{pure}}$.
 
-**SEL-19 (purity on the journal).** Under purity, no commit of a standard Agent contains external input. Under $H_{\mathrm{pure}}$ for the Agents and the service contracts, every external domain effect in a run is attributable to a service executor's commit.
+**SEL-19 (purity).**
+- (a) **On the journal:** no commit of a standard Agent contains external input.
+- (b) **Attribution:** under $H_{\mathrm{pure}}$ for the Agents, every external domain interaction in a run is performed by the Worker of some service executor, never by an Agent's Worker.
+
+**Not claimed:** that every external effect corresponds to a successful service commit. A service Worker may invoke an external API and then fail or have its commit rejected; the external effect has happened without a commit. The existing distinctions stand:
+
+| Area | Guarantee |
+|---|---|
+| Pure Agent | no direct external domain input or effect ($H_{\mathrm{pure}}$) |
+| Service executor | the only place external functionality is performed |
+| Committed Tool result | justified by T0–T3 and the result relation (SEL-4) |
+| Uncommitted external effect | may have happened externally |
+| Restore | does not undo external effects |
 
 ## D8. External functionality and the Workspace file interface (extends SEL6, SEL7)
 
-- **Operation descriptions (amends SEL6 Desc):** a description may declare operations $o$ with input and result descriptions.
-- **Description soundness:** a Tool whose description declares $o$ accepts calls of $o$ with inputs as described, answers results as described, and accepts no undeclared operation.
-- **Discovery, Binding, Invocation, Result, Recovery** are SEL6 listing, R-5/D3.3, SEL3, SEL-4 and SEL-3 respectively.
-- **SEL-20 (derived):** a caller of a sound Tool's declared $o$ gets results as described (SEL-4).
-- **MCP adapter:** a Tool satisfying description soundness, whose declared operations are the MCP server's advertised tools and whose answers are the server's results ($H_{\mathrm{MCP}}$), with credentials by D5. MCP, OAuth and transport are outside the model. **Witness**, not a kind.
-- **File interface (an optional predicate on a SEL7 instance; `Workspace.lean` unchanged).** Operations `list`, `stat`, `read`, `write` and `delete` within the scope. Laws on $F_{\mathrm{op}}$:
-  - read returns the last write;
-  - delete removes;
-  - list agrees with stat;
-  - out-of-scope operations are refused (W2).
+**Operation descriptions** (an extension of SEL6 Desc, in a new module): a description may declare operations $o$ with an input contract $\mathrm{In}_o$ and a result contract $\mathrm{Out}_o$.
 
-  The laws hold of the external storage under $H_W$.
+**Description soundness** of a Tool:
+- (i) every call it accepts is of a declared operation $o$, and its input satisfies $\mathrm{In}_o$;
+- (ii) every ok-result it answers for a call of $o$ satisfies $\mathrm{Out}_o$ for that input;
+- (iii) it performs no undeclared operation.
+
+Satisfying $\mathrm{In}_o$ does not oblige the Tool to accept: acceptance remains subject to its policy (authentication, authorization, resource availability). Completion is not claimed.
+
+- **Discovery, Binding, Invocation, Result, Recovery** are SEL6 listing, R-5/D3.3, SEL3, SEL-4 and SEL-3 respectively.
+- **SEL-20 (derived from SEL-4).** For a caller of a description-sound Tool, every ok-result it receives for a call of a declared $o$ satisfies $\mathrm{Out}_o$ for that call's input. No result and no acceptance are promised.
+- **MCP adapter:** a description-sound Tool whose declared operations are the MCP server's advertised tools and whose answers are the server's results ($H_{\mathrm{MCP}}$), with credentials by D5. MCP, OAuth and transport are outside the model. It is a **witness**, not a kind.
+
+**File interface** (an optional predicate on a SEL7 instance; `Workspace.lean` unchanged). Operations `list`, `stat`, `read`, `write` and `delete`, within the scope.
+- **Consistency assumption ($H_W^{\mathrm{file}}$, external).** For each scope, the storage's operations performed for committed calls have a linearization $\prec$ by the storage. Each committed result agrees with $\prec$:
+  - a read returns the content of the $\prec$-last write or delete before it;
+  - list and stat agree with the same prefix of $\prec$.
+- **$\prec$ is the storage's order, not journal order.** Journal order and $\prec$ coincide only under an additional hypothesis (for example one Workspace executor whose Worker performs each operation inside its commit's computation, with no restore in between). The model states such hypotheses where used.
+- Out-of-scope operations are refused (W2).
 - **Skills** are content read through the file interface. A Skill's declared requirements grant nothing.
 
 ## D9. Model and Tool patterns (optional; derived)
 
-- **Provider reuse.** An Agent binds a Model or Tool Provider once and keeps the endpoint (persistent access, with retention). Each inference or invocation is a separate provisioning (P, V-1/V-2), and the executors run independently. A long-lived service is equally standard.
-- **Ending.** An executor ends only by its own `terminate`, which requires a view that owns nothing, at count 0 from a closed observed view (DEM D3, K7). Before it, the executor may close channels it owns both ends of (when empty), transfer endpoints (for example return them to the requester), or keep none by construction. The combination is the program's lifecycle policy. Returning a result does not end an executor.
+- **Provider reuse.** An Agent binds a Model or Tool Provider once and keeps the endpoint (persistent access, with retention). Each inference or invocation is a separate provisioning (P, V-1/V-2), and the executors run independently. One-shot executors are an optional pattern; a long-lived service is equally standard.
+- **Ending.** An executor ends only by its own `terminate`, which requires a view that owns nothing, at count 0 from a closed observed view (DEM D3, K7). Before that, the executor may:
+  - close (reduce) channels whose two ends it owns, when empty;
+  - transfer endpoints, for example return them to the requester;
+  - keep none by construction.
+
+  The combination is the program's lifecycle policy; returning endpoints is one strategy, not a requirement. Returning a result does not end an executor.
 
 ## D10. Confinement (new theorem)
 
-**SEL-21.** Over a run segment from $t_0$, let $K$ be the protected channels and $H$ the permitted holders. Assume:
-- every end of a $K$-channel is held by $H$ at $t_0$;
-- no commit transfers a $K$-end to, or creates one in, an executor outside $H$;
-- no dup across a $K$-end gives a new end outside $H$;
-- channels created by $H$-commits are added to $K$ as stated, and executors spawned by $H$ with a $K$-end join $H$.
+**Protected channels and permitted holders, as functions of the state.**
+- $K_t$, the protected channels:
+  - $K_{t_0}$ is given;
+  - a channel created at a step joins $K$ if it is created by dup across an end of a $K$-channel (Rule 5.5), or by a spawn whose parent is in $H$ and which the composition declares protected;
+  - channels reduced by Rule 4.14 leave $K$.
+- $H_t$, the permitted holders:
+  - $H_{t_0}$ is given;
+  - an executor joins $H$ when spawned by an executor in $H$ (Rule 5.4), since the spawn channel connects them.
+- **Restore:** a restore to the state at $t'$ resets $K$ and $H$ to $K_{t'}$ and $H_{t'}$.
 
-Then every $K$-end is held by $H$ at every state of the segment, restores included. Physical isolation, secrecy and channels outside the Engine are not claimed.
+**SEL-21 (conditional capability flow).** Over a run segment from $t_0$, assume:
+- every end of every $K_{t_0}$-channel is owned by an executor in $H_{t_0}$;
+- no step in the segment transfers an end of a $K$-channel to an executor outside $H$ at that step;
+- every restore in the segment goes to a state at or after $t_0$.
+
+Then at every state $t$ of the segment, every end of every $K_t$-channel is owned by an executor in $H_t$.
+
+Remarks:
+- **Dup:** by Rule 5.5 the new channel's ends go to the owners of the original ends, both in $H$.
+- **Spawn:** new members of $H$ are only children of $H$-executors.
+- **Intermediaries:** an intermediary in $H$ is bound by the transfer hypothesis, and one outside $H$ never receives a $K$-end, so passing a capability through intermediaries is covered.
+- **Restore:** a restore to a segment state returns a state the invariant already held at.
+
+This is a conditional theorem about capability flow. It does not show that a registry's policy achieves confinement, and claims no physical isolation, secrecy or control of channels outside the Engine.
 
 ## D11. Theorem list (labels continue SEL-1–SEL-10)
 
 | Label | Statement | Kind |
 |---|---|---|
-| SEL-1 | restated (D4.2) | Lean, new statement |
-| SEL-2 | restated for the User executor (D4.3) | derived |
-| SEL-11 | resolution (a)–(e) (D3.3) | Lean |
-| SEL-12 | member record soundness (D3.4) | Lean |
-| SEL-13 | member migration (a)–(f) (D3.5) | Lean |
-| SEL-14 | admin attenuation (D3.2) | Lean |
-| SEL-15 | delivery under retention (D4.3) | Lean |
-| SEL-16 | keyed ingress (D4.3) | Lean |
-| SEL-17 | Auth answer soundness (D5) | derived from SEL-4 |
-| SEL-18 | User Interaction response correctness (D6) | Lean |
-| SEL-19 | purity on the journal (D7) | Lean |
-| SEL-20 | description soundness for callers (D8) | derived from SEL-4 |
-| SEL-21 | confinement (D10) | Lean |
-| SEL-A | optional acyclicity (D3.6) | Lean, optional |
+| SEL-1 | restated on the registry's initial table (D4.2) | Lean, new statement |
+| SEL-2 | principal-bound authorized ingress (D4.3) | derived |
+| SEL-11 | resolution (a)–(e): bounded forwarding, final local refusal, attenuation with provenance (Pv1–Pv3), static nearest binding, dynamic (D3.3) | Lean |
+| SEL-12 | member record soundness under EnvKept and retention (D3.4) | Lean |
+| SEL-13 | member migration (a)–(f): transfer step vs commit, Detach, accessible unread requests, record after Attach, no revocation, restore (D3.5) | Lean |
+| SEL-14 | admin attenuation, registry-side ends (D3.2) | Lean |
+| SEL-15 | delivery conditional on a read and retention (D4.3) | Lean |
+| SEL-16 | keyed ingress: receipt monotonicity, dispatch correspondence, conflict (D4.3) | Lean |
+| SEL-17 | Auth answer soundness for the call's arguments (D5) | derived from SEL-4 |
+| SEL-18 | User Interaction response correctness per retained history (D6) | Lean |
+| SEL-19 | purity on the journal; attribution to service Workers (D7) | (a) Lean, (b) derived under $H_{\mathrm{pure}}$ |
+| SEL-20 | description soundness for ok-results (D8) | derived from SEL-4 |
+| SEL-21 | conditional capability flow with dynamic $K$, $H$ (D10) | Lean |
+| SEL-A | optional acyclicity over a segment (D3.6) | Lean, optional |
 
-## D12. Formalization plan
+## D12. New definitions, with the four answers (CLAUDE.md rule 2)
+
+Definitions added in this round beyond the first draft. The others were reported with the proposal.
+
+| Definition | Why necessary | Why in SEL | Why not derivable | What it excludes |
+|---|---|---|---|---|
+| $\operatorname{EnvKept}$ | SEL-12, SEL-13 and SEL-11 (d) need the RegistryRef stable; Core's acceptance does not give it | the hypothesis is Core's C6.2 retention, named for SEL statements | Core states it as a composition hypothesis, not a relation | nothing: it is a hypothesis |
+| Non-branching forwarding (D3.3 step 2) | a bound on total forwards (SEL-11 (a)) fails if one request is forwarded several times | a rule of the standard registry program | budget decrease bounds depth only | a registry that forwards one request to several upstreams or more than once |
+| Pv2, upstream answer contract | the review's counterexample: a local test cannot tie an endpoint to a forward | the standard registry's answer protocol | ownership and naming do not determine the supplying request | an answer naming an endpoint not transferred for that key in that commit |
+| $\operatorname{MigAllow}$ | a connection between registries must not imply migration authority | a policy of the standard registry | Core has no migration | offers or consents through ends outside the policy |
+| $\operatorname{BoundAuthorized}$ | `Authorized` is existential over principals; a Session's User executor must serve its principal or a delegate | the User executor's contract | `Authorized` does not name the principal | inputs with another principal's valid credential and no delegation |
+| $\mathit{Obs}$ for User Interaction | resolved results must not be revealed to unauthorized users | the User Interaction contract | the Tool record has no observer set | observation by users outside $\mathit{Obs}$ |
+| $H_W^{\mathrm{file}}$ with $\prec$ | "last write" needs an order, and journal order is not the storage's | the file interface's external hypothesis | SEL7's $F_{\mathrm{op}}$ fixes no order | storages without a per-scope linearization of committed operations |
+| dynamic $K_t$, $H_t$ | confinement must follow dup, spawn and restore | SEL-21's statement | Core has no protected-set notion | nothing beyond SEL-21's hypotheses |
+
+## D13. Formalization plan
 
 - **Unchanged modules** (the L2 closure, D0): `Authorization`, `Call`, `Tool`, `Workspace`, `Statements` and the proofs.
-- **Rewritten:** `Session.lean` becomes the Session Provider policy, the User executor contract and SEL-1.
+- **Rewritten:** `Session.lean` becomes the Session Provider policy, the User executor contract with `BoundAuthorized`, and SEL-1.
 - **New modules:**
   - `Registry.lean`: the standard registry, admin, maintenance, resolve, records, migration;
   - `Auth.lean`;
   - `UserInteraction.lean`;
   - `Purity.lean` (on `Agent`);
+  - `Operations.lean` (descriptions);
   - `FileInterface.lean`;
   - `Confinement.lean`;
   - `Statements5.lean`.
-- **Order:** L1 definitions and statements, correspondence review, approval; then proofs; then witnesses (standard registry with resolve and migration, Session Provider, User executor, User Interaction, Auth Service, a pure Agent, a Model Provider with one-shot inference, a Workspace-aware native Tool, the MCP adapter); then runs.
+- **Order:**
+  1. this specification corrected and approved;
+  2. L1 definitions and statements, then the correspondence review and its approval;
+  3. proofs;
+  4. witnesses: standard registry with resolve and migration, Session Provider, User executor, User Interaction, Auth Service, a pure Agent, a Model Provider with one-shot inference, a Workspace-aware native Tool, the MCP adapter;
+  5. runs;
+  6. the four gates at every stage, with the full build re-confirming D0.
 
-## D13. Acceptance (runs; criteria checked explicitly, one or more runs)
+## D14. Acceptance (runs; criteria checked explicitly, one or more runs)
 
 | Criterion | Checked |
 |---|---|
 | S5-A Bootstrap | standard providers created and registered in Root |
-| S5-B Environments | a Session $(R,U)$ under an organization registry, ready; a nested registry; a private provider registered with a description |
-| S5-C Resolution | resolve finds the Model Provider upstream; a locally denied name is not forwarded; a budget of 0 answers locally only; $\operatorname{Fwd}=\bot$ blocks upstream reach |
-| S5-D Authorization and routing | an authorized task reaches its target; a wrong target or action is refused; a lookup end cannot register; delivery fails to be claimed when the far end moves (retention variant) |
-| S5-E Migration | a member migrated with consent; an unread request served by $R_2$; an already-read request answered by $R_1$ before the transfer; existing bindings still usable |
-| S5-F User Interaction | a direct and a delegated response; a wrong responder refused; a duplicate gets the recorded resolution; a response for a request dropped by a restore refused |
-| S5-G Agentic and external | a pure Agent binds the Model Provider once and provisions three inferences; it uses Workspace (file interface), Sandbox and MCP; an external authorization with consent through the External API; a wrong-resource credential refused; Worker replacement |
-| S5-H Recovery and confinement | keyed retry returns the receipt; same key with a different request conflicts; a restore; a second Session holds no protected end |
+| S5-B Environments | a Session $(R,U)$ initialized by D4.2 from a channel request (E3) and from an external request (E0 or E2), with $\operatorname{Fwd}=\bot$ and no User Provider in $T$; a nested registry; a private provider registered with a description |
+| S5-C Resolution | resolve finds the Model Provider upstream; a locally denied name is not forwarded; budget 0 answers locally only; $\operatorname{Fwd}=\bot$ blocks upstream resolution; **two outstanding forwards whose answers arrive in either order, each request getting its own binding**; **a cyclic parent graph in which forwarding stops after $k$ forwards** |
+| S5-D Authorization and routing | an authorized task reaches its target; a wrong target or action is refused; a lookup end cannot register; **another principal's valid credential refused by $U$**; delivery not claimed when the far end moves (retention variant) |
+| S5-E Migration | a member migrated with consent; an unread request accessible to $R_2$ and read by it; an already-read request answered by $R_1$ before the transfer; existing bindings still usable; **an offer through an end outside $\operatorname{MigAllow}$, and a `moved` for an id without consent, not acted on** |
+| S5-F User Interaction | a direct and a delegated response; a wrong responder refused; a duplicate gets the recorded resolution; **an unauthorized user cannot obtain a resolved result**; a response for a request dropped by a restore refused |
+| S5-G Agentic and external | a pure Agent binds the Model Provider once and provisions three inferences; it **reads a Skill** through the file interface and uses Workspace, Sandbox, **a native Tool and MCP**; an external authorization with consent through the External API; a wrong-resource credential refused; Worker replacement. **A non-pure Agent (one that commits external input) fails the purity predicate** |
+| S5-H Recovery and confinement | keyed retry returns the receipt; same key with a different request conflicts; a restore; **a Tool commit that fails after its external call: no committed result, and the run records no claim about the external effect**; a second Session holds no protected end; **an attempt to pass a protected end through an intermediary outside $H$ falsifies SEL-21's hypothesis, and the run shows where** |
 
-## D14. Record of the fifth review's corrections
+## D15. Record of corrections
+
+### Fifth review (first round)
 
 | Review item | Where |
 |---|---|
 | parent = reg, membership ≠ registration, no direct-members-only | D3.1 |
 | hop budget bounds depth, not completion; budget 0 still answers locally | SEL-11 (a), D3.3 step 3 |
 | delegation condition, not only upstream access | $\operatorname{Fwd}$, SEL-11 (c) |
-| forwarded endpoints grounded in the upstream result (provenance) | D3.3 step 4 |
 | direct transfer as minimal witness; dup+transfer allowed; caching an implementation choice | D3.3 |
-| static nearest binding with budget, policy, retention hypotheses; dynamic per commit | SEL-11 (d), (e) |
-| member record = committed representation; notices from accepted environment endpoints; validity conditions | D3.4, SEL-12 |
+| static nearest binding with hypotheses; dynamic per commit | SEL-11 (d), (e) |
+| member record = committed representation; notices from accepted environment endpoints | D3.4 |
 | member migration only; registry migration deferred | D3.5, D1 |
-| unread payload vs requests already read | D3.5 Detach condition, SEL-13 (c) |
-| consent bound to the exact migration and receiving registry | D3.5 Offer and Consent, retention of $q$ |
-| N-E2 vs Attach inconsistency resolved by grounded migration | D3.4 basis (ii), SEL-13 (d) |
-| migration revokes nothing | SEL-13 (e) |
-| acyclicity optional; serialization alone insufficient; pending executors | D3.6 |
+| acyclicity optional; pending executors | D3.6 |
 | one registry program; admin a policy; maintenance enumerated; reserved ≠ no authority | D3.2 |
-| Session = (R, U, P); initial table vs upstream authority | D4 |
-| User executor ≠ User Interaction service | D4.3, D6 |
-| one-shot ending by Core's conditions; returning endpoints one strategy | D9 |
-| impact on existing definitions and proofs checked | D0 |
-| **found in drafting:** request identity cannot use journal positions or generations (not visible to programs); uses an allocation name (G3) | D6 |
+| Session = (R, U, P); User executor ≠ User Interaction service | D4, D6 |
+| one-shot ending by Core's conditions | D9 |
+| request identity by allocation name (found in drafting) | D6 |
+
+### Sixth review (second round, this revision)
+
+| Review item | Correction | Where |
+|---|---|---|
+| RegistryRef stability not derivable from acceptance | $\operatorname{EnvKept}$ as a hypothesis (C6.2); Root's User has no RegistryRef, so no parent is claimed | D3.1 |
+| resolve provenance counterexample (two outstanding forwards) | local ownership test dropped as a ground; provenance from Pv1 writer (G5), Pv2 upstream answer contract, Pv3 retention; keys distinct among outstanding forwards | D3.3 |
+| total forwards need non-branching | each read request forwarded at most once; depth and total bounds separated | D3.3 step 2, SEL-11 (a) |
+| member record hypotheses | EnvKept of the writer, retention by the registry, no `leave` | SEL-12 |
+| consent bound to migration id, endpoint, source and target | Consent row, recorded $(\mu,\bar e,\bar q)$, Attach checks it | D3.5 |
+| Detach removes all aliases and descriptions | every $n$ with $D(n)=\bar e$, $\Delta(n)$, $M$, $\mathit{Mgmt}$, forwards | D3.5, SEL-13 (b) |
+| "are read by $R_2$" is liveness | unread requests stay in the payload and are accessible to $R_2$ | SEL-13 (c) |
+| transfer step vs whole commit | Rule 5.6 for the step; F1 for endpoints $R_1$ did not own; no claim about $R_1$'s own others | SEL-13 (a) |
+| target record needs source soundness | hypothesis in SEL-13 (d) | SEL-13 (d) |
+| admin endpoint direction | requester gets $e$, registry records $\bar e\in\mathit{Mgmt}$; `grantAdmin` by dup across $\rho$ | D3.2, SEL-14 |
+| migration messages' authority | $\operatorname{MigAllow}$; a connection alone is not authority | D3.2, D3.5 |
+| User executor principal | $\operatorname{BoundAuthorized}$ with principal and delegations | D4.3, SEL-2 |
+| $\operatorname{Fwd}=\bot$ overstated | bounds resolution through $R$ only; full reach is SEL-21's matter | D4.2 |
+| Session initialization realizability | environment by request kind (E3; E0/E2; E0/E1); User executor via an initial User Provider capability, framing and `grantAdmin` | D4.2 |
+| Auth answers vs identity | answers are evidence of relations; linking discipline to the served request's credential | D5, SEL-17 |
+| request identity conditions | CanonicalNames, one allocation occurrence per intent, identity kept across statuses, allocation and reduction in one commit | D6 |
+| repeated retrieval authorization | $\mathit{Obs}$; resolved results only to authorized users | D6 |
+| retained-history uniqueness | SEL-18 per retained history; abandoned-history exactly-once not claimed | SEL-18 |
+| $H_{\mathrm{pure}}$ allowed effects inside Compute | excludes all direct external domain input and effect, Compute included | D7 |
+| every external effect attributed to a successful commit | dropped; attribution to service Workers only; table of committed vs uncommitted effects | SEL-19 |
+| description soundness vs acceptance | constrains accepted inputs and ok-results; no acceptance or completion promised | D8, SEL-20 |
+| Workspace ordering | $H_W^{\mathrm{file}}$ with the storage's linearization $\prec$, distinct from journal order | D8 |
+| confinement dynamics | $K_t$, $H_t$ under dup, spawn, reduction, restore; restores at or after $t_0$; conditional only | D10, SEL-21 |
+| SEL-A precision | acyclic at $t_0$; edges only by adoption or migration with the no-descendant condition; no other edge change | D3.6 |
+| additional negative acceptance cases | S5-C to S5-H, marked in bold | D14 |
