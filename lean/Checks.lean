@@ -710,3 +710,4 @@ every DEM theorem of D4, D5 and D8. -/
 -- Entelia-SEL: general theorems (`spec/sel.md` SEL12, stage L2)
 #print axioms Entelia.SEL.tool_record_correctness
 #print axioms Entelia.SEL.scope_attenuation
+#print axioms Entelia.SEL.call_correspondence
