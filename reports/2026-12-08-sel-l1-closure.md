@@ -128,3 +128,39 @@ The review of `64fb83a` compared `Statements.lean` with the approved theorems. E
 3. SEL-3 and SEL-6 without canonical names, with the derived channel-allocation statement.
 4. The added hypotheses of the derived statements: SEL-1 (H4), SEL-9 (P6), SEL-7 `TableAgrees`.
 5. The SEL-10.1 (a) precision.
+
+## 7. Narrowing relation (third round, on `6053ec5`)
+
+**Finding.** The review of `6053ec5` found that `Workspace.Narrows` accepted any dup across the parent that allocates the new end's name, without tying that dup to a narrowing result for the parent.
+
+**Check (counterexample).** The finding holds.
+- SEL-6 is stated over every linked history, without canonical names, so one commit may allocate the same name twice.
+- In one commit, $W$ dups across $A$ (scope read-only) allocating $e$, and closes $e$. It then dups across $B$ (scope read-write) allocating $e$ again, introduces $\mathsf{done}(\mathsf{narrow}(\mathrm{rw}),\bar e)$ for $B$, and sets $\mathit{scope}(e)=\mathrm{rw}$.
+- W0 and W1 hold, through $B$. The old `Narrows` also gave $(A,\mathrm{ro})\to(e,\mathrm{rw})$.
+- Item 5 would then claim that a write through $e$ is within $\mathrm{ro}$, which is false.
+
+**Correction.**
+- `Workspace.NarrowsIn cm (e, σ) (e', σ')` is a link in commit `cm`:
+  - `cm` introduces $\mathsf{done}(\mathsf{narrow}(\sigma'),\bar e')$ for the parent end $e$, for some key (`Introduces`, as in W0 and W1);
+  - it sets $\mathit{scope}(e')=\sigma'$;
+  - it dups across $e$, allocating $e'$;
+  - it has $\mathit{scope}(e)=\sigma$ in its view.
+- `Narrows h` is a `NarrowsIn` link in some commit of $h$.
+- Item 1 (origin) now uses `NarrowsIn` as well. Its earlier existential was true but weaker than "a narrowing dup".
+- $\sigma'\sqsubseteq\sigma$ is not part of the link. W1, applied to the parent's introduction, gives it: the view's $\mathit{scope}(e)$ is $\sigma$, and the final $\mathit{scope}(e')$ is $\sigma'$.
+
+**Rechecked against the counterexample.**
+- $A$ has no narrowing result in that commit, so there is no link from $A$.
+- With the correction, item 5 is true for every link, since $\sigma'\sqsubseteq\sigma$ follows from W1.
+- A chain from an initial entry exists, by induction over $h$. W0 links each new entry to the narrowing result of a parent whose scope is in the view, and that scope is initial or was set earlier, since entries are kept.
+- Compatibility (`le σ' σ → within o σ' → within o σ`) carries $\operatorname{within}$ up each chain.
+
+**Kept unchanged:**
+- SEL-6 at history level, without canonical names;
+- the derived CEM allocation statement;
+- scope compatibility as item 5's hypothesis, and item 5's whole-chain conclusion;
+- all other propositions, all definitions outside `Statements.lean`, and Foundations through Core.
+
+No contract, Engine relation or execution rule is added. The four gates pass.
+
+**Decision requested.** The corrected `NarrowsIn`/`Narrows`, and SEL-6 items 1 and 5 using them, together with the decisions of §6.

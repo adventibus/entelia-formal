@@ -67,14 +67,22 @@ variable {S Key Op Scope Out Cred : Type} (W : Workspace E Msg S Key Op Scope Ou
 def SetsScope (cm : CommittedExecution E C) (e : Endpoint E) (σ : Scope) : Prop :=
   ∃ sc sc', W.viewScopes cm = some sc ∧ W.finalScopes cm = some sc' ∧ sc e = none ∧ sc' e = some σ
 
-/-- One narrowing link of a history, `(e, σ) ⟶ (e', σ')`: some commit of `h` sets
-    `scope(e') = σ'` by a dup across the service end `e`, allocating `e'`, with `scope(e) = σ` in
-    its view. Read from the committed records and steps; no Engine relation. Its
-    reflexive-transitive closure gives SEL-6's narrowing chains. -/
+/-- A narrowing link in the commit `cm`, `(e, σ) ⟶ (e', σ')`, in the sense of W0 and W1: `cm`
+    introduces the narrowing result `done(narrow(σ'), ē')` for the parent end `e` (some key),
+    sets `scope(e') = σ'`, dups across `e` allocating `e'`, and has `scope(e) = σ` in its view.
+    The link is tied to the parent's own narrowing result, so a dup that only reuses the name
+    `e'` (possible without canonical names) makes no link. `σ' ⊑ σ` is not part of it: it
+    follows from W1. -/
+def NarrowsIn (cm : CommittedExecution E C) (p p' : Endpoint E × Scope) : Prop :=
+  (∃ κ, W.Introduces cm p.1 κ (.narrow p'.2) (.narrowed p'.1.dual)) ∧ W.SetsScope cm p'.1 p'.2 ∧
+    (∃ (j : Nat), ∃ f sg, cm.steps[j]? = some (LocalStep.duplicate p.1 f sg) ∧ p'.1 = ⟨f, sg⟩) ∧
+    ∃ sc, W.viewScopes cm = some sc ∧ sc p.1 = some p.2
+
+/-- One narrowing link of a history: a narrowing link in some commit of `h` (`NarrowsIn`). Read
+    from committed records and steps; no Engine relation. Its reflexive-transitive closure
+    gives SEL-6's narrowing chains. -/
 def Narrows (h : List (CommittedExecution E C)) (p p' : Endpoint E × Scope) : Prop :=
-  ∃ cm ∈ h, W.SetsScope cm p'.1 p'.2 ∧
-    ∃ (j : Nat), ∃ f sg, cm.steps[j]? = some (LocalStep.duplicate p.1 f sg) ∧ p'.1 = ⟨f, sg⟩ ∧
-      ∃ sc, W.viewScopes cm = some sc ∧ sc p.1 = some p.2
+  ∃ cm ∈ h, W.NarrowsIn cm p p'
 
 end Workspace
 
@@ -123,8 +131,9 @@ variable {Op Scope Out Cred : Type}
     from creation data `v` with scope record `scope₀` and satisfies T0–T3 and W0–W3, for every
     commit `h_k`:
     1. (origin) every entry `scope'(e) = σ` at its end is an entry of `scope₀`, or was set by a
-       commit `h_i`, `i ≤ k`, that dups across a service end `c̄` with `scope(c̄) = σ_p` in its
-       view and `σ ⊑ σ_p`, allocating `e`; and a scope entry is set by at most one commit;
+       commit `h_i`, `i ≤ k`, through a narrowing link `(c̄, σ_p) ⟶ (e, σ)` in it (`NarrowsIn`:
+       the narrowing result for `c̄`, a dup across `c̄` allocating `e`) with `σ ⊑ σ_p`; and a
+       scope entry is set by at most one commit;
     2. (attenuation) every recorded scope is `⊑` some initial scope;
     3. (credentials) a credential introduced for `attach(σ')` through `c̄` is for `σ'`, with
        `scope(c̄) = σ` in the view and `σ' ⊑ σ`, and `σ'` is `⊑` some initial scope;
@@ -144,9 +153,8 @@ def ScopeAttenuation (W : Workspace E Msg S Key Op Scope Out Cred) : Prop :=
     ∀ (k : Nat), ∀ cm, h[k]? = some cm →
       (∀ sc', W.finalScopes cm = some sc' → ∀ e σ, sc' e = some σ →
         (sc0 e = some σ ∨
-          ∃ (i : Nat), ∃ cmi, i ≤ k ∧ h[i]? = some cmi ∧ W.SetsScope cmi e σ ∧
-            ∃ (j : Nat), ∃ cb f sg, cmi.steps[j]? = some (LocalStep.duplicate cb f sg) ∧ e = ⟨f, sg⟩ ∧
-              ∃ sci σp, W.viewScopes cmi = some sci ∧ sci cb = some σp ∧ W.scopes.le σ σp) ∧
+          ∃ (i : Nat), ∃ cmi, i ≤ k ∧ h[i]? = some cmi ∧
+            ∃ cb σp, W.NarrowsIn cmi (cb, σp) (e, σ) ∧ W.scopes.le σ σp) ∧
         ∃ e0 σ0, sc0 e0 = some σ0 ∧ W.scopes.le σ σ0) ∧
       (∀ cb κ σ' r, W.Introduces cm cb κ (.attach σ') r →
         ∃ k', r = .credential k' ∧ W.credentialFor k' σ' ∧
