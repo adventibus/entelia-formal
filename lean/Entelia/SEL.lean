@@ -14,3 +14,4 @@ import Entelia.SEL.Statements
 import Entelia.SEL.Proofs.ToolRecord
 import Entelia.SEL.Proofs.ScopeAttenuation
 import Entelia.SEL.Proofs.CallCorrespondence
+import Entelia.SEL.Proofs.ObservableWrite
