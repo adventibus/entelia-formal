@@ -162,10 +162,13 @@ def MigrationTransfer (ℓ : C → C → Prop) (M0 : RawState4 U E C) (ρM : Env
 /-- SEL-13 (d) (member migration: the Attach is grounded in the consented migration). Let a
     retained commit of `R₂` at `j` Attach `e`: it reads `moved(μ, e)` through `q̄` for a consent
     `(μ, e, q̄)` of its view. If every executor with a retained commit writing a `moved` message
-    has `MovedInDetach` on its retained history, then an earlier retained commit of some
-    executor `S` is the Detach + Transfer of exactly that migration: it transfers `e` over `q`,
-    has `(e, q)` offered under `μ` in its view, and `S` read `consent(μ, e)` through `q` in it
-    or before (so, by SEL-13 (a), `e` went to the owner of `q̄`). -/
+    has `MovedInDetach` on its retained history, and `R₂` itself wrote no such `moved` message
+    through `q` (source and recipient are distinct executors: G5 alone does not exclude a write
+    and a read of one occurrence inside one commit of an executor holding both ends), then a
+    strictly earlier retained commit of some executor `S` is the Detach + Transfer of exactly
+    that migration: it transfers `e` over `q`, has `(e, q)` offered under `μ` in its view, and
+    `S` read `consent(μ, e)` through `q` in it or before (so, by SEL-13 (a), `e` went to the
+    owner of `q̄`). -/
 def AttachGrounding (ℓ : C → C → Prop) (M0 : RawState4 U E C) (R : StandardRegistry N K E Msg Key Req) : Prop :=
   ∀ (tr : List (TraceStep W X U E C)) (j : Nat) (creR2 : ExecutorIdentity U) (cm : CommittedExecution E C)
     (e : Endpoint E),
@@ -174,7 +177,7 @@ def AttachGrounding (ℓ : C → C → Prop) (M0 : RawState4 U E C) (R : Standar
     (∀ creS, ∀ cms ∈ retainedHistory creS (tr.take j), ∀ p μm μ e', R.migration μm = some (.moved μ e') →
       WritesMessage cms p μm → R.MovedInDetach (retainedHistory creS (tr.take j))) →
     ∀ μ qb μm, R.consented cm.view.data μ = some (e, qb) → R.migration μm = some (.moved μ e) →
-      ReadsMessage cm qb μm →
+      ReadsMessage cm qb μm → (∀ cm' ∈ retainedHistory creR2 (tr.take j), ¬ WritesMessage cm' qb.dual μm) →
       ∃ creS, ∃ (k : Nat), ∃ cms, (retainedHistory creS (tr.take j))[k]? = some cms ∧
         cms.traceIndex < cm.traceIndex ∧
         (∃ (i : Nat), cms.steps[i]? = some (LocalStep.transfer e qb.dual)) ∧
@@ -185,32 +188,36 @@ def AttachGrounding (ℓ : C → C → Prop) (M0 : RawState4 U E C) (R : Standar
 /-- SEL-18 (b), delegated responses. Let a retained commit of a User Interaction executor at `j`
     read a response message `(ι, u, r)` through `p`. If every executor with a retained commit
     writing a response message has `ResponsesAuthorized` on its retained history (a User
-    executor), then some retained commit wrote that message through `p̄`, for an input of the
-    writer's record that submitted `(ι, r)` and whose credential verifies to `u`, allowed its
-    decision. -/
+    executor, with the service's decision `respond`), and the User Interaction executor itself
+    wrote no such message through `p̄` (distinct source and recipient, as in SEL-13 (d)), then a
+    strictly earlier retained commit wrote that message through `p̄`, for an input of the
+    writer's record that submitted `(ι, r)`, decides `respond ι`, and whose credential verifies
+    to `u`, allowed `respond ι`. -/
 def DelegatedResponseGrounding {K Usr Cl Q Key Inp Rcpt Act Tgt Ans : Type} (ℓ : C → C → Prop) (M0 : RawState4 U E C)
     (Ux : UserExecutor E Msg K Usr Cl Q Key Inp Rcpt Act Tgt) (response : Msg → Option (E × Usr × Ans))
-    (responseOf : Inp → Option (E × Ans)) : Prop :=
+    (responseOf : Inp → Option (E × Ans)) (respond : E → Q) : Prop :=
   ∀ (tr : List (TraceStep W X U E C)) (j : Nat) (creI : ExecutorIdentity U) (cm : CommittedExecution E C)
     (p : Endpoint E) (μ : Msg) (ι : E) (u : Usr) (r : Ans),
     RunHypotheses ℓ M0 tr → CanonicalNamesAll tr → j ≤ tr.length →
     cm ∈ retainedHistory creI (tr.take j) → response μ = some (ι, u, r) → ReadsMessage cm p μ →
     (∀ creS, ∀ cms ∈ retainedHistory creS (tr.take j), ∀ p' μ' ι' u' r', response μ' = some (ι', u', r') →
-      WritesMessage cms p' μ' → Ux.ResponsesAuthorized response responseOf (retainedHistory creS (tr.take j))) →
+      WritesMessage cms p' μ' → Ux.ResponsesAuthorized response responseOf respond (retainedHistory creS (tr.take j))) →
+    (∀ cm' ∈ retainedHistory creI (tr.take j), ¬ WritesMessage cm' p.dual μ) →
     ∃ creS, ∃ cms ∈ retainedHistory creS (tr.take j), cms.traceIndex < cm.traceIndex ∧ WritesMessage cms p.dual μ ∧
       ∃ κ e, (Ux.record cms.view.data κ = some e ∨
           ∃ Λ', commitFinalView cms = some Λ' ∧ Ux.record Λ'.data κ = some e) ∧
-        responseOf e.input = some (ι, r) ∧
-        ∃ c, Ux.authorization.auth (Ux.cred e.input) = some (u, c) ∧ Ux.authorization.allow u c (Ux.dec e.input)
+        responseOf e.input = some (ι, r) ∧ Ux.dec e.input = respond ι ∧
+        ∃ c, Ux.authorization.auth (Ux.cred e.input) = some (u, c) ∧ Ux.authorization.allow u c (respond ι)
 
 /-- SEL-15 (delivery, conditional on a read). A commit at `j` writes `μ` through `p`; `b` owns
     `p̄` from `j` to `j₂`; a commit at `j₂ > j` reads a payload containing `μ` through `p̄`. Then
     that commit is `b`'s. Neither that a read happens nor delivery without retention is
-    claimed. -/
+    claimed. Local steps name actual endpoints under CanonicalNames (K3.2), as in every other
+    statement over runs. -/
 def ConditionalDelivery (ℓ : C → C → Prop) (M0 : RawState4 U E C) : Prop :=
   ∀ (tr : List (TraceStep W X U E C)) (j j₂ : Nat) (creA creB creR : ExecutorIdentity U)
     (Λ Λ₂ : LocalView E C) (lw lw₂ : List (LocalStep E C)) (p : Endpoint E) (μ : Msg),
-    RunHypotheses ℓ M0 tr → j < j₂ →
+    RunHypotheses ℓ M0 tr → CanonicalNamesAll tr → j < j₂ →
     CommitsAt tr j creA Λ lw →
     (∃ (i : Nat), ∃ d v, lw[i]? = some (LocalStep.write p d v) ∧ 0 < MessageMultiset.count μ v) →
     HoldsDuring M0 tr creB p.dual j j₂ →
@@ -230,8 +237,12 @@ def ConditionalDelivery (ℓ : C → C → Prop) (M0 : RawState4 U E C) : Prop :
     * every transfer of an end of a `K_{j+1}` channel leaves it with an `H`-executor;
     * every restore in the segment keeps the journal at `t₀`.
     Then at every trace index of the segment every end of a `K`-channel is owned by an
-    `H`-executor. A conditional statement about capability flow: it does not show that a
-    registry's policy achieves confinement, and claims no isolation or secrecy. -/
+    `H`-executor. The guarantee is about states at trace indices (commit boundaries and the
+    states between transitions, restores included); nothing is claimed about intermediate
+    states inside a commit's path. `K` and `H` are monotone, so after a restore they may still
+    name channels and executors the restore removed; the claim is about the live endpoints
+    of the restored state. A conditional statement about capability flow: it does not show
+    that a registry's policy achieves confinement, and claims no isolation or secrecy. -/
 def CapabilityFlow (ℓ : C → C → Prop) (M0 : RawState4 U E C) : Prop :=
   ∀ (tr : List (TraceStep W X U E C)) (t₀ : Nat) (Kp : Nat → E → Prop) (Hp : Nat → ExecutorIdentity U → Prop),
     RunHypotheses ℓ M0 tr → CanonicalNamesAll tr → t₀ ≤ tr.length →

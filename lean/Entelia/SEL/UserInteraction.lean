@@ -16,6 +16,9 @@
     commit introduces `done(q, r)` for `(c̄, κ)` only with the state change that turns the
     identity recorded **for `(c̄, κ)`** from pending into `resolved(u, r)`, `u` an allowed
     responder.
+  * `StatusFromRecord`, the other direction: an identity gets a status only as pending with
+    its call's new intent, and a pending identity is resolved only together with its call's
+    `intent(q)` becoming `done(q, r)`.
   * `ResponseAdmitted`: a resolution of `ι` with `(u, r)` is admitted directly (a stored input
     that submitted `(ι, r)` and whose credential verifies to `u`, allowed the response) or
     delegated (a response message `(ι, u, r)` read through a recorded delegation end; its
@@ -130,13 +133,30 @@ def ResponseAdmitted (h : List (CommittedExecution E C)) : Prop :=
             UI.authorization.auth (UI.cred m) = some (u, c) ∧ UI.authorization.allow u c (UI.respond ι)) ∨
           ∃ p μ, UI.delegationEnd cm.view.data p ∧ ReadsMessage cm p μ ∧ UI.response μ = some (ι, u, r)
 
-/-- D6: the User Interaction contract on a retained history: the Tool contract T0–T3, and the
-    identity, result and response clauses. -/
+/-- D6, the status and the Tool record in the other direction: a commit
+    * gives an identity a status only by making it pending, for a call `(c̄, κ)` with no record
+      entry in its view, `intent(q)` at its end and that identity recorded for it;
+    * resolves a pending identity `ι` with `(u, r)` only for the call `(c̄, κ)` it is recorded
+      for in the view, whose entry `intent(q)` in the view becomes `done(q, r)`, `u ∈ A`.
+    So no identity appears resolved without its pending question, and no resolution is
+    detached from its call's record. -/
+def StatusFromRecord (h : List (CommittedExecution E C)) : Prop :=
+  ∀ cm ∈ h, ∀ st st', UI.tool.viewState cm = some st → UI.tool.finalState cm = some st' → ∀ ι,
+    (∀ s', UI.status st.state ι = none → UI.status st'.state ι = some s' →
+      s' = .pending ∧ ∃ cb κ q, st.record cb κ = none ∧ st'.record cb κ = some (.intent q) ∧
+        UI.identity st'.state cb κ = some ι) ∧
+    ∀ u r, UI.status st.state ι = some .pending → UI.status st'.state ι = some (.resolved u r) →
+      ∃ cb κ q, UI.identity st.state cb κ = some ι ∧ st.record cb κ = some (.intent q) ∧
+        st'.record cb κ = some (.done q r) ∧ u ∈ q.responders
+
+/-- D6: the User Interaction contract on a retained history: the Tool contract T0–T3 (kept
+    unchanged), and the identity, result, status and response clauses. -/
 structure Contract (h : List (CommittedExecution E C)) : Prop where
   tool : UI.tool.Contract h
   allocated : UI.IdentityAllocated h
   injective : UI.IdentityInjective h
   result : UI.ResultFromIdentity h
+  status : UI.StatusFromRecord h
   kept : UI.IdentityKept h
   admitted : UI.ResponseAdmitted h
 

@@ -27,9 +27,14 @@
     dispatch is exactly one message occurrence, carrying the input's action, written through
     the route the executor recorded for the input's target; `dispatched` is introduced only
     with it.
+  * D4.3 I4: the principal never changes (`PrincipalStable`), a delegation is added only by an
+    admitted input deciding `delegate(u, q)` (`DelegationsGranted`), and a route is added only
+    from a binding answer to an outstanding binding call for that target
+    (`RoutesFromBindings`); that the route still reaches the target's executor is a
+    composition consequence under retention (D16), not a contract clause.
   * D6 (delegated path): `ResponsesAuthorized`, a User executor writes a User Interaction
-    response `(ι, u, r)` only for a recorded input that submitted `(ι, r)` and whose credential
-    verifies to `u`, allowed its decision.
+    response `(ι, u, r)` only for a recorded input that submitted `(ι, r)`, decides `respond ι`,
+    and whose credential verifies to `u`, allowed that decision.
 -/
 
 import Entelia.SEL.Registry
@@ -163,9 +168,12 @@ def Entry.input {Inp Rcpt : Type} : Entry Inp Rcpt → Inp
 end Ingress
 
 /-- D4.3: a User executor: the external relations, the credential, decision, action and target
-    of an input, its principal and delegations read from data, its ingress record read from
-    data, the endpoint it recorded for a target (its route, obtained through endpoints it holds
-    or by `lookup`/`resolve`), and the dispatch messages with their key and action. -/
+    of an input, its principal and delegations read from data, the decision `delegate(u, q)` of
+    an input that grants `u` a delegation covering `q`, its ingress record read from data, the
+    endpoint it recorded for a target (its route), its outstanding binding calls (`lookups κ =
+    some t`: the `lookup`/`resolve` call with key `κ` was made for target `t`, I3), the binding
+    answers (`binding μ = some (κ, g)`: `μ` answers the call `κ` with the endpoint `g`), and the
+    dispatch messages with their key and action. -/
 structure UserExecutor (E Msg K Usr Cl Q Key Inp Rcpt Act Tgt : Type) where
   authorization : ExternalAuthorization K Usr Cl Q
   cred : Inp → K
@@ -174,8 +182,11 @@ structure UserExecutor (E Msg K Usr Cl Q Key Inp Rcpt Act Tgt : Type) where
   target : Inp → Tgt
   principal : MessageMultiset Msg → Option Usr
   delegations : MessageMultiset Msg → Usr → Q → Prop
+  delegate : Usr → Q → Q
   record : MessageMultiset Msg → Key → Option (Ingress.Entry Inp Rcpt)
   route : MessageMultiset Msg → Tgt → Endpoint E → Prop
+  lookups : MessageMultiset Msg → Key → Option Tgt
+  binding : Msg → Option (Key × Endpoint E)
   dispatch : Msg → Option (Key × Act)
 
 namespace UserExecutor
@@ -205,8 +216,9 @@ def RecordMonotone (h : List (CommittedExecution E C)) : Prop :=
 /-- D4.3 I1–I2 (dispatch from acceptance, effect correspondence):
     * a dispatch occurrence for `κ` in a commit is for the input `m` that the view has accepted
       for `κ` (or that the commit admits, with no entry in the view); it carries `m`'s action, is
-      written through the route the view records for `m`'s target, the commit ends with
-      `dispatched(m, ·)`, and it is the commit's only dispatch occurrence for `κ`;
+      written through the route the view records for `m`'s target, the commit ends (it does not
+      end the executor) with `dispatched(m, ·)`, and it is the commit's only dispatch occurrence
+      for `κ`;
     * a commit that ends with `dispatched(m, r)` not in its view writes a dispatch for `κ`.
     Retries of a dispatched or conflicting key therefore write no dispatch. -/
 def DispatchFromAcceptance (h : List (CommittedExecution E C)) : Prop :=
@@ -214,26 +226,57 @@ def DispatchFromAcceptance (h : List (CommittedExecution E C)) : Prop :=
     (∀ mo p a, U.DispatchIn cm κ mo p a →
       ∃ m, (U.record cm.view.data κ = some (.accepted m) ∨ U.record cm.view.data κ = none) ∧
         a = U.action m ∧ U.route cm.view.data (U.target m) p ∧
-        (∀ Λ', commitFinalView cm = some Λ' → ∃ r, U.record Λ'.data κ = some (.dispatched m r)) ∧
+        (∃ Λ', commitFinalView cm = some Λ' ∧ ∃ r, U.record Λ'.data κ = some (.dispatched m r)) ∧
         ∀ mo' p' a', U.DispatchIn cm κ mo' p' a' → mo' = mo) ∧
     ∀ Λ' m r, commitFinalView cm = some Λ' → U.record Λ'.data κ = some (.dispatched m r) →
       U.record cm.view.data κ ≠ some (.dispatched m r) → ∃ mo p a, U.DispatchIn cm κ mo p a
 
-/-- D4.3: the User executor's ingress contract I0–I2 on a retained history. -/
+/-- D4.3 I4 (principal stability): no commit changes the principal recorded in the view. The
+    principal is set by the creating commit (`InitLinked`) and never by an input, so the
+    executor cannot start accepting another user's inputs as its principal's. -/
+def PrincipalStable (h : List (CommittedExecution E C)) : Prop :=
+  ∀ cm ∈ h, ∀ Λ', commitFinalView cm = some Λ' → U.principal Λ'.data = U.principal cm.view.data
+
+/-- D4.3 I4 (legitimate delegation changes): a delegation `(u, q)` at the end of a commit and not
+    in its view is granted by an input admitted in that commit (a new record entry, hence
+    `BoundAuthorized` for the principal by I0) whose decision is `delegate(u, q)`. Revocation
+    (removal) is unconstrained. -/
+def DelegationsGranted (h : List (CommittedExecution E C)) : Prop :=
+  ∀ cm ∈ h, ∀ Λ', commitFinalView cm = some Λ' → ∀ u q, U.delegations Λ'.data u q →
+    ¬ U.delegations cm.view.data u q →
+    ∃ κ e, U.record cm.view.data κ = none ∧ U.record Λ'.data κ = some e ∧ U.dec e.input = U.delegate u q
+
+/-- D4.3 I3–I4 (routes from bindings): a route `(t, p)` at the end of a commit and not in its
+    view is the endpoint answered, in a message read in that commit, to an outstanding binding
+    call of the view made for `t`. Routes in the creation data are the provider's
+    (`InitLinked`). With I3 (the call is keyed under SEL3's caller discipline) and SEL-4, the
+    answer is the replier's (`ResolveResult` for a standard registry: a fresh binding by R-5, or
+    one passed down a forwarding chain, SEL-11 (c)); that the far end still belongs to the
+    target's executor later is retention (C6.2), a composition hypothesis (D16). -/
+def RoutesFromBindings (h : List (CommittedExecution E C)) : Prop :=
+  ∀ cm ∈ h, ∀ Λ', commitFinalView cm = some Λ' → ∀ t p, U.route Λ'.data t p → ¬ U.route cm.view.data t p →
+    ∃ κ ρ μ, U.lookups cm.view.data κ = some t ∧ U.binding μ = some (κ, p) ∧ ReadsMessage cm ρ μ
+
+/-- D4.3: the User executor's contract on a retained history: the ingress record I0–I2, the
+    principal and delegation rules and the routes (I4). SEL-16 uses I0–I2 only. -/
 structure Contract (h : List (CommittedExecution E C)) : Prop where
   monotone : U.RecordMonotone h
   dispatch : U.DispatchFromAcceptance h
+  principal : U.PrincipalStable h
+  delegation : U.DelegationsGranted h
+  routes : U.RoutesFromBindings h
 
 /-- D6, delegated responses: the User executor writes a User Interaction response `(ι, u, r)`
     (`response`) only for an input `m` of its record, in the view or at the end of the commit,
-    that submitted `(ι, r)` (`responseOf`) and whose credential verifies to `u`, allowed `m`'s
-    decision. -/
+    that submitted `(ι, r)` (`responseOf`), whose decision is responding to `ι` (`respond ι`,
+    the User Interaction service's decision, not any other allowed decision) and whose
+    credential verifies to `u`, allowed that decision. -/
 def ResponsesAuthorized {Id Ans : Type} (response : Msg → Option (Id × Usr × Ans)) (responseOf : Inp → Option (Id × Ans))
-    (h : List (CommittedExecution E C)) : Prop :=
+    (respond : Id → Q) (h : List (CommittedExecution E C)) : Prop :=
   ∀ cm ∈ h, ∀ p μ ι u r, response μ = some (ι, u, r) → WritesMessage cm p μ →
     ∃ κ e, (U.record cm.view.data κ = some e ∨ ∃ Λ', commitFinalView cm = some Λ' ∧ U.record Λ'.data κ = some e) ∧
-      responseOf e.input = some (ι, r) ∧
-      ∃ c, U.authorization.auth (U.cred e.input) = some (u, c) ∧ U.authorization.allow u c (U.dec e.input)
+      responseOf e.input = some (ι, r) ∧ U.dec e.input = respond ι ∧
+      ∃ c, U.authorization.auth (U.cred e.input) = some (u, c) ∧ U.authorization.allow u c (respond ι)
 
 end UserExecutor
 

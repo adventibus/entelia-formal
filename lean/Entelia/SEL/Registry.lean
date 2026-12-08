@@ -16,7 +16,10 @@
     `MessageOccurrence`, multiplicity included), with a key never used before in the history
     (SEL3's caller discipline, as a program rule), and recorded in `F`. `ForwardRecord`
     grounds every entry of `F` in its forward, keeps it unchanged until it is consumed by a
-    reply to the requester (or the requester end is gone), and never replaces it.
+    reply to the requester (or the requester end is gone), and never replaces it; the
+    creation data has no entry (`ForwardEmpty`). The original requester's keys follow SEL3's
+    caller discipline as SEL-4's hypothesis (C3) on its channel, as the forwards' do on `d_r`
+    (`ForwardKeysFresh`).
   * Member record (D3.4): `MemberRecord` (additions by a notice through the recorded end or by
     an Attach; removals by the enumerated maintenance effects); `MemberNotices`, the member
     side.
@@ -130,11 +133,11 @@ def GrantsAdmin (cm : CommittedExecution E C) (e : Endpoint E) : Prop :=
     ∃ (j : Nat), ∃ f σ, cm.steps[j]? = some (LocalStep.duplicate ρ f σ) ∧ e = ⟨f, σ⟩
 
 /-- D3.2, the effect obligation for `Mgmt`: an end that is an admin end at the end of a commit
-    and not in its view was added by `grantAdmin` in that commit. Removals are maintenance
+    was one in its view or was added by `grantAdmin` in that commit. Removals are maintenance
     (m1, m3) and are not constrained here. -/
 def AdminAdded (h : List (CommittedExecution E C)) : Prop :=
-  ∀ cm ∈ h, ∀ Λ' e, commitFinalView cm = some Λ' → R.admin Λ'.data e → ¬ R.admin cm.view.data e →
-    R.GrantsAdmin cm e
+  ∀ cm ∈ h, ∀ Λ' e, commitFinalView cm = some Λ' → R.admin Λ'.data e →
+    R.admin cm.view.data e ∨ R.GrantsAdmin cm e
 
 /-! ## Resolution (D3.3, SEL-11) -/
 
@@ -221,6 +224,10 @@ def ForwardRecordIn (cm : CommittedExecution E C) : Prop :=
         (R.forward Λ'.data κ' = none ∧
           ((∃ μ out, R.protocol.reply μ = some (κ, out) ∧ WritesMessage cm ρ μ) ∨ ¬ Λ'.owned ρ))
 
+/-- D3.3: no outstanding forward in data `v` (`F_init = ∅`); with `ForwardRecordIn` on a history
+    linked from `v`, every entry of `F` is grounded in a forward of that history. -/
+def ForwardEmpty (v : C) : Prop := ∀ κ', R.forward v κ' = none
+
 /-- D3.3 step 2 and the record `F` on a history. -/
 def ForwardRule (h : List (CommittedExecution E C)) : Prop :=
   (∀ cm ∈ h, R.ForwardRuleIn cm ∧ R.ForwardRecordIn cm) ∧ R.ForwardKeysFresh h
@@ -234,13 +241,13 @@ def Attaches (cm : CommittedExecution E C) (e : Endpoint E) : Prop :=
     (∃ μm, R.migration μm = some (.moved μ e) ∧ ReadsMessage cm qb μm) ∧
     ∀ Λ', commitFinalView cm = some Λ' → Λ'.owned e
 
-/-- D3.4, the registry side: an end added to the member records in a commit was added (i) on a
-    `member` notice read through it in that commit, or (ii) by an Attach; an end removed was
-    not owned at the end of the commit (m1), or a `leave` notice was read through it (m2), or
-    the commit transfers it (Detach, m3). -/
+/-- D3.4, the registry side: an end in the member records at the end of a commit was in them in
+    its view, or was added (i) on a `member` notice read through it in that commit, or (ii) by
+    an Attach; an end removed was not owned at the end of the commit (m1), or a `leave` notice
+    was read through it (m2), or the commit transfers it (Detach, m3). -/
 def MemberRecord (h : List (CommittedExecution E C)) : Prop :=
   ∀ cm ∈ h, ∀ Λ' e, commitFinalView cm = some Λ' →
-    (R.members Λ'.data e → ¬ R.members cm.view.data e →
+    (R.members Λ'.data e → R.members cm.view.data e ∨
       (∃ μ, R.notice μ = some .member ∧ ReadsMessage cm e μ) ∨ R.Attaches cm e) ∧
     (R.members cm.view.data e → ¬ R.members Λ'.data e →
       ¬ Λ'.owned e ∨ (∃ μ, R.notice μ = some .leave ∧ ReadsMessage cm e μ) ∨

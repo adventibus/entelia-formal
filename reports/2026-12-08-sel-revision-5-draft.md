@@ -400,6 +400,7 @@ It implies SEL1's `Authorized(m)`. Contract:
   - (I1) **Dispatch from acceptance.** A commit writes a dispatch for $\kappa$ only if it changes $\mathsf{Accepted}(q)$ in its view to $\mathsf{Dispatched}(q,\mathit{receipt})$, and its writes for $\kappa$ are that dispatch. Acceptance and dispatch may be the same commit or different ones.
   - (I2) **Retries.** An input with a recorded key and an equal request writes no dispatch; $U$ exposes the recorded status (accepted, or the receipt). An input with a recorded key and a different request is a conflict and writes nothing. Unkeyed requests are not deduplicated.
   - (I3) **Lookups and resolves** that $U$ needs for a dispatch are keyed calls under SEL3's caller discipline, so delayed answers are matched to their call (SEL-4).
+  - (I4) **Principal, delegations, routes.** No commit changes $u_0$. A delegation is added only by an input admitted in that commit whose decision is $\mathsf{delegate}(u,q)$. A route $(r,p)$ is added only from a binding answer, read in that commit, to an outstanding I3 call made for $r$. That the route still reaches $r$'s executor is a composition consequence under retention (D16, ninth review), not a contract clause.
   - An entry dropped by a restore is outside the guarantee.
 - **Egress:** results and events (task results, User Interaction prompts, authorization prompts) are exposed from committed data (an outbox), never from a Worker's memory. Observation through the External API is authorized by the same binding.
 
@@ -846,3 +847,48 @@ If the review prefers, (a)'s path property can be stated and proved as a Lean le
 
 **Gates:** green after these corrections (build, axioms, no gaps, leanchecker), and L2 unchanged.
 
+
+### Ninth review: localized corrections and proofs (2026-12-08)
+
+The ninth review approved the eighth-review corrections and the channel-based Session provisioning, authorized the proofs of SEL-12, SEL-13 (a), SEL-14, SEL-15, the ingress-record part of SEL-16, SEL-21 and a Lean lemma for SEL-11 (a), and asked for five localized correspondence corrections before the affected proofs.
+
+**Corrections requested by the review.**
+
+| Finding | Correction |
+|---|---|
+| route an arbitrary predicate; principal and delegations could change | `UserExecutor` gains `delegate`, `lookups`, `binding`; I4: `PrincipalStable` (no commit changes the principal), `DelegationsGranted` (a new delegation $(u,q)$ only by an input admitted in that commit deciding $\mathsf{delegate}(u,q)$, hence `BoundAuthorized` for the principal by I0), `RoutesFromBindings` (a new route $(t,p)$ only from a binding answer, read in that commit, to an outstanding binding call made for $t$); all in `UserExecutor.Contract`, unused by SEL-16 |
+| resolve: initial $F$, original requester's keys | `StandardRegistry.ForwardEmpty` ($F_{\mathrm{init}}=\varnothing$); the original requester's caller discipline is SEL-4's (C3) on its channel, as the forwards' is `ForwardKeysFresh` on $d_r$ (derivation below) |
+| strictly earlier writer needs distinct executors | SEL-13 (d) and SEL-18 (b) assume the reader itself wrote no such message through the other end; the proof then gives a strictly earlier commit of another executor (`read_written_earlier`) |
+| UI: resolution ↔ pending record both ways; delegated decision | `UserInteractionService.StatusFromRecord` (a status appears only as pending with its call's new intent; a pending identity is resolved only with its call's `intent(q)` becoming `done(q, r)`, $u\in A$); `UserExecutor.ResponsesAuthorized` and SEL-18 (b) require the input's decision to be $\mathsf{respond}(\iota)$ and `Allow` of exactly that decision; the Tool contract unchanged |
+| confinement: monotone sets, commit boundaries | SEL-21's statement says the guarantee is about states at trace indices (restores included), not intermediate states of a commit's path, and about the live endpoints of a restored state |
+
+**Corrections found while proving (reported, rule 7).**
+
+| Finding | Correction |
+|---|---|
+| `DispatchFromAcceptance` constrained the end record only "if the commit has an end view", so a commit ending the executor could dispatch an unadmitted input; I1 says the dispatching commit changes the record to `Dispatched` | the dispatching commit has an end view with `dispatched(m, ·)` (a dispatch is never made by a commit that ends the executor) |
+| SEL-15 had no `CanonicalNamesAll`; local steps name actual endpoints only under CanonicalNames (K3.2), the hypothesis of every other statement over runs | added |
+| `AdminAdded` and `MemberRecord` stated additions as "not in the view → added by …", which needs excluded middle on an undecidable predicate to use (the axiom gate allows only `propext`, `Quot.sound`) | restated as "in the view, or added by …": classically the same clause, constructively usable |
+
+**Routing (composition consequence, recorded; no new Lean statement).** Let $U$ dispatch for target $t$ through $p$, with $(t,p)$ a route of the dispatching commit's view.
+1. By `RoutesFromBindings`, $(t,p)$ is in the creation data (the provider's choice, `InitLinked`) or was added by a commit of $U$ that read an answer `binding(κ, p)` to its outstanding call $\kappa$ for $t$.
+2. By I3 the call is keyed under SEL3's caller discipline, so SEL-4 applies with the registry as replier: some registry commit read `resolve(name(t), k)` (or `lookup`) with key $\kappa$ and wrote the answer with result relation `ResolveResult` (for a standard registry).
+3. `ResolveResult` gives a fresh binding by Core's R-5 (a dup across the table entry of $\mathit{name}(t)$, the new end transferred to $U$), or one passed down a forwarding chain, which SEL-11 (c) traces to a fresh binding at some $r_j$.
+4. With R-5's meaning, at that registry's answering commit $\bar p$ is owned by the owner of the entry's far end, the executor registered under $\mathit{name}(t)$. That this still holds at the dispatch needs retention of $\bar p$ by that executor and of $p$ by $U$ (C6.2), a composition hypothesis; SEL-15 then gives that a commit reading the dispatch is that executor's.
+5. Principal: by `PrincipalStable` the principal of every commit is the creation data's; by I0 every admitted input, delegation grants included, is `BoundAuthorized` for it.
+
+**SEL-11 derivation, amended.** Step 1 uses SEL-4 at each hop with (C3) on the forwarding registry's $d_r$ (`ForwardKeysFresh` plus `forward_copies`: one copy, one key) **and at hop 0 on the original requester's channel** (the requester's own caller discipline, a hypothesis); `ForwardEmpty` on the creation data makes every entry of $F$ in a history grounded in a forward of that history (`ForwardRecordIn`). Step 3, (a), is now Lean (below).
+
+**Proofs (L2, revision 5).** Statements unchanged except as recorded above; four gates green.
+
+| Theorem | Lean | Proof |
+|---|---|---|
+| SEL-14 | `admin_attenuation` (`Proofs/AdminAttenuation.lean`) | linkage (`linked_view_data`) and `AdminAdded` by induction on the commit index |
+| SEL-16 (i)–(iii) | `ingress_record_correctness` (`Proofs/IngressRecord.lean`) | SEL-3's pattern: I0 forward (`final_forward`), backward search (`record_introduced`); a dispatch leaves `dispatched`, which later views keep, while a dispatch needs `accepted` or no entry; I0–I2 only |
+| SEL-11 (a), (b) | `forward_nonbranching`, `forward_copies`, `forwarding_chain_bounded` (`Proofs/Resolution.lean`) | over Core's `MessageOccurrence`; budget $k-i$ at hop $i$, so at most $k$ forwards; one copy per forward, so with G5 (`message_provenance`) each forward is read at most once |
+| SEL-12 | `member_record_soundness` (`Proofs/Grounding.lean`) | backward search (`member_introduced`); the notice's writer by G5 (`read_written_before`); `EnvKept` and the registry's retention give `ParentAt` |
+| SEL-13 (d) | `attach_grounding` | `read_written_earlier` (G5 on the journal prefix ending with the reading record; trace order of retained commits, `retained_trace_order`), then `MovedInDetach` of the writer |
+| SEL-18 (b) delegated | `delegated_response_grounding` | `read_written_earlier`, then `ResponsesAuthorized` of the writer |
+| SEL-15 | `conditional_delivery` (`Proofs/Delivery.lean`) | `read_owner` (as Core's `write_owner`): the reader owns $\bar p$ at its commit |
+| SEL-13 (a) | `migration_transfer` | the realization's transfer moves $e$ to the owner of $\bar q$, not the actor, so unchanged (F1); `NoMoveAfter`; `commit_owner_keep` for every other executor |
+| SEL-21 | `CapabilityFlow` | in progress (next stage) |
