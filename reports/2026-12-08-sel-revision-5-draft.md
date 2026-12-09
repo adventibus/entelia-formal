@@ -959,7 +959,9 @@ Stages, one commit each with the four gates. Each stage separates what is machin
 4. **Session Provider.**
 5. **Standard registry** (admin, resolve with forwarding, member record, migration).
 6. **Pure Agent** (a loop Agent).
-7. **Compositional realization runs S5-A–S5-H**, split as the Core runs were. In each run, properties computed on the concrete run are kept apart from applications of the general theorems.
+7. **Proof closure** (fourteenth review): the results recorded as derivations in D11 are formalized in Lean where they are general guarantees, by reusing existing definitions and theorems. This covers binding provenance and caller discipline, forwarding chains, target routing, member grounding with soundness, and Session initialization. No new abstraction is introduced only to formalize a derivation, and no existing theorem is duplicated. External hypotheses stay hypotheses.
+8. **Final naming pass**, mechanical, before L4, so that the runs use the final names.
+9. **Compositional realization runs S5-A–S5-H** (L4), split as the Core runs were. A run constructs a concrete Core run, checks its hypotheses and applies the completed general theorems; it proves no new general result. In each run, properties computed on the concrete run are kept apart from applications of the general theorems. A semantic deficiency found in L4 is reported before any definition or contract changes.
 
 ### D17.1 Stage 1: the Tool witness (done)
 
@@ -1068,3 +1070,15 @@ Stage 2 and `contract_of_summaries` were approved. `Summary` is a sufficient pro
   - Routes are settled by a later transition, and dispatch uses only settled routes. A dispatch therefore goes through a route of its commit's view (I1).
   - A response to a User Interaction service is an ordinary dispatch.
   - Receipts are chosen at dispatch, and exposing the recorded status (egress) is interface behaviour.
+
+**Fourteenth review (stage 3 approved).** One routing correction was made to the witness. Its handler admitted a binding answer for an outstanding key through any channel; it now admits one only through the registry end (`p = x.registryEnd`). This is a witness correction, not a contract clause. The intake facts record the end, and `routes_from_registry` states what this witness gives beyond I4: a route new in a commit comes from a binding answer read through the view's registry end, for an outstanding call of the view made for that target, and no commit changes the registry end.
+
+Scope of the stage 3 results:
+- `satisfies_contract` proves the five Lean clauses of `UserExecutor.Contract`. I3's caller discipline and the provenance of a binding (that the answer is the registry's answer to that call) are separate results, for the proof closure (stage 7). They follow from SEL-4 with the registry as replier.
+- The contract theorem assumes no empty record. SEL-16 assumes one, and normal User provisioning supplies it.
+- Receipt exposure, repeated retrieval and conflict reporting are interface behaviour, not covered by the proved dispatch safety.
+- The realization runs check four things:
+  - that `lookupMessage` is an actual lookup or resolve request;
+  - that the answer corresponds to that request on the same channel;
+  - that the initial routes and outstanding lookups are empty or legitimately supplied;
+  - that the returned endpoint is retained by the intended target.
