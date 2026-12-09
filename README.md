@@ -9,7 +9,7 @@ Design and formalization rules: [`DESIGN_PRINCIPLES.md`](DESIGN_PRINCIPLES.md) (
 | Version | State | Content |
 |---|---|---|
 | **0.1.0** | released 2026-12-08 ([`docs/releases/0.1.0.md`](docs/releases/0.1.0.md)) | Foundations, EM, DEM, SEM, CEM and Entelia-Core, specified, mechanized and closed |
-| **0.1.1** | in preparation on `chore/v0.1.1`, not released | adds Entelia-SEL (specification, Lean, witnesses, acceptance runs) and consolidates the documents; the lower models and Core are unchanged |
+| **0.1.1** | release candidate on `develop`, not released | adds Entelia-SEL (specification, Lean, witnesses, acceptance runs) and consolidates the documents; the lower models and Core are unchanged |
 
 ## Documents
 
