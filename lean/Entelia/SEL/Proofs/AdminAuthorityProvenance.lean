@@ -1,8 +1,8 @@
 /-
-  Entelia-SEL — Proofs: SEL-14, admin attenuation (`reports/2026-12-08-sel-revision-5-draft.md`
+  Entelia-SEL — Proofs: SEL-14, admin authority provenance (`reports/2026-12-08-sel-revision-5-draft.md`
   D3.2)
 
-  `admin_attenuation : AdminAttenuation R`, the stated proposition, unchanged.
+  `admin_authority_provenance : AdminAuthorityProvenance R`, the stated proposition, unchanged.
 
   The history is linked from creation data, so commit `k + 1` starts from the data commit `k`
   ended with (`linked_getElem`) and commit `0` from `v`. An admin end at the end of commit `k`
@@ -77,9 +77,9 @@ theorem admin_origin {v : C} {h : List (CommittedExecution E C)} (hl : Linked (s
 
 end StandardRegistry
 
-/-- **SEL-14 (admin attenuation)**, the stated proposition `AdminAttenuation`. -/
-theorem admin_attenuation {N K Key Req : Type} (R : StandardRegistry N K E Msg Key Req) :
-    AdminAttenuation R :=
+/-- **SEL-14 (admin authority provenance)**, the stated proposition `AdminAuthorityProvenance`. -/
+theorem admin_authority_provenance {N K Key Req : Type} (R : StandardRegistry N K E Msg Key Req) :
+    AdminAuthorityProvenance R :=
   fun _ _ hl hA => R.admin_origin hl hA
 
 end

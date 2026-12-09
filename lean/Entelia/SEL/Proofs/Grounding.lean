@@ -1,16 +1,16 @@
 /-
-  Entelia-SEL — Proofs: SEL-12 (member record soundness), SEL-13 (d) (Attach grounding),
+  Entelia-SEL — Proofs: SEL-12 (member record grounding), SEL-13 (d) (Attach grounding),
   SEL-18 (b) delegated (delegated response grounding)
   (`reports/2026-12-08-sel-revision-5-draft.md` D3.4, D3.5, D6)
 
-  `member_record_soundness`, `attach_grounding`, `delegated_response_grounding`: the stated
+  `member_record_grounding`, `attach_grounding`, `delegated_response_grounding`: the stated
   propositions, unchanged in meaning (SEL-13 (d) and SEL-18 (b) carry the distinct-executor
   hypothesis of the ninth review).
 
   * SEL-12: the member record is linked from data with no member records, so a backward search
     finds the commit that added `e` (`member_introduced`): an Attach, or a `member` notice read
     through `e`. The notice was written through `ē` by a retained commit (G5,
-    `read_written_before`); retention of the writer's environment and of the registry's end
+    `read_written_at_or_before`); retention of the writer's environment and of the registry's end
     over the interval gives the parent relation at `j` (Core's `reg`).
   * SEL-13 (d), SEL-18 (b): the message read was written through the other end by a strictly
     earlier retained commit of another executor (`read_written_earlier`), whose retained
@@ -18,7 +18,7 @@
 -/
 
 import Entelia.SEL.Proofs.RunOrder
-import Entelia.SEL.Proofs.AdminAttenuation
+import Entelia.SEL.Proofs.AdminAuthorityProvenance
 
 namespace Entelia.SEL
 
@@ -82,15 +82,15 @@ local notation "C" => MessageMultiset Msg
 
 variable {N K Key Req : Type}
 
-/-- **SEL-12 (member record soundness)**, the stated proposition `MemberRecordSoundness`. -/
-theorem member_record_soundness (ℓ : C → C → Prop) (M0 : RawState4 U E C) (ρM : EnvironmentInterpretation E C)
-    (R : StandardRegistry N K E Msg Key Req) : MemberRecordSoundness (W := W) ℓ M0 ρM R := by
+/-- **SEL-12 (member record grounding)**, the stated proposition `MemberRecordGrounding`. -/
+theorem member_record_grounding (ℓ : C → C → Prop) (M0 : RawState4 U E C) (ρM : EnvironmentInterpretation E C)
+    (R : StandardRegistry N K E Msg Key Req) : MemberRecordGrounding (W := W) ℓ M0 ρM R := by
   intro tr j creR cm Λ' e hrun hcan hj ⟨v, hl, hv⟩ hM hlast hf he
   have hcm : cm ∈ retainedHistory creR (tr.take j) := List.mem_of_getLast? hlast
   obtain ⟨k, hk⟩ := exists_getElem?_of_mem hcm
   obtain ⟨cmi, hcmi, hnotice | hatt⟩ := R.member_introduced hl hv hM k cm Λ' e hk hf he
   · obtain ⟨μ, hμn, i, u, w, hi, hμ⟩ := hnotice
-    obtain ⟨creW, c', hc', -, i0, u0, v0, hi0, hv0⟩ := read_written_before hrun hcan hj hcmi hi hμ
+    obtain ⟨creW, c', hc', -, i0, u0, v0, hi0, hv0⟩ := read_written_at_or_before hrun hcan hj hcmi hi hμ
     refine .inr ⟨creW, c', hc', μ, hμn, ⟨i0, u0, v0, hi0, hv0⟩, fun _ hEnv hHold => ?_⟩
     have hlt := (retained_commitsAt j hc').2
     obtain ⟨href, hown⟩ := hEnv j (by omega) (Nat.le_refl _)

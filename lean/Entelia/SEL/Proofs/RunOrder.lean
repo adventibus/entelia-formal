@@ -5,7 +5,7 @@
     to `t` (a restore that dropped it in between would have dropped it for good);
   * `retained_trace_order`: two commits retained at `t`, of any executors, are in the same
     order by journal position and by trace index;
-  * `read_written_before`: a read of `μ` through `p` in a commit retained at `t` has a write of
+  * `read_written_at_or_before`: a read of `μ` through `p` in a commit retained at `t` has a write of
     `μ` through `p̄` in a commit retained at `t` at or before its journal position (G5,
     `message_provenance`, on the journal prefix ending with the reading record, and
     `originFrom_of_run` for the writer);
@@ -110,7 +110,7 @@ theorem retained_trace_order (hrun : RunHypotheses ℓ M0 tr) {t : Nat} (ht : t 
 /-- **A read was written at or before it.** A read of `μ` through `p` in a commit retained at
     `t` has a write of `μ` through `p̄` in a commit retained at `t` (in its own executor's
     history) whose journal position is at most the reader's. -/
-theorem read_written_before (hrun : RunHypotheses ℓ M0 tr) (hcan : CanonicalNamesAll tr) {t : Nat} (ht : t ≤ tr.length)
+theorem read_written_at_or_before (hrun : RunHypotheses ℓ M0 tr) (hcan : CanonicalNamesAll tr) {t : Nat} (ht : t ≤ tr.length)
     {cre : ExecutorIdentity U} {cm : CommittedExecution E C} (hcm : cm ∈ retainedHistory cre (tr.take t))
     {i : Nat} {p : Endpoint E} {u v : C} {μ : Msg} (hi : cm.steps[i]? = some (LocalStep.read p u v))
     (hμ : 0 < MessageMultiset.count μ v) :
@@ -153,7 +153,7 @@ theorem read_written_earlier (hrun : RunHypotheses ℓ M0 tr) (hcan : CanonicalN
     (hself : ∀ cm' ∈ retainedHistory cre (tr.take t), ¬ WritesMessage cm' p.dual μ) :
     ∃ creW, ∃ c' ∈ retainedHistory creW (tr.take t), creW ≠ cre ∧ c'.traceIndex < cm.traceIndex ∧
       WritesMessage c' p.dual μ := by
-  obtain ⟨creW, c', hc', hle, i0, u0, v0, hi0, hv0⟩ := read_written_before hrun hcan ht hcm hi hμ
+  obtain ⟨creW, c', hc', hle, i0, u0, v0, hi0, hv0⟩ := read_written_at_or_before hrun hcan ht hcm hi hμ
   have hw : WritesMessage c' p.dual μ := ⟨i0, u0, v0, hi0, hv0⟩
   have hne : creW ≠ cre := by
     rintro rfl

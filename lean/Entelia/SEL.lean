@@ -20,7 +20,7 @@ import Entelia.SEL.Proofs.ToolRecord
 import Entelia.SEL.Proofs.ScopeAttenuation
 import Entelia.SEL.Proofs.CallCorrespondence
 import Entelia.SEL.Proofs.ObservableWrite
-import Entelia.SEL.Proofs.AdminAttenuation
+import Entelia.SEL.Proofs.AdminAuthorityProvenance
 import Entelia.SEL.Proofs.IngressRecord
 import Entelia.SEL.Proofs.Resolution
 import Entelia.SEL.Proofs.RunOrder

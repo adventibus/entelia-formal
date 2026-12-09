@@ -5,15 +5,17 @@
   Statements only: proofs come after the correspondence review, and must establish these
   propositions unchanged. Contracts are hypotheses; no conclusion is part of a contract.
 
-  * SEL-14 `AdminAttenuation`, SEL-16 `IngressRecordCorrectness`: over a retained history linked
+  * SEL-14 `AdminAuthorityProvenance`, SEL-16 `IngressRecordCorrectness`: over a retained history linked
     from creation data (`Linked`, as `retained_linked` gives every retained history).
-  * SEL-12 `MemberRecordSoundness`, SEL-13 `MigrationTransfer` and `AttachGrounding`, SEL-15
+  * SEL-12 `MemberRecordGrounding`, SEL-13 `MigrationTransfer` and `AttachGrounding`, SEL-15
     `ConditionalDelivery`, SEL-18 (b) delegated `DelegatedResponseGrounding`, SEL-21
     `CapabilityFlow`: over a CEM run.
 
-  Parent and environment use Core's relation: `RegistryRefAt` reads RegistryRef from the
-  executor's data in a state, `ParentAt` is `reg` (RegistryRef `Endpoint(d)`, `d` owned by the
-  executor, `d̄` by the parent), `EnvKept` is C6.2's retention named for SEL.
+  Parent and environment use Core's endpoint-based environment relation: `RegistryRefAt` reads
+  RegistryRef from the executor's data in a state, `ParentAt` is the structural relation
+  (RegistryRef `Endpoint(d)`, `d` owned by the executor, `d̄` by the parent; undefined for
+  `Self`, where Core's `reg` is the registry itself; no registry role, which the composition
+  results that need it assume), `EnvKept` is C6.2's retention named for SEL.
 
   Derived results get no proposition here (D11): SEL-1, SEL-2 (from the Session Provider's and
   User executor's contracts with Core's V-1/V-2), SEL-11 (SEL-4 with the upstream registry as
@@ -41,11 +43,11 @@ variable {E Msg : Type} [DecidableEq E] [DecidableEq Msg]
 
 local notation "C" => MessageMultiset Msg
 
-/-- SEL-14 (admin attenuation). For a standard registry whose retained history `h` is linked
+/-- SEL-14 (admin authority provenance). For a standard registry whose retained history `h` is linked
     from creation data `v` and satisfies `AdminAdded`: every admin end at the end of a commit
     `h_k` is an initial admin end (of `v`) or was added by `grantAdmin` in a commit `h_i`,
     `i ≤ k` (read through an admin end of its view, the registry's end of a dup across it). -/
-def AdminAttenuation {N K Key Req : Type} (R : StandardRegistry N K E Msg Key Req) : Prop :=
+def AdminAuthorityProvenance {N K Key Req : Type} (R : StandardRegistry N K E Msg Key Req) : Prop :=
   ∀ (v : C) (h : List (CommittedExecution E C)), Linked (some v) h → R.AdminAdded h →
     ∀ (k : Nat), ∀ cm Λ' e, h[k]? = some cm → commitFinalView cm = some Λ' → R.admin Λ'.data e →
       R.admin v e ∨ ∃ (i : Nat), ∃ cmi, i ≤ k ∧ h[i]? = some cmi ∧ R.GrantsAdmin cmi e
@@ -105,8 +107,8 @@ def RegistryRefAt (M0 : RawState4 U E C) (ρE : EnvironmentInterpretation E C) (
     (j : Nat) (cre : ExecutorIdentity U) (ref : RegistryRef E) : Prop :=
   ∃ d, DataAt M0 tr j cre d ∧ ρE.registryRef d = some ref
 
-/-- D3.1 `parent_j(a) = r` through `d` (Core's `reg`): `a`'s RegistryRef is `Endpoint(d)`, `a`
-    owns `d` and `r` owns `d̄`. -/
+/-- D3.1 `parent_j(a) = r` through `d` (the structural, endpoint-based environment relation):
+    `a`'s RegistryRef is `Endpoint(d)`, `a` owns `d` and `r` owns `d̄`. -/
 def ParentAt (M0 : RawState4 U E C) (ρE : EnvironmentInterpretation E C) (tr : List (TraceStep W X U E C))
     (j : Nat) (a r : ExecutorIdentity U) (d : Endpoint E) : Prop :=
   RegistryRefAt M0 ρE tr j a (.endpoint d) ∧ OwnerIs M0 (stateAt M0 tr j) a d ∧ OwnerIs M0 (stateAt M0 tr j) r d.dual
@@ -119,7 +121,7 @@ def EnvKept (M0 : RawState4 U E C) (ρE : EnvironmentInterpretation E C) (tr : L
 
 variable {N K Key Req : Type}
 
-/-- SEL-12 (member record soundness), at trace index `j` of a CEM run with canonical names and
+/-- SEL-12 (member record grounding), at trace index `j` of a CEM run with canonical names and
     empty initial payloads. Let the standard registry `r` have a retained history at `j` linked
     from data with no member records and satisfying `MemberRecord`, whose last commit ends with
     the member record `e`. Then the record was added by an Attach (SEL-13), or some executor `w`
@@ -127,7 +129,7 @@ variable {N K Key Req : Type}
     side (`MemberNotices`, with its own environment interpretation `ρM`), keeps its environment
     `Endpoint(ē)` from that commit to `j`, and `r` keeps `e` over the same interval, then
     `parent_j(w) = r`. -/
-def MemberRecordSoundness (ℓ : C → C → Prop) (M0 : RawState4 U E C) (ρM : EnvironmentInterpretation E C)
+def MemberRecordGrounding (ℓ : C → C → Prop) (M0 : RawState4 U E C) (ρM : EnvironmentInterpretation E C)
     (R : StandardRegistry N K E Msg Key Req) : Prop :=
   ∀ (tr : List (TraceStep W X U E C)) (j : Nat) (creR : ExecutorIdentity U) (cm : CommittedExecution E C)
     (Λ' : LocalView E C) (e : Endpoint E),

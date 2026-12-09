@@ -14,7 +14,7 @@
   delegation and route clauses (I4) are not.
 -/
 
-import Entelia.SEL.Proofs.AdminAttenuation
+import Entelia.SEL.Proofs.AdminAuthorityProvenance
 
 namespace Entelia.SEL
 

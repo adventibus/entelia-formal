@@ -103,13 +103,18 @@ Delivery is stated in SEL-15.
 For an executor $a$ at state $t$, $\operatorname{parent}_t(a)$ is defined when:
 - (i) $a$'s committed data records RegistryRef $\mathsf{Endpoint}(d_a)$;
 - (ii) $a$ owns $d_a$;
-- (iii) $o_t(\bar d_a)$ runs the standard registry.
 
 Then
 
-$$\operatorname{parent}_t(a):=\mathsf{reg}_t(a)=o_t(\bar d_a).$$
+$$\operatorname{parent}_t(a):=o_t(\bar d_a).$$
 
-It is undefined otherwise: $\mathsf{Self}$ (an independent registry), $\mathsf{Pending}$ (before acceptance), no RegistryRef, or $d_a$ not owned. This is a notation for Core's relation, not a new one. By M4 it is a partial function.
+This is the structural, endpoint-based environment relation of Core. Where $a$'s RegistryRef is $\mathsf{Endpoint}(d_a)$ and $a$ owns $d_a$, $\operatorname{parent}_t(a)=\mathsf{reg}_t(a)$. Otherwise $\operatorname{parent}$ is undefined, and there it differs from $\mathsf{reg}$:
+- $\mathsf{Self}$: Core has $\mathsf{reg}(r)=r$ for an independent registry, but $\operatorname{parent}(r)$ is undefined;
+- $\mathsf{Pending}$ (before acceptance), no RegistryRef, or $d_a$ not owned.
+
+By M4 it is a partial function.
+
+No registry role is part of the relation (`ParentAt`). The composition results that need the parent's behaviour assume its contract as a hypothesis: SEL-11, SEL-12's soundness, SEL-13 (d). The structural results assume none, for example SEL-13 (a) (`MigrationTransfer`).
 
 **Stability is a hypothesis, not a consequence.** Core's acceptance clause fixes what an accepted executor does on reading another `env` message. It does not make RegistryRef invariant under every commit. Keeping the environment is a composition hypothesis (C6.2). SEL uses the same hypothesis by name:
 
@@ -172,7 +177,7 @@ One program: Core's Generic Registry, which is also describing (SEL6), with the 
 
 No other change is allowed, so maintenance cannot bypass the admin policy.
 
-**SEL-14 (admin attenuation).** For a conforming registry $r$, every end in $\mathit{Mgmt}_r$ at every state of a retained history is either:
+**SEL-14 (admin authority provenance).** For a conforming registry $r$, every end in $\mathit{Mgmt}_r$ at every state of a retained history is either:
 - an initial admin end; or
 - the registry's end $\bar e$ of a channel created by `grantAdmin` in a commit that read that request through an end then in $\mathit{Mgmt}_r$.
 
@@ -257,9 +262,9 @@ The registry's committed representation of members, **not** a definition of memb
 Then $\operatorname{parent}_t(w)=r$. Proof sketch:
 - by F2, $w$ owned $d$ at the notice;
 - by $w$'s contract, $w$'s RegistryRef was $\mathsf{Endpoint}(d)$;
-- the hypotheses keep both until $t$, and $r$ runs the standard registry.
+- the hypotheses keep both until $t$, so $\operatorname{parent}_t(w)=r$ (structural, D3.1).
 
-For records added by (ii), SEL-13 (d) gives the same conclusion.
+For records added by (ii), SEL-13 (d) gives the same conclusion. In Lean, `MemberRecordGrounding` states the grounding: the record was added by an Attach, or by a `member` notice whose writer, under the hypotheses above, has $r$ as parent. The soundness for both cases is the derivation above, with SEL-13 (d) and the source's soundness for the Attach case.
 
 Without these hypotheses the record may be stale. That is stated, not excluded.
 
@@ -615,9 +620,9 @@ This is a conditional theorem about capability flow. It does not show that a reg
 | SEL-1 | restated on the registry's initial table (D4.2) | derived (as in revision 4), from the Session Provider's effect obligation with V-1/V-2 |
 | SEL-2 | principal-bound authorized ingress (D4.3) | derived |
 | SEL-11 | resolution (a)–(e): bounded forwarding, final local refusal, attenuation with provenance (Pv1–Pv3, caller discipline on $d_r$), static nearest binding, dynamic (D3.3) | derived (L1 finding): SEL-4 with the upstream registry as replier and `ResolveResult` as its result relation; (a), (b) from `ForwardRule`; the chain by induction |
-| SEL-12 | member record soundness under EnvKept and retention (D3.4) | Lean |
+| SEL-12 | member record grounding (Lean); soundness under EnvKept and retention derived with SEL-13 (d) (D3.4) | Lean, derived |
 | SEL-13 | member migration (a)–(f): transfer step vs commit, Detach, accessible unread requests, record after Attach, no revocation, restore (D3.5) | Lean: (a), (e) `MigrationTransfer`; (d) `AttachGrounding`; (b) is `DetachTransfer`; (c) from (a) and Rule 5.6; (f) by retained histories |
-| SEL-14 | admin attenuation, registry-side ends (D3.2) | Lean |
+| SEL-14 | admin authority provenance, registry-side ends (D3.2) | Lean |
 | SEL-15 | delivery conditional on a read and retention (D4.3) | Lean |
 | SEL-16 | keyed ingress: monotone record, at most one dispatch, dispatch grounded in acceptance (possibly a later commit), retries (D4.3) | Lean |
 | SEL-17 | Auth answer soundness for the call's arguments (D5) | derived from SEL-4 |
@@ -771,9 +776,9 @@ New modules: `SEL/Registry.lean`, `SEL/Auth.lean`, `SEL/UserInteraction.lean`, `
 | D6 User Interaction as a Tool; identity per call, distinct; result tied to the call's identity; responses tied to identity, value and authorization | `UserInteractionService` (`responseOf`), `ResolvesPending` ($\mathcal F_{UI}$), `ToolFits` (non-repeatable), `IdentityAllocated`, `IdentityInjective`, `ResultFromIdentity`, `IdentityKept`, `ResponseAdmitted`, `Contract` |
 | D8 description soundness | `Operations`, `Operations.Sound` |
 | D3.1 parent, EnvKept | `RegistryRefAt`, `ParentAt` (Core's `reg`), `EnvKept` |
-| SEL-12 | `MemberRecordSoundness` |
+| SEL-12 | `MemberRecordGrounding` |
 | SEL-13 (a), (e); (d) | `MigrationTransfer`; `AttachGrounding` |
-| SEL-14 | `AdminAttenuation` |
+| SEL-14 | `AdminAuthorityProvenance` |
 | SEL-15 | `ConditionalDelivery` |
 | SEL-16 | `IngressRecordCorrectness` (one dispatch occurrence in the whole history) |
 | SEL-18 (b) delegated | `DelegatedResponseGrounding` |
@@ -884,10 +889,10 @@ The ninth review approved the eighth-review corrections and the channel-based Se
 
 | Theorem | Lean | Proof |
 |---|---|---|
-| SEL-14 | `admin_attenuation` (`Proofs/AdminAttenuation.lean`) | linkage (`linked_view_data`) and `AdminAdded` by induction on the commit index |
+| SEL-14 | `admin_authority_provenance` (`Proofs/AdminAuthorityProvenance.lean`) | linkage (`linked_view_data`) and `AdminAdded` by induction on the commit index |
 | SEL-16 (i)–(iii) | `ingress_record_correctness` (`Proofs/IngressRecord.lean`) | SEL-3's pattern: I0 forward (`final_forward`), backward search (`record_introduced`); a dispatch leaves `dispatched`, which later views keep, while a dispatch needs `accepted` or no entry; I0–I2 only |
 | SEL-11 (a), (b) | `forward_nonbranching`, `forward_copies`, `forwarding_chain_bounded` (`Proofs/Resolution.lean`) | over Core's `MessageOccurrence`; budget $k-i$ at hop $i$, so at most $k$ forwards; one copy per forward, so with G5 (`message_provenance`) each forward is read at most once |
-| SEL-12 | `member_record_soundness` (`Proofs/Grounding.lean`) | backward search (`member_introduced`); the notice's writer by G5 (`read_written_before`); `EnvKept` and the registry's retention give `ParentAt` |
+| SEL-12 | `member_record_grounding` (`Proofs/Grounding.lean`) | backward search (`member_introduced`); the notice's writer by G5 (`read_written_at_or_before`); `EnvKept` and the registry's retention give `ParentAt` |
 | SEL-13 (d) | `attach_grounding` | `read_written_earlier` (G5 on the journal prefix ending with the reading record; trace order of retained commits, `retained_trace_order`), then `MovedInDetach` of the writer |
 | SEL-18 (b) delegated | `delegated_response_grounding` | `read_written_earlier`, then `ResponsesAuthorized` of the writer |
 | SEL-15 | `conditional_delivery` (`Proofs/Delivery.lean`) | `read_owner` (as Core's `write_owner`): the reader owns $\bar p$ at its commit |
@@ -1024,3 +1029,8 @@ These names were checked against the source. All four findings are confirmed. No
 4. **`read_written_before` is misnamed.** Its conclusion is `c'.journalPosition ≤ cm.journalPosition`, which includes the same commit. `read_written_earlier` is the strict one. Proposed name: `read_written_at_or_before`.
 
 These are mechanical renames and one specification text correction. Proposed: one separate commit with no change of statement, hypothesis or proof, made after approval. The other stylistic renames are left for the final pass after L4, as the review proposes.
+
+**Approved (twelfth review) and done.** The four corrections were made in one separate commit.
+- D3.1 now describes $\operatorname{parent}$ as the structural, endpoint-based environment relation, with the Self case distinguished. The registry role is a hypothesis of the composition results that need it.
+- Renamed: `AdminAuthorityProvenance` / `admin_authority_provenance` (file `Proofs/AdminAuthorityProvenance.lean`), `MemberRecordGrounding` / `member_record_grounding`, and `read_written_at_or_before`.
+- No statement, hypothesis or proof changed.

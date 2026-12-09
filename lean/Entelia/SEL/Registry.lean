@@ -312,7 +312,7 @@ def MovedInDetach (h : List (CommittedExecution E C)) : Prop :=
     ∃ ro, ReadOccurrence h ro q ∧ R.migration ro.message = some (.consent μ e) ∧ ro.step.1 ≤ k
 
 /-- D3.2–D3.5: the standard registry contract on a retained history: Core's registry
-    contract is assumed separately where used; SEL adds admin attenuation, resolution
+    contract is assumed separately where used; SEL adds admin authority provenance, resolution
     (grounded answers and the forward rule), the member record and migration. -/
 structure Contract (h : List (CommittedExecution E C)) : Prop where
   admin : R.AdminAdded h

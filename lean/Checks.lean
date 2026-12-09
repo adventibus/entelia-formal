@@ -716,12 +716,12 @@ every DEM theorem of D4, D5 and D8. -/
 -- Entelia-SEL revision 5: definitions and statements (stage L1)
 #print axioms Entelia.SEL.authorized_of_boundAuthorized
 -- Entelia-SEL revision 5: proofs (stage L2, ninth review)
-#print axioms Entelia.SEL.admin_attenuation
+#print axioms Entelia.SEL.admin_authority_provenance
 #print axioms Entelia.SEL.ingress_record_correctness
 #print axioms Entelia.SEL.StandardRegistry.forward_nonbranching
 #print axioms Entelia.SEL.StandardRegistry.forward_copies
 #print axioms Entelia.SEL.StandardRegistry.forwarding_chain_bounded
-#print axioms Entelia.SEL.member_record_soundness
+#print axioms Entelia.SEL.member_record_grounding
 #print axioms Entelia.SEL.attach_grounding
 #print axioms Entelia.SEL.delegated_response_grounding
 #print axioms Entelia.SEL.conditional_delivery
