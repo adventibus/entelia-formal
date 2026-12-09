@@ -761,7 +761,7 @@ theorem calls_keyed (hinj : Function.Injective W.keyOf) {j k : Nat} {cmj cmk : C
   · obtain ⟨y, hy, hb⟩ := keys_below hget h0 hl hB hfree k cmk hk
     rw [hxk] at hy; injection hy with hy; subst hy
     obtain ⟨n, hn, hlt⟩ := hb j hjk cmj c μ κ q hj hw1 hc1
-    rw [hκk] at hn; have := hinj hn; omega
+    rw [hκk] at hn; have := hinj hn; rw [← this] at hlt; exact absurd hlt (Nat.lt_irrefl _)
   · rw [hj] at hk; injection hk with hk; subst hk
     obtain ⟨a1, b1⟩ := houtj c q μ hw1 hc1
     obtain ⟨a2, b2⟩ := houtj c' q' μ' hw2 hc2
@@ -769,7 +769,7 @@ theorem calls_keyed (hinj : Function.Injective W.keyOf) {j k : Nat} {cmj cmk : C
   · obtain ⟨y, hy, hb⟩ := keys_below hget h0 hl hB hfree j cmj hj
     rw [hxj] at hy; injection hy with hy; subst hy
     obtain ⟨n, hn, hlt⟩ := hb k hjk cmk c' μ' κ q' hk hw2 hc2
-    rw [hκj] at hn; have := hinj hn; omega
+    rw [hκj] at hn; have := hinj hn; rw [← this] at hlt; exact absurd hlt (Nat.lt_irrefl _)
 
 end Keys
 
