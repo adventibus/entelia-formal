@@ -97,6 +97,7 @@ inductive Msg where
   | plist (ρ : Endpoint E) (κ : Nat) (bs : List Bool)
   | pmembers (ρ : Endpoint E) (κ : Nat)
   | pleave (p : Endpoint E)
+  | pcreate (ρ : Endpoint E) (m : Msg) (n : Nm) (i : Nat)
   | rnil
   | rcons (n : Nm) (m : Msg) (k : Nat) (rest : Msg)
   | call (κ : Nat) (n : Nm) (k : Nat)
@@ -148,6 +149,7 @@ def encW : Option RW → Msg
   | some (.list ρ κ φ) => .plist ρ κ (encφ φ)
   | some (.members ρ κ) => .pmembers ρ κ
   | some (.leave p) => .pleave p
+  | some (.create ρ m n i) => .pcreate ρ m n i
 
 def decW : Msg → Option (Option RW)
   | .pnone => some none
@@ -162,6 +164,7 @@ def decW : Msg → Option (Option RW)
   | .plist ρ κ bs => (decφ bs).map fun φ => some (.list ρ κ φ)
   | .pmembers ρ κ => some (some (.members ρ κ))
   | .pleave p => some (some (.leave p))
+  | .pcreate ρ m n i => some (some (.create ρ m n i))
   | _ => none
 
 theorem decW_encW : ∀ w, decW (encW w) = some w
@@ -177,6 +180,7 @@ theorem decW_encW : ∀ w, decW (encW w) = some w
   | some (.list ρ κ φ) => by simp [encW, decW, decφ_encφ]
   | some (.members ..) => rfl
   | some (.leave ..) => rfl
+  | some (.create ..) => rfl
 
 def encR : List (Nm × Msg × Nat) → Msg
   | [] => .rnil
@@ -452,7 +456,8 @@ theorem clWellFormed : (clP.reindex I Ty.cl).WellFormed where
 
 theorem regWellFormed (b : Bool) : ((W b).program I (tyOf b)).WellFormed :=
   StandardRegistryWitness.wellFormed (regDec_enc b) (typeOf_reg b)
-    ⟨fun _ _ _ _ _ h => h, fun _ _ _ _ _ h => h, fun _ _ _ _ _ h => h⟩
+    ⟨fun _ _ _ _ _ h => h, fun _ _ _ _ _ h => h, fun _ _ _ _ _ h => h, fun _ _ _ _ _ _ _ h => h⟩
+    (fun _ _ _ _ _ h => h.elim)
 
 theorem reg_program_eq (b : Bool) : I.program (tyOf b) = (W b).registryProgram I (tyOf b) := by
   funext Λ w

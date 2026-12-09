@@ -4,7 +4,9 @@
   binding
 
   A supplement to `Agentic.lean` (Worker replacement, purity) for the part of the S5-G row "a
-  pure Agent binds the Model Provider once and provisions three inferences". The Skill, the
+  pure Agent binds the Model Provider once and makes three inferences". The three inferences
+  are keyed invocations of one long-lived Model service over the binding, not provisionings
+  (provisioning per inference is the optional one-shot pattern, `spec/sel.md` SEL22). The Skill, the
   Workspace, the Sandbox and MCP are in `AgenticFiles.lean`.
 
   A concrete CEM instance with three types, all Standard Programs:
@@ -289,6 +291,7 @@ inductive Msg where
   | plist (ρ : Endpoint E) (κ : Nat) (bs : List Bool)
   | pmembers (ρ : Endpoint E) (κ : Nat)
   | pleave (p : Endpoint E)
+  | pcreate (ρ : Endpoint E) (m : Msg) (n : Nm) (i : Nat)
   | rnil
   | rcons (n : Nm) (m : Msg) (k : Nat) (rest : Msg)
   | call (κ : Nat) (n : Nm) (k : Nat)
@@ -328,6 +331,7 @@ def ser : Msg → List Nat
   | .mig a_m => 26 :: (migC.ser a_m)
   | .admin a_e => 27 :: (epC.ser a_e)
   | .other => [28]
+  | .pcreate a_ρ a_m a_n a_i => 29 :: (epC.ser a_ρ ++ ser a_m ++ nmC.ser a_n ++ natC.ser a_i)
 
 theorem ser_pre : ∀ (a b : Msg) (r s : List Nat), ser a ++ r = ser b ++ s → a = b ∧ r = s
   | .ag a_hw a_pend a_fresh a_tasks a_ref a_outbox a_nextKey, b, r, s, h => by
@@ -480,6 +484,15 @@ theorem ser_pre : ∀ (a b : Msg) (r s : List Nat), ser a ++ r = ser b ++ s → 
       try (simp at h; done)
     obtain ⟨-, h0⟩ := h
     obtain ⟨rfl, rfl⟩ := epC.pre _ _ _ _ h0
+    exact ⟨rfl, rfl⟩
+  | .pcreate a_ρ a_m a_n a_i, b, r, s, h => by
+    cases b <;> simp only [ser, List.cons_append, List.nil_append, List.append_assoc, List.cons.injEq] at h <;>
+      try (simp at h; done)
+    obtain ⟨-, h0⟩ := h
+    obtain ⟨rfl, h1⟩ := epC.pre _ _ _ _ h0
+    obtain ⟨rfl, h2⟩ := ser_pre _ _ _ _ h1
+    obtain ⟨rfl, h3⟩ := nmC.pre _ _ _ _ h2
+    obtain ⟨rfl, rfl⟩ := natC.pre _ _ _ _ h3
     exact ⟨rfl, rfl⟩
   | .rnil, b, r, s, h => by
     cases b <;> simp only [ser, List.cons_append, List.nil_append, List.append_assoc, List.cons.injEq] at h <;>
@@ -736,6 +749,7 @@ def encW : Option RW → Msg
   | some (.list ρ κ φ) => .plist ρ κ (encφ φ)
   | some (.members ρ κ) => .pmembers ρ κ
   | some (.leave p) => .pleave p
+  | some (.create ρ m n i) => .pcreate ρ m n i
 
 def decW : Msg → Option (Option RW)
   | .pnone => some none
@@ -750,6 +764,7 @@ def decW : Msg → Option (Option RW)
   | .plist ρ κ bs => (decφ bs).map fun φ => some (.list ρ κ φ)
   | .pmembers ρ κ => some (some (.members ρ κ))
   | .pleave p => some (some (.leave p))
+  | .pcreate ρ m n i => some (some (.create ρ m n i))
   | _ => none
 
 theorem decW_encW : ∀ w, decW (encW w) = some w
@@ -765,6 +780,7 @@ theorem decW_encW : ∀ w, decW (encW w) = some w
   | some (.list ρ κ φ) => by simp [encW, decW, decφ_encφ]
   | some (.members ..) => rfl
   | some (.leave ..) => rfl
+  | some (.create ..) => rfl
 
 def encR : List (Nm × Msg × Nat) → Msg
   | [] => .rnil
@@ -1080,7 +1096,8 @@ theorem agWellFormed : (WA.program I Ty.ag).WellFormed :=
 
 theorem regWellFormed : (W.program I Ty.reg).WellFormed :=
   StandardRegistryWitness.wellFormed regDec_enc typeOf_reg
-    ⟨fun _ _ _ _ _ h => h, fun _ _ _ _ _ h => h, fun _ _ _ _ _ h => h⟩
+    ⟨fun _ _ _ _ _ h => h, fun _ _ _ _ _ h => h, fun _ _ _ _ _ h => h, fun _ _ _ _ _ _ _ h => h⟩
+    (fun _ _ _ _ _ h => h.elim)
 
 theorem modelWellFormed : (WM.program I Ty.model).WellFormed :=
   ToolWitness.wellFormed modelDec_enc typeOf_model (fun _ _ _ _ _ h => h)
