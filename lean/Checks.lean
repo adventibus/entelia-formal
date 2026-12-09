@@ -824,3 +824,12 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.SEL.Runs.Bootstrap.typed_runS
 #print axioms Entelia.SEL.Runs.Bootstrap.configured_satisfies_contract_throughout
 #print axioms Entelia.SEL.Runs.Bootstrap.root_satisfies_contract_throughout
+#print axioms Entelia.SEL.Runs.Recovery.programs
+#print axioms Entelia.SEL.Runs.Recovery.failed_no_result
+#print axioms Entelia.SEL.Runs.Recovery.retry_receipt
+#print axioms Entelia.SEL.Runs.Recovery.conflict_ignored
+#print axioms Entelia.SEL.Runs.Recovery.restored_intent
+#print axioms Entelia.SEL.Runs.Recovery.uncertain_declared
+#print axioms Entelia.SEL.Runs.Recovery.typed_run
+#print axioms Entelia.SEL.Runs.Recovery.runHypotheses
+#print axioms Entelia.SEL.Runs.Recovery.tool_satisfies_contract_throughout
