@@ -33,6 +33,9 @@
   Applications of the general theorems: P-1 (`programs`), S-1 (`typed_run`), and the standard
   registry contract for both registries on their retained histories at every prefix of the
   run (`registry_satisfies_contract_throughout`, `parent_satisfies_contract_throughout`).
+
+  The other S5-C cases (a cyclic parent graph, `Fwd = ⊥`, a delayed answer) are in
+  `ResolutionLimits.lean`.
 -/
 
 import Entelia.SEL.Witness.StandardRegistry
