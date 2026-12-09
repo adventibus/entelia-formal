@@ -45,7 +45,7 @@ Serialization, transport, SDKs, Worker placement and Worker strategy are not fix
 - Engine state, primitives, execution restrictions, mandatory activation strategies and control-plane mechanisms.
 
 **Completion criterion.** SEL is complete when:
-- **definitions:** the standard programs and contracts of SEL1–SEL19 are defined (SEL16 and SEL18 are derived) and individually realizable;
+- **definitions:** the standard programs and contracts of SEL1–SEL19 are defined (SEL16 and SEL18 are derived) and individually correct and realizable;
 - **theorems:** SEL20, each under its stated hypotheses; properties following directly from Core, CEM or the lower models are recorded with their derivations, with no new Lean;
 - **realizability:** conforming programs exist (witnesses, SEL21.3), and representative compositional runs (SEL22) exercise the compositions users make of them, from authenticated ingress to observed result, including the negative cases of SEL22.1, with the witnesses' contracts, the program hypotheses of the general theorems, holding throughout.
 
@@ -877,7 +877,7 @@ Several commits in one activation are allowed while the harness has steps to tak
 3. A provider creates the Session Provider with $D_{SP}$, $\Delta_{SP}$ and the endpoints it grants (V-1/V-2, as Core Run B).
 4. An external user's session request reaches the Session Provider through its External API (`cem.md` K4).
 5. The Session Provider computes $A(u,c,\Lambda)$ and initializes a Session $(R,U)$ whose registry $R$ has exactly those grants (SEL-1, SEL7.2).
-6. $R$ is a describing standard registry (E0, $\mathsf{Self}$, or E2), and $U$, bound to the user, is its member.
+6. $R$ is a describing standard registry (E0, $\mathsf{Self}$, or E2, or E3 for a channel request, SEL7.2 clause 4), and $U$, bound to the user, is its member.
 7. On its user's input, $U$ dispatches through $R$; executors provisioned for the user receive $R$ as their environment (E3).
 8. Those executors list, look up, resolve and call services through $R$.
 9. Scoped workspace access: an executor obtains a Workspace service through a configured provider and holds its root-scoped handover end, then narrows and transfers ends to the executors it works with (SEL11, the access path).
@@ -942,7 +942,7 @@ Common setting of SEL0. Each statement names its Lean status. "Derived" means no
 
 Then there are $u,c$ with:
 1. $\operatorname{Auth}(k)=(u,c)$ and $\operatorname{Allow}(u,c,\mathsf{createSession})$;
-2. $R$ is new, its data in the state after $\mathit{cm}$ is $v$, and $v$ is a typed initial state (`TypedInitialData`, V-1, from H3) of $t_R$ (H4) that decodes to the initial table $T$ with $\operatorname{dom}T=A(u,c,\Lambda_i)$ and $\Delta_T=\Delta_{SP}|_{A(u,c,\Lambda_i)}$ (SEL7.2 policy clause 3);
+2. $R$ is new, its data in the state after $\mathit{cm}$ is $v$, and $v$ is a typed initial state (`TypedInitialData`, V-1, from H3) of $t_R$ (H4) that decodes to the initial table $T$ with $\operatorname{dom}T=A(u,c,\Lambda_i)$, $T(n)=f_{D_{SP}(n)}$ for each such $n$ (`TableGranted`), and $\Delta_T=\Delta_{SP}|_{A(u,c,\Lambda_i)}$ (SEL7.2 policy clause 3);
 3. $O_R=\{e^-\}\cup\{f_{D_{SP}(n)}:n\in A(u,c,\Lambda_i)\}$, together with the handover end $h$ for a channel request, exactly (V-2); each $T(n)$ is owned by $R$ with far end $o(\overline{D_{SP}(n)})$;
 4. every name in $T$ is allowed: $(n,f)\in T\Rightarrow\operatorname{Allow}(u,c,\mathsf{access}(n))$, and $f$ is an actual endpoint of $R$, by canonical names;
 5. $\mathit{Mgmt}_0=\{e^-\}$ (`AdminInitial`), with $e^+$ owned by $\mathit{sp}$ at that commit.
@@ -1116,7 +1116,7 @@ The external and Worker hypotheses ($H_{\mathcal F_T}$, $H_{\mathrm{NR}}$, $H_{\
 | SEL5.4 member record | `Attaches`, `MemberRecord`, `MemberNotices` |
 | SEL5.5 offer, consent, Detach + Transfer, `moved` | `OfferRule`, `ConsentRule`, `DetachTransfer`, `MovedInDetach`; fields `registryMember`, `pendingFrom`, `described` |
 | SEL6 $\operatorname{Prov}_{\mathrm{cfg}}$ with $N$, role, `InitLinked`, effect obligation; typed initial states | `ConfiguredProvider`, `ConfiguredProvider.prov`, `ConfiguredProvider.role`, `ConfiguredProvider.InitLinked`, `ConfiguredProvider.ProvisioningEffect`; `ConfiguredProvider.InitTyped` |
-| SEL7.2 Session Provider: $A(u,c,\Lambda)$, $\operatorname{Prov}_{\mathrm{Session}}$, effect obligation, registry type | `SessionProvider`, `SessionProvider.AllowedName`, `SessionProvider.prov`, `SessionProvider.role`, `SessionProvider.TableGranted`, `SessionProvider.AdminInitial`, `SessionProvider.ProvisioningEffect`, `SessionProvider.RegistryTyped` |
+| SEL7.2 Session Provider: $A(u,c,\Lambda)$, $\operatorname{Prov}_{\mathrm{Session}}$, effect obligation, registry type | `SessionProvider`, `SessionProvider.AllowedName`, `SessionProvider.prov`, `SessionProvider.role`, `SessionProvider.TableGranted`, `SessionProvider.AdminInitial`, `SessionProvider.ProvisioningEffect`, `SessionProvider.RegistryTyped`, `SessionProvider.descriptions`, `SessionProvider.sessionDescriptions` |
 | SEL7.3 principal binding | `BoundAuthorized`, `authorized_of_boundAuthorized` |
 | SEL7.3 ingress record I0–I4, effect correspondence | `Ingress.Entry`, `UserExecutor` (`action`, `target`, `route`, `dispatch`), `DispatchIn`, `RecordMonotone`, `DispatchFromAcceptance`, `PrincipalStable`, `DelegationsGranted`, `RoutesFromBindings`, `UserExecutor.Contract`; delegated responses `UserExecutor.ResponsesAuthorized` |
 | SEL7.3 egress | `TaskResults`, `ResultsGrounded`, `Item`, `Visible` |
@@ -1165,7 +1165,7 @@ Auxiliary proof invariants, local to `Proofs/` and used by no statement: `Worksp
 
 ### SEL21.3 Witnesses
 
-Each witness is a Standard Program (`core.md` C9) proved SEM well-formed (`wellFormed`), with typed creation, Core's contract for its role where it has one, and its SEL contract on every history linked from creation data and along every Core run, restores included (`…_satisfies_contract_throughout`).
+Each witness is a Standard Program (`core.md` C9) proved SEM well-formed (`wellFormed`), with typed creation, Core's contract for its role where it has one, and its SEL contract on every history linked from creation data and along every Core run, restores included (`…_satisfies_contract_throughout`). The Workspace witness states its contract on linked histories (`satisfies_contract`, with `ProtocolReplies`) and is applied along a run in `Runs/WorkspaceScopes.lean` (`workspace_satisfies_contract_throughout`); the described Tool instances inherit the Tool witness's form.
 
 | Executor | Lean | Contract proved |
 |---|---|---|
@@ -1186,7 +1186,7 @@ The witnesses' own choices (one transition per commit, FIFO intake, ignoring as 
 
 The user-facing guarantee is stated on the egress relations of SEL7.3 and SEL10, with no further definition (`Proofs/Visibility.lean`). On any User executor history linked from creation data with an empty record and satisfying I0–I4:
 - `visible_status_authorized`, `visible_result_authorized`: an item visible to $u$ (a key's status or its recorded task result) is about an input admitted, by the commit introducing its record entry, as `BoundAuthorized` for the executor's creation principal $u_0$ and that commit's delegations, and $u = u_0$ or the observer policy admits $u$ for that input (from I0, I4, SEL-16's `record_introduced` and `principal_constant`; `entry_authorized` is the shared step);
-- with `results_grounded`, a visible new task result was read as a reply through the endpoint of the original dispatch;
+- with `visible_result_grounded` (under `ResultsGrounded`; the witness's `results_grounded`), a visible new task result was read as a reply through the endpoint of the original dispatch;
 - for User Interaction, `Visible` admits only the question's observers $\mathit{Obs}$ (by definition), and SEL-18 grounds every resolution in an authorized response.
 
 Observation is a read of committed data through the External API (CEM K4), not a commit; the runs check visibility on committed data. That a deployment's External API reveals only `Visible` items is its interface obligation (no observation journal or Engine operation).
@@ -1205,6 +1205,7 @@ Observation is a read of committed data through the External API (CEM K4), not a
 10. SEL-6 items 1 and 5 use narrowing links tied to the parent's narrowing result (`Workspace.NarrowsIn`); chains are `ReflTransGen` of `Workspace.Narrows`.
 11. Occurrences are Core's `MessageOccurrence` (with the copy index), so non-branching keeps multiplicity. SEL-13 (d) and SEL-18 (b) assume the reader itself wrote no such message through the other end; the proof then gives a strictly earlier commit of another executor (`read_written_earlier`).
 12. Additions to the admin ends and member records are stated as "in the view, or added by …" (`AdminAdded`, `MemberRecord`), classically the same clause as "not in the view → added by …" and constructively usable under the axiom gate. The same constructive reading states SEL-21's entry clause for $K$.
+13. The Tool record is keyed by the service end's name; SEL-10.1's hypotheses and conclusions are stated on the journal at $j$ (`WritesAt`), with (b) and (c)'s $j_1<j_2<\alpha$ explicit.
 
 ### SEL21.6 Limitations
 
