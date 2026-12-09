@@ -44,7 +44,7 @@
 
 import Entelia.SEL.Witness.UserInteraction
 
-namespace Entelia.SEL.Runs.Interaction
+namespace Entelia.SEL.Runs.UserInteraction
 
 open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Specialized
 open Entelia.CEM Entelia.Core Entelia.SEL Entelia.SEL.Witness
@@ -1029,4 +1029,4 @@ theorem interaction_satisfies_contract_throughout :
       obtain rfl := Option.some.inj (hr.symm.trans (rfl : s26.right creU = some ⟨1, 8, 0, ΛU9, 3⟩))
       exact interaction_conforms_F
 
-end Entelia.SEL.Runs.Interaction
+end Entelia.SEL.Runs.UserInteraction

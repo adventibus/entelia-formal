@@ -33,3 +33,16 @@ Result: the library modules (definitions, statements, general proofs, witnesses)
 | `Entelia.SEL.Runs.Environments.messages` | unused helper | the witness hypothesis `Messages` is not needed by the theorems this run applies (`EnvironmentsAdmin.messages` is used and kept) | — |
 
 39 declarations in total (`removed.json`). No statement of a retained declaration changed. The uses of the five redundant lemmas now refer to the retained lemma; only proofs changed, and one import was added (`Proofs/ToolRecord.lean` imports `Entelia.Core.Contract.Proofs.CompositionUnit`).
+
+## 3. Renaming (commit B)
+
+Mechanical; no statement, hypothesis or proof changed.
+
+| Before | After | Reason |
+|---|---|---|
+| namespace `Entelia.SEL.Runs.Interaction` (module `Runs/UserInteraction.lean`) | `Entelia.SEL.Runs.UserInteraction` | every other run's namespace is its module name; the longest name becomes 74 characters, inside the axiom gate's one-line limit |
+
+The other SEL names were checked against `CLAUDE.md` and `reports/naming/proposal.md` §2. None was changed:
+- **Spec labels.** No library identifier carries a specification label. Suffixes such as `committable_A1` or `agent_conforms_R2` in runs number one executor's commits within one run; they are local notation, not labels.
+- **Proof names.** `wellFormed`, `coreRun`, `runHypotheses` and `messages` are lowerCamelCase proofs of structure-valued properties. Core and the CEM name the same proofs this way (`GenericProvider.wellFormed`, `Core.Runs.*.coreRun`). Renaming them in SEL alone would give one concept two names across models.
+- **Glossary terms.** "conforms" is used only for commit conformance (`client_conforms`, `ConformingStep`) and "satisfies" only for contracts (`satisfies_contract_throughout`). "Valid" is used only for states, and an acceptance policy is `…Accepts` or `AcceptancePolicy`.
