@@ -319,19 +319,6 @@ Ordering rules:
 
 When an architectural change becomes necessary, document the reason and its exact semantic consequences before changing the model.
 
-Current order of work:
-
-| Step | Work | Scope |
-|---|---|---|
-| 1 | Fix the design principles | All models |
-| 2 | Rewrite the EM specification | Executor, lifecycle, composition, history |
-| 3 | Complete the EM in Lean | Definitions, theorems, concrete witness |
-| 4 | Review and settle the EM | Semantics, minimality, axiom audit |
-| 5 | Rewrite the DEM specification | Execution rights, context, commit, recovery |
-| 6 | Complete the DEM in Lean | Contracts, safety, recovery, concrete witness |
-| 7 | Verify the whole | Refinement, build, axiom audit |
-| 8 | Design SEM | From the requirements established then |
-
 ## 12. Completion Criteria
 
 A model is complete when:

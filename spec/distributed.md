@@ -1,8 +1,6 @@
 # Entelia — Distributed Execution Machine (DEM)
 
-**Released in v0.1.0 (2026-12-08).** **Mathematical specification** · Depends on the EM ([`execution.md`](execution.md)), used unchanged. Rationale: [`../reports/2026-12-05-redesign-rationale.md`](../reports/2026-12-05-redesign-rationale.md). Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
-
-The earlier DEM, with roles, Start and Done/Fail jobs and attempts, is in the Git history at `4ff51d2`.
+**Mathematical specification** · Depends on the EM ([`execution.md`](execution.md)), used unchanged. Rationale: [`../reports/2026-12-05-redesign-rationale.md`](../reports/2026-12-05-redesign-rationale.md). Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
 
 ## D0. Purpose
 
@@ -100,11 +98,11 @@ $$\operatorname{LExec}_n(\Lambda,\hat w,\Lambda')\iff\operatorname{LExec}(\Lambd
 
 The Worker checks it from its right and its view. It is needed because $\mathsf M_5$ reduces an executor only when it owns no endpoint, and other executors may give it endpoints after observation (Rules 5.5, 5.6 with target $o(\bar q)$). At $n=0$ the view is the observation; if it is closed, no other executor holds an end of a channel to the executor, so none can give it an endpoint (D-I).
 
-**The same $\ell$.** A local execution contains its Computes, under the same $\ell$ as the EM. Nothing is assumed about $\ell$ (review 7.2).
+**The same $\ell$.** A local execution contains its Computes, under the same $\ell$ as the EM. Nothing is assumed about $\ell$.
 
 **What it cannot express.**
 
-- Consuming data that are not in $\Lambda$: a read needs $h(p)=u+v$ on the local payload (review 7.1).
+- Consuming data that are not in $\Lambda$: a read needs $h(p)=u+v$ on the local payload.
 - Naming the child, the peer, or an actual fresh name.
 
 ## D4. View relation
@@ -206,7 +204,7 @@ A local step $\hat t$ corresponds to a global step $t$ of actor $a$, with $\rho 
 
 1. $\mathrm{Right}(\mathrm{cre})=(w,x,n,\Lambda,j)$: the holder, the right and the commit number all match;
 2. $a=\operatorname{Live}(k,\mathrm{cre})$;
-3. $\operatorname{LExec}_n(\Lambda,\hat w,\Lambda')$, which is local legality (review 7.1) with the $\mathsf{term}$ condition of D3;
+3. $\operatorname{LExec}_n(\Lambda,\hat w,\Lambda')$, which is local legality with the $\mathsf{term}$ condition of D3;
 4. $\operatorname{Realize}(k,a,\mathrm{cre},j,\hat w,w,\rho)$. The Store chooses $w$ and $\rho$, and the record keeps $w$.
 
 Then $k':=$ the EM commit of $w$ by $a$, and
@@ -261,7 +259,7 @@ D-4 follows from the Acquire case, D-V1 and D-V2.
 | Right, holder, identity $x$ | exclusive rights (D-2) | DEM state |
 | Commit number $n$ | at most once (D-3) | one number per right |
 | Observation position $j$ | the exact recorded arrivals (D4) | one number per right; not derivable (D1) |
-| Local view $\Lambda$ | the local side of the simulation; local legality (D-4, review 7.1) | DEM state, with the right |
+| Local view $\Lambda$ | the local side of the simulation; local legality (D-4) | DEM state, with the right |
 | $\operatorname{Arr}$ | what other executors wrote since observation | derived from the journal |
 | Local steps, $\operatorname{LExec}$ | what a Worker can compute from $\Lambda$ | the $\mathsf M_5$ premises seen from the executor |
 | $\operatorname{Rep}(\Lambda,V)$ | the empty commit's record: the right's view as an EM context (D12) | a relation, not state |
@@ -272,15 +270,15 @@ D-4 follows from the Acquire case, D-V1 and D-V2.
 
 The DEM adds no EM restriction, no executor type, no program, no arrival buffer and no event log. It does not interpret data, and it assumes no cancellativity of $C$.
 
-## D10. Lean plan
+## D10. Lean formalization
 
-| Stage | Work |
+| Part | Content |
 |---|---|
-| D-L1 | Definitions and statements (`lean/Entelia/Distributed/`): views, local steps, `LocalExecution`, `observe`, `arrivals`, `ViewRelated`, the realization walk, `Realize`, `ViewAfterCommit`, `TerminationCondition`, `Closed`, `LocalExecutionAtCount`, DEM state and transitions, `DEMReachable`; D-V1, D-V2, D-T, D-T exactness, D-I, D-T at the DEM, D-1–D-5 and the D-1 corollary; agreement of views and D-O. Done. |
-| D-L2 | D-1, D-2, D-3, D-5 (`Proofs/Rights`), D-V1 and the Acquire case (`Proofs/OtherCommits`). Done. |
-| D-L3 | D-V2 (`Proofs/OwnCommits`: a walk invariant), D-4 (`Proofs/Simulation`), D-T exactness (`Proofs/TerminationCondition`), D-I (`Proofs/ClosedViews`), D-T and the applicable commit (`Proofs/Transport`), the empty commit and D-W (`Proofs/EmptyCommit`), D-O (`Proofs/Observation`). Done. |
-| D-L5 | A concrete run (`Run`), with $C=(\mathbb N,\max,0)$, which is not cancellative: two executors holding rights at once; several commits under one right; a right acquired at a position $j>0$ that sees $5$, then an arrival of $3$ that leaves the payload at $5+3=5$, so the payload does not show it, and a read of $5$ whose realization leaves the recorded arrival $3$ where the local residual is $0$; a revoked right and its stale proposal rejected; a commit that allocates under a local name that is an actual channel hidden from the executor, so that $\rho$ renames it to a fresh name and the updated view is the renamed one (D-4 at that state); a retried proposal rejected; a release; an acquire of a spawned executor whose view $\{2^-\}$ is not closed, so ending it is not a local execution under the right (`terminate_refused_open_view`), and a commit that transfers its endpoint to its parent; under the continued right no $\mathsf{term}$ is allowed (`terminate_refused_continued`); after a release, a fresh right with the closed (empty) view, where D-I holds (`closed_exact`), commits $\mathsf{term}$ and ends the right; a self-duplication and a self-transfer across a channel whose two ends are the executor's, with the new peer end and the transferred endpoint kept, in the view and actually (`self_targets`); an acquire of an executable executor, an empty commit $(3,(),\Lambda)$ after which $3$ is not executable, and an acquire of $3$ refused (`not_executable3`, `acquire_refused`); a restore that ends two held rights. Done. |
-| D-L6 | Axiom audit (`Checks.lean`: only `propext` and `Quot.sound`), `leanchecker`, README. Done. |
+| D-L1 | Definitions and statements (`lean/Entelia/Distributed/`): views, local steps, `LocalExecution`, `observe`, `arrivals`, `ViewRelated`, the realization walk, `Realize`, `ViewAfterCommit`, `TerminationCondition`, `Closed`, `LocalExecutionAtCount`, DEM state and transitions, `DEMReachable`; D-V1, D-V2, D-T, D-T exactness, D-I, D-T at the DEM, D-1–D-5 and the D-1 corollary; agreement of views and D-O. |
+| D-L2 | D-1, D-2, D-3, D-5 (`Proofs/Rights`), D-V1 and the Acquire case (`Proofs/OtherCommits`). |
+| D-L3 | D-V2 (`Proofs/OwnCommits`: a walk invariant), D-4 (`Proofs/Simulation`), D-T exactness (`Proofs/TerminationCondition`), D-I (`Proofs/ClosedViews`), D-T and the applicable commit (`Proofs/Transport`), the empty commit and D-W (`Proofs/EmptyCommit`), D-O (`Proofs/Observation`). |
+| D-L5 | A concrete run (`Run`), with $C=(\mathbb N,\max,0)$, which is not cancellative: two executors holding rights at once; several commits under one right; a right acquired at a position $j>0$ that sees $5$, then an arrival of $3$ that leaves the payload at $5+3=5$, so the payload does not show it, and a read of $5$ whose realization leaves the recorded arrival $3$ where the local residual is $0$; a revoked right and its stale proposal rejected; a commit that allocates under a local name that is an actual channel hidden from the executor, so that $\rho$ renames it to a fresh name and the updated view is the renamed one (D-4 at that state); a retried proposal rejected; a release; an acquire of a spawned executor whose view $\{2^-\}$ is not closed, so ending it is not a local execution under the right (`terminate_refused_open_view`), and a commit that transfers its endpoint to its parent; under the continued right no $\mathsf{term}$ is allowed (`terminate_refused_continued`); after a release, a fresh right with the closed (empty) view, where D-I holds (`closed_exact`), commits $\mathsf{term}$ and ends the right; a self-duplication and a self-transfer across a channel whose two ends are the executor's, with the new peer end and the transferred endpoint kept, in the view and actually (`self_targets`); an acquire of an executable executor, an empty commit $(3,(),\Lambda)$ after which $3$ is not executable, and an acquire of $3$ refused (`not_executable3`, `acquire_refused`); a restore that ends two held rights. |
+| D-L6 | Axiom audit (`Checks.lean`: only `propext` and `Quot.sound`), `leanchecker`, README. |
 
 ### Lean names
 
@@ -315,32 +313,23 @@ Each statement is a proposition in `Distributed/Statements.lean` and a theorem o
 | $\operatorname{Rep}(\Lambda,V)$ | `LocalView.AsContext` |
 | $e$, the transitions, $\to_D$, $\operatorname{Reach}_D$ | `DEMState`, `DEMStep`, `AnyDEMStep`, `DEMReachable` |
 
-## D11. Review
+## D11. Verification against the purpose
 
-The final review of the DEM, against its purpose: the safe realization of EM executions under concurrent and distributed computation.
+The DEM checked against its purpose: the safe realization of EM executions under concurrent and distributed computation.
 
 | Check | Result |
 |---|---|
 | The Lean statements are the specification's | D-O, D-1 and its corollary, D-2, D-3, D-4, D-5, D-V1, D-V2, D-T, D-T exactness and D-T at the DEM in `Distributed/Statements.lean` state the results of D4, D5 and D8 with the same hypotheses: $\operatorname{Valid}_E(k)$, $j\le\lvert J\rvert$ and $a=\operatorname{Live}(k,\mathrm{cre})$ where the statement concerns one EM state, a valid $M_0$ where it concerns reachable states, and infinite $U$ and $E$ for D-T and the applicable commit. D-T exactness is stated with fewer hypotheses than D-T: it needs neither $j\le\lvert J\rvert$ nor freshness. |
 | The required theorems are proved | All of them (`Distributed/Proofs/`). Axioms: `propext` and `Quot.sound` only; `leanchecker` accepts the library; no `sorry`, `admit` or `axiom`. |
 | D-T gives an applicable commit, not only an EM execution | D-T builds the realization, the commit and, when the activation continues, the updated view; D-T at the DEM turns it into an applicable $\mathsf{commit}$ transition at every reachable state, using D-4. The renaming $\rho$ and its left inverse are needed only on the channels known along the walk, and are proof witnesses, not state. |
-| The guarantees hold under the intended assumptions only | Exclusive rights, at most once and restore need nothing. The simulation needs a valid $M_0$. Transport needs fresh names. No hypothesis was added to make a proof go through, and $C$ is an arbitrary commutative monoid: the run uses the non-cancellative $(\mathbb N,\max,0)$. |
+| The guarantees hold under the intended assumptions only | Exclusive rights, at most once and restore need nothing. The simulation needs a valid $M_0$. Transport needs fresh names. $C$ is an arbitrary commutative monoid: the run uses the non-cancellative $(\mathbb N,\max,0)$. |
 | The Worker observes only its own part | Its input is $(d,O^\Lambda,h^\Lambda|_{O^\Lambda})$; the total payload function is a representation. D-O proves that local execution depends on nothing else. No normalization, state or access control is added. |
-| No unnecessary definition, state or mode | Removed in review: the channel-identity snapshot of the view, since identities come from $\operatorname{CId}_J$ of the current journal; normalization of the view outside its endpoints, since $h^\Lambda$ is total and meaningful only on $O^\Lambda$, and neither observation nor local computation reads it elsewhere; the release flag of a commit, since commit and release are separate transitions and $\mathsf{term}$ ends the right by itself. Each remaining definition is listed in D9 with what needs it. |
-| Foundation and EM are unchanged | No file under `Foundation` or `Execution` changed to make a DEM proof go through. The Foundation was changed once, by decision (D12, option 3: self-targets in Rules 4.12, 5.5, 5.6), with the EM and DEM proofs adapted. |
+| No unnecessary definition, state or mode | The view has no channel-identity snapshot, since identities come from $\operatorname{CId}_J$ of the current journal; it is not normalized outside its endpoints, since $h^\Lambda$ is total and meaningful only on $O^\Lambda$, and neither observation nor local computation reads it elsewhere; a commit has no release flag, since commit and release are separate transitions and $\mathsf{term}$ ends the right by itself. Each definition is listed in D9 with what needs it. |
 | The run exercises the semantics | `Distributed/Run.lean`, as listed in D10: two concurrent rights; an arrival that the payload does not show, kept exactly in a non-cancellative monoid; an allocation under a name taken by a hidden actual channel, renamed by $\rho$, with the renamed view kept related (D-4 at that state); a stale and a retried proposal rejected; a release; a spawned executor acquired and terminated, ending its right; a restore ending two held rights. |
-
-Statement corrections made while proving, all approved:
-- $\operatorname{Rel}$ clause 4: a channel known at both ends has no arrivals. The earlier equality is not enough without cancellation.
-- $\operatorname{Upd}^{\rho}$ constrains only the view's endpoints, so that it always exists.
-- D8 no longer says without condition that a Worker never restarts: transport held when $\operatorname{SideOK}$ held. With option 3 (D12), $\operatorname{SideOK}$ is removed, and every $\operatorname{LExec}_n$ under a held right is committed (D-I, D-T at the DEM).
-- D-V1 and D-V2 state $\operatorname{Valid}_E(k)$, and D-V2 states $a=\operatorname{Live}(k,\mathrm{cre})$; D-4 states a valid $M_0$.
-
-The DEM is complete. SEM is the next model.
 
 ## D12. Preserving Executable
 
-If E12 is adopted, the DEM preserves $\operatorname{Executable}$ and adds only its existing right:
+The DEM preserves $\operatorname{Executable}$ and adds only its existing right:
 
 $$\operatorname{Executable}_{\mathrm{DEM}}(e)=\{a\in\operatorname{Executable}_{\mathrm{EM}}(k_e)\mid \operatorname{Right}_e(a)=\bot\}.$$
 
@@ -348,30 +337,30 @@ $$\operatorname{Executable}_{\mathrm{DEM}}(e)=\{a\in\operatorname{Executable}_{\
 - **No new state.** $\operatorname{Executable}_{\mathrm{EM}}$ is read from the journal, so it survives the loss of DEM or Worker local state: rights are lost, executability is not.
 - **Quiescence.** $\operatorname{Executable}_{\mathrm{DEM}}(e)=\varnothing$ with no right held is the same as $\operatorname{Executable}_{\mathrm{EM}}(k_e)=\varnothing$ with no right held. It is a stop at the level of transitions: no acquire is possible, and no commit is possible without a right. Only a restore can follow. External input reaches the machine only through executors that never declare $()$, so a system with live external boundaries is never stopped.
 
-**The existing semantics to keep.** A Worker computes on a view observed earlier. Changes by others since observation, such as arrivals and endpoints, stay outside the view, and a commit is realized on the later actual state with them kept exactly (D-T, D-4). Other executors' commits never force a Worker to restart.
+**Realization on an earlier view.** A Worker computes on a view observed earlier. Changes by others since observation, such as arrivals and endpoints, stay outside the view, and a commit is realized on the later actual state with them kept exactly (D-T, D-4). Other executors' commits never force a Worker to restart.
 
-None of this changes. A non-empty commit never affects $\operatorname{Executable}$ (E12.3), so every DEM commit that is applicable today stays applicable, and none of them can remove an executor from $\operatorname{Executable}$, whatever view it was computed on.
+$\operatorname{Executable}$ does not change this. A non-empty commit never affects $\operatorname{Executable}$ (E12.3), so whether a DEM commit is applicable does not depend on $\operatorname{Executable}$, and no commit can remove an executor from $\operatorname{Executable}$, whatever view it was computed on.
 
 **The empty commit is accepted like any other.** A Worker that finds nothing to do on its view commits $()$ under its right. The record is $(a,(),\Lambda)$: the view $\Lambda$ the right holds, restricted to its endpoints, which is what the Worker processed. It is already in the journal's names: at observation they coincide, and after each commit `NextRight` stores the renamed view $\operatorname{Upd}^\rho(\Lambda',\Lambda'')$. No renaming is applied at the empty commit, and the right has no renaming component. The DEM checks nothing about the actual context. As an EM context (Definition 5.2), the record is $V$ with $\operatorname{Rep}(\Lambda,V)$: $V$ has the data of $\Lambda$, the endpoints $O^\Lambda$, and $h^\Lambda$ on them. The view observed at acquisition gives exactly the executor's context (`asContext_observe`).
 
-Whatever differs between the actual context and $\Lambda$, arrivals or endpoints from others since observation, residuals left by the monoid (E12.3), or endpoints given to $a$ by its own commits under option 3 below, makes $a$ executable again by the EM's definition. No information is lost, and no condition the Worker cannot check is placed on its commit. The right already holds $\Lambda$, so the record needs no new state.
+Whatever differs between the actual context and $\Lambda$, arrivals or endpoints from others since observation, residuals left by the monoid (E12.3), or endpoints given to $a$ by its own self-targeted $\mathsf{dup}$ or $\mathsf{xfer}$ (below), makes $a$ executable again by the EM's definition. No information is lost, and no condition the Worker cannot check is placed on its commit. The right already holds $\Lambda$, so the record needs no new state.
 
 **Starting and continuing are separate.** $\operatorname{Executable}$ governs starting; the right governs continuing.
 
 | Transition | Condition |
 |---|---|
-| acquire (the DEM delegates a new execution) | as today, and $a\in\operatorname{Executable}_{\mathrm{DEM}}(e)$ |
+| acquire (the DEM delegates a new execution) | the premises of D6: no right held, $a$ live, $a\in\operatorname{Executable}_{\mathrm{DEM}}(e)$, a fresh right identity |
 | non-empty commit | the right, $\operatorname{LExec}_n$ (D-T at the DEM) |
 | empty commit | the right; the record carries the right's view $\Lambda$ as an EM context, $\operatorname{Rep}(\Lambda,V)$ (`empty_commit_applicable`) |
-| release, revoke, restore | as today |
+| release, revoke, restore | as in D6 |
 
 A commit under a held right is never checked against $\operatorname{Executable}$. An execution started while $a$ was executable is committed even if others' commits have since made $a$ not executable (E12.3). The DEM's projection to EM commits is unchanged.
 
-Rule 2 for the acquire premise:
+**Rationale for the acquire premise.**
 - **Why necessary:** without it, $\operatorname{Executable}_{\mathrm{DEM}}=\varnothing$ does not stop delegation, and an executor that declared it had nothing to do is activated again on the same context.
 - **Why this model:** acquire, the delegation of a new execution, is a DEM transition. It realizes the EM's selection contract.
-- **Why not derived:** acquire today requires only a live executor without a right.
-- **What it excludes:** only acquiring an executor that declared $()$ on its unchanged current context. No existing DEM run is excluded: without empty records every live executor is executable.
+- **Why not derived:** without it, acquire requires only a live executor without a right.
+- **What it excludes:** only acquiring an executor that declared $()$ on its unchanged current context. No DEM run without empty commits is excluded: without empty records every live executor is executable.
 
 **Boundaries correspond.** Only an empty commit removes $a$ from $\operatorname{Executable}$. It projects (D-1) to the EM's $(a,(),\bar V)$ with $\bar V=\Lambda$.
 - Release and revoke change no EM state. An activation that ends without $()$ leaves $a$ executable, which is the safe direction.
@@ -402,32 +391,27 @@ Rule 2 for the acquire premise:
   It observes a context after the change, not every intermediate one: several changes may merge into one observation. D-E is a contract-conditional liveness statement; like E-F, it has no Lean statement, since Workers and their fairness are not modelled.
 - **Commit progress.** D-T at the DEM gives an applicable commit for every non-empty $\operatorname{LExec}_n$ under a held right. Whether a commit is proposed is the Worker's choice.
 
-**Core principle and its exact limit.** The principle is: a Worker's computation is checkable from what it observes, and a locally legal execution under a valid right is committable. Others' commits never cause a rejection.
+**Core principle.** The principle is: a Worker's computation is checkable from what it observes, and a locally legal execution under a valid right is committable. Others' commits never cause a rejection.
 
 $$\operatorname{ValidRight}\wedge\operatorname{LExec}_n(\Lambda,\hat w,\Lambda')\ \Longrightarrow\ \exists\,\text{commit}.$$
 
-It is proved: D-T at the DEM for non-empty commits (with option 3), `empty_commit_applicable` for the empty commit. The paragraphs below record why option 3 was needed.
+It is proved: D-T at the DEM for non-empty commits, `empty_commit_applicable` for the empty commit. The paragraphs below give why it needs self-targets in the Foundation and a local condition on $\mathsf{term}$.
 
 - $\operatorname{Executable}$ is the condition for delegation.
 - The right is the authority to execute.
 - The local view is the basis of checking.
 - Realization is the DEM's responsibility.
 
-Before option 3, the empty commit and every non-empty commit met this, except for one condition in the DEM, $\operatorname{SideOK}$ (D5). It is not checkable from the view. By D-T exactness it fails only for a hidden endpoint: an endpoint that became $a$'s after observation. It fails in two cases:
+**Why self-targets and the $\mathsf{term}$ condition.** Legality decided on the actual state can depend on a hidden endpoint: an endpoint that became $a$'s after observation. Without self-targets and the local $\mathsf{term}$ condition, two cases would not be checkable from the view:
 
 - **$\mathsf{term}$ while $a$ actually owns an endpoint.** $\mathsf M_5$ reduces an executor only when it owns no endpoint. A realization would have to drop the endpoint, against linearity.
-- **$\mathsf{dup}$ or $\mathsf{xfer}$ along $q$ whose other end $\bar q$ became $a$'s.** The machine resolves the target to the complementary owner of $q$ (Rule 5.6), which is now $a$ itself, not the executor the Worker saw. The step would be legal with another meaning.
+- **$\mathsf{dup}$ or $\mathsf{xfer}$ along $q$ whose other end $\bar q$ became $a$'s.** The machine resolves the target to the complementary owner of $q$ (Rule 5.6), which is then $a$ itself, not the executor the Worker saw. With self-targets the step means the same in both cases (Remark 5.6a); with $a\ne b$ required, whether it is enabled would depend on whether $\bar q$ is $a$'s.
 
-The cause is in the Foundation, not the DEM. Rule 5.6 is a push: $o'=o[p\mapsto b]$, without $b$'s participation. So an executor's ownership changes by others' steps, and the legality of its own $\mathsf{term}$, and the meaning of its own $\mathsf{dup}$ and $\mathsf{xfer}$, depend on what it cannot observe. No DEM definition can remove this without breaking $\mathsf M_5$ legality or changing the meaning of a step.
+The cause is in the Foundation, not the DEM. Rule 5.6 is a push: $o'=o[p\mapsto b]$, without $b$'s participation. So an executor's ownership changes by others' steps, and the legality of its own $\mathsf{term}$, and the meaning of its own $\mathsf{dup}$ and $\mathsf{xfer}$, could depend on what it cannot observe. No DEM definition can remove this without breaking $\mathsf M_5$ legality or changing the meaning of a step. The Foundation therefore allows self-transfer and self-duplication (Remark 5.6a) within the same state space, and the DEM puts a local condition on $\mathsf{term}$.
 
-Three ways out, a decision for the user:
-1. **State the principle with its exact limit.** It holds except when a hidden endpoint makes the step illegal or changes its meaning in $\mathsf M_5$. The Worker then re-observes, and the endpoint is in its new view. This is the present DEM, unchanged.
-2. **Receiver-participating transfer (rule 4).** An endpoint is transferred into the channel and becomes the receiver's only by a step of the receiver. Then an executor's ownership changes only by its own steps, and $\operatorname{SideOK}$ always holds, $\mathsf{term}$ included. It adds an in-transit state to $\mathsf M_4$/$\mathsf M_5$ and changes their rules and proofs, then the EM and the DEM.
-3. **Self-transfer and self-duplication, and a local condition on $\mathsf{term}$ (rule 4).** Described below. It keeps the state space and changes only two premises of the Foundation.
+**Self-targets and the local $\mathsf{term}$ condition in detail.** Specified in D3, D5, D6, and formalized in `Foundation/CapabilityMachine.lean`, `Distributed/LocalExecution.lean` (`applyLocalStep`, `Closed`, `LocalExecutionAtCount`), `Distributed/Realization.lean`, `Distributed/Proofs/ClosedViews.lean` (D-I), `Distributed/Proofs/Transport.lean`.
 
-**Option 3 in detail.** Done in the specification (D3, D5, D6) and in Lean: `Foundation/CapabilityMachine.lean`, `Distributed/LocalExecution.lean` (`applyLocalStep`, `Closed`, `LocalExecutionAtCount`), `Distributed/Realization.lean` (`SideOK` removed), `Distributed/Proofs/ClosedViews.lean` (D-I), `Distributed/Proofs/Transport.lean`.
-
-*Foundation.* Rules 5.5 and 5.6 take the premise $o(q)=a$ instead of $a\sim_q b$, with $b:=o(\bar q)$ and $b=a$ allowed. Rule 4.12 drops "distinct", so that 5.5 stays an instance of it (Theorem 5.8). Nothing else changes: Definition 5.3 ($\sim$, with $a\ne b$) stays for Theorem 5.11 and Corollary 5.13, which are restated for $b=a$. The relation $\to_5$ only grows: every existing run stays a run. Co-located channels already exist in $\mathsf M_5$ (Rule 5.6 with $p=q$, Rule 4.14), so the new steps add no new kind of state: self-transfer leaves $o$ unchanged, self-duplication adds a channel with both ends at $a$.
+*Foundation.* Rules 5.5 and 5.6 take the premise $o(q)=a$, not $a\sim_q b$, with $b:=o(\bar q)$ and $b=a$ allowed. Rule 4.12 allows $a=b$, so that 5.5 is an instance of it (Theorem 5.8). Every run of the rules with $a\ne b$ required is also a run. Definition 5.3 ($\sim$, with $a\ne b$) serves Theorem 5.11 and Corollary 5.13, which are stated for $b=a$ too. Co-located channels arise in $\mathsf M_5$ anyway (Rule 5.6 with $p=q$, Rule 4.14), so self-targeted steps add no new kind of state: self-transfer leaves $o$ unchanged, self-duplication adds a channel with both ends at $a$.
 
 *Local steps.* $\mathsf{dup}(q,f,\sigma)$ and $\mathsf{xfer}(p,q)$ need only $q\in O^\Lambda$ (and $p\in O^\Lambda$, $f$ fresh in the view). Their local effect branches on the view:
 
@@ -436,9 +420,9 @@ Three ways out, a decision for the user:
 | $\mathsf{xfer}(p,q)$ | ownership unchanged | $p$ removed |
 | $\mathsf{dup}(q,f,\sigma)$ | both ends of $f$ added | $f^\sigma$ added |
 
-Since $O^\Lambda\subseteq O_a$ (D-4), $\bar q\in O^\Lambda$ means $\bar q$ is actually $a$'s, so the first column is exact. In the second column the actual result is whatever $o(\bar q)$ is, possibly $a$; the view has a subset, which `ViewRelated` allows. The payload clause concerns only observed endpoints, and a new channel has payload $0$ and no arrivals. So the $\mathsf{dup}$ and $\mathsf{xfer}$ clauses of `SidePath` become true and are removed. `ViewRelated` and `arrivals` are unchanged. In the proof invariant `TransportInvariant` (not machine state), `peer` and `mine` are replaced by exactness, required only while a $\mathsf{term}$ is still to come: every actual endpoint of $a$ is the image of one in the view. It starts from $\operatorname{TermCond}$, and a $\mathsf{dup}$ or $\mathsf{xfer}$ keeps it, since its target is $a$ exactly when $\bar q$ is in the view.
+Since $O^\Lambda\subseteq O_a$ (D-4), $\bar q\in O^\Lambda$ means $\bar q$ is actually $a$'s, so the first column is exact. In the second column the actual result is whatever $o(\bar q)$ is, possibly $a$; the view has a subset, which `ViewRelated` allows. The payload clause concerns only observed endpoints, and a new channel has payload $0$ and no arrivals. So the realization of $\mathsf{dup}$ and $\mathsf{xfer}$ needs no side condition, and `ViewRelated` and `arrivals` need no clause for them. The proof invariant `TransportInvariant` (not machine state) requires exactness only while a $\mathsf{term}$ is still to come: every actual endpoint of $a$ is the image of one in the view. It starts from $\operatorname{TermCond}$, and a $\mathsf{dup}$ or $\mathsf{xfer}$ keeps it, since its target is $a$ exactly when $\bar q$ is in the view.
 
-*Fresh names.* No change. `LocalView.KnowsChannel` and the injectivity of $\rho$ concern only the endpoints in the view.
+*Fresh names.* `LocalView.KnowsChannel` and the injectivity of $\rho$ concern only the endpoints in the view.
 
 *$\mathsf{term}$.* Its condition cannot be removed by any change of meaning: reducing an executor that owns an endpoint drops the endpoint. The local condition uses only the right and the view:
 
@@ -446,16 +430,15 @@ $$\operatorname{LExec}_n(\Lambda,\hat w,\Lambda')\iff\operatorname{LExec}(\Lambd
 
 Why it suffices: at $n=0$ the view is the observation at $j$, so $O^\Lambda=O_a(k_j)$. If every channel of $a$ has both ends at $a$, no other executor holds an end of a channel to $a$. Then no step of another executor after $j$ changes $d_a$, $O_a$ or $h(\bar p)$ for $p\in O_a$: a transfer or duplication towards $a$ needs such an end, and a write to $h(\bar p)$ needs $\bar p$. A restore ends the right. So at the commit the actual context of $a$ equals the view, every step is realized exactly, and $O^{\Lambda'}=\varnothing$ gives $O_a=\varnothing$. Channels with both ends at $a$ are allowed, so $(\mathsf{read},\mathsf{read},\mathsf{close},\mathsf{term})$ is allowed. There is no half-closed channel (Rule 4.14 removes both ends), so the condition needs no other case.
 
-*What it excludes.* A $\mathsf{term}$ at $n>0$, or from a view with a channel to another executor, is rejected even when the DEM before option 3 accepted it. This is forced, not a choice of this condition: two DEM states can give $a$ the same right and view and differ only in whether another executor transferred an endpoint to $a$ after $j$; $\operatorname{SideOK}$ accepts the $\mathsf{term}$ in one and rejects it in the other. So no condition checkable by the Worker accepts every $\mathsf{term}$ that DEM accepted. Reachable resource states are preserved, existing atomic traces are not: a single commit that gives away $a$'s last outside endpoints and terminates is no longer one commit. Nothing becomes unreachable: an execution that gives away $a$'s outside endpoints is committed, the right is released, and a fresh right (Executable, since $a$'s last record is not empty) commits the $\mathsf{term}$ at $n=0$ if the new view is closed. If others keep giving $a$ endpoints, $a$ does not terminate, which is $\mathsf M_5$'s own rule.
+*What it excludes.* A $\mathsf{term}$ at $n>0$, or from a view with a channel to another executor, is rejected even when it would be legal on the actual state. This is forced, not a choice of this condition: two DEM states can give $a$ the same right and view and differ only in whether another executor transferred an endpoint to $a$ after $j$; the $\mathsf{term}$ is legal on the actual state in one and not in the other. So no condition checkable by the Worker accepts every $\mathsf{term}$ that is legal on the actual state. Reachable resource states are preserved; atomic traces are not: a single commit that gives away $a$'s last outside endpoints and terminates is not one commit, it takes two. Nothing becomes unreachable: an execution that gives away $a$'s outside endpoints is committed, the right is released, and a fresh right (Executable, since $a$'s last record is not empty) commits the $\mathsf{term}$ at $n=0$ if the new view is closed. If others keep giving $a$ endpoints, $a$ does not terminate, which is $\mathsf M_5$'s own rule.
 
-Rule 2 for the $\mathsf{term}$ condition:
+**Rationale for the $\mathsf{term}$ condition.**
 - **Why necessary.** Under the core principle, legality must be decided from the right and the view; $\mathsf{term}$ is the one step whose $\mathsf M_5$ legality depends on endpoints the view may lack.
 - **Why the DEM.** Stale views exist only in the DEM. In the EM the view is the actual context and $\mathsf{term}$ needs only $O_a=\varnothing$.
 - **Why not derived.** $\operatorname{LExec}$ checks $O^{\Lambda'}=\varnothing$, which is not $O_a=\varnothing$ once others may have acted.
 - **What it excludes.** The commits described above, and nothing without $\mathsf{term}$.
 
-*Consequence for E12.* With option 3, $a$'s own commit can give $a$ an endpoint its view lacks (the second column above). A position-based $\operatorname{Executable}$ would then miss it, and a review found a second counterexample independent of option 3 (residuals in a non-cancellative monoid). E12.3 now records the processed context in the empty record, which handles both: the endpoint is in the actual context and not in $\Lambda$, so $a$ stays executable, and a fresh right observes it.
+*Consequence for E12.* With self-targets, $a$'s own commit can give $a$ an endpoint its view lacks (the second column above). A position-based $\operatorname{Executable}$ would miss it, and residuals in a non-cancellative monoid give a second counterexample, independent of self-targets (E12.3). E12.3 records the processed context in the empty record, which handles both: the endpoint is in the actual context and not in $\Lambda$, so $a$ stays executable, and a fresh right observes it.
 
-*Rule 4.* Inside $\mathsf M_5$ alone, the restriction $a\ne b$ causes no problem: the view is exact, and the premise is checkable from it. The deficiency appears against the core principle: it makes the meaning of $\mathsf{dup}$ and $\mathsf{xfer}$ depend on whether $\bar q$ is $a$'s, which a stale view cannot show. That is the case for the change, for the user to accept or not.
+*Why the Foundation.* Inside $\mathsf M_5$ alone, a restriction $a\ne b$ would cause no problem: the view is exact, and the premise is checkable from it. The deficiency appears against the core principle: it would make the meaning of $\mathsf{dup}$ and $\mathsf{xfer}$ depend on whether $\bar q$ is $a$'s, which a stale view cannot show.
 
-**Decisions.** (7) The empty commit is accepted under a valid right, with no condition on the actual context, and its record carries the right's view $\Lambda$. (8) Acquire requires $a\in\operatorname{Executable}_{\mathrm{DEM}}(e)$. Commits are never checked against $\operatorname{Executable}$. (9) Option 3: self-transfer and self-duplication in the Foundation, the local $\mathsf{term}$ condition, and the empty record carrying the processed context (E12.3). All done: the Foundation part (`foundations.md` Rules 4.12, 5.5, 5.6), the DEM part of option 3 (D3, D5, D6, D-I), the acquire premise and the empty commit (D6), D-W, in specification and Lean.

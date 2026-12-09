@@ -34,4 +34,4 @@
 
 ## 4. Status
 
-These are design goals, not approved requirements of any formal model. Each component is specified when it is built. When a component needs a guarantee, the guarantee is stated on its program, over Core and SEL, under hypotheses, as in `sel.md` SEL20.
+These are design goals, not requirements of any formal model. Each component is specified when it is built. When a component needs a guarantee, the guarantee is stated on its program, over Core and SEL, under hypotheses, as in `sel.md` SEL20.
