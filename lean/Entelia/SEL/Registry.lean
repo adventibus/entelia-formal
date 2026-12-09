@@ -72,10 +72,10 @@ inductive Resolution (E : Type) where
 
 namespace StandardRegistry
 
-/-- D3.2: management requests besides Core's register, unregister and Create. -/
+/-- D3.2: management requests besides Core's register, unregister and Create (`members` is a
+    keyed call, `MembersListed`). -/
 inductive Management (E : Type) where
   | grantAdmin
-  | members
   | migrateOut (e : Endpoint E)
 
 /-- D3.4: member notices. -/
@@ -310,6 +310,19 @@ def MovedInDetach (h : List (CommittedExecution E C)) : Prop :=
   ∀ (k : Nat), ∀ cm, h[k]? = some cm → ∀ q μm μ e, R.migration μm = some (.moved μ e) → WritesMessage cm q μm →
     (∃ (j : Nat), cm.steps[j]? = some (LocalStep.transfer e q)) ∧ R.offered cm.view.data μ = some (e, q) ∧
     ∃ ro, ReadOccurrence h ro q ∧ R.migration ro.message = some (.consent μ e) ∧ ro.step.1 ≤ k
+
+/-! ## Member listing (D3.2 `members`) -/
+
+/-- D3.2 `members`, the result relation for the service end `c̄`: an answer is written in a
+    commit whose view has `c̄` as an admin end, and lists exactly the member records `M_r` of that
+    view. It reports the registry's records, not the environment relation of D3.1. -/
+def MembersResult (cb : Endpoint E) : Call.ResultRelation E Msg Key Unit (List (Endpoint E)) :=
+  fun _ _ L cm => R.admin cm.view.data cb ∧ ∀ e, e ∈ L ↔ R.members cm.view.data e
+
+/-- D3.2 `members` on a retained history: keyed grounding of every service end with
+    `MembersResult`, for the members call protocol `P`. -/
+def MembersListed (P : Call.Protocol Msg Key Unit (List (Endpoint E))) (h : List (CommittedExecution E C)) : Prop :=
+  ∀ cb, KeyedGrounded P cb (fun _ _ _ => True) (R.MembersResult cb) h
 
 /-- D3.2–D3.5: the standard registry contract on a retained history: Core's registry
     contract is assumed separately where used; SEL adds admin authority provenance, resolution
