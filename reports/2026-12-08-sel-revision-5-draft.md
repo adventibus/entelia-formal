@@ -1237,3 +1237,23 @@ The proof uses a session invariant (`sessionInvariant_all`): record, request wri
 - `U`'s acceptance happens after delivery. Then Core's X4.1 (`environment_delivery`) gives persistent access to `R` through `f⁺`, with `f⁻` at `R` (Rule 5.5). Retention of `f⁻` and `e⁻` by `R` is a composition hypothesis (C6.2).
 
 D4.2's "Ready" state therefore needs four facts: `parent(U) = R`, `U` owning `e⁺`, `e⁻ ∈ Mgmt_R`, and SP keeping nothing. Each is one of the general results above, or one of these composition facts, checked on the run.
+
+### D17.10 Stage 7c: binding provenance at a registry (SEL-11 (c), done)
+
+`SEL/Proofs/BindingProvenance.lean`, from `StandardRegistry.Contract` alone, on a history linked from data with `ForwardEmpty`. No new definition beyond the abbreviation `ForwardRecorded`, and no new hypothesis.
+
+- `forward_origin`: every outstanding forward `F(κ') = (ρ, κ)` in a commit's view was recorded by an earlier commit. That commit wrote a forward with key `κ'` for a resolve request with key `κ` read through `ρ`, with budget one more, for a name with no local entry, admitted by `Fwd`. The proof uses `ForwardRecordIn` and `ForwardRuleIn`, by induction over the linked history.
+- `forward_key_unique`: SEL3's caller discipline for the registry's own forwards. Two forward occurrences with the same key are the same occurrence (`ForwardKeysFresh` across commits, non-branching within one). This is the registry's part of SEL-4's (C3) on its environment channel. That no other executor writes calls through `d_r` is the composition fact that `r` owns `d_r` (Pv3).
+- `resolve_answer_provenance`: one hop of SEL-11 (c). Every ok-binding answer for key `κ` through `c̄`:
+  - answers an accepted `call(κ, q)` read through `c̄` no later;
+  - is written in a commit that transfers `g` over `c̄`;
+  - names a binding that is either fresh (a dup across the entry of `q`'s name), or passed on from the upstream answer for `κ'`, whose forward was recorded earlier for `(c̄, κ)`.
+
+**The chain.** SEL-11 (c) along `r₀, …, r_j` is the composition of this hop with SEL-4 (`call_correspondence`) across each forwarding channel. The upstream registry is the replier, with `ResolveResult` as its result relation. Pv1 and Pv3 are SEL-4's run hypotheses (retention, writer), and the caller discipline is `forward_key_unique`. The hop count is bounded by `forwarding_chain_bounded`, with occurrences counted by G5's `MessageOccurrence` and no unique write–read matching assumed: non-branching is `forward_nonbranching`/`forward_copies`.
+
+**Pv2's "each binding named in exactly one answer" (review item).** It is not derivable from the contracts, and it is not needed.
+- *Not derivable:* `ResolveResult` asks for a transfer of `g` over `c̄` in the answering commit. Two answers in one commit could name the same `g` with one transfer, and across commits `g` can be transferred back to the registry and passed again.
+- *Not needed:* provenance is keyed. The requester identifies its answer by key (SEL-4 with (C3)), and each hop identifies the upstream answer by `κ' ∈ dom F`, whose record is unique by `forward_key_unique`. The endpoint passed is the one named in that keyed answer, and the upstream's conformance (`ResolveResult`) places a transfer of it over `d̄_r` in the answering commit.
+- So the sentence is removed from Pv2 rather than added as a hypothesis. Rule 0: no requirement uses it.
+
+Pending for stage 7: I3 routing under retention, member soundness with Attach, migration correspondence, Agent A3 composition, and the Workspace, Auth and Tool instantiations.
