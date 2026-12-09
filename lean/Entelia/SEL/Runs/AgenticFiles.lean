@@ -1,6 +1,6 @@
 /-
-  Entelia-SEL — Realization run S5-G, Agentic files and tools (revision 5 draft D14; Final
-  Verification): a Skill read through the Workspace's file interface, a Sandbox and an MCP
+  Entelia-SEL — Realization run S5-G, Agentic files and tools (`spec/sel.md`
+  SEL22): a Skill read through the Workspace's file interface, a Sandbox and an MCP
   adapter
 
   A supplement to `Agentic.lean` and `AgenticResources.lean` for the part of the S5-G row "it
@@ -8,20 +8,20 @@
   MCP" (the native Tool is in `Agentic.lean`).
 
   A concrete CEM instance with four types, all Standard Programs:
-  * the pure Agent witness (D7, `AgentWitness`): `𝓕_A(h, ι, h', outs) ⟺ h' = h + 1 ∧
+  * the pure Agent witness (SEL14, `AgentWitness`): `𝓕_A(h, ι, h', outs) ⟺ h' = h + 1 ∧
     outs = []`; its further outputs ask, at phase `0`, `op(read 1)` (the Skill, file `1`)
     through the Workspace end `e₀⁺`, and at phase `1` a Sandbox run and an MCP call, both on
     the Skill's content just read; RegistryRef `Self`;
   * the Workspace witness (SEL11, `WorkspaceWitness`): files `[(1, 4)]`, scopes are file sets
     with `⊑` inclusion and `within(read f, σ) ⟺ f ∈ σ`, `read f` returns the content of `f`,
     no credential issuance, read-only; the Agent's end `e₀⁻` has the initial scope `{1}`;
-  * the Sandbox, the described Tool instance (D8, `ToolWitness.described`) of a Tool witness
+  * the Sandbox, the described Tool instance (SEL15, `ToolWitness.described`) of a Tool witness
     with `𝓕(s, q, s', r) ⟺ s' = s ∧ r = 2·q`: one declared operation `exec`, input contract
     `q > 0`, result contract `r = 2·q`;
   * the MCP adapter, the described Tool instance of a Tool witness with
     `𝓕(s, q, s', r) ⟺ s' = s + 1 ∧ r = q + 10`, non-repeatable: one declared tool `fetch`
     with result contract `r = q + 10`. Whether an MCP server's results are those of `𝓕`
-    (`H_MCP`), and the Sandbox's isolation, are external hypotheses (D8), not shown here.
+    (`H_MCP`), and the Sandbox's isolation, are external hypotheses (SEL15), not shown here.
 
   The initial configuration (a configuration provisioning reaches; S5-A shows provisioning by
   configuration): the Agent `a` (`0`), the Workspace `w` (`1`), the Sandbox `x` (`2`) and the
@@ -746,10 +746,10 @@ def WM0 : ToolWitness E Msg Nat Nat Nat Nat where
   enc := mcpEnc
   decode := mcpDec
 
-/-- The Sandbox: the described Tool instance (D8). -/
+/-- The Sandbox: the described Tool instance (SEL15). -/
 def WS : ToolWitness E Msg Nat Nat Nat Nat := WS0.described OS
 
-/-- The MCP adapter: the described Tool instance (D8). -/
+/-- The MCP adapter: the described Tool instance (SEL15). -/
 def WMc : ToolWitness E Msg Nat Nat Nat Nat := WM0.described OM
 
 theorem sReplies : WS.ProtocolReplies := ⟨fun _ _ => rfl, fun _ => rfl⟩
@@ -1686,14 +1686,14 @@ theorem mcp_satisfies_contract_throughout : SatisfiedThroughout (fun h => WMc.to
   subst hd'
   exact ⟨t0, mcpDec_enc t0, rfl, rfl⟩
 
-/-- **D8 for the Sandbox**: its description is sound (`ToolWitness.described_sound`). -/
+/-- **SEL15 for the Sandbox**: its description is sound (`ToolWitness.described_sound`). -/
 theorem sandbox_described : OS.Sound WS.tool := ToolWitness.described_sound OS WS0
 
-/-- **D8 for the MCP adapter**: its description is sound (`ToolWitness.described_sound`).
+/-- **SEL15 for the MCP adapter**: its description is sound (`ToolWitness.described_sound`).
     Whether the MCP server's results are those of `𝓕` (`H_MCP`) stays an external hypothesis. -/
 theorem mcp_described : OM.Sound WMc.tool := ToolWitness.described_sound OM WM0
 
-/-- D7 Pu1 for the run's Agent (`AgentWitness.no_external_input`). -/
+/-- SEL14 Pu1 for the run's Agent (`AgentWitness.no_external_input`). -/
 theorem agent_pure : ∀ (Λ : LocalView E D) x wi Λk xk evs, (WA.program I Ty.ag).Intake Λ x wi Λk xk evs →
     ∀ e ∈ evs, ∃ p m, e = .channel p m :=
   fun _ _ _ _ _ _ h => AgentWitness.no_external_input h

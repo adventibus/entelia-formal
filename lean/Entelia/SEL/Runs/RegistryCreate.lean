@@ -1,5 +1,5 @@
 /-
-  Entelia-SEL — Realization run S5-B, Registry Create (revision 5, D3.2–D3.3; release scope)
+  Entelia-SEL — Realization run S5-B, Registry Create (`spec/sel.md` SEL5.2–SEL5.3, SEL22)
 
   Core's Create (C5.1) by the standard registry witness (`StandardRegistryWitness`,
   `CreateTransition`). A concrete CEM instance with two types, both Standard Programs: the
@@ -822,10 +822,10 @@ theorem runHypotheses : RunHypotheses ℓ M0 tr := ⟨coreRun, valid_M0, payload
 
 /-! ## Both contracts on the run (applications of the general theorem) -/
 
-/-- **Core's contract R and the standard registry contract on the run for `R`** (D17.8, joint
+/-- **Core's contract R and the standard registry contract on the run for `R`** (SEL21.3, joint
     realizability): consistency, the addition assignment (the Create's spawn assigned to its
     request), grounded ok-answers (the Create answer is Core's Create effect) and X2, together
-    with D3.2–D3.5, on `R`'s retained history at every prefix of the run
+    with SEL5.2–SEL5.5, on `R`'s retained history at every prefix of the run
     (`StandardRegistryWitness.joint_contract_throughout`). -/
 theorem registry_joint_contract_throughout :
     SatisfiedThroughout (fun h => Registry.Contract W.registry.core π W.registry.ρE ℓ h ∧ W.registry.Contract h)

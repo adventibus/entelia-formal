@@ -1,7 +1,7 @@
 /-
   Entelia-SEL — Proofs: SEL-6, scope attenuation (`spec/sel.md` SEL20)
 
-  `scope_attenuation : ScopeAttenuation W`, the approved proposition, unchanged.
+  `scope_attenuation : ScopeAttenuation W`, the stated proposition, unchanged.
 
   The history is linked from creation data whose scope record is `scope₀`, so commit `k + 1`
   starts from the scope record commit `k` ended with (`finalScopes_eq_viewScopes`) and commit
@@ -172,7 +172,7 @@ end Workspace
 
 variable {S Key Op Scope Out Cred : Type}
 
-/-- **SEL-6 (scope attenuation)**, the approved proposition `ScopeAttenuation`. -/
+/-- **SEL-6 (scope attenuation)**, the stated proposition `ScopeAttenuation`. -/
 theorem scope_attenuation (W : Workspace E Msg S Key Op Scope Out Cred) : ScopeAttenuation W := by
   intro v h sc0 hl h0 hc
   refine ⟨?_, ?_⟩

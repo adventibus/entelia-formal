@@ -1,6 +1,6 @@
 /-
   Entelia-SEL — Proofs: SEL-11 (a), causal non-branching over the journal
-  (`reports/2026-12-08-sel-revision-5-draft.md` D3.3, D17.11)
+  (`spec/sel.md` SEL5.3)
 
   Occurrence accounting with Core's `MessageOccurrence` multiset counts and G5
   (`read_occurrences_written`), with no unique write–read matching assumed.

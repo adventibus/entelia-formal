@@ -1,6 +1,6 @@
 /-
   Entelia-SEL — Proofs: SEL-21 (conditional capability flow)
-  (`reports/2026-12-08-sel-revision-5-draft.md` D11, D16)
+  (`spec/sel.md` SEL19, SEL20)
 
   `capability_flow`: the stated proposition `CapabilityFlow`.
 

@@ -1,5 +1,5 @@
 /-
-  Entelia-SEL — the standard registry witness: listing and member listing (D3.2, SEL8)
+  Entelia-SEL — the standard registry witness: listing and member listing (SEL5.2, SEL8)
 
   The same program `registryProgram` answers `list(φ)` with a listing of its table and
   descriptions, sound and complete over the table (`ListingContract`, SEL8 D1), and `members`
@@ -163,7 +163,7 @@ theorem listing_contract : W.describing.ListingContract W.listProtocol W.listAcc
   · exact (none_of (hR.list_members _ _)).elim
   · exact (none_of (hR.list_ok _ _)).elim
 
-/-- D3.2 `members` for the witness: every member listing it answers is written in a commit whose
+/-- SEL5.2 `members` for the witness: every member listing it answers is written in a commit whose
     view has the service end as an admin end, and lists exactly the member records of that view. -/
 theorem members_listed : W.registry.MembersListed W.membersProtocol h := by
   intro cb mo κ r hwo hr

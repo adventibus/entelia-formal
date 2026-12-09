@@ -1,11 +1,11 @@
 /-
-  Entelia-SEL — Realization check S5-G, external authorization (revision 5 draft D5, D14; Final
-  Verification)
+  Entelia-SEL — Realization check S5-G, external authorization (`spec/sel.md` SEL9,
+  SEL22)
 
-  The Auth Service is an instance of the generic Tool witness (`ToolWitness.authorized`, D5):
+  The Auth Service is an instance of the generic Tool witness (`ToolWitness.authorized`, SEL9):
   its external semantics is narrowed to results related to their requests by `AuthRelation`.
   Its T0–T3 over a run are the generic Tool witness's, exercised on runs S5-G (`Agentic`) and
-  S5-H (`Recovery`); this file checks the D5 relations of a concrete instance, which decide
+  S5-H (`Recovery`); this file checks the SEL9 relations of a concrete instance, which decide
   what an Auth Service may answer.
 
   Concrete relations (a deployment's, outside the model; choices of this check):
@@ -20,7 +20,7 @@
   flow for a resource alice is not allowed, so the reference `100` cannot be answered for it),
   `unauthorized_user_no_credential` (bob authenticates but has no `Allow(u, c, access(r, σ))`,
   so the service answers him neither a credential nor a flow), `invalid_credential_no_identity`.
-  Application of the general theorem: `auth_sound` (`ToolWitness.authorized_sound`, D5).
+  Application of the general theorem: `auth_sound` (`ToolWitness.authorized_sound`, SEL9).
 -/
 
 import Entelia.SEL.Witness.ToolInstances
@@ -67,7 +67,7 @@ def WB : ToolWitness E Nat Nat Nat Rq Rt where
 /-- The Auth Service instance. -/
 def WA : ToolWitness E Nat Nat Nat Rq Rt := WB.authorized Rel
 
-/-- **D5 for the instance** (`ToolWitness.authorized_sound`): every result its external
+/-- **SEL9 for the instance** (`ToolWitness.authorized_sound`): every result its external
     semantics introduces is related to its request. -/
 theorem auth_sound : Auth.Sound Rel WA.tool := ToolWitness.authorized_sound Rel WB
 

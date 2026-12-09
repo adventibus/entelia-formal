@@ -1,5 +1,5 @@
 /-
-  Entelia-SEL — Realization run S5-H, Recovery (revision 5 draft D14; Final Verification)
+  Entelia-SEL — Realization run S5-H, Recovery (`spec/sel.md` SEL22)
 
   The generic Tool witness (SEL4, `ToolWitness`) and a caller, over a Worker failure, keyed
   retries and a restore. A concrete CEM instance with two types, both Standard Programs: the

@@ -1,5 +1,5 @@
 /-
-  Entelia-SEL — Realization run S5-A, Bootstrap (revision 5 draft D14; Final Verification)
+  Entelia-SEL — Realization run S5-A, Bootstrap (`spec/sel.md` SEL22)
 
   A standard provider is created and registered in Root, and provisions by configuration. The
   run is Core's composition run C (`Entelia.Core.Runs.Composition`, 20 CEM transitions from

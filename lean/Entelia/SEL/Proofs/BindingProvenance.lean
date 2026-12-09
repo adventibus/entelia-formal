@@ -1,6 +1,6 @@
 /-
   Entelia-SEL — Proofs: SEL-11 (c), the registry's link of binding provenance
-  (`reports/2026-12-08-sel-revision-5-draft.md` D3.3, D17.10)
+  (`spec/sel.md` SEL5.3)
 
   On one standard registry's history, from its contract alone (no new hypothesis):
   * `forward_origin`: on a history linked from data with no outstanding forward
@@ -24,7 +24,7 @@
   (`call_correspondence`) across each forwarding channel, with the upstream registry as replier
   and `ResolveResult` as its result relation. The requester's caller discipline (C3) identifies
   the request a forward was written for with the request answered; Pv1 and Pv3 are SEL-4's
-  run hypotheses (D17.10).
+  run hypotheses (SEL5.3).
 -/
 
 import Entelia.SEL.Proofs.Resolution

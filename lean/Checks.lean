@@ -700,22 +700,22 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Core.Runs.ExternalProvisioning.provider_satisfies_contract_throughout
 #print axioms Entelia.Core.Runs.ExternalProvisioning.histP
 
--- Entelia-SEL: definitions (`spec/sel.md` SEL2–SEL13, stage L1)
+-- Entelia-SEL: definitions (`spec/sel.md` SEL2–SEL13)
 #print axioms Entelia.SEL.not_authorized_of_invalid
 #print axioms Entelia.SEL.keyedGrounded_of_no_reply
--- Entelia-SEL revision 4: definitions (SEL8, SEL11, SEL6, stage L1 extension)
+-- Entelia-SEL: definitions (SEL8, SEL11, SEL6)
 #print axioms Entelia.SEL.Describing.empty_listing_of_no_entry
 #print axioms Entelia.SEL.Workspace.F_narrow
 #print axioms Entelia.SEL.Workspace.Scopes.within_of_le
--- Entelia-SEL: general theorems (`spec/sel.md` SEL20, stage L2)
+-- Entelia-SEL: general theorems (`spec/sel.md` SEL20)
 #print axioms Entelia.SEL.tool_record_correctness
 #print axioms Entelia.SEL.scope_attenuation
 #print axioms Entelia.SEL.call_correspondence
 #print axioms Entelia.SEL.observable_write
 #print axioms Entelia.SEL.call_reply_boundary
--- Entelia-SEL revision 5: definitions and statements (stage L1)
+-- Entelia-SEL: definitions and statements
 #print axioms Entelia.SEL.authorized_of_boundAuthorized
--- Entelia-SEL revision 5: proofs (stage L2, ninth review)
+-- Entelia-SEL: proofs
 #print axioms Entelia.SEL.admin_authority_provenance
 #print axioms Entelia.SEL.ingress_record_correctness
 #print axioms Entelia.SEL.StandardRegistry.forward_nonbranching

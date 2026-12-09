@@ -1,12 +1,11 @@
 /-
   Entelia-SEL — Session Provider, principal binding and the User executor
-  (`reports/2026-12-08-sel-revision-5-draft.md` D4, revision 5 L1; replaces revision 4's
-  SEL7.1 policy and SEL7.2 Session program)
+  (`spec/sel.md` SEL7)
 
   A Session is the configuration `(R, U, 𝒫)`: a standard registry `R` (`StandardRegistry`), a
   User executor `U` and the authorization policy. There is no Session program.
 
-  * D4.2 the Session Provider: a provider of standard registries. A session request carries a
+  * SEL7.2 the Session Provider: a provider of standard registries. A session request carries a
     credential `k` and the decision `createSession`; it arrives as external input or as a
     channel request (for example from a User executor that found the provider by `resolve` in
     any registry). For `Auth(k) = (u, c)` and
@@ -16,23 +15,23 @@
     registry's initial table with exactly the names of `A` and descriptions `Δ_SP|_A`, and its
     environment is E0 or E2, or E3 for a channel request (an external request has no requester
     to deliver E3; Core's `ProvisioningEnvironment` allows `Pending` only with a handover). The
-    obligation on the commit: the table is linked to the grants (`TableGranted`, carried over)
+    obligation on the commit: the table is linked to the grants (`TableGranted`)
     and the child's initial admin ends are exactly its spawn end (`AdminInitial`, `Mgmt₀ = {ē}`;
-    the provider keeps `e⁺` and later moves it to `U`). The rest of the initialization (D4.2
-    steps 2–6) is the provider's program, shown by a witness (L3).
-  * D4.3 principal binding: `BoundAuthorized` adds to SEL2's `Authorized` that the verified user
+    the provider keeps `e⁺` and later moves it to `U`). The rest of the initialization (SEL7.2
+    steps 2–5) is the provider's program, shown by a witness.
+  * SEL7.3 principal binding: `BoundAuthorized` adds to SEL2's `Authorized` that the verified user
     is the executor's principal or holds a covering delegation.
-  * D4.3 the User executor's ingress record (`Ingress`): per key, `accepted(m)` then
+  * SEL7.3 the User executor's ingress record (`Ingress`): per key, `accepted(m)` then
     `dispatched(m, receipt)`, I0–I2. Acceptance and dispatch may be different commits. A
     dispatch is exactly one message occurrence, carrying the input's action, written through
     the route the executor recorded for the input's target; `dispatched` is introduced only
     with it.
-  * D4.3 I4: the principal never changes (`PrincipalStable`), a delegation is added only by an
+  * SEL7.3 I4: the principal never changes (`PrincipalStable`), a delegation is added only by an
     admitted input deciding `delegate(u, q)` (`DelegationsGranted`), and a route is added only
     from a binding answer to an outstanding binding call for that target
     (`RoutesFromBindings`); that the route still reaches the target's executor is a
-    composition consequence under retention (D16), not a contract clause.
-  * D6 (delegated path): `ResponsesAuthorized`, a User executor writes a User Interaction
+    composition consequence under retention (SEL21.6), not a contract clause.
+  * SEL10 (delegated path): `ResponsesAuthorized`, a User executor writes a User Interaction
     response `(ι, u, r)` only for a recorded input that submitted `(ι, r)`, decides `respond ι`,
     and whose credential verifies to `u`, allowed that decision.
 -/
@@ -50,9 +49,9 @@ variable {E Msg : Type} [DecidableEq E] [DecidableEq Msg]
 
 local notation "C" => MessageMultiset Msg
 
-/-! ## Session Provider (D4.2) -/
+/-! ## Session Provider (SEL7.2) -/
 
-/-- D4.2: the parameters of a Session Provider: the external relations, the decisions
+/-- SEL7.2: the parameters of a Session Provider: the external relations, the decisions
     `createSession` and `access(n)`, the name map `D_SP` (a finite list read as a partial map),
     the credential of a session request (`none`: not a session request), the decoder of the
     child registry's initial user, claims and table, its initial descriptions, its initial admin
@@ -73,12 +72,12 @@ namespace SessionProvider
 
 variable {K Usr Cl Q Nm Dsc : Type} [DecidableEq Nm] (SP : SessionProvider E Msg K Usr Cl Q Nm Dsc)
 
-/-- D4.2 (SEL7.1 carried over): `n ∈ A(u, c, Λ)`: `n` has an endpoint in `D_SP`,
+/-- SEL7.2: `n ∈ A(u, c, Λ)`: `n` has an endpoint in `D_SP`,
     `Allow(u, c, access(n))`, and that endpoint is owned in the view. -/
 def AllowedName (u : Usr) (c : Cl) (Λ : LocalView E C) (n : Nm) : Prop :=
   ∃ g, SP.names.lookup n = some g ∧ SP.authorization.allow u c (SP.access n) ∧ Λ.owned g
 
-/-- D4.2 `Prov_Session(Λ, ρ, m, v, G)`: a session request `m` (external, `ρ = none`, or a channel
+/-- SEL7.2 `Prov_Session(Λ, ρ, m, v, G)`: a session request `m` (external, `ρ = none`, or a channel
     request through `ρ`) with credential `k` and `Auth(k) = (u, c)` with
     1. `Allow(u, c, createSession)`;
     2. `G = {D_SP(n) : n ∈ A(u, c, Λ)}`, without repetition;
@@ -98,12 +97,12 @@ def prov (Λ : LocalView E C) (_ρ : Option (Endpoint E)) (m : Msg) (v : C) (G :
     SP.ρE.isRegistry v ∧ (SP.ρE.registryRef v = some .self ∨ (∃ f, SP.ρE.registryRef v = some (.endpoint f)) ∨
       ∃ hh, SP.ρE.registryRef v = some (.pending hh))
 
-/-- D4.2 (SEL-1 item 2): every datum that decodes to a session registry's initial state
+/-- SEL7.2 (SEL-1 item 2): every datum that decodes to a session registry's initial state
     decodes, in the SEM instance `I`, to the standard registry type `tR` with an `Init` state. -/
 def RegistryTyped (I : Entelia.Specialized.Instance E C) (tR : I.T) : Prop :=
   ∀ v u c T, SP.sessionInit v = some (u, c, T) → ∃ s, I.dec v = some ⟨tR, s⟩ ∧ I.Init tR s
 
-/-- D4.2: the Session Provider's role. Channel requests are accepted at intake when they are
+/-- SEL7.2: the Session Provider's role. Channel requests are accepted at intake when they are
     session requests; the credential and `createSession` are checked by `Prov_Session` at the
     spawn. -/
 def role : Provider.Role E Msg where
@@ -111,17 +110,17 @@ def role : Provider.Role E Msg where
   accepts _ _ m := ∃ k, SP.sessionRequest m = some k
   prov := SP.prov
 
-/-- D4.2 clause 3, on the commit (SEL7.1 carried over): each table entry `(n, f)` is the
+/-- SEL7.2 clause 3, on the commit: each table entry `(n, f)` is the
     child's end `f_{D_SP(n)}` of the access grant across `D_SP(n)`. -/
 def TableGranted (v : C) (acc : List (Provider.AccessGrant E)) : Prop :=
   ∀ u c T, SP.sessionInit v = some (u, c, T) → ∀ n f, (n, f) ∈ T →
     ∃ a ∈ acc, SP.names.lookup n = some a.k ∧ f = a.childEnd
 
-/-- D4.2, the first admin authority, on the commit: the child's initial admin ends are exactly
+/-- SEL7.2, the first admin authority, on the commit: the child's initial admin ends are exactly
     its spawn end `q̄` (`Mgmt₀ = {e⁻}`); the provider holds `q = e⁺`. -/
 def AdminInitial (v : C) (q : Endpoint E) : Prop := SP.sessionAdmin v = some [q.dual]
 
-/-- D4.2, the effect obligation of a commit with view `Λ` and steps `lw` that spawns a child at
+/-- SEL7.2, the effect obligation of a commit with view `Λ` and steps `lw` that spawns a child at
     index `i` (spawn end `q`, data `v`, access grants `acc`, handover `hand`) for the request `m`
     through `ρ` (`none`: external): the provisioning effect of C4.2 with `Prov_Session`, the
     table linked to the grants, and the first admin end. -/
@@ -133,11 +132,11 @@ def ProvisioningEffect (m : Msg) (ρ : Option (Endpoint E)) (N : List (Endpoint 
 
 end SessionProvider
 
-/-! ## Principal binding (D4.3) -/
+/-! ## Principal binding (SEL7.3) -/
 
 variable {K Usr Cl Q M : Type}
 
-/-- D4.3: input `m` is authorized **for principal `u₀`** with delegations `del` (`del u q`: `u`
+/-- SEL7.3: input `m` is authorized **for principal `u₀`** with delegations `del` (`del u q`: `u`
     may act for `u₀` on decision `q`): its credential verifies to `(u, c)`, `Allow(u, c, q)`,
     and `u = u₀` or `u` holds a delegation covering `q`. -/
 def BoundAuthorized (A : ExternalAuthorization K Usr Cl Q) (cred : M → K) (dec : M → Q) (u₀ : Usr)
@@ -151,11 +150,11 @@ theorem authorized_of_boundAuthorized {A : ExternalAuthorization K Usr Cl Q} {cr
   obtain ⟨u, c, hu, ha, -⟩ := h
   exact ⟨u, c, hu, ha⟩
 
-/-! ## The User executor's ingress record (D4.3, SEL-16) -/
+/-! ## The User executor's ingress record (SEL7.3, SEL-16) -/
 
 namespace Ingress
 
-/-- D4.3: an ingress record entry: an accepted input, or its dispatch with a receipt. -/
+/-- SEL7.3: an ingress record entry: an accepted input, or its dispatch with a receipt. -/
 inductive Entry (Inp Rcpt : Type) where
   | accepted (m : Inp)
   | dispatched (m : Inp) (r : Rcpt)
@@ -167,7 +166,7 @@ def Entry.input {Inp Rcpt : Type} : Entry Inp Rcpt → Inp
 
 end Ingress
 
-/-- D4.3: a User executor: the external relations, the credential, decision, action and target
+/-- SEL7.3: a User executor: the external relations, the credential, decision, action and target
     of an input, its principal and delegations read from data, the decision `delegate(u, q)` of
     an input that grants `u` a delegation covering `q`, its ingress record read from data, the
     endpoint it recorded for a target (its route), its outstanding binding calls (`lookups κ =
@@ -201,7 +200,7 @@ def RecordEmpty (d : C) : Prop := ∀ κ, U.record d κ = none
 def DispatchIn (cm : CommittedExecution E C) (κ : Key) (mo : MessageOccurrence Msg) (p : Endpoint E) (a : Act) : Prop :=
   WriteIn cm mo p ∧ U.dispatch mo.message = some (κ, a)
 
-/-- D4.3 I0 (monotone record, admitted inputs): in every commit that does not end the executor,
+/-- SEL7.3 I0 (monotone record, admitted inputs): in every commit that does not end the executor,
     a `dispatched` entry is kept; an `accepted(m)` entry is kept or becomes `dispatched(m, ·)`;
     and a new entry's input is authorized for the principal of the view, with its delegations. -/
 def RecordMonotone (h : List (CommittedExecution E C)) : Prop :=
@@ -213,7 +212,7 @@ def RecordMonotone (h : List (CommittedExecution E C)) : Prop :=
       ∃ u₀, U.principal cm.view.data = some u₀ ∧
         BoundAuthorized U.authorization U.cred U.dec u₀ (U.delegations cm.view.data) e.input)
 
-/-- D4.3 I1–I2 (dispatch from acceptance, effect correspondence):
+/-- SEL7.3 I1–I2 (dispatch from acceptance, effect correspondence):
     * a dispatch occurrence for `κ` in a commit is for the input `m` that the view has accepted
       for `κ` (or that the commit admits, with no entry in the view); it carries `m`'s action, is
       written through the route the view records for `m`'s target, the commit ends (it does not
@@ -231,13 +230,13 @@ def DispatchFromAcceptance (h : List (CommittedExecution E C)) : Prop :=
     ∀ Λ' m r, commitFinalView cm = some Λ' → U.record Λ'.data κ = some (.dispatched m r) →
       U.record cm.view.data κ ≠ some (.dispatched m r) → ∃ mo p a, U.DispatchIn cm κ mo p a
 
-/-- D4.3 I4 (principal stability): no commit changes the principal recorded in the view. The
+/-- SEL7.3 I4 (principal stability): no commit changes the principal recorded in the view. The
     principal is set by the creating commit (`InitLinked`) and never by an input, so the
     executor cannot start accepting another user's inputs as its principal's. -/
 def PrincipalStable (h : List (CommittedExecution E C)) : Prop :=
   ∀ cm ∈ h, ∀ Λ', commitFinalView cm = some Λ' → U.principal Λ'.data = U.principal cm.view.data
 
-/-- D4.3 I4 (legitimate delegation changes): a delegation `(u, q)` at the end of a commit and not
+/-- SEL7.3 I4 (legitimate delegation changes): a delegation `(u, q)` at the end of a commit and not
     in its view is granted by an input admitted in that commit (a new record entry, hence
     `BoundAuthorized` for the principal by I0) whose decision is `delegate(u, q)`. Revocation
     (removal) is unconstrained. -/
@@ -246,18 +245,18 @@ def DelegationsGranted (h : List (CommittedExecution E C)) : Prop :=
     ¬ U.delegations cm.view.data u q →
     ∃ κ e, U.record cm.view.data κ = none ∧ U.record Λ'.data κ = some e ∧ U.dec e.input = U.delegate u q
 
-/-- D4.3 I3–I4 (routes from bindings): a route `(t, p)` at the end of a commit and not in its
+/-- SEL7.3 I3–I4 (routes from bindings): a route `(t, p)` at the end of a commit and not in its
     view is the endpoint answered, in a message read in that commit, to an outstanding binding
     call of the view made for `t`. Routes in the creation data are the provider's
     (`InitLinked`). With I3 (the call is keyed under SEL3's caller discipline) and SEL-4, the
     answer is the replier's (`ResolveResult` for a standard registry: a fresh binding by R-5, or
     one passed down a forwarding chain, SEL-11 (c)); that the far end still belongs to the
-    target's executor later is retention (C6.2), a composition hypothesis (D16). -/
+    target's executor later is retention (C6.2), a composition hypothesis (SEL21.6). -/
 def RoutesFromBindings (h : List (CommittedExecution E C)) : Prop :=
   ∀ cm ∈ h, ∀ Λ', commitFinalView cm = some Λ' → ∀ t p, U.route Λ'.data t p → ¬ U.route cm.view.data t p →
     ∃ κ ρ μ, U.lookups cm.view.data κ = some t ∧ U.binding μ = some (κ, p) ∧ ReadsMessage cm ρ μ
 
-/-- D4.3: the User executor's contract on a retained history: the ingress record I0–I2, the
+/-- SEL7.3: the User executor's contract on a retained history: the ingress record I0–I2, the
     principal and delegation rules and the routes (I4). SEL-16 uses I0–I2 only. -/
 structure Contract (h : List (CommittedExecution E C)) : Prop where
   monotone : U.RecordMonotone h
@@ -266,14 +265,14 @@ structure Contract (h : List (CommittedExecution E C)) : Prop where
   delegation : U.DelegationsGranted h
   routes : U.RoutesFromBindings h
 
-/-- D4.3 task results, kept apart from the ingress record's receipts: the result recorded for a
+/-- SEL7.3 task results, kept apart from the ingress record's receipts: the result recorded for a
     key, read from data, and the task replies (`reply μ = some (κ, r)`: `μ` replies to the
     dispatch with key `κ` with result `r`). -/
 structure TaskResults (Msg Key Res : Type) where
   result : MessageMultiset Msg → Key → Option Res
   reply : Msg → Option (Key × Res)
 
-/-- D4.3 (eighteenth review): recorded task results are kept, and a result new at the end of
+/-- SEL7.3: recorded task results are kept, and a result new at the end of
     commit `k` is grounded in a reply for its key read in that commit through the endpoint a
     dispatch for that key was written through in an earlier commit: the original dispatch, not
     the route recorded now (routes may have changed since). -/
@@ -290,7 +289,7 @@ inductive Item (Key Inp Rcpt Res : Type) where
   | status (κ : Key) (e : Ingress.Entry Inp Rcpt)
   | result (κ : Key) (r : Res)
 
-/-- D4.3 egress (eighteenth review): `Visible(u, d, item)`, an interface relation over an
+/-- SEL7.3 egress: `Visible(u, d, item)`, an interface relation over an
     authenticated principal `u`, committed data `d` and an item. An item is visible only if it is
     recorded in `d` (the status of a key, or a recorded task result), and only to the
     executor's principal or to an observer the observer policy admits for that key's input
@@ -314,7 +313,7 @@ theorem visible_result_grounded {Res : Type} {R : TaskResults Msg Key Res} {poli
       ∃ j < k, ∃ cm' mo a, h[j]? = some cm' ∧ U.DispatchIn cm' κ mo p a :=
   (hR k cm hk Λ' hv κ r).2 hvis.1 hnew
 
-/-- D6, delegated responses: the User executor writes a User Interaction response `(ι, u, r)`
+/-- SEL10, delegated responses: the User executor writes a User Interaction response `(ι, u, r)`
     (`response`) only for an input `m` of its record, in the view or at the end of the commit,
     that submitted `(ι, r)` (`responseOf`), whose decision is responding to `ι` (`respond ι`,
     the User Interaction service's decision, not any other allowed decision) and whose

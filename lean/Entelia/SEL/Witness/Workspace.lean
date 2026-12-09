@@ -1,5 +1,5 @@
 /-
-  Entelia-SEL — Witness: the Workspace service (`spec/sel.md` SEL11; SEL completion B4)
+  Entelia-SEL — Witness: the Workspace service (`spec/sel.md` SEL11)
 
   A Standard Program (Core C9) built on the Tool record of `Witness/Tool.lean` that satisfies the
   Workspace contract: T0–T3 (from commit summaries, `contract_of_summaries`, with no second copy

@@ -2,7 +2,7 @@
   Entelia-Core — Witness: the Generic Provider (`spec/core.md` C4.1), with finite access grants
 
   A Standard Program (C9) that conforms to contract P (C4.2). Implementation choices of this
-  witness, not Core requirements (approved 2026-12-07):
+  witness, not Core requirements:
   * one request per read step: a handler takes in a payload that is a single message; it
     queues `(m, ρ)` if `m` is a provisioning request accepted by the policy at that read
     (acceptance at intake), or ignores it;
@@ -13,8 +13,8 @@
     across the spawn end and transfer the new end over `ρ` (the handover, step 3); then write
     `ok [g]` through `ρ`, all in one commit. Otherwise it may be refused with a written
     refusal, or dropped.
-  The first stage had `G = ∅` (approved 2026-12-07 as staged); this is its extension.
-  External provisioning (C4.1, `ρ = ext`; approved 2026-12-07): the witness's external input
+  The access grants `G` are finite and may be empty.
+  External provisioning (C4.1, `ρ = ext`): the witness's external input
   is a message (`Input := Msg`), admitted when it is a provisioning request and queued as
   `(m, ext)` with no acceptance check at intake (the policy for an external request is `Prov`
   with `ρ = ext`, judged at execution). An external job is executed by spawning the child and
@@ -897,8 +897,8 @@ theorem externalProvisioningSteps_effect {Λ Λk : LocalView E C} {wi : List (Lo
       · exact (hg r).2 (.inr ((mem_accessGrants_childEnd _ gs).1 h))
       · cases hh
 
-/-- The witness's external provisioning has the effect of C4.2 with `ρ = ext` (approved
-    2026-12-07: contract P does not constrain external provisioning; this witness does):
+/-- The witness's external provisioning has the effect of C4.2 with `ρ = ext` (contract
+    P does not constrain external provisioning; this witness does):
     an intake reaching `Λk`, then the external fragment for an external job, legal from
     `Λk`, with the access endpoints owned, `Prov` with `ρ = ext` and the environment clause
     with no handover end, give the existing `ProvisioningEffect` with no handover and

@@ -2,9 +2,7 @@
 
 Standard functionality over Entelia-Core ([`core.md`](core.md)) and the CEM ([`cem.md`](cem.md)), both used unchanged. Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md). The Example System is a separate design document, [`example-system.md`](example-system.md), outside SEL's completion. Lean: `lean/Entelia/SEL/` (namespace `Entelia.SEL`).
 
-**Provenance.** This document states the approved specification only. Its development (the revision 1–5 proposals and drafts, every review round, the four answers given for each definition, the formalization staging and the final verification) is kept in `reports/`: the revision 5 draft [`../reports/2026-12-08-sel-revision-5-draft.md`](../reports/2026-12-08-sel-revision-5-draft.md) (cited as "record D*n*"), the interface audit [`../reports/2026-12-09-sel-interface-audit.md`](../reports/2026-12-09-sel-interface-audit.md), the revision 4 draft and reviews, and the development history [`../reports/development-history.md`](../reports/development-history.md). Section numbers changed in the v0.1.1 consolidation; the map from earlier numbers is in SEL24.
-
-Items marked **(derived)** add no definition: they show how Core and CEM semantics give the result. Core's definitions, contracts and theorem statements are fixed (v0.1.0); nothing here changes them. A definition that SEL adds ends with four answers: why it is necessary, why it belongs to SEL, why it is not derived, and what it excludes.
+Items marked **(derived)** add no definition: they show how Core and CEM semantics give the result. Core's definitions, contracts and theorem statements are used unchanged; nothing here changes them. A definition that SEL adds ends with four answers: why it is necessary, why it belongs to SEL, why it is not derived, and what it excludes.
 
 ## SEL0. Purpose, scope and boundary
 
@@ -37,7 +35,7 @@ Serialization, transport, SDKs, Worker placement and Worker strategy are not fix
 
 **Excluded:**
 - A2A, ACP and other external protocols;
-- registry migration (deferred);
+- registry migration;
 - a universal acyclicity invariant;
 - global hierarchy management;
 - revocation of distributed capabilities;
@@ -147,7 +145,7 @@ It constrains ok-replies only, like X1; $\mathsf{uncertain}$ is constrained by T
 | deduplicated | the implementation performs at most one effect per key it is given |
 | non-repeatable | none |
 
-A Tool has one effect class (L1, `Tool.effectClass`). A service whose operations differ in class takes the most demanding one: a Workspace service with non-repeatable writes records an intent before each read too, and a read interrupted by a Worker failure is answered $\mathsf{uncertain}$ and repeated by the caller under a new key. This costs commits, not a guarantee; per-request classes are not required.
+A Tool has one effect class (`Tool.effectClass`). A service whose operations differ in class takes the most demanding one: a Workspace service with non-repeatable writes records an intent before each read too, and a read interrupted by a Worker failure is answered $\mathsf{uncertain}$ and repeated by the caller under a new key. This costs commits, not a guarantee; per-request classes are not required.
 
 **State.** $s\in S_T$ and a record $\mathit{rec}:P_E\times\kappa\rightharpoonup\{\mathsf{intent}(q),\mathsf{done}(q,r)\}$, empty in $\operatorname{Init}$.
 
@@ -346,9 +344,9 @@ For records added by (ii), SEL-13 (d) gives the same conclusion. In Lean, `Membe
 
 Without these hypotheses the record may be stale. That is stated, not excluded.
 
-### SEL5.5 Member migration (registry migration deferred)
+### SEL5.5 Member migration (registry migration excluded)
 
-Member $a$ moves from $R_1$ to $R_2$ by transfer of $\bar e:=\bar d_a$, owned by $R_1$. $a$'s endpoint, data and other channels are not touched. **$a$ is an executor that does not run the standard registry:** registry migration is deferred (SEL0), and $R_1$ refuses `migrateOut` for an end whose description or record marks it as a registry's.
+Member $a$ moves from $R_1$ to $R_2$ by transfer of $\bar e:=\bar d_a$, owned by $R_1$. $a$'s endpoint, data and other channels are not touched. **$a$ is an executor that does not run the standard registry:** registry migration is excluded (SEL0), and $R_1$ refuses `migrateOut` for an end whose description or record marks it as a registry's.
 
 | Step | By | Content |
 |---|---|---|
@@ -1067,18 +1065,18 @@ These are notations of this statement, not contracts. Then:
 | Label | Statement | Kind |
 |---|---|---|
 | SEL-2 for $U$ | principal-bound authorized ingress (SEL7.3) | derived |
-| SEL-11 | resolution (a)–(e): bounded forwarding, final local refusal, attenuation with provenance (Pv1–Pv3, caller discipline on $d_r$), static nearest binding, dynamic (SEL5.3) | derived: SEL-4 with the upstream registry as replier and `ResolveResult` as its result relation; (a), (b) from `ForwardRule`; the chain by induction |
+| SEL-11 | resolution (a)–(e): bounded forwarding, final local refusal, attenuation with provenance (Pv1–Pv3, caller discipline on $d_r$), static nearest binding, dynamic (SEL5.3) | Lean (a)–(c) (SEL21.2), (d), (e) derived; the argument: SEL-4 with the upstream registry as replier and `ResolveResult` as its result relation; (a), (b) from `ForwardRule`; the chain by induction |
 | SEL-12 | member record grounding (Lean); soundness under EnvKept and retention derived with SEL-13 (d) (SEL5.4) | Lean, derived |
 | SEL-13 | member migration (a)–(f): transfer step vs commit, Detach, accessible unread requests, record after Attach, no revocation, restore (SEL5.5) | Lean: (a), (e) `MigrationTransfer`; (d) `AttachGrounding`; (b) is `DetachTransfer`; (c) from (a) and Rule 5.6; (f) by retained histories |
 | SEL-14 | admin authority provenance, registry-side ends (SEL5.2) | Lean |
 | SEL-15 | delivery conditional on a read and retention (SEL7.3) | Lean |
 | SEL-16 | keyed ingress: monotone record, at most one dispatch, dispatch grounded in acceptance (possibly a later commit), retries (SEL7.3) | Lean |
 | SEL-17 | Auth answer soundness for the call's arguments (SEL9) | derived from SEL-4 |
-| SEL-18 | User Interaction response correctness per retained history (SEL10) | derived: SEL-3 with the User Interaction clauses |
+| SEL-18 | User Interaction response correctness per retained history (SEL10) | Lean (b) `delegated_response_grounding`; otherwise derived: SEL-3 with the User Interaction clauses |
 | SEL-19 | purity on the journal; no Agent Worker interaction; attribution to services under $H_{\mathrm{svc}}$ (SEL14) | no Lean: external input is nondeterminism (SEM S6) and is not visible in a committed execution, so Pu1, $H_{\mathrm{pure}}$ and $H_{\mathrm{svc}}$ are hypotheses |
 | SEL-20 | description soundness for ok-results (SEL15) | derived from SEL-4 |
 | SEL-21 | conditional capability flow with dynamic $K$, $H$ (SEL19) | Lean |
-| SEL-A | optional acyclicity over a segment (SEL5.6) | optional, not stated in L1 |
+| SEL-A | optional acyclicity over a segment (SEL5.6) | optional, not stated in Lean |
 
 Where each theorem is proved, which witnesses satisfy which contracts and which runs exercise them: SEL21 (formalization) and SEL22 (runs).
 
@@ -1213,11 +1211,11 @@ Observation is a read of committed data through the External API (CEM K4), not a
 - **Composition hypotheses** (retention, EnvKept, the requester's caller discipline, CanonicalNames, InitialNames) are hypotheses of the theorems, never execution restrictions.
 - **Witnesses are representative, not exhaustive:** each standard executor has one witness meeting its contracts.
 - **Runs are representative:** one or a few runs per acceptance criterion, from stated configurations; the cases not covered are listed per row in SEL22.2 with their reasons.
-- **Not proved:** liveness and progress (a read, an answer or a completion happening), physical isolation or secrecy, SEL-A (optional), registry migration (deferred, SEL5.5).
+- **Not proved:** liveness and progress (a read, an answer or a completion happening), physical isolation or secrecy, SEL-A (optional), registry migration (excluded, SEL0, SEL5.5).
 
 ### SEL21.7 Gates
 
-The four Lean gates of the repository (`reports/naming/audit/gates.sh`): `lake build` succeeds; every `#print axioms` in `lean/Checks.lean` shows only `propext` and `Quot.sound`; `lake env leanchecker Entelia` exits 0; no `sorry`, `admit` or `axiom`. Non-interference: `git diff v0.1.0` on the Lean sources of Foundations, EM, DEM, SEM, CEM and Core is empty, and their specifications change only editorially (no definition, rule, theorem statement or label). The figures of the released version are in its release notes (`docs/releases/`). Lean wraps an axiom report over two lines when a fully qualified name is longer than about 77 characters, which the gate reads line by line; names are kept below that length.
+The four Lean gates of the repository (`reports/naming/audit/gates.sh`): `lake build` succeeds; every `#print axioms` in `lean/Checks.lean` shows only `propext` and `Quot.sound`; `lake env leanchecker Entelia` exits 0; no `sorry`, `admit` or `axiom`. The figures of the released version are in its release notes (`docs/releases/`). Lean wraps an axiom report over two lines when a fully qualified name is longer than about 77 characters, which the gate reads line by line; names are kept below that length.
 
 ## SEL22. Acceptance runs
 
@@ -1259,46 +1257,6 @@ The general SEL theorems applied as theorems on a run are SEL-6 (`scope_attenuat
 
 The Example System is designed in [`example-system.md`](example-system.md). It is a target application built from Core, SEL and developer programs, outside SEL's completion. The acceptance runs (SEL22) are slices of it.
 
-## SEL24. Records
+## SEL24. Exclusions
 
-**Development.** SEL was specified in five revisions (2026-12-06 to 2026-12-09) and approved as revision 5 on 2026-12-09; the interface realization gaps named in that approval (registry `create`, the Auth-to-MCP credential flow, Workspace narrowing and attachment, Model invocation versus provisioning) were closed the same day. Every proposal, review round, correction, decision and the four answers for each definition are in `reports/` (revision 4 proposal, draft and reviews S1, S2; revision 5 proposal and draft, cited as record D*n*; the interface audit; the development history). This document was consolidated for v0.1.1: sections reordered, process notes removed, correspondence tables merged; no definition, contract, hypothesis or theorem statement changed.
-
-**Removed under design rule 0.** Entelia's own authentication, roles, policy language; a Session type or program; Session lifecycle and configuration in SEL; Workspace, Sandbox, Model, MCP, human interaction, Workflow as standard types; a generic Environment type; a Subagent type; an external-effect framework; exactly-once.
-
-**Theorem labels.** SEL-1–SEL-21 and SEL-A are stable across revisions since revision 3 (revision 1's SEL-3 is the definition $\operatorname{KeyedGrounded}$ in T1/A2; its SEL-4, SEL-5, SEL-6 are SEL-3, SEL-4, SEL-5).
-
-**Section map, revision 5 (as approved, 2026-12-09) → this document.**
-
-| Revision 5 | This document |
-|---|---|
-| SEL0 (with the revision 5 amendments) | SEL0 |
-| SEL1 External authorization | SEL2 |
-| SEL2 Session (SEL2.1, SEL2.2, SEL2.3) | SEL7 (SEL7.1, SEL7.2, SEL7.3) |
-| SEL3 Call protocol | SEL3 |
-| SEL4 Tool | SEL4 |
-| SEL5 Agent | SEL13 |
-| SEL6 Discovery | SEL8 |
-| SEL7 Workspace | SEL11 |
-| SEL8 Attachment and Sandbox | SEL12 |
-| SEL9 Configured provisioning | SEL6 |
-| SEL10 Execution patterns | SEL17 |
-| SEL11 Standard configuration | SEL18 |
-| SEL12 Theorems | SEL20 |
-| SEL13 Formalization (L1–L5, runs S1–S3); SEL13.5 | SEL21 (the revision 4 run plans S1–S3 were replaced by SEL22's criteria) |
-| SEL13.6 Acceptance criteria | SEL22.1 |
-| SEL13.7.1 Witnesses; SEL13.7.1a Observation | SEL21.3; SEL21.4 |
-| SEL13.7.2 Runs; SEL13.7.2a Interface realization | SEL22.2 |
-| SEL13.7.3, SEL13.7.4 | records (revision 5 draft D18) |
-| SEL13.7.5 Limitations; SEL13.7.6 Gates | SEL21.6; SEL21.7 |
-| SEL14 Example System | SEL23 |
-| SEL15 Records | SEL24 |
-| SEL16 Interfaces | SEL1 |
-| SEL17 Standard environment (SEL17.1–SEL17.6) | SEL5 (SEL5.1–SEL5.6) |
-| SEL18 Auth Service | SEL9 |
-| SEL19 User Interaction | SEL10 |
-| SEL20 Pure standard Agent | SEL14 |
-| SEL21 External functionality | SEL15 |
-| SEL22 Model and Tool patterns | SEL16 |
-| SEL23 Confinement | SEL19 |
-
-Lean comments and the records cite revision 5's numbers where they were written before this map; the map translates them. Earlier maps (revision 3 → 4; revision 5 draft D*n* → revision 5) are in the revision 5 draft and the git history of this file.
+**Not in SEL (design rule 0).** Entelia's own authentication, roles, policy language; a Session type or program; Session lifecycle and configuration in SEL; Workspace, Sandbox, Model, MCP, human interaction, Workflow as standard types; a generic Environment type; a Subagent type; an external-effect framework; exactly-once.

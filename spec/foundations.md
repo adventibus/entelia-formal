@@ -1,6 +1,6 @@
 # Entelia — Mathematical Foundations ($\mathsf M_0$–$\mathsf M_5$)
 
-**Released in v0.1.0 (2026-12-08).** **Mathematical specification**
+**Mathematical specification**
 
 $$\mathsf M_0\ \longrightarrow\ \mathsf M_1\ \longrightarrow\ \mathsf M_2\ \longrightarrow\ \mathsf M_3\ \longrightarrow\ \mathsf M_4\ \longrightarrow\ \mathsf M_5$$
 
@@ -288,7 +288,7 @@ $$o'=o[p\mapsto b],\qquad h'=h,\qquad L'=L.$$
 
 The transmitting executor need only hold $p$ and $q$. The target is the complementary owner of $q$, resolved by the machine. In particular $p=q$ is allowed. If $b=a$, ownership is unchanged.
 
-**Remark 5.6a (Self-targets).** Rules 5.5 and 5.6 do not require $a\ne b$. The meaning of a duplication or a transfer along $q$ is the same whoever owns $\bar q$: the new end or the endpoint goes to the complementary owner of $q$. With $a\ne b$ required, whether the step is enabled would depend on whether $\bar q$ is $a$'s, which a later model in which executors compute on earlier observations cannot see (`distributed.md` D12, option 3). Channels with both ends at one executor already arise by Rule 5.6 with $p=q$ and are reduced by Rule 4.14, so no new kind of state is introduced. The relation only grows: every run of the earlier rules is a run. Both the read and write permissions associated with $p$ move to $b$. The channel payloads are not copied or erased. The rule works in either direction because either endpoint can be $q$.
+**Remark 5.6a (Self-targets).** Rules 5.5 and 5.6 do not require $a\ne b$. The meaning of a duplication or a transfer along $q$ is the same whoever owns $\bar q$: the new end or the endpoint goes to the complementary owner of $q$. With $a\ne b$ required, whether the step is enabled would depend on whether $\bar q$ is $a$'s, which a later model in which executors compute on earlier observations cannot see (`distributed.md` D12). Channels with both ends at one executor already arise by Rule 5.6 with $p=q$ and are reduced by Rule 4.14, so no new kind of state is introduced. Every run of the rules with $a\ne b$ required is also a run of these rules. Both the read and write permissions associated with $p$ move to $b$. The channel payloads are not copied or erased. The rule works in either direction because either endpoint can be $q$.
 
 **Definition 5.7 (Transition).** $\to_5$ consists of the inherited data and reduction rules and 5.4–5.6, applied in the full state. The common execution semantics may further restrict which enabled rule is selected, provided that choice is based on local accessible data; no per-executor transition relation is required.
 

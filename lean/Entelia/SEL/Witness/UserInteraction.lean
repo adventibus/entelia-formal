@@ -1,10 +1,10 @@
 /-
-  Entelia-SEL — Witness: User Interaction (revision 5 draft D6; D17 stage 2)
+  Entelia-SEL — Witness: User Interaction (`spec/sel.md` SEL10)
 
   A Standard Program (Core C9) built on the Tool record of `Witness/Tool.lean` that satisfies
   the User Interaction contract: T0–T3 (from commit summaries, `contract_of_summaries`, with no
   second copy of the record semantics) and the identity, result, status and response clauses
-  of D6, for any acceptance policy, response decoders and external authorization.
+  of SEL10, for any acceptance policy, response decoders and external authorization.
 
   Choices of this witness, not SEL requirements:
   * the Tool state `s` holds the identities of calls, the statuses of identities, the stored
@@ -17,7 +17,7 @@
     a credential verifying to `u`, allowed the response to `ι`; it is admitted only for a
     pending `ι` recorded for a call `(c̄, κ)` whose entry is `intent(ask)` with `u ∈ A`, and it
     resolves `ι` and makes the entry `done(ask, r)` together (an inadmissible input is
-    ignored). A delegated response must be read in the commit that resolves (D6), so
+    ignored). A delegated response must be read in the commit that resolves (SEL10), so
     resolution cannot wait for a later transition;
   * one transition per commit: drop the head of the queue; record the head as `intent(ask)`
     and allocate its identity `ι` in the same commit by a `duplicate` step of an owned end
@@ -25,7 +25,7 @@
     There is no completion by `𝓕_T` at execution: every result comes from an admitted
     response. A pending question therefore stays open across activations (`H_NR` is vacuous
     for this Tool: the human decision is an input, not an invocation).
-  Observation through the External API (`Obs`) is an interface condition of D6 with no
+  Observation through the External API (`Obs`) is an interface condition of SEL10 with no
   definition in the contract; this witness does not implement it.
 -/
 
@@ -78,7 +78,7 @@ namespace UserInteractionWitness
 
 variable (W : UserInteractionWitness E Msg Key Qn Usr Ans Inp K Cl Q)
 
-/-- D6 `𝓕_UI` on the core: some identity is pending before and `resolved(u, r)` after, `u ∈ A`. -/
+/-- SEL10 `𝓕_UI` on the core: some identity is pending before and `resolved(u, r)` after, `u ∈ A`. -/
 def resolvesPending (s : InteractionCore E Key Usr Ans Inp) (q : UserInteraction.Ask Qn Usr)
     (s' : InteractionCore E Key Usr Ans Inp) (r : Ans) : Prop :=
   ∃ ι u, findKey ι s.statuses = some .pending ∧ findKey ι s'.statuses = some (.resolved u r) ∧ u ∈ q.responders
@@ -88,7 +88,7 @@ def resolvesPending (s : InteractionCore E Key Usr Ans Inp) (q : UserInteraction
 def toolWitness : ToolWitness E Msg (InteractionCore E Key Usr Ans Inp) Key (UserInteraction.Ask Qn Usr) Ans :=
   ⟨resolvesPending, .nonRepeatable, W.protocol, W.accepts, W.okMessage, W.uncertainMessage, W.enc, W.decode⟩
 
-/-- The User Interaction service the witness implements (D6). -/
+/-- The User Interaction service the witness implements (SEL10). -/
 def service : UserInteractionService E Msg (InteractionCore E Key Usr Ans Inp) Key Qn Usr Ans Inp K Cl Q where
   tool := W.toolWitness.tool
   identity s cb κ := findKey (cb, κ) s.requestIdentities
@@ -151,7 +151,7 @@ def Transition (Λ : LocalView E C) (x : InteractionState E Key Qn Usr Ans Inp) 
   (∃ p κ q, recordOf p κ x.record = some (.intent q) ∧ x' = x ∧
     o = ToolWitness.replySteps (W.enc x) p (W.uncertainMessage κ))
 
-/-- D6: the User Interaction witness for type `τ` of instance `I`. -/
+/-- SEL10: the User Interaction witness for type `τ` of instance `I`. -/
 def program (I : Instance E C) (τ : I.T) : StandardProgram I τ where
   X := InteractionState E Key Qn Usr Ans Inp
   Control := Unit
@@ -713,7 +713,7 @@ theorem step_summary {h : List (CommittedExecution E C)} {k : Nat} (F : W.Intake
         · rw [hi] at hd; cases hd
     · rw [ho] at hm; simp at hm
 
-/-- D6 identity allocation, for one commit. -/
+/-- SEL10 identity allocation, for one commit. -/
 theorem step_allocated (F : W.IntakeFacts Λ x wi xk) (T : W.TransitionFacts xk o x') {cb : Endpoint E} {κ : Key}
     {q : UserInteraction.Ask Qn Usr} (hn : recordOf cb κ x.record = none)
     (hi : recordOf cb κ x'.record = some (.intent q)) :
@@ -725,7 +725,7 @@ theorem step_allocated (F : W.IntakeFacts Λ x wi xk) (T : W.TransitionFacts xk 
     · rw [e1, hd] at hi; cases hi
   · exact ⟨ι, hid, status_none_of_intake F hs, hs', hdup⟩
 
-/-- D6 result from identity, for one commit. -/
+/-- SEL10 result from identity, for one commit. -/
 theorem step_result (F : W.IntakeFacts Λ x wi xk) (T : W.TransitionFacts xk o x') {cb : Endpoint E} {κ : Key}
     {q : UserInteraction.Ask Qn Usr} {r : Ans} (hd' : recordOf cb κ x'.record = some (.done q r))
     (hnd : ∀ q' r', recordOf cb κ x.record ≠ some (.done q' r')) :
@@ -739,7 +739,7 @@ theorem step_result (F : W.IntakeFacts Λ x wi xk) (T : W.TransitionFacts xk o x
       rw [transition_statuses T (by rw [hres]; exact Option.some_ne_none _)]; exact hres
   · rw [hi'] at hd'; cases hd'
 
-/-- D6 status from record, for one commit. -/
+/-- SEL10 status from record, for one commit. -/
 theorem step_status (F : W.IntakeFacts Λ x wi xk) (T : W.TransitionFacts xk o x') (ι : E) :
     (∀ s', findKey ι x.state.statuses = none → findKey ι x'.state.statuses = some s' →
       s' = .pending ∧ ∃ cb κ q, recordOf cb κ x.record = none ∧ recordOf cb κ x'.record = some (.intent q) ∧
@@ -770,12 +770,12 @@ theorem step_status (F : W.IntakeFacts Λ x wi xk) (T : W.TransitionFacts xk o x
       · rw [e1]; exact hd
       · rw [hd] at hn; cases hn
 
-/-- D6 identity kept, for one commit. -/
+/-- SEL10 identity kept, for one commit. -/
 theorem step_kept (F : W.IntakeFacts Λ x wi xk) (T : W.TransitionFacts xk o x') {a : Endpoint E × Key} {ι : E}
     (h : findKey a x.state.requestIdentities = some ι) : findKey a x'.state.requestIdentities = some ι :=
   transition_requestIdentities T (by rw [F.requestIdentities]; exact h)
 
-/-- D6 response admission, for one commit. -/
+/-- SEL10 response admission, for one commit. -/
 theorem step_admitted (F : W.IntakeFacts Λ x wi xk) (T : W.TransitionFacts xk o x') (ι : E) :
     (∀ u r, findKey ι x.state.statuses = some (.resolved u r) → findKey ι x'.state.statuses = some (.resolved u r)) ∧
     ∀ u r, findKey ι x.state.statuses = some .pending → findKey ι x'.state.statuses = some (.resolved u r) →
@@ -805,7 +805,7 @@ namespace UserInteractionWitness
 
 variable {W : UserInteractionWitness E Msg Key Qn Usr Ans Inp K Cl Q} {I : Instance E (MessageMultiset Msg)} {τ : I.T}
 
-/-- D6 `ToolFits` holds by construction. -/
+/-- SEL10 `ToolFits` holds by construction. -/
 theorem service_toolFits : W.service.ToolFits :=
   ⟨fun _ _ _ _ h => h, rfl⟩
 
@@ -873,7 +873,7 @@ theorem view_state {cm : CommittedExecution E C} {x : InteractionState E Key Qn 
   rw [ToolWitness.tool_viewState (W := W.toolWitness) hx] at hv
   cases hv; rfl
 
-/-- **D6 (the User Interaction contract) for the witness**, on a linked history of its
+/-- **SEL10 (the User Interaction contract) for the witness**, on a linked history of its
     commits from a state with an empty record, queue and identity list: T0–T3, identity
     allocation, injective and kept identities, results from identities, statuses from the
     record, and admitted responses. -/
@@ -1005,7 +1005,7 @@ section Run
 variable {Wk X U E0 : Type} [DecidableEq U] [DecidableEq E0] [DecidableEq X]
 variable {ℓ : MessageMultiset Msg → MessageMultiset Msg → Prop}
 
-/-- D6 along a Core run: an executor `cre` whose commits follow the User Interaction witness
+/-- SEL10 along a Core run: an executor `cre` whose commits follow the User Interaction witness
     (conformance, SEM S3) and whose creation data decode to an empty record, queue and
     identity list satisfies the User Interaction contract on its retained history at every
     prefix of the run, restores included. -/

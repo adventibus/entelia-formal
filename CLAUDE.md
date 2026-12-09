@@ -59,5 +59,6 @@ These are mathematical models, not software architecture layers. Software archit
 ## Current state
 
 - **v0.1.0 released 2026-12-08.** Foundations, EM, DEM, SEM, CEM and Entelia-Core, closed: their definitions, contracts and theorem statements are fixed unless a genuine mathematical deficiency is established.
-- **v0.1.1 in preparation on `chore/v0.1.1`:** Entelia-SEL complete ([`spec/sel.md`](spec/sel.md), `lean/Entelia/SEL/`), and the consolidation of the documents. No release without the user's approval.
+- **v0.1.1 release candidate on `develop`:** Entelia-SEL complete ([`spec/sel.md`](spec/sel.md), `lean/Entelia/SEL/`), and the consolidation of the documents. No release without the user's approval.
+- **Normative documents carry no development history.** The paper, `spec/` and Lean comments describe the current system only: no revision histories, approval records, dates, review records, plans, superseded proposals or naming-change notes. History goes to `reports/`, release notes and Git.
 - **History.** The development record of every model, with its approvals and decisions: [`reports/development-history.md`](reports/development-history.md).

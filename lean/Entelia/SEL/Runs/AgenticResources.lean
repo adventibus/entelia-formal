@@ -1,6 +1,6 @@
 /-
-  Entelia-SEL — Realization run S5-G, Agentic resources (revision 5 draft D14; Final
-  Verification): the Model Provider bound once through a registry, three inferences over the
+  Entelia-SEL — Realization run S5-G, Agentic resources (`spec/sel.md`
+  SEL22): the Model Provider bound once through a registry, three inferences over the
   binding
 
   A supplement to `Agentic.lean` (Worker replacement, purity) for the part of the S5-G row "a
@@ -10,13 +10,13 @@
   Workspace, the Sandbox and MCP are in `AgenticFiles.lean`.
 
   A concrete CEM instance with three types, all Standard Programs:
-  * the pure Agent witness (D7, `AgentWitness`): work state `h = (phase, binding)`;
+  * the pure Agent witness (SEL14, `AgentWitness`): work state `h = (phase, binding)`;
     `𝓕_A(h, ι, h', outs) ⟺ h' = stepH(h, ι) ∧ outs = []`, where `stepH` advances the phase and
     keeps the binding, or reads it from a resolve reply among the inputs; its further outputs
     ask, at phase `0`, `resolve(model, 1)` through the RegistryRef's end `e₀⁺`, at phase `1`
     the inference `5` through the binding, at phases `2` and `3` an inference on the result
     just read through the same binding; RegistryRef `Endpoint(e₀⁺)`;
-  * the standard registry witness (D3.2–D3.3, `StandardRegistryWitness`) with the entry
+  * the standard registry witness (SEL5.2–SEL5.3, `StandardRegistryWitness`) with the entry
     `model ↦ e₁⁺`, no environment, every resolve accepted, no migration;
   * the Model Provider, the generic Tool witness (SEL4) with
     `𝓕_M(s, q, s', r) ⟺ s' = s + 1 ∧ r = q + 1`, non-repeatable.
@@ -2165,7 +2165,7 @@ theorem model_satisfies_contract_throughout : SatisfiedThroughout (fun h => WM.t
   subst hd'
   exact ⟨m0, modelDec_enc m0, rfl, rfl⟩
 
-/-- D7 Pu1 for the run's Agent: no intake of its program takes in external input
+/-- SEL14 Pu1 for the run's Agent: no intake of its program takes in external input
     (`AgentWitness.no_external_input`). -/
 theorem agent_pure : ∀ (Λ : LocalView E D) x wi Λk xk evs, (WA.program I Ty.ag).Intake Λ x wi Λk xk evs →
     ∀ e ∈ evs, ∃ p m, e = .channel p m :=

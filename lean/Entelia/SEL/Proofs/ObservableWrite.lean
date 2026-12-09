@@ -3,7 +3,7 @@
   (`spec/sel.md` SEL20)
 
   `observable_write : ObservableWrite ℓ M0` and `call_reply_boundary : CallReplyBoundary ℓ M0 P`,
-  the approved propositions, unchanged.
+  the stated propositions, unchanged.
 
   A message in the incoming payload of an endpoint of a right's view was written through the
   peer either in the journal below the right's `observedAt` or by a record of the right's own
@@ -471,7 +471,7 @@ section
 
 variable {W X U E0 Msg : Type} [DecidableEq U] [DecidableEq E0] [DecidableEq X] [DecidableEq Msg]
 
-/-- **SEL-10 item 1 (a), (b) (observable write)**, the approved proposition `ObservableWrite`. -/
+/-- **SEL-10 item 1 (a), (b) (observable write)**, the stated proposition `ObservableWrite`. -/
 theorem observable_write (ℓ : MessageMultiset Msg → MessageMultiset Msg → Prop)
     (M0 : RawState4 U (ChannelName E0 X) (MessageMultiset Msg)) :
     ObservableWrite (W := W) ℓ M0 := by
@@ -502,7 +502,7 @@ section
 variable {W X U E0 Msg : Type} [DecidableEq U] [DecidableEq E0] [DecidableEq X] [DecidableEq Msg]
 variable {Key Req Res : Type}
 
-/-- **SEL-10 item 1 (c) (call and reply in different activations)**, the approved proposition
+/-- **SEL-10 item 1 (c) (call and reply in different activations)**, the stated proposition
     `CallReplyBoundary`. -/
 theorem call_reply_boundary (ℓ : MessageMultiset Msg → MessageMultiset Msg → Prop)
     (M0 : RawState4 U (ChannelName E0 X) (MessageMultiset Msg)) (P : Call.Protocol Msg Key Req Res) :

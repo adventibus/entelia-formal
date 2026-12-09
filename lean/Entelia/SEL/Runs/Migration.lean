@@ -1,6 +1,6 @@
 /-
-  Entelia-SEL — Realization run S5-E, Member migration (revision 5 draft D3.4–D3.5, D14; Final
-  Verification)
+  Entelia-SEL — Realization run S5-E, Member migration (`spec/sel.md` SEL5.4–SEL5.5,
+  SEL22)
 
   The standard registry witness (`StandardRegistryWitness`) moving a member from `R₁` to `R₂`.
   A concrete CEM instance with two types, both Standard Programs: the standard registry, with
@@ -1356,7 +1356,7 @@ theorem runHypotheses : RunHypotheses ℓ M0 tr := ⟨coreRun, valid_M0, payload
 
 /-! ## The standard registry contract on the run (applications of the general theorem) -/
 
-/-- **D3.2–D3.5 on the run for the source `R₁`**: the member record, the offer, Detach + Transfer
+/-- **SEL5.2–SEL5.5 on the run for the source `R₁`**: the member record, the offer, Detach + Transfer
     and `moved` rules (and the other clauses) hold on `R₁`'s retained history at every prefix of
     the run (`StandardRegistryWitness.satisfies_contract_throughout`). -/
 theorem source_satisfies_contract_throughout : SatisfiedThroughout (fun h => W.registry.Contract h) creR1 tr := by
@@ -1385,7 +1385,7 @@ theorem source_satisfies_contract_throughout : SatisfiedThroughout (fun h => W.r
       obtain rfl := Option.some.inj (hr.symm.trans (rfl : s21.right creR1 = some ⟨1, 6, 0, ΛR4, 8⟩))
       exact source_conforms_4
 
-/-- **D3.2–D3.5 on the run for the target `R₂`**: the consent rule and the member record with the
+/-- **SEL5.2–SEL5.5 on the run for the target `R₂`**: the consent rule and the member record with the
     Attach (and the other clauses), at every prefix of the run. -/
 theorem target_satisfies_contract_throughout : SatisfiedThroughout (fun h => W.registry.Contract h) creR2 tr := by
   refine StandardRegistryWitness.satisfies_contract_throughout (I := I) (τ := Ty.reg) coreRun valid_M0 regDec_enc

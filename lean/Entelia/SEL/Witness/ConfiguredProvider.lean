@@ -1,5 +1,5 @@
 /-
-  Entelia-SEL — Witness: the configured provider (`spec/sel.md` SEL6; SEL completion B2)
+  Entelia-SEL — Witness: the configured provider (`spec/sel.md` SEL6)
 
   A Standard Program (Core C9) that conforms to Core's contract P (C4.2) for a configured
   provider's role (`ConfiguredProvider.role`, `Prov_cfg`), and whose every spawn has SEL6's
@@ -15,7 +15,7 @@
   `provisioningSteps_effect_at` and `externalProvisioningSteps_effect_at` restate Core's
   fragment effect lemmas (`provisioningSteps_effect`, `externalProvisioningSteps_effect`) with
   the spawn index, access grants and handover given explicitly, since `InitLinked` speaks of
-  them; their proofs are Core's, Core v0.1.0 unchanged.
+  them; their proofs are Core's, Core unchanged.
 
   Choices of this witness, not SEL requirements: Core's provider witness behaviour (acceptance
   at intake, `Prov_cfg` with the access endpoints and `ρ` owned at execution, refusal by a

@@ -1,5 +1,5 @@
 /-
-  Entelia-SEL — Witness: a generic Tool (`spec/sel.md` SEL4; revision 5 draft D13, D17 stage 1)
+  Entelia-SEL — Witness: a generic Tool (`spec/sel.md` SEL4)
 
   A Standard Program (Core C9) that satisfies the Tool contract T0–T3 for any external
   semantics `𝓕_T`, effect class and acceptance policy. Choices of this witness, not SEL

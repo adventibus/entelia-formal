@@ -1,6 +1,6 @@
 /-
   Entelia-SEL — Proofs: SEL-11 (c) along the forwarding chain
-  (`reports/2026-12-08-sel-revision-5-draft.md` D3.3, D17.11)
+  (`spec/sel.md` SEL5.3)
 
   The chain-level derivation, from the single-hop results (`resolve_answer_provenance`,
   `forward_key_unique`), SEL-4 (`call_correspondence`) and G5 (`read_written`), with Core's
@@ -20,7 +20,7 @@
     replier that read the forwarded request through `d̄` (SEL-4 with `forward_caller`). That
     replier is a conforming registry (`hup`, Pv2), so the next hop applies.
 
-  The conclusion `ResolveProvenance` is SEL-11 (c)'s statement, as D3.3 gives it. At every hop
+  The conclusion `ResolveProvenance` is SEL-11 (c)'s statement, as SEL5.3 gives it. At every hop
   the request was accepted. The last registry has the name in its table and supplies a fresh
   binding. Each earlier one has no entry and `Fwd`, forwards the request with budget one less
   (key recorded), and passes the binding down by a transfer over its requester end in the commit

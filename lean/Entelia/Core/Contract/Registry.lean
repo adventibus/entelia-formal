@@ -19,7 +19,6 @@
   `(n, f)` with `f` owned and not reserved at its end; `unregister(n)`: `n` has no entry at
   its end. Register and Unregister have no effect steps of their own: one computation may
   apply several requests, and one table update may ground several identical requests.
-  (Approved in meaning 2026-12-07.)
 
   Nothing is said about other steps: a registry may return, close or transfer any
   non-designated endpoint, and may use its services as a client.

@@ -1,6 +1,6 @@
 # Entelia — Overview
 
-**Formal specification v0.1.1, in preparation (not released): Foundations, EM, DEM, SEM, CEM, Entelia-Core and Entelia-SEL. v0.1.0 (2026-12-08) released the models through Entelia-Core; v0.1.1 adds Entelia-SEL and consolidates the documents, with every lower model unchanged.** · Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
+**Formal specification v0.1.1: Foundations, EM, DEM, SEM, CEM, Entelia-Core and Entelia-SEL.** · Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
 
 ## 1. Purpose and the mathematical models
 
@@ -97,7 +97,7 @@ Core's formal safety does not extend to external services or physical sandboxes:
 
 **What is an executor.** Not every computation or external interaction is an executor. An executor is for a logical subject that needs, on its own, some of: durable state, an independent lifecycle, distributed execution, recovery from Worker failure, interaction over channels, atomic history. Everything else is ordinary code the Worker runs within one local execution (Compute, unrestricted in Core): parsing, token validation, an OIDC login, a protocol client, library calls. An external call made inside a local execution is an external effect: whether it may be repeated after a Worker failure is the contract of the executor's type. SEL introduces no executor kind that this test does not require.
 
-The reasons for the current EM and DEM are in [`../reports/2026-12-05-redesign-rationale.md`](../reports/2026-12-05-redesign-rationale.md).
+The design rationale of the EM and the DEM is in [`../reports/2026-12-05-redesign-rationale.md`](../reports/2026-12-05-redesign-rationale.md).
 
 ## 2. Relations between the models
 
@@ -121,21 +121,19 @@ Statements and sections are labelled by model: E-… and E0–E12 for the EM, D-
 
 ## 4. Verification state
 
-| Step | Work | State |
-|---|---|---|
-| 1 | Design principles | Done |
-| 2 | Mathematical Foundations, specification and Lean | Done |
-| 3 | EM specification, Lean, concrete run, review | Done ([`execution.md`](execution.md) E11); E-A3 optional, not proved |
-| 3a | EM: Worker semantics (Executable, outcomes, robustness, conditional progress) | Done 2026-12-06 ([`execution.md`](execution.md) E12.6) |
-| 4 | DEM specification, Lean, concrete run, review | Done ([`distributed.md`](distributed.md) D11) |
-| 4a | DEM: preserving Executable; option 3 for `SideOK` | Approved 2026-12-06 ([`distributed.md`](distributed.md) D12). Done 2026-12-06: option 3 (Foundation, DEM: `SideOK` removed, D-I, every `LocalExecutionAtCount` under a held right committable), acquire requires `Executable`, the empty commit under every held right, D-W |
-| 5 | SEM specification | Approved 2026-12-06; reduced the same day to specialization and conformance ([`specialized.md`](specialized.md) S10) |
-| 6 | SEM Lean, concrete run, review | Done 2026-12-06 ([`specialized.md`](specialized.md) S8) |
-| 7 | CEM specification (formerly Entelia-Core) | Approved 2026-12-06, rewritten after review ([`cem.md`](cem.md) K11) |
-| 8 | CEM Lean, concrete run, review | Done and closed 2026-12-06 ([`cem.md`](cem.md) K10) |
-| 9 | Entelia-Core specification and Lean | Restructured 2026-12-07 ([`core.md`](core.md)): reordered 2026-12-07 into System Model (C0–C8), Programming Model (C9), Interfaces (C10), witnesses and records (C11, C12); C9 closed; C2–C6 contracts approved; contracts, witnesses and realization runs A–E formalized; closed 2026-12-07 (C12.3); released in v0.1.0 |
-| 10 | Core API specification | After the Core formal specification |
-| 11 | Entelia-SEL specification, Lean, witnesses, acceptance runs | Done 2026-12-09 ([`sel.md`](sel.md) SEL20–SEL22); consolidated for v0.1.1, in preparation, not released |
+| Work | State |
+|---|---|
+| Design principles | Done ([`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md)) |
+| Mathematical Foundations, specification and Lean | Done |
+| EM specification, Lean, concrete run | Done ([`execution.md`](execution.md) E11); E-A3 optional, not proved |
+| EM: Worker semantics (Executable, outcomes, robustness, conditional progress) | Done ([`execution.md`](execution.md) E12.6) |
+| DEM specification, Lean, concrete run | Done ([`distributed.md`](distributed.md) D11) |
+| DEM: preserving Executable | Done ([`distributed.md`](distributed.md) D12): self-targets in the Foundation (Rules 4.12, 5.5, 5.6), D-I, every `LocalExecutionAtCount` under a held right committable, acquire requires `Executable`, the empty commit under every held right, D-W |
+| SEM specification, Lean, concrete run | Done: specialization and conformance ([`specialized.md`](specialized.md) S8, S10) |
+| CEM specification, Lean, concrete run | Done ([`cem.md`](cem.md) K10, K11) |
+| Entelia-Core specification and Lean | Done ([`core.md`](core.md)): System Model (C0–C8), Programming Model (C9), Interfaces (C10), witnesses and formalization (C11, C12); contracts, witnesses and realization runs A–E formalized (C12.3) |
+| Core API specification | In `entelia` (§1.1), not part of this formal specification |
+| Entelia-SEL specification, Lean, witnesses, acceptance runs | Done ([`sel.md`](sel.md) SEL20–SEL22) |
 
 Every Lean change keeps the gates of `CLAUDE.md`: a clean build, no `sorry`, `admit` or `axiom`, `#print axioms` limited to `propext` and `Quot.sound`, and `leanchecker`.
 

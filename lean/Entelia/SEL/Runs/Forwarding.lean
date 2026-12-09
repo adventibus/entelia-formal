@@ -1,8 +1,8 @@
 /-
-  Entelia-SEL — Realization run S5-C, Resolution limits (revision 5 draft D14; Final Verification)
+  Entelia-SEL — Realization run S5-C, Resolution limits (`spec/sel.md` SEL22)
 
   The remaining S5-C cases, in two runs over one CEM instance with three types, all Standard
-  Programs: the standard registry (D3.2–D3.3, `StandardRegistryWitness`) with
+  Programs: the standard registry (SEL5.2–SEL5.3, `StandardRegistryWitness`) with
   `Fwd(Λ, ρ, n) ⟺ n ≠ denied`, the standard registry with `Fwd = ⊥` (the same witness with
   another forwarding policy, a type of its own), and a scripted client (a witness choice, not
   an SEL concept) that writes the messages of its script through given endpoints and records
@@ -539,7 +539,7 @@ theorem reg_prog {b : Bool} {Λ : LocalView E D} {lw : List (LocalStep E D)} (h 
     I.program (tyOf b) Λ lw := by rw [reg_program_eq]; exact h
 
 /-- With `Fwd = ⊥`, the standard registry contract excludes every forward: no commit of a
-    history satisfying it writes a forward (D3.3, `ForwardRuleIn` requires `Fwd`). -/
+    history satisfying it writes a forward (SEL5.3, `ForwardRuleIn` requires `Fwd`). -/
 theorem no_forward_of_contract {h : List (CommittedExecution E D)} (hc : (W true).registry.Contract h) :
     ∀ cm ∈ h, ∀ d mo κ' n k', ¬ (W true).registry.ForwardWrite cm d mo κ' n k' := by
   intro cm hcm d mo κ' n k' hw
@@ -1156,7 +1156,7 @@ theorem coreRun : CoreRun ℓ M0 tr :=
 
 theorem runHypotheses : RunHypotheses ℓ M0 tr := ⟨coreRun, valid_M0, payload_M0_empty⟩
 
-/-- D3.2–D3.5 on the run for `Rₐ` (`StandardRegistryWitness.satisfies_contract_throughout`). -/
+/-- SEL5.2–SEL5.5 on the run for `Rₐ` (`StandardRegistryWitness.satisfies_contract_throughout`). -/
 theorem registryA_satisfies_contract_throughout : SatisfiedThroughout (fun h => (W false).registry.Contract h) creA tr := by
   refine StandardRegistryWitness.satisfies_contract_throughout (I := I) (τ := tyOf false) coreRun valid_M0 (regDec_enc false)
     (messages false) ?_ ?_
@@ -1754,7 +1754,7 @@ theorem coreRun : CoreRun ℓ M0 tr :=
 
 theorem runHypotheses : RunHypotheses ℓ M0 tr := ⟨coreRun, valid_M0, payload_M0_empty⟩
 
-/-- D3.2–D3.5 on the run for `R₁` (`StandardRegistryWitness.satisfies_contract_throughout`): in particular the forward rule with fresh keys and the record `F` across the delayed answer. -/
+/-- SEL5.2–SEL5.5 on the run for `R₁` (`StandardRegistryWitness.satisfies_contract_throughout`): in particular the forward rule with fresh keys and the record `F` across the delayed answer. -/
 theorem registry_satisfies_contract_throughout : SatisfiedThroughout (fun h => (W false).registry.Contract h) creR tr := by
   refine StandardRegistryWitness.satisfies_contract_throughout (I := I) (τ := tyOf false) coreRun valid_M0 (regDec_enc false)
     (messages false) ?_ ?_

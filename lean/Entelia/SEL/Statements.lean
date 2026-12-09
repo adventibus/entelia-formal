@@ -1,7 +1,7 @@
 /-
   Entelia-SEL — Statements of the general theorems (`spec/sel.md` SEL20), as propositions.
 
-  Statements only: the proofs come in `SEL/Proofs/` after the statements are approved, and must
+  Statements only: the proofs, in `SEL/Proofs/`,
   establish these propositions unchanged. Contracts (`Tool.Contract`, `Workspace.Contract`,
   `KeyedGrounded`) are hypotheses; no conclusion is part of a contract.
 

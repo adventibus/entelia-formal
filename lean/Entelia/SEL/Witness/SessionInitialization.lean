@@ -1,10 +1,10 @@
 /-
-  Entelia-SEL — the D4.2 Session initialization (D17.9)
+  Entelia-SEL — the SEL7.2 Session initialization (SEL21.3)
 
   The Session Provider witness's side of the Registry–User initialization, in general, on
   every linked history of its commits:
   * every commit that writes an environment message finishes a recorded session `s`: that is
-    D4.2 steps 3–5. It delivers `U`'s environment by substitution (Core's
+    SEL7.2 steps 3–5. It delivers `U`'s environment by substitution (Core's
     `EnvironmentDelivery` across `s.admin = e⁺`), moves `e⁺` over `g` and moves `g` away;
   * the session was recorded at a spawn of an earlier commit. There the child's initial admin
     ends are its spawn end (`AdminInitial`, `Mgmt₀ = {e⁻}`), and its table is the principal's
@@ -44,7 +44,7 @@ variable {W : SessionProviderWitness E Msg K Usr Cl Q Nm Dsc} {I : Instance E (M
 
 /-! ## The finishing fragment -/
 
-/-- D4.2 steps 3–5 on the view: after the finishing fragment, the provider owns none of `e⁺ = a`,
+/-- SEL7.2 steps 3–5 on the view: after the finishing fragment, the provider owns none of `e⁺ = a`,
     `f⁺ = ⟨f, τ⟩` and `g`, when it holds none of `ā`, `ḡ` and the far end of the end `g` moves
     over. -/
 theorem finish_relinquishes {ℓ : C → C → Prop} {Λk Λ' : LocalView E C} {d' d'' : C} {a g : Endpoint E} {f : E}
@@ -99,7 +99,7 @@ theorem finish_relinquishes {ℓ : C → C → Prop} {Λk Λ' : LocalView E C} {
       · exact hO1 _ hr hrf h31
 
 
-/-- D4.2, the endpoints the finishing fragment moves (`f⁺`, `a`, `g`) are distinct from those it
+/-- SEL7.2, the endpoints the finishing fragment moves (`f⁺`, `a`, `g`) are distinct from those it
     must not move (`ā`, `ḡ`, `f⁻`), and `f⁺` from `a` and `g`, when `ā` and `ḡ` are not held. -/
 theorem finish_distinct {ℓ : C → C → Prop} {Λk Λ' : LocalView E C}
     {d' d'' : C} {a g : Endpoint E} {f : E} {τ' : Sign} {r : Option (Endpoint E)}
@@ -475,9 +475,9 @@ theorem sessionInvariant_all :
           fun g hg => ?_⟩
         rw [hfr] at hg; cases hg
 
-/-! ## D4.2 steps 3–5 -/
+/-! ## SEL7.2 steps 3–5 -/
 
-/-- **D4.2 Session initialization, the Session Provider's part.** Every commit of a linked
+/-- **SEL7.2 Session initialization, the Session Provider's part.** Every commit of a linked
     history (from data with no session) that writes an environment message finishes a session
     `s`:
     * role-specific: `s` was recorded at a spawn of an earlier commit (`RecordedAt`: `e⁺`, the

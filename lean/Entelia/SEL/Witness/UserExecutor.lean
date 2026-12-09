@@ -1,9 +1,9 @@
 /-
-  Entelia-SEL — Witness: the User executor (revision 5 draft D4.3; D17 stage 3)
+  Entelia-SEL — Witness: the User executor (`spec/sel.md` SEL7.3)
 
   A Standard Program (Core C9) that satisfies the User executor contract (I0–I4:
   `RecordMonotone`, `DispatchFromAcceptance`, `PrincipalStable`, `DelegationsGranted`,
-  `RoutesFromBindings`) and `ResponsesAuthorized` (the delegated responses of D6), for any
+  `RoutesFromBindings`) and `ResponsesAuthorized` (the delegated responses of SEL10), for any
   external authorization, input decoders and message decoders.
 
   Choices of this witness, not SEL requirements:
@@ -90,7 +90,7 @@ namespace UserExecutorWitness
 
 variable (W : UserExecutorWitness E Msg K Usr Cl Q Key Inp Rcpt Act Tgt Id Ans Res)
 
-/-- The User executor the witness implements (D4.3), read from its data. -/
+/-- The User executor the witness implements (SEL7.3), read from its data. -/
 def executor : UserExecutor E Msg K Usr Cl Q Key Inp Rcpt Act Tgt where
   authorization := W.authorization
   cred := W.cred
@@ -157,7 +157,7 @@ def Transition (_ : LocalView E C) (x : UserState E Usr Q Key Inp Rcpt Tgt Res) 
     x' = { x with record := (κ, .dispatched m r) :: x.record, sent := (κ, p) :: x.sent } ∧
     o = ToolWitness.replySteps (W.enc x') p (W.dispatchMessage κ m))
 
-/-- D4.3: the User executor witness for type `τ` of instance `I`. -/
+/-- SEL7.3: the User executor witness for type `τ` of instance `I`. -/
 def program (I : Instance E C) (τ : I.T) : StandardProgram I τ where
   X := UserState E Usr Q Key Inp Rcpt Tgt Res
   Control := Unit
@@ -603,7 +603,7 @@ theorem write_in_transition {cm : CommittedExecution E (MessageMultiset Msg)} {x
     · exact hmem
   · simp at hmem
 
-/-- **D4.3 (the User executor contract, I0–I4) for the witness**, on every linked history of
+/-- **SEL7.3 (the User executor contract, I0–I4) for the witness**, on every linked history of
     its commits from data that decode. -/
 theorem satisfies_contract : W.executor.Contract h where
   monotone := by
@@ -725,7 +725,7 @@ theorem satisfies_contract : W.executor.Contract h where
         refine ⟨κ, ρ, μ, by rw [lookups_of hx]; exact hlk, hbd, j, u, _, hj, ?_⟩
         rw [count_single_self]; exact Nat.one_pos
 
-/-- **D6 delegated responses for the witness**: it writes a User Interaction response
+/-- **SEL10 delegated responses for the witness**: it writes a User Interaction response
     `(ι, u, r)` only for an input of its record that submitted `(ι, r)`, decides `respond ι`,
     and whose credential verifies to `u`, allowed `respond ι` (`ResponsesAuthorized`). -/
 theorem responses_authorized : W.executor.ResponsesAuthorized W.response W.responseOf W.respond h := by
@@ -859,7 +859,7 @@ theorem contract_nil : W.executor.Contract [] ∧ W.executor.ResponsesAuthorized
     fun _ h => absurd h List.not_mem_nil, fun _ h => absurd h List.not_mem_nil⟩, fun _ h => absurd h List.not_mem_nil⟩
 
 
-/-! ## Task results (D4.3, eighteenth review) -/
+/-! ## Task results (SEL7.3) -/
 
 variable (W) in
 /-- The task results of the witness, read from its data. -/
@@ -1003,7 +1003,7 @@ variable (hget : ∀ x, W.decode (W.enc x) = some x) {d0 : MessageMultiset Msg} 
   (hl : Linked (some d0) h) (hB : ∀ c ∈ h, (W.program I τ).Translation c.view c.steps)
 include hget h0 hS0 hl hB
 
-/-- **D4.3 task results for the witness** (eighteenth review): on every linked history of its
+/-- **SEL7.3 task results for the witness**: on every linked history of its
     commits from data that decode with no dispatch sent, recorded results are kept, and a new
     result is a reply for its key read through the endpoint of the original dispatch for that
     key, written in an earlier commit. -/
@@ -1057,7 +1057,7 @@ section Run
 variable {Wk X U E0 : Type} [DecidableEq U] [DecidableEq E0] [DecidableEq X]
 variable {ℓ : MessageMultiset Msg → MessageMultiset Msg → Prop}
 
-/-- D4.3 along a Core run: an executor `cre` whose commits follow the User executor witness
+/-- SEL7.3 along a Core run: an executor `cre` whose commits follow the User executor witness
     (conformance, SEM S3) and whose creation data decode satisfies the User executor contract
     and `ResponsesAuthorized` on its retained history at every prefix of the run, restores
     included. -/

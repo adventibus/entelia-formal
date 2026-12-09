@@ -1,7 +1,7 @@
 /-
-  Entelia-SEL — Realization run S5-F, User Interaction (revision 5 draft D6, D14; Final Verification)
+  Entelia-SEL — Realization run S5-F, User Interaction (`spec/sel.md` SEL10, SEL22)
 
-  The User Interaction witness (D6, `UserInteractionWitness`), a caller and a delegate. A
+  The User Interaction witness (SEL10, `UserInteractionWitness`), a caller and a delegate. A
   concrete CEM instance with two types, both Standard Programs: the User Interaction witness
   and a scripted sender (a witness choice, not an SEL concept) that writes the messages of its
   script, one per commit, through a fixed endpoint. Choices of this run, not SEL requirements:
@@ -38,7 +38,7 @@
   Computed on the run: `allocated_pending`, `wrong_responder_refused`, `direct_resolved`,
   `delegated_resolved`, `duplicate_receipt`, `observer_visible`, `non_observer_not_visible`,
   `restored_not_pending`. Applications of the general theorems: P-1 (`programs`), S-1 across the
-  restore (`typed_run`), and D6 for the service on its retained history at every prefix of the
+  restore (`typed_run`), and SEL10 for the service on its retained history at every prefix of the
   run (`interaction_satisfies_contract_throughout`).
 -/
 
@@ -786,7 +786,7 @@ theorem duplicate_receipt : (observe k9 0).incoming e0p = sg ok142 + sg ok27 + s
     k9.M.2.lookup 1 = some (uiEnc uD1) :=
   ⟨by decide, by decide⟩
 
-/-- Computed (D6 `Obs`): alice, an observer of `ask₁`, may see its resolution in the
+/-- Computed (SEL10 `Obs`): alice, an observer of `ask₁`, may see its resolution in the
     committed data; bob, who is not, may see no resolution of `ι₁`, for any question,
     principal and answer. -/
 theorem observer_visible : WU.service.Visible 1 (uiEnc uD1) (.resolved ι1 ask1 1 42) :=
@@ -985,7 +985,7 @@ theorem runHypotheses : RunHypotheses ℓ M0 tr := ⟨coreRun, valid_M0, payload
 
 /-! ## The User Interaction contract on the run (an application of the general theorem) -/
 
-/-- **D6 on the run**: the service satisfies the User Interaction contract (T0–T3 and the
+/-- **SEL10 on the run**: the service satisfies the User Interaction contract (T0–T3 and the
     identity, result, status and response clauses) on its retained history at every prefix of
     the run, across the restore (`UserInteractionWitness.satisfies_contract_throughout`). -/
 theorem interaction_satisfies_contract_throughout :
