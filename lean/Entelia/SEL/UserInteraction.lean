@@ -160,6 +160,24 @@ structure Contract (h : List (CommittedExecution E C)) : Prop where
   kept : UI.IdentityKept h
   admitted : UI.ResponseAdmitted h
 
+
+/-- D6 observation (eighteenth review): what an observer may see of a request identity `ι`:
+    its question while pending, or its resolution. -/
+inductive Observation (E Qn Usr Ans : Type) where
+  | pending (ι : E) (q : UserInteraction.Ask Qn Usr)
+  | resolved (ι : E) (q : UserInteraction.Ask Qn Usr) (u : Usr) (r : Ans)
+
+/-- D6 `Obs`, as an interface relation `Visible(u, d, item)`: an item is visible to an
+    authenticated principal `u` in committed data `d` only if it is recorded there (the identity
+    `ι` of a call `(c̄, κ)` whose entry is `intent(q)` with `ι` pending, or `done(q, r)` with `ι`
+    resolved by `u'` with `r`) and `u ∈ Obs` of that call's question. Authentication stays with
+    `Auth`; reading committed data through the External API is not a commit (CEM K4). -/
+def Visible (u : Usr) (d : C) : Observation E Qn Usr Ans → Prop
+  | .pending ι q => ∃ st cb κ, UI.tool.decode d = some st ∧ UI.identity st.state cb κ = some ι ∧
+      st.record cb κ = some (.intent q) ∧ UI.status st.state ι = some .pending ∧ u ∈ q.observers
+  | .resolved ι q u' r => ∃ st cb κ, UI.tool.decode d = some st ∧ UI.identity st.state cb κ = some ι ∧
+      st.record cb κ = some (.done q r) ∧ UI.status st.state ι = some (.resolved u' r) ∧ u ∈ q.observers
+
 end UserInteractionService
 
 end Entelia.SEL

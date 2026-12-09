@@ -266,6 +266,54 @@ structure Contract (h : List (CommittedExecution E C)) : Prop where
   delegation : U.DelegationsGranted h
   routes : U.RoutesFromBindings h
 
+/-- D4.3 task results, kept apart from the ingress record's receipts: the result recorded for a
+    key, read from data, and the task replies (`reply μ = some (κ, r)`: `μ` replies to the
+    dispatch with key `κ` with result `r`). -/
+structure TaskResults (Msg Key Res : Type) where
+  result : MessageMultiset Msg → Key → Option Res
+  reply : Msg → Option (Key × Res)
+
+/-- D4.3 (eighteenth review): recorded task results are kept, and a result new at the end of
+    commit `k` is grounded in a reply for its key read in that commit through the endpoint a
+    dispatch for that key was written through in an earlier commit: the original dispatch, not
+    the route recorded now (routes may have changed since). -/
+def ResultsGrounded {Res : Type} (R : TaskResults Msg Key Res) (h : List (CommittedExecution E C)) : Prop :=
+  ∀ (k : Nat) cm, h[k]? = some cm → ∀ Λ', commitFinalView cm = some Λ' → ∀ κ r,
+    (R.result cm.view.data κ = some r → R.result Λ'.data κ = some r) ∧
+    (R.result Λ'.data κ = some r → R.result cm.view.data κ ≠ some r →
+      ∃ p μ, ReadsMessage cm p μ ∧ R.reply μ = some (κ, r) ∧
+        ∃ j < k, ∃ cm' mo a, h[j]? = some cm' ∧ U.DispatchIn cm' κ mo p a)
+
+/-- What an observer may see of a User executor: the status of a key (its ingress record entry)
+    or its recorded task result. -/
+inductive Item (Key Inp Rcpt Res : Type) where
+  | status (κ : Key) (e : Ingress.Entry Inp Rcpt)
+  | result (κ : Key) (r : Res)
+
+/-- D4.3 egress (eighteenth review): `Visible(u, d, item)`, an interface relation over an
+    authenticated principal `u`, committed data `d` and an item. An item is visible only if it is
+    recorded in `d` (the status of a key, or a recorded task result), and only to the
+    executor's principal or to an observer the observer policy admits for that key's input
+    (`policy u₀ u m`: principal `u₀` lets `u` observe input `m`). Delegation to submit an action
+    does not by itself let a delegate observe; authentication and claims stay with `Auth` and
+    `Allow`. Reading committed data through the External API is not a commit (CEM K4). -/
+def Visible {Res : Type} (R : TaskResults Msg Key Res) (policy : Usr → Usr → Inp → Prop) (u : Usr) (d : C) :
+    Item Key Inp Rcpt Res → Prop
+  | .status κ e => U.record d κ = some e ∧ ∃ u₀, U.principal d = some u₀ ∧ (u = u₀ ∨ policy u₀ u e.input)
+  | .result κ r => R.result d κ = some r ∧
+      ∃ e u₀, U.record d κ = some e ∧ U.principal d = some u₀ ∧ (u = u₀ ∨ policy u₀ u e.input)
+
+/-- A visible task result at the end of a commit of a history with grounded results, not
+    already recorded in the commit's view, was read in that commit as a reply for its key
+    through the endpoint of an earlier dispatch for that key. -/
+theorem visible_result_grounded {Res : Type} {R : TaskResults Msg Key Res} {policy : Usr → Usr → Inp → Prop}
+    {h : List (CommittedExecution E C)} (hR : U.ResultsGrounded R h) {k : Nat} {cm : CommittedExecution E C}
+    (hk : h[k]? = some cm) {Λ' : LocalView E C} (hv : commitFinalView cm = some Λ') {u : Usr} {κ : Key} {r : Res}
+    (hvis : U.Visible R policy u Λ'.data (.result κ r)) (hnew : R.result cm.view.data κ ≠ some r) :
+    ∃ p μ, ReadsMessage cm p μ ∧ R.reply μ = some (κ, r) ∧
+      ∃ j < k, ∃ cm' mo a, h[j]? = some cm' ∧ U.DispatchIn cm' κ mo p a :=
+  (hR k cm hk Λ' hv κ r).2 hvis.1 hnew
+
 /-- D6, delegated responses: the User executor writes a User Interaction response `(ι, u, r)`
     (`response`) only for an input `m` of its record, in the view or at the end of the commit,
     that submitted `(ι, r)` (`responseOf`), whose decision is responding to `ι` (`respond ι`,
