@@ -8,7 +8,7 @@
 All three rounds' findings are recorded in D15.
 
 - **Source:** proposal revision 4 (`reports/2026-12-08-sel-revision-5-proposal.md`), approved in principle with corrections by the fifth review.
-- **Status:** a draft for review. It replaces or extends the `spec/sel.md` sections named below **on approval only**. Until then `spec/sel.md` and Lean are unchanged.
+- **Status:** **approved by the user 2026-12-09 and moved to `spec/sel.md`** (revision 5; section map in its SEL15). This draft is kept as the record (D0, D12, D15–D18 are cited there as "record D*n*").
 - **Unchanged:** Foundations, EM, DEM, SEM, CEM, Core v0.1.0 and the Engine execution contract.
 
 Reading notes:
