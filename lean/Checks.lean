@@ -817,3 +817,10 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.SEL.Witness.AgentWitness.keys_below
 #print axioms Entelia.SEL.Witness.AgentWitness.calls_keyed
 #print axioms Entelia.SEL.Witness.Agent.contract_nil
+#print axioms Entelia.SEL.Runs.Bootstrap.programs
+#print axioms Entelia.SEL.Runs.Bootstrap.configured_conforms
+#print axioms Entelia.SEL.Runs.Bootstrap.configured_effect
+#print axioms Entelia.SEL.Runs.Bootstrap.registered
+#print axioms Entelia.SEL.Runs.Bootstrap.typed_runS
+#print axioms Entelia.SEL.Runs.Bootstrap.configured_satisfies_contract_throughout
+#print axioms Entelia.SEL.Runs.Bootstrap.root_satisfies_contract_throughout

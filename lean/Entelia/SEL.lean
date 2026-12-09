@@ -43,3 +43,4 @@ import Entelia.SEL.Witness.ToolInstances
 import Entelia.SEL.Witness.Workspace
 import Entelia.SEL.Witness.SessionInitialization
 import Entelia.SEL.Witness.Agent
+import Entelia.SEL.Runs.Bootstrap
