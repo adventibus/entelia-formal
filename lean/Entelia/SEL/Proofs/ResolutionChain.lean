@@ -76,7 +76,7 @@ inductive ResolveProvenance (Rs : ExecutorIdentity U → StandardRegistry N K E 
       (∃ μ, (Rs S).protocol.reply μ = some (κ', .ok (.bound g₀)) ∧ ReadsMessage cm d μ) →
       (g = g₀ ∨ ∃ (i : Nat), ∃ f σ, cm.steps[i]? = some (LocalStep.duplicate g₀ f σ) ∧ g = ⟨f, σ⟩) →
       cm₀ ∈ hist S →
-      (∃ d₀ wo ro₀, (Rs S).ForwardWrite cm₀ d₀ wo κ' n k ∧ (Rs S).ResolveRead cm₀ cb ro₀ κ n (k + 1) ∧
+      (∃ wo ro₀, (Rs S).ForwardWrite cm₀ d wo κ' n k ∧ (Rs S).ResolveRead cm₀ cb ro₀ κ n (k + 1) ∧
         (Rs S).core.entry cm₀.view.data n = none ∧ (Rs S).fwd cm₀.view cb n) →
       ResolveProvenance Rs hist S' d.dual κ' n k g₀ →
       ResolveProvenance Rs hist S cb κ n (k + 1) g
@@ -129,6 +129,39 @@ theorem forward_caller {t : Nat} {S : ExecutorIdentity U} {R : StandardRegistry 
   injection hcall with hcall
   injection hcall with _ hcall
   exact hcall.symm
+
+/-- **The forwarding endpoint is the answer's endpoint**: under the channel facts on `d`
+    (`hch`), if some retained commit reads through `d̄` a call with the key `κ'` of a forward of
+    `S` written through `d₀`, then `d₀ = d`. G5 traces the read to a retained write through `d`,
+    `hch` makes it a forward of `S`, and `forward_key_unique` identifies it with the recorded
+    forward, step included. -/
+theorem forward_endpoint_eq (hrun : RunHypotheses ℓ M0 tr) (hcan : CanonicalNamesAll tr) {t : Nat}
+    (ht : t ≤ tr.length) {S : ExecutorIdentity U} {R : StandardRegistry N K E Msg Key Req}
+    (hF : R.ForwardRule (retainedHistory S (tr.take t))) {d : Endpoint E}
+    (hch : ∀ cre, ∀ c ∈ retainedHistory cre (tr.take t), ∀ (i : Nat), ∀ u v μ κ q,
+      c.steps[i]? = some (LocalStep.write d u v) → 0 < MessageMultiset.count μ v → R.protocol.call μ = some (κ, q) →
+        cre = S ∧ R.ρE.registryRef c.view.data = some (.endpoint d) ∧ ∃ n k, R.resolve q = some (n, k))
+    {k₀ : Nat} {cm₀ : CommittedExecution E C} (hk₀ : (retainedHistory S (tr.take t))[k₀]? = some cm₀)
+    {d₀ : Endpoint E} {wo : MessageOccurrence Msg} {κ' : Key} {n : N} {k : Nat} (hfw : R.ForwardWrite cm₀ d₀ wo κ' n k)
+    {cre : ExecutorIdentity U} {c : CommittedExecution E C} (hc : c ∈ retainedHistory cre (tr.take t))
+    {i : Nat} {u v : C} {μ : Msg} (hi : c.steps[i]? = some (LocalStep.read d.dual u v))
+    (hμ : 0 < MessageMultiset.count μ v) {q : Req} (hcall : R.protocol.call μ = some (κ', q)) : d₀ = d := by
+  obtain ⟨creW, c', hc', i0, u0, v0, hi0, hμ0⟩ := read_written hrun hcan ht hc hi hμ
+  rw [Endpoint.dual_dual] at hi0
+  obtain ⟨hcre, hd, n', k', hr⟩ := hch creW c' hc' i0 u0 v0 μ κ' q hi0 hμ0 hcall
+  subst hcre
+  obtain ⟨j, hj⟩ := exists_getElem?_of_mem hc'
+  have hfw' : R.ForwardWrite c' d ⟨(0, i0), μ, 0⟩ κ' n' k' :=
+    ⟨hd, ⟨rfl, u0, v0, by simp [stepAt, hi0], hμ0⟩, q, hcall, hr⟩
+  obtain ⟨hjk, hmo⟩ := forward_key_unique hF hj hk₀ hfw' hfw
+  subst hjk
+  rw [hj] at hk₀
+  injection hk₀ with hcc
+  subst hcc
+  obtain ⟨-, ⟨-, dd, vv, hs, -⟩, -⟩ := hfw
+  rw [← hmo] at hs
+  simp [stepAt, hi0] at hs
+  exact hs.1.symm
 
 /-- **SEL-11 (c) (attenuation and provenance along the chain).** In a CEM run with canonical
     names, at trace index `t`, let `Reg` be a set of executors each a conforming standard
@@ -244,7 +277,7 @@ theorem resolve_provenance (hrun : RunHypotheses ℓ M0 tr) (hcan : CanonicalNam
         exact ⟨h1, h2, n, k, by rw [hres]; exact h3⟩
       have hC3d := forward_caller hC.forward hchS hk₀ hfw' hqf
       obtain ⟨iμ, uμ, vμ, hiμ, hμμ⟩ := hrd
-      obtain ⟨creS, mo', ro', hw', hrep', -, -, -, -, -⟩ :=
+      obtain ⟨creS, mo', ro', hw', hrep', hro', hcallr, -, -, -⟩ :=
         call_correspondence (W := W) ℓ M0 P tr t d κ' qf (.bound g₀)
           (fun cre => (Rs cre).resolveAccepts) (fun cre => (Rs cre).ResolveResult d.dual) hrun hcan ht
           ⟨S, cm, hcmS, iμ, uμ, vμ, μ, hiμ, hμμ, by rw [← hP S]; exact hrep⟩
@@ -263,9 +296,14 @@ theorem resolve_provenance (hrun : RunHypotheses ℓ M0 tr) (hcan : CanonicalNam
         (fun cre c hc i u v μ' q' hi hμ' hcl => by
           rw [Endpoint.dual_dual] at hi
           exact hC3d cre c hc i u v μ' q' hi hμ' (by rw [hP]; exact hcl))
+      -- the forward was written through `d`, the endpoint its answer is read through
+      obtain ⟨cr, hcr, ir, ur, vr, hir, hμr⟩ := readOccurrence_step hro'
+      have hd0 : d₀ = d := forward_endpoint_eq hrun hcan ht hC.forward hchS hk₀ hfw' hcr hir hμr
+        (by rw [hP]; exact hcallr)
+      subst hd0
       exact .passed cm c₀ ⟨ro, q₂, hro, hcall, by rw [hres]; exact hq, hacc⟩ hcmS htr hd
         ⟨μ, hrep, iμ, uμ, vμ, hiμ, hμμ⟩ hg (mem_of_getElem?_some hk₀)
-        ⟨d₀, wo, ro₀, hfw', hrr, hent, hfwd⟩ hnext
+        ⟨wo, ro₀, hfw', hrr, hent, hfwd⟩ hnext
 
 end StandardRegistry
 
