@@ -32,3 +32,4 @@ import Entelia.SEL.Witness.UserInteraction
 import Entelia.SEL.Witness.UserExecutor
 import Entelia.SEL.Witness.SessionProvider
 import Entelia.SEL.Witness.StandardRegistry
+import Entelia.SEL.Witness.Agent

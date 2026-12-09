@@ -1134,3 +1134,25 @@ A `createSession` with a valid credential but without `Allow(u, c, createSession
 - `Fwd` and `MigAllow` are parameters on the owned set, so the transition's decision is the decision on the commit's view.
 
 **Not claimed for this witness.** Core's registry contract (`Registry.Contract`). `StandardRegistry.Contract` assumes it separately (D3.2). This witness's register intake is a simplification, and the Core contract is shown for Core's Generic Registry witness. A run that needs both contracts on one registry uses the Generic Registry witness's fragments for Core's part, or states Core's contract as its hypothesis.
+
+### D17.7 Stage 6: the pure Agent witness (done)
+
+`SEL/Witness/Agent.lean` (`Entelia.SEL.Witness.AgentWitness`). A loop Agent for any $\mathcal F_A$, call protocol and acceptance policy. The Agent contract (SEL5) and D7 are unchanged.
+
+**Machine-checked in general.**
+- `satisfies_contract`: A1 (`AdvanceOrStutter`) and A2 (`TaskRepliesGrounded`), on every history linked from data with no unconsumed read and no task (C9 `Init`).
+- `satisfies_contract_throughout`: the same along a Core run, restores included.
+- `no_external_input`: Pu1 for the witness's program. Its input type is empty, so no intake takes in external input. This is a property of the program, not of the journal, which agrees with D16's finding that SEL-19 has no journal statement.
+- `wellFormed`, under an observable acceptance policy, and the SEM clauses of the restricted program from P-1.
+
+**Behaviour.** The handlers note every read in order and record an accepted single call `call(κ, q)` through `c̄` as the task `(c̄, κ)`. A transition does one of two things:
+- it stores the commit's reads as committed pending inputs, which is a stuttering commit;
+- it takes one $\mathcal F_A$ step from the view's work state, with the commit's reads and a selection `pend` of the pending inputs, and writes exactly its outputs. That is an advancing commit.
+
+An output carrying an ok-reply with key `κ` through `c̄` is allowed only for a recorded task, so A2's grounding is a guard of the witness, not a restriction of $\mathcal F_A$.
+
+**The same C9 finding as D17.6.** A1 relates an advancing commit's own reads to its $\mathcal F_A$ step. A C9 commit that takes in reads and stops with no transition would leave them to a later commit, so the witness's program is `Translation ∧ Cleared`: no unconsumed read at a commit's end.
+
+**Hypotheses.** The encoding round trip, typing, an observable acceptance policy, and conformance. $H_{\mathrm{pure}}$ and $H_{\mathrm{svc}}$ stay Worker hypotheses (D7, D16).
+
+**Witness choices, not SEL requirements:** one $\mathcal F_A$ step per advancing commit; outputs are writes only, with no transfer, spawn or close; tasks are kept once recorded.
