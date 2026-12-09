@@ -47,7 +47,7 @@ import Entelia.SEL.Runs.Bootstrap
 import Entelia.SEL.Runs.Recovery
 import Entelia.SEL.Runs.UserInteraction
 import Entelia.SEL.Runs.Resolution
-import Entelia.SEL.Runs.ResolutionLimits
+import Entelia.SEL.Runs.Forwarding
 import Entelia.SEL.Runs.Migration
 import Entelia.SEL.Runs.Agentic
 import Entelia.SEL.Runs.ExternalAuthorization
@@ -57,3 +57,4 @@ import Entelia.SEL.Runs.AgenticResources
 import Entelia.SEL.Runs.AgenticFiles
 import Entelia.SEL.Runs.Environments
 import Entelia.SEL.Runs.EnvironmentsAdmin
+import Entelia.SEL.Proofs.Visibility

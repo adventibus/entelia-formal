@@ -35,7 +35,7 @@
   run (`registry_satisfies_contract_throughout`, `parent_satisfies_contract_throughout`).
 
   The other S5-C cases (a cyclic parent graph, `Fwd = ⊥`, a delayed answer) are in
-  `ResolutionLimits.lean`.
+  `Forwarding.lean`.
 -/
 
 import Entelia.SEL.Witness.StandardRegistry

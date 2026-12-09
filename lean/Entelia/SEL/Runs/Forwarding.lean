@@ -22,7 +22,7 @@
 
 import Entelia.SEL.Witness.StandardRegistry
 
-namespace Entelia.SEL.Runs.ResolutionLimits
+namespace Entelia.SEL.Runs.Forwarding
 
 open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Specialized
 open Entelia.CEM Entelia.Core Entelia.Core.Witness Entelia.SEL Entelia.SEL.Witness
@@ -1804,4 +1804,4 @@ theorem later_forward_new_key : (observe k8 0).incoming e1p = sg df0 + sg df1 âˆ
 
 end Delayed
 
-end Entelia.SEL.Runs.ResolutionLimits
+end Entelia.SEL.Runs.Forwarding
