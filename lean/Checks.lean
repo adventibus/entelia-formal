@@ -913,3 +913,17 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.SEL.Runs.Confinement.transfer_hypothesis_fails
 #print axioms Entelia.SEL.Runs.Confinement.step_clauses_hold_elsewhere
 #print axioms Entelia.SEL.Runs.Confinement.protected_end_leaves
+#print axioms Entelia.SEL.Runs.Routing.programs
+#print axioms Entelia.SEL.Runs.Routing.typed_run
+#print axioms Entelia.SEL.Runs.Routing.runHypotheses
+#print axioms Entelia.SEL.Runs.Routing.registry_satisfies_contract_throughout
+#print axioms Entelia.SEL.Runs.Routing.user_satisfies_contract_throughout
+#print axioms Entelia.SEL.Runs.Routing.user_results_grounded_throughout
+#print axioms Entelia.SEL.Runs.Routing.deferred_dispatch
+#print axioms Entelia.SEL.Runs.Routing.retry_while_accepted
+#print axioms Entelia.SEL.Runs.Routing.retry_after_dispatch_receipt
+#print axioms Entelia.SEL.Runs.Routing.receipt_visible
+#print axioms Entelia.SEL.Runs.Routing.other_principal_refused
+#print axioms Entelia.SEL.Runs.Routing.wrong_target_not_dispatched
+#print axioms Entelia.SEL.Runs.Routing.register_without_admin_dropped
+#print axioms Entelia.SEL.Runs.Routing.delivery_to_mover
