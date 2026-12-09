@@ -550,8 +550,9 @@ None of these needs to pass through a harness transition. Purity is not determin
 
 **Description soundness** of a Tool:
 - (i) every call it accepts is of a declared operation $o$, and its input satisfies $\mathrm{In}_o$;
-- (ii) every ok-result it answers for a call of $o$ satisfies $\mathrm{Out}_o$ for that input;
-- (iii) it performs no undeclared operation.
+- (ii) every ok-result it answers for a call of $o$ satisfies $\mathrm{Out}_o$ for that input.
+
+**External hypothesis $H_{\mathrm{ops}}$** (a Worker property, not part of description soundness): the Tool's Worker performs no undeclared operation. What a Worker does outside the Engine is not visible in committed executions, so $H_{\mathrm{ops}}$ is assumed by the composition, like $H_{\mathcal F_T}$ and $H_{\mathrm{MCP}}$, and is not a Lean predicate (`Operations.Sound` states (i) and (ii); final verification, D18).
 
 Satisfying $\mathrm{In}_o$ does not oblige the Tool to accept: acceptance remains subject to its policy (authentication, authorization, resource availability). Completion is not claimed.
 
@@ -632,6 +633,8 @@ This is a conditional theorem about capability flow. It does not show that a reg
 | SEL-21 | conditional capability flow with dynamic $K$, $H$ (D10) | Lean |
 | SEL-A | optional acyclicity over a segment (D3.6) | optional, not stated in L1 |
 
+Where each theorem is proved, which witnesses satisfy which contracts and which runs exercise them: D16, D17 and D18.
+
 ## D12. New definitions, with the four answers (CLAUDE.md rule 2)
 
 Definitions added in this round beyond the first draft. The others were reported with the proposal.
@@ -654,24 +657,24 @@ The keys of D3.3 add no definition: they are SEL3's caller discipline, applied t
 
 ## D13. Formalization plan
 
-- **Unchanged modules** (the L2 closure, D0): `Authorization`, `Call`, `Tool`, `Workspace`, `Statements` and the proofs.
-- **Rewritten:** `Session.lean` becomes the Session Provider policy, the User executor contract with `BoundAuthorized`, and SEL-1.
-- **New modules:**
-  - `Registry.lean`: the standard registry, admin, maintenance, resolve, records, migration;
+Corrected in the final verification (D18; interface audit §10.7). The modules as built:
+
+- **Unchanged since revision 4** (the L2 closure, D0): `Authorization`, `Call`, `Tool`, `Workspace`, `Statements`, `Discovery`, `Provisioning`, `Agent` and the revision 4 proofs.
+- **Rewritten:** `Session.lean`: the Session Provider policy, the User executor contract with `BoundAuthorized`, SEL-1, and the egress relation `Visible` with task results (`TaskResults`, `ResultsGrounded`).
+- **Definitions and statements (L1):**
+  - `Registry.lean`: the standard registry, admin, maintenance, resolve, records, migration, `MembersResult`;
   - `Auth.lean`;
-  - `UserInteraction.lean`;
-  - `Purity.lean` (on `Agent`);
-  - `Operations.lean` (descriptions);
-  - `FileInterface.lean`;
-  - `Confinement.lean`;
-  - `Statements5.lean`.
-- **Order:**
-  1. this specification corrected and approved;
-  2. L1 definitions and statements, then the correspondence review and its approval;
-  3. proofs;
-  4. witnesses: standard registry with resolve and migration, Session Provider, User executor, User Interaction, Auth Service, a pure Agent, a Model Provider with one-shot inference, a Workspace-aware native Tool, the MCP adapter;
-  5. runs;
-  6. the four gates at every stage, with the full build re-confirming D0.
+  - `UserInteraction.lean`, with its observation relation;
+  - `Operations.lean` (descriptions; D8 (i), (ii));
+  - `CompositionStatements.lean` (the revision 5 statements; the draft's `Statements5.lean`).
+- **Not separate modules** (the draft's names):
+  - `Purity.lean`: Pu1 is a property of the Agent witness (no external input type); SEL-19 has no Lean statement (D16 finding 2);
+  - `FileInterface.lean`: the file interface is an `Op` instance of a Workspace (D8), with $H_W^{\mathrm{file}}$ external;
+  - `Confinement.lean`: SEL-21 is `CapabilityFlow` (`CompositionStatements.lean`) and `capability_flow` (`Proofs/CapabilityFlow.lean`).
+- **Proofs (L2):** `Proofs/` (D16 tables, D17.8–D17.12).
+- **Witnesses (L3):** `Witness/StandardRegistry.lean`, `StandardRegistryCore.lean`, `StandardRegistryService.lean`, `SessionProvider.lean`, `SessionInitialization.lean`, `UserExecutor.lean`, `UserInteraction.lean`, `Tool.lean`, `ToolInstances.lean` (Auth Service, Model, native Tool, MCP adapter and Sandbox as instances), `Workspace.lean`, `ConfiguredProvider.lean`, `Agent.lean`.
+- **Runs (L4):** `Runs/` (D18.2).
+- **The four gates** at every stage, with the full build re-confirming D0.
 
 ## D14. Acceptance (runs; criteria checked explicitly, one or more runs)
 
@@ -1325,3 +1328,59 @@ Then at `j`, `parent_j(U) = R` through `f⁺` (D3.1 `ParentAt`), and `U` owns `e
 - the User Provider's configured policy;
 - `U`'s acceptance;
 - the retention.
+
+## D18. SEL completion and final verification (2026-12-09)
+
+After the eighteenth review (interface audit, `reports/2026-12-09-sel-interface-audit.md` §12), SEL was completed as one task: Phase B (B1–B7), then the final verification (S5 runs, correspondence, naming, the four gates). No contract definition of Core v0.1.0 or a lower model changed; no new general definition beyond the three approved in §12 (`MembersResult`, `Visible`, the task-result grounding).
+
+### D18.1 Phase B: the library's witnesses
+
+| Item | Lean | Contract proved for the witness |
+|---|---|---|
+| B1 Registry: `register`, `unregister`, `lookup`, `list`, `members` answered; `leave` (m2); Detach removes aliases; `CoreSilent` narrowed to `CoreAnswers` | `Witness/StandardRegistry.lean`, `StandardRegistryCore.lean`, `StandardRegistryService.lean` | `satisfies_contract` and `satisfies_contract_throughout` (D3.2–D3.5); `joint_contract`, `joint_contract_throughout` (with Core's `Registry.Contract`); `listing_contract` (sound and complete over the Core table, `TableAgrees`); `members_listed` (`MembersResult`) |
+| B2 Configured Provider | `Witness/ConfiguredProvider.lean` | Core contract P (`satisfies_contract`, `..._throughout`); SEL9's effect obligation with `InitLinked` and `InitTyped` (`provisioning_obligation`) |
+| B3 Auth Service | `Witness/ToolInstances.lean` (`ToolWitness.authorized`) | T0–T3 (the generic Tool witness's); `Auth.Sound` (`authorized_sound`) |
+| B4 Workspace | `Witness/Workspace.lean` | T0–T3 from Tool summaries (`contract_of_summaries`); W0–W3 with narrowing by dup across the caller's end (`satisfies_contract`) |
+| B5 Model, native Tool, MCP adapter, Sandbox | `Witness/ToolInstances.lean` (`ToolWitness.described`) | T0–T3; description soundness D8 (i)–(ii) (`described_sound`); $H_{\mathrm{ops}}$, $H_{\mathcal F_T}$, $H_{\mathrm{MCP}}$ external |
+| B6 User executor task results; egress | `Session.lean` (`TaskResults`, `ResultsGrounded`, `Item`, `Visible`), `UserInteraction.lean` (observation), `Witness/UserExecutor.lean` | I0–I4, `ResponsesAuthorized` (`satisfies_contract_throughout`); `results_grounded` (a result only from a reply read through the endpoint of the original dispatch) |
+| B7 Agent: transfer outputs, E3 acceptance, program-managed keys | `Witness/Agent.lean` | A1–A2 (statements unchanged), `accepts_environment` (Core C6.1), `calls_keyed` (A3) |
+
+### D18.2 Runs (D14)
+
+Every run is a concrete CEM run from a stated initial configuration. On each run the four general theorems are applied: P-1 (`programs`), S-1 (`typed_run`), `RunHypotheses`, and each witness's contract on its retained history at every prefix (`…_satisfies_contract_throughout`). Facts computed on a run (`by decide`) are kept apart from these applications.
+
+| Criterion | Lean | Transitions | Covered | Not covered, and why |
+|---|---|---|---|---|
+| S5-A Bootstrap | `Runs/Bootstrap.lean` | Core run C (20), unchanged | a standard provider registered in Root (`registered`) and provisioning by configuration (`configured_effect`, `provisioning_obligation`: `InitLinked`); contract P throughout for the configured provider, contract R for Root | — |
+| S5-B Environments | `Runs/Environments.lean`, `Runs/EnvironmentsAdmin.lean` | 14; 22 | a Session $(R,U)$ initialized by D4.2 from an external `createSession` with E0, $\operatorname{Fwd}=\bot$ and no User Provider in $R$'s table; the initial admin end $e^-\in\mathit{Mgmt}_0$, $e^+$ moved to $U$ and $SP$ keeping none of the ends it handed over (`ready`, `sp_keeps_none`; `session_handover`, `session_ready` applied); a valid credential without $\operatorname{Allow}(u,c,\mathsf{createSession})$ dropped and never provisioned; contract P and the effect obligations for the Session Provider and the User Provider, I0–I4 for $U$; a `grantAdmin` through a non-admin end refused ($\mathit{Mgmt}$ unchanged); a private provider registered with a description through an admin end; a nested registry resolving it through its parent | E2 for the Session (D14 asks for E0 **or** E2; E0 is shown); the admin run starts from a given configuration (provisioning by configuration is S5-A, Session initialization the Environments run) |
+| S5-C Resolution | `Runs/Resolution.lean`, `Runs/ResolutionLimits.lean` | 29; `Cycle` 27, `Delayed` 24 | upstream binding of the Model Provider; two outstanding forwards answered in reverse order, each request with its own binding; a locally denied name refused and not forwarded; budget 0 answered locally; `Fwd = ⊥` answers locally, and its contract excludes every forward (`no_forward_of_contract`, `fwd_bot_never_forwards`); a cyclic parent graph stopping after 3 forwards (`cycle_stops`); a delayed answer ignored and a later forward with a new key | — |
+| S5-D Authorization and routing | `Runs/Routing.lean` | 39 | deferred dispatch: accepted, target resolved through `R` over later commits, dispatched later, task result grounded in the original dispatch (`results_grounded` throughout); a retry while accepted dispatches nothing; a retry after dispatch keeps the receipt, `Visible` to the principal; another principal's valid credential not admitted (`BoundAuthorized`); an unregistered target never dispatched; a register through a non-admin end dropped; the far end moved before the read, so SEL-15's retention hypothesis fails and the reply comes from the new owner | a wrong *action* refused by the target (D14 asks for a wrong target **or** action; the target is shown); the register uses a non-admin client end, not an end a lookup returned (an end a lookup returns connects to the service, never to the registry, so it cannot reach `R` at all); SEL-15 shown by computation, not applied as a theorem |
+| S5-E Migration | `Runs/Migration.lean` | 31 | migration with consent (member notice, `migrateOut`, offer with a dup-allocated id, consent, Detach + Transfer, `moved`, Attach); an already-read request answered by `R₁` before the transfer; an unread request kept in the payload, accessible to and answered by `R₂`; an existing binding still usable; an offer through an end outside `MigAllow` and a `moved` without consent not acted on | the negative cases are shown as "no consent or Attach possible, state unchanged" (ignoring is always permitted); `migrateOut` refused for a registry member is not exercised (no member is a registry) |
+| S5-F User Interaction | `Runs/UserInteraction.lean` | 27 | a question pending over several activations and resolved later; a direct and a delegated response; a wrong responder refused; a duplicate answered with the recorded resolution; an unauthorized user cannot see a resolved result (`non_observer_not_visible`); a response for a request a restore dropped refused | `Visible` is computed on committed data (observation is an External API read, not a commit) |
+| S5-G Agentic and external | `Runs/Agentic.lean`, `Runs/ExternalAuthorization.lean`, `Runs/AgenticResources.lean`, `Runs/AgenticFiles.lean` | 26; 34; 24 | a pure Agent with keyed inferences to a Model Provider and a call to a native Tool, a second inference on the results, Worker replacement; A1–A2, A3 key uniqueness, Pu1, T0–T3 throughout; a non-pure Agent fails Pu1; external authorization (consent flow, incomplete flow, wrong resource, authenticated user without `Allow`, invalid credential) on a concrete Auth Service instance, `Auth.Sound`; the Agent binds the Model Provider once through a standard registry (`resolved_once`) and makes three inferences over the binding, each on the previous result; it reads a Skill through the Workspace file interface within scope (W0–W3 throughout) and uses a Sandbox and an MCP adapter (described instances, `described_sound`) | the binding, files and native Tool parts are three runs from separate configurations, not one chained run; in the files run the Agent reaches the services through initial ends; the Auth Service is checked on its D5 relations, not as an executor in a run (its T0–T3 are the generic Tool witness's, exercised on S5-G and S5-H); Workspace refusal, narrowing and attach are not exercised (W0–W3 hold throughout); $H_{\mathrm{MCP}}$, $H_{\mathrm{ops}}$ and Sandbox isolation are external |
+| S5-H Recovery and confinement | `Runs/Recovery.lean`, `Runs/Confinement.lean` | 24; 9 | a Tool commit that fails after its external call (no committed result, no claim about the external effect); a keyed retry returns the receipt; same key with a different request ignored; a restore and declared uncertainty (T3); SEL-21 applied to a segment with every hypothesis checked: the second Session holds no protected end; a transfer to an intermediary outside `H` falsifies the transfer hypothesis exactly at its commit (`transfer_hypothesis_fails`, `step_clauses_hold_elsewhere`, `protected_end_leaves`) | the confinement run's executors run no program (SEL-21 does not depend on programs); Sessions are represented by their executors |
+
+
+### D18.3 Correspondence corrections made in the final verification
+
+- **D13** module list corrected to the modules as built (audit finding 7).
+- **D8 (iii)** is the external Worker hypothesis $H_{\mathrm{ops}}$, not part of description soundness (audit finding 8); `Operations.lean`'s doc comment says the same. `Operations.Sound` is unchanged.
+- **D11:** SEL-17 is also exercised by the Auth Service instance (`authorized_sound`), SEL-20 by the described instances (`described_sound`); SEL-21 is applied on run S5-H (`Runs/Confinement.lean`). No kind changes.
+- **D16:** the correspondence table stands; Phase B adds `MembersResult` (D3.2 `members`), `CoreAnswers` (replacing `CoreSilent`), `TaskResults`/`ResultsGrounded`/`Visible` (D4.3 egress) and the User Interaction observation relation (D6 `Obs`), as approved in the eighteenth review.
+
+### D18.4 Naming
+
+New identifiers in Phase B and the runs follow CLAUDE.md's conventions: predicates and types `UpperCamelCase`, functions `lowerCamelCase`, theorems `snake_case` with `lowerCamelCase` identifiers kept inside. Run-local witness values keep the specification's one-letter symbols (`W`, `WT`, `I`), as local symbols do. The glossary terms are kept (retained history vs trace, restore vs recovery, Worker, commit vs execution). No rename was needed.
+
+### D18.5 Limitations
+
+- **External hypotheses** stay hypotheses: $H_{\mathcal F_T}$, $H_{\mathrm{NR}}$, $H_{\mathrm{ops}}$, $H_{\mathrm{MCP}}$, $H_W^{\mathrm{file}}$, $H_{\mathrm{auth}}$, $H_{\mathrm{cred}}$, $H_K$, $H_{\mathrm{pure}}$, $H_{\mathrm{svc}}$ and External API observation. No external service, storage, model, MCP server or human is modelled; SEL-19 has no Lean statement (D16 finding 2).
+- **Composition hypotheses** (retention, EnvKept, the requester's caller discipline, CanonicalNames, InitialNames) are hypotheses of the theorems, discharged on the runs where a theorem is applied, never execution restrictions.
+- **Witnesses are representative, not exhaustive** (completion minimality): each standard executor has one witness meeting its contracts; the witnesses' own choices (one transition per commit, FIFO intake, ignoring as the form of refusal, scripted clients and targets in runs) are recorded in their headers and are not SEL requirements.
+- **Runs are representative**: one or a few runs per S5 row, from stated configurations; the cases not covered are listed per row in D18.2 with their reasons.
+- **Not proved:** liveness and progress (a read, an answer or a completion happening), physical isolation or secrecy, SEL-A (optional), registry migration (deferred, D3.5).
+
+
+### D18.6 Gates
+
+On `docs/sel-spec` after the last run: build succeeds (159 jobs); `Checks.lean` elaborates with 752 axiom reports, none naming an axiom other than `propext` and `Quot.sound`; no `sorry`, `admit` or `axiom`; `leanchecker` exits 0. `git diff v0.1.0` on Foundation, EM, DEM, SEM, CEM and Core (Lean and specifications) is empty. The gate script now joins a report that Lean wraps over several lines before matching it (long run theorem names were wrapped); the check itself is unchanged.

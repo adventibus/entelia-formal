@@ -17,7 +17,11 @@ echo "build exit=$c"; [ $c -eq 0 ] || { tail -20 "$log/build"; fail=1; }
 
 # 2. Axioms: Checks.lean elaborates (exit status 0), prints at least one axiom report, and every
 #    report names only propext and Quot.sound.
-lake env lean Checks.lean >"$log/checks" 2>&1; c=$?
+lake env lean Checks.lean >"$log/checks.raw" 2>&1; c=$?
+# Lean wraps a long report over several lines: join each report's continuation lines first.
+awk '{ if (buf != "") sub(/^ +/, ""); buf = (buf == "") ? $0 : buf " " $0
+       if (buf ~ /depends on axioms: \[/ && buf !~ /\]/) next
+       print buf; buf = "" } END { if (buf != "") print buf }' "$log/checks.raw" >"$log/checks"
 echo "Checks.lean exit=$c"; [ $c -eq 0 ] || { grep -m5 error "$log/checks"; fail=1; }
 reports=$(grep -cE "depends on axioms|does not depend on any axioms" "$log/checks")
 bad=$(grep -E "axioms|error" "$log/checks" | grep -vE "depends on axioms: \[(propext|Quot.sound)(, (propext|Quot.sound))?\]|does not depend on any axioms")

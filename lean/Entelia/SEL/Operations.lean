@@ -5,13 +5,15 @@
   A description may declare operations `o` with an input contract `In_o` and a result contract
   `Out_o`. Description soundness of a Tool: (i) every call it accepts is of a declared operation
   and satisfies its input contract; (ii) every result its external semantics can introduce for a
-  call of `o` satisfies `Out_o` for that input; (iii) it performs no undeclared operation
-  (covered by (ii): only calls of declared operations have results). Satisfying `In_o` does not
+  call of `o` satisfies `Out_o` for that input. That the Tool's Worker performs no undeclared
+  operation is the external hypothesis `H_ops` (a Worker property, not visible in committed
+  executions), with no definition here; within the model, (ii) already gives results only to calls
+  of declared operations. Satisfying `In_o` does not
   oblige the Tool to accept, and no completion is claimed. SEL-20 (ok-results received by a
   caller satisfy `Out_o`) is derived from SEL-4 with T1.
 
-  The MCP adapter is a witness, not a kind; `H_MCP` and the Workspace file interface's storage
-  hypothesis `H_W^file` are external and have no definition here.
+  The MCP adapter is a witness, not a kind; `H_ops`, `H_MCP` and the Workspace file interface's
+  storage hypothesis `H_W^file` are external and have no definition here.
 -/
 
 import Entelia.SEL.Tool
