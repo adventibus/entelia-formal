@@ -1,6 +1,6 @@
 # Entelia — Execution Machine (EM)
 
-**Released in v0.1.0 (2026-12-08).** **Mathematical specification, rewritten 2026-12-05** · Depends on the verified Capability Channel Machine $\mathsf M_5$ ([`foundations.md`](foundations.md), `lean/Entelia/Foundation/`). Rationale: [`redesign.md`](redesign.md). Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
+**Released in v0.1.0 (2026-12-08).** **Mathematical specification** · Depends on the verified Capability Channel Machine $\mathsf M_5$ ([`foundations.md`](foundations.md), `lean/Entelia/Foundation/`). Rationale: [`../reports/2026-12-05-redesign-rationale.md`](../reports/2026-12-05-redesign-rationale.md). Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
 
 The earlier EM, with thirteen result kinds, is in the Git history at `4ff51d2`. The Lean definitions of this specification are in `lean/Entelia/Execution/` (E10).
 
@@ -368,7 +368,7 @@ Statement corrections made while proving: E-T1, where a channel name can be clos
 
 The EM is complete. Like the Foundation, it changes only for a demonstrated deficiency, never to simplify DEM proofs.
 
-## E12. Worker semantics (approved 2026-12-06, formalized)
+## E12. Worker semantics
 
 The EM defines how a given legal execution is applied. It does not define the relation between the machine and the Worker that produces executions: which executors must be executed, what each outcome of a Worker's computation means, and what survives a Worker's failure. This section was approved on 2026-12-06 and is formalized in Lean (E12.6).
 
@@ -477,7 +477,7 @@ An executor that does not declare it stays executable. A program that must run a
 | A replacement Worker resumes from the committed state | Legality, $\operatorname{Executable}$ and the basis are functions of $k$ alone, and no Worker state is part of $k$. |
 | An execution is not applied twice in recovery | The basis condition below. |
 
-**The basis condition (proposed).** The basis of $k=(M,J,\eta)$ is $\operatorname{Basis}(k)=(\eta,\lvert J\rvert)$, the restore generation (E3) and the journal length. A proposal names the basis on which it was computed, $(a,w,(g,i))$, and it is applied only if $(g,i)=\operatorname{Basis}(k)$.
+**The basis condition.** The basis of $k=(M,J,\eta)$ is $\operatorname{Basis}(k)=(\eta,\lvert J\rvert)$, the restore generation (E3) and the journal length. A proposal names the basis on which it was computed, $(a,w,(g,i))$, and it is applied only if $(g,i)=\operatorname{Basis}(k)$.
 
 The position alone is not enough: after $\lvert J\rvert=5\xrightarrow{\text{commit}}6\xrightarrow{\mathsf{restore}(5)}5$, a proposal computed at position $5$ would be accepted again. A commit keeps $\eta$ and extends $J$, and a restore sets $\eta+1$ (E6). So the basis strictly increases, lexicographically, along every run, and no new state or identity is needed. Rule 2:
 - **Why necessary:** after a Worker fails between commit and acknowledgement, a resubmission of the same $w$ is in general legal on the new state: a write applied twice doubles its effect. Today's commit admits this.
@@ -538,7 +538,7 @@ The position alone is not enough: after $\lvert J\rvert=5\xrightarrow{\text{comm
 - **E-F (progress).** Assume opportunity fairness, and that the Worker's computations for $a$ eventually end without failure, with a legal proposal on the current basis. Then an executor that stays executable eventually has a commit. A program that never declares $()$ keeps being executed: that is its semantics.
 - **Quiescence.** Under the selection contract, $\operatorname{Executable}(k)=\varnothing$ means that no new execution starts. Without external input or a restore, the machine stays at $k$. In the DEM this is a transition-level stop (D12).
 
-**Decisions (approved 2026-12-06).**
+**Decisions.**
 1. Worker semantics as above, with $\operatorname{Executable}$ the only new concept.
 2. Only the empty execution removes an executor from $\operatorname{Executable}$. Its record carries the context the Worker processed, and the executor is executable again exactly when its current context differs from it.
 3. $\operatorname{Executable}$ governs the start of executions (the selection contract), never commit.

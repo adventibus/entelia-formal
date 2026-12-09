@@ -1,8 +1,8 @@
 # Entelia-Core
 
-**Released in v0.1.0 (2026-12-08).** **Reordered 2026-12-07 (approved with the contracts): Part I System Model (C0–C8), Part II Programming Model (C9), Part III Interfaces (C10), Part IV Witnesses, formalization and records (C11, C12); map at the end.** **Restructured 2026-12-07 (approved): the system composition model, formerly SEL0–SEL3 and SEL5–SEL7 of [`sel.md`](sel.md), the general part of SEL4, and the actual system's initial configuration from the former Core (now CEM, [`cem.md`](cem.md)). Every definition, theorem, hypothesis and approval is unchanged; only labels and references change (map at the end). C9 (Standard Program Model) approved and closed 2026-12-06 (formalized: C-L1–C-L3). C7 (bootstrap) approved 2026-12-06. C11.1 and C11.2 approved 2026-12-07 with the register correction. C2–C8 and C4–C6 approved 2026-12-07; C3.7 approved as a form; final completion scope approved 2026-12-07; **Core closed 2026-12-07 after its closing review (C12.3); closure approved at `d904c95`: definitions, contracts and theorem statements fixed unless a genuine mathematical deficiency is established** · Programs over CEM ([`cem.md`](cem.md)), used unchanged, and through it over the SEM, the DEM and the EM. Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
+**Released in v0.1.0 (2026-12-08); closed: definitions, contracts and theorem statements are fixed unless a genuine mathematical deficiency is established.** Part I System Model (C0–C8), Part II Programming Model (C9), Part III Interfaces (C10), Part IV Witnesses, formalization and records (C11, C12). Programs over the CEM ([`cem.md`](cem.md)), used unchanged, and through it over the SEM, the DEM and the EM. Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md). The approval records are C12.6; the development history is in [`../reports/development-history.md`](../reports/development-history.md); the label maps of the 2026-12-07 restructuring (from the former SEL0–SEL7 and the former Core, now the CEM) are at the end.
 
-Items marked **(derived)** add no definition: they say how CEM semantics are used. Items marked **(proposed)** add a definition, a program contract or an assumption. Each carries the four answers of the design rules (why necessary, why this model, why not derived, what it excludes) and waits for approval. C12.1 lists open points and the features removed under design rule 0.
+Items marked **(derived)** add no definition: they say how CEM semantics are used. Every other definition, program contract or assumption carries the four answers of the design rules (why necessary, why this model, why not derived, what it excludes). C12.5 lists the features removed under design rule 0.
 
 # Part I. System Model
 
@@ -10,7 +10,7 @@ Items marked **(derived)** add no definition: they say how CEM semantics are use
 
 The Foundations, the EM, the DEM and the SEM are general mathematical models; CEM is their concrete instance, on which any program runs. **Entelia-Core defines the common semantic contracts that make arbitrary CEM executors interoperable and composable into a coherent execution system** (purpose approved 2026-12-07, C2.1). The CEM guarantees that executors can run and exchange messages; Core gives the common meanings by which arbitrary programs discover their execution environments, request and receive new executors, interact directly, construct new environments, and take compositions apart again, all by ordinary program execution under the CEM's execution contract. Executors and execution environments alike are built by programs.
 
-**Completion criterion (revised and approved 2026-12-07).** Core is complete when it provides three things:
+**Completion criterion.** Core is complete when it provides three things:
 - **Definitions:** the minimal contracts and standard programs by which independently developed executors interact and compose (C3–C7, C9, C11).
 - **Theorems:** the general safety and composition properties for every program satisfying those contracts, each under its stated hypotheses (C8).
 - **Realizability:** programs satisfying the contracts exist, and concretely constructed systems meet the hypotheses of the general theorems. Representative runs show contract conformance, system composition, external provisioning and independent decomposition (C12.3).
@@ -57,12 +57,12 @@ Core can use these facts; it cannot change them.
 | Create, connect, register, discover and give access are compositions | `cem.md` K6 | Root and provider protocols are compositions, not operation kinds. |
 | Registration consistency, discovery, provisioning and access | `cem.md` K8, `registry_program_entries_owned`, `lookup_connects_requester`, `provision_connects_child`, `provisioned_child_reaches_registry`, `owner_kept_along_segment` | C11.2 and C11.3 instantiate them. |
 | An executor ends only by itself, in a fresh activation, owning no endpoint | `cem.md` K7 | No Core or SEL executor, the superuser's included, can end another. |
-| External ingress, egress and acknowledgement; effects may repeat; restore does not undo them | `cem.md` K4, DEM D7 | Effect assumptions are $H_{\mathcal F}$ (C3.7; for tools, `sel.md` SEL5). |
+| External ingress, egress and acknowledgement; effects may repeat; restore does not undo them | `cem.md` K4, DEM D7 | Effect assumptions are $H_{\mathcal F}$ (C3.7; for tools, `sel.md` SEL4). |
 | To observe new arrivals, a Worker releases its right and acquires a new one | `cem.md` K4, DEM D-V2 | Continuous interaction is a sequence of activations. |
 | An executor waiting for external input does not declare $()$ | `cem.md` K4, E12.3 | User, Session and Agent stay executable while they wait. |
 | Registry and provider are roles; the composition theorems mention no type | `cem.md` K9 | Root and the Generic Provider are Core types playing those roles. |
 
-## C2. Method and principles (approved 2026-12-07)
+## C2. Method and principles
 
 ### C2.1 Method
 
@@ -70,7 +70,7 @@ Core can use these facts; it cannot change them.
 - Core programs are the CEM programs satisfying its contracts.
 - Core adds no state, transition or primitive.
 
-**Top-level principles** (approved 2026-12-07, C12.6). Every Core definition and theorem is judged by them.
+**Top-level principles.** Every Core definition and theorem is judged by them.
 
 1. **Independent development.**
    - An executor can be written knowing only the shared contracts, never another executor's representation, algorithm or implementation.
@@ -171,7 +171,7 @@ Core can use these facts; it cannot change them.
 
 No contract refers to a counterpart's ownership, data or program. Every condition on another executor is a hypothesis of a theorem.
 
-## C3. Common executor contracts (C3.1–C3.3 derived; C3.4–C3.6 approved 2026-12-07; C3.7 approved 2026-12-07 as a form)
+## C3. Common executor contracts (C3.1–C3.3 derived)
 
 **C3.1 Request and answer.** A request is a message written by the owner of $p$ to $h(p)$; an answer is written back over the same channel. The answer goes to whoever owns $\bar p$ when it is committed, which need not be the executor that wrote the request (Rule 5.6).
 
@@ -185,7 +185,7 @@ No contract refers to a counterpart's ownership, data or program. Every conditio
 - **Provenance (G5, with $h=0$ in $M_0$):** an occurrence read through $\bar c$ was written through $c$ by the owner of $c$ at the time of writing, in the replayed history, and symmetrically.
 
 
-### C3.4 X1 Policy-conforming answers (narrowed 2026-12-07)
+### C3.4 X1 Policy-conforming answers
 
 - **Requirement.** Standard request-driven operations (lookup, provisioning, Create, Register) respect the role's policy: an operation a role performs *as the answer to a request* was requested and accepted by its policy. In the R-4 form: executes the request $\Rightarrow$ accepted the request. Nothing else: no request–answer tracking, no message origin, no authentication.
 - **Policy is not authorization.** $\operatorname{Allow}$, $\operatorname{Accepts}$ and $\operatorname{Prov}$ are arbitrary developer-defined semantic policies (resources, names, anything the program decides on its view). Authentication, user identity, credentials and specific access control are SEL's.
@@ -198,7 +198,7 @@ No contract refers to a counterpart's ownership, data or program. Every conditio
 - **Operation scope.** The ok-answer is the role's own declaration, in its own history, that it executed a request; it is what tells a request-driven operation apart from the same steps done for the role's own purposes. Internal spawns and channel operations, self-directed work and externally initiated provisioning write no ok-answer and are unconstrained. Roles with disjoint request classes compose in one executor without constraining each other.
 - **What is not required.** No assignment of distinct answers to distinct requests, no exclusive effect steps (one table update may ground two identical $\mathsf{register}$ answers), no tracking of who wrote the request or who reads the answer. The order is by commit index only; inside a commit the steps are in any legal order, so the correspondence is semantic, in the committed history, not causal.
 - **Theorem (R-4 shape, `answer_accepted`).** On a history satisfying the contract, an ok-answer to a request of the role's class comes from a read of that request through the same end, no later, accepted by the policy at its read.
-- **Removed (2026-12-07).** Theorem X-1 (`RequestResultAssociation`, `ResultHandover`), the injective answer assignment and disjoint channel operations. X-1 claimed request provenance, result correspondence for the requester and capability handover from what the requester observes: that is message origin and counterpart attribution, which Core does not need. Handover is a fact of the role's effect steps (R-5, V-2′); composition uses the role theorems directly (C6.4). The general provenance result (`Contract/Proofs/Origin.lean`) stays as a consequence of the CEM; Core does not depend on it.
+- **Removed.** Theorem X-1 (`RequestResultAssociation`, `ResultHandover`), the injective answer assignment and disjoint channel operations. X-1 claimed request provenance, result correspondence for the requester and capability handover from what the requester observes: that is message origin and counterpart attribution, which Core does not need. Handover is a fact of the role's effect steps (R-5, V-2′); composition uses the role theorems directly (C6.4). The general provenance result (`Contract/Proofs/Origin.lean`) stays as a consequence of the CEM; Core does not depend on it.
 - **Witness.** Accepted-work and result fields in the Standard Programs. This is one sufficient strategy.
 
 ### C3.5 X2 Stop
@@ -227,7 +227,7 @@ No contract refers to a counterpart's ownership, data or program. Every conditio
 
 ### C3.7 External implementation contracts
 
-**C3.7 External implementation contracts (moved from SEL4 2026-12-07, general part; approved 2026-12-07 as a form for external implementation contracts only, with no theorem of its own).** A program that uses external functionality is an SEM program relation with a parameter $\mathcal F$: the contract of the external functionality it uses.
+**C3.7 External implementation contracts (a form for external implementation contracts only, with no theorem of its own).** A program that uses external functionality is an SEM program relation with a parameter $\mathcal F$: the contract of the external functionality it uses.
 
 $$\mathcal B_\tau[\mathcal F],\qquad \text{guarantees of the form}\quad \underbrace{H_{\mathcal F}}_{\text{external assumptions}}\ \wedge\ \underbrace{\operatorname{Conforms}_A}_{\text{programs}}\ \Longrightarrow\ G.$$
 
@@ -235,7 +235,7 @@ $$\mathcal B_\tau[\mathcal F],\qquad \text{guarantees of the form}\quad \underbr
 - **Where its correctness lives.** That a Worker's results lie in $\mathcal F$ is part of conformance to $\mathcal B_\tau[\mathcal F]$, so it is a hypothesis on that Worker, never a consequence of the model. Assumptions about effects outside the state (an effect happened, happened once, is idempotent) are $H_{\mathcal F}$.
 - **What "external" means.** Not defined by Entelia. It need not be a separate process or server: a library the Worker runs is external in this sense.
 
-SEL specifies each of its programs in this form under five headings (`sel.md` SEL2.1): internal semantics, external semantics, interface contract, guarantees, limits.
+SEL specifies each of its programs in this form (`sel.md` SEL0: initial data, accepted requests, committed effect, results, supplied capabilities, external-implementation hypotheses).
 
 - **Why necessary.** Agents, tools, identity providers, storage and models change independently of Entelia. Guarantees must hold for any implementation meeting a contract, and must say which assumptions are the implementation's.
 - **Why Core.** Core is the first model that gives particular programs (C11.1–C11.3); the general form is independent of SEL, which uses it for Agent- and Tool-specific contracts.
@@ -244,13 +244,13 @@ SEL specifies each of its programs in this form under five headings (`sel.md` SE
   - Core or SEL definitions of reasoning, planning, tool algorithms, authentication protocols, role models or storage;
   - any Core or SEL guarantee about external functionality itself (correct answers, goal achievement, exactly-once effects).
 
-Every program of C11.1–C11.3 and of SEL (`sel.md` SEL3–SEL5), and a Standard Program $\mathsf P[\mathcal F]$, uses this form. Effect assumptions specific to tools are in `sel.md` SEL5.
+Every program of C11.1–C11.3 and of SEL (`sel.md`), and a Standard Program $\mathsf P[\mathcal F]$, uses this form. Effect assumptions specific to tools are in `sel.md` SEL4.
 
 ## C4. Provider
 
-The approved Generic Provider (C4.1) and the semantic Provider contract P (C4.2), of which the Generic Provider is the standard witness.
+The Generic Provider (C4.1) and the semantic Provider contract P (C4.2), of which the Generic Provider is the standard witness.
 
-### C4.1 Generic Provider (approved 2026-12-07)
+### C4.1 Generic Provider
 
 **Policy.** As in C11.3, with $G\subseteq O^\Lambda$ the provider's own endpoints that it gives access to:
 $$\operatorname{Prov}(\Lambda,x,\rho,\mathit{req},s',\langle\tau,s_0\rangle,G),\qquad \rho\in O^\Lambda\sqcup\{\mathsf{ext}\},$$
@@ -281,7 +281,7 @@ together with the environment clause of C6.1. The provider's own environment, an
 
   These owners do not change within the commit. The only endpoints transferred are new ones, and $\bar\rho$ and $\bar k$ existed before the commit, so neither is new. The child takes no step in the commit. The structural half, which endpoints a commit can give a new executor, needs no conformance (C11.3.1). This extends C11.3.1 from one access endpoint to $G$ and states the self-target cases; C11.3.1's $a$ is $o(\bar\rho)$.
 
-### C4.2 Provider contract P (approved 2026-12-07)
+### C4.2 Provider contract P
 
 - **Requirement.**
   - Children created by policy, with exactly the policy's initial capabilities.
@@ -292,7 +292,7 @@ together with the environment clause of C6.1. The provider's own environment, an
   - for the $G$ that $\operatorname{Prov}$ chose, a dup across each $k\in G$ with the transfer of its new end over $q$;
   - if $\rho\neq\mathsf{ext}$, a dup across $q$ whose new end $g$ is transferred over $\rho$.
 
-  And, in the commit containing $S$, the endpoints given to $b$ are exactly those of $S$: $\bar e$, $h$ and the $f_k$. "Given to $b$" is read semantically, whatever steps do it (approved 2026-12-07): $b$ holds $\bar e$ from the spawn, and a step gives it one more endpoint exactly when it transfers over, or dups across, an endpoint whose dual $b$ already holds (Rules 5.5, 5.6); $b$ takes no step in that commit and loses nothing. This set is computed from the commit's steps (`Provider.childHeld`), with no list of permitted paths. The earlier parenthetical "transferred over $q$ or allocated across $q$" missed $g$ before its transfer and far access ends the provider holds itself. V-2 is proved from it through the correspondence of `Provider.childHeld` with the actual ownership after the commit, under legality and CanonicalNames.
+  And, in the commit containing $S$, the endpoints given to $b$ are exactly those of $S$: $\bar e$, $h$ and the $f_k$. "Given to $b$" is read semantically, whatever steps do it: $b$ holds $\bar e$ from the spawn, and a step gives it one more endpoint exactly when it transfers over, or dups across, an endpoint whose dual $b$ already holds (Rules 5.5, 5.6); $b$ takes no step in that commit and loses nothing. This set is computed from the commit's steps (`Provider.childHeld`), with no list of permitted paths. The earlier parenthetical "transferred over $q$ or allocated across $q$" missed $g$ before its transfer and far access ends the provider holds itself. V-2 is proved from it through the correspondence of `Provider.childHeld` with the actual ownership after the commit, under legality and CanonicalNames.
 
   Spawns that are not provisioning effects, for example a provider's own helpers, are unconstrained.
 - **Restriction and why.** "Exactly" is needed for V-2's equality: without it a provider could give a child capabilities its policy did not choose. It excludes only other transfers to that child in its creating commit.
@@ -311,9 +311,9 @@ together with the environment clause of C6.1. The provider's own environment, an
 
 ## C5. Registry
 
-The approved Generic Registry (C5.1) and the semantic Registry contract R (C5.2), of which the Generic Registry is the standard witness.
+The Generic Registry (C5.1) and the semantic Registry contract R (C5.2), of which the Generic Registry is the standard witness.
 
-### C5.1 Generic Registry (approved 2026-12-07)
+### C5.1 Generic Registry
 
 $\mathsf{Registry}[\operatorname{Allow},\operatorname{Prov},\mathrm{Res}]$, a Standard Program (C9).
 
@@ -337,13 +337,13 @@ $\mathsf{Registry}[\operatorname{Allow},\operatorname{Prov},\mathrm{Res}]$, a St
 | ordinary provisioning | through $p$ (C4.1, $\rho=p$) | handed over to the owner of $\bar\rho$; not registered |
 | external provisioning | as external input (C4.1, $\rho=\mathsf{ext}$) | reached through the External API if the deployment exposes it; not registered unless the policy also records it |
 
-A registry need not register what it creates. The Session Provider (SEL3) uses external provisioning with no new mechanism.
+A registry need not register what it creates. The Session Provider (`sel.md` SEL7.2) uses external provisioning with no new mechanism.
 
 **Initialization.** An initial state $x_0$ of a registry type satisfies $\operatorname{RInit}$:
 - the names of $D_0$ are distinct, and $\operatorname{ran}(D_0)\cap\mathrm{Res}(x_0)=\varnothing$ (local, on $x_0$);
 - every endpoint of $D_0$ is owned by the registry once it exists: in $M_0$, $\operatorname{ran}(D_0)\subseteq O_r$; for a registry created at run time, $\operatorname{ran}(D_0)\subseteq O'_b$, the endpoints the creating commit gives it (V-2). Names of channels allocated in that commit are actual only under CanonicalNames.
 
-The empty table is the special case. A Session (SEL3) is a registry created with a non-empty table of its access ends.
+The empty table is the special case. A Session's registry (`sel.md` SEL7) is created with a non-empty table of its access ends.
 
 **Parameters.**
 - $\operatorname{Allow}(\Lambda,x,p,\mathit{req})$: which requests the registry accepts, through which endpoint, on its view and state.
@@ -366,7 +366,7 @@ The empty table is the special case. A Session (SEL3) is a registry created with
 - $\operatorname{Prov}_r(\mathsf{create}(n,k))=\langle\tau_k,\operatorname{init}(k)\rangle$, with no access endpoints.
 - $\mathrm{Res}=\{e_0^-\}$ is the register correction.
 - C11.2.2 is exactly this instance. In Root, Register is done by the handler, so its conditions are evaluated at intake, which is also when it executes.
-- **Legacy and revised.** The approved C11.2 does not ask $\operatorname{init}(k)$ to record a RegistryRef. Its theorems and the concrete run `BootstrapRun` keep their statements and stay valid as they are. The *revised* Root instance adds the C6.1 clause for E1: when $\tau_k$ uses a registry, $\operatorname{init}(k)$ records $\mathsf{Endpoint}$ of the child's spawn end. No theorem about the old `rootProgram` is read as establishing this clause.
+- **Legacy and revised.** C11.2 does not ask $\operatorname{init}(k)$ to record a RegistryRef. Its theorems and the concrete run `BootstrapRun` keep their statements and stay valid as they are. The *revised* Root instance adds the C6.1 clause for E1: when $\tau_k$ uses a registry, $\operatorname{init}(k)$ records $\mathsf{Endpoint}$ of the child's spawn end. No theorem about the old `rootProgram` is read as establishing this clause.
 
 **Guarantees** (proved or recorded, C12.3 closing review), for a registry executor $r$ that conforms in a CEM run with canonical names, from the commit that creates it or from $M_0$. Restores are included.
 - **R-1 Ownership consistency, also for registries created at run time:** $\operatorname{ran}(D_r)\subseteq O_r$. **Hypotheses:** $r$'s initial state satisfies $\operatorname{RInit}$, and the creating commit establishes it, that is, every initial entry is among the endpoints that commit gives $r$ (for $M_0$: owned in $M_0$). The registry's own conformance afterwards does not give this; it is a hypothesis on the creating commit (a conforming creator).
@@ -376,20 +376,20 @@ The empty table is the special case. A Session (SEL3) is a registry created with
   - A restore to a prefix before the creation removes $r$.
   - This extends CEM's `registry_entries_owned` (stated for an executor of $M_0$) through the creation identities.
 - **R-2 Retention:** $r$ owns, after each of its commits, every endpoint it owned before that commit. It follows from the transfer property and Theorem 5.10. It is a property of this program, recorded with its derivation (C12.3, final scope), not a consequence of contract R, which lets a registry return, close or transfer any non-designated endpoint.
-  - **Scope.** R-2 is a property of commits that conform to the Generic Registry contract. A program that extends the contract, for example with an ending path that gives endpoints away (a Session's lifecycle, SEL3), has R-2 only for the commits outside that extension. Such an extension is not part of Core.
+  - **Scope.** R-2 is a property of commits that conform to the Generic Registry contract. A program that extends the contract, for example with an ending path that gives endpoints away (a Session's lifecycle, `sel.md` SEL7), has R-2 only for the commits outside that extension. Such an extension is not part of Core.
   - In particular, $r$ keeps $\mathrm{Res}$, its entries and the far ends of all its client channels, and no endpoint of $\mathrm{Res}$ is ever an entry.
   - For Root this is `root_configuration_endpoint`.
   - A consequence: a registry running this program never ends while it owns an endpoint (`cem.md` K7). Ending, return and cleanup are permitted by contract R (removals are free; non-designated endpoints may be returned or closed) and are built by programs that extend this one (SEL, a concrete system). Core's standard program does not implement them.
 - **R-3 Local invariant:** the names of $D_r$ are distinct, and $\operatorname{ran}(D_r)\cap\mathrm{Res}(x_r)=\varnothing$. Both hold by $\operatorname{RInit}$ and are kept by every edge (C9 P-6). Ownership consistency (R-1), exclusion of reserved endpoints (here) and retention (R-2) are three separate statements. This generalizes `root_names_unique`. Different registries are separate tables, so the same name in two registries is unrelated (local names).
-- **R-4 Accepted only** (review finding 2): over $r$'s history, every change of $D_r$ is made by an edge for a request that a handler took in through some $p$, with $\operatorname{Allow}$ true at that point. This is a property of the chain of edges (C9 P-2), not of one edge.
+- **R-4 Accepted only**: over $r$'s history, every change of $D_r$ is made by an edge for a request that a handler took in through some $p$, with $\operatorname{Allow}$ true at that point. This is a property of the chain of edges (C9 P-2), not of one edge.
   - For Root, with $p=e_0^-$ and C11.1's provenance (`request_provenance`), it gives admin-only configuration.
-- **R-5 Discovery, tied to the lookup transition** (review finding 4): suppose a commit of $r$ executes the lookup transition for work $(n,p)$ with $D_r(n)=q$. Then after the commit, the owner of $\bar p$ at the commit holds an endpoint whose dual is owned by the owner of $\bar q$ at the commit.
+- **R-5 Discovery, tied to the lookup transition**: suppose a commit of $r$ executes the lookup transition for work $(n,p)$ with $D_r(n)=q$. Then after the commit, the owner of $\bar p$ at the commit holds an endpoint whose dual is owned by the owner of $\bar q$ at the commit.
   - If either owner is $r$ itself, the statement still holds as written: a self-target is allowed (Rules 5.5, 5.6).
-- **R-6 Binding retention, conditional** (review finding 3): suppose $b$ owns $\bar f$ when $D_r(n)=f$ is recorded, and $b$'s program never transfers $\bar f$. Then $\bar f$ stays $b$'s for as long as the entry stays (`owner_kept_along_segment`).
+- **R-6 Binding retention, conditional**: suppose $b$ owns $\bar f$ when $D_r(n)=f$ is recorded, and $b$'s program never transfers $\bar f$. Then $\bar f$ stays $b$'s for as long as the entry stays (`owner_kept_along_segment`).
   - That $b$ is the service the administrator meant is outside the model ($H_{admin}$).
   - The unconditional "service binding" of C11.2 is withdrawn.
 
-### C5.2 Registry contract R (approved 2026-12-07)
+### C5.2 Registry contract R
 
 - **Requirement.**
   - Entries are endpoints the registry owns.
@@ -400,14 +400,14 @@ The empty table is the special case. A Session (SEL3) is a registry created with
 - **Definition.** Interpretations $\operatorname{ent}$ and $\mathrm{Res}$, and the registry's policies $\operatorname{Allow}$ and $\operatorname{Prov}$:
   1. **Consistency**, in every commit: if $\operatorname{ran}(\operatorname{ent})\cup\mathrm{Res}\subseteq O^\Lambda$, then $\operatorname{ran}(\operatorname{ent})\cup\mathrm{Res}\subseteq O^{\Lambda'}$, on the local view and its local names. Distinct names and $\operatorname{ran}(\operatorname{ent})\cap\mathrm{Res}=\varnothing$ are kept. $\operatorname{RInit}$ holds of the initial state.
   2. **Additions**, on the registry's history and its *committed* tables (the data at commit boundaries, which is what other executors observe; data inside a commit is free). An entry added by a commit is assigned, injectively, an accepted request, read with $\operatorname{Allow}$ true at that read (a Registry contract item, kept by decision 2026-12-07: an accepted registration request is a request for one operation, not a permanent authorization, so re-registering after an unregister needs another accepted request; Register may still introduce aliases, and several requests may share a computation):
-     - $\mathsf{create}(n,k)$: a spawn with an initial state allowed by $\operatorname{Prov}$ (E0 or E1), and the entry is its spawn end; different Creates share no channel operation (kept 2026-12-07: distinct Creates establish distinct creations; one executor under several names is Register's job);
+     - $\mathsf{create}(n,k)$: a spawn with an initial state allowed by $\operatorname{Prov}$ (E0 or E1), and the entry is its spawn end; different Creates share no channel operation (distinct Creates establish distinct creations; one executor under several names is Register's job);
      - $\mathsf{register}(n,f)$: at the end of the adding commit, $f\in O^{\Lambda'}$ and $f\notin\mathrm{Res}$.
 
      $n\notin\operatorname{dom}$ is a condition of the Generic Registry witness (C5.1), not of the contract: $\operatorname{ent}$ is a function, so names stay distinct, and one commit may unregister and register a name together.
 
      Removals are free: unregister, cleanup or ending, as the registry's policy decides.
 
-     **Ok-answers are executed requests** (approved in meaning 2026-12-07), on the committed table of the effect commit: $\mathsf{ok}$ to $\mathsf{create}(n,k)$ means its provisioning steps and that the commit adds $(n,q)$, $q$ the spawn end; to $\mathsf{register}(n,f)$, that the commit adds $(n,f)$ with $f$ owned and not reserved at its end; to $\mathsf{unregister}(n)$, that $n$ has no entry at its end. Register and Unregister have no effect steps of their own, so one computation may apply several and they may be answered together. Accepted work whose conditions fail is refused or not answered.
+     **Ok-answers are executed requests**, on the committed table of the effect commit: $\mathsf{ok}$ to $\mathsf{create}(n,k)$ means its provisioning steps and that the commit adds $(n,q)$, $q$ the spawn end; to $\mathsf{register}(n,f)$, that the commit adds $(n,f)$ with $f$ owned and not reserved at its end; to $\mathsf{unregister}(n)$, that $n$ has no entry at its end. Register and Unregister have no effect steps of their own, so one computation may apply several and they may be answered together. Accepted work whose conditions fail is refused or not answered.
   3. **Lookup is fresh binding.** $\operatorname{ResultOf}(\mathsf{lookup}(n),c,\{g\},S)$ holds when $S$ consists of a dup across $q$, with $(n,q)$ an entry of a committed table of that commit (at its start or at its end), and the transfer of its new end $g$ over $\bar c$. An entry that exists only inside a commit is not registry state. If one commit changes $D(n)$ from $q_1$ to $q_2$, a lookup of $n$ in that commit may bind to either; which one is the program's choice, and Core claims no ordering between a lookup and a change in the same commit (approved 2026-12-07). A connection through an entry that exists only inside a commit is legal CEM, but it is not this contract's lookup.
      - **Why fresh binding is part of the contract.** Discovery alone could be provided otherwise, for example by handing over an existing endpoint. Core's lookup is defined as fresh binding for two reasons:
        - the registration stays usable for any number of binds, since the entry is never handed away;
@@ -464,7 +464,7 @@ This is a representation in program data (part of $S$, C9), not a machine relati
 
 An optional upstream registry for delegated lookup is a fifth, and is not included now (C12.5).
 
-### C6.1 Initial environment: the standard provisioning contract (approved 2026-12-07)
+### C6.1 Initial environment: the standard provisioning contract
 
 **Environment clause.** Standard provisioning, whether by a provider or by a registry's Create, assigns the child a valid RegistryRef in $s_0$, one of the following:
 
@@ -495,8 +495,8 @@ Registry Create chooses, by its policy and the child's type, E0 (an independent 
 - A conforming requester writes exactly one $\mathsf{env}$ message on $g$. This matters because payloads are unordered multisets (C3.2): with two messages pending, the child could read either.
 
 **The child's side: Pending, delivery and readiness.** This is a clause of every type that uses a registry and may be created with $\mathsf{Pending}$.
-- **Acceptance**, judged on each commit's committed result (review correction 2026-12-07). A commit that starts in $\mathsf{Pending}(h)$ ends in $\mathsf{Pending}(h)$, or in $\mathsf{Endpoint}(d)$ where it read an occurrence of $\mathsf{env}(d)$ through $h$ and, at its end, $d\in O^{\Lambda'}$ and $d$ is not an entry; if the type is a registry, $d\in\mathrm{Res}$ at its end. A commit that starts in $\mathsf{Endpoint}(d)$ and reads an $\mathsf{env}$ message ends in $\mathsf{Endpoint}(d)$. Data inside a commit is free (SEM keeps the type only at commit boundaries).
-- **Pending is committed program state**, and nothing more: a pending program may take any legal step (approved 2026-12-07; the earlier list of permitted edges is removed). Keeping the environment after acceptance is a composition hypothesis (C6.2), not a contract.
+- **Acceptance**, judged on each commit's committed result. A commit that starts in $\mathsf{Pending}(h)$ ends in $\mathsf{Pending}(h)$, or in $\mathsf{Endpoint}(d)$ where it read an occurrence of $\mathsf{env}(d)$ through $h$ and, at its end, $d\in O^{\Lambda'}$ and $d$ is not an entry; if the type is a registry, $d\in\mathrm{Res}$ at its end. A commit that starts in $\mathsf{Endpoint}(d)$ and reads an $\mathsf{env}$ message ends in $\mathsf{Endpoint}(d)$. Data inside a commit is free (SEM keeps the type only at commit boundaries).
+- **Pending is committed program state**, and nothing more: a pending program may take any legal step. Keeping the environment after acceptance is a composition hypothesis (C6.2), not a contract.
 - **Rest.** A pending program waits for a channel message, so it may rest (E12.3): the delivery changes its context. A program that also waits for external input keeps the rule that it does not rest while doing so (`cem.md` K4).
 - **No liveness.** Nothing guarantees that a requester delivers, or that a child accepts. A child may stay pending forever.
 
@@ -602,7 +602,7 @@ Each step is a commit of one executor. The steps of different executors are sepa
 - **Graceful dismantling.** Suppose every counterpart returns its end, the registry does not give the returned ends away, and an acquisition by the registry happens after the last return. Then that view contains every channel at both ends. It may drain and close them once the payloads are empty, and then commit $\mathsf{term}$ from a closed view in a fresh activation (K7, D-I). Nothing guarantees that the acquisition happens, or any eventual observation or cleanup. This is safety only.
 - **Administration.** It is ordinary interaction: an executor holding a channel to $X$ sends requests or $\mathsf{Stop}$, and $X$'s policies decide. Administrability is a property of a particular composition, provable for it. The User–Root configuration (C11.1, C11.2) is a witness with its proofs.
 
-### C6.6 Decision record: why delegation is after handover, not through the provider (approved 2026-12-07)
+### C6.6 Decision record: why delegation is after handover, not through the provider
 
 The first C4–C6 draft had the requester transfer an environment endpoint $d$ to the provider with the request, and the provider pass it on ($G_{\mathrm{xfer}}$).
 
@@ -623,9 +623,9 @@ The first C4–C6 draft had the requester transfer an environment endpoint $d$ t
 
 The provider-mediated form remains expressible as an ordinary program, but it is not the standard contract.
 
-## C7. Bootstrap: the actual system's initial configuration (approved 2026-12-06)
+## C7. Bootstrap: the actual system's initial configuration
 
-Moved unchanged from the former Core C7 and C11.1 (now `cem.md` K4, K5) on 2026-12-07. The conditions every CEM initial configuration meets are `cem.md` K5; this is the actual system's choice among them.
+The conditions every CEM initial configuration meets are `cem.md` K5; this is the actual system's choice among them.
 
 **Configuration.** Two ordinary executors, the user executor $u$ and Root $r$, connected by one initially empty channel $e_0$:
 
@@ -659,11 +659,11 @@ $u$ does not monopolize external interaction. A guarantee about a program that i
 
 ## C8. Guarantees
 
-### C8.1 Guarantees C-1–C-7 (C8 before the reorder; extended by C8.2 and C8.3)
+### C8.1 Guarantees C-1–C-7 (extended by C8.2 and C8.3)
 
 **Extended by C8.2** for the completed Core.
 
-Formerly SEL12 rows SEL-1–SEL-5, SEL-10, SEL-11 (relabeled C-1–C-7); the rows on Session, protected services, Agent and Tool are `sel.md` SEL7.
+Formerly SEL12 rows SEL-1–SEL-5, SEL-10, SEL-11 (relabeled C-1–C-7); the rows on Session, protected services, Agent and Tool are `sel.md` SEL20.
 
 | | Guarantee | Assumptions | Basis |
 |---|---|---|---|
@@ -675,7 +675,7 @@ Formerly SEL12 rows SEL-1–SEL-5, SEL-10, SEL-11 (relabeled C-1–C-7); the row
 | C-6 | Lifecycle: independent, ended only by itself | — | `cem.md` K7 |
 | C-7 | Recovery: invariants kept by restore | as above | `cem.md` K8, S-1 |
 
-### C8.2 Guarantees of the completed Core (approved 2026-12-07)
+### C8.2 Guarantees of the completed Core
 
 | Guarantee | Meaning | Theorem | Hypotheses |
 |---|---|---|---|
@@ -719,7 +719,7 @@ No guarantee holds merely because programs run: each states its conformance, ret
 | Reconfiguration; creation independence; environment retention | derived | as stated | K7, G3, R-5 |
 | Recovery | all | as above | restore over prefixes, S-1 |
 
-### C8.4 Theorem structure (2026-12-07)
+### C8.4 Theorem structure
 
 These are the theorem groups Core proves, in the user's order, mapped to the labels above. Each holds for **every** program satisfying the named contracts (T3), under the stated composition conditions. None changes the execution semantics.
 
@@ -752,7 +752,7 @@ The Standard Program Model's P-1–P-7 stay independent of these. That a Standar
 
 # Part II. Programming Model
 
-## C9. Standard Program Model (approved and closed 2026-12-06)
+## C9. Standard Program Model
 
 A general way of writing an executor program as the developer's intended state machine, extended with asynchronous event handlers, so that the intended semantics survive asynchronous input. Writing $\mathcal B_\tau$ directly, as a relation on local executions, is low-level. The model gives a structured program $\mathsf P$ and a translation into an SEM program:
 
@@ -823,7 +823,7 @@ So the private data of a live executor after every commit is exactly the typed s
 *Rest and waiting.* A rest is E12's empty execution: it declares the program done on its current context, which becomes executable again when the context changes, for example when a message arrives (E12.3). $\operatorname{Rest}$ is the program's policy. A natural choice is that no admitted channel event is observable and no transition is enabled. A program waiting for **external** input must not rest (`cem.md` K4); for User, Session and Agent, $\operatorname{Rest}$ excludes states that wait for external input.
 
 *C9.5 Uses.* Any program may use it: User, Root, Providers, Session, Agent, Tool, and developer programs. The examples are illustrations, not definitions:
-- an Agent: $\mathsf{Idle}\to\mathsf{Reason}\to\mathsf{Invoke}\to\mathsf{Wait}\to\mathsf{Reason}$, with handlers for user messages (state-preserving, appended to pending input), tool results, and interrupt (state-changing, to a drain state); the reasoning itself is $\mathcal F_A$ (`sel.md` SEL4);
+- an Agent: $\mathsf{Idle}\to\mathsf{Reason}\to\mathsf{Invoke}\to\mathsf{Wait}\to\mathsf{Reason}$, with handlers for user messages (state-preserving, appended to pending input), tool results, and interrupt (state-changing, to a drain state); the reasoning itself is $\mathcal F_A$ (`sel.md` SEL13);
 - a Tool: $\mathsf{Idle}\to\mathsf{Execute}\to\mathsf{Respond}\to\mathsf{Idle}$, with handlers for cancel and progress. A simple Tool needs no state machine: one local execution reads the request and writes the result.
 
 An interrupt does not stop a running computation in place. A handler records it, and a later normal transition acts on it, as in the earlier model.
@@ -861,9 +861,9 @@ The contracts an implementation must keep; the software architecture is decided 
 
 Concrete programs that satisfy the contracts, kept with their approvals and proofs. They are one implementation each (C2.1).
 
-### C11.1 User (approved 2026-12-07): a program for the bootstrap's external entry executor $u$
+### C11.1 User: a program for the bootstrap's external entry executor $u$
 
-**Purpose.** The system's initial external entry point (C7; `cem.md` K4), used by the system's administrator. Individual users act through Sessions (`sel.md` SEL3).
+**Purpose.** The system's initial external entry point (C7; `cem.md` K4), used by the system's administrator. Individual users act through Sessions (`sel.md` SEL7).
 
 - **Internal semantics** (a Standard Program, C9; approved 2026-12-07).
   - State: the administrative items accepted and not yet sent, a list. An item is a configuration request $\mathsf{send}(r)$ for Root, or $\mathsf{regVia}(n,p)$: register under name $n$ the service reached through $u$'s endpoint $p$.
@@ -889,7 +889,7 @@ Concrete programs that satisfy the contracts, kept with their approvals and proo
 - **Why not derived.** CEM fixes $u$'s position, not its program or its users.
 - **What it excludes.** Configuration by ordinary users through $u$; delegation of the administrative channel; configuration requests caused by channel input to $u$.
 
-### C11.2 Root (approved 2026-12-07; the legacy instance; revised Root is an instance of C5.1)
+### C11.2 Root (the legacy instance; revised Root is an instance of C5.1)
 
 **Superseded 2026-12-07 by C5.1**, of which Root is the initial instance. The text below is the approved legacy contract: its theorems and `BootstrapRun` keep their statements.
 
@@ -936,57 +936,7 @@ Root keeps no per-user state, roles or policies. A channel to Root is itself a c
 
 ### C11.3 Generic Provider of 2026-12-06 (superseded by C4.1)
 
-**Superseded 2026-12-07 by C4.1 and C6.1.**
-
-**Purpose.** Create executors of any type, with an initial environment, as a policy decides.
-
-- **Internal semantics.** State $S_P$. A request comes from one of two sources: read through a channel $p\in O^\Lambda$, or taken in as external input by Compute (SEM S6) when the provider is exposed through the External API (`cem.md` K4). One commit with canonical names:
-  1. take the request in, compute, spawn the child;
-  2. give access for each $k\in G$: dup across $k$, then xfer of the provider's new end to the child;
-  3. for a channel request only, hand the child to the requester: dup across the kept spawn end, then xfer over $p$.
-  
-  An external requester owns no endpoint (`cem.md` K4), so nothing is handed over. The child is reached from outside through the External API, if the deployment exposes it: a configuration of the interface, not a step of the model. The provider may write messages naming the new channels (C3.3).
-- **External semantics.** The creation policy, a parameter:
-
-  $$\operatorname{Prov}(\Lambda,\rho,q,s',\langle\tau,s_0\rangle,G),\qquad \rho\in O^\Lambda\sqcup\{\mathsf{ext}\},\ s_0\in\operatorname{Init}_\tau,\ G\subseteq O^\Lambda,$$
-
-  decided on the provider's local view. It may consult external systems (an IdP, a quota service) through Compute.
-- **Interface contract.** The provider handles every request it reads under its program, provisioning or not. Later requests that arrive through channels it gave a child, such as the spawn channel, are decided by the same policy. A channel to the provider carries no authority beyond what the policy grants on it.
-
-**Guarantee (provisioning;** from `provision_connects_child` and SEM S-2, for a conforming provider). For a channel request through $p$, let $a$ be the owner of $\bar p$ at the commit. Then:
-
-$$b\in A',\qquad \Gamma'(b)=\{\langle\tau,s_0\rangle\},\qquad s_0\in\operatorname{Init}_\tau.$$
-
-For a channel request, the requester $a$ holds an endpoint whose dual $b$ owns; $a$ is the holder of the request channel at commit time, not necessarily the executor that wrote the request. For an external request, the first two hold and nothing is handed over.
-
-- **Independent lifecycle.** The child's lifecycle is independent of the provider (`cem.md` K7). Access channels go directly to their targets (`cem.md` K6, `owner_kept_along_segment`).
-
-**C11.3.1 Initial capabilities (superseded with C11.3 by C4.1/C4.2; its structural half is `Provider.childHeld_owner`, its exact set V-2, `provisioning_correctness`).**
-
-*Creation endpoints (structural, to prove; no conformance).* After the commit that creates $b$, $b$ owns exactly the endpoints the commit gave it, minus those it no longer owns at the end of the commit:
-1. its end of the spawn channel;
-2. the new end of each $\mathsf{dup}$ across an endpoint whose dual $b$ owns at that step;
-3. each endpoint transferred to it over a channel whose dual it owns at that step.
-
-This follows from Rules 5.4–5.6 and Theorem 5.10.
-
-*For the provisioning program (conforming provider).* With $e$ the spawn channel, $g_0$ the requester channel and $f_k$ the access channel for $k\in G$:
-
-$$O'_b=\underbrace{\{\langle e,\bar\sigma\rangle\}}_{O_{\mathrm{spawn}}}\cup\underbrace{\{\langle g_0,\bar\sigma_0\rangle\}}_{O_{\mathrm{requester}}}\cup\underbrace{\{\langle f_k,\bar\sigma_k\rangle:k\in G\}}_{O_{\mathrm{access}}},$$
-
-and the far ends are owned as follows:
-- of $e$: the provider;
-- of $g_0$: $a$;
-- of $f_k$: $o(\bar k)$, the owner of the dual of $k$ at the commit.
-
-For an external request, $O_{\mathrm{requester}}=\varnothing$. This generalizes `provision_connects_child` from one access endpoint to a finite set $G$.
-
-- **Why necessary.** A Session's environment is what it holds at creation (`sel.md` SEL3). Sessions with different access come from one program with different $G$.
-- **Why Core.** It is the Generic Provider's contract.
-- **Why not derived.** CEM's provider gives access through one fixed endpoint. The exact $O'_b$ is a new theorem; its creation-endpoints half is derived.
-- **What it excludes.**
-  - handing the child the provider's own endpoint at creation; access is by a new channel;
-  - access through an endpoint not in the provider's view.
+Superseded by C4.1, C4.2 and C6.1; its structural half of C11.3.1 is `Provider.childHeld_owner`, its exact initial set V-2 (`provisioning_correctness`). The text as released in v0.1.0 is kept in [`../reports/2026-12-06-core-generic-provider-superseded.md`](../reports/2026-12-06-core-generic-provider-superseded.md); the label C11.3 stays reserved.
 
 ## C12. Formalization and records
 
@@ -994,7 +944,7 @@ For an external request, $O_{\mathrm{requester}}=\varnothing$. This generalizes 
 
 **Steps 3–6 replaced by C12.2.**
 
-Formerly SEL13 Phase I steps 1–6; the Lean modules of C-L1–C-L7 (formerly SEL-L1–SEL-L7) are listed as they stand. Steps 7–9 (Session, the concrete Session run, Agent and Tool) are `sel.md` SEL8.
+Formerly SEL13 Phase I steps 1–6; the Lean modules of C-L1–C-L7 (formerly SEL-L1–SEL-L7) are listed as they stand. Steps 7–9 (Session, the concrete Session run, Agent and Tool) are `sel.md` SEL21–SEL22.
 
 | Order | Work |
 |---|---|

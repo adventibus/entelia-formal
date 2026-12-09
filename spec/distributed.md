@@ -1,6 +1,6 @@
 # Entelia — Distributed Execution Machine (DEM)
 
-**Released in v0.1.0 (2026-12-08).** **Mathematical specification, rewritten 2026-12-05** · Depends on the EM ([`execution.md`](execution.md)), used unchanged. Rationale: [`redesign.md`](redesign.md). Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
+**Released in v0.1.0 (2026-12-08).** **Mathematical specification** · Depends on the EM ([`execution.md`](execution.md)), used unchanged. Rationale: [`../reports/2026-12-05-redesign-rationale.md`](../reports/2026-12-05-redesign-rationale.md). Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
 
 The earlier DEM, with roles, Start and Done/Fail jobs and attempts, is in the Git history at `4ff51d2`.
 
@@ -338,7 +338,7 @@ Statement corrections made while proving, all approved:
 
 The DEM is complete. SEM is the next model.
 
-## D12. Preserving Executable (approved, done)
+## D12. Preserving Executable
 
 If E12 is adopted, the DEM preserves $\operatorname{Executable}$ and adds only its existing right:
 
@@ -423,7 +423,7 @@ The cause is in the Foundation, not the DEM. Rule 5.6 is a push: $o'=o[p\mapsto 
 Three ways out, a decision for the user:
 1. **State the principle with its exact limit.** It holds except when a hidden endpoint makes the step illegal or changes its meaning in $\mathsf M_5$. The Worker then re-observes, and the endpoint is in its new view. This is the present DEM, unchanged.
 2. **Receiver-participating transfer (rule 4).** An endpoint is transferred into the channel and becomes the receiver's only by a step of the receiver. Then an executor's ownership changes only by its own steps, and $\operatorname{SideOK}$ always holds, $\mathsf{term}$ included. It adds an in-transit state to $\mathsf M_4$/$\mathsf M_5$ and changes their rules and proofs, then the EM and the DEM.
-3. **Self-transfer and self-duplication, and a local condition on $\mathsf{term}$ (rule 4, proposed in review).** Described below. It keeps the state space and changes only two premises of the Foundation.
+3. **Self-transfer and self-duplication, and a local condition on $\mathsf{term}$ (rule 4).** Described below. It keeps the state space and changes only two premises of the Foundation.
 
 **Option 3 in detail.** Done in the specification (D3, D5, D6) and in Lean: `Foundation/CapabilityMachine.lean`, `Distributed/LocalExecution.lean` (`applyLocalStep`, `Closed`, `LocalExecutionAtCount`), `Distributed/Realization.lean` (`SideOK` removed), `Distributed/Proofs/ClosedViews.lean` (D-I), `Distributed/Proofs/Transport.lean`.
 
@@ -440,7 +440,7 @@ Since $O^\Lambda\subseteq O_a$ (D-4), $\bar q\in O^\Lambda$ means $\bar q$ is ac
 
 *Fresh names.* No change. `LocalView.KnowsChannel` and the injectivity of $\rho$ concern only the endpoints in the view.
 
-*$\mathsf{term}$.* Its condition cannot be removed by any change of meaning: reducing an executor that owns an endpoint drops the endpoint. The proposed local condition uses only the right and the view:
+*$\mathsf{term}$.* Its condition cannot be removed by any change of meaning: reducing an executor that owns an endpoint drops the endpoint. The local condition uses only the right and the view:
 
 $$\operatorname{LExec}_n(\Lambda,\hat w,\Lambda')\iff\operatorname{LExec}(\Lambda,\hat w,\Lambda')\wedge\bigl(\mathsf{term}\in\hat w\Rightarrow n=0\wedge\forall p\in O^\Lambda.\ \bar p\in O^\Lambda\bigr).$$
 
@@ -458,4 +458,4 @@ Rule 2 for the $\mathsf{term}$ condition:
 
 *Rule 4.* Inside $\mathsf M_5$ alone, the restriction $a\ne b$ causes no problem: the view is exact, and the premise is checkable from it. The deficiency appears against the core principle: it makes the meaning of $\mathsf{dup}$ and $\mathsf{xfer}$ depend on whether $\bar q$ is $a$'s, which a stale view cannot show. That is the case for the change, for the user to accept or not.
 
-**Decisions (approved 2026-12-06).** (7) The empty commit is accepted under a valid right, with no condition on the actual context, and its record carries the right's view $\Lambda$. (8) Acquire requires $a\in\operatorname{Executable}_{\mathrm{DEM}}(e)$. Commits are never checked against $\operatorname{Executable}$. (9) Option 3: self-transfer and self-duplication in the Foundation, the local $\mathsf{term}$ condition, and the empty record carrying the processed context (E12.3). All done: the Foundation part (`foundations.md` Rules 4.12, 5.5, 5.6), the DEM part of option 3 (D3, D5, D6, D-I), the acquire premise and the empty commit (D6), D-W, in specification and Lean.
+**Decisions.** (7) The empty commit is accepted under a valid right, with no condition on the actual context, and its record carries the right's view $\Lambda$. (8) Acquire requires $a\in\operatorname{Executable}_{\mathrm{DEM}}(e)$. Commits are never checked against $\operatorname{Executable}$. (9) Option 3: self-transfer and self-duplication in the Foundation, the local $\mathsf{term}$ condition, and the empty record carrying the processed context (E12.3). All done: the Foundation part (`foundations.md` Rules 4.12, 5.5, 5.6), the DEM part of option 3 (D3, D5, D6, D-I), the acquire premise and the empty commit (D6), D-W, in specification and Lean.

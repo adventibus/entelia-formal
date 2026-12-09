@@ -2,6 +2,8 @@
 
 Scope: `lean/Entelia/SEL/**`, `lean/Entelia/SEL.lean`, `lean/Checks.lean`. Foundation, EM, DEM, SEM, CEM and Core are byte-identical to v0.1.0. Baseline: `develop` at `476b37d`.
 
+Section numbers of `spec/sel.md` in this report are those of revision 5 as approved (before the v0.1.1 reordering); `spec/sel.md` SEL24 maps them to the current sections.
+
 ## 1. Audit method
 
 - **Usage graph.** For every SEL constant, the set of `Entelia` constants whose type or value (proofs included) uses it, from the elaborated environment (a metaprogram over `importModules`, kept out of the repository). Compiler-generated names (`injEq`, `sizeOf_spec`, `recOn`, equation lemmas, `match_`, `ctorIdx`, structure projections) are ignored.
