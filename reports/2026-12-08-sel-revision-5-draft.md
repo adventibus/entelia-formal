@@ -1198,3 +1198,42 @@ The review approves `Translation ∧ Cleared` as a witness-specific choice only:
 
 The Generic Registry's own consistency and assignment proofs are not reused. They are about its FIFO job queue and sequence numbers, a different state and transition relation. Reusing them would need the Generic Registry program itself, which does not implement the SEL clauses. Lookup, Unregister and Create stay unimplemented (completion minimality), and Core's contract does not require them.
 
+
+### D17.9 Stage 7b: Session initialization (done)
+
+**User executor (D17.4 amended).** The fixed registry end is replaced by Core's `RegistryRef` (C6.0).
+- The creation data give `Pending(h)`. An `env(d)` read through `h` with `d` owned is accepted at intake: `Pending(h) → Endpoint(d)`. From `Endpoint(d)`, `env` messages are ignored.
+- Binding calls go only through the accepted endpoint, and binding answers are taken only through it.
+- `accepts_environment` proves Core's `EnvironmentAcceptanceContract` (C6.1, H3's conformance part) for the witness, on every linked history. It is the Core contract, not a new one.
+- I0–I4 and `ResponsesAuthorized` are unchanged in statement, and I4's principal stability is kept: the principal comes from the creation data and never changes.
+- `routes_from_registry` now says that a new route is read through the endpoint the commit ends with, and that a commit changes the RegistryRef only from `Pending` to `Endpoint`.
+- New witness parameter: the protocol `π`, for `env`. `wellFormed` holds because the handler reads only the view's endpoints.
+
+**Session Provider (`SEL/Witness/SessionInitialization.lean`).** `session_initialization` holds on every linked history from data with no session. Every commit that writes an environment message finishes a session `s`. It establishes three kinds of guarantee.
+
+*Role-specific (the Session Provider):*
+- `s` was recorded at a spawn of an earlier commit (`RecordedAt`):
+  - `s.admin = e⁺` is the spawn end;
+  - the child's initial admin ends are `{e⁻}` (`AdminInitial`, `Mgmt₀`);
+  - `Auth(k) = (u, c)` and `Allow(u, c, createSession)` hold for the session request;
+  - the child's table is for `u` (`sessionInit v = (u, c, T)`). The table's exactness is `provisioning_obligation`, SEL-1.
+- The User executor request `userRequest(u, e⁺)` was written through the configured User Provider endpoint in an earlier commit. This is the supplied principal.
+- The User Provider's answer with `g` to that request was read through the same endpoint, in this commit or earlier.
+
+*Structural (Core):*
+- `EnvironmentDelivery π g (some e⁺) f⁺`: Core's E3 substitution, with exactly one `env(f⁺)` occurrence on `g`, the dup across `e⁺` and the transfer of `f⁺` over `g`;
+- the transfer of `e⁺` over `g`: admin authority moves and is not duplicated;
+- the transfer of `g` over itself (external request) or to the requester.
+
+*Relinquishment:* at the end of the commit the provider owns none of `e⁺`, `f⁺` and `g` (`finish_relinquishes`, from the local step rules and the dup's freshness). This requires that it holds none of the three far ends: `e⁻`, `ḡ` and the requester's `ρ̄`.
+
+The proof uses a session invariant (`sessionInvariant_all`): record, request write and answer read, in earlier commits.
+
+**New witness hypothesis `EnvironmentMessages`.** `π.env(envMessage d) = d`, and the provider's ok, refusal and User executor request messages are not `env` messages. It belongs to the same category as `ProtocolAnswers` (protocol interpretation).
+
+**Composition, for L4 (not proved in general, stated as hypotheses where used):**
+- the far ends `e⁻`, `ḡ` and `ρ̄` are not the provider's. They are `R`'s spawn end (Rule 5.4), the User Provider's handover (V-2′) and the requester's end;
+- the User Provider's policy creates `U` with principal `u` and `Pending(h̄)` for `userRequest(u, e⁺)`. This is the User Provider's configured provisioning (`Prov`), checked on its witness in the runs;
+- `U`'s acceptance happens after delivery. Then Core's X4.1 (`environment_delivery`) gives persistent access to `R` through `f⁺`, with `f⁻` at `R` (Rule 5.5). Retention of `f⁻` and `e⁻` by `R` is a composition hypothesis (C6.2).
+
+D4.2's "Ready" state therefore needs four facts: `parent(U) = R`, `U` owning `e⁺`, `e⁻ ∈ Mgmt_R`, and SP keeping nothing. Each is one of the general results above, or one of these composition facts, checked on the run.

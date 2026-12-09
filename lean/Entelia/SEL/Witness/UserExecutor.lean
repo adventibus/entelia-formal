@@ -49,15 +49,16 @@ variable {E Msg K Usr Cl Q Key Inp Rcpt Act Tgt Id Ans : Type} [DecidableEq E] [
 local notation "C" => MessageMultiset Msg
 
 /-- The state of the User executor witness: its principal and delegations, the ingress record,
-    the routes (each with whether it is settled), the outstanding binding calls, and the end
-    to its registry. -/
+    the routes (each with whether it is settled), the outstanding binding calls, and its
+    RegistryRef (Core C6.0): `Pending(h)` until it accepts `env(d)` read through `h`, then
+    `Endpoint(d)`. -/
 structure UserState (E Usr Q Key Inp Rcpt Tgt : Type) where
   principal : Usr
   delegations : List (Usr × Q)
   record : List (Key × Ingress.Entry Inp Rcpt)
   routes : List (Tgt × Endpoint E × Bool)
   lookups : List (Key × Tgt)
-  registryEnd : Endpoint E
+  registryRef : RegistryRef E
 
 /-- The parameters of the User executor witness: the external authorization and the decoders
     of an input, the delegation decision, the binding answers and dispatches, the User
@@ -78,6 +79,7 @@ structure UserExecutorWitness (E Msg K Usr Cl Q Key Inp Rcpt Act Tgt Id Ans : Ty
   respond : Id → Q
   dispatchMessage : Key → Inp → Msg
   lookupMessage : Key → Tgt → Msg
+  π : Protocol E Msg
   enc : UserState E Usr Q Key Inp Rcpt Tgt → MessageMultiset Msg
   decode : MessageMultiset Msg → Option (UserState E Usr Q Key Inp Rcpt Tgt)
 
@@ -101,6 +103,11 @@ def executor : UserExecutor E Msg K Usr Cl Q Key Inp Rcpt Act Tgt where
   binding := W.binding
   dispatch := W.dispatch
 
+/-- The User executor's environment representation (Core C6.0): its RegistryRef; it is not a
+    registry. -/
+def environment : EnvironmentInterpretation E C :=
+  ⟨fun d => (W.decode d).map (·.registryRef), fun _ => False, fun _ _ => False, fun _ _ => False⟩
+
 /-- An input `m` is admitted in state `x`: authorized for its principal with its delegations. -/
 def Admits (x : UserState E Usr Q Key Inp Rcpt Tgt) (m : Inp) : Prop :=
   BoundAuthorized W.authorization W.cred W.dec x.principal (fun u q => (u, q) ∈ x.delegations) m
@@ -112,13 +119,17 @@ def ResponseGuard (m : Inp) (μ : Msg) : Prop :=
     W.responseOf m = some (ι, r) ∧ W.dec m = W.respond ι ∧
       ∃ c, W.authorization.auth (W.cred m) = some (u, c) ∧ W.authorization.allow u c (W.respond ι)
 
-/-- The intake handlers: a binding answer for an outstanding call adds an unsettled route; an
-    external input with a new key is admitted if authorized; anything else is ignored. -/
-def Handler (_ : LocalView E C) (x : UserState E Usr Q Key Inp Rcpt Tgt) (e : InputEvent E C Inp)
+/-- The intake handlers: a binding answer for an outstanding call, read through the accepted
+    registry endpoint, adds an unsettled route; from `Pending(h)`, an `env(d)` read through `h`
+    with `d` owned is accepted (Core C6.1, `AcceptsEnvironment`); an external input with a new
+    key is admitted if authorized; anything else is ignored. -/
+def Handler (Λ : LocalView E C) (x : UserState E Usr Q Key Inp Rcpt Tgt) (e : InputEvent E C Inp)
     (x' : UserState E Usr Q Key Inp Rcpt Tgt) : Prop :=
   (∃ p μ, e = .channel p (MessageMultiset.single μ) ∧
-    (x' = x ∨ ∃ κ g t, p = x.registryEnd ∧ W.binding μ = some (κ, g) ∧ findKey κ x.lookups = some t ∧
-      x' = { x with routes := (t, g, false) :: x.routes })) ∨
+    (x' = x ∨
+     (∃ κ g t, x.registryRef = .endpoint p ∧ W.binding μ = some (κ, g) ∧ findKey κ x.lookups = some t ∧
+       x' = { x with routes := (t, g, false) :: x.routes }) ∨
+     (∃ d, x.registryRef = .pending p ∧ W.π.env μ = some d ∧ Λ.owned d ∧ x' = { x with registryRef := .endpoint d }))) ∨
   (∃ m, e = .external m ∧
     (x' = x ∨ (findKey (W.key m) x.record = none ∧ W.Admits x m ∧
       x' = { x with record := (W.key m, .accepted m) :: x.record })))
@@ -132,10 +143,10 @@ def settle (x : UserState E Usr Q Key Inp Rcpt Tgt) : UserState E Usr Q Key Inp 
 def Transition (_ : LocalView E C) (x : UserState E Usr Q Key Inp Rcpt Tgt) (o : List (LocalStep E C))
     (x' : UserState E Usr Q Key Inp Rcpt Tgt) : Prop :=
   (o = [] ∧ x' = settle x) ∨
-  (∃ κ t, findKey κ x.lookups = none ∧ W.dispatch (W.lookupMessage κ t) = none ∧
+  (∃ κ t ρ, x.registryRef = .endpoint ρ ∧ findKey κ x.lookups = none ∧ W.dispatch (W.lookupMessage κ t) = none ∧
     (∀ ι u r, W.response (W.lookupMessage κ t) ≠ some (ι, u, r)) ∧
     x' = { x with lookups := (κ, t) :: x.lookups } ∧
-    o = ToolWitness.replySteps (W.enc x') x.registryEnd (W.lookupMessage κ t)) ∨
+    o = ToolWitness.replySteps (W.enc x') ρ (W.lookupMessage κ t)) ∨
   (∃ κ m p r, findKey κ x.record = some (.accepted m) ∧ (W.target m, p, true) ∈ x.routes ∧
     W.dispatch (W.dispatchMessage κ m) = some (κ, W.action m) ∧ W.ResponseGuard m (W.dispatchMessage κ m) ∧
     x' = { x with record := (κ, .dispatched m r) :: x.record } ∧
@@ -170,47 +181,65 @@ variable {W : UserExecutorWitness E Msg K Usr Cl Q Key Inp Rcpt Act Tgt Id Ans} 
     changes only from none to `accepted(m)` with `m` admitted at its start; a route at its end
     was there or is unsettled and comes from a binding answer read in it for an outstanding
     call made for the route's target. -/
-structure IntakeFacts (W : UserExecutorWitness E Msg K Usr Cl Q Key Inp Rcpt Act Tgt Id Ans)
+structure IntakeFacts (W : UserExecutorWitness E Msg K Usr Cl Q Key Inp Rcpt Act Tgt Id Ans) (Λ : LocalView E C)
     (x : UserState E Usr Q Key Inp Rcpt Tgt) (wi : List (LocalStep E C)) (xk : UserState E Usr Q Key Inp Rcpt Tgt) :
     Prop where
+  steps : ∀ s ∈ wi, (∃ p u v, s = LocalStep.read p u v) ∨ ∃ d, s = LocalStep.compute d
   noWrite : ∀ p d v, LocalStep.write p d v ∉ wi
   noTerm : LocalStep.terminate ∉ wi
   principal : xk.principal = x.principal
   delegations : xk.delegations = x.delegations
   lookups : xk.lookups = x.lookups
-  registryEnd : xk.registryEnd = x.registryEnd
+  registryRef : xk.registryRef = x.registryRef ∨ ∃ hh d u μ, x.registryRef = .pending hh ∧
+    xk.registryRef = .endpoint d ∧ W.π.env μ = some d ∧ LocalStep.read hh u (MessageMultiset.single μ) ∈ wi ∧
+    Λ.owned d
   record : ∀ κ, findKey κ xk.record = findKey κ x.record ∨
     (findKey κ x.record = none ∧ ∃ m, findKey κ xk.record = some (.accepted m) ∧ W.Admits x m)
   routes : ∀ t g b, (t, g, b) ∈ xk.routes → (t, g, b) ∈ x.routes ∨
-    (b = false ∧ ∃ κ u μ, findKey κ x.lookups = some t ∧ W.binding μ = some (κ, g) ∧
-      LocalStep.read x.registryEnd u (MessageMultiset.single μ) ∈ wi)
+    (b = false ∧ ∃ κ u μ ρ, findKey κ x.lookups = some t ∧ W.binding μ = some (κ, g) ∧
+      xk.registryRef = .endpoint ρ ∧ LocalStep.read ρ u (MessageMultiset.single μ) ∈ wi)
 
-theorem facts_nil (x : UserState E Usr Q Key Inp Rcpt Tgt) : W.IntakeFacts x [] x where
+theorem facts_nil (Λ : LocalView E C) (x : UserState E Usr Q Key Inp Rcpt Tgt) : W.IntakeFacts Λ x [] x where
+  steps _ h := absurd h List.not_mem_nil
   noWrite _ _ _ h := absurd h List.not_mem_nil
   noTerm h := absurd h List.not_mem_nil
   principal := rfl
   delegations := rfl
   lookups := rfl
-  registryEnd := rfl
+  registryRef := .inl rfl
   record _ := .inl rfl
   routes _ _ _ h := .inl h
 
 /-- Composition with a handler before: the handler's change from `x` to `x1`, described by
     its effect on the record and the routes, then the rest of the intake. -/
-theorem facts_cons {x x1 xk : UserState E Usr Q Key Inp Rcpt Tgt} {pre w : List (LocalStep E C)}
+theorem facts_cons {Λ Λ1 : LocalView E C} {x x1 xk : UserState E Usr Q Key Inp Rcpt Tgt} {pre w : List (LocalStep E C)}
+    (hown : Λ1.owned = Λ.owned)
+    (hps : ∀ s ∈ pre, (∃ p u v, s = LocalStep.read p u v) ∨ ∃ d, s = LocalStep.compute d)
     (hpw : ∀ p d v, LocalStep.write p d v ∉ pre) (hpt : LocalStep.terminate ∉ pre)
     (hp : x1.principal = x.principal) (hd : x1.delegations = x.delegations) (hlk : x1.lookups = x.lookups)
-    (hre : x1.registryEnd = x.registryEnd)
+    (hre : x1.registryRef = x.registryRef ∨ ∃ hh d u μ, x.registryRef = .pending hh ∧
+      x1.registryRef = .endpoint d ∧ W.π.env μ = some d ∧ LocalStep.read hh u (MessageMultiset.single μ) ∈ pre ∧
+      Λ.owned d)
     (hrec : ∀ κ, findKey κ x1.record = findKey κ x.record ∨
       (findKey κ x.record = none ∧ ∃ m, findKey κ x1.record = some (.accepted m) ∧ W.Admits x m))
     (hrt : ∀ t g b, (t, g, b) ∈ x1.routes → (t, g, b) ∈ x.routes ∨
-      (b = false ∧ ∃ κ u μ, findKey κ x.lookups = some t ∧ W.binding μ = some (κ, g) ∧
-        LocalStep.read x.registryEnd u (MessageMultiset.single μ) ∈ pre))
-    (F : W.IntakeFacts x1 w xk) : W.IntakeFacts x (pre ++ w) xk := by
+      (b = false ∧ ∃ κ u μ ρ, findKey κ x.lookups = some t ∧ W.binding μ = some (κ, g) ∧
+        x1.registryRef = .endpoint ρ ∧ LocalStep.read ρ u (MessageMultiset.single μ) ∈ pre))
+    (F : W.IntakeFacts Λ1 x1 w xk) : W.IntakeFacts Λ x (pre ++ w) xk := by
   have hadm : ∀ m, W.Admits x1 m → W.Admits x m := by
     intro m h; unfold Admits at h ⊢; rw [hp, hd] at h; exact h
-  refine ⟨?_, ?_, F.principal.trans hp, F.delegations.trans hd, F.lookups.trans hlk, F.registryEnd.trans hre,
+  -- once `Endpoint(ρ)`, the RegistryRef stays
+  have hkeep : ∀ ρ, x1.registryRef = .endpoint ρ → xk.registryRef = .endpoint ρ := by
+    intro ρ h1
+    rcases F.registryRef with h | ⟨hh, _, _, _, h2, -⟩
+    · rw [h, h1]
+    · rw [h1] at h2; cases h2
+  refine ⟨?_, ?_, ?_, F.principal.trans hp, F.delegations.trans hd, F.lookups.trans hlk, ?_,
     fun κ => ?_, fun t g b hm => ?_⟩
+  · intro s hm
+    rcases List.mem_append.1 hm with hm | hm
+    · exact hps s hm
+    · exact F.steps s hm
   · intro p d v hm
     rcases List.mem_append.1 hm with hm | hm
     · exact hpw p d v hm
@@ -219,6 +248,13 @@ theorem facts_cons {x x1 xk : UserState E Usr Q Key Inp Rcpt Tgt} {pre w : List 
     rcases List.mem_append.1 hm with hm | hm
     · exact hpt hm
     · exact F.noTerm hm
+  · rcases F.registryRef with h1 | ⟨hh, d, u, μ, h1, h2, he, hr, ho⟩
+    · rcases hre with h0 | ⟨hh, d, u, μ, h0, h1', he, hr, ho⟩
+      · exact .inl (h1.trans h0)
+      · exact .inr ⟨hh, d, u, μ, h0, h1.trans h1', he, List.mem_append_left _ hr, ho⟩
+    · rcases hre with h0 | ⟨hh', d', _, _, -, h1', -⟩
+      · exact .inr ⟨hh, d, u, μ, h0 ▸ h1, h2, he, List.mem_append_right _ hr, hown ▸ ho⟩
+      · rw [h1'] at h1; cases h1
   · rcases F.record κ with h1 | ⟨hn, m, ha, hadm1⟩
     · rcases hrec κ with h2 | h2
       · exact .inl (h1.trans h2)
@@ -226,51 +262,67 @@ theorem facts_cons {x x1 xk : UserState E Usr Q Key Inp Rcpt Tgt} {pre w : List 
     · rcases hrec κ with h2 | ⟨_, m', h3, _⟩
       · exact .inr ⟨by rw [← h2]; exact hn, m, ha, hadm m hadm1⟩
       · rw [h3] at hn; cases hn
-  · rcases F.routes t g b hm with h1 | ⟨hb, κ, u, μ, hl, hbd, hr⟩
-    · rcases hrt t g b h1 with h2 | ⟨hb, κ, u, μ, hl, hbd, hr⟩
+  · rcases F.routes t g b hm with h1 | ⟨hb, κ, u, μ, ρ, hl, hbd, hρ, hr⟩
+    · rcases hrt t g b h1 with h2 | ⟨hb, κ, u, μ, ρ, hl, hbd, hρ, hr⟩
       · exact .inl h2
-      · exact .inr ⟨hb, κ, u, μ, hl, hbd, List.mem_append_left _ hr⟩
-    · exact .inr ⟨hb, κ, u, μ, by rw [← hlk]; exact hl, hbd, by rw [← hre]; exact List.mem_append_right _ hr⟩
+      · exact .inr ⟨hb, κ, u, μ, ρ, hl, hbd, hkeep ρ hρ, List.mem_append_left _ hr⟩
+    · exact .inr ⟨hb, κ, u, μ, ρ, by rw [← hlk]; exact hl, hbd, hρ, List.mem_append_right _ hr⟩
 
 /-- The facts of every intake of the witness. -/
 theorem intake_facts {Λ : LocalView E C} {x : UserState E Usr Q Key Inp Rcpt Tgt} {wi : List (LocalStep E C)}
     {Λk : LocalView E C} {xk : UserState E Usr Q Key Inp Rcpt Tgt} {evs : List (InputEvent E C (W.program I τ).Input)}
-    (hi : (W.program I τ).Intake Λ x wi Λk xk evs) : W.IntakeFacts x wi xk := by
+    (hi : (W.program I τ).Intake Λ x wi Λk xk evs) : W.IntakeFacts Λ x wi xk := by
   refine StandardProgram.Intake.rec
-    (motive := fun _ x wi _ xk _ _ => W.IntakeFacts x wi xk) ?_ ?_ ?_ hi
-  · intro _ x
-    exact facts_nil x
+    (motive := fun Λ x wi _ xk _ _ => W.IntakeFacts Λ x wi xk) ?_ ?_ ?_ hi
+  · intro Λ x
+    exact facts_nil Λ x
   · intro Λ x x1 p u m w Λk xk evs _ hh _ ih
-    show W.IntakeFacts x ([LocalStep.read p u m, LocalStep.compute (W.enc x1)] ++ w) xk
+    show W.IntakeFacts Λ x ([LocalStep.read p u m, LocalStep.compute (W.enc x1)] ++ w) xk
+    have hps : ∀ s ∈ [LocalStep.read p u m, LocalStep.compute (W.enc x1)],
+        (∃ p u v, s = LocalStep.read p u v) ∨ ∃ d, s = LocalStep.compute d := by
+      intro s hs
+      simp only [List.mem_cons, List.mem_nil_iff, or_false] at hs
+      rcases hs with rfl | rfl
+      · exact .inl ⟨_, _, _, rfl⟩
+      · exact .inr ⟨_, rfl⟩
     have hpw : ∀ (p' : Endpoint E) d v, LocalStep.write p' d v ∉ [LocalStep.read p u m, LocalStep.compute (W.enc x1)] := by
       intro p' d v hm; simp at hm
     have hpt : (LocalStep.terminate : LocalStep E C) ∉ [LocalStep.read p u m, LocalStep.compute (W.enc x1)] := by simp
-    rcases hh with ⟨p', μ, he, h | ⟨κ, g, t, hpr, hb, hl, rfl⟩⟩ | ⟨_, he, _⟩
+    rcases hh with ⟨p', μ, he, h | ⟨κ, g, t, hpr, hb, hl, rfl⟩ | ⟨d, hpr, hen, hod, rfl⟩⟩ | ⟨_, he, _⟩
     · subst h
-      exact facts_cons hpw hpt rfl rfl rfl rfl (fun _ => .inl rfl) (fun _ _ _ h => .inl h) ih
+      exact facts_cons (by exact rfl) hps hpw hpt rfl rfl rfl (.inl rfl) (fun _ => .inl rfl) (fun _ _ _ h => .inl h) ih
     · injection he with hp hm
       subst hp hm
-      refine facts_cons (x1 := { x with routes := (t, g, false) :: x.routes }) hpw hpt rfl rfl rfl rfl
+      refine facts_cons (x1 := { x with routes := (t, g, false) :: x.routes }) (by exact rfl) hps hpw hpt rfl rfl rfl (.inl rfl)
         (fun _ => .inl rfl) (fun t' g' b' hm => ?_) ih
       rcases List.mem_cons.1 hm with h | h
       · injection h with h1 h2; injection h2 with h2 h3
         subst h1 h2 h3
-        exact .inr ⟨rfl, κ, u, μ, hl, hb, by rw [← hpr]; simp⟩
+        exact .inr ⟨rfl, κ, u, μ, p, hl, hb, hpr, by simp⟩
       · exact .inl h
+    · injection he with hp hm
+      subst hp hm
+      exact facts_cons (x1 := { x with registryRef := .endpoint d }) (by exact rfl) hps hpw hpt rfl rfl rfl
+        (.inr ⟨p, d, u, μ, hpr, rfl, hen, by simp, hod⟩) (fun _ => .inl rfl) (fun _ _ _ h => .inl h) ih
     · cases he
   · intro Λ x x1 i w Λk xk evs _ hh _ ih
-    show W.IntakeFacts x ([LocalStep.compute (W.enc x1)] ++ w) xk
+    show W.IntakeFacts Λ x ([LocalStep.compute (W.enc x1)] ++ w) xk
+    have hps : ∀ s ∈ [LocalStep.compute (W.enc x1)],
+        (∃ p u v, s = LocalStep.read p u v) ∨ ∃ d, s = (LocalStep.compute d : LocalStep E C) := by
+      intro s hs
+      simp only [List.mem_cons, List.mem_nil_iff, or_false] at hs
+      subst hs; exact .inr ⟨_, rfl⟩
     have hpw : ∀ (p' : Endpoint E) d v, LocalStep.write p' d v ∉ [LocalStep.compute (W.enc x1)] := by
       intro p' d v hm; simp at hm
     have hpt : (LocalStep.terminate : LocalStep E C) ∉ [LocalStep.compute (W.enc x1)] := by simp
     rcases hh with ⟨_, _, he, _⟩ | ⟨m, he, h | ⟨hn, ha, rfl⟩⟩
     · cases he
     · subst h
-      exact facts_cons hpw hpt rfl rfl rfl rfl (fun _ => .inl rfl) (fun _ _ _ h => .inl h) ih
+      exact facts_cons (by exact rfl) hps hpw hpt rfl rfl rfl (.inl rfl) (fun _ => .inl rfl) (fun _ _ _ h => .inl h) ih
     · injection he with hm
       subst hm
-      refine facts_cons (x1 := { x with record := (W.key i, .accepted i) :: x.record }) hpw hpt rfl rfl rfl rfl
-        (fun κ => ?_) (fun _ _ _ h => .inl h) ih
+      refine facts_cons (x1 := { x with record := (W.key i, .accepted i) :: x.record }) (by exact rfl) hps hpw hpt rfl rfl rfl
+        (.inl rfl) (fun κ => ?_) (fun _ _ _ h => .inl h) ih
       by_cases hk : W.key i = κ
       · subst hk
         exact .inr ⟨hn, i, findKey_cons_self _ _ _, ha⟩
@@ -292,7 +344,8 @@ def TransitionFacts (W : UserExecutorWitness E Msg K Usr Cl Q Key Inp Rcpt Act T
   (x'.record = xk.record ∧ x'.principal = xk.principal ∧ x'.delegations = xk.delegations ∧
     (∀ t g b, (t, g, b) ∈ x'.routes → ∃ b', (t, g, b') ∈ xk.routes) ∧
     (∀ cb d v, LocalStep.write cb d v ∈ o → ∃ μ, v = MessageMultiset.single μ ∧ W.dispatch μ = none ∧
-      ∀ ι u r, W.response μ ≠ some (ι, u, r)) ∧ x'.registryEnd = xk.registryEnd) ∨
+      ∀ ι u r, W.response μ ≠ some (ι, u, r)) ∧ x'.registryRef = xk.registryRef ∧
+    ∀ s ∈ o, (∃ d, s = LocalStep.compute d) ∨ ∃ p d v, s = LocalStep.write p d v) ∨
   (∃ κ m p r, findKey κ xk.record = some (.accepted m) ∧ (W.target m, p, true) ∈ xk.routes ∧
     W.dispatch (W.dispatchMessage κ m) = some (κ, W.action m) ∧ W.ResponseGuard m (W.dispatchMessage κ m) ∧
     x' = { xk with record := (κ, .dispatched m r) :: xk.record } ∧
@@ -300,21 +353,27 @@ def TransitionFacts (W : UserExecutorWitness E Msg K Usr Cl Q Key Inp Rcpt Act T
 
 theorem transitionFacts {Λk : LocalView E C} {xk x' : UserState E Usr Q Key Inp Rcpt Tgt} {o : List (LocalStep E C)}
     (ht : (o = [] ∧ x' = xk) ∨ W.Transition Λk xk o x') : W.TransitionFacts xk o x' := by
-  rcases ht with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨κ, t, -, hd, hr, rfl, rfl⟩ | ⟨κ, m, p, r, ha, hp, hd, hg, rfl, rfl⟩
-  · exact .inl ⟨rfl, rfl, rfl, fun t g b h => ⟨b, h⟩, fun _ _ _ h => absurd h List.not_mem_nil, rfl⟩
-  · refine .inl ⟨rfl, rfl, rfl, fun t g b h => ?_, fun _ _ _ h => absurd h List.not_mem_nil, rfl⟩
+  rcases ht with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨κ, t, ρ, -, -, hd, hr, rfl, rfl⟩ | ⟨κ, m, p, r, ha, hp, hd, hg, rfl, rfl⟩
+  · exact .inl ⟨rfl, rfl, rfl, fun t g b h => ⟨b, h⟩, fun _ _ _ h => absurd h List.not_mem_nil, rfl,
+      fun _ h => absurd h List.not_mem_nil⟩
+  · refine .inl ⟨rfl, rfl, rfl, fun t g b h => ?_, fun _ _ _ h => absurd h List.not_mem_nil, rfl,
+      fun _ h => absurd h List.not_mem_nil⟩
     obtain ⟨r, hr, he⟩ := List.mem_map.1 h
     injection he with h1 h2; injection h2 with h2 _
     subst h1 h2
     exact ⟨r.2.2, hr⟩
-  · refine .inl ⟨rfl, rfl, rfl, fun t g b h => ⟨b, h⟩, fun cb d v hm => ?_, rfl⟩
-    obtain ⟨-, rfl⟩ := ToolWitness.mem_replySteps_write hm
-    exact ⟨_, rfl, hd, hr⟩
+  · refine .inl ⟨rfl, rfl, rfl, fun t g b h => ⟨b, h⟩, fun cb d v hm => ?_, rfl, fun s hs => ?_⟩
+    · obtain ⟨-, rfl⟩ := ToolWitness.mem_replySteps_write hm
+      exact ⟨_, rfl, hd, hr⟩
+    · simp only [ToolWitness.replySteps, List.mem_cons, List.mem_nil_iff, or_false] at hs
+      rcases hs with rfl | rfl
+      · exact .inl ⟨_, rfl⟩
+      · exact .inr ⟨_, _, _, rfl⟩
   · exact .inr ⟨κ, m, p, r, ha, hp, hd, hg, rfl, rfl⟩
 
 theorem terminate_not_mem_transition {Λk : LocalView E C} {xk x' : UserState E Usr Q Key Inp Rcpt Tgt}
     {o : List (LocalStep E C)} (ht : (o = [] ∧ x' = xk) ∨ W.Transition Λk xk o x') : LocalStep.terminate ∉ o := by
-  rcases ht with ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨_, _, -, -, -, -, rfl⟩ | ⟨_, _, _, _, -, -, -, -, -, rfl⟩
+  rcases ht with ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨_, _, _, -, -, -, -, -, rfl⟩ | ⟨_, _, _, _, -, -, -, -, -, rfl⟩
   · exact List.not_mem_nil
   · exact List.not_mem_nil
   · simp [ToolWitness.replySteps]
@@ -344,7 +403,7 @@ theorem final_data {Λ Λ' : LocalView E C} {wi o : List (LocalStep E C)} {x' : 
 theorem step_facts (hget : ∀ x, W.decode (W.enc x) = some x) {h : List (CommittedExecution E C)}
     (hB : ∀ c ∈ h, (W.program I τ).Translation c.view c.steps) {c : CommittedExecution E C} (hc : c ∈ h)
     (hne : c.steps ≠ []) {x : UserState E Usr Q Key Inp Rcpt Tgt} (hx : W.decode c.view.data = some x) :
-    ∃ wi xk o x' Λ', W.IntakeFacts x wi xk ∧ W.TransitionFacts xk o x' ∧
+    ∃ wi xk o x' Λ', W.IntakeFacts c.view x wi xk ∧ W.TransitionFacts xk o x' ∧
       c.steps = wi ++ o ++ [.compute (W.enc x')] ∧ commitFinalView c = some Λ' ∧ W.decode Λ'.data = some x' := by
   obtain ⟨x0, wi, Λk, xk, evs, o, x', hx0, hi, ht, hw, r, hl⟩ := commit_shape (hB c hc) hne
   rw [hx] at hx0; injection hx0 with hx0; subst hx0
@@ -396,7 +455,7 @@ theorem view_decodes (hget : ∀ x, W.decode (W.enc x) = some x) {d0 : C} {x00 :
 /-- How one commit changes the record entry of `κ`, from the view's state `x` to the final
     state `x'`: the dispatched entries are kept, an accepted one is kept or dispatched, and a new
     entry is for an input admitted in the view's state. -/
-theorem record_step {x xk x' : UserState E Usr Q Key Inp Rcpt Tgt} {wi : List (LocalStep E C)} (F : W.IntakeFacts x wi xk)
+theorem record_step {Λ : LocalView E C} {x xk x' : UserState E Usr Q Key Inp Rcpt Tgt} {wi : List (LocalStep E C)} (F : W.IntakeFacts Λ x wi xk)
     {κ : Key} (hfin : findKey κ x'.record = findKey κ xk.record ∨
       ∃ m r, findKey κ xk.record = some (.accepted m) ∧ findKey κ x'.record = some (.dispatched m r)) :
     (∀ m r, findKey κ x.record = some (.dispatched m r) → findKey κ x'.record = some (.dispatched m r)) ∧
@@ -487,6 +546,20 @@ theorem admits_bound {m : Inp} (h : W.Admits x m) :
 
 end Fields
 
+/-- Reads, computes and writes keep the endpoints of a view. -/
+theorem viewAfterSteps_owned_eq :
+    ∀ (w : List (LocalStep E (MessageMultiset Msg))) {Λ Λ' : LocalView E (MessageMultiset Msg)},
+      (∀ s ∈ w, (∃ p u v, s = LocalStep.read p u v) ∨ (∃ d, s = LocalStep.compute d) ∨
+        ∃ p d v, s = LocalStep.write p d v) →
+      viewAfterSteps Λ w = some Λ' → Λ'.owned = Λ.owned
+  | [], _, _, _, hv => by simp only [viewAfterSteps, Option.some.injEq] at hv; subst hv; rfl
+  | s :: w, Λ, Λ', hs, hv => by
+    have hw : ∀ s ∈ w, (∃ p u v, s = LocalStep.read p u v) ∨ (∃ d, s = LocalStep.compute d) ∨
+        ∃ p d v, s = LocalStep.write p d v := fun s' h => hs s' (List.mem_cons_of_mem _ h)
+    rcases hs s List.mem_cons_self with ⟨p, u, v, rfl⟩ | ⟨d, rfl⟩ | ⟨p, d, v, rfl⟩ <;>
+      simp only [viewAfterSteps, applyLocalStep, Option.bind_some] at hv <;>
+      exact (have h1 := viewAfterSteps_owned_eq w hw hv; h1)
+
 section History
 
 variable (hget : ∀ x, W.decode (W.enc x) = some x) {d0 : MessageMultiset Msg} {x00 : UserState E Usr Q Key Inp Rcpt Tgt}
@@ -499,7 +572,7 @@ include hget h0 hl hB
 theorem commit_states {cm : CommittedExecution E (MessageMultiset Msg)} (hcm : cm ∈ h) :
     ∃ x, W.decode cm.view.data = some x ∧
       ((cm.steps = [] ∧ commitFinalView cm = some cm.view) ∨
-       ∃ wi xk o x' Λ', W.IntakeFacts x wi xk ∧ W.TransitionFacts xk o x' ∧
+       ∃ wi xk o x' Λ', W.IntakeFacts cm.view x wi xk ∧ W.TransitionFacts xk o x' ∧
          cm.steps = wi ++ o ++ [.compute (W.enc x')] ∧ commitFinalView cm = some Λ' ∧ W.decode Λ'.data = some x') := by
   obtain ⟨k, hk⟩ := List.mem_iff_getElem?.1 hcm
   obtain ⟨x, hx⟩ := view_decodes hget h0 hl hB k cm hk
@@ -510,7 +583,7 @@ theorem commit_states {cm : CommittedExecution E (MessageMultiset Msg)} (hcm : c
 
 /-- A write of a commit is in its transition. -/
 theorem write_in_transition {cm : CommittedExecution E (MessageMultiset Msg)} {x xk x' : UserState E Usr Q Key Inp Rcpt Tgt}
-    {wi o : List (LocalStep E (MessageMultiset Msg))} (F : W.IntakeFacts x wi xk)
+    {wi o : List (LocalStep E (MessageMultiset Msg))} (F : W.IntakeFacts cm.view x wi xk)
     (hw : cm.steps = wi ++ o ++ [.compute (W.enc x')]) {i : Nat} {p : Endpoint E} {d v : MessageMultiset Msg}
     (hs : cm.steps[i]? = some (LocalStep.write p d v)) : LocalStep.write p d v ∈ o := by
   have hmem : LocalStep.write p d v ∈ cm.steps := List.mem_of_getElem? hs
@@ -635,12 +708,12 @@ theorem satisfies_contract : W.executor.Contract h where
         · exact hrt t p b hb
         · exact ⟨b, hb⟩
       obtain ⟨b', hb'⟩ := hk
-      rcases F.routes t p b' hb' with hin | ⟨-, κ, u, μ, hlk, hbd, hrd⟩
+      rcases F.routes t p b' hb' with hin | ⟨-, κ, u, μ, ρ, hlk, hbd, -, hrd⟩
       · exact absurd ((route_iff hx t p).2 ⟨b', hin⟩) hnr
-      · have hmem : LocalStep.read x.registryEnd u (MessageMultiset.single μ) ∈ cm.steps := by
+      · have hmem : LocalStep.read ρ u (MessageMultiset.single μ) ∈ cm.steps := by
           rw [hw]; exact List.mem_append_left _ (List.mem_append_left _ hrd)
         obtain ⟨j, hj⟩ := List.mem_iff_getElem?.1 hmem
-        refine ⟨κ, x.registryEnd, μ, by rw [lookups_of hx]; exact hlk, hbd, j, u, _, hj, ?_⟩
+        refine ⟨κ, ρ, μ, by rw [lookups_of hx]; exact hlk, hbd, j, u, _, hj, ?_⟩
         rw [count_single_self]; exact Nat.one_pos
 
 /-- **D6 delegated responses for the witness**: it writes a User Interaction response
@@ -662,51 +735,111 @@ theorem responses_authorized : W.executor.ResponsesAuthorized W.response W.respo
       exact ⟨κ0, .dispatched m r0, .inr ⟨Λ', hv', by rw [record_of hx']; exact findKey_cons_self _ _ _⟩,
         hro, hdec, c, hau, hal⟩
 
-/-- Witness routing (beyond `RoutesFromBindings`): a route new in a commit comes from a binding
-    answer, for an outstanding call of the view made for the route's target, read through the
-    registry end of the view; and no commit changes the registry end. -/
-theorem routes_from_registry {cm : CommittedExecution E (MessageMultiset Msg)} (hcm : cm ∈ h)
-    {Λ' : LocalView E (MessageMultiset Msg)} (hv : commitFinalView cm = some Λ') :
-    ∃ x x', W.decode cm.view.data = some x ∧ W.decode Λ'.data = some x' ∧ x'.registryEnd = x.registryEnd ∧
-      ∀ t p, W.executor.route Λ'.data t p → ¬ W.executor.route cm.view.data t p →
-        ∃ κ μ, findKey κ x.lookups = some t ∧ W.binding μ = some (κ, p) ∧ ReadsMessage cm x.registryEnd μ := by
-  obtain ⟨x, hx, ⟨-, hv0⟩ | ⟨wi, xk, o, x', Λ'', F, T, hw, hv', hx'⟩⟩ := commit_states hget h0 hl hB hcm
-  · rw [hv0] at hv; cases hv
-    exact ⟨x, x, hx, hx, rfl, fun t p hr hnr => absurd hr hnr⟩
-  · rw [hv'] at hv; cases hv
-    have hrt : x'.registryEnd = xk.registryEnd ∧ ∀ t p b, (t, p, b) ∈ x'.routes → ∃ b', (t, p, b') ∈ xk.routes := by
-      rcases T with ⟨-, -, -, hrt, -, hre⟩ | ⟨_, _, _, _, -, -, -, -, rfl, -⟩
-      · exact ⟨hre, hrt⟩
-      · exact ⟨rfl, fun t p b h => ⟨b, h⟩⟩
-    refine ⟨x, x', hx, hx', hrt.1.trans F.registryEnd, fun t p hr hnr => ?_⟩
-    obtain ⟨b, hb⟩ := (route_iff hx' t p).1 hr
-    obtain ⟨b', hb'⟩ := hrt.2 t p b hb
-    rcases F.routes t p b' hb' with hin | ⟨-, κ, u, μ, hlk, hbd, hrd⟩
-    · exact absurd ((route_iff hx t p).2 ⟨b', hin⟩) hnr
-    · have hmem : LocalStep.read x.registryEnd u (MessageMultiset.single μ) ∈ cm.steps := by
+/-- **Core C6.1 environment acceptance for the witness** (`EnvironmentAcceptanceContract`, H3's
+    conformance part): from `Pending(h)` a commit stays `Pending(h)` or ends in `Endpoint(d)`
+    after reading `env(d)` through `h`, with `d` owned at its end; from `Endpoint(d)` it stays. -/
+theorem accepts_environment : EnvironmentAcceptanceContract W.π W.environment h := by
+  intro cm hcm Λ' hv
+  have hv' : commitFinalView cm = some Λ' := hv
+  have href : ∀ {d : MessageMultiset Msg} {x : UserState E Usr Q Key Inp Rcpt Tgt}, W.decode d = some x →
+      W.environment.registryRef d = some x.registryRef := by
+    intro d x hx; simp [environment, hx]
+  obtain ⟨x, hx, ⟨-, hv0⟩ | ⟨wi, xk, o, x', Λ'', F, T, hw, hv'', hx'⟩⟩ := commit_states hget h0 hl hB hcm
+  · rw [hv0] at hv'; injection hv' with hv'; subst hv'
+    exact ⟨fun hh he => .inl he, fun d he _ => he⟩
+  · rw [hv''] at hv'; injection hv' with hv'; subst hv'
+    obtain ⟨hre, hos⟩ : x'.registryRef = xk.registryRef ∧
+        ∀ s ∈ o, (∃ d, s = LocalStep.compute d) ∨ ∃ p d v, s = LocalStep.write p d v := by
+      rcases T with ⟨-, -, -, -, -, hre, hos⟩ | ⟨_, _, _, _, -, -, -, -, rfl, rfl⟩
+      · exact ⟨hre, hos⟩
+      · refine ⟨rfl, fun s hs => ?_⟩
+        simp only [ToolWitness.replySteps, List.mem_cons, List.mem_nil_iff, or_false] at hs
+        rcases hs with rfl | rfl
+        · exact .inl ⟨_, rfl⟩
+        · exact .inr ⟨_, _, _, rfl⟩
+    have hown : Λ''.owned = cm.view.owned := by
+      refine viewAfterSteps_owned_eq cm.steps (fun s hs => ?_) hv''
+      rw [hw] at hs
+      rcases List.mem_append.1 hs with hs | hs
+      · rcases List.mem_append.1 hs with hs | hs
+        · rcases F.steps s hs with h1 | h1
+          · exact .inl h1
+          · exact .inr (.inl h1)
+        · rcases hos s hs with h1 | h1
+          · exact .inr (.inl h1)
+          · exact .inr (.inr h1)
+      · simp only [List.mem_singleton] at hs; subst hs; exact .inr (.inl ⟨_, rfl⟩)
+    rw [href hx, href hx']
+    rcases F.registryRef with h1 | ⟨hh, d, u, μ, h1, h2, hen, hrd, hod⟩
+    · rw [hre, h1]
+      exact ⟨fun hh he => .inl he, fun d he _ => he⟩
+    · rw [hre, h2, h1]
+      refine ⟨fun hh' he => ?_, fun d' he _ => by cases he⟩
+      injection he with he; injection he with he; subst he
+      have hmem : LocalStep.read hh u (MessageMultiset.single μ) ∈ cm.steps := by
         rw [hw]; exact List.mem_append_left _ (List.mem_append_left _ hrd)
       obtain ⟨j, hj⟩ := List.mem_iff_getElem?.1 hmem
-      refine ⟨κ, μ, hlk, hbd, j, u, _, hj, ?_⟩
+      refine .inr ⟨d, rfl, by rw [hown]; exact hod, fun h => h, fun h => absurd h id, j, u, _, hj,
+        μ, hen, ?_⟩
+      rw [count_single_self]; exact Nat.one_pos
+
+/-- Witness routing (beyond `RoutesFromBindings`): a route new in a commit comes from a binding
+    answer, for an outstanding call of the view made for the route's target, read through the
+    registry endpoint the commit ends with; a commit changes the RegistryRef only from
+    `Pending` to `Endpoint`. -/
+theorem routes_from_registry {cm : CommittedExecution E (MessageMultiset Msg)} (hcm : cm ∈ h)
+    {Λ' : LocalView E (MessageMultiset Msg)} (hv : commitFinalView cm = some Λ') :
+    ∃ x x', W.decode cm.view.data = some x ∧ W.decode Λ'.data = some x' ∧
+      (x'.registryRef = x.registryRef ∨ ∃ hh d, x.registryRef = .pending hh ∧ x'.registryRef = .endpoint d) ∧
+      ∀ t p, W.executor.route Λ'.data t p → ¬ W.executor.route cm.view.data t p →
+        ∃ κ μ ρ, findKey κ x.lookups = some t ∧ W.binding μ = some (κ, p) ∧ x'.registryRef = .endpoint ρ ∧
+          ReadsMessage cm ρ μ := by
+  obtain ⟨x, hx, ⟨-, hv0⟩ | ⟨wi, xk, o, x', Λ'', F, T, hw, hv', hx'⟩⟩ := commit_states hget h0 hl hB hcm
+  · rw [hv0] at hv; cases hv
+    exact ⟨x, x, hx, hx, .inl rfl, fun t p hr hnr => absurd hr hnr⟩
+  · rw [hv'] at hv; cases hv
+    have hrt : x'.registryRef = xk.registryRef ∧ ∀ t p b, (t, p, b) ∈ x'.routes → ∃ b', (t, p, b') ∈ xk.routes := by
+      rcases T with ⟨-, -, -, hrt, -, hre, -⟩ | ⟨_, _, _, _, -, -, -, -, rfl, -⟩
+      · exact ⟨hre, hrt⟩
+      · exact ⟨rfl, fun t p b h => ⟨b, h⟩⟩
+    refine ⟨x, x', hx, hx', ?_, fun t p hr hnr => ?_⟩
+    · rcases F.registryRef with h1 | ⟨hh, d, -, -, h1, h2, -⟩
+      · exact .inl (hrt.1.trans h1)
+      · exact .inr ⟨hh, d, h1, hrt.1.trans h2⟩
+    obtain ⟨b, hb⟩ := (route_iff hx' t p).1 hr
+    obtain ⟨b', hb'⟩ := hrt.2 t p b hb
+    rcases F.routes t p b' hb' with hin | ⟨-, κ, u, μ, ρ, hlk, hbd, hρ, hrd⟩
+    · exact absurd ((route_iff hx t p).2 ⟨b', hin⟩) hnr
+    · have hmem : LocalStep.read ρ u (MessageMultiset.single μ) ∈ cm.steps := by
+        rw [hw]; exact List.mem_append_left _ (List.mem_append_left _ hrd)
+      obtain ⟨j, hj⟩ := List.mem_iff_getElem?.1 hmem
+      refine ⟨κ, μ, ρ, hlk, hbd, hrt.1.trans hρ, j, u, _, hj, ?_⟩
       rw [count_single_self]; exact Nat.one_pos
 
 end History
 
 /-- C9 validity of the User executor witness: the encoding decodes and is typed. Its handlers
-    and transitions read nothing from the view, spawn nothing and read nothing. -/
+    read only the view's endpoints, its transitions nothing from the view; they spawn nothing
+    and read nothing. -/
 theorem wellFormed (hget : ∀ x, W.decode (W.enc x) = some x) (hty : ∀ x, typeOf I (W.enc x) = some τ) :
     (W.program I τ).WellFormed where
   dec_enc := hget
   typed := hty
   admit_agree _ _ _ _ _ h := h
-  h_agree _ _ _ _ _ _ h := h
+  h_agree := by
+    rintro Λ1 Λ2 hA x e x' (⟨p, μ, rfl, h | h | ⟨d, hpr, hen, hod, rfl⟩⟩ | h)
+    · exact .inl ⟨p, μ, rfl, .inl h⟩
+    · exact .inl ⟨p, μ, rfl, .inr (.inl h)⟩
+    · exact .inl ⟨p, μ, rfl, .inr (.inr ⟨d, hpr, hen, (hA.owned d).1 hod, rfl⟩)⟩
+    · exact .inr h
   t_agree _ _ _ _ _ _ h := h
   rest_agree _ _ _ _ h := h
   spawns_typed := by
-    rintro Λ x o x' v e σ (⟨rfl, -⟩ | ⟨_, _, -, -, -, -, rfl⟩ | ⟨_, _, _, _, -, -, -, -, -, rfl⟩) hs
+    rintro Λ x o x' v e σ (⟨rfl, -⟩ | ⟨_, _, _, -, -, -, -, -, rfl⟩ | ⟨_, _, _, _, -, -, -, -, -, rfl⟩) hs
     · exact absurd hs List.not_mem_nil
     all_goals simp [ToolWitness.replySteps] at hs
   no_read := by
-    rintro Λ x o x' p u v (⟨rfl, -⟩ | ⟨_, _, -, -, -, -, rfl⟩ | ⟨_, _, _, _, -, -, -, -, -, rfl⟩) hs
+    rintro Λ x o x' p u v (⟨rfl, -⟩ | ⟨_, _, _, -, -, -, -, -, rfl⟩ | ⟨_, _, _, _, -, -, -, -, -, rfl⟩) hs
     · exact absurd hs List.not_mem_nil
     all_goals simp [ToolWitness.replySteps] at hs
 

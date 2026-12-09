@@ -740,10 +740,15 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.SEL.Witness.UserExecutorWitness.satisfies_contract_throughout
 #print axioms Entelia.SEL.Witness.UserExecutorWitness.wellFormed
 #print axioms Entelia.SEL.Witness.UserExecutorWitness.routes_from_registry
+#print axioms Entelia.SEL.Witness.UserExecutorWitness.accepts_environment
 #print axioms Entelia.SEL.Witness.SessionProviderWitness.satisfies_contract
 #print axioms Entelia.SEL.Witness.SessionProviderWitness.satisfies_contract_throughout
 #print axioms Entelia.SEL.Witness.SessionProviderWitness.provisioning_obligation
 #print axioms Entelia.SEL.Witness.SessionProviderWitness.wellFormed
+#print axioms Entelia.SEL.Witness.SessionProviderWitness.finish_relinquishes
+#print axioms Entelia.SEL.Witness.SessionProviderWitness.finish_delivery
+#print axioms Entelia.SEL.Witness.SessionProviderWitness.sessionInvariant_all
+#print axioms Entelia.SEL.Witness.SessionProviderWitness.session_initialization
 #print axioms Entelia.SEL.Witness.StandardRegistryWitness.satisfies_contract
 #print axioms Entelia.SEL.Witness.StandardRegistryWitness.satisfies_contract_throughout
 #print axioms Entelia.SEL.Witness.StandardRegistryWitness.wellFormed
