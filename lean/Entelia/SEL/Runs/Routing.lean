@@ -332,7 +332,6 @@ def e1n : Endpoint E := ⟨e1, .neg⟩
 def e2p : Endpoint E := ⟨e2, .pos⟩
 def e2n : Endpoint E := ⟨e2, .neg⟩
 def e3p : Endpoint E := ⟨e3, .pos⟩
-def e3n : Endpoint E := ⟨e3, .neg⟩
 
 /-- The binding: the canonical name `(3, 0, 3)` of `R`'s dup under right `3`. -/
 def g : E := .allocated 3 0 3
@@ -1432,7 +1431,6 @@ theorem step39 : CEMStep ℓ M0 s38 (.release creU 2 12) s39 :=
 
 /-! ## The run conforms: a typed CEM run (S-1) -/
 
-theorem cl_prog {Λ : LocalView E D} {lw : List (LocalStep E D)} (h : clP.Translation Λ lw) : I.program .cl Λ lw := h
 theorem reg_prog {Λ : LocalView E D} {lw : List (LocalStep E D)} (h : W.registryProgram I Ty.reg Λ lw) :
     I.program .reg Λ lw := by rw [reg_program_eq]; exact h
 theorem ue_prog {Λ : LocalView E D} {lw : List (LocalStep E D)} (h : (WU.program I Ty.ue).Translation Λ lw) :

@@ -44,8 +44,6 @@ variable {W : SessionProviderWitness E Msg K Usr Cl Q Nm Dsc} {I : Instance E (M
 
 /-! ## The finishing fragment -/
 
-theorem sign_flip_ne (σ : Sign) : σ.flip ≠ σ := by cases σ <;> decide
-
 /-- D4.2 steps 3–5 on the view: after the finishing fragment, the provider owns none of `e⁺ = a`,
     `f⁺ = ⟨f, τ⟩` and `g`, when it holds none of `ā`, `ḡ` and the far end of the end `g` moves
     over. -/
@@ -59,7 +57,7 @@ theorem finish_relinquishes {ℓ : C → C → Prop} {Λk Λ' : LocalView E C} {
   obtain ⟨⟨-, hfresh⟩, ⟨-, hgo⟩, -, -, -, -, -, rfl⟩ := hp
   have hfr : ∀ σ, ¬ Λk.owned ⟨f, σ⟩ := fun σ h => hfresh ⟨σ, h⟩
   -- the owned set after the dup
-  have hne : (⟨f, τ'.flip⟩ : Endpoint E) ≠ ⟨f, τ'⟩ := fun h => sign_flip_ne τ' (by injection h)
+  have hne : (⟨f, τ'.flip⟩ : Endpoint E) ≠ ⟨f, τ'⟩ := fun h => Sign.flip_ne_self τ' (by injection h)
   have hO1 : ∀ x : Endpoint E, ¬ Λk.owned x → x ≠ ⟨f, τ'⟩ →
       ¬ ((Λk.owned x ∨ x = ⟨f, τ'⟩) ∨ (x = ⟨f, τ'.flip⟩ ∧ Λk.owned a.dual)) := by
     intro x hx hxf h
@@ -125,7 +123,7 @@ theorem finish_distinct {ℓ : C → C → Prop} {Λk Λ' : LocalView E C}
     rw [hgeq] at hgo
     rcases hgo with (h | h) | ⟨-, h⟩
     · exact hfresh ⟨_, h⟩
-    · exact sign_flip_ne τ' (by injection h)
+    · exact Sign.flip_ne_self τ' (by injection h)
     · exact ha h
   have hgf : g ≠ ⟨f, τ'⟩ := by
     rcases hgw with h | (h | h) | ⟨-, h⟩
@@ -140,9 +138,9 @@ theorem finish_distinct {ℓ : C → C → Prop} {Λk Λ' : LocalView E C}
     · exact absurd h ha
   have hGc : g.channel ≠ f := fun h => hfresh ⟨g.sign, by rw [← h]; exact hG⟩
   have chne : ∀ {x y : Endpoint E}, x.channel ≠ y.channel → x ≠ y := fun h e => h (by rw [e])
-  have hself : ∀ x : Endpoint E, x ≠ x.dual := fun x e => sign_flip_ne x.sign (congrArg Endpoint.sign e).symm
+  have hself : ∀ x : Endpoint E, x ≠ x.dual := fun x e => Sign.flip_ne_self x.sign (congrArg Endpoint.sign e).symm
   exact ⟨chne (Ne.symm hAc), hself a, fun e => ha (e ▸ hG), Ne.symm hgd, fun e => hg (e ▸ hA), hself g,
-    fun e => sign_flip_ne τ' (by injection e with _ e; exact e.symm), chne hAc, chne hGc, chne hAc, hgf⟩
+    fun e => Sign.flip_ne_self τ' (by injection e with _ e; exact e.symm), chne hAc, chne hGc, chne hAc, hgf⟩
 
 /-- The witness's messages as environment messages: `env(f)` is one, its answers and User
     executor requests are not. A witness hypothesis on the encoding (protocol interpretation),

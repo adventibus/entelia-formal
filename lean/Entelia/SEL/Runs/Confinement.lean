@@ -48,9 +48,7 @@ def e2 : E := .initial 2
 def e0p : Endpoint E := ⟨e0, .pos⟩
 def e0n : Endpoint E := ⟨e0, .neg⟩
 def e1p : Endpoint E := ⟨e1, .pos⟩
-def e1n : Endpoint E := ⟨e1, .neg⟩
 def e2p : Endpoint E := ⟨e2, .pos⟩
-def e2n : Endpoint E := ⟨e2, .neg⟩
 
 def g0 : SharedState Nat E D where
   L := ∅
@@ -218,8 +216,6 @@ def tr : List (TraceStep Nat Nat Nat E D) :=
    ⟨s3, .acquire creC 2 1, s4⟩, ⟨s4, .commit creC 2 1 0 lwC, s5⟩, ⟨s5, .release creC 2 1, s6⟩,
    ⟨s6, .acquire creA 0 2, s7⟩, ⟨s7, .commit creA 0 2 0 lwA, s8⟩, ⟨s8, .release creA 0 2, s9⟩]
 
-theorem tr1_prefix : tr.take 6 = tr1 := rfl
-
 theorem coreRun1 : CoreRun ℓ M0 tr1 :=
   ⟨rfl, step1, rfl, step2, rfl, step3, rfl, step4, rfl, step5, rfl, step6, trivial⟩
 
@@ -343,8 +339,6 @@ theorem second_session_no_protected_end :
       rcases confined_segment j hj σ creS h with h | h <;> injection h with h <;> exact absurd h (by decide)⟩
 
 /-! ## Where the hypothesis fails (computed on the run) -/
-
-theorem stateAt_8 : stateAt M0 tr 8 = s8 := rfl
 
 /-- Computed: the commit at trace index `7` transfers the protected end `e₀⁺`, and right after it
     the end's owner is `c`, outside `H`: SEL-21's transfer hypothesis fails exactly there. -/

@@ -396,7 +396,6 @@ theorem step4 : CEMStep ℓ M0 s3 (.acquire creU 1 1) s4 :=
     (by rintro (h | h) <;> cases h)) (fun _ _ _ _ _ h => by cases h)
 
 theorem ΛU0_data : ΛU0.data = uiEnc u0 := by decide
-theorem arrived1 : ΛU0.incoming e0n = sg call1 := by decide
 
 def lwA : List (LocalStep E D) :=
   [.read e0n 0 (sg call1), .compute (uiEnc uA1), .duplicate e0n ι1 .pos, .compute (uiEnc uA2)]
@@ -497,7 +496,6 @@ theorem step10 : CEMStep ℓ M0 s9 (.acquire creU 1 3) s10 :=
     (by rintro (((h | h) | h) | h) <;> cases h)) (fun _ _ _ _ _ h => by cases h)
 
 theorem ΛU2_data : ΛU2.data = uiEnc uA2 := by decide
-theorem arrived2 : ΛU2.incoming e0n = sg call2 := by decide
 
 def lwB : List (LocalStep E D) :=
   [.compute (uiEnc uA2), .read e0n 0 (sg call2), .compute (uiEnc uB1), .duplicate e0n ι2 .pos,
@@ -617,7 +615,6 @@ theorem step16 : CEMStep ℓ M0 s15 (.acquire creU 1 5) s16 :=
     (by rintro (((((h | h) | h) | h) | h) | h) <;> cases h)) (fun _ _ _ _ _ h => by cases h)
 
 theorem ΛU4_data : ΛU4.data = uiEnc uB2 := by decide
-theorem arrived3 : ΛU4.incoming e1n = sg resp27 := by decide
 
 def lwC : List (LocalStep E D) :=
   [.compute (uiEnc uC1), .compute (uiEnc uC1 + sg ok142), .write e0n (uiEnc uC1) (sg ok142), .compute (uiEnc uC1)]
@@ -758,7 +755,6 @@ theorem step23 : CEMStep ℓ M0 s22 (.acquire creU 1 7) s23 :=
     (by rintro (((((((h | h) | h) | h) | h) | h) | h) | h) <;> cases h)) (fun _ _ _ _ _ h => by cases h)
 
 theorem ΛU7_data : ΛU7.data = uiEnc uD1 := by decide
-theorem arrived4 : ΛU7.incoming e0n = sg call1 := by decide
 
 def lwE : List (LocalStep E D) :=
   [.read e0n 0 (sg call1), .compute (uiEnc uD1), .compute (uiEnc uD1 + sg ok142),

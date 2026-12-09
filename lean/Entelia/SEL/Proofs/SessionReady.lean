@@ -45,17 +45,6 @@ local notation "C" => MessageMultiset Msg
 variable {ℓ : MessageMultiset Msg → MessageMultiset Msg → Prop} {M0 : RawState4 U (ChannelName E0 X) (MessageMultiset Msg)}
 variable {tr : List (TraceStep W X U (ChannelName E0 X) (MessageMultiset Msg))}
 
-/-- Ownership is functional: two executors owning one endpoint are the same. -/
-theorem ownerIs_unique {s : DEMState W X U E C} {cre cre' : ExecutorIdentity U} {p : Endpoint E}
-    (h : OwnerIs M0 s cre p) (h' : OwnerIs M0 s cre' p) : cre = cre' := by
-  obtain ⟨b, hb, ho⟩ := h
-  obtain ⟨b', hb', ho'⟩ := h'
-  rw [ho] at ho'
-  injection ho' with ho'
-  subst ho'
-  rw [hb] at hb'
-  injection hb'
-
 /-- **Handover by a transfer** (Rule 5.6, one commit): a commit of `A` transferring `p` over `g`,
     moving `p` only over `g` and never moving `ḡ`, leaves `p` with the owner of `ḡ`. -/
 theorem handover_at (hrun : RunHypotheses ℓ M0 tr) {creA : ExecutorIdentity U} (hcan : CanonicalNamesFor creA tr)
@@ -145,7 +134,7 @@ theorem session_handover (hrun : RunHypotheses ℓ M0 tr) {creP : ExecutorIdenti
     OwnerIs M0 (stateAt M0 tr (j + 1)) creR ⟨f, τ'.flip⟩ ∧ OwnerIs M0 (stateAt M0 tr (j + 1)) creU ⟨f, τ'⟩ ∧
       OwnerIs M0 (stateAt M0 tr (j + 1)) creU a := by
   obtain ⟨d1, d2, d3, d4, d5, d6, d7, d8, d9, d10, d11⟩ := hdist
-  have hag : a ≠ g := fun e => hRU (ownerIs_unique hR (e ▸ hU))
+  have hag : a ≠ g := fun e => hRU (Entelia.Core.ownerIs_unique hR (e ▸ hU))
   -- every move is one of the three transfers
   have mv : ∀ sl ∈ lw, ∀ x, Moves x sl →
       (x = ⟨f, τ'⟩ ∧ sl = .transfer ⟨f, τ'⟩ g) ∨ (x = a ∧ sl = .transfer a g) ∨ (x = g ∧ sl = .transfer g ρ) := by

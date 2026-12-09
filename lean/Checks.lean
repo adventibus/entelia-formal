@@ -764,7 +764,6 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.SEL.Witness.SessionProviderWitness.sessionInvariant_all
 #print axioms Entelia.SEL.Witness.SessionProviderWitness.session_initialization
 #print axioms Entelia.SEL.Witness.SessionProviderWitness.finish_distinct
-#print axioms Entelia.SEL.ownerIs_unique
 #print axioms Entelia.SEL.handover_at
 #print axioms Entelia.SEL.dup_peer_at
 #print axioms Entelia.SEL.session_handover
@@ -823,7 +822,6 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.SEL.Runs.Bootstrap.registered
 #print axioms Entelia.SEL.Runs.Bootstrap.typed_runS
 #print axioms Entelia.SEL.Runs.Bootstrap.configured_satisfies_contract_throughout
-#print axioms Entelia.SEL.Runs.Bootstrap.root_satisfies_contract_throughout
 #print axioms Entelia.SEL.Runs.Recovery.programs
 #print axioms Entelia.SEL.Runs.Recovery.failed_no_result
 #print axioms Entelia.SEL.Runs.Recovery.retry_receipt

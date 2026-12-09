@@ -168,7 +168,6 @@ abbrev Jobs := List (Msg × Option (Endpoint E))
 abbrev D := MessageMultiset Msg
 abbrev S := DEMState Nat Nat Nat E D
 
-def mk (l : List Msg) : D := MessageMultiset.mk l
 def sg (μ : Msg) : D := MessageMultiset.single μ
 
 /-! ## Encodings -/
@@ -388,7 +387,6 @@ def e1 : E := .initial 1
 def e0p : Endpoint E := ⟨e0, .pos⟩
 def e0n : Endpoint E := ⟨e0, .neg⟩
 def e1p : Endpoint E := ⟨e1, .pos⟩
-def e1n : Endpoint E := ⟨e1, .neg⟩
 
 /-- Credentials `1` and `2` verify to alice (`1`) and bob (`2`); only alice is allowed any
     decision. -/
@@ -454,40 +452,6 @@ def W : StandardRegistryWitness Nm Unit E Msg Nat (Nm × Nat) Unit where
   key n := n
   enc := regEnc
   decode := regDec
-
-theorem messages : W.Messages where
-  reply_reply _ _ := rfl
-  call_call _ _ := rfl
-  resolve_request _ _ := rfl
-  migration_offer _ _ := rfl
-  migration_consent _ _ := rfl
-  migration_moved _ _ := rfl
-  reply_call _ _ := rfl
-  reply_admin _ := rfl
-  reply_offer _ _ := rfl
-  reply_consent _ _ := rfl
-  reply_moved _ _ := rfl
-  call_reply _ _ := rfl
-  call_admin _ := rfl
-  call_offer _ _ := rfl
-  call_consent _ _ := rfl
-  call_moved _ _ := rfl
-  migration_reply _ _ := rfl
-  migration_call _ _ := rfl
-  migration_admin _ := rfl
-  reply_ok _ _ := rfl
-  reply_refusal _ := rfl
-  reply_list _ _ := rfl
-  reply_members _ _ := rfl
-  call_ok _ _ := rfl
-  call_refusal _ := rfl
-  call_list _ _ := rfl
-  call_members _ _ := rfl
-  migration_ok _ _ := rfl
-  migration_refusal _ := rfl
-  migration_list _ _ := rfl
-  migration_members _ _ := rfl
-  key_injective _ _ h := h
 
 /-! ## The Session Provider -/
 

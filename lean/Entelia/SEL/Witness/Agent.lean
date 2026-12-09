@@ -190,10 +190,6 @@ theorem writesOf_outSteps (D : C) : ∀ outs : List (Endpoint E × C), writesOf 
   | [] => rfl
   | (p, v) :: r => by simp [outSteps, writesOf, writesOf_outSteps D r]
 
-theorem readsOf_outSteps (D : C) : ∀ outs : List (Endpoint E × C), readsOf (outSteps D outs) = []
-  | [] => rfl
-  | (p, v) :: r => by simp [outSteps, readsOf, readsOf_outSteps D r]
-
 theorem outSteps_kinds (D : C) : ∀ (outs : List (Endpoint E × C)) (s : LocalStep E C), s ∈ outSteps D outs →
     (∃ d, s = .compute d) ∨ ∃ p v, s = .write p D v ∧ (p, v) ∈ outs
   | [], _, h => absurd h List.not_mem_nil
@@ -205,10 +201,6 @@ theorem outSteps_kinds (D : C) : ∀ (outs : List (Endpoint E × C)) (s : LocalS
     · rcases outSteps_kinds D r s h with h | ⟨p', v', h1, h2⟩
       · exact .inl h
       · exact .inr ⟨p', v', h1, List.mem_cons_of_mem _ h2⟩
-
-theorem readsOf_transferSteps : ∀ tr : List (Endpoint E × Endpoint E), readsOf (transferSteps tr : List (LocalStep E C)) = []
-  | [] => rfl
-  | (p, g) :: r => by simp [transferSteps, readsOf, readsOf_transferSteps r]
 
 theorem writesOf_transferSteps : ∀ tr : List (Endpoint E × Endpoint E), writesOf (transferSteps tr : List (LocalStep E C)) = []
   | [] => rfl

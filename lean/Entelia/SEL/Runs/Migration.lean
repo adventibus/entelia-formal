@@ -137,7 +137,6 @@ abbrev RS := StandardRegistryState Nm E Msg Nat Unit
 abbrev D := MessageMultiset Msg
 abbrev S := DEMState Nat Nat Nat E D
 
-def mk (l : List Msg) : D := MessageMultiset.mk l
 def sg (μ : Msg) : D := MessageMultiset.single μ
 
 /-! ## The registry state as a message -/
@@ -300,7 +299,6 @@ def e2n : Endpoint E := ⟨e2, .neg⟩
 def e3p : Endpoint E := ⟨e3, .pos⟩
 def e3n : Endpoint E := ⟨e3, .neg⟩
 def e4p : Endpoint E := ⟨e4, .pos⟩
-def e4n : Endpoint E := ⟨e4, .neg⟩
 
 /-- The resolve protocol: `call(κ, resolve(n, k))` and `reply(κ, out)`. -/
 def protocol : Call.Protocol Msg Nat (Nm × Nat) (Resolution E) where

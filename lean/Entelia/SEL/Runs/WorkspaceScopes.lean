@@ -130,7 +130,6 @@ def e1 : E := .initial 1
 def e0p : Endpoint E := ⟨e0, .pos⟩
 def e0n : Endpoint E := ⟨e0, .neg⟩
 def e1p : Endpoint E := ⟨e1, .pos⟩
-def e1n : Endpoint E := ⟨e1, .neg⟩
 
 /-- The channel the Workspace allocates for the narrowed end: right `1`, its commit `1`,
     step `1`. -/

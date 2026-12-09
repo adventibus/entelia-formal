@@ -13,6 +13,7 @@
 -/
 
 import Entelia.SEL.Statements
+import Entelia.Core.Contract.Proofs.CompositionUnit
 
 namespace Entelia.SEL
 
@@ -28,18 +29,12 @@ local notation "C" => MessageMultiset Msg
 
 /-! ## List positions -/
 
-theorem lt_of_getElem?_some {α : Type} {l : List α} {k : Nat} {a : α} (h : l[k]? = some a) :
-    k < l.length := by
-  rcases Nat.lt_or_ge k l.length with h' | h'
-  · exact h'
-  · rw [List.getElem?_eq_none h'] at h; cases h
-
 theorem getElem?_of_le {α : Type} {l : List α} {i j : Nat} {a : α} (h : l[j]? = some a) (hij : i ≤ j) :
     ∃ b, l[i]? = some b :=
-  ⟨l[i]'(by have := lt_of_getElem?_some h; omega), List.getElem?_eq_getElem _⟩
+  ⟨l[i]'(by have := Entelia.Core.lt_length_of_getElem?_eq_some h; omega), List.getElem?_eq_getElem _⟩
 
 theorem mem_of_getElem?_some {α : Type} {l : List α} {k : Nat} {a : α} (h : l[k]? = some a) : a ∈ l := by
-  have hk := lt_of_getElem?_some h
+  have hk := Entelia.Core.lt_length_of_getElem?_eq_some h
   rw [List.getElem?_eq_getElem hk] at h
   cases h
   exact List.getElem_mem hk
@@ -289,13 +284,13 @@ theorem tool_record_correctness (T : Tool E Msg S Key Req Res) : ToolRecordCorre
       · obtain ⟨i, cmi, _, hi, hent⟩ := Tool.intent_introduced_before hl hc h0 _ cm st' hn hf hr
         exact ⟨i, cmi, hi, hent⟩
       · intro i cmi q' r hi ⟨_, sti', _, hfi, hri, _⟩
-        have hle : i ≤ h.length - 1 := by have := lt_of_getElem?_some hi; omega
+        have hle : i ≤ h.length - 1 := by have := Entelia.Core.lt_length_of_getElem?_eq_some hi; omega
         obtain ⟨n, hn'⟩ : ∃ n, h.length - 1 = i + n := ⟨h.length - 1 - i, by omega⟩
         rw [hn'] at hn
         have hd := Tool.done_forward hl hc hi hfi hri n cm st' hn hf
         rw [hr] at hd; cases hd
     · intro ⟨⟨i, cmi, hi, ⟨_, sti', _, hfi, _, hri⟩⟩, hno⟩
-      have hle : i ≤ h.length - 1 := by have := lt_of_getElem?_some hi; omega
+      have hle : i ≤ h.length - 1 := by have := Entelia.Core.lt_length_of_getElem?_eq_some hi; omega
       obtain ⟨n, hn'⟩ : ∃ n, h.length - 1 = i + n := ⟨h.length - 1 - i, by omega⟩
       rw [hn'] at hn
       exact Tool.intent_forward hl hc hno hi hfi hri n cm st' hn hf

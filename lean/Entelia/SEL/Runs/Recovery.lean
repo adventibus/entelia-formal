@@ -90,9 +90,6 @@ theorem decM_enc : ∀ x, decM (enc x) = some x
   | ⟨.cl, _⟩ => rfl
   | ⟨.tool, _⟩ => rfl
 
-theorem enc_of_decM (m : Msg) (x : Σ τ : Ty, St τ) (h : decM m = some x) : m = enc x := by
-  cases m <;> cases h <;> rfl
-
 def Init : (τ : Ty) → St τ → Prop
   | .cl, x => x.k = 0 ∧ x.got = []
   | .tool, x => x.record = [] ∧ x.queue = []
@@ -340,7 +337,6 @@ theorem step4 : CEMStep ℓ M0 s3 (.acquire creT 1 1) s4 :=
     (by rintro (h | h) <;> cases h)) (fun _ _ _ _ _ h => by cases h)
 
 theorem ΛT0_data : ΛT0.data = toolEnc t0 := by decide
-theorem arrived1 : ΛT0.incoming e0n = sg call15 := by decide
 
 def lwT1 : List (LocalStep E D) := [.read e0n 0 (sg call15), .compute (toolEnc t1), .compute (toolEnc t2)]
 def ΛT1 : LocalView E D := lrun ΛT0 lwT1
@@ -436,7 +432,6 @@ theorem step10 : CEMStep ℓ M0 s9 (.acquire creC 0 3) s10 :=
     (by rintro (((h | h) | h) | h) <;> cases h)) (fun _ _ _ _ _ h => by cases h)
 
 theorem ΛC2_data : ΛC2.data = clEnc c1 := by decide
-theorem arrived2 : ΛC2.incoming e0p = sg ok150 := by decide
 
 def lwC2 : List (LocalStep E D) :=
   [.read e0p 0 (sg ok150), .compute (clEnc c1r), .compute (clEnc c1r + sg call15),
@@ -484,7 +479,6 @@ theorem step13 : CEMStep ℓ M0 s12 (.acquire creT 1 4) s13 :=
     (by rintro ((((h | h) | h) | h) | h) <;> cases h)) (fun _ _ _ _ _ h => by cases h)
 
 theorem ΛT4_data : ΛT4.data = toolEnc t3 := by decide
-theorem arrived3 : ΛT4.incoming e0n = sg call15 := by decide
 
 def lwT3 : List (LocalStep E D) :=
   [.read e0n 0 (sg call15), .compute (toolEnc t4), .compute (toolEnc t4 + sg ok150),
@@ -611,7 +605,6 @@ theorem step20 : CEMStep ℓ M0 s19 (.acquire creT 1 6) s20 :=
     (by rintro ((((((h | h) | h) | h) | h) | h) | h) <;> cases h)) (fun _ _ _ _ _ h => by cases h)
 
 theorem ΛT7_data : ΛT7.data = toolEnc t3 := by decide
-theorem arrived4 : ΛT7.incoming e0n = sg call17 := by decide
 
 def lwT5 : List (LocalStep E D) := [.read e0n 0 (sg call17), .compute (toolEnc t6), .compute (toolEnc t3)]
 def ΛT8 : LocalView E D := lrun ΛT7 lwT5

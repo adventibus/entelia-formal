@@ -267,8 +267,4 @@ theorem configured_satisfies_contract_throughout :
       obtain rfl := Option.some.inj (hr.symm.trans (rfl : s14.right creP = some ⟨2, 5, 0, ΛP0, 6⟩))
       exact configured_conforms
 
-/-- Root keeps contract R throughout the run (the run's Root commits are unchanged). -/
-theorem root_satisfies_contract_throughout : SatisfiedThroughout (Registry.Contract regRole π ρE ℓ) creR tr :=
-  registry_satisfies_contract_throughout
-
 end Entelia.SEL.Runs.Bootstrap

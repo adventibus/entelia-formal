@@ -126,12 +126,6 @@ theorem spawn_owned {ℓ : C → C → Prop} {Λk Λ' : LocalView E C} {d1 d2 d3
 
 /-! ## Consistency -/
 
-/-- The Core part reads the table and `Res` of the decoded state. -/
-theorem core_entry {d : C} {x : StandardRegistryState N E Msg Key Dsc} (hd : W.decode d = some x) (n : N) :
-    W.registry.core.entry d n = entryOf n x.table := by
-  change (W.decode d).bind _ = _
-  rw [hd]; rfl
-
 theorem core_reserved {d : C} {x : StandardRegistryState N E Msg Key Dsc} (hd : W.decode d = some x) (p : Endpoint E) :
     W.registry.core.reserved d p ↔ p ∈ x.reserved := by
   change (∃ x', W.decode d = some x' ∧ p ∈ x'.reserved) ↔ _
@@ -162,12 +156,12 @@ theorem core_consistent (hget : ∀ x, W.decode (W.enc x) = some x) {ℓ : C →
   have hres0 : x'.reserved = x0.reserved := by rw [hres, F.reserved]
   refine ⟨fun hall p hp' => ?_, fun hun n p he hr => ?_⟩
   · rcases hp' with ⟨n, he⟩ | hr
-    · rw [core_entry hx'] at he
+    · rw [entry_of hx'] at he
       rcases transition_table T he with he' | ⟨ρ, m, j, κ, v, e, σ, -, -, -, rfl, -, -, -, -, ho⟩
       · apply transition_keeps_designated T hp (.inl ⟨n, he⟩)
         rw [F.owned]
         rcases F.newEntries n p he' with he0 | ⟨ho, -⟩
-        · exact hall p (.inl ⟨n, by rw [core_entry hx0]; exact he0⟩)
+        · exact hall p (.inl ⟨n, by rw [entry_of hx0]; exact he0⟩)
         · exact ho
       · -- the spawn end of a Create
         rw [ho] at hp
@@ -176,11 +170,11 @@ theorem core_consistent (hget : ∀ x, W.decode (W.enc x) = some x) {ℓ : C →
       apply transition_keeps_designated T hp (.inr hr)
       rw [F.owned]
       exact hall p (.inr ((core_reserved hx0 p).2 (hres0 ▸ hr)))
-  · rw [core_entry hx'] at he
+  · rw [entry_of hx'] at he
     rw [core_reserved hx', hres0] at hr
     rcases transition_table T he with he | ⟨_, _, _, _, _, _, _, -, -, -, rfl, hnr, -⟩
     · rcases F.newEntries n p he with he0 | ⟨-, hnr⟩
-      · exact hun n p (by rw [core_entry hx0]; exact he0) ((core_reserved hx0 p).2 hr)
+      · exact hun n p (by rw [entry_of hx0]; exact he0) ((core_reserved hx0 p).2 hr)
       · exact hnr hr
     · exact hnr (by rw [F.reserved]; exact hr)
 
@@ -299,9 +293,9 @@ theorem registrationRequest_spec [Inhabited Msg] {k : Nat} {c : CommittedExecuti
   rw [hx0] at hx1; injection hx1 with hx1; subst hx1
   rw [hv] at hv'; injection hv' with hv'; subst hv'
   obtain ⟨-, hres, -⟩ := transition_keeps T
-  rw [core_entry hx'] at hen
+  rw [entry_of hx'] at hen
   have hen' := hen
-  rw [core_entry hx0] at hen0
+  rw [entry_of hx0] at hen0
   obtain ⟨hp, -⟩ := commit_final F (hw ▸ hlx)
   have hrq : ∀ t, findKey n x'.regs = some t → W.registrationRequest h k n = ⟨(k, t.2 - 2 * x0.reads), t.1, 0⟩ := by
     intro t ht
@@ -341,7 +335,7 @@ theorem registrationRequest_spec [Inhabited Msg] {k : Nat} {c : CommittedExecuti
     have hsp : GenericRegistry.assignedSpawnIndex h k n = wi.length + 1 := by
       simp only [GenericRegistry.assignedSpawnIndex, hk]; exact create_spawnIndex F hw
     refine ⟨j - 2 * x0.reads, m, ρ, u, Λr, Λ', hrq _ (by rw [hregs', findKey_cons_self]), hu, ?_, hal, hv,
-      .inr ⟨κ, hq, ⟨?_, Λ', hv, by rw [core_entry hx']; exact hen', by rw [core_entry hx0]; exact hen0⟩, x', (m, j),
+      .inr ⟨κ, hq, ⟨?_, Λ', hv, by rw [entry_of hx']; exact hen', by rw [entry_of hx0]; exact hen0⟩, x', (m, j),
         xk.regs, hx', hregs'⟩⟩
     · rw [commit_take F (ho ▸ hw) (Nat.le_of_lt hra.1)]; exact hvr
     · rw [hsp, hw]; exact create_effect F.view hprov henv
@@ -441,10 +435,10 @@ theorem core_answers_grounded {π : Protocol E Msg} (hA : W.CoreAnswers π) :
     refine ⟨⟨(k, i), _, 0⟩, r1, rfl, Nat.le_refl _, ⟨Λr, hvr, .inl ⟨fun h' => ?_, hal⟩⟩, k, c, [], Nat.le_refl _,
       Nat.le_refl _, hk, .inr (.inr (.inl ⟨rfl, n, f, hq, rfl, Λ', hv', ?_, ?_, ?_, ?_⟩))⟩
     · change W.request _ = none at h'; rw [hq] at h'; cases h'
-    · rw [core_entry hx', hx'']; exact he
+    · rw [entry_of hx', hx'']; exact he
     · exact transition_keeps_designated T hp (.inl ⟨n, by rw [hx'']; exact he⟩) ho
     · rw [core_reserved hx', hx'']; exact hr
-    · rw [core_entry hx0, hn']; simp
+    · rw [entry_of hx0, hn']; simp
   · -- the answer to an unregister
     rw [hA.ok] at hans
     simp only [Option.some.injEq, Prod.mk.injEq, Outcome.ok.injEq] at hans
@@ -454,7 +448,7 @@ theorem core_answers_grounded {π : Protocol E Msg} (hA : W.CoreAnswers π) :
     refine ⟨⟨(k, i), _, 0⟩, r1, rfl, Nat.le_refl _, ⟨Λr, hvr, .inl ⟨fun h' => ?_, hal⟩⟩, k, c, [], Nat.le_refl _,
       Nat.le_refl _, hk, .inr (.inr (.inr (.inl ⟨rfl, n, hq, rfl, Λ', hv', ?_⟩)))⟩
     · change W.request _ = none at h'; rw [hq] at h'; cases h'
-    · rw [core_entry hx', htab]; exact entryOf_unbind_self n _
+    · rw [entry_of hx', htab]; exact entryOf_unbind_self n _
   · -- the answer to a lookup: a fresh binding
     rw [hA.ok] at hans
     simp only [Option.some.injEq, Prod.mk.injEq, Outcome.ok.injEq] at hans
@@ -466,7 +460,7 @@ theorem core_answers_grounded {π : Protocol E Msg} (hA : W.CoreAnswers π) :
     refine ⟨⟨(k, i), _, 0⟩, r1, rfl, Nat.le_refl _, ⟨Λr, hvr, .inl ⟨fun h' => ?_, hal⟩⟩, k, c, [jd, jt],
       Nat.le_refl _, Nat.le_refl _, hk, .inl ⟨n, hq, jd, jt, e, f, σ, hjd, .inr ⟨Λ', hv', ?_⟩, hjt, rfl, by simp⟩⟩
     · change W.request _ = none at h'; rw [hq] at h'; cases h'
-    · rw [core_entry hx', hx'']; exact he
+    · rw [entry_of hx', hx'']; exact he
   · rw [hA.refused] at hans; simp at hans
   · rw [hA.list] at hans; cases hans
   · rw [hA.members] at hans; cases hans
@@ -484,8 +478,8 @@ theorem core_answers_grounded {π : Protocol E Msg} (hA : W.CoreAnswers π) :
       Nat.le_refl _, Nat.le_refl _, hk, .inr (.inl ⟨n, κ, wi.length + 1, ⟨e, σ⟩, hq, rfl, ?_, Λ', hv', ?_, ?_⟩)⟩
     · change W.request _ = none at h'; rw [hq] at h'; cases h'
     · rw [hw]; exact create_effect F.view hprov henv
-    · rw [core_entry hx', hx'']; exact entryOf_cons_self _ _ _
-    · rw [core_entry hx0]
+    · rw [entry_of hx', hx'']; exact entryOf_cons_self _ _ _
+    · rw [entry_of hx0]
       intro h1
       rw [F.table _ _ h1] at hn
       cases hn

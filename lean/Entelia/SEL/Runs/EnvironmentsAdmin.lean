@@ -138,7 +138,6 @@ abbrev RS := StandardRegistryState Nm E Msg Nat Desc
 abbrev D := MessageMultiset Msg
 abbrev S := DEMState Nat Nat Nat E D
 
-def mk (l : List Msg) : D := MessageMultiset.mk l
 def sg (μ : Msg) : D := MessageMultiset.single μ
 
 /-! ## The registry state as a message -/

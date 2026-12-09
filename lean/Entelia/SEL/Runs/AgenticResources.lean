@@ -897,7 +897,6 @@ def e1 : E := .initial 1
 def e0p : Endpoint E := ⟨e0, .pos⟩
 def e0n : Endpoint E := ⟨e0, .neg⟩
 def e1p : Endpoint E := ⟨e1, .pos⟩
-def e1n : Endpoint E := ⟨e1, .neg⟩
 
 /-- The resolve protocol: `call(κ, resolve(n, k))` and `reply(κ, out)`. -/
 def rprotocol : Call.Protocol Msg Nat (Nm × Nat) (Resolution E) where

@@ -88,7 +88,7 @@ structure Replies : Prop where
 theorem listing_sound_complete {d : C} {x : StandardRegistryState N E Msg Key Dsc} (hx : W.decode d = some x)
     (φ : N → Option Dsc → Bool) :
     W.describing.Sound φ (listing φ x) d ∧ W.describing.Complete φ (listing φ x) d := by
-  have hent : ∀ n, W.describing.entry d n = entryOf n x.table := fun n => core_entry hx n
+  have hent : ∀ n, W.describing.entry d n = entryOf n x.table := fun n => entry_of hx n
   have hdesc : ∀ n, W.describing.description d n = findKey n x.descriptions := fun n => by
     simp only [describing, hx, Option.bind_some]
   refine ⟨fun n δ hm => ?_, fun n ⟨g, hg⟩ hsel => ?_⟩

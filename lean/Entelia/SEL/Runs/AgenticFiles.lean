@@ -97,12 +97,6 @@ structure Code (α : Type) where
 
 def natC : Code Nat := ⟨fun n => [n], fun a b r s h => by simpa using h⟩
 
-def unitC : Code Unit := ⟨fun _ => [], fun a b r s h => by cases a; cases b; simpa using h⟩
-
-def boolC : Code Bool where
-  ser b := [if b then 1 else 0]
-  pre a b r s h := by cases a <;> cases b <;> simp_all
-
 def prodC {α β : Type} (A : Code α) (B : Code β) : Code (α × β) where
   ser p := A.ser p.1 ++ B.ser p.2
   pre := by
@@ -111,17 +105,6 @@ def prodC {α β : Type} (A : Code α) (B : Code β) : Code (α × β) where
     obtain ⟨rfl, h1⟩ := A.pre _ _ _ _ h
     obtain ⟨rfl, rfl⟩ := B.pre _ _ _ _ h1
     exact ⟨rfl, rfl⟩
-
-def optC {α : Type} (A : Code α) : Code (Option α) where
-  ser
-    | none => [0]
-    | some a => 1 :: A.ser a
-  pre a b r s h := by
-    cases a <;> cases b <;> simp only [List.cons_append, List.nil_append, List.cons.injEq] at h <;>
-      first
-      | (simp at h; done)
-      | exact ⟨rfl, h.2⟩
-      | (obtain ⟨rfl, rfl⟩ := A.pre _ _ _ _ h.2; exact ⟨rfl, rfl⟩)
 
 def listSer {α : Type} (A : Code α) : List α → List Nat
   | [] => [0]
