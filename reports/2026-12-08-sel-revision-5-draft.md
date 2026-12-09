@@ -1286,3 +1286,42 @@ The sixteenth review asked for the chain-level derivation in Lean. It is now pro
 - the requester's caller discipline for its key.
 
 No new definition beyond the conclusion predicate and the proof-local counting lemmas. Lower models are unchanged.
+
+### D17.12 Stage 7e: Session Ready (done)
+
+The sixteenth review asked for a general, conditional Session Ready composition from the existing theorems. It is proved in `SEL/Proofs/SessionReady.lean`. No new Session state model was introduced.
+
+**One commit, in the run.**
+- `handover_at`: a commit transferring `p` over `g`, moving `p` only over `g` and never moving `ḡ`, leaves `p` with the owner of `ḡ` (Rule 5.6). This is Core's X4.1 argument for any endpoint. Unlike X4.1, it does not forbid moving `g` itself in the commit; the Session Provider hands `g` on in the same commit, after the transfers over it.
+- `dup_peer_at`: a dup across `r` gives the new peer end to the owner of `r̄` (Rule 5.5).
+- `session_handover`: right after the Session Provider's finishing commit, the owner `R` of `e⁻` owns `f⁻`, and the owner `U` of `ḡ` owns `f⁺` and `e⁺`.
+
+**The commit facts come from `session_initialization`.** Its statement gains conclusions only, with no new hypothesis:
+- the dup across `e⁺` and the transfer of `f⁺` over `g` are in the commit;
+- its only transfers are those of `f⁺` and `e⁺` over `g` and of `g` to the requester;
+- it has no close;
+- the moved and unmoved endpoints are distinct (`finish_distinct`, from the local step rules and the dup's freshness, under the same "provider holds none of `e⁻`, `ḡ`" condition as relinquishment).
+
+**At a later index (`session_ready`).** Assume:
+- `U` accepted `Endpoint(f⁺)` (Core's E3, which the User executor witness satisfies: `accepts_environment`);
+- `R` keeps `f⁻` and `U` keeps `f⁺` and `e⁺` up to `j` (retention, C6.2).
+
+Then at `j`, `parent_j(U) = R` through `f⁺` (D3.1 `ParentAt`), and `U` owns `e⁺`.
+
+**Principal.** `principal_constant`: on `U`'s history, linked from creation data with I4's `PrincipalStable`, every commit carries the creation principal.
+
+**The D4.2 Ready list.**
+
+| Fact | Source |
+|---|---|
+| principal(U) = u | The User Provider's configured policy creates `U` with `u` for `userRequest(u, e⁺)`, which `session_initialization` shows was written for the session's `u`. `principal_constant` keeps it. |
+| parent(U) = R | `session_ready` |
+| o(e⁺) = U | `session_handover` at delivery; `session_ready` at `j` |
+| e⁻ ∈ Mgmt_R | `RecordedAt` (`AdminInitial`: the registry's initial admin ends are `{e⁻}`). Removal of an admin end is the registry's policy (D3.2: `AdminAdded` constrains additions only), so a later `e⁻ ∈ Mgmt_R` is the registry's retention of its record. |
+| SP keeps none of `e⁺`, `f⁺`, `g` | relinquishment on the provider's final view (`session_initialization`), for those three endpoints only. In the run, `e⁺` and `f⁺` are `U`'s and `f⁻` is `R`'s (`session_handover`). |
+
+**Explicit composition hypotheses, discharged in L4:**
+- `R` owns `e⁻` and `U` owns `ḡ` at the finishing commit, with `R ≠ U` (V-1/V-2 for the spawned registry; the User Provider's handover);
+- the User Provider's configured policy;
+- `U`'s acceptance;
+- the retention.

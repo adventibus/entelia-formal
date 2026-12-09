@@ -26,6 +26,7 @@ import Entelia.SEL.Proofs.Resolution
 import Entelia.SEL.Proofs.BindingProvenance
 import Entelia.SEL.Proofs.ResolutionChain
 import Entelia.SEL.Proofs.ResolutionAccounting
+import Entelia.SEL.Proofs.SessionReady
 import Entelia.SEL.Proofs.RunOrder
 import Entelia.SEL.Proofs.Grounding
 import Entelia.SEL.Proofs.Delivery

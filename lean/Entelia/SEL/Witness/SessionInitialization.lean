@@ -101,6 +101,49 @@ theorem finish_relinquishes {ℓ : C → C → Prop} {Λk Λ' : LocalView E C} {
       · exact hO1 _ hr hrf h31
 
 
+/-- D4.2, the endpoints the finishing fragment moves (`f⁺`, `a`, `g`) are distinct from those it
+    must not move (`ā`, `ḡ`, `f⁻`), and `f⁺` from `a` and `g`, when `ā` and `ḡ` are not held. -/
+theorem finish_distinct {ℓ : C → C → Prop} {Λk Λ' : LocalView E C}
+    {d' d'' : C} {a g : Endpoint E} {f : E} {τ' : Sign} {r : Option (Endpoint E)}
+    (hp : LocalExecutionPath ℓ Λk (W.finishSteps d' a g f τ' r ++ [LocalStep.compute d'']) (some Λ'))
+    (ha : ¬ Λk.owned a.dual) (hg : ¬ Λk.owned g.dual) :
+    (⟨f, τ'⟩ : Endpoint E) ≠ a.dual ∧ a ≠ a.dual ∧ g ≠ a.dual ∧
+    (⟨f, τ'⟩ : Endpoint E) ≠ g.dual ∧ a ≠ g.dual ∧ g ≠ g.dual ∧
+    (⟨f, τ'⟩ : Endpoint E) ≠ ⟨f, τ'.flip⟩ ∧ a ≠ ⟨f, τ'.flip⟩ ∧ g ≠ ⟨f, τ'.flip⟩ ∧
+    a ≠ ⟨f, τ'⟩ ∧ g ≠ ⟨f, τ'⟩ := by
+  simp only [finishSteps, List.cons_append, List.nil_append, LocalExecutionPath, applyLocalStep, LegalLocalStep,
+    Option.some.injEq] at hp
+  obtain ⟨⟨hA, hfresh⟩, ⟨-, hgo⟩, -, ⟨⟨-, hgw⟩, -⟩, -⟩ := hp
+  have hAc : a.channel ≠ f := fun h => hfresh ⟨a.sign, by rw [← h]; exact hA⟩
+  have hgd : g.dual ≠ ⟨f, τ'⟩ := by
+    intro he
+    have hgeq : g = ⟨f, τ'.flip⟩ := by
+      obtain ⟨gc, gs⟩ := g
+      simp only [Endpoint.dual, Endpoint.mk.injEq] at he
+      obtain ⟨rfl, hs⟩ := he
+      rw [← hs]; cases gs <;> rfl
+    rw [hgeq] at hgo
+    rcases hgo with (h | h) | ⟨-, h⟩
+    · exact hfresh ⟨_, h⟩
+    · exact sign_flip_ne τ' (by injection h)
+    · exact ha h
+  have hgf : g ≠ ⟨f, τ'⟩ := by
+    rcases hgw with h | (h | h) | ⟨-, h⟩
+    · exact h
+    · exact absurd h hg
+    · exact absurd h hgd
+    · exact absurd h ha
+  have hG : Λk.owned g := by
+    rcases hgo with (h | h) | ⟨-, h⟩
+    · exact h
+    · exact absurd h hgf
+    · exact absurd h ha
+  have hGc : g.channel ≠ f := fun h => hfresh ⟨g.sign, by rw [← h]; exact hG⟩
+  have chne : ∀ {x y : Endpoint E}, x.channel ≠ y.channel → x ≠ y := fun h e => h (by rw [e])
+  have hself : ∀ x : Endpoint E, x ≠ x.dual := fun x e => sign_flip_ne x.sign (congrArg Endpoint.sign e).symm
+  exact ⟨chne (Ne.symm hAc), hself a, fun e => ha (e ▸ hG), Ne.symm hgd, fun e => hg (e ▸ hA), hself g,
+    fun e => sign_flip_ne τ' (by injection e with _ e; exact e.symm), chne hAc, chne hGc, chne hAc, hgf⟩
+
 /-- The witness's messages as environment messages: `env(f)` is one, its answers and User
     executor requests are not. A witness hypothesis on the encoding (protocol interpretation),
     like `ProtocolAnswers`. -/
@@ -465,7 +508,16 @@ theorem session_initialization (hE : W.EnvironmentMessages) {k : Nat} {c : Commi
       LocalStep.transfer s.admin g ∈ c.steps ∧ LocalStep.transfer g (s.requester.getD g) ∈ c.steps ∧
       commitFinalView c = some Λ' ∧
       (¬ c.view.owned s.admin.dual → ¬ c.view.owned g.dual → ¬ c.view.owned (s.requester.getD g).dual →
-        ¬ Λ'.owned s.admin ∧ ¬ Λ'.owned ⟨f, τ'⟩ ∧ ¬ Λ'.owned g) := by
+        ¬ Λ'.owned s.admin ∧ ¬ Λ'.owned ⟨f, τ'⟩ ∧ ¬ Λ'.owned g) ∧
+      LocalStep.duplicate s.admin f τ' ∈ c.steps ∧ LocalStep.transfer ⟨f, τ'⟩ g ∈ c.steps ∧
+      (∀ sl ∈ c.steps, ∀ p q, sl = LocalStep.transfer p q →
+        (p = ⟨f, τ'⟩ ∧ q = g) ∨ (p = s.admin ∧ q = g) ∨ (p = g ∧ q = s.requester.getD g)) ∧
+      (∀ sl ∈ c.steps, ∀ e, sl ≠ LocalStep.close e) ∧
+      (¬ c.view.owned s.admin.dual → ¬ c.view.owned g.dual →
+        (⟨f, τ'⟩ : Endpoint E) ≠ s.admin.dual ∧ s.admin ≠ s.admin.dual ∧ g ≠ s.admin.dual ∧
+        (⟨f, τ'⟩ : Endpoint E) ≠ g.dual ∧ s.admin ≠ g.dual ∧ g ≠ g.dual ∧
+        (⟨f, τ'⟩ : Endpoint E) ≠ ⟨f, τ'.flip⟩ ∧ s.admin ≠ ⟨f, τ'.flip⟩ ∧ g ≠ ⟨f, τ'.flip⟩ ∧
+        s.admin ≠ ⟨f, τ'⟩ ∧ g ≠ ⟨f, τ'⟩) := by
   have hne : c.steps ≠ [] := by intro h0; rw [h0] at hst; simp at hst
   obtain ⟨x, hx, hI⟩ := sessionInvariant_all hget h0 hs0 hl hB k c hk
   obtain ⟨x0, wi, Λk, xk, evs, o, x', hx0, hi, ht, hw, r, hlx⟩ := commit_intake (hB c (List.mem_of_getElem? hk)) hne
@@ -487,7 +539,23 @@ theorem session_initialization (hE : W.EnvironmentMessages) {k : Nat} {c : Commi
   obtain ⟨hup, hS⟩ := intake_sessions hi
   obtain ⟨s0, hs0', ha0, hp0, -, hst0⟩ := hS s (by rw [hs]; simp)
   obtain ⟨hR, hQ, hN⟩ := hI s0 hs0'
-  refine ⟨x, s, f, τ', Λ', hx, ?_, ?_, ?_, ?_, ?_, ?_, hv, fun ha hg hr => ?_⟩
+  have hown : Λk.owned = c.view.owned :=
+    UserExecutorWitness.viewAfterSteps_owned_eq (Msg := Msg) wi
+      (fun t ht => (F.steps t ht).elim (fun h => .inl h) (fun h => .inr (.inl h))) F.view
+  have hp := hlx.2
+  rw [hw, List.append_assoc] at hp
+  have hp2 := localExecutionPath_suffix hp F.view
+  have hmem : ∀ sl ∈ c.steps, sl ∈ wi ∨ sl ∈ W.finishSteps (W.enc { xk with sessions := pre ++ post }) s.admin g f τ' s.requester ∨
+      ∃ d'', sl = LocalStep.compute d'' := by
+    intro sl hsl
+    rw [hw] at hsl
+    rcases List.mem_append.1 hsl with h | h
+    · rcases List.mem_append.1 h with h | h
+      · exact .inl h
+      · exact .inr (.inl h)
+    · simp only [List.mem_singleton] at h; exact .inr (.inr ⟨_, h⟩)
+  refine ⟨x, s, f, τ', Λ', hx, ?_, ?_, ?_, ?_, ?_, ?_, hv, fun ha hg hr => ?_, ?_, ?_, ?_, ?_,
+    fun ha hg => finish_distinct hp2 (hown ▸ ha) (hown ▸ hg)⟩
   · obtain ⟨a, c', ha, hc', hrec⟩ := hR
     exact ⟨a, c', ha, hc', recordedAt_congr (fun _ h => h) ha0 hp0 hrec⟩
   · have hf0 : s0.stage ≠ .fresh := by
@@ -508,13 +576,26 @@ theorem session_initialization (hE : W.EnvironmentMessages) {k : Nat} {c : Commi
   · rw [hw]; simp [finishSteps]
   · rw [hw]; simp [finishSteps]
   · -- relinquishment, on the view after the intake (same endpoints)
-    have hown : Λk.owned = c.view.owned :=
-      UserExecutorWitness.viewAfterSteps_owned_eq (Msg := Msg) wi
-        (fun t ht => (F.steps t ht).elim (fun h => .inl h) (fun h => .inr (.inl h))) F.view
-    have hp := hlx.2
-    rw [hw, List.append_assoc] at hp
-    have hp2 := localExecutionPath_suffix hp F.view
     exact finish_relinquishes hp2 (hown ▸ ha) (hown ▸ hg) (hown ▸ hr)
+  · rw [hw]; simp [finishSteps]
+  · rw [hw]; simp [finishSteps]
+  · intro sl hsl p q hpq
+    subst hpq
+    rcases hmem _ hsl with h | h | ⟨_, h⟩
+    · rcases F.steps _ h with ⟨_, _, _, h'⟩ | ⟨_, h'⟩ <;> cases h'
+    · simp only [finishSteps, List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false,
+        reduceCtorEq, false_or, or_false, LocalStep.transfer.injEq] at h
+      rcases h with h | h | h
+      · exact .inl h
+      · exact .inr (.inl h)
+      · exact .inr (.inr h)
+    · cases h
+  · intro sl hsl e he
+    subst he
+    rcases hmem _ hsl with h | h | ⟨_, h⟩
+    · rcases F.steps _ h with ⟨_, _, _, h'⟩ | ⟨_, h'⟩ <;> cases h'
+    · simp [finishSteps] at h
+    · cases h
 
 end History
 
