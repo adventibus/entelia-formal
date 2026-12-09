@@ -1,16 +1,16 @@
 /-
   Entelia-SEL — Realization run: an abstract credential flow from the Auth Service to an MCP
-  adapter (`spec/sel.md` SEL18, SEL21; SEL13.6 row S5-G)
+  adapter (`spec/sel.md` SEL9, SEL15; SEL22.1 row S5-G)
 
   One CEM run connecting credential acquisition at an Auth Service to a call of an MCP adapter.
   A concrete CEM instance with three types, all Standard Programs:
-  * the Auth Service: the Auth instance (SEL18, `ToolWitness.authorized`) of a Tool witness
+  * the Auth Service: the Auth instance (SEL9, `ToolWitness.authorized`) of a Tool witness
     whose external semantics keeps the service state (`s' = s`), so its results are exactly
     those `AuthRelation` relates to their requests under the deployment's relations `Rel`
     (as in `ExternalAuthorization.lean`: credential `1` verifies to alice (`1`),
     `Allow(alice, access(10, 0))` only, the consent flow `7` for `(alice, 10, 0)`, completed
     externally, and the credential reference `100` for `(alice, 10, 0)`); idempotent;
-  * the MCP adapter: the described instance (SEL21, `ToolWitness.described`) of a Tool witness
+  * the MCP adapter: the described instance (SEL15, `ToolWitness.described`) of a Tool witness
     with `𝓕(s, q, s', r) ⟺ s' = s + 1 ∧ r = input(q) + 10`, non-repeatable, one declared tool
     `fetch` with result contract `r = input(q) + 10`. A call carries a credential reference, a
     resource, a scope and an input. Its acceptance policy (a witness choice, not an SEL
@@ -25,8 +25,8 @@
 
   What stays abstract: whether an implementation's results are those of `𝓕` (`H_MCP`, `H_𝓕T`),
   how credentials are verified and consent is obtained (`H_auth`, the external completion of
-  the flow), and that committed data holds only opaque references (`H_cred`), as SEL18 and
-  SEL21 state. No authentication protocol, OAuth flow, MCP server or transport is modelled.
+  the flow), and that committed data holds only opaque references (`H_cred`), as SEL9 and
+  SEL15 state. No authentication protocol, OAuth flow, MCP server or transport is modelled.
 
   The initial configuration (a configuration provisioning reaches; S5-A shows provisioning by
   configuration): the client `c` (`0`), the Auth Service `A` (`1`) and the MCP adapter `M`
@@ -48,7 +48,7 @@
   `wrong_resource_not_recorded`, `wrong_resource_not_accepted`. Applications of the general
   theorems: P-1 (`programs`), S-1 (`typed_run`), T0–T3 for both services on their retained
   histories at every prefix of the run (`auth_satisfies_contract_throughout`,
-  `mcp_satisfies_contract_throughout`), SEL18 for the Auth instance (`auth_sound`,
+  `mcp_satisfies_contract_throughout`), SEL9 for the Auth instance (`auth_sound`,
   `ToolWitness.authorized_sound`) and description soundness for the MCP adapter
   (`mcp_described`, `ToolWitness.described_sound`).
 -/
@@ -208,7 +208,7 @@ def WA : ToolWitness E Msg Nat Nat Rq Rt := WB.authorized Rel
 
 theorem aReplies : WA.ProtocolReplies := ⟨fun _ _ => rfl, fun _ => rfl⟩
 
-/-- **SEL18 for the instance** (`ToolWitness.authorized_sound`): every result its external
+/-- **SEL9 for the instance** (`ToolWitness.authorized_sound`): every result its external
     semantics introduces is related to its request by `AuthRelation`. -/
 theorem auth_sound : Auth.Sound Rel WA.tool := ToolWitness.authorized_sound Rel WB
 

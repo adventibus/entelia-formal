@@ -12,7 +12,7 @@
     outs = []`; its further outputs ask, at phase `0`, `op(read 1)` (the Skill, file `1`)
     through the Workspace end `e₀⁺`, and at phase `1` a Sandbox run and an MCP call, both on
     the Skill's content just read; RegistryRef `Self`;
-  * the Workspace witness (SEL7, `WorkspaceWitness`): files `[(1, 4)]`, scopes are file sets
+  * the Workspace witness (SEL11, `WorkspaceWitness`): files `[(1, 4)]`, scopes are file sets
     with `⊑` inclusion and `within(read f, σ) ⟺ f ∈ σ`, `read f` returns the content of `f`,
     no credential issuance, read-only; the Agent's end `e₀⁻` has the initial scope `{1}`;
   * the Sandbox, the described Tool instance (D8, `ToolWitness.described`) of a Tool witness
@@ -35,7 +35,7 @@
   14–17. `x` answers `ok(1, 8)`; 18–21. `p` answers `ok(2, 14)`;
   22–24. `a` reads both results and takes its final step.
 
-  Computed on the run: `initial_scopes` (SEL7's initial-state condition for `e₀⁻`),
+  Computed on the run: `initial_scopes` (SEL11's initial-state condition for `e₀⁻`),
   `skill_feeds_next_step`, `results_read`. Applications of the general theorems: P-1
   (`programs`), S-1 (`typed_run`), the Agent contract A1–A2
   (`agent_satisfies_contract_throughout`), A3 (`agent_calls_keyed`), Pu1 (`agent_pure`), the
@@ -1616,7 +1616,7 @@ theorem mcp_programs : SatisfiedThroughout (fun h => ∀ c ∈ h, (WMc.program I
 theorem agent_creation (t : Nat) (d : D) (hd : creationData M0 (stateAt M0 tr t).k.J creA = some d) : d = agEnc x0 :=
   Option.some.inj (hd.symm.trans (by decide : M0.2.lookup 0 = some (agEnc x0)))
 
-/-- **SEL5 A1–A2 on the run** (`AgentWitness.satisfies_contract_throughout`). -/
+/-- **SEL13 A1–A2 on the run** (`AgentWitness.satisfies_contract_throughout`). -/
 theorem agent_satisfies_contract_throughout : SatisfiedThroughout (fun h => WA.agent.Contract h) creA tr :=
   AgentWitness.satisfies_contract_throughout (I := I) (τ := Ty.ag) coreRun valid_M0 agDec_enc
     (fun t _ d hd => by rw [agent_creation t d hd]; exact ⟨x0, agDec_enc x0, rfl, rfl⟩) agent_programs
@@ -1625,7 +1625,7 @@ theorem harnessCallFree : WA.HarnessCallFree := by
   rintro _ _ _ _ ⟨_, rfl⟩ p v hm
   exact absurd hm List.not_mem_nil
 
-/-- **SEL5 A3 on the run** (`AgentWitness.calls_keyed`): the Workspace, Sandbox and MCP calls
+/-- **SEL13 A3 on the run** (`AgentWitness.calls_keyed`): the Workspace, Sandbox and MCP calls
     carry distinct program-managed keys. -/
 theorem agent_calls_keyed (t : Nat) (ht : t ≤ tr.length) {j k : Nat}
     {cmj cmk : CommittedExecution E D} (hj : (retainedHistory creA (tr.take t))[j]? = some cmj)
@@ -1652,7 +1652,7 @@ theorem workspace_contract_nil : WW.service.Contract [] where
   operations := fun _ h => absurd h List.not_mem_nil
   attachment := fun _ h => absurd h List.not_mem_nil
 
-/-- **SEL7 (T0–T3, W0–W3) on the run for the Workspace** (`WorkspaceWitness.satisfies_contract`),
+/-- **SEL11 (T0–T3, W0–W3) on the run for the Workspace** (`WorkspaceWitness.satisfies_contract`),
     on its retained history at every prefix: the Skill is read only within the end's scope. -/
 theorem workspace_satisfies_contract_throughout : SatisfiedThroughout (fun h => WW.service.Contract h) creW tr := by
   intro t ht
@@ -1700,7 +1700,7 @@ theorem agent_pure : ∀ (Λ : LocalView E D) x wi Λk xk evs, (WA.program I Ty.
 
 /-! ## Computed on the run -/
 
-/-- Computed: the Workspace's initial data satisfy SEL7's initial-state condition for the
+/-- Computed: the Workspace's initial data satisfy SEL11's initial-state condition for the
     Agent's end: the scope record decodes and names only `e₀⁻`. -/
 theorem initial_scopes : WW.service.InitialScopes (wsEnc w0) [e0n] := by
   refine ⟨fun p => findKey p w0.scopes, ?_, fun e σ h => ?_⟩

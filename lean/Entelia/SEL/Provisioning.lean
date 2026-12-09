@@ -1,5 +1,5 @@
 /-
-  Entelia-SEL — Configured provisioning (`spec/sel.md` SEL9)
+  Entelia-SEL — Configured provisioning (`spec/sel.md` SEL6)
 
   One policy shape for the Generic Provider, not a provider kind per executor:
     `Prov_cfg[𝒯, init, Ok](Λ, ρ, m, v, G) ⟺ ∃ τ ∈ 𝒯, def, N.
@@ -25,7 +25,7 @@ variable {E Msg : Type} [DecidableEq E] [DecidableEq Msg]
 
 local notation "C" => MessageMultiset Msg
 
-/-- SEL9: a configured provider's parameters: its provisioning requests `prov(τ, def)`, the
+/-- SEL6: a configured provider's parameters: its provisioning requests `prov(τ, def)`, the
     allowed types `𝒯`, the typed initial states `init_τ(def, N)`, the admission `Ok`, its
     acceptance policy for channel requests, and the environment interpretation of the child's
     data. -/
@@ -41,13 +41,13 @@ namespace ConfiguredProvider
 
 variable {Ty Def : Type} (P : ConfiguredProvider E Msg Ty Def)
 
-/-- SEL9 `Prov_cfg(Λ, ρ, m, v, G)`: `m = prov(τ, def)` with `τ ∈ 𝒯`, `Ok(Λ, τ, def, G)`, and
+/-- SEL6 `Prov_cfg(Λ, ρ, m, v, G)`: `m = prov(τ, def)` with `τ ∈ 𝒯`, `Ok(Λ, τ, def, G)`, and
     `v = init_τ(def, N)` for some initial ends `N`. -/
 def prov (Λ : LocalView E C) (_ρ : Option (Endpoint E)) (m : Msg) (v : C) (G : List (Endpoint E)) : Prop :=
   ∃ τ d, P.request m = some (τ, d) ∧ P.types τ ∧ P.ok Λ τ d G ∧
     ∃ eb fs hh, v = P.init τ d eb fs hh
 
-/-- SEL9, "`init_τ(def, N)` is a typed initial state of `τ`": each allowed type `τ` names an SEM
+/-- SEL6, "`init_τ(def, N)` is a typed initial state of `τ`": each allowed type `τ` names an SEM
     type `sem τ` of the instance `I`, and for every admitted configuration (`Ok` holds in some
     view for some granted endpoints) the initial state `init` gives decodes to `sem τ` with an
     `Init` state. Definitions `Ok` never admits are unconstrained. A condition on the provider's
@@ -57,13 +57,13 @@ def InitTyped (I : Entelia.Specialized.Instance E C) (sem : Ty → I.T) : Prop :
   ∀ Λ τ d G, P.types τ → P.ok Λ τ d G → ∀ eb fs hh,
     ∃ s, I.dec (P.init τ d eb fs hh) = some ⟨sem τ, s⟩ ∧ I.Init (sem τ) s
 
-/-- SEL9: the configured provider's role. -/
+/-- SEL6: the configured provider's role. -/
 def role : Provider.Role E Msg where
   isRequest m := ∃ p, P.request m = some p
   accepts := P.accepts
   prov := P.prov
 
-/-- SEL9 `InitLinked`, on the commit: the child's data is `init_τ(def, N)` for its actual
+/-- SEL6 `InitLinked`, on the commit: the child's data is `init_τ(def, N)` for its actual
     initial ends: the spawn end `q̄`, the child's ends of the access grants, and the child's
     handover end. -/
 def InitLinked (m : Msg) (v : C) (q : Endpoint E) (acc : List (Provider.AccessGrant E))
@@ -71,7 +71,7 @@ def InitLinked (m : Msg) (v : C) (q : Endpoint E) (acc : List (Provider.AccessGr
   ∀ τ d, P.request m = some (τ, d) →
     v = P.init τ d q.dual (acc.map (·.childEnd)) (hand.map (·.childEnd))
 
-/-- SEL9, the effect obligation of a commit with view `Λ` and steps `lw` that spawns a child at
+/-- SEL6, the effect obligation of a commit with view `Λ` and steps `lw` that spawns a child at
     index `i` (spawn end `q`, data `v`, access grants `acc`, handover `hand`) for the request
     `m` through `ρ`: the provisioning effect of C4.2 with `Prov_cfg` and `InitLinked`. -/
 def ProvisioningEffect (m : Msg) (ρ : Option (Endpoint E)) (N : List (Endpoint E)) (Λ : LocalView E C)

@@ -1,7 +1,7 @@
 /-
   Entelia-SEL — Realization run S5-G, Agentic (revision 5 draft D14; Final Verification)
 
-  The pure Agent witness (D7, SEL5 A1–A3, `AgentWitness`) calling a Model Provider and a native
+  The pure Agent witness (D7, SEL13 A1–A3, `AgentWitness`) calling a Model Provider and a native
   Tool, both instances of the generic Tool witness (SEL4, `ToolWitness`), under
   program-managed keys, with a Worker replacement.
 
@@ -1341,7 +1341,7 @@ theorem agent_programs : SatisfiedThroughout (fun h => ∀ c ∈ h, WA.agentProg
 theorem agent_creation (t : Nat) (d : D) (hd : creationData M0 (stateAt M0 tr t).k.J creA = some d) : d = agEnc x0 :=
   Option.some.inj (hd.symm.trans (by decide : M0.2.lookup 0 = some (agEnc x0)))
 
-/-- **SEL5 A1–A2 on the run**: the Agent satisfies its contract on its retained history at every
+/-- **SEL13 A1–A2 on the run**: the Agent satisfies its contract on its retained history at every
     prefix of the run, across the Worker failure (`AgentWitness.satisfies_contract_throughout`). -/
 theorem agent_satisfies_contract_throughout : SatisfiedThroughout (fun h => WA.agent.Contract h) creA tr :=
   AgentWitness.satisfies_contract_throughout (I := I) (τ := Ty.ag) coreRun valid_M0 agDec_enc
@@ -1352,7 +1352,7 @@ theorem harnessCallFree : WA.HarnessCallFree := by
   rintro _ _ _ _ ⟨_, rfl⟩ p v hm
   exact absurd hm List.not_mem_nil
 
-/-- **SEL5 A3 on the run**: on the Agent's retained history at every prefix of the run, a key
+/-- **SEL13 A3 on the run**: on the Agent's retained history at every prefix of the run, a key
     written in a call is written by one commit only, through one endpoint, for one request
     (`AgentWitness.calls_keyed`). -/
 theorem agent_calls_keyed (t : Nat) (ht : t ≤ tr.length) {j k : Nat}

@@ -1,8 +1,8 @@
 /-
-  Entelia-SEL — the standard registry witness: listing and member listing (D3.2, SEL6)
+  Entelia-SEL — the standard registry witness: listing and member listing (D3.2, SEL8)
 
   The same program `registryProgram` answers `list(φ)` with a listing of its table and
-  descriptions, sound and complete over the table (`ListingContract`, SEL6 D1), and `members`
+  descriptions, sound and complete over the table (`ListingContract`, SEL8 D1), and `members`
   through an admin end with exactly its member records (`MembersListed`). The listing's table is
   the Core part's table (`TableAgrees`), so listing speaks of the table lookups and resolves bind
   from. The listing and `members` replies are told apart from every other message the witness
@@ -47,7 +47,7 @@ namespace StandardRegistryWitness
 variable {W : StandardRegistryWitness N K E Msg Key Req Dsc} {I : Instance E (MessageMultiset Msg)} {τ : I.T}
 
 variable (W) in
-/-- SEL6: the witness as a describing registry: the Core part's table, the descriptions of its
+/-- SEL8: the witness as a describing registry: the Core part's table, the descriptions of its
     state, listing filters as decidable predicates on `Name × Desc_⊥`. -/
 def describing : Describing E Msg N Dsc (N → Option Dsc → Bool) (N → Option Dsc → Bool) (List (N × Option Dsc)) where
   entry d n := W.registry.core.entry d n
@@ -56,7 +56,7 @@ def describing : Describing E Msg N Dsc (N → Option Dsc → Bool) (N → Optio
   selects φ n δ := φ n δ = true
   listing L := some L
 
-/-- SEL6, one table: the listing reads the table lookups and resolves bind from. -/
+/-- SEL8, one table: the listing reads the table lookups and resolves bind from. -/
 theorem describing_table : W.describing.TableAgrees W.registry.core.entry := fun _ _ => rfl
 
 variable (W) in
@@ -110,7 +110,7 @@ variable (hget : ∀ x, W.decode (W.enc x) = some x) (hM : W.Messages) (hR : W.R
   (hB : ∀ c ∈ h, W.registryProgram I τ c.view c.steps)
 include hget hM hR h0 hinit hl hB
 
-/-- SEL6 D1 for the witness: every listing it answers is for a `list(φ)` read through the same
+/-- SEL8 D1 for the witness: every listing it answers is for a `list(φ)` read through the same
     end and accepted, and is sound and complete over the table and descriptions at the end of
     the replying commit. -/
 theorem listing_contract : W.describing.ListingContract W.listProtocol W.listAccepts h := by

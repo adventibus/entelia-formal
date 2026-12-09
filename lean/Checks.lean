@@ -700,14 +700,14 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Core.Runs.ExternalProvisioning.provider_satisfies_contract_throughout
 #print axioms Entelia.Core.Runs.ExternalProvisioning.histP
 
--- Entelia-SEL: definitions (`spec/sel.md` SEL1–SEL5, stage L1)
+-- Entelia-SEL: definitions (`spec/sel.md` SEL2–SEL13, stage L1)
 #print axioms Entelia.SEL.not_authorized_of_invalid
 #print axioms Entelia.SEL.keyedGrounded_of_no_reply
--- Entelia-SEL revision 4: definitions (SEL6, SEL7, SEL9, stage L1 extension)
+-- Entelia-SEL revision 4: definitions (SEL8, SEL11, SEL6, stage L1 extension)
 #print axioms Entelia.SEL.Describing.empty_listing_of_no_entry
 #print axioms Entelia.SEL.Workspace.F_narrow
 #print axioms Entelia.SEL.Workspace.Scopes.within_of_le
--- Entelia-SEL: general theorems (`spec/sel.md` SEL12, stage L2)
+-- Entelia-SEL: general theorems (`spec/sel.md` SEL20, stage L2)
 #print axioms Entelia.SEL.tool_record_correctness
 #print axioms Entelia.SEL.scope_attenuation
 #print axioms Entelia.SEL.call_correspondence

@@ -1,6 +1,6 @@
 /-
   Entelia-SEL — Proofs: SEL-10 item 1, observable write and the call/reply boundary
-  (`spec/sel.md` SEL12)
+  (`spec/sel.md` SEL20)
 
   `observable_write : ObservableWrite ℓ M0` and `call_reply_boundary : CallReplyBoundary ℓ M0 P`,
   the approved propositions, unchanged.

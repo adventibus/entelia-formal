@@ -1,8 +1,8 @@
 /-
-  Entelia-SEL — Witness: the configured provider (`spec/sel.md` SEL9; SEL completion B2)
+  Entelia-SEL — Witness: the configured provider (`spec/sel.md` SEL6; SEL completion B2)
 
   A Standard Program (Core C9) that conforms to Core's contract P (C4.2) for a configured
-  provider's role (`ConfiguredProvider.role`, `Prov_cfg`), and whose every spawn has SEL9's
+  provider's role (`ConfiguredProvider.role`, `Prov_cfg`), and whose every spawn has SEL6's
   effect obligation (`ConfiguredProvider.ProvisioningEffect`: C4.2's effect with `Prov_cfg` and
   `InitLinked`, the child's data `init_τ(def, N)` for its actual initial ends: its spawn end,
   its access ends in grant order and its handover end). With `InitTyped`, `Prov_cfg` admits
@@ -37,7 +37,7 @@ variable {E Msg Ty Def : Type} [DecidableEq E] [DecidableEq Msg]
 
 local notation "C" => MessageMultiset Msg
 
-/-- SEL9: with `InitTyped`, `Prov_cfg` admits only typed initial data. -/
+/-- SEL6: with `InitTyped`, `Prov_cfg` admits only typed initial data. -/
 theorem ConfiguredProvider.prov_typed {P : ConfiguredProvider E Msg Ty Def} {I : Instance E C} {sem : Ty → I.T}
     (hT : P.InitTyped I sem) {Λ : LocalView E C} {ρ : Option (Endpoint E)} {m : Msg} {v : C} {G : List (Endpoint E)}
     (h : P.prov Λ ρ m v G) : TypedInitialData I v := by
@@ -276,7 +276,7 @@ def base : GenericProvider E Msg where
   enc := W.enc
   get := W.get
 
-/-- SEL9 at the spawn: the child's data `v` is `init_τ(def, N)` for the fragment's own initial
+/-- SEL6 at the spawn: the child's data `v` is `init_τ(def, N)` for the fragment's own initial
     ends: the dual of the spawn end `⟨e, σ⟩`, the grants' ends in order, the handover end. -/
 def InitOnEnds (m : Msg) (v : C) (e : E) (σ : Sign) (gs : List (Endpoint E × E × Sign)) (hand : Option (Endpoint E)) :
     Prop :=
@@ -300,7 +300,7 @@ def Transition (Λ : LocalView E C) (x : List (Msg × Option (Endpoint E))) (o :
        W.InitOnEnds m v e σ gs none ∧
        o = GenericProvider.externalProvisioningSteps (W.enc x) v e σ gs))
 
-/-- SEL9: the configured provider witness for type `τ` of instance `I`. -/
+/-- SEL6: the configured provider witness for type `τ` of instance `I`. -/
 def program (I : Instance E C) (τ : I.T) : StandardProgram I τ where
   X := List (Msg × Option (Endpoint E))
   Control := Unit
@@ -401,7 +401,7 @@ theorem wellFormed {sem : Ty → I.T} (hget : ∀ x, W.get (W.enc x) = some x) (
   · exact .inr ⟨m, hx, .inr ⟨v, e, σ, gs, fun g hg => (hA.owned g.1).1 (hG g hg),
       hobs.prov _ _ (GenericProvider.agree_with_data hA _) _ _ _ _ hp, henv, hk, ho'⟩⟩
 
-/-- **SEL9's effect obligation for the witness**: in every commit of the witness, every spawn is
+/-- **SEL6's effect obligation for the witness**: in every commit of the witness, every spawn is
     the spawn of a commit with the configured provider's `ProvisioningEffect` for some request:
     C4.2's effect with `Prov_cfg`, and the child's data `init_τ(def, N)` for its actual initial
     ends (`InitLinked`). -/

@@ -1,7 +1,7 @@
 /-
   Entelia-SEL — Session Provider, principal binding and the User executor
   (`reports/2026-12-08-sel-revision-5-draft.md` D4, revision 5 L1; replaces revision 4's
-  SEL2.1 policy and SEL2.2 Session program)
+  SEL7.1 policy and SEL7.2 Session program)
 
   A Session is the configuration `(R, U, 𝒫)`: a standard registry `R` (`StandardRegistry`), a
   User executor `U` and the authorization policy. There is no Session program.
@@ -20,7 +20,7 @@
     and the child's initial admin ends are exactly its spawn end (`AdminInitial`, `Mgmt₀ = {ē}`;
     the provider keeps `e⁺` and later moves it to `U`). The rest of the initialization (D4.2
     steps 2–6) is the provider's program, shown by a witness (L3).
-  * D4.3 principal binding: `BoundAuthorized` adds to SEL1's `Authorized` that the verified user
+  * D4.3 principal binding: `BoundAuthorized` adds to SEL2's `Authorized` that the verified user
     is the executor's principal or holds a covering delegation.
   * D4.3 the User executor's ingress record (`Ingress`): per key, `accepted(m)` then
     `dispatched(m, receipt)`, I0–I2. Acceptance and dispatch may be different commits. A
@@ -73,7 +73,7 @@ namespace SessionProvider
 
 variable {K Usr Cl Q Nm Dsc : Type} [DecidableEq Nm] (SP : SessionProvider E Msg K Usr Cl Q Nm Dsc)
 
-/-- D4.2 (SEL2.1 carried over): `n ∈ A(u, c, Λ)`: `n` has an endpoint in `D_SP`,
+/-- D4.2 (SEL7.1 carried over): `n ∈ A(u, c, Λ)`: `n` has an endpoint in `D_SP`,
     `Allow(u, c, access(n))`, and that endpoint is owned in the view. -/
 def AllowedName (u : Usr) (c : Cl) (Λ : LocalView E C) (n : Nm) : Prop :=
   ∃ g, SP.names.lookup n = some g ∧ SP.authorization.allow u c (SP.access n) ∧ Λ.owned g
@@ -111,7 +111,7 @@ def role : Provider.Role E Msg where
   accepts _ _ m := ∃ k, SP.sessionRequest m = some k
   prov := SP.prov
 
-/-- D4.2 clause 3, on the commit (SEL2.1 carried over): each table entry `(n, f)` is the
+/-- D4.2 clause 3, on the commit (SEL7.1 carried over): each table entry `(n, f)` is the
     child's end `f_{D_SP(n)}` of the access grant across `D_SP(n)`. -/
 def TableGranted (v : C) (acc : List (Provider.AccessGrant E)) : Prop :=
   ∀ u c T, SP.sessionInit v = some (u, c, T) → ∀ n f, (n, f) ∈ T →
@@ -144,7 +144,7 @@ def BoundAuthorized (A : ExternalAuthorization K Usr Cl Q) (cred : M → K) (dec
     (del : Usr → Q → Prop) (m : M) : Prop :=
   ∃ u c, A.auth (cred m) = some (u, c) ∧ A.allow u c (dec m) ∧ (u = u₀ ∨ del u (dec m))
 
-/-- Principal binding strengthens SEL1's authorization. -/
+/-- Principal binding strengthens SEL2's authorization. -/
 theorem authorized_of_boundAuthorized {A : ExternalAuthorization K Usr Cl Q} {cred : M → K} {dec : M → Q}
     {u₀ : Usr} {del : Usr → Q → Prop} {m : M} (h : BoundAuthorized A cred dec u₀ del m) :
     Authorized A cred dec m := by

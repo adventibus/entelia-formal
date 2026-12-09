@@ -3,7 +3,7 @@
   D14; Final Verification)
 
   The Session Provider witness (D4.2, `SessionProviderWitness`) initializing a Session `(R, U)`
-  from an external `createSession`, with a configured User Provider (SEL9,
+  from an external `createSession`, with a configured User Provider (SEL6,
   `ConfiguredProviderWitness`) and the User executor witness (D4.3, `UserExecutorWitness`)
   accepting its environment. A concrete CEM instance with five types, all Standard Programs:
   the Session Provider, the User Provider, the User executor, the standard registry (D3.2,
@@ -501,7 +501,7 @@ theorem spAnswers : SPW.ProtocolAnswers := ⟨fun _ _ => rfl, fun _ => rfl, fun 
 
 theorem spStop : StopReserved SPW.π SPW.provider.role.isRequest := fun _ h => h.elim
 
-/-! ## The User Provider (SEL9) -/
+/-! ## The User Provider (SEL6) -/
 
 /-- The initial state of a User executor for principal `u` with RegistryRef `Pending(h)`. -/
 def usr0 (u : Nat) (h : Endpoint E) : US := ⟨u, [], [], [], [], .pending h, [], []⟩
@@ -509,7 +509,7 @@ def usr0 (u : Nat) (h : Endpoint E) : US := ⟨u, [], [], [], [], .pending h, []
 def usrρE : EnvironmentInterpretation E D :=
   ⟨fun d => (usrDec d).map (·.registryRef), fun _ => False, fun _ _ => False, fun _ _ => False⟩
 
-/-- SEL9's parameters of the User Provider: `userReq(u, a)` asks for a User executor for `u`;
+/-- SEL6's parameters of the User Provider: `userReq(u, a)` asks for a User executor for `u`;
     no access grant; the child's initial state is principal `u` with RegistryRef `Pending(h)` on
     its handover end `h` (its spawn end without one). -/
 def upCfg : ConfiguredProvider E Msg Unit Nat where
@@ -629,7 +629,7 @@ theorem registryTyped : spCfg.RegistryTyped I .reg := by
 theorem spWellFormed : (SPW.program I Ty.sp).WellFormed :=
   SessionProviderWitness.wellFormed spDec_enc typeOf_sp registryTyped
 
-/-- SEL9 `InitTyped` for the User Provider: every child it admits is a User executor with an
+/-- SEL6 `InitTyped` for the User Provider: every child it admits is a User executor with an
     empty record. -/
 theorem upInitTyped : upCfg.InitTyped I (fun _ => .usr) := by
   rintro Λ τ d G - - eb fs hh
@@ -1330,7 +1330,7 @@ theorem session_effect :
     ∃ m ρ N S i acc hand, spCfg.ProvisioningEffect m ρ N ΛS0 lwS1 S i ⟨eR, .pos⟩ vR acc hand :=
   SessionProviderWitness.provisioning_obligation (W := SPW) sp_conforms_1 (by simp [lwS1])
 
-/-- **SEL9's effect obligation on the run**: the spawn of `U` is the spawn of a commit with the
+/-- **SEL6's effect obligation on the run**: the spawn of `U` is the spawn of a commit with the
     User Provider's `ProvisioningEffect` (`Prov_cfg` and `InitLinked`: `U`'s data is
     `init(N)` for its actual initial ends). -/
 theorem user_provider_effect :
@@ -1364,7 +1364,7 @@ theorem sp_satisfies_contract_throughout :
       obtain rfl := Option.some.inj (hr.symm.trans (rfl : s9.right creSP = some ⟨0, 2, 0, ΛT0, 4⟩))
       exact sp_conforms_4
 
-/-- **Contract P for the User Provider throughout the run** (SEL9:
+/-- **Contract P for the User Provider throughout the run** (SEL6:
     `ConfiguredProviderWitness.satisfies_contract_throughout`). -/
 theorem up_satisfies_contract_throughout :
     SatisfiedThroughout (Provider.Contract π usrρE upCfg.role) creUP tr := by

@@ -1,12 +1,12 @@
 /-
-  Entelia-SEL — Agent (`spec/sel.md` SEL5)
+  Entelia-SEL — Agent (`spec/sel.md` SEL13)
 
   An executor that carries out tasks with an arbitrary external Agent implementation (any
   harness), with external semantics `𝓕_A ⊆ H_A × I_A × H_A × O_A`. Its state is `(h, x)`: the
   durable work state `h ∈ H_A` and program data `x` that is not the harness's. SEL defines no
   algorithm.
 
-  Inputs and outputs, as SEL5 A1 states them: an advancing commit's input `ι` consists of the
+  Inputs and outputs, as SEL13 A1 states them: an advancing commit's input `ι` consists of the
   messages the commit reads and of committed pending inputs (in `x` at its view), and its
   output `o` is exactly what it writes through its endpoints. So `I_A` is a pair of the
   commit's reads (endpoint, payload) and a list of pending inputs, and `O_A` the commit's writes
@@ -47,7 +47,7 @@ def writesOf : List (LocalStep E C) → List (Endpoint E × C)
   | .write p _ v :: w => (p, v) :: writesOf w
   | _ :: w => writesOf w
 
-/-- SEL5: an Agent: its external semantics `𝓕_A` (inputs: reads and pending inputs; outputs:
+/-- SEL13: an Agent: its external semantics `𝓕_A` (inputs: reads and pending inputs; outputs:
     writes), the decoder of its state `(h, x)`, the pending inputs committed in `x`, the call
     protocol of its tasks and its acceptance policy. -/
 structure Agent (E Msg Hw Xd Pend Key Req Res : Type) where
@@ -61,7 +61,7 @@ namespace Agent
 
 variable {Hw Xd Pend Key Req Res : Type} (A : Agent E Msg Hw Xd Pend Key Req Res)
 
-/-- SEL5 A1, advancing: one `𝓕_A` step `(h, ι, h', o)`, `h` the view's work state, `h'` the
+/-- SEL13 A1, advancing: one `𝓕_A` step `(h, ι, h', o)`, `h` the view's work state, `h'` the
     final one, `ι` the commit's reads with a selection of the pending inputs committed in the
     view's `x` (a sub-multiset: `pend ++ rest` is a permutation of the pending inputs, so each is
     selected at most as often as it is pending), and `o`
@@ -71,18 +71,18 @@ def Advancing (cm : CommittedExecution E C) : Prop :=
     A.decode Λ'.data = some (hw', x') ∧
     ∃ pend rest, (pend ++ rest).Perm (A.pending x) ∧ A.F hw (readsOf cm.steps, pend) hw' (writesOf cm.steps)
 
-/-- SEL5 A1, stuttering: the work state is unchanged. -/
+/-- SEL13 A1, stuttering: the work state is unchanged. -/
 def Stuttering (cm : CommittedExecution E C) : Prop :=
   ∃ hw x Λ' x', A.decode cm.view.data = some (hw, x) ∧ commitFinalView cm = some Λ' ∧
     A.decode Λ'.data = some (hw, x')
 
-/-- SEL5 A1 on a retained history: every commit is advancing or stuttering, or ends the
+/-- SEL13 A1 on a retained history: every commit is advancing or stuttering, or ends the
     executor from a decoded state. -/
 def AdvanceOrStutter (h : List (CommittedExecution E C)) : Prop :=
   ∀ cm ∈ h, A.Advancing cm ∨ A.Stuttering cm ∨
     (commitFinalView cm = none ∧ ∃ st, A.decode cm.view.data = some st)
 
-/-- SEL5 `RS_A(κ, q, r, cm)` for the service end `c̄`: `cm` is advancing and its `𝓕_A` step
+/-- SEL13 `RS_A(κ, q, r, cm)` for the service end `c̄`: `cm` is advancing and its `𝓕_A` step
     outputs `reply(κ, ok(r))` through `c̄`. The relation of `r` to `q` goes through the work
     state and is the harness's. -/
 def TaskReply (cb : Endpoint E) : Call.ResultRelation E Msg Key Req Res :=
@@ -90,12 +90,12 @@ def TaskReply (cb : Endpoint E) : Call.ResultRelation E Msg Key Req Res :=
     ∃ μ v, (cb, v) ∈ writesOf cm.steps ∧ A.protocol.reply μ = some (κ, .ok r) ∧
       0 < MessageMultiset.count μ v
 
-/-- SEL5 A2: every service end's ok-replies are grounded in a read task and are outputs of an
+/-- SEL13 A2: every service end's ok-replies are grounded in a read task and are outputs of an
     advancing commit. -/
 def TaskRepliesGrounded (h : List (CommittedExecution E C)) : Prop :=
   ∀ cb, KeyedGrounded A.protocol cb A.accepts (A.TaskReply cb) h
 
-/-- SEL5: the Agent contract A1–A2 on a retained history. -/
+/-- SEL13: the Agent contract A1–A2 on a retained history. -/
 structure Contract (h : List (CommittedExecution E C)) : Prop where
   advance : A.AdvanceOrStutter h
   grounded : A.TaskRepliesGrounded h

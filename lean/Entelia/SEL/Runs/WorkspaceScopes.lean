@@ -1,7 +1,7 @@
 /-
-  Entelia-SEL — Realization run: Workspace narrowing and attachment (SEL7 W0–W3, SEL8)
+  Entelia-SEL — Realization run: Workspace narrowing and attachment (SEL11 W0–W3, SEL12)
 
-  The Workspace witness (SEL7, `WorkspaceWitness`) with two scripted clients (a witness choice,
+  The Workspace witness (SEL11, `WorkspaceWitness`) with two scripted clients (a witness choice,
   not an SEL concept). A concrete CEM instance with two types, both Standard Programs: the
   Workspace with files `{1 ↦ 10, 2 ↦ 20}`, `𝓕_op(s, read f, s', r) ⟺ s' = s ∧ r = content(f)`,
   issuance `𝓕_issue(s, σ, s', k) ⟺ s' = s ∧ k = σ` (an abstract credential: the scope it is for,
@@ -34,7 +34,7 @@
   `read_within_scope`, `read_outside_scope_refused`, `attach_credential`,
   `narrow_not_below_refused`.
 
-  External, not in the run: what the credential lets a Sandbox reach in its runtime. SEL8's
+  External, not in the run: what the credential lets a Sandbox reach in its runtime. SEL12's
   `H_K` (a credential for `(w, σ')` gives direct access to at most `σ'`) and the Sandbox's
   isolation are hypotheses on implementations outside the model; the run shows only that the
   credential issued is for a scope below the caller's.
@@ -979,7 +979,7 @@ theorem workspace_contract_nil : WW.service.Contract [] where
 theorem creation_w (t : Nat) : creationData M0 (stateAt M0 tr t).k.J creW = some (wsEnc w0) :=
   (by decide : M0.2.lookup 1 = some (wsEnc w0))
 
-/-- **SEL7 (T0–T3, W0–W3) on the run** (`WorkspaceWitness.satisfies_contract`), on the
+/-- **SEL11 (T0–T3, W0–W3) on the run** (`WorkspaceWitness.satisfies_contract`), on the
     Workspace's retained history at every prefix: the narrowing, the operation within the
     narrowed scope and the attachment are introduced as W1–W3 require. -/
 theorem workspace_satisfies_contract_throughout : SatisfiedThroughout (fun h => WW.service.Contract h) creW tr := by
@@ -1041,7 +1041,7 @@ theorem scope_attenuation_on_run (t : Nat) (ht : t ≤ tr.length) :
 
 /-! ## Computed on the run -/
 
-/-- Computed: the Workspace's initial data satisfy SEL7's initial-state condition: the scope
+/-- Computed: the Workspace's initial data satisfy SEL11's initial-state condition: the scope
     record decodes and names only `c`'s end `e₀⁻`. -/
 theorem initial_scopes : WW.service.InitialScopes (wsEnc w0) [e0n] := by
   refine ⟨fun p => findKey p w0.scopes, scopeRecord_w0, fun e σ h => ?_⟩

@@ -5,7 +5,7 @@
   A User Interaction executor is a Tool (T0–T3) of the non-repeatable class whose record entry
   for a call is `intent(ask(…))` while the question is pending and `done(ask(…), r)` once
   resolved. The human decision is an input the service accepts, not an external invocation
-  its Worker performs, so `H_NR` is vacuous for it (as for narrowing, SEL7) and an open intent may
+  its Worker performs, so `H_NR` is vacuous for it (as for narrowing, SEL11) and an open intent may
   be completed by any later activation.
 
   * Request identity: a channel name `ι` allocated in the commit that introduces the intent

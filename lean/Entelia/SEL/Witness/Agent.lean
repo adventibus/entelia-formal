@@ -1,5 +1,5 @@
 /-
-  Entelia-SEL — Witness: a pure standard Agent (revision 5 draft D7, SEL5 A1–A3; D17 stage 6,
+  Entelia-SEL — Witness: a pure standard Agent (revision 5 draft D7, SEL13 A1–A3; D17 stage 6,
   completion B7)
 
   A loop Agent for any external semantics `𝓕_A`, call protocol and acceptance policy. It
@@ -17,7 +17,7 @@
     `Pending(h)`, `env(d)` read through `h` with `d` owned is accepted.
   * Transitions: store the commit's reads as committed pending inputs (stuttering); issue the
     first queued request as `call(keyOf n, q)` with `n` the counter, which advances, storing the
-    call as a pending input so the harness learns its key (stuttering: SEL5 allows protocol
+    call as a pending input so the harness learns its key (stuttering: SEL13 allows protocol
     bookkeeping there, so A1's exact correspondence between harness outputs and writes is kept
     and harness keys are never rewritten); or take one `𝓕_A` step `(hw, (fresh, pend), hw', outs)`
     with `pend` a selection of the pending inputs, writing exactly `outs`, then transferring the
@@ -554,7 +554,7 @@ theorem advancing_of_step {k : Nat} {cm : CommittedExecution E (MessageMultiset 
       writesOf_outSteps, writesOf_transferSteps, ← F.hw]
     simpa [writesOf] using hF
 
-/-- **SEL5 A1–A2 (the Agent contract) for the witness**, on every linked history of its commits
+/-- **SEL13 A1–A2 (the Agent contract) for the witness**, on every linked history of its commits
     from data with no unconsumed read and no task. -/
 theorem satisfies_contract : W.agent.Contract h where
   advance := by
@@ -728,7 +728,7 @@ theorem keys_below : ∀ (k : Nat) (cm : CommittedExecution E (MessageMultiset M
         obtain ⟨h1, h2, -⟩ := commit_calls hfree F T hw hwr hcl
         exact ⟨x.nextKey, h1, by omega⟩
 
-/-- **SEL5 A3 (the caller discipline) for the witness's calls**: on a linked history whose
+/-- **SEL13 A3 (the caller discipline) for the witness's calls**: on a linked history whose
     harness writes no call message itself, a key is written in a call by one commit only, through
     one endpoint, for one request: a key on a channel never denotes two different requests. -/
 theorem calls_keyed (hinj : Function.Injective W.keyOf) {j k : Nat} {cmj cmk : CommittedExecution E (MessageMultiset Msg)}
@@ -866,7 +866,7 @@ section Run
 variable {Wk X U E0 : Type} [DecidableEq U] [DecidableEq E0] [DecidableEq X]
 variable {ℓ : MessageMultiset Msg → MessageMultiset Msg → Prop}
 
-/-- SEL5 A1–A2 along a Core run: an executor `cre` whose commits follow the Agent witness's
+/-- SEL13 A1–A2 along a Core run: an executor `cre` whose commits follow the Agent witness's
     program (conformance, SEM S3) and whose creation data decode with no unconsumed read and no task
     satisfies the Agent contract on its retained history at every prefix of the run, restores
     included. -/

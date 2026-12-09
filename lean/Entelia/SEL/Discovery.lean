@@ -1,5 +1,5 @@
 /-
-  Entelia-SEL — Discovery: descriptions and listing (`spec/sel.md` SEL6)
+  Entelia-SEL — Discovery: descriptions and listing (`spec/sel.md` SEL8)
 
   A describing registry has, besides its table `D : Name ⇀ Endpoint`, a description map
   `Δ : Name ⇀ Desc`, both read from its data. No invariant relates their domains: an entry
@@ -28,7 +28,7 @@ variable {E Msg : Type} [DecidableEq E] [DecidableEq Msg]
 
 local notation "C" => MessageMultiset Msg
 
-/-- SEL6: a describing registry's listing interface: its table and descriptions read from
+/-- SEL8: a describing registry's listing interface: its table and descriptions read from
     data, the listing requests `list(φ)` with their filters, the filters' meaning on
     `Name × Desc_⊥`, and the listing results `L`. -/
 structure Describing (E Msg Nm Dsc Flt Req Res : Type) where
@@ -42,12 +42,12 @@ namespace Describing
 
 variable {Nm Dsc Flt Req Res Key : Type} (D : Describing E Msg Nm Dsc Flt Req Res)
 
-/-- SEL6 D1, soundness of `L` for filter `φ` against data `d`: every listed pair is an entry
+/-- SEL8 D1, soundness of `L` for filter `φ` against data `d`: every listed pair is an entry
     with its description and matches `φ`. -/
 def Sound (φ : Flt) (L : List (Nm × Option Dsc)) (d : C) : Prop :=
   ∀ n δ, (n, δ) ∈ L → (∃ g, D.entry d n = some g) ∧ δ = D.description d n ∧ D.selects φ n δ
 
-/-- SEL6 D1, completeness of `L` for filter `φ` against data `d`, over the table: every entry
+/-- SEL8 D1, completeness of `L` for filter `φ` against data `d`, over the table: every entry
     matching `φ` with its description `Δ_⊥(n)` is listed. -/
 def Complete (φ : Flt) (L : List (Nm × Option Dsc)) (d : C) : Prop :=
   ∀ n, (∃ g, D.entry d n = some g) → D.selects φ n (D.description d n) → n ∈ L.map Prod.fst
@@ -60,13 +60,13 @@ theorem empty_listing_of_no_entry (φ : Flt) (d : C) (hd : ∀ n, D.entry d n = 
   rw [hd n] at hg
   exact absurd hg (by simp)
 
-/-- SEL6 `RS_list(κ, q, r, cm)`: `q` is a listing request `list(φ)`, `r` a listing `L`, and
+/-- SEL8 `RS_list(κ, q, r, cm)`: `q` is a listing request `list(φ)`, `r` a listing `L`, and
     `L` is sound and complete for the table and descriptions at the end of `cm`. -/
 def ListingResult : Call.ResultRelation E Msg Key Req Res :=
   fun _ q r cm => ∃ φ L Λ', D.listRequest q = some φ ∧ D.listing r = some L ∧
     commitFinalView cm = some Λ' ∧ D.Sound φ L Λ'.data ∧ D.Complete φ L Λ'.data
 
-/-- SEL6: the listing class of the call protocol: calls as in `P`; a reply belongs to it when
+/-- SEL8: the listing class of the call protocol: calls as in `P`; a reply belongs to it when
     it is an ok-reply whose result is a listing. D1 applies to this class only, so a registry
     that also answers other calls through the same ends is not asked to make those answers
     listings. -/
@@ -76,13 +76,13 @@ def listingProtocol (P : Call.Protocol Msg Key Req Res) : Call.Protocol Msg Key 
     | some (κ, .ok r) => if (D.listing r).isSome then some (κ, .ok r) else none
     | _ => none
 
-/-- SEL6 D1: the listing contract on a retained history: keyed grounding of every service end,
+/-- SEL8 D1: the listing contract on a retained history: keyed grounding of every service end,
     for the listing class, with `RS_list` and the registry's listing acceptance. -/
 def ListingContract (P : Call.Protocol Msg Key Req Res) (Acc : Call.AcceptancePolicy E Msg Req)
     (h : List (CommittedExecution E C)) : Prop :=
   ∀ cb, KeyedGrounded (D.listingProtocol P) cb Acc (D.ListingResult (Key := Key)) h
 
-/-- SEL6, one table: the describing registry's table is the registry's table `entry` (for
+/-- SEL8, one table: the describing registry's table is the registry's table `entry` (for
     example a Core registry role's), so listing speaks of the table lookups bind from. A
     condition where the two roles are combined in one program (the Session); Core's registry
     is unchanged. -/

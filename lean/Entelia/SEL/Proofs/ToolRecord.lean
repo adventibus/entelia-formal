@@ -1,5 +1,5 @@
 /-
-  Entelia-SEL — Proofs: SEL-3, the Tool record (`spec/sel.md` SEL12)
+  Entelia-SEL — Proofs: SEL-3, the Tool record (`spec/sel.md` SEL20)
 
   `tool_record_correctness : ToolRecordCorrectness T`, the approved proposition, unchanged.
 

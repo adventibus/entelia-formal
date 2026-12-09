@@ -1,5 +1,5 @@
 /-
-  Entelia-SEL — Statements of the general theorems (`spec/sel.md` SEL12), as propositions.
+  Entelia-SEL — Statements of the general theorems (`spec/sel.md` SEL20), as propositions.
 
   Statements only: the proofs come in `SEL/Proofs/` after the statements are approved, and must
   establish these propositions unchanged. Contracts (`Tool.Contract`, `Workspace.Contract`,
@@ -19,7 +19,7 @@
     journal below `observedAt` is the one observed.
 
   Derived results (SEL-1, SEL-2, SEL-5, SEL-7, SEL-8, SEL-9, SEL-10 items 2–4) get no
-  proposition here: they are applications of Core and CEM statements, recorded in SEL12.
+  proposition here: they are applications of Core and CEM statements, recorded in SEL20.
 -/
 
 import Entelia.SEL.Tool
@@ -144,7 +144,7 @@ variable {Op Scope Out Cred : Type}
        scope on every narrowing chain ending at `(c̄, σ)`, `σ₀` included.
     "Set once" (the first conjunct) is about the scope record's names; that the setting commit
     is the only commit of the run allocating that channel is CEM G3 under canonical names
-    (derived, SEL12). About committed results; invocations are `H_scope`'s. -/
+    (derived, SEL20). About committed results; invocations are `H_scope`'s. -/
 def ScopeAttenuation (W : Workspace E Msg S Key Op Scope Out Cred) : Prop :=
   ∀ (v : C) (h : List (CommittedExecution E C)) sc0, Linked (some v) h → W.scopeRecord v = some sc0 →
     W.Contract h →
