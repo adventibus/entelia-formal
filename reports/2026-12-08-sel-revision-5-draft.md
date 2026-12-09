@@ -1109,3 +1109,28 @@ The other hypotheses are the encoding round trip and typing, `RegistryTyped`, an
 **Witness choices, not SEL requirements.** Core's provider behaviour for session requests (acceptance at intake, eligibility at execution, refusal or drop, FIFO, external requests without handover). The table linked to the grants is checked as a transition guard (`TableFromGrants`). D4.2 steps 2–5 are three later transitions.
 
 A `createSession` with a valid credential but without `Allow(u, c, createSession)` is never provisioned, because `Prov_Session` requires that `Allow`. The S5-B check uses this.
+
+### D17.6 Stage 5: the standard registry witness (done)
+
+`SEL/Witness/StandardRegistry.lean` (`Entelia.SEL.Witness.StandardRegistryWitness`).
+
+**A finding on C9, recorded and not acted on in the contract.** Several clauses of `StandardRegistry.Contract` require the effect to be in the commit that reads its request: the dup of `grantAdmin` (`GrantsAdmin`), a forward (`ForwardRuleIn`), passing an upstream answer (`ReadsUpstreamBinding`), a member notice and an Attach (`MemberRecord`). A C9 translation may take in requests and end the commit with no transition. A request kept in the state could then be acted on in a later commit, where these clauses fail. The contract is unchanged. The witness's program is restricted instead, as a conformance choice: `registryProgram := Translation ∧ Cleared`, local executions whose final Compute leaves no pending request. `Cleared` reads only the steps, so the four SEM clauses follow from P-1 (`registryProgram_agree_iff`, `registryProgram_legal`, `registryProgram_keeps_type`, `registryProgram_spawns_typed`). The requests the contract lets span commits (offers, consents, migration requests, outstanding forwards) are kept in the state.
+
+**Machine-checked in general.**
+- `satisfies_contract`: all eight clauses of `StandardRegistry.Contract` (`AdminAdded`, `ResolveGrounded`, `ForwardRule` with `ForwardKeysFresh`, `MemberRecord`, `OfferRule`, `ConsentRule`, `DetachTransfer`, `MovedInDetach`), on every history linked from data that decode to a C9 `Init` state: no pending request, no outstanding forward (`ForwardEmpty`), no migration request, offer or consent received.
+- `satisfies_contract_throughout`: the same along a Core run, restores included (`retained_linked`).
+- `wellFormed`, under an observable resolve acceptance (`Observable`, as for the Tool witness).
+- The proof uses a history invariant (`Inv`): no pending request at a commit's start, forward keys below the counter, every outstanding forward, migration request, offer and consent received grounded in an earlier read, and the keys of earlier forwards below the counter. The empty history satisfies the contract (`StandardRegistry.contract_nil`).
+
+**Hypotheses.** `Messages`: each message the witness writes decodes as what it is and as nothing else (reply, call with `resolve(n, k)`, admin answer, offer, consent, moved), and `key` is injective. Then the encoding round trip, typing, `Observable` and conformance.
+
+**Witness choices, not SEL requirements** (completion minimality, D17):
+- one pending request per commit; later ones in the same commit are ignored;
+- register is taken in at intake through an admin end, with its description, under `n ∉ dom D`, `f` owned and not reserved, and is not answered;
+- lookup, unregister, Create and `leave` are not implemented; resolve answers locally first;
+- forward keys come from a counter, `key(nextKey)`;
+- Detach only for a member end with no entry, no admin end and no outstanding forward of its own;
+- an upstream binding is passed on only if it is no member end and no entry;
+- `Fwd` and `MigAllow` are parameters on the owned set, so the transition's decision is the decision on the commit's view.
+
+**Not claimed for this witness.** Core's registry contract (`Registry.Contract`). `StandardRegistry.Contract` assumes it separately (D3.2). This witness's register intake is a simplification, and the Core contract is shown for Core's Generic Registry witness. A run that needs both contracts on one registry uses the Generic Registry witness's fragments for Core's part, or states Core's contract as its hypothesis.
