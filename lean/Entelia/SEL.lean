@@ -26,3 +26,4 @@ import Entelia.SEL.Proofs.Resolution
 import Entelia.SEL.Proofs.RunOrder
 import Entelia.SEL.Proofs.Grounding
 import Entelia.SEL.Proofs.Delivery
+import Entelia.SEL.Proofs.CapabilityFlow

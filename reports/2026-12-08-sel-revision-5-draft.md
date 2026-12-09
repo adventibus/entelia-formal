@@ -593,6 +593,7 @@ Satisfying $\mathrm{In}_o$ does not oblige the Tool to accept: acceptance remain
 - **Restore:** a restore to the state at $t'$ resets $K$ and $H$ to $K_{t'}$ and $H_{t'}$.
 
 **SEL-21 (conditional capability flow).** Over a run segment from $t_0$, assume:
+- the initial state has initial names (CEM's `InitialNames`, the condition of G3: no allocation name is an initial name);
 - every end of every $K_{t_0}$-channel is owned by an executor in $H_{t_0}$;
 - no step in the segment transfers an end of a $K$-channel to an executor outside $H$ at that step;
 - every restore in the segment goes to a state at or after $t_0$.
@@ -891,7 +892,7 @@ The ninth review approved the eighth-review corrections and the channel-based Se
 | SEL-18 (b) delegated | `delegated_response_grounding` | `read_written_earlier`, then `ResponsesAuthorized` of the writer |
 | SEL-15 | `conditional_delivery` (`Proofs/Delivery.lean`) | `read_owner` (as Core's `write_owner`): the reader owns $\bar p$ at its commit |
 | SEL-13 (a) | `migration_transfer` | the realization's transfer moves $e$ to the owner of $\bar q$, not the actor, so unchanged (F1); `NoMoveAfter`; `commit_owner_keep` for every other executor |
-| SEL-21 | `CapabilityFlow` | not yet proved; one hypothesis to decide (below) |
+| SEL-21 | `capability_flow` (`Proofs/CapabilityFlow.lean`) | proved after the tenth review (below) |
 
 **SEL-21: a hypothesis to decide before the proof (rule 7).** The proof goes by induction over trace indices of the segment.
 - **A commit.** An invariant along the commit's realized path: every live end of a $K_{j+1}$ channel is owned by an executor whose identity at $j+1$ is in $H_{j+1}$.
@@ -911,3 +912,31 @@ Proposal: add `InitialNames M0` to SEL-21, the same CEM condition as G3's.
 - **What it excludes:** initial configurations whose channel names collide with allocation names.
 
 Proving SEL-21 without it would need a different and longer argument (that a reallocating actor is already in $H$). Whether the statement even holds then is not established.
+
+## Tenth review: SEL-21
+
+The tenth review approved adding `InitialNames M0` to SEL-21 and the three corrections found while proving (dispatch never by a commit that ends the executor, `CanonicalNamesAll` in SEL-15, the constructive `AdminAdded` and `MemberRecord`). It asked that the restore case use replayed logical states and retained identities, never a claim that the whole DEM state is restored, and that the commit-boundary scope be kept.
+
+**Statement, as approved, plus one constructive restatement.**
+- `InitialNames M0` added (approved).
+- The entry clause for $K$ was `Kp (j+1) e → ¬ Kp j e → (allocated at j)`. It is now `Kp (j+1) e → Kp j e ∨ (allocated at j)`. As with `AdminAdded`, the two are classically equivalent, and only the second can be used without a case split on an arbitrary `Kp`, which needs `Classical.choice`. The entry clause for $H$ is unchanged: the proof does not use it, and it stays as stated so that $H$ cannot simply be taken to be every executor.
+
+**Proof** (`capability_flow`, `Proofs/CapabilityFlow.lean`; four gates green, 501 axiom reports, only `propext` and `Quot.sound`).
+- **Invariant over replayed states.** At each trace index $j$ of the segment, for every prefix of the journal $J_j$ at least as long as $J_{t_0}$: in the replay of that prefix, with that prefix's executor identities, every end of a $K_j$ channel is owned by an $H_j$ executor. $J_{t_0}$ stays a prefix of $J_j$, because restores keep $|J_{t_0}|$.
+  - The state at $j$ is the replay of the whole of $J_j$ (E-I), so the invariant gives the claim.
+  - A restore to $i$ cuts the journal to its prefix of length $i$, whose replay the invariant already covers. Acquire, release and revoke leave the EM state as it was. An empty commit leaves resources and identities as they were.
+  - Rights, generations and issued identities play no part. This replaces the plan recorded above ("the restored state equals the state at the trace index where the journal was that prefix"), which would have needed to locate that index.
+- **Freshness** (CEM G3 under `InitialNames`).
+  - Under canonical names, a name allocated by the commit at $j$ is $(x, n, 1+i)$ for the commit's right $(x, n)$ (`alloc_step_name`). It is live in the replay of no prefix of $J_j$ (`alloc_not_live_prefix`, from the freshness invariant).
+  - No two commits of the run allocate the same name (`alloc_once`, from `commit_at_most_once`).
+  - So a channel that enters $K$ at $j$ is live in no state the invariant covers at $j$. A channel of $K_j$, which was live at $t_0$ or allocated earlier in the segment, is not allocated again at $j$.
+- **One commit** (`commit_confined`). Induction along the commit's realized path, in which only the actor acts. Every end of a $K_{j+1}$ channel is owned by an executor whose identity after the commit is in $H_{j+1}$.
+  - **Transfer.** An end transferred to another executor stays with it to the end of the commit (`path_owner_keep`), so the transfer clause applies.
+  - **Dup.** A protected dup is across an end of a protected channel: the step that allocates a name is unique (canonical names), and the entry clause names that step. Its two new owners are the owners of the two ends of that channel.
+  - **Spawn.** A protected spawn channel's ends are with the child, which keeps its end to the end of the commit, so the spawn clause applies; or with the actor, an $H$ executor by the entry clause.
+  - **Identities.** Identities are compared after the commit (`path_identities_executor`).
+- **Scope.** Trace indices only, as the statement says. Intermediate states of a commit's path are not claimed: the path invariant reads identities after the commit and is not a statement about those states.
+
+The bounded-forwarding lemmas (SEL-11 (a), (b)) bound a given forwarding chain. That causal forwarding in a run forms such a chain is the run-level derivation recorded above (G5, `ForwardRule`, non-branching), not a Lean theorem.
+
+Next: L3 witnesses and L4 compositional runs S5-A–S5-H (D13, D14), reusing Core and SEL definitions.

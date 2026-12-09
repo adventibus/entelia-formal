@@ -225,10 +225,13 @@ def ConditionalDelivery (ℓ : C → C → Prop) (M0 : RawState4 U E C) : Prop :
     (∃ (i : Nat), ∃ u v, lw₂[i]? = some (LocalStep.read p.dual u v) ∧ 0 < MessageMultiset.count μ v) →
     creR = creB
 
-/-- SEL-21 (conditional capability flow). Over a run segment from `t₀`, with protected channels
-    `K_j` and permitted holders `H_j` (monotone families over the segment) such that:
+/-- SEL-21 (conditional capability flow). Over a run from an initial state with initial names
+    (CEM's `InitialNames`, the condition of G3's freshness: an allocated name is never an initial
+    one), on a segment from `t₀`, with protected channels `K_j` and permitted holders `H_j`
+    (monotone families over the segment) such that:
     * every channel of `K_{t₀}` exists at `t₀`, and every end of it is owned by an `H`-executor;
-    * a channel enters `K` only when allocated at that step: by a dup across an end of a channel
+    * a channel enters `K` only when allocated at that step (stated constructively: a channel of
+      `K_{j+1}` is in `K_j` or allocated at step `j`): by a dup across an end of a channel
       of `K_{j+1}` (so chains of dups inside one commit are covered) or by a spawn of an
       `H`-executor; every dup across an end of a `K_{j+1}` channel in the commit is in `K_{j+1}`;
       every owner of an end of a protected spawn channel is in `H`;
@@ -245,11 +248,11 @@ def ConditionalDelivery (ℓ : C → C → Prop) (M0 : RawState4 U E C) : Prop :
     that a registry's policy achieves confinement, and claims no isolation or secrecy. -/
 def CapabilityFlow (ℓ : C → C → Prop) (M0 : RawState4 U E C) : Prop :=
   ∀ (tr : List (TraceStep W X U E C)) (t₀ : Nat) (Kp : Nat → E → Prop) (Hp : Nat → ExecutorIdentity U → Prop),
-    RunHypotheses ℓ M0 tr → CanonicalNamesAll tr → t₀ ≤ tr.length →
+    RunHypotheses ℓ M0 tr → InitialNames M0 → CanonicalNamesAll tr → t₀ ≤ tr.length →
     (∀ e, Kp t₀ e → ∃ σ c, OwnerIs M0 (stateAt M0 tr t₀) c ⟨e, σ⟩) →
     (∀ e σ c, Kp t₀ e → OwnerIs M0 (stateAt M0 tr t₀) c ⟨e, σ⟩ → Hp t₀ c) →
     (∀ j, t₀ ≤ j → j < tr.length → (∀ e, Kp j e → Kp (j + 1) e) ∧ ∀ c, Hp j c → Hp (j + 1) c) →
-    (∀ j, t₀ ≤ j → j < tr.length → ∀ e, Kp (j + 1) e → ¬ Kp j e →
+    (∀ j, t₀ ≤ j → j < tr.length → ∀ e, Kp (j + 1) e → Kp j e ∨
       ∃ st cre w x n lw, tr[j]? = some st ∧ st.label = .commit cre w x n lw ∧
         ((∃ (i : Nat), ∃ q σ, lw[i]? = some (LocalStep.duplicate q e σ) ∧ Kp (j + 1) q.channel) ∨
           (Hp j cre ∧ ∃ (i : Nat), ∃ v σ, lw[i]? = some (LocalStep.spawn v e σ)))) →

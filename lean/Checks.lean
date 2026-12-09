@@ -726,3 +726,4 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.SEL.delegated_response_grounding
 #print axioms Entelia.SEL.conditional_delivery
 #print axioms Entelia.SEL.migration_transfer
+#print axioms Entelia.SEL.capability_flow
