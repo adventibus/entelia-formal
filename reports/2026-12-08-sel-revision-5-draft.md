@@ -1082,3 +1082,30 @@ Scope of the stage 3 results:
   - that the answer corresponds to that request on the same channel;
   - that the initial routes and outstanding lookups are empty or legitimately supplied;
   - that the returned endpoint is retained by the intended target.
+
+### D17.5 Stage 4: the Session Provider witness (done)
+
+`SEL/Witness/SessionProvider.lean` (`Entelia.SEL.Witness.SessionProviderWitness`). Core's provider fragments and their effect and freshness lemmas are reused through `base`, which is Core's Generic Provider witness with the Session policy as its role. Core's queue invariant `JobsRead` is reused too. The intake and queue lemmas are restated for the larger state, which also holds the sessions being initialized.
+
+**Two results, kept apart.**
+- **The registry provisioning obligation**, machine-checked in general:
+  - `satisfies_contract`: Core's contract P with the Session Provider's role, on histories linked from an empty queue.
+  - `satisfies_contract_throughout`: the same along a Core run, restores included.
+  - `provisioning_obligation`: every spawn of every commit has `SessionProvider.ProvisioningEffect`, which is C4.2's effect with `Prov_Session`, `TableGranted` on the effect's own access grants, and `AdminInitial`. This is shown per commit, so it holds in every retained history as well.
+  - `wellFormed`, under `RegistryTyped`.
+  - Two general lemmas on Core's `ProvisioningEffect`: a spawn at a step of `S` is the effect's spawn, and a dup at a step of `S` across an endpoint other than the spawn end is one of its access grants. They tie the witness's grants to the access grants of Core's effect.
+- **The complete Registry–User Session composition** (D4.2 steps 2–6) is witness behaviour. The general theorems are applied to it in the realization runs.
+  - The witness requests `U` through the configured User Provider endpoint and notes `U`'s end `g` from the answer read there for the recorded request.
+  - One commit then dups across `e⁺`, moves `f⁺` over `g`, writes `env(f⁺)`, moves `e⁺` over `g`, moves `g` over itself (external request) or over `ρ` (channel request), and forgets the session.
+  - That `g` is `U`'s end needs the User Provider's contract P and V-2′. That `U` accepts and then has `parent(U) = R` with `e⁺` held is `U`'s acceptance under Core's E3. That `SP` keeps no end of the session is a property computed on the run.
+
+**Hypotheses.** The protocol hypotheses are:
+- ok and refused answers are answers;
+- User executor requests and environment messages are not answers;
+- `Stop` is reserved.
+
+The other hypotheses are the encoding round trip and typing, `RegistryTyped`, and conformance.
+
+**Witness choices, not SEL requirements.** Core's provider behaviour for session requests (acceptance at intake, eligibility at execution, refusal or drop, FIFO, external requests without handover). The table linked to the grants is checked as a transition guard (`TableFromGrants`). D4.2 steps 2–5 are three later transitions.
+
+A `createSession` with a valid credential but without `Allow(u, c, createSession)` is never provisioned, because `Prov_Session` requires that `Allow`. The S5-B check uses this.

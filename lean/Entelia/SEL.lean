@@ -30,3 +30,4 @@ import Entelia.SEL.Proofs.CapabilityFlow
 import Entelia.SEL.Witness.Tool
 import Entelia.SEL.Witness.UserInteraction
 import Entelia.SEL.Witness.UserExecutor
+import Entelia.SEL.Witness.SessionProvider
