@@ -1034,3 +1034,37 @@ These are mechanical renames and one specification text correction. Proposed: on
 - D3.1 now describes $\operatorname{parent}$ as the structural, endpoint-based environment relation, with the Self case distinguished. The registry role is a hypothesis of the composition results that need it.
 - Renamed: `AdminAuthorityProvenance` / `admin_authority_provenance` (file `Proofs/AdminAuthorityProvenance.lean`), `MemberRecordGrounding` / `member_record_grounding`, and `read_written_at_or_before`.
 - No statement, hypothesis or proof changed.
+
+### D17.3 Stage 2 review (thirteenth review): checks for the realization runs
+
+Stage 2 and `contract_of_summaries` were approved. `Summary` is a sufficient proof condition for witnesses, not a normative SEL requirement. The realization runs must check five things, with no new general abstraction:
+1. **Empty initial state.** A User Interaction service is created with empty statuses and stored responses, as well as the empty record, queue and identity list that `Init` requires.
+2. **Allocation and cleanup.** D6 describes the allocation channel as allocated and closed in one commit. The witness only duplicates. The run shows a legitimate cleanup, or D6's text is aligned with the witness at the final pass.
+3. **Observation.** Authorized observation and repeated retrieval (`Obs`) are interface behaviour.
+4. **Repeated retrieval.** A response for an already-resolved request is ignored by the handler. D6's authorized repeated retrieval is shown as interface behaviour.
+5. **Waiting.** While the service waits for direct external input, the existing CEM executability conditions must keep it able to receive that input; empty rest must not block it.
+
+### D17.4 Stage 3: the User executor witness (done)
+
+`SEL/Witness/UserExecutor.lean` (`Entelia.SEL.Witness.UserExecutorWitness`).
+- **Machine-checked in general.**
+  - `satisfies_contract`: D4.3's I0–I4 (`RecordMonotone`, `DispatchFromAcceptance`, `PrincipalStable`, `DelegationsGranted`, `RoutesFromBindings`) on every history linked from data that decode.
+  - `responses_authorized`: D6's `ResponsesAuthorized`, the User executor's part of SEL-18 (b).
+  - `satisfies_contract_throughout`: both, along a Core run, restores included.
+  - `wellFormed`: C9 validity.
+  - All of these hold for every external authorization, input decoder and message decoder.
+  - No empty initial record is needed for the contract. SEL-16 assumes one.
+- **Hypotheses of these theorems.** The encoding decodes and is typed, and the commits conform. Every message property is a guard checked by a transition, not an assumption:
+  - a binding call is neither a dispatch nor a response;
+  - a dispatch decodes as `(κ, action m)`;
+  - a dispatch that is a response is written only for the submitting, deciding, authorized input.
+- **Composition matters, not proved here.**
+  - That a route still reaches its target's executor (retention, C6.2).
+  - That a binding answer is the replier's. SEL-4 and SEL-11 (c) give this under I3's caller discipline and the replier's contract; the realization runs check it.
+- **Witness-specific behaviour, not SEL requirements.**
+  - Principal, delegations and the registry end come from creation data and never change. The realization runs need no delegation grant, so `DelegationsGranted` holds with no grant.
+  - Admission at intake against them, so an input is authorized for the view's principal and delegations (I0). Retries and conflicts are ignored and write nothing (I2).
+  - A binding answer read for an outstanding call adds an unsettled route in the commit that reads it (I4).
+  - Routes are settled by a later transition, and dispatch uses only settled routes. A dispatch therefore goes through a route of its commit's view (I1).
+  - A response to a User Interaction service is an ordinary dispatch.
+  - Receipts are chosen at dispatch, and exposing the recorded status (egress) is interface behaviour.

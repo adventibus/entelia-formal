@@ -45,31 +45,6 @@ variable {E Msg Key Qn Usr Ans Inp K Cl Q : Type} [DecidableEq E] [DecidableEq M
 
 local notation "C" => MessageMultiset Msg
 
-/-- The value of the first entry for key `a`. -/
-def findKey {α β : Type} [DecidableEq α] (a : α) : List (α × β) → Option β
-  | [] => none
-  | (a', b) :: r => if a' = a then some b else findKey a r
-
-theorem findKey_cons_self {α β : Type} [DecidableEq α] (a : α) (b : β) (r : List (α × β)) :
-    findKey a ((a, b) :: r) = some b := by
-  simp [findKey]
-
-theorem findKey_cons_ne {α β : Type} [DecidableEq α] {a a' : α} (b : β) (r : List (α × β)) (h : a' ≠ a) :
-    findKey a ((a', b) :: r) = findKey a r := by
-  simp [findKey, h]
-
-theorem findKey_mem {α β : Type} [DecidableEq α] {a : α} {b : β} :
-    ∀ {r : List (α × β)}, findKey a r = some b → (a, b) ∈ r
-  | [], h => by simp [findKey] at h
-  | (a', b') :: r, h => by
-    by_cases hc : a' = a
-    · subst hc
-      rw [findKey_cons_self] at h
-      cases h
-      exact List.mem_cons_self
-    · rw [findKey_cons_ne _ _ hc] at h
-      exact List.mem_cons_of_mem _ (findKey_mem h)
-
 /-- The Tool state `s` of the User Interaction witness: the identity of each call, the status
     of each identity, the stored direct response of each identity, and the delegation ends. -/
 structure InteractionCore (E Key Usr Ans Inp : Type) where
