@@ -1,5 +1,5 @@
 /-
-  Entelia-SEL — Witness: the standard registry (revision 5 draft D3.2–D3.5; D17 stage 5)
+  Entelia-SEL — Witness: the standard registry (`spec/sel.md` SEL5.2–SEL5.5)
 
   A program that satisfies the standard registry contract (`StandardRegistry.Contract`: admin
   authority provenance, grounded resolve answers, the forward rule with fresh keys and the
@@ -333,7 +333,7 @@ def Transition (Λ : LocalView E C) (x : StandardRegistryState N E Msg Key Dsc) 
     (x' : StandardRegistryState N E Msg Key Dsc) : Prop :=
   W.BaseTransition Λ x o x' ∨ W.ServiceTransition Λ x o x'
 
-/-- D3.2: the standard registry as a Standard Program (C9) for type `τ` of instance `I`. -/
+/-- SEL5.2: the standard registry as a Standard Program (C9) for type `τ` of instance `I`. -/
 def program (I : Instance E C) (τ : I.T) : StandardProgram I τ where
   X := StandardRegistryState N E Msg Key Dsc
   Control := Unit
@@ -1778,7 +1778,7 @@ variable (hget : ∀ x, W.decode (W.enc x) = some x) (hM : W.Messages) {d0 : Mes
   (hB : ∀ c ∈ h, W.registryProgram I τ c.view c.steps)
 include hget hM h0 hinit hl hB
 
-/-- D3.2 admin authority provenance (`AdminAdded`) for the witness. -/
+/-- SEL5.2 admin authority provenance (`AdminAdded`) for the witness. -/
 theorem admin_added : W.registry.AdminAdded h := by
   intro cm hcm Λ' e hv he
   obtain ⟨k, hk⟩ := List.mem_iff_getElem?.1 hcm
@@ -1794,7 +1794,7 @@ theorem admin_added : W.registry.AdminAdded h := by
     obtain ⟨j, hj⟩ := commit_index_of_mem F hw hd
     exact ⟨p, (admin_iff hx0 _).2 ha, ⟨μ, hm, hr⟩, j, f, σ, hj, rfl⟩
 
-/-- D3.4 the member record (`MemberRecord`) for the witness. -/
+/-- SEL5.4 the member record (`MemberRecord`) for the witness. -/
 theorem member_record : W.registry.MemberRecord h := by
   intro cm hcm Λ' e hv
   obtain ⟨k, hk⟩ := List.mem_iff_getElem?.1 hcm
@@ -1826,7 +1826,7 @@ theorem member_record : W.registry.MemberRecord h := by
       exact .inr (.inl ⟨μ, hn', hr⟩)
 
 
-/-- D3.3, Pv2 for the witness's own answers (`ResolveGrounded`): every ok-reply through a service
+/-- SEL5.3, Pv2 for the witness's own answers (`ResolveGrounded`): every ok-reply through a service
     end answers a resolve read through it and accepted, with the result relation. -/
 theorem resolve_grounded : W.registry.ResolveGrounded h := by
   intro cb mo κ r hwo hr
@@ -1910,7 +1910,7 @@ theorem resolve_grounded : W.registry.ResolveGrounded h := by
   · rw [hM.service_reply hsv] at hr; cases hr
 
 
-/-- D3.3 step 2 and the record `F` (`ForwardRule`) for the witness. -/
+/-- SEL5.3 step 2 and the record `F` (`ForwardRule`) for the witness. -/
 theorem forward_rule : W.registry.ForwardRule h := by
   refine ⟨fun cm hcm => ?_, ?_⟩
   · obtain ⟨k, hk⟩ := List.mem_iff_getElem?.1 hcm
@@ -2143,7 +2143,7 @@ theorem detach_transfer : W.registry.DetachTransfer h := by
     simp only [ne_eq, decide_eq_true_eq] at this
     exact this (F.table n e hn)
 
-/-- **D3.2–D3.5 (the standard registry contract) for the witness**, on every linked history of
+/-- **SEL5.2–SEL5.5 (the standard registry contract) for the witness**, on every linked history of
     its commits from initial data (Core C9 `Init`: no pending request, no outstanding forward, no
     migration request, offer or consent received). -/
 theorem satisfies_contract : W.registry.Contract h where
@@ -2286,7 +2286,7 @@ section Run
 variable {Wk X U E0 : Type} [DecidableEq U] [DecidableEq E0] [DecidableEq X]
 variable {ℓ : MessageMultiset Msg → MessageMultiset Msg → Prop}
 
-/-- D3.2–D3.5 along a Core run: an executor `cre` whose commits follow the standard registry
+/-- SEL5.2–SEL5.5 along a Core run: an executor `cre` whose commits follow the standard registry
     witness's program (conformance, SEM S3) and whose creation data decode to an initial state
     (C9 `Init`) satisfies the standard registry contract on its retained history at every prefix
     of the run, restores included. -/

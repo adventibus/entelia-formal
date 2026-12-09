@@ -1,11 +1,11 @@
 /-
   Entelia-SEL — Proofs: SEL-12 (member record grounding), SEL-13 (d) (Attach grounding),
   SEL-18 (b) delegated (delegated response grounding)
-  (`reports/2026-12-08-sel-revision-5-draft.md` D3.4, D3.5, D6)
+  (`spec/sel.md` SEL5.4, SEL5.5, SEL10)
 
   `member_record_grounding`, `attach_grounding`, `delegated_response_grounding`: the stated
-  propositions, unchanged in meaning (SEL-13 (d) and SEL-18 (b) carry the distinct-executor
-  hypothesis of the ninth review).
+  propositions (SEL-13 (d) and SEL-18 (b) carry a distinct-executor
+  hypothesis).
 
   * SEL-12: the member record is linked from data with no member records, so a backward search
     finds the commit that added `e` (`member_introduced`): an Attach, or a `member` notice read

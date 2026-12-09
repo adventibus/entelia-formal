@@ -1,10 +1,10 @@
 /-
-  Entelia-SEL — Witness: the Session Provider (revision 5 draft D4.2; D17 stage 4)
+  Entelia-SEL — Witness: the Session Provider (`spec/sel.md` SEL7.2)
 
   A Standard Program (Core C9) that conforms to Core's contract P (C4.2) for the Session
   Provider's role (`SessionProvider.role`), whose every spawn has the Session Provider's effect
   obligation (`SessionProvider.ProvisioningEffect`: C4.2's effect with `Prov_Session`,
-  `TableGranted` and `AdminInitial`), and which carries out the rest of D4.2's
+  `TableGranted` and `AdminInitial`), and which carries out the rest of SEL7.2's
   initialization: request a User executor, deliver its environment, move the admin end, leave.
 
   Reuse of Core: the provisioning fragments (`provisioningSteps`, `externalProvisioningSteps`,
@@ -22,7 +22,7 @@
   * at the spawn of a session registry `R`, the table is linked to the grants
     (`TableFromGrants`, which gives `TableGranted`) and `R`'s initial admin ends are its spawn
     end (`AdminInitial`); the provider records the session `(e⁺, u, ρ)`;
-  * D4.2 steps 2–5 as three later transitions: a request for a User executor for `u`, tagged
+  * SEL7.2 steps 2–5 as three later transitions: a request for a User executor for `u`, tagged
     with `e⁺`, through the configured User Provider endpoint; the User Provider's answer with
     `U`'s end `g`, read through that endpoint for the request recorded, is noted at intake;
     then one commit dups across `e⁺` (creating `f⁺` at the provider and `f⁻` at `R`), moves
@@ -112,7 +112,7 @@ def TableFromGrants (v : C) (gs : List (Endpoint E × E × Sign)) : Prop :=
 def requestSteps (d' : C) (p : Endpoint E) (μ : Msg) : List (LocalStep E C) :=
   [.compute (d' + MessageMultiset.single μ), .write p d' (MessageMultiset.single μ)]
 
-/-- D4.2 steps 3–5: dup across `e⁺ = a` allocating `⟨f, τ⟩`, move it over `g`, write
+/-- SEL7.2 steps 3–5: dup across `e⁺ = a` allocating `⟨f, τ⟩`, move it over `g`, write
     `env(⟨f, τ⟩)` through `g`, move `a` over `g`, move `g` over itself or over `ρ`. -/
 def finishSteps (d' : C) (a g : Endpoint E) (f : E) (τ : Sign) (r : Option (Endpoint E)) : List (LocalStep E C) :=
   [.duplicate a f τ, .transfer ⟨f, τ⟩ g, .compute (d' + MessageMultiset.single (W.envMessage ⟨f, τ⟩)),
@@ -161,7 +161,7 @@ def Handler (Λ : LocalView E C) (x : SessionProviderState E Msg Usr) (e : Input
        x' = { x with sessions := pre ++ { s with stage := .answered g } :: post })) ∨
   ∃ m, e = .external m ∧ x' = { x with jobs := x.jobs ++ [(m, none)] }
 
-/-- D4.2: the Session Provider witness for type `τ` of instance `I`. -/
+/-- SEL7.2: the Session Provider witness for type `τ` of instance `I`. -/
 def program (I : Instance E C) (τ : I.T) : StandardProgram I τ where
   X := SessionProviderState E Msg Usr
   Control := Unit
@@ -614,7 +614,7 @@ theorem session_effect_of_effect {lw : List (LocalStep E C)} {A B : List (LocalS
   refine ⟨a, ha, by rw [hak, hk]; exact hn, ?_⟩
   rw [hae, hf, hσ]; rfl
 
-/-- **The Session Provider's effect obligation (D4.2) for the witness**: in every commit of
+/-- **The Session Provider's effect obligation (SEL7.2) for the witness**: in every commit of
     the witness, every spawn is the spawn of a commit with the Session Provider's
     `ProvisioningEffect` for some session request: C4.2's effect with `Prov_Session`, the table
     linked to the access grants (`TableGranted`), and the child's initial admin ends exactly its

@@ -1,6 +1,6 @@
 /-
-  Entelia-SEL — Witness: a pure standard Agent (revision 5 draft D7, SEL13 A1–A3; D17 stage 6,
-  completion B7)
+  Entelia-SEL — Witness: a pure standard Agent (`spec/sel.md` SEL14, SEL13
+  A1–A3)
 
   A loop Agent for any external semantics `𝓕_A`, call protocol and acceptance policy. It
   satisfies the Agent contract (`Agent.Contract`: A1 advance or stutter, A2 task replies
@@ -29,7 +29,7 @@
   from the counter; calls the harness writes itself among its outputs keep the harness's keys
   (A1), so `calls_keyed` assumes the harness writes none (`HarnessCallFree`).
 
-  As for the standard registry (D17.6), a C9 translation may take in reads and end the commit
+  As for the standard registry (SEL21.3), a C9 translation may take in reads and end the commit
   with no transition. A1 relates an advancing commit's own reads to its `𝓕_A` step, so the
   program is restricted to local executions that end with no unconsumed read (`agentProgram`:
   the C9 translation and `Cleared`); `Cleared` reads only the steps, so the SEM clauses follow
@@ -145,7 +145,7 @@ def Transition (_ : LocalView E C) (x : AgentState E Msg Hw Key Req) (o : List (
     x' = { x with hw := hw', pendingInputs := rest, fresh := [], outbox := x.outbox ++ rq } ∧
     o = outSteps (W.enc x') outs ++ transferSteps tr)
 
-/-- D7: the Agent as a Standard Program (C9) with no external input (Pu1). -/
+/-- SEL14: the Agent as a Standard Program (C9) with no external input (Pu1). -/
 def program (I : Instance E C) (τ : I.T) : StandardProgram I τ where
   X := AgentState E Msg Hw Key Req
   Control := Unit

@@ -6,7 +6,7 @@
   that reads the lookup and provisioning answers, records the returned endpoints and uses
   them. `system_composition` is instantiated on it.
 
-  A concrete CEM instance with five types, all Standard Programs: the approved User (C11.1,
+  A concrete CEM instance with five types, all Standard Programs: the User (C11.1,
   `UserRootParams.userProgram`, only its User part used), Root as the Generic Registry witness, the Generic
   Provider witness, and two concrete programs, the requester `A` and the child `B`. The
   instance and the two programs are witness choices, not Core concepts:

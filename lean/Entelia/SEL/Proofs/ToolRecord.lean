@@ -1,7 +1,7 @@
 /-
   Entelia-SEL — Proofs: SEL-3, the Tool record (`spec/sel.md` SEL20)
 
-  `tool_record_correctness : ToolRecordCorrectness T`, the approved proposition, unchanged.
+  `tool_record_correctness : ToolRecordCorrectness T`, the stated proposition, unchanged.
 
   The history is linked from creation data with an empty record (`Linked`), so commit `k + 1`
   starts from the state commit `k` ended with (`finalState_eq_viewState`) and commit `0` from
@@ -218,7 +218,7 @@ end Tool
 
 variable {S Key Req Res : Type}
 
-/-- **SEL-3 (Tool record)**, the approved proposition `ToolRecordCorrectness`. -/
+/-- **SEL-3 (Tool record)**, the stated proposition `ToolRecordCorrectness`. -/
 theorem tool_record_correctness (T : Tool E Msg S Key Req Res) : ToolRecordCorrectness T := by
   intro v h hl h0 hc cb κ
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩

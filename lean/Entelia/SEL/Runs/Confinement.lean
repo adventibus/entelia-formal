@@ -1,5 +1,5 @@
 /-
-  Entelia-SEL — Realization run S5-H, Confinement (revision 5 draft D10, D14; Final Verification)
+  Entelia-SEL — Realization run S5-H, Confinement (`spec/sel.md` SEL19, SEL22)
 
   SEL-21 (conditional capability flow, `capability_flow`) applied to a concrete CEM run, and the
   point where its transfer hypothesis fails. SEL-21 is a statement about capability flow over any

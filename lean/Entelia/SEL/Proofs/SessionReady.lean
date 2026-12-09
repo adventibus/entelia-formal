@@ -1,6 +1,6 @@
 /-
-  Entelia-SEL — Proofs: D4.2 Session Ready, the run-level composition
-  (`reports/2026-12-08-sel-revision-5-draft.md` D4.2, D17.12)
+  Entelia-SEL — Proofs: Session Ready, the run-level composition
+  (`spec/sel.md` SEL7.2)
 
   The Session Provider's finishing commit (`session_initialization`: the dup across `e⁺ = a`,
   the transfers of `f⁺` and `e⁺` over `g` and of `g` to the requester, nothing else moved,
@@ -15,13 +15,13 @@
     and the admin end `e⁺`.
   * `session_ready`: at a later index `j`, if `U` has accepted `Endpoint(f⁺)` (Core's E3, as the
     User executor witness does: `accepts_environment`) and the three ends are kept (retention),
-    then `parent_j(U) = R` through `f⁺` (D3.1) and `U` owns `e⁺`.
+    then `parent_j(U) = R` through `f⁺` (SEL5.1) and `U` owns `e⁺`.
   * `principal_constant`: on a history linked from creation data with I4's `PrincipalStable`,
     every commit carries the creation principal. The User Provider's configured policy gives
-    that principal (`userRequest(u, e⁺)`, a composition hypothesis discharged in L4).
+    that principal (`userRequest(u, e⁺)`, a composition hypothesis).
 
   The far-end facts (`R` owns `e⁻`, `U` owns `ḡ`, `R ≠ U`), the acceptance and the retention
-  are explicit hypotheses, as the review allows. Relinquishment is only for the three
+  are explicit hypotheses. Relinquishment is only for the three
   endpoints of `session_initialization`, on the provider's view.
 -/
 
@@ -115,7 +115,7 @@ theorem dup_peer_at (hrun : RunHypotheses ℓ M0 tr) {creA : ExecutorIdentity U}
   obtain ⟨-, hRid'⟩ := commit_owner_keep hV hV' ha hcm hRid (fun _ => hrend) hRown
   exact ⟨cR, hRid', hdend⟩
 
-/-- **Session handover (D4.2 steps 3–5 in the run)**: right after the Session Provider's
+/-- **Session handover (SEL7.2 steps 3–5 in the run)**: right after the Session Provider's
     finishing commit at `j`, the owner `R` of `e⁻ = ā` owns `f⁻`, and the owner `U` of `ḡ` owns
     `f⁺` and `e⁺ = a`. The commit facts are `session_initialization`'s. -/
 theorem session_handover (hrun : RunHypotheses ℓ M0 tr) {creP : ExecutorIdentity U}
@@ -190,7 +190,7 @@ theorem holdsDuring_of_kept {cre : ExecutorIdentity U} {p : Endpoint E} {j₁ j�
     · rw [← e]; exact h₁
     · exact hk j (by omega) (by omega) (ih (by omega) (by omega))
 
-/-- **Session Ready (D4.2)**: with the finishing commit at `j₀` as in `session_handover`, if `R`
+/-- **Session Ready (SEL7.2)**: with the finishing commit at `j₀` as in `session_handover`, if `R`
     keeps `f⁻` and `U` keeps `f⁺` and `e⁺` from `j₀ + 1` to `j` (retention, C6.2), and `U`'s
     RegistryRef at `j` is `Endpoint(f⁺)` (its E3 acceptance), then `parent_j(U) = R` through `f⁺`
     and `U` owns the admin end `e⁺` at `j`. -/

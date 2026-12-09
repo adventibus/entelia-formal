@@ -1,7 +1,7 @@
 /-
   Entelia-SEL — Proofs: SEL-4, call correspondence (`spec/sel.md` SEL20)
 
-  `call_correspondence : CallCorrespondence ℓ M0 P`, the approved proposition, unchanged.
+  `call_correspondence : CallCorrespondence ℓ M0 P`, the stated proposition, unchanged.
 
   A retained commit's read through `p` is a read at `p̄` in its journal record (realization
   under canonical names), and the record is in the journal at `t` (`retained_prefix`: a
@@ -237,7 +237,7 @@ section
 variable {W X U E0 Msg : Type} [DecidableEq U] [DecidableEq E0] [DecidableEq X] [DecidableEq Msg]
 variable {Key Req Res : Type}
 
-/-- **SEL-4 (call correspondence)**, the approved proposition `CallCorrespondence`. -/
+/-- **SEL-4 (call correspondence)**, the stated proposition `CallCorrespondence`. -/
 theorem call_correspondence (ℓ : MessageMultiset Msg → MessageMultiset Msg → Prop)
     (M0 : RawState4 U (ChannelName E0 X) (MessageMultiset Msg)) (P : Call.Protocol Msg Key Req Res) :
     CallCorrespondence (W := W) ℓ M0 P := by

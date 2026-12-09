@@ -1,6 +1,6 @@
 /-
   Entelia-SEL — Proofs: SEL-11 (a), (b), bounded and non-branching forwarding
-  (`reports/2026-12-08-sel-revision-5-draft.md` D3.3; the rest of SEL-11 is derived, D16)
+  (`spec/sel.md` SEL5.3; the rest of SEL-11 is derived, SEL20)
 
   Occurrences are Core's `MessageOccurrence` (G5's multiset occurrences, copy index included);
   no other occurrence model is used.

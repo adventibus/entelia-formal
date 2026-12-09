@@ -1,8 +1,8 @@
 /-
   Entelia-SEL — Realization run S5-B, Environments: administration, a nested registry and a
-  private provider (revision 5 draft D3.2–D3.3, D14; Final Verification)
+  private provider (`spec/sel.md` SEL5.2–SEL5.3, SEL22)
 
-  The remaining S5-B cases, on the standard registry witness (D3.2–D3.3,
+  The remaining S5-B cases, on the standard registry witness (SEL5.2–SEL5.3,
   `StandardRegistryWitness`). A concrete CEM instance with two types, both Standard Programs:
   the standard registry, with Core's register requests decoded (`register(n, f)` with a
   description), `Allow = ⊤`, management `grantAdmin`, `Fwd = ⊤` (it applies only to a registry
@@ -659,7 +659,7 @@ theorem committable_R1 : LocalExecutionAtCount ℓ 0 ΛR0 lwR1 (some ΛR1) :=
     fun h => by simp [lwR1] at h⟩
 
 /-- `R`'s first commit: `grantAdmin` read through `e_b⁻` cannot be taken in (`grantAdmin` is a
-    request to act on only through an admin end, D3.2), so it is ignored, and the commit ends
+    request to act on only through an admin end, SEL5.2), so it is ignored, and the commit ends
     with the drop transition: no dup, no admin answer. -/
 theorem registry_conforms_1 : W.registryProgram I Ty.reg ΛR0 lwR1 := by
   refine ⟨⟨a0, by rw [ΛR0_data]; exact regDec_enc a0, Or.inr ⟨lwR1.take 2, lrun ΛR0 (lwR1.take 2), a0r,
@@ -1116,7 +1116,7 @@ theorem runHypotheses : RunHypotheses ℓ M0 tr := ⟨coreRun, valid_M0, payload
 
 /-! ## The standard registry contract on the run (applications of the general theorem) -/
 
-/-- **D3.2–D3.5 on the run for `R`**: admin authority provenance (the dropped `grantAdmin`
+/-- **SEL5.2–SEL5.5 on the run for `R`**: admin authority provenance (the dropped `grantAdmin`
     leaves no admin end), the register with its description, grounded resolve answers, the
     member record and the migration rules hold on `R`'s retained history at every prefix of
     the run (`StandardRegistryWitness.satisfies_contract_throughout`). -/

@@ -1,7 +1,7 @@
 /-
-  Entelia-SEL — Realization run S5-G, Agentic (revision 5 draft D14; Final Verification)
+  Entelia-SEL — Realization run S5-G, Agentic (`spec/sel.md` SEL22)
 
-  The pure Agent witness (D7, SEL13 A1–A3, `AgentWitness`) calling a Model Provider and a native
+  The pure Agent witness (SEL14, SEL13 A1–A3, `AgentWitness`) calling a Model Provider and a native
   Tool, both instances of the generic Tool witness (SEL4, `ToolWitness`), under
   program-managed keys, with a Worker replacement.
 
@@ -39,8 +39,8 @@
   (`programs`), S-1 across the revoke (`typed_run`), the Agent contract A1–A2 on the Agent's
   retained history at every prefix (`agent_satisfies_contract_throughout`), A3 for the run's
   Agent (`agent_calls_keyed`: keys distinct on a channel), and T0–T3 for both Tools
-  (`model_satisfies_contract_throughout`, `tool_satisfies_contract_throughout`). Purity (D7
-  Pu1) is a property of programs (D16): `agent_pure` applies the witness's `no_external_input`,
+  (`model_satisfies_contract_throughout`, `tool_satisfies_contract_throughout`). Purity (SEL14
+  Pu1) is a property of programs (SEL21.2): `agent_pure` applies the witness's `no_external_input`,
   and `impure_agent_not_pure` shows a program that takes in external input failing it.
 -/
 
@@ -1421,9 +1421,9 @@ theorem tool_satisfies_contract_throughout : SatisfiedThroughout (fun h => WN.to
   subst hd'
   exact ⟨m0, toolDec_enc m0, rfl, rfl⟩
 
-/-! ## Purity (D7 Pu1, a property of programs) -/
+/-! ## Purity (SEL14 Pu1, a property of programs) -/
 
-/-- D7 Pu1 for the run's Agent: no intake of its program takes in external input
+/-- SEL14 Pu1 for the run's Agent: no intake of its program takes in external input
     (`AgentWitness.no_external_input`). -/
 theorem agent_pure : ∀ (Λ : LocalView E D) x wi Λk xk evs, (WA.program I Ty.ag).Intake Λ x wi Λk xk evs →
     ∀ e ∈ evs, ∃ p m, e = .channel p m :=

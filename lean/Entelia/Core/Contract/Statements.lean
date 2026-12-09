@@ -18,7 +18,7 @@
   C6.4 steps 2–5 (`CompositionUnit`) in `Contract/Proofs/CompositionUnit.lean`, and C6.4 steps 1–5
   (`SystemComposition`) in `Contract/Proofs/SystemComposition.lean`.
 
-  X1 is policy conformance only (simplification approved 2026-12-07): the composition theorem
+  X1 is policy conformance only: the composition theorem
   finds the registry's and the provider's effect commits from their own ok-answers in their
   own retained histories, not from what the requester reads, and needs no request-answer
   association, message origin or authentication. The general message provenance result
@@ -175,8 +175,7 @@ def ProvisioningCorrectness (I : Instance E C) (T : I.T → Prop) (M0 : RawState
     move only if the provider holds them).
 
     For `h`, the transfer of `g` over `ρ` gives `g` to the owner of `ρ̄` at that step; it is
-    still theirs after the commit only if no later step moves `g`, in `S` or not (review
-    correction 2026-12-07): in a self-request the provider receives `g` and an access step of
+    still theirs after the commit only if no later step moves `g`, in `S` or not: in a self-request the provider receives `g` and an access step of
     `S` with `k = q` may transfer it on to the child (`NoMoveAfter`). -/
 def ChildCounterparts (ℓ : C → C → Prop) (M0 : RawState4 U E C) (env : EnvironmentClause E C) (P : Provider.Role E Msg) :
     Prop :=
@@ -200,7 +199,7 @@ def ChildCounterparts (ℓ : C → C → Prop) (M0 : RawState4 U E C) (env : Env
     the commit moves `d`, `d̄` or `g`, then right after it `R` owns `d̄` and the owner of `ḡ`
     at the commit owns `d`.
 
-    The second fact needs `ḡ` to stay in place in that commit (review correction 2026-12-07):
+    The second fact needs `ḡ` to stay in place in that commit:
     if `A` itself holds `ḡ`, it may transfer `ḡ` away before it transfers `d` over `g`, and
     `d` then goes to the new owner. If `B ≠ A`, `A` cannot move `ḡ`; in general it is the
     part of H3 (`B` keeps `h = ḡ`) this commit needs. C6.2 claims only the first fact. -/

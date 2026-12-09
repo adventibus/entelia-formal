@@ -1,9 +1,9 @@
 /-
-  Entelia-SEL — Proofs: authorized observation through the User executor (revision 5 draft D4.3
-  egress, eighteenth review; final verification)
+  Entelia-SEL — Proofs: authorized observation through the User executor (`spec/sel.md` SEL7.3
+  egress, SEL21.4)
 
   What a user can see of a Session through its User executor (`UserExecutor.Visible`, the
-  approved egress relation) is authorized, on any history linked from creation data with an
+  egress relation) is authorized, on any history linked from creation data with an
   empty record that satisfies the User executor contract (I0–I4):
   * every visible item (a key's status or its recorded task result) is about an input that was
     admitted, in the commit introducing its record entry, as `BoundAuthorized` for the

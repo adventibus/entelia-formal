@@ -1,6 +1,5 @@
 /-
-  Entelia-SEL — Operation descriptions (`reports/2026-12-08-sel-revision-5-draft.md` D8,
-  revision 5 L1; definitions only)
+  Entelia-SEL — Operation descriptions (`spec/sel.md` SEL15; definitions only)
 
   A description may declare operations `o` with an input contract `In_o` and a result contract
   `Out_o`. Description soundness of a Tool: (i) every call it accepts is of a declared operation
@@ -20,7 +19,7 @@ import Entelia.SEL.Tool
 
 namespace Entelia.SEL
 
-/-- D8: declared operations: the operation of a request, the declared ones, and their input and
+/-- SEL15: declared operations: the operation of a request, the declared ones, and their input and
     result contracts. -/
 structure Operations (Req Res Op : Type) where
   op : Req → Option Op
@@ -32,7 +31,7 @@ namespace Operations
 
 variable {E Msg S Key Req Res Op : Type} (O : Operations Req Res Op)
 
-/-- D8, description soundness of the Tool `T`: accepted calls are of declared operations and
+/-- SEL15, description soundness of the Tool `T`: accepted calls are of declared operations and
     satisfy their input contracts; results are only for declared operations and satisfy their
     result contracts. -/
 def Sound (T : Tool E Msg S Key Req Res) : Prop :=

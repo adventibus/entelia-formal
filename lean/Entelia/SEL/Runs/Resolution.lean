@@ -1,7 +1,7 @@
 /-
-  Entelia-SEL — Realization run S5-C, Resolution (revision 5 draft D14; Final Verification)
+  Entelia-SEL — Realization run S5-C, Resolution (`spec/sel.md` SEL22)
 
-  The standard registry witness (D3.2–D3.3, `StandardRegistryWitness`) resolving names over a
+  The standard registry witness (SEL5.2–SEL5.3, `StandardRegistryWitness`) resolving names over a
   parent registry. A concrete CEM instance with two types, both Standard Programs: the
   standard registry, with forwarding policy `Fwd(Λ, ρ, n) ⟺ n ≠ denied`, every resolve
   accepted and no migration (`MigAllow = ⊥`), and a scripted client (a witness choice, not an
@@ -1380,7 +1380,7 @@ theorem runHypotheses : RunHypotheses ℓ M0 tr := ⟨coreRun, valid_M0, payload
 
 /-! ## The standard registry contract on the run (applications of the general theorem) -/
 
-/-- **D3.2–D3.5 on the run for `R₁`**: admin authority provenance, grounded resolve answers,
+/-- **SEL5.2–SEL5.5 on the run for `R₁`**: admin authority provenance, grounded resolve answers,
     the forward rule with fresh keys and the record `F`, the member record and the migration
     rules hold on `R₁`'s retained history at every prefix of the run
     (`StandardRegistryWitness.satisfies_contract_throughout`). -/

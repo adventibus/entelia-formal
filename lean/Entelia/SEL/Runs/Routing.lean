@@ -1,9 +1,9 @@
 /-
-  Entelia-SEL — Realization run S5-D, Authorization and routing (revision 5 draft D14; Final
-  Verification)
+  Entelia-SEL — Realization run S5-D, Authorization and routing (`spec/sel.md`
+  SEL22)
 
-  The User executor witness (D4.3, `UserExecutorWitness`) routing authorized tasks through a
-  standard registry (D3.2–D3.3, `StandardRegistryWitness`). A concrete CEM instance with three
+  The User executor witness (SEL7.3, `UserExecutorWitness`) routing authorized tasks through a
+  standard registry (SEL5.2–SEL5.3, `StandardRegistryWitness`). A concrete CEM instance with three
   types, all Standard Programs: the standard registry (every resolve accepted, Core's register
   taken in only through an admin end, no migration), the User executor (principal alice, no
   delegation; external inputs with a credential, key, target and action; `Allow` admits every
@@ -1606,7 +1606,7 @@ theorem user_translations : SatisfiedThroughout (fun h => ∀ c ∈ h, (WU.progr
     obtain rfl := Option.some.inj (hr.symm.trans (rfl : s37.right creU = some ⟨2, 12, 0, VF, 12⟩))
     exact user_conforms_F
 
-/-- D3.2–D3.5 on the run for `R` (`StandardRegistryWitness.satisfies_contract_throughout`). -/
+/-- SEL5.2–SEL5.5 on the run for `R` (`StandardRegistryWitness.satisfies_contract_throughout`). -/
 theorem registry_satisfies_contract_throughout : SatisfiedThroughout (fun h => W.registry.Contract h) creR tr :=
   StandardRegistryWitness.satisfies_contract_throughout (I := I) (τ := Ty.reg) coreRun valid_M0 regDec_enc messages
     (fun t _ d hd => by
@@ -1623,7 +1623,7 @@ theorem user_creation (t : Nat) (d : D) (hd : creationData M0 (stateAt M0 tr t).
   subst hd'
   exact ueDec_enc u0
 
-/-- D4.3 on the run for `U`: I0–I4 (`UserExecutor.Contract`: monotone record, dispatch from
+/-- SEL7.3 on the run for `U`: I0–I4 (`UserExecutor.Contract`: monotone record, dispatch from
     acceptance, stable principal, delegations granted, routes from bindings) and the delegated
     responses, on its retained histories at every prefix of the run
     (`UserExecutorWitness.satisfies_contract_throughout`). -/
@@ -1633,7 +1633,7 @@ theorem user_satisfies_contract_throughout :
   UserExecutorWitness.satisfies_contract_throughout coreRun valid_M0 ueDec_enc
     (fun t _ d hd => ⟨u0, user_creation t d hd⟩) user_translations
 
-/-- D4.3 task results on the run for `U` (`UserExecutorWitness.results_grounded`): a recorded
+/-- SEL7.3 task results on the run for `U` (`UserExecutorWitness.results_grounded`): a recorded
     result is kept, and a new one is a reply for its key read through the endpoint of the
     original dispatch for that key, written in an earlier commit. -/
 theorem user_results_grounded_throughout :
@@ -1675,7 +1675,7 @@ theorem retry_after_dispatch_receipt :
     findKey 1 uF.record = some (.dispatched m1 100) := ⟨rfl, rfl, rfl⟩
 
 /-- The receipt and the result of `m₁` are visible to alice, `U`'s principal, at the end of the
-    run (D4.3 egress, with no observer policy beyond the principal). -/
+    run (SEL7.3 egress, with no observer policy beyond the principal). -/
 theorem receipt_visible :
     WU.executor.Visible WU.taskResults (fun _ _ _ => False) 1 (ueEnc uF) (.status 1 (.dispatched m1 100)) ∧
     WU.executor.Visible WU.taskResults (fun _ _ _ => False) 1 (ueEnc uF) (.result 1 50) := by

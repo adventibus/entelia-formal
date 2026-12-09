@@ -2,7 +2,7 @@
   Entelia-Core — Witness: the Generic Registry (`spec/core.md` C5.1)
 
   A Standard Program (C9) that conforms to contract R (C5.2). Implementation choices of this
-  witness, not Core requirements (approved 2026-12-07):
+  witness, not Core requirements:
   * one request per read step: a handler takes in a payload that is a single message; it
     queues `(m, ρ, s)` if `m` is a registry request accepted by `Allow` at that read
     (acceptance at intake), with `s` the job's sequence number, or ignores it;
@@ -14,7 +14,7 @@
     dropped;
   * the reserved endpoints are fixed in the state (`Res` may depend on the state; this witness
     does not change it); the table is a list read by its first binding.
-  * ordinary provisioning (extension approved 2026-12-07): a message that is not a registry
+  * ordinary provisioning: a message that is not a registry
     request but a provisioning request of the provider part, accepted by its `accepts`
     (`Registry.Acceptance`), is queued like a registry request; executing it runs the Generic
     Provider witness's fragment (spawn, access grants, handover over `ρ`, `ok [g]`) when, on the

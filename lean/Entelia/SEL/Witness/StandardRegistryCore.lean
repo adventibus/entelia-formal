@@ -1,5 +1,5 @@
 /-
-  Entelia-SEL — the standard registry witness under Core's registry contract (D17.8)
+  Entelia-SEL — the standard registry witness under Core's registry contract (SEL21.3)
   The same program `registryProgram` satisfies Core's contract R (`Registry.Contract`, C5.2)
   for its Core part `W.registry.core`, together with the standard registry contract
   (`StandardRegistry.Contract`): one program, both contracts (joint realizability).
@@ -492,7 +492,7 @@ theorem satisfies_core_contract [Inhabited Msg] {π : Protocol E Msg} (hA : W.Co
   ⟨fun c hc => core_consistent hget (hB c hc), ⟨additionAssignment hget hM h0 hinit hl hB⟩,
     core_answers_grounded hget hM h0 hinit hl hB hA, hstop⟩
 
-/-- Joint realizability of the standard registry (D17.8): one program satisfies both Core's
+/-- Joint realizability of the standard registry (SEL21.3): one program satisfies both Core's
     contract R for its Core part, with its ok-answers grounded, and the standard registry
     contract. -/
 theorem joint_contract [Inhabited Msg] {π : Protocol E Msg} (hA : W.CoreAnswers π)

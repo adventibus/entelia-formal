@@ -1,6 +1,6 @@
 /-
-  Entelia-SEL — Proofs: SEL-16, the ingress record (`reports/2026-12-08-sel-revision-5-draft.md`
-  D4.3)
+  Entelia-SEL — Proofs: SEL-16, the ingress record (`spec/sel.md`
+  SEL7.3)
 
   `ingress_record_correctness : IngressRecordCorrectness U`, the stated proposition, unchanged.
 

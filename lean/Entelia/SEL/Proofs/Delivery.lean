@@ -1,6 +1,6 @@
 /-
   Entelia-SEL — Proofs: SEL-15 (conditional delivery) and SEL-13 (a) (member migration, the
-  transfer) (`reports/2026-12-08-sel-revision-5-draft.md` D4.3, D3.5)
+  transfer) (`spec/sel.md` SEL7.3, SEL5.5)
 
   `conditional_delivery`, `migration_transfer`: the stated propositions.
 

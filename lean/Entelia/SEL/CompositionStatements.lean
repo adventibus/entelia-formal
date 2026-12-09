@@ -1,8 +1,8 @@
 /-
-  Entelia-SEL — Statements of the revision 5 theorems
-  (`reports/2026-12-08-sel-revision-5-draft.md` D11), as propositions.
+  Entelia-SEL — Statements of the composition theorems
+  (`spec/sel.md` SEL20), as propositions.
 
-  Statements only: proofs come after the correspondence review, and must establish these
+  Statements only: the proofs, in `SEL/Proofs/`, establish these
   propositions unchanged. Contracts are hypotheses; no conclusion is part of a contract.
 
   * SEL-14 `AdminAuthorityProvenance`, SEL-16 `IngressRecordCorrectness`: over a retained history linked
@@ -17,13 +17,13 @@
   `Self`, where Core's `reg` is the registry itself; no registry role, which the composition
   results that need it assume), `EnvKept` is C6.2's retention named for SEL.
 
-  Derived results get no proposition here (D11): SEL-1, SEL-2 (from the Session Provider's and
+  Derived results get no proposition here (SEL20): SEL-1, SEL-2 (from the Session Provider's and
   User executor's contracts with Core's V-1/V-2), SEL-11 (SEL-4 with the upstream registry as
   replier and `ResolveResult` as its result relation, with `ForwardRule` for the forwards; the
-  derivation is recorded in the draft, D16), SEL-17 and SEL-20 (SEL-4), SEL-18 (a), (c) and
+  derivation is recorded in SEL20), SEL-17 and SEL-20 (SEL-4), SEL-18 (a), (c) and
   direct (b) (SEL-3 with the User Interaction clauses), SEL-19 (external input is
   nondeterminism, SEM S6, and is not visible in a committed execution: purity and `H_pure` are
-  hypotheses). SEL-A is optional and not stated in L1.
+  hypotheses). SEL-A is optional and not stated.
 -/
 
 import Entelia.SEL.Session
@@ -103,13 +103,13 @@ def RegistryRefAt (M0 : RawState4 U E C) (ρE : EnvironmentInterpretation E C) (
     (j : Nat) (cre : ExecutorIdentity U) (ref : RegistryRef E) : Prop :=
   ∃ d, DataAt M0 tr j cre d ∧ ρE.registryRef d = some ref
 
-/-- D3.1 `parent_j(a) = r` through `d` (the structural, endpoint-based environment relation):
+/-- SEL5.1 `parent_j(a) = r` through `d` (the structural, endpoint-based environment relation):
     `a`'s RegistryRef is `Endpoint(d)`, `a` owns `d` and `r` owns `d̄`. -/
 def ParentAt (M0 : RawState4 U E C) (ρE : EnvironmentInterpretation E C) (tr : List (TraceStep W X U E C))
     (j : Nat) (a r : ExecutorIdentity U) (d : Endpoint E) : Prop :=
   RegistryRefAt M0 ρE tr j a (.endpoint d) ∧ OwnerIs M0 (stateAt M0 tr j) a d ∧ OwnerIs M0 (stateAt M0 tr j) r d.dual
 
-/-- D3.1 `EnvKept(a, d, [j₁, j₂])` (C6.2's retention): `a`'s RegistryRef is `Endpoint(d)` and
+/-- SEL5.1 `EnvKept(a, d, [j₁, j₂])` (C6.2's retention): `a`'s RegistryRef is `Endpoint(d)` and
     `a` owns `d` at every trace index from `j₁` to `j₂`. -/
 def EnvKept (M0 : RawState4 U E C) (ρE : EnvironmentInterpretation E C) (tr : List (TraceStep W X U E C))
     (a : ExecutorIdentity U) (d : Endpoint E) (j₁ j₂ : Nat) : Prop :=

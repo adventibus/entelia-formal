@@ -1,6 +1,6 @@
 /-
-  Entelia-SEL — Proofs: SEL-14, admin authority provenance (`reports/2026-12-08-sel-revision-5-draft.md`
-  D3.2)
+  Entelia-SEL — Proofs: SEL-14, admin authority provenance (`spec/sel.md`
+  SEL5.2)
 
   `admin_authority_provenance : AdminAuthorityProvenance R`, the stated proposition, unchanged.
 
