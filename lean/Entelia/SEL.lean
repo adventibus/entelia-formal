@@ -57,4 +57,7 @@ import Entelia.SEL.Runs.AgenticResources
 import Entelia.SEL.Runs.AgenticFiles
 import Entelia.SEL.Runs.Environments
 import Entelia.SEL.Runs.EnvironmentsAdmin
+import Entelia.SEL.Runs.RegistryCreate
+import Entelia.SEL.Runs.CredentialFlow
+import Entelia.SEL.Runs.WorkspaceScopes
 import Entelia.SEL.Proofs.Visibility

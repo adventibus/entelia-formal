@@ -146,7 +146,7 @@ theorem listing_contract : W.describing.ListingContract W.listProtocol W.listAcc
   · exact (none_of (hR.list_consent _ _)).elim
   · exact (none_of (hR.list_moved _ _)).elim
   rcases hsv with ⟨_, _, _, -, -, -, -, -, -, rfl⟩ | ⟨_, _, -, -, rfl⟩ | ⟨_, _, _, _, _, -, -, -, rfl, -, -⟩ | ⟨_, rfl⟩ |
-    ⟨κ0, φ, hp, hx'', rfl⟩ | ⟨_, -, -, rfl⟩
+    ⟨κ0, φ, hp, hx'', rfl⟩ | ⟨_, -, -, rfl⟩ | ⟨_, rfl, -⟩
   · exact (none_of (hR.list_ok _ _)).elim
   · exact (none_of (hR.list_ok _ _)).elim
   · exact (none_of (hR.list_ok _ _)).elim
@@ -161,6 +161,7 @@ theorem listing_contract : W.describing.ListingContract W.listProtocol W.listAcc
     obtain ⟨hsd, hcp⟩ := listing_sound_complete hfin φ
     exact ⟨⟨(k, i), μr, 0⟩, φ, r1, hc, Nat.le_refl _, ⟨Λr, hvr, hacc⟩, cm, rfl, φ, _, Λ', rfl, rfl, hv', hsd, hcp⟩
   · exact (none_of (hR.list_members _ _)).elim
+  · exact (none_of (hR.list_ok _ _)).elim
 
 /-- D3.2 `members` for the witness: every member listing it answers is written in a commit whose
     view has the service end as an admin end, and lists exactly the member records of that view. -/
@@ -196,7 +197,7 @@ theorem members_listed : W.registry.MembersListed W.membersProtocol h := by
   · exact (none_of (hR.members_consent _ _)).elim
   · exact (none_of (hR.members_moved _ _)).elim
   rcases hsv with ⟨_, _, _, -, -, -, -, -, -, rfl⟩ | ⟨_, _, -, -, rfl⟩ | ⟨_, _, _, _, _, -, -, -, rfl, -, -⟩ | ⟨_, rfl⟩ |
-    ⟨_, _, -, -, rfl⟩ | ⟨κ0, hp, hx'', rfl⟩
+    ⟨_, _, -, -, rfl⟩ | ⟨κ0, hp, hx'', rfl⟩ | ⟨_, rfl, -⟩
   · exact (none_of (hR.members_ok _ _)).elim
   · exact (none_of (hR.members_ok _ _)).elim
   · exact (none_of (hR.members_ok _ _)).elim
@@ -210,6 +211,7 @@ theorem members_listed : W.registry.MembersListed W.membersProtocol h := by
     refine ⟨⟨(k, i), μr, 0⟩, (), r1, hc, Nat.le_refl _, ⟨Λr, hvr, trivial⟩, cm, rfl, (admin_iff hx0 _).2 had,
       fun e => ?_⟩
     rw [members_iff hx0, F.members]
+  · exact (none_of (hR.members_ok _ _)).elim
 
 end Contract
 
