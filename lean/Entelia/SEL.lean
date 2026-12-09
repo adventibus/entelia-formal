@@ -38,5 +38,8 @@ import Entelia.SEL.Witness.SessionProvider
 import Entelia.SEL.Witness.StandardRegistry
 import Entelia.SEL.Witness.StandardRegistryCore
 import Entelia.SEL.Witness.StandardRegistryService
+import Entelia.SEL.Witness.ConfiguredProvider
+import Entelia.SEL.Witness.ToolInstances
+import Entelia.SEL.Witness.Workspace
 import Entelia.SEL.Witness.SessionInitialization
 import Entelia.SEL.Witness.Agent
