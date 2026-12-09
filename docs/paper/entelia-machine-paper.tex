@@ -12,7 +12,7 @@
 \usepackage{amsthm}
 \hypersetup{colorlinks=true,linkcolor=blue!45!black,citecolor=blue!45!black,urlcolor=blue!45!black,pdftitle={Entelia: A Formal Model for Safe Distributed Execution, System Composition and Standard Executors}}
 \usepackage{fancyhdr}
-\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small Entelia}\fancyhead[R]{\small Technical report, revision 6 / Formal Specification v0.1.1}\fancyfoot[C]{\thepage}\setlength{\headheight}{14pt}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small Entelia}\fancyhead[R]{\small Technical report / Formal Specification v0.1.1}\fancyfoot[C]{\thepage}\setlength{\headheight}{14pt}
 \setlength{\parskip}{4pt}\setlength{\parindent}{1em}
 \setlist[itemize]{nosep,leftmargin=1.5em}\setlist[enumerate]{nosep,leftmargin=1.6em}
 \newcommand{\M}{\mathsf M}
@@ -35,6 +35,9 @@
 \definecolor{removedcell}{HTML}{FBE0DE}
 \tikzset{cell/.style={draw=black!65,fill=keepcell,align=center,minimum height=7mm},change/.style={cell,fill=changecell},fresh/.style={cell,fill=newcell},removed/.style={cell,fill=removedcell},scopeframe/.style={draw=black!55,densely dashed,rounded corners=2pt},oparrow/.style={-{Latex[length=2mm]},thick,draw=black!80},own/.style={draw=green!45!black,thick},fignote/.style={font=\footnotesize,align=center,text=black!75}}
 \newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\renewcommand{\topfraction}{0.9}\renewcommand{\bottomfraction}{0.8}\renewcommand{\textfraction}{0.07}\renewcommand{\floatpagefraction}{0.75}\setcounter{topnumber}{3}\setcounter{bottomnumber}{2}\setcounter{totalnumber}{5}
+\makeatletter\setlength{\@fptop}{0pt}\setlength{\@fpsep}{14pt plus 4pt}\setlength{\@fpbot}{0pt plus 1fil}\makeatother
 \theoremstyle{plain}
 \newtheorem{theorem}{Theorem}[section]
 \newtheorem{lemma}[theorem]{Lemma}
@@ -51,7 +54,7 @@
 \newcommand{\status}[1]{\textsf{\small[#1]}}
 \title{\textbf{Entelia: A Formal Model for Safe Distributed Execution, System Composition and Standard Executors}\\[5pt]\large From abstract state transitions to a standard executor library}
 \author{The Entelia project\\\small\url{https://github.com/adventibus/entelia-formal}}
-\date{Technical report, revision 6, December 9, 2026\\\small Describes Entelia Formal Specification version 0.1.1}
+\date{Technical report, December 9, 2026\\\small Entelia Formal Specification version 0.1.1}
 \begin{document}
 \maketitle
 \begin{abstract}
@@ -59,22 +62,10 @@ Entelia is a formally specified computational model and execution contract, inte
 \end{abstract}
 \noindent\textbf{Keywords:} distributed execution, capability channels, operational semantics, refinement, program composition, formal verification, recovery, durable execution, agent systems, interoperability.
 
-\vspace{4pt}
-\noindent\small\textbf{Reference artifact.} Formal Specification v0.1.1 (December 9, 2026), the first version covering the Foundations through Entelia-SEL; source tag \href{https://github.com/adventibus/entelia-formal/tree/v0.1.1}{\texttt{v0.1.1}} (Appendix~\ref{app:repro}). Version 0.1.0 (December 8, 2026) covered the Foundations through Entelia-Core. The source specifications and Lean developments are normative. This report is an explanatory synthesis: it introduces no definition, theorem or hypothesis of its own, and every result it states is cited with its specification label and Lean declaration.
-
-\vspace{2pt}
-\noindent\textbf{Revision history.}\\
-\begin{tabularx}{\linewidth}{@{}l Y@{}}
-Revision 1 & December 8, 2026: first explanatory report on v0.1.0.\\
-Revision 2 & December 8, 2026: restructured after review: problem statement and contributions; guarantee levels; theorem statements with hypotheses; end-to-end example; verification status and reproduction guide; consolidated guarantees and assumptions; related work; notation, abbreviations and operation appendices.\\
-Revision 3 & December 8, 2026: design goals of the project; theoretical background, related work and positioning, with a comparison of execution systems.\\
-Revision 4 & December 8, 2026: motivation and target environments; language-independent execution and levels of worker conformance; dimensions of reliability; three histories; shared machine versus shared engine; properties relevant to resource-bounded realizations; an illustrative agent application; licences and execution interfaces in the comparison; precision corrections on applicability, replay scope, nondeterministic results and journal compaction.\\
-Revision 5 & December 8, 2026: abstract states the project's purpose; precision corrections on closing a channel in the agent example, the scope of replay versus the restore generation, applicability versus commit, removal of executors by restore, interchangeable workers, and worker registration versus Core registration.\\
-Revision 6 & December 9, 2026: describes v0.1.1; the Standard Executor Library in scope: new Section~\ref{sec:sel}; abstract, introduction, contributions, model hierarchy, agent application, verification status, guarantees and appendices updated accordingly.\\
-\end{tabularx}\normalsize
-
 \clearpage
-\tableofcontents
+\noindent\textbf{Reference artifact.} Entelia Formal Specification v0.1.1 (December 9, 2026), source tag \href{https://github.com/adventibus/entelia-formal/tree/v0.1.1}{\texttt{v0.1.1}} (Appendix~\ref{app:repro}). The source specifications and Lean developments are normative. This report is an explanatory synthesis: it introduces no definition, theorem or hypothesis of its own, and every result it states is cited with its specification label and Lean declaration.
+
+{\setlength{\parskip}{0pt}\small\tableofcontents}
 \clearpage
 
 \section{Introduction}\label{sec:intro}
@@ -1275,7 +1266,7 @@ and the engine's legal executions are the same whether SEL is installed, partly 
 
 \begin{table}[htbp]
 \centering\small
-\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\begin{tabularx}{\linewidth}{@{}L{.2\linewidth} X L{.26\linewidth}@{}}
 \toprule Standard program & What it provides & Built on \\\midrule
 Generic Tool & a function supplied by an external implementation, called by keyed calls, with a durable record of intents and results & SEL call protocol; Core $\mathcal B_\tau[\mathcal F]$\\
 Standard registry & names, descriptions and listing, admin ends, hierarchical resolution, member records, member migration & Core's Generic Registry (contract R)\\
@@ -1319,18 +1310,18 @@ Model, native Tool, Sandbox, MCP adapter & model inference, tool functions, comm
 \draw[elink] (A) -- (S);
 \draw[elink] (A) -- (Au);
 \draw[elink] (A) -- (UI);
-\draw[elink,densely dashed,green!45!black] (W) -- node[elabel,below=2pt]{narrowed end} (S);
+\draw[elink,densely dashed,green!45!black] (W.south) -- ++(0,-0.45) -| node[elabel,below,pos=0.25]{narrowed end} (S.south);
 \end{tikzpicture}
 \caption{A Session and an agent's environment. Boxes are ordinary executors, lines channels. The Agent reaches its services through endpoints obtained by resolution in its environment registry or by delivery; external functionality (models, tools, storage, identity providers, people) is reached only by the Workers of service executors.}
 \label{fig:sel}
 \end{figure}
 
 \subsection{Common service interfaces}\label{sec:sel-interfaces}
-\paragraph{Keyed calls.} Core's answer interpretation $\operatorname{ans}$ is stateless and its outcome carries endpoints; payloads are unordered multisets. A caller that must know which of its calls a reply answers needs a shared association. SEL fixes one pair of message classes, $\mathsf{call}(\kappa,q)$ through the caller's end $c$ and $\mathsf{reply}(\kappa,\mathit{out})$ through the service's end $\bar c$ with $\mathit{out}\in\{\mathsf{ok}(r),\mathsf{uncertain}\}$, where $\kappa$ is the caller's key. The service side satisfies \emph{keyed grounding} for an acceptance policy $\operatorname{Acc}$ and a result relation $\operatorname{RS}$: every ok-reply with key $\kappa$ written through $\bar c$ rests on an earlier read of a $\mathsf{call}(\kappa,q)$ through $\bar c$, accepted by $\operatorname{Acc}$ on the view at that read, with $\operatorname{RS}(\kappa,q,r,\cdot)$ for the committed execution that writes it. The caller side has one discipline: it never reuses a key on a channel, a statement about the journal rather than about intentions. Neither side is obliged to answer; ordering, sessions and schemas are not part of the protocol.
+\paragraph{Keyed calls.} Core's answer interpretation $\operatorname{ans}$ is stateless and its outcome carries endpoints; payloads are unordered multisets. A caller that must know which of its calls a reply answers needs a shared association. SEL fixes one pair of message classes, $\mathsf{call}(\kappa,q)$ through the caller's end $c$ and $\mathsf{reply}(\kappa,\mathit{out})$ through the service's end $\bar c$ with $\mathit{out}\in\{\mathsf{ok}(r),\mathsf{uncertain}\}$, where $\kappa$ is the caller's key. The service side satisfies \emph{keyed grounding} for an acceptance policy $\operatorname{Acc}$ and a result relation $\operatorname{RS}$: every ok-reply with key $\kappa$ written through $\bar c$ rests on a read of a $\mathsf{call}(\kappa,q)$ through $\bar c$ in the same or an earlier commit of the service's retained history, accepted by $\operatorname{Acc}$ on the view at that read, with $\operatorname{RS}(\kappa,q,r,\cdot)$ for the committed execution that writes the reply. The caller side has one discipline, a statement about the journal rather than about intentions: every call with key $\kappa$ written through $c$ carries the same request $q$. Never reusing a key on a channel is a sufficient way to ensure it; one channel per call, by $\mathsf{dup}$, is the special case of a single key. Neither side is obliged to answer; ordering, sessions and schemas are not part of the protocol.
 
-\paragraph{One tool contract.} Every executor backed by an external function --- a library, an HTTP API, a shell, an MCP server, a model, a sandbox, a person --- is an instance of one \emph{Generic Tool} contract, with an external relation $\mathcal F_T\subseteq S_T\times Q_T\times S_T\times R_T$ and one effect class (read-only, idempotent, deduplicated or non-repeatable) that states its assumption $H_{\mathcal F_T}$. The Tool keeps a record from (end, key) to $\mathsf{intent}(q)$ or $\mathsf{done}(q,r)$, and every commit satisfies four clauses: the record is monotone (T0); ok-replies are keyed-grounded in the recorded result (T1); a result is introduced only once, by a state change in $\mathcal F_T$ and, for non-repeatable functions, only after a recorded intent (T2); and $\mathsf{uncertain}$ is answered only while an intent is open (T3). For non-repeatable functions a worker hypothesis $H_{\mathrm{NR}}$ fixes when a worker may call out: only in the activation whose commit introduced the intent, at most once. The engine's at-most-once commit then gives at most one external invocation per introduced intent while that commit is retained. Model, native Tool, Sandbox, Workspace, Auth Service, User Interaction and the MCP adapter are instances of this one contract with different $\mathcal F_T$; none is a new type of execution.
+\paragraph{One tool contract.} SEL's standard services backed by an external function --- a library, an HTTP API, a shell, an MCP server, a model, a sandbox, a person --- are instances of one \emph{Generic Tool} contract, with an external relation $\mathcal F_T\subseteq S_T\times Q_T\times S_T\times R_T$ and one effect class (read-only, idempotent, deduplicated or non-repeatable) that states its assumption $H_{\mathcal F_T}$. The Tool keeps a record from (end, key) to $\mathsf{intent}(q)$ or $\mathsf{done}(q,r)$, and every commit satisfies four clauses: the record is monotone (T0); ok-replies are keyed-grounded in the recorded result (T1); a result is introduced only once, by a state change in $\mathcal F_T$ and, for non-repeatable functions, only after a recorded intent (T2); and $\mathsf{uncertain}$ is answered only while an intent is open (T3). For non-repeatable functions a worker hypothesis $H_{\mathrm{NR}}$ fixes when a worker may call out: only in the activation whose commit introduced the intent, at most once. The engine's at-most-once commit then gives at most one external invocation per introduced intent while that commit is retained. Model, native Tool, Sandbox, Workspace, Auth Service, User Interaction and the MCP adapter are instances of this one contract with different $\mathcal F_T$; none is a new type of execution. The Generic Tool is the common contract of SEL's standard services, not a restriction on executors in general: any executor may use external functions under Core's general form $\mathcal B_\tau[\mathcal F]$, and the Tool contract matters only for a program that claims SEL's Tool guarantees.
 
-\paragraph{Operation descriptions.} A registry entry may carry a description declaring operations $o$ with an input contract $\mathrm{In}_o$ and a result contract $\mathrm{Out}_o$. A Tool is \emph{description-sound} when every call it accepts is of a declared operation with a satisfying input and every ok-result satisfies the operation's result contract. Together with call correspondence this gives callers a typed view of an external service without a service-specific contract: an MCP adapter is the Generic Tool whose declared operations are the server's advertised tools, under the hypothesis $H_{\mathrm{MCP}}$ that its answers are the server's results. This is how SEL removes the repetition of service-specific contracts: a new service brings a description and an external relation, not a new contract or a new proof.
+\paragraph{Operation descriptions.} A registry entry may carry a description declaring operations $o$ with an input contract $\mathrm{In}_o$ and a result contract $\mathrm{Out}_o$. A Tool is \emph{description-sound} when every call it accepts is of a declared operation with a satisfying input and every ok-result satisfies the operation's result contract. Together with call correspondence this gives callers a typed view of an external service without a service-specific contract: an MCP adapter is the Generic Tool whose declared operations are the server's advertised tools, under the hypothesis $H_{\mathrm{MCP}}$ that its answers are the server's results. This is how SEL removes the repetition of service-specific contracts: a new service brings a description and an external relation and reuses the generic contracts and their proofs, with no service-specific execution contract and no new general theorem; it must still satisfy the interface conditions that apply to it (T0--T3 for its effect class, description soundness, and the hypotheses on its external implementation).
 
 \paragraph{Authorization.} SEL treats authentication and authorization as external relations, parameters of every statement: $\operatorname{Auth}:\mathcal K\rightharpoonup\mathcal U\times\mathcal C$ from credentials to users and verified claims, and $\operatorname{Allow}\subseteq\mathcal U\times\mathcal C\times\mathcal Q$ for decisions. A request is $\operatorname{Authorized}$ when its credential authenticates a user whom $\operatorname{Allow}$ permits the requested decision; an invalid credential is never authorized. Three things are kept apart: an \emph{acceptance policy} (an internal decision, which claims nothing by itself), \emph{authorized answers} (every ok-answer rests on a read of an authorized request: Core's X1 or keyed grounding with $\operatorname{Acc}=\operatorname{Authorized}$), and \emph{authorized effects} (a program obligation on effects that no answer declares). Entelia does not authenticate anyone; it makes decisions taken outside it checkable by the executors that act on them.
 
@@ -1361,43 +1352,43 @@ Endpoints alone give all-or-nothing access to a service. A Workspace service exp
 \paragraph{Confinement.} Capability flow can be bounded under explicit hypotheses. For protected channels $K$ and permitted holders $H$, both evolving with the run (dups across protected channels are protected, children of permitted holders are permitted), if every protected end starts with a permitted holder and no step of a run segment transfers a protected end outside $H$, every protected end stays with a permitted holder throughout the segment, across restores within it. The theorem is conditional: it does not show that a registry's policy achieves confinement and claims no physical isolation or secrecy.
 
 \subsection{Guarantees and realizability}\label{sec:sel-guarantees}
-SEL's guarantees are Level~3 results (Section~\ref{sec:levels}): they hold for standard programs that meet their contracts, under the hypotheses each theorem states, and every one of them is proved from the unchanged lower models. The principal ones follow; the specification states twenty-one theorems with their exact hypotheses (SEL20), and this section selects those that carry the library's meaning.
+SEL's guarantees are Level~3 results (Section~\ref{sec:levels}): they hold for standard programs that meet their contracts, under the hypotheses each theorem states, and they rest on the unchanged lower models. The specification states twenty-one theorems with their exact hypotheses (SEL20) and classifies each with the categories of Section~\ref{sec:verification}: \emph{mechanized} (a Lean theorem: SEL-3, SEL-4, SEL-6 for committed results, SEL-10 item~1, SEL-11 (a)--(c), SEL-12 grounding, the Lean parts of SEL-13, SEL-14--SEL-16, SEL-18 (b), SEL-21), \emph{derived} (an argument recorded in the specification from mechanized results, with no Lean declaration of its own: SEL-1, SEL-2, SEL-5, SEL-7--SEL-9, SEL-10 items~2 and~4, SEL-11 (d), (e), SEL-12 soundness, SEL-13 (c), (f), SEL-17, the rest of SEL-18, SEL-20; SEL-13 (b) is definitional), or \emph{external hypotheses} that are stated, never proved (SEL-19's purity and attribution, the actual effects in SEL-6 and SEL-8, and SEL-10 item~3 under its optional execution pattern). This section states the principal mechanized ones.
 
 \begin{theorem}[Tool record; SEL-3]\label{thm:toolrecord}
 \leanref{\id{tool_record_correctness}, statement \id{ToolRecordCorrectness}}
-For a Tool whose commits satisfy T0--T3 from an empty record, in every retained history and for every end and key: at most one commit introduces an entry and at most one introduces a result; the result is stable afterwards; every ok-reply comes at or after the result and carries it; for non-repeatable functions an intent with the same request precedes it; and an open intent with no result identifies exactly the uncertain keys. The statement holds after restores, since a retained history is extended only by later commits.
+For a Tool whose commits satisfy T0--T3 from an empty record, in every retained history and for every end and key: at most one commit introduces an entry and at most one introduces a result; the result is stable afterwards; every ok-reply comes at or after the result and carries it; for non-repeatable functions an intent with the same request precedes it; and an open intent with no result identifies exactly the uncertain keys. The statement holds after restores, since a retained history is extended only by later commits. \status{Mechanized}
 \end{theorem}
 
 \begin{theorem}[Call correspondence; SEL-4]\label{thm:callcorr}
 \leanref{\id{call_correspondence}, statement \id{CallCorrespondence}}
-If a commit reads $\mathsf{reply}(\kappa,\mathsf{ok}(r))$ through $c$, every writer of replies with key $\kappa$ through $\bar c$ is keyed-grounded, and every call with key $\kappa$ written through $c$ carries the request $q$, then the replier's retained history contains an accepted read of $\mathsf{call}(\kappa,q)$ through $\bar c$ and a commit writing that reply with $\operatorname{RS}(\kappa,q,r,\cdot)$. For a Tool, the external function was applied in the unique commit that introduced the result; for an Agent, the reply is an output of an advancing step.
+If a commit reads $\mathsf{reply}(\kappa,\mathsf{ok}(r))$ through $c$, every writer of replies with key $\kappa$ through $\bar c$ is keyed-grounded, and every call with key $\kappa$ written through $c$ carries the request $q$, then the replier's retained history contains an accepted read of $\mathsf{call}(\kappa,q)$ through $\bar c$ and a commit writing that reply with $\operatorname{RS}(\kappa,q,r,\cdot)$. For a Tool, the external function was applied in the unique commit that introduced the result; for an Agent, the reply is an output of an advancing step. \status{Mechanized}
 \end{theorem}
 
-Auth answer soundness (SEL-17), User Interaction response correctness (SEL-18), description soundness for callers (SEL-20) and hierarchical resolution (SEL-11) are applications of these two theorems with the result relation of the respective service; they need no proof of their own.
+Auth answer soundness (SEL-17) and description soundness for callers (SEL-20) are applications of these two theorems with the result relation of the respective service, derived with no Lean declaration of their own. User Interaction response correctness (SEL-18) and hierarchical resolution (SEL-11) apply them in the same way; their delegated-response part and their forwarding and provenance parts are mechanized separately (\id{delegated_response_grounding}; \id{forward_nonbranching}, \id{forwarding_chain_bounded}, \id{resolve_provenance}).
 
 \begin{theorem}[Scope attenuation; SEL-6]\label{thm:scope}
 \leanref{\id{scope_attenuation}, statement \id{ScopeAttenuation}}
-For a Workspace service whose commits satisfy T0--T3 and W0--W3, in every retained history: every recorded scope is an initial scope or was set by the unique narrowing that allocated its end, below the scope of the end it was narrowed across, hence below some initial scope; every credential introduced for an attach is for a scope below the caller's; every operation introduced is within the scope of the end it was read through, and, with scope compatibility, within every scope on every narrowing chain leading to that end; an end with no recorded scope gets no result.
+For a Workspace service whose commits satisfy T0--T3 and W0--W3, in every retained history: every recorded scope is an initial scope or was set by the unique narrowing that allocated its end, below the scope of the end it was narrowed across, hence below some initial scope; every credential introduced for an attach is for a scope below the caller's; every operation introduced is within the scope of the end it was read through, and, with scope compatibility, within every scope on every narrowing chain leading to that end; an end with no recorded scope gets no result. \status{Mechanized for committed results; actual effects under $H_{\mathrm{scope}}$, $H_W$}
 \end{theorem}
 
 \begin{theorem}[Interaction boundary; SEL-10 item 1]\label{thm:boundary}
 \leanref{\id{observable_write}, \id{call_reply_boundary}}
-If a commit of executor $a$ under a right acquired at $\alpha$ reads a message through $c$ that no commit of $a$ wrote, some commit of another executor before $\alpha$ wrote it through $\bar c$. If the message is an ok-reply of a keyed-grounded service and the caller discipline holds, the call it answers was committed by $a$ before $\alpha$: a call and the read of its reply lie in different activations, so an agent's outstanding calls survive the loss of any activation.
+If a commit of executor $a$ under a right acquired at $\alpha$ reads a message through $c$ that no commit of $a$ wrote, some commit of another executor before $\alpha$ wrote it through $\bar c$. If the message is an ok-reply of a keyed-grounded service and the caller discipline holds, the call it answers was committed by $a$ before $\alpha$: a call and the read of its reply lie in different activations, so an agent's outstanding calls survive the loss of any activation. \status{Mechanized}
 \end{theorem}
 
 \begin{theorem}[Principal-bound ingress and authorized observation; SEL-2, SEL-16]\label{thm:ingress}
 \leanref{\id{ingress_record_correctness}, \id{visible_status_authorized}, \id{visible_result_authorized}}
-For a User executor meeting its contract, every committed external input is principal-bound authorized; per key, the ingress record is monotone, at most one commit dispatches, and that dispatch is grounded in an earlier or simultaneous acceptance of the same request; and every status or result visible through the External API concerns an input authorized for the executor's principal and is visible only to that principal or an observer the policy admits.
+For a User executor meeting its contract, every committed external input is principal-bound authorized; per key, the ingress record is monotone, at most one commit dispatches, and that dispatch is grounded in an earlier or simultaneous acceptance of the same request; and every status or result visible through the External API concerns an input authorized for the executor's principal and is visible only to that principal or an observer the policy admits. \status{Mechanized: SEL-16 and authorized observation; principal-bound ingress (SEL-2 for $U$) derived from the contract}
 \end{theorem}
 
 \begin{theorem}[Registry structure; SEL-11 (a), (b), SEL-12, SEL-13, SEL-14]\label{thm:stdregistry}
 \leanref{\id{forward_nonbranching}, \id{forwarding_chain_bounded}, \id{member_record_grounding}, \id{attach_grounding}, \id{migration_transfer}, \id{admin_authority_provenance}}
-For a conforming standard registry: each read resolution request is forwarded at most once and a chain of forwards is bounded by the hop budget; every member record is grounded in a member notice or in an attach following a consented migration; a migration moves the member's channel by one transfer step; and every admin end is an initial admin end or the registry's end of a channel created by an admin grant read through an admin end.
+For a conforming standard registry: each read resolution request is forwarded at most once and a chain of forwards is bounded by the hop budget; every member record is grounded in a member notice or in an attach following a consented migration; a migration moves the member's channel by one transfer step; and every admin end is an initial admin end or the registry's end of a channel created by an admin grant read through an admin end. \status{Mechanized}
 \end{theorem}
 
 \begin{theorem}[Conditional capability flow; SEL-21]\label{thm:confinement}
 \leanref{\id{capability_flow}, statement \id{CapabilityFlow}}
-Under CEM's initial-name condition, if every end of every protected channel is owned by a permitted holder at the start of a run segment, no step transfers a protected end outside the permitted holders, and every restore stays within the segment, then at every state of the segment every end of every protected channel is owned by a permitted holder.
+Under CEM's initial-name condition, if every end of every protected channel is owned by a permitted holder at the start of a run segment, no step transfers a protected end outside the permitted holders, and every restore stays within the segment, then at every state of the segment every end of every protected channel is owned by a permitted holder. \status{Mechanized}
 \end{theorem}
 
 \paragraph{Realizability.} Every contract has a witness program, proved to meet it in general (Table~\ref{tab:sel-witnesses}), and the compositions users make of them are exercised by concrete CEM runs from stated initial configurations, with the negative cases included (Table~\ref{tab:sel-runs}). On each run P-1, S-1, the run hypotheses and every witness's contract at every prefix of the run are established, and the general theorems are applied with their hypotheses checked on the run. The standard registry witness satisfies Core's contract R and the standard registry contract jointly, so one program meets both. As in Core, a witness need not implement everything its contract permits, and runs are representative, not exhaustive.
@@ -1421,7 +1412,7 @@ Agent & A1--A3, environment acceptance, purity (no external input type) & \id{Ag
 
 \begin{table}[htbp]
 \centering\small
-\begin{tabularx}{\linewidth}{@{}l Y@{}}
+\begin{tabularx}{\linewidth}{@{}L{.27\linewidth} Y@{}}
 \toprule Run (\id{Entelia/SEL/Runs/}) & Composition exercised \\\midrule
 Bootstrap & standard providers created from the bootstrap and registered in Root; configured provisioning\\
 Environments, EnvironmentsAdmin & a Session built from an external request; initial admin authority moved to the User executor; a request without $\operatorname{Allow}$ dropped; an admin grant through a non-admin end refused; a nested registry\\
@@ -1498,8 +1489,10 @@ Every result this report cites has one of six statuses:
 \item[External assumption] a hypothesis on workers, storage or external implementations, outside the model.
 \end{description}
 
+Table~\ref{tab:status} gives the status of the principal results. Paths are relative to \texttt{lean/Entelia/}; a declaration's namespace is \texttt{Entelia.} followed by its top directory (\texttt{Foundation}, \texttt{Execution}, \texttt{Distributed}, \texttt{Specialized}, \texttt{CEM}, \texttt{Core}, \texttt{SEL}), and \id{Entelia.Core.StandardProgram} for the program theorems.
+
 \begin{longtable}{@{}>{\raggedright\arraybackslash}p{.30\linewidth}>{\raggedright\arraybackslash}p{.40\linewidth}>{\raggedright\arraybackslash}p{.22\linewidth}@{}}
-\caption{Status of the principal results. Paths are relative to \texttt{lean/Entelia/}; namespaces are \texttt{Entelia.Foundation}, \texttt{Entelia.Execution}, \texttt{Entelia.Distributed}, \texttt{Entelia.Specialized}, \texttt{Entelia.CEM}, \texttt{Entelia.Core} and \texttt{Entelia.SEL} by directory, and \texttt{Entelia.Core.StandardProgram} for the program theorems.}\label{tab:status}\\
+\caption{Status of the principal results.}\label{tab:status}\\
 \toprule Result & Lean declaration (file) & Status \\\midrule
 \endfirsthead
 \toprule Result & Lean declaration (file) & Status \\\midrule
@@ -1533,18 +1526,18 @@ Call correspondence, SEL-4 (Thm.~\ref{thm:callcorr}) & \id{call_correspondence} 
 Scope attenuation, SEL-6 (Thm.~\ref{thm:scope}) & \id{scope_attenuation} (\id{SEL/Proofs/ScopeAttenuation.lean}) & Mechanized\\
 Interaction boundary, SEL-10.1 (Thm.~\ref{thm:boundary}) & \id{observable_write}, \id{call_reply_boundary} (\id{SEL/Proofs/ObservableWrite.lean}) & Mechanized\\
 Keyed ingress, SEL-16; authorized observation (Thm.~\ref{thm:ingress}) & \id{ingress_record_correctness} (\id{SEL/Proofs/IngressRecord.lean}); \id{visible_status_authorized}, \id{visible_result_authorized} (\id{SEL/Proofs/Visibility.lean}) & Mechanized\\
-Forwarding, SEL-11 (a), (b) (Thm.~\ref{thm:stdregistry}) & \id{forward_nonbranching}, \id{forwarding_chain_bounded} (\id{SEL/Proofs/Resolution.lean}) & Mechanized\\
+Forwarding and provenance, SEL-11 (a)--(c) (Thm.~\ref{thm:stdregistry}) & \id{forward_nonbranching}, \id{forwarding_chain_bounded} (\id{SEL/Proofs/Resolution.lean}); \id{resolve_answer_provenance} (\id{SEL/Proofs/BindingProvenance.lean}); \id{resolve_provenance} (\id{SEL/Proofs/ResolutionChain.lean}) & Mechanized\\
 Member records, migration, admin ends, SEL-12--SEL-14 & \id{member_record_grounding}, \id{attach_grounding} (\id{SEL/Proofs/Grounding.lean}); \id{migration_transfer} (\id{SEL/Proofs/Delivery.lean}); \id{admin_authority_provenance} (\id{SEL/Proofs/AdminAuthorityProvenance.lean}) & Mechanized\\
-Conditional delivery, SEL-15; delegated responses & \id{conditional_delivery} (\id{SEL/Proofs/Delivery.lean}); \id{delegated_response_grounding} (\id{SEL/Proofs/Grounding.lean}) & Mechanized\\
+Conditional delivery, SEL-15; delegated responses, SEL-18 (b) & \id{conditional_delivery} (\id{SEL/Proofs/Delivery.lean}); \id{delegated_response_grounding} (\id{SEL/Proofs/Grounding.lean}) & Mechanized\\
 Capability flow, SEL-21 (Thm.~\ref{thm:confinement}) & \id{capability_flow} (\id{SEL/Proofs/CapabilityFlow.lean}) & Mechanized\\
-Session provisioning, authorized answers, listing, configured provisioning, resolution chain, Auth and User Interaction soundness, description soundness (SEL-1, -2, -7, -9, -11, -17, -18, -20) & applications of SEL-3, SEL-4 and Core's theorems, made in the witnesses and runs & Derived\\
+Session provisioning, authorized answers, agent work state, listing, workspace binding, configured provisioning, resumption, static and dynamic resolution, member-record soundness, migration consequences, Auth and User Interaction soundness, description soundness (SEL-1, -2, -5, -7, -8, -9, -10 items 2 and 4, -11 (d), (e), -12 soundness, -13 (c), (f), -17, -18 except (b), -20; -13 (b) is definitional) & applications of SEL-3, SEL-4, SEL-6 and Core's theorems, recorded in the specification & Derived\\
 Purity, SEL-19 & --- (external input is not visible in a committed execution) & External assumption ($H_{\mathrm{pure}}$, $H_{\mathrm{svc}}$)\\
 Realization runs (Tables~\ref{tab:runs} and~\ref{tab:sel-runs}) & \texttt{Core/Runs/}, \texttt{SEL/Runs/} and the lower models' runs & Concrete witness\\
 Durable storage, worker conformance, external effects; correctness of external functions, credentials, identity decisions ($H_{\mathcal F_T}$, $H_{\mathrm{NR}}$, $H_{\mathrm{ops}}$, $H_{\mathrm{MCP}}$, $H_{\mathrm{auth}}$, $H_{\mathrm{cred}}$, $H_K$, $H_W$, $H_S$) & --- & External assumption\\
 \end{longtable}
 
 \subsection{Realization witnesses}
-Realization evidence is representative, not exhaustive. Besides the Foundation, EM, DEM, SEM and CEM runs, Core has a program run, a bootstrap run and five composition runs (Table~\ref{tab:runs}), and SEL has seventeen runs covering its acceptance criteria and its interface realizations (Table~\ref{tab:sel-runs}). They show that the hypotheses can be satisfied together, not that any future implementation is correct. A general contract does not oblige its witness to implement everything the contract permits; the Core closing review records the witness scope rather than adding features.
+Realization evidence is representative, not exhaustive. Besides the Foundation, EM, DEM, SEM and CEM runs, Core has a program run, a bootstrap run and five composition runs (Table~\ref{tab:runs}), and SEL has seventeen runs covering its acceptance criteria and its interface realizations (Table~\ref{tab:sel-runs}). They show that the hypotheses can be satisfied together, not that any future implementation is correct. A general contract does not oblige its witness to implement everything the contract permits; the specification records each witness's scope.
 
 \begin{table}[htbp]
 \centering\small
@@ -1559,17 +1552,12 @@ D: Combined Roles & One executor satisfies both registry and provider roles. & R
 E: External Provisioning & External creation, return of endpoints, fresh-activation termination and later provisioning. & Actual external effect, exact child ownership and independent lifecycle.\\
 \bottomrule
 \end{tabularx}
-\caption{Core's representative runs, recorded in C12.1--C12.3. The corresponding Lean modules are in \id{Core/Runs/}.}
+\caption{Core's representative runs, recorded in C12.1 and C12.3. The corresponding Lean modules are in \id{Core/Runs/}.}
 \label{tab:runs}
 \end{table}
 
-\subsection{Reproducibility and the semantic audit}
-The release notes \cite{release} and the recorded audits \cite{audit} report a successful build, an axiom audit with only \id{propext} and \id{Quot.sound}, successful kernel checking with \id{leanchecker}, and no \id{sorry}, \id{admit} or \id{axiom} in the library. Appendix~\ref{app:repro} gives the commands to reproduce these four checks from the pinned commit.  For v0.1.1 the build has 164 jobs and \texttt{Checks.lean} prints 790 axiom reports.
-
-The semantic audit compares the 7,519 constants of the library before and after the naming refactor that preceded the release (excluding five approved removals): kind, elaborated type, definition body, inductive data and axiom dependencies, with documented normalizations of generated names; proof terms are not compared. It found no missing, additional or differing constant. It is evidence that the refactor preserved the meaning of every statement. It is not a measure of the size or adequacy of the verification, and not a validation of the model against its purpose.
-
-Version 0.1.1 adds SEL and consolidates the formalization: declarations found redundant, obsolete or subsumed are removed and others simplified, each removal recorded with the retained result that implies it. The same audit method compares the library before and after the consolidation: every retained constant keeps its kind, elaborated type, definition body and axioms under the recorded name map. Of 22{,}182 constants at the integrated SEL tree, 70 SEL declarations are removed (redundant lemmas with an identical retained statement, a run theorem restating a Core run's, and unused helpers; \texttt{reports/v0.1.1/lean-consolidation.md} gives the reason and the retained result for each), 31 per-run copies of two run facts are replaced by one shared module, and one run namespace follows its module name. The comparison finds 22{,}092 constants after, no differing retained constant, 23 missing compiler-generated auxiliaries of removed declarations and 3 new constants (the two shared run facts and an auxiliary).
-The lower models, Foundations through Entelia-Core, are unchanged from v0.1.0.
+\subsection{Reproducibility}
+The four verification checks are a successful build (164 jobs), an axiom audit in which every one of the 790 reports of \texttt{lean/Checks.lean} shows only \id{propext} and \id{Quot.sound}, successful kernel checking of the whole library with \id{leanchecker}, and no \id{sorry}, \id{admit} or \id{axiom} in the library. Appendix~\ref{app:repro} gives the commands to reproduce them from the tagged source. They establish that the stated theorems are proved in Lean from the stated definitions; they are not a measure of the adequacy of the definitions, and not a validation of the model against its purpose.
 
 \section{Guarantees, assumptions and limitations}\label{sec:guarantees}
 Table~\ref{tab:guarantees} collects in one place what the model guarantees and under what assumptions; the model sections mention only the limits specific to them. Its statements are of three kinds:
@@ -1932,7 +1920,7 @@ SEL witnesses & \id{joint_contract_throughout}, \id{authorized_sound}, \id{descr
 \normalsize
 
 \section{Verification reproduction guide}\label{app:repro}
-The following reproduces the four checks of the release from the pinned commit. It needs \texttt{git}, \texttt{elan} (the Lean toolchain manager) and, for the kernel checker, a machine with ample memory (the project's script caps it at 16~GiB).
+The following reproduces the four verification checks from the tagged source. It needs \texttt{git}, \texttt{elan} (the Lean toolchain manager) and, for the kernel checker, a machine with ample memory (the project's script caps it at 16~GiB).
 \begin{enumerate}
 \item Obtain the source:
 \begin{verbatim}
@@ -1954,11 +1942,6 @@ grep -rnE '^\s*axiom\s' Entelia     # 3. no gaps: no output
 lake env leanchecker Entelia        # 4. kernel check: exit status 0
 \end{verbatim}
 Expected: the build and the kernel check exit with status 0; every \texttt{\#print axioms} report in \texttt{Checks.lean} names only \texttt{propext} and \texttt{Quot.sound} (or no axiom); the two searches print nothing.
-\item The semantic audit of the naming refactor rebuilds the pre-refactor commit in a temporary worktree and compares the two libraries (about the time of two full builds):
-\begin{verbatim}
-reports/naming/audit/audit.sh
-\end{verbatim}
-Expected: \texttt{before 7519 after 7519 missing 0 new 0 differing 0}, exit status 0, as recorded in \texttt{reports/naming/audit/result.txt}. For the v0.1.1 consolidation: dump the tree at \texttt{476b37d} and at the release with \texttt{reports/naming/audit/Dump.lean}, then run \texttt{compare.py} with \texttt{reports/v0.1.1/\{name-map,module-map,removed\}.json}; expected \texttt{before 22112 after 22092 missing 23 new 3 differing 0}, the missing and new constants being exactly those listed in \texttt{reports/v0.1.1/audit-result.txt}.
 \end{enumerate}
 
 \section{Reading the formal artifact}\label{app:reading}
@@ -1973,12 +1956,12 @@ CEM & \src{spec/cem.md}{K0--K11}; \dirsrc{lean/Entelia/CEM}{CEM modules} \\
 Core & \src{spec/core.md}{C0--C12}; \dirsrc{lean/Entelia/Core/Contract}{Contracts}, \dirsrc{lean/Entelia/Core/Witness}{witnesses}, \dirsrc{lean/Entelia/Core/Bootstrap}{bootstrap} \\
 Standard Program & \src{lean/Entelia/Core/StandardProgram.lean}{Definitions}; \dirsrc{lean/Entelia/Core/StandardProgram/Proofs}{Translation, History, Paths} \\
 SEL & \src{spec/sel.md}{SEL0--SEL24}; \dirsrc{lean/Entelia/SEL}{definitions}, \dirsrc{lean/Entelia/SEL/Proofs}{theorems}, \dirsrc{lean/Entelia/SEL/Witness}{witnesses} \\
-Realization & \dirsrc{lean/Entelia/Core/Runs}{Core runs}; C12.3 closing review; \dirsrc{lean/Entelia/SEL/Runs}{SEL runs} \\
-Verification & \src{lean/Checks.lean}{Axiom checks}; \dirsrc{reports/naming/audit}{audit scripts and results}; \src{docs/releases/0.1.1.md}{release notes} \\
+Realization & \dirsrc{lean/Entelia/Core/Runs}{Core runs}, C12.3; \dirsrc{lean/Entelia/SEL/Runs}{SEL runs} \\
+Verification & \src{lean/Checks.lean}{Axiom checks}; \src{reports/naming/audit/gates.sh}{verification script} \\
 \bottomrule
 \end{tabularx}
 
-\clearpage\begin{thebibliography}{99}
+\clearpage\begin{thebibliography}{99}\raggedright
 \item[] \textbf{Entelia specification sources}
 \bibitem{overview} Entelia Formal Specification. \emph{Overview}, version 0.1.1, December 9, 2026. \src{spec/overview.md}{Pinned source}.
 \bibitem{principles} Entelia Formal Specification. \emph{Architectural and Formalization Principles}, version 0.1.1. \src{DESIGN_PRINCIPLES.md}{Pinned source}.
@@ -1990,8 +1973,6 @@ Verification & \src{lean/Checks.lean}{Axiom checks}; \dirsrc{reports/naming/audi
 \bibitem{core} Entelia Formal Specification. \emph{Entelia-Core}, version 0.1.1. \src{spec/core.md}{Pinned source}.
 \bibitem{sel} Entelia Formal Specification. \emph{Entelia-SEL (Standard Executor Library)}, version 0.1.1. \src{spec/sel.md}{Pinned source}.
 \bibitem{example} Entelia Formal Specification. \emph{Entelia Example System (design goals)}, design document, version 0.1.1. \src{spec/example-system.md}{Pinned source}.
-\bibitem{release} Entelia Formal Specification. \emph{Release Notes 0.1.1}, December 9, 2026. \src{docs/releases/0.1.1.md}{Pinned source}; \emph{Release Notes 0.1.0}, December 8, 2026. \src{docs/releases/0.1.0.md}{Pinned source}.
-\bibitem{audit} Entelia Formal Specification. \emph{Semantic Audit of the Naming Refactor} (v0.1.0) and of the v0.1.1 consolidation, 2026. \src{reports/naming/audit/README.md}{Method and scripts}; \src{reports/naming/audit/result.txt}{recorded result}.
 \item[] \textbf{Related work}
 \bibitem{agha} G. Agha. \emph{Actors: A Model of Concurrent Computation in Distributed Systems}. MIT Press, 1986. \href{https://doi.org/10.7551/mitpress/1086.001.0001}{DOI}.
 \bibitem{dennis} J. B. Dennis and E. C. Van Horn. Programming semantics for multiprogrammed computations. \emph{Communications of the ACM}, 9(3):143--155, 1966. \href{https://doi.org/10.1145/365230.365252}{DOI}.
