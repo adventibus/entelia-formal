@@ -907,3 +907,9 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.SEL.Runs.ExternalAuthorization.wrong_resource_refused
 #print axioms Entelia.SEL.Runs.ExternalAuthorization.unauthorized_user_no_credential
 #print axioms Entelia.SEL.Runs.ExternalAuthorization.invalid_credential_no_identity
+#print axioms Entelia.SEL.Runs.Confinement.runHypotheses
+#print axioms Entelia.SEL.Runs.Confinement.confined_segment
+#print axioms Entelia.SEL.Runs.Confinement.second_session_no_protected_end
+#print axioms Entelia.SEL.Runs.Confinement.transfer_hypothesis_fails
+#print axioms Entelia.SEL.Runs.Confinement.step_clauses_hold_elsewhere
+#print axioms Entelia.SEL.Runs.Confinement.protected_end_leaves

@@ -51,3 +51,4 @@ import Entelia.SEL.Runs.ResolutionLimits
 import Entelia.SEL.Runs.Migration
 import Entelia.SEL.Runs.Agentic
 import Entelia.SEL.Runs.ExternalAuthorization
+import Entelia.SEL.Runs.Confinement
