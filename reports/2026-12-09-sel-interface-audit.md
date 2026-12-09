@@ -35,9 +35,9 @@ The standard registry witness is `Witness/StandardRegistry.lean`. Its joint cont
 | Request | Acceptance | Effect | Result | Contract | Status | Gap |
 |---|---|---|---|---|---|---|
 | `register(n,f,δ)` | ρ ∈ Mgmt, `Allow` | Core register, Δ(n) := δ | ok / refused | Core R (additions, consistency); SEL effect obligation | P (effect), V (result) | Taken in at intake and **never answered**. The spec's result `ok / refused` is missing. |
-| `unregister(n)` | ρ ∈ Mgmt | remove D(n), Δ(n); endpoint kept | ok / refused | Core R; SEL effect obligation | — | Not implemented. Core's Generic Registry witness has it (fragment to reuse). |
-| `create(n,τ,d,δ)` | ρ ∈ Mgmt | Core Create (E0/E1), entry, Δ(n) | ok / refused | Core R; Core P (creation) | — | Not implemented. Core's Generic Registry witness has it. |
-| `lookup(n)` | `Allow` | Core R-5 fresh binding | endpoint / refused / not found | Core R (lookup = fresh binding) | — | Not implemented: resolve answers locally instead. `CoreSilent` is what makes Core's answer clauses hold today (§10.1). |
+| `unregister(n)` | ρ ∈ Mgmt | remove D(n), Δ(n); endpoint kept | ok / refused | Core R; SEL effect obligation | C | Core contract exists; this witness does not provide it. Core's Generic Registry witness has it (fragment to reuse). |
+| `create(n,τ,d,δ)` | ρ ∈ Mgmt | Core Create (E0/E1), entry, Δ(n) | ok / refused | Core R; Core P (creation) | C | Core contract exists; this witness does not provide it. Core's Generic Registry witness has it. |
+| `lookup(n)` | `Allow` | Core R-5 fresh binding | endpoint / refused / not found | Core R (lookup = fresh binding) | C | Core contract exists; this witness does not provide it: resolve answers locally instead. `CoreSilent` is what makes Core's answer clauses hold today (§10.1). |
 | `resolve(n,k)` | `Allow`, `Fwd` | D3.3 | endpoint / refused / not found | `ResolveGrounded`, `ForwardRule`; SEL-11 | P | — |
 | `list(φ)` | `Allow` | none | listing sound and complete over D, Δ | `Discovery.ListingContract`, `TableAgrees` | C | No handler. The listing must read the same table as lookup and resolve (`TableAgrees` with `core.entry`). |
 | `members` | ρ ∈ Mgmt | none | M_r | **no Lean result relation** (§10.5) | — | Not implemented. |
@@ -52,7 +52,7 @@ The standard registry witness is `Witness/StandardRegistry.lean`. Its joint cont
 
 | Operation | Acceptance | Effect | Result | Contract | Status | Gap |
 |---|---|---|---|---|---|---|
-| `prov(τ, def)` (channel) | `Prov_cfg` at execution | Core provisioning with typed initial data `init_τ(def,N)` | ok with handover / refused | Core P, V-1/V-2; SEL `ProvisioningEffect`, `InitTyped`, `InitLinked` | C | No SEL witness. The fix needs no new provider witness: instantiate Core's Generic Provider witness with `ConfiguredProvider.role`, as the Session Provider already does. `InitLinked` needs only a lemma for that instantiation. |
+| `prov(τ, def)` (channel) | `Prov_cfg` at execution | Core provisioning with typed initial data `init_τ(def,N)` | ok with handover / refused | Core P, V-1/V-2; SEL `ProvisioningEffect`, `InitTyped`, `InitLinked` | C | No SEL witness. The fix needs no new provider witness: instantiate Core's Generic Provider witness with `ConfiguredProvider.role`, as the Session Provider already does. `InitLinked` does not follow from passing the role: it needs a check, from the provider's effect obligation, that the initial data is built from the endpoints actually allocated. |
 | external `prov` | same | Core external provisioning (Run E shape) | none | Core `external_provisioning_effect` | C | Same instantiation. |
 
 **External:** deployment, code installation and Worker registration (outside the model).
@@ -190,3 +190,14 @@ Each item reuses existing contracts. Changes to contract definitions are limited
 - **Workspace, Auth and Tool instantiations:** B3–B5.
 
 **Then:** Phase C proves only what B's witnesses need. Phase D handles naming and correspondence, including findings 7 and 8. L4 runs the representative application flows with abstract external implementations, which is D14 organized by flow.
+
+## 12. Review decisions (eighteenth review, 2026-12-09)
+
+Phase A approved; the 7d correction approved; Phase B authorized in the order B1–B7.
+
+1. **`members` — approved.** An instance of keyed-reply grounding: the result lists exactly the member records `M_r` in the replying commit's view, accepted only through an admin end. It returns the *recorded* members, not membership in the environment relation (D3.1); no membership model is added. Four answers: needed for management observation; part of the standard Registry interface; the record-change contracts do not define a query's result; excludes inaccurate or unauthorized successful listings.
+2. **`Visible(u, d, item)` — approved with clarification.** An interface relation over an authenticated principal, committed data and an item. Authentication and claims-based authorization stay with `Auth` and `Allow`; `Visible` respects the principal binding, the delegation scope and the observer policy. Delegation to submit an action does not by itself authorize observing every result. No observation journal, Engine operation or External API mechanism. **Task results are kept apart from dispatch receipts:** a recorded task result is grounded in a committed reply read for the original dispatch (its key and the endpoint the dispatch used), not in a route that may have changed since.
+3. **Auth flow completion and refresh — the capability reading is not adopted.** An opaque reference is not thereby a bearer capability. SEL admits bearer, principal-bound, client- or session-bound and externally authorized references without choosing. Whether a completion or refresh is accepted is the Auth Service's acceptance policy and the external authorization; a successful result corresponds to the principal, resource and scope the flow or credential stands for. The interpretation of a reference is part of the external interface's meaning. A `pending(f)` result is a recorded Tool result; completion is a separate `resolveAuthorization(f)` call, never an overwrite of the earlier keyed result.
+4. **Agent A3 — counter approved as a witness choice.** A1's exact correspondence between harness outputs and advancing-commit writes is kept: the witness never rewrites the keys of harness outputs. Calls with program-managed keys are written by stuttering commits (SEL5 allows protocol bookkeeping there). A3 requires that one key on one channel never denotes two different requests; a retry of the same request may reuse its key.
+
+Further corrections: `CoreSilent` narrowed and Core's answer obligations applied to real Core answers; Detach removes aliases as specified; `leave` handled by m2; D13 module list and D8 (iii) as an external Worker hypothesis in Phase D; old stage-7 derivations by documentation and run checks.
