@@ -48,3 +48,6 @@ import Entelia.SEL.Runs.Recovery
 import Entelia.SEL.Runs.UserInteraction
 import Entelia.SEL.Runs.Resolution
 import Entelia.SEL.Runs.ResolutionLimits
+import Entelia.SEL.Runs.Migration
+import Entelia.SEL.Runs.Agentic
+import Entelia.SEL.Runs.ExternalAuthorization
