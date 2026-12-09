@@ -940,3 +940,39 @@ The tenth review approved adding `InitialNames M0` to SEL-21 and the three corre
 The bounded-forwarding lemmas (SEL-11 (a), (b)) bound a given forwarding chain. That causal forwarding in a run forms such a chain is the run-level derivation recorded above (G5, `ForwardRule`, non-branching), not a Lean theorem.
 
 Next: L3 witnesses and L4 compositional runs S5-A–S5-H (D13, D14), reusing Core and SEL definitions.
+
+## D17. L3 and L4: staging (after the tenth review)
+
+The witness list is D13's and the acceptance list is D14's; nothing is added. Two choices reduce the work without narrowing either list.
+- **One Tool witness.** A generic Tool program, parameterized by $\mathcal F_T$, the effect class and the acceptance policy, satisfies T0–T3 on every history linked from an empty record. The Auth Service, the Model Provider's inference, the Workspace-aware native Tool and the MCP adapter are instances of it, and so is the base of User Interaction. An Auth instance is `Auth.Sound` when its $\mathcal F_T$ only introduces results related by `AuthRelation`. What each external implementation does is its own hypothesis ($H_{\mathcal F_T}$), never a witness property.
+- **Witnesses build on Core's.** The Session Provider is Core's Generic Provider witness with the Session policy. The standard registry reuses the Generic Registry witness's fragments and adds the SEL operations.
+
+Stages, one commit each with the four gates. Each stage separates what is machine-checked in general (conformance on linked histories, then along a run by `retained_linked`), what is derived, what is an external hypothesis, and what is specific to the witness.
+1. **Tool witness** (T0–T3).
+2. **User Interaction** (stage 1 plus identity and status).
+3. **User executor.**
+4. **Session Provider.**
+5. **Standard registry** (admin, resolve with forwarding, member record, migration).
+6. **Pure Agent** (a loop Agent).
+7. **Runs S5-A–S5-H**, split as the Core runs were. In each run, properties computed on the concrete run are kept apart from applications of the general theorems.
+
+### D17.1 Stage 1: the Tool witness (done)
+
+`SEL/Witness/Tool.lean` (`Entelia.SEL.Witness.ToolWitness`).
+- **Machine-checked in general.**
+  - `satisfies_contract`: T0–T3 and `StatesDecode` on every history linked from data whose record and queue are empty. It holds for every `𝓕_T`, every effect class and every acceptance policy.
+  - `satisfies_contract_throughout`: the same at every prefix of a Core run, restores included, by `retained_linked`.
+  - `wellFormed`: C9 validity. Its transitions spawn nothing and read nothing.
+- **Hypotheses of these theorems.**
+  - The encoding decodes (`get ∘ enc = some`) and is typed.
+  - The protocol decodes the witness's reply messages (`ProtocolReplies`).
+  - The acceptance policy is observable (needed for validity only).
+  - Conformance of the executor's commits (SEM S3, a Worker contract).
+- **External implementation hypothesis, not proved.** $H_{\mathcal F_T}$: a completing commit records a result that the implementation's call actually returned. The witness only guarantees that the recorded result is related by $\mathcal F_T$.
+- **Witness-specific behaviour, not SEL requirements.**
+  - Acceptance at intake.
+  - One message per read.
+  - One transition per commit.
+  - Every effect class records its intent before completing it, so T2's intent-first clause holds even where only the non-repeatable class needs it.
+  - Repeated results and uncertainty are written from the record.
+  - The record is a list read by its first entry.
