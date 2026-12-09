@@ -730,3 +730,8 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.SEL.Witness.ToolWitness.satisfies_contract
 #print axioms Entelia.SEL.Witness.ToolWitness.satisfies_contract_throughout
 #print axioms Entelia.SEL.Witness.ToolWitness.wellFormed
+#print axioms Entelia.SEL.Witness.ToolWitness.contract_of_summaries
+#print axioms Entelia.SEL.Witness.UserInteractionWitness.satisfies_contract
+#print axioms Entelia.SEL.Witness.UserInteractionWitness.satisfies_contract_throughout
+#print axioms Entelia.SEL.Witness.UserInteractionWitness.wellFormed
+#print axioms Entelia.SEL.Witness.UserInteractionWitness.service_toolFits

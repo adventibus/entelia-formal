@@ -943,7 +943,7 @@ Next: L3 witnesses and L4 compositional runs S5-A–S5-H (D13, D14), reusing Cor
 
 ## D17. L3 and L4: staging (after the tenth review)
 
-The witness list is D13's and the acceptance list is D14's; nothing is added. Two choices reduce the work without narrowing either list.
+The witness list is D13's and the realization runs are D14's; nothing is added. D14's criteria are the checks those runs must meet. Two choices reduce the work without narrowing either list.
 - **One Tool witness.** A generic Tool program, parameterized by $\mathcal F_T$, the effect class and the acceptance policy, satisfies T0–T3 on every history linked from an empty record. The Auth Service, the Model Provider's inference, the Workspace-aware native Tool and the MCP adapter are instances of it, and so is the base of User Interaction. An Auth instance is `Auth.Sound` when its $\mathcal F_T$ only introduces results related by `AuthRelation`. What each external implementation does is its own hypothesis ($H_{\mathcal F_T}$), never a witness property.
 - **Witnesses build on Core's.** The Session Provider is Core's Generic Provider witness with the Session policy. The standard registry reuses the Generic Registry witness's fragments and adds the SEL operations.
 
@@ -954,7 +954,7 @@ Stages, one commit each with the four gates. Each stage separates what is machin
 4. **Session Provider.**
 5. **Standard registry** (admin, resolve with forwarding, member record, migration).
 6. **Pure Agent** (a loop Agent).
-7. **Runs S5-A–S5-H**, split as the Core runs were. In each run, properties computed on the concrete run are kept apart from applications of the general theorems.
+7. **Compositional realization runs S5-A–S5-H**, split as the Core runs were. In each run, properties computed on the concrete run are kept apart from applications of the general theorems.
 
 ### D17.1 Stage 1: the Tool witness (done)
 
@@ -964,7 +964,7 @@ Stages, one commit each with the four gates. Each stage separates what is machin
   - `satisfies_contract_throughout`: the same at every prefix of a Core run, restores included, by `retained_linked`.
   - `wellFormed`: C9 validity. Its transitions spawn nothing and read nothing.
 - **Hypotheses of these theorems.**
-  - The encoding decodes (`get ∘ enc = some`) and is typed.
+  - The encoding decodes (`decode ∘ enc = some`) and is typed.
   - The protocol decodes the witness's reply messages (`ProtocolReplies`).
   - The acceptance policy is observable (needed for validity only).
   - Conformance of the executor's commits (SEM S3, a Worker contract).
@@ -976,3 +976,51 @@ Stages, one commit each with the four gates. Each stage separates what is machin
   - Every effect class records its intent before completing it, so T2's intent-first clause holds even where only the non-repeatable class needs it.
   - Repeated results and uncertainty are written from the record.
   - The record is a list read by its first entry.
+
+Naming (twelfth review): new L3/L4 code uses the corrected terms. `ToolWitness.get`, `okMsg` and `uncertainMsg` became `decode`, `okMessage` and `uncertainMessage`. Statements are unchanged.
+
+T0–T3 are now proved once, from commit summaries (`ToolWitness.contract_of_summaries`). A summary says three things about one commit:
+- the view and final data decode, or the commit ends the executor and writes nothing;
+- each entry is unchanged, becomes an intent for a call read and accepted up to that commit, or turns from an intent into a result related by $\mathcal F_T$;
+- each write is a reply grounded in the record.
+
+The Tool witness proves only its summaries, so `satisfies_contract` keeps its statement. The disjunct for a commit that ends the executor serves the one-shot Model's terminating commit (stage 1 review, item ③).
+
+### D17.2 Stage 2: the User Interaction witness (done)
+
+`SEL/Witness/UserInteraction.lean` (`Entelia.SEL.Witness.UserInteractionWitness`).
+- **Machine-checked in general.**
+  - `satisfies_contract`: the whole D6 contract, on every history linked from data with an empty record, queue and request-identity list. That is T0–T3 through `contract_of_summaries`, with no second copy of the record semantics, plus `IdentityAllocated`, `IdentityInjective`, `ResultFromIdentity`, `StatusFromRecord`, `IdentityKept` and `ResponseAdmitted`. It holds for every acceptance policy, response decoder and external authorization.
+  - `satisfies_contract_throughout`: the same along a Core run, restores included.
+  - `wellFormed`: C9 validity.
+  - `service_toolFits`: `ToolFits` by construction.
+- **Hypotheses of these theorems.**
+  - The encoding decodes and is typed.
+  - The protocol decodes the reply messages.
+  - The acceptance policy is observable (validity only).
+  - The commits conform (SEM S3).
+- **Not proved here.**
+  - That a delegated response comes from authorized human input. This is `DelegatedResponseGrounding` with the User executor's `ResponsesAuthorized` (SEL-18 (b)), applied in the runs.
+  - Observation through the External API (`Obs`). D6 leaves it as an interface condition with no definition.
+- **Why the program is not an instance of the Tool transitions.**
+  - A delegated response must be read in the commit that resolves it (D6 `ResponseAdmitted`), so resolution happens at intake, not in a later transition. The external input route does the same.
+  - The witness has no completion by $\mathcal F_T$ at execution: every result comes from an admitted response. $H_{NR}$ is vacuous here.
+  - The record semantics are still shared: `ToolState`, `recordOf`, `Grounded` and `ReadAccepted`, and T0–T3 come through `contract_of_summaries`.
+- **Witness-specific behaviour, not SEL requirements.**
+  - The Tool state $s$ holds the call identities, the identity statuses, the stored direct responses and the delegation ends.
+  - Each of these is a list read by its first entry, and the delegation ends come only from creation data.
+  - Recording an intent allocates its request identity in the same commit, by one `duplicate` of an owned end, with a name new to the state.
+  - An inadmissible response is ignored.
+
+### Naming review (twelfth review): findings on meaning
+
+These names were checked against the source. All four findings are confirmed. Nothing is changed before approval.
+1. **`ParentAt` does not match D3.1.**
+   - D3.1 defines $\operatorname{parent}_t(a)$ with three conditions: (i) RegistryRef, (ii) $a$ owns $d_a$, and (iii) $o_t(\bar d_a)$ runs the standard registry. It also calls this "a notation for Core's relation", and Core's `reg` has no role condition.
+   - `ParentAt` (`CompositionStatements.lean`) has (i) and (ii) and both ownerships, but not (iii).
+   - Proposed correction (text only, no Lean change): D3.1 defines $\operatorname{parent}$ as Core's structural `reg`, (i)–(ii). That the parent runs the standard registry becomes, where it is used, the theorem hypothesis it already is there: SEL-12 and SEL-13 assume `R`'s contract.
+2. **`AdminAttenuation` / `admin_attenuation` are misnamed.** The statement says an admin end at the end of a commit was an initial admin end or granted by `grantAdmin`. That is provenance, not attenuation: a grant gives the same kind of authority. Proposed names: `AdminAuthorityProvenance` and `admin_authority_provenance`. Workspace's `ScopeAttenuation` really narrows and keeps its name.
+3. **`MemberRecordSoundness` / `member_record_soundness` overstate the result.** The conclusion is a disjunction: an Attach added the record, or a `member` notice was written and, under the retention hypotheses, $\operatorname{parent}_j(w)=r$. The Attach branch gives no soundness by itself; that needs SEL-13 (d) and the source's soundness. Proposed names: `MemberRecordGrounding` and `member_record_grounding`. SEL-12's full soundness then stays a derived result with that chain written out.
+4. **`read_written_before` is misnamed.** Its conclusion is `c'.journalPosition ≤ cm.journalPosition`, which includes the same commit. `read_written_earlier` is the strict one. Proposed name: `read_written_at_or_before`.
+
+These are mechanical renames and one specification text correction. Proposed: one separate commit with no change of statement, hypothesis or proof, made after approval. The other stylistic renames are left for the final pass after L4, as the review proposes.

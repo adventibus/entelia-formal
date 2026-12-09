@@ -28,3 +28,4 @@ import Entelia.SEL.Proofs.Grounding
 import Entelia.SEL.Proofs.Delivery
 import Entelia.SEL.Proofs.CapabilityFlow
 import Entelia.SEL.Witness.Tool
+import Entelia.SEL.Witness.UserInteraction

@@ -76,10 +76,10 @@ structure ToolWitness (E Msg S Key Req Res : Type) where
   effectClass : Tool.EffectClass
   protocol : Call.Protocol Msg Key Req Res
   accepts : Call.AcceptancePolicy E Msg Req
-  okMsg : Key → Res → Msg
-  uncertainMsg : Key → Msg
+  okMessage : Key → Res → Msg
+  uncertainMessage : Key → Msg
   enc : ToolState S E Key Req Res → MessageMultiset Msg
-  get : MessageMultiset Msg → Option (ToolState S E Key Req Res)
+  decode : MessageMultiset Msg → Option (ToolState S E Key Req Res)
 
 namespace ToolWitness
 
@@ -91,12 +91,12 @@ def toState (x : ToolState S E Key Req Res) : Tool.State S E Key Req Res :=
 
 /-- The Tool the witness implements: its state is read from data by the witness's decoder. -/
 def tool : Tool E Msg S Key Req Res :=
-  ⟨W.F, W.effectClass, fun d => (W.get d).map toState, W.protocol, W.accepts⟩
+  ⟨W.F, W.effectClass, fun d => (W.decode d).map toState, W.protocol, W.accepts⟩
 
 /-- The protocol's reply messages decode as such. -/
 structure ProtocolReplies : Prop where
-  ok : ∀ κ r, W.protocol.reply (W.okMsg κ r) = some (κ, .ok r)
-  uncertain : ∀ κ, W.protocol.reply (W.uncertainMsg κ) = some (κ, .uncertain)
+  ok : ∀ κ r, W.protocol.reply (W.okMessage κ r) = some (κ, .ok r)
+  uncertain : ∀ κ, W.protocol.reply (W.uncertainMessage κ) = some (κ, .uncertain)
 
 /-- Writing one message `μ` through `p`, the data becoming `d'`. -/
 def replySteps (d' : C) (p : Endpoint E) (μ : Msg) : List (LocalStep E C) :=
@@ -112,9 +112,9 @@ def Transition (_ : LocalView E C) (x : ToolState S E Key Req Res) (o : List (Lo
     x' = { x with queue := rest, record := (p, κ, .intent q) :: x.record }) ∨
   (∃ p κ q s' r, recordOf p κ x.record = some (.intent q) ∧ W.F x.state q s' r ∧
     x' = { x with state := s', record := (p, κ, .done q r) :: x.record } ∧
-    o = replySteps (W.enc x') p (W.okMsg κ r)) ∨
-  (∃ p κ q r, recordOf p κ x.record = some (.done q r) ∧ x' = x ∧ o = replySteps (W.enc x) p (W.okMsg κ r)) ∨
-  (∃ p κ q, recordOf p κ x.record = some (.intent q) ∧ x' = x ∧ o = replySteps (W.enc x) p (W.uncertainMsg κ))
+    o = replySteps (W.enc x') p (W.okMessage κ r)) ∨
+  (∃ p κ q r, recordOf p κ x.record = some (.done q r) ∧ x' = x ∧ o = replySteps (W.enc x) p (W.okMessage κ r)) ∨
+  (∃ p κ q, recordOf p κ x.record = some (.intent q) ∧ x' = x ∧ o = replySteps (W.enc x) p (W.uncertainMessage κ))
 
 /-- SEL4: the Tool witness for type `τ` of instance `I`. -/
 def program (I : Instance E C) (τ : I.T) : StandardProgram I τ where
@@ -122,7 +122,7 @@ def program (I : Instance E C) (τ : I.T) : StandardProgram I τ where
   Control := Unit
   control _ := ()
   Input := Unit
-  dec := W.get
+  dec := W.decode
   enc := W.enc
   Init x := x.record = [] ∧ x.queue = []
   Admit _ _ e := ∃ p μ, e = .channel p (MessageMultiset.single μ)
@@ -211,7 +211,7 @@ theorem terminate_not_mem_transition {Λk : LocalView E C} {xk x' : ToolState S 
     transition or one, then the final Compute of the new state. -/
 theorem commit_shape {Λ : LocalView E C} {w : List (LocalStep E C)} (hB : (W.program I τ).Translation Λ w)
     (hne : w ≠ []) :
-    ∃ x0 wi Λk xk evs o x', W.get Λ.data = some x0 ∧ (W.program I τ).Intake Λ x0 wi Λk xk evs ∧
+    ∃ x0 wi Λk xk evs o x', W.decode Λ.data = some x0 ∧ (W.program I τ).Intake Λ x0 wi Λk xk evs ∧
       ((o = [] ∧ x' = xk) ∨ W.Transition Λk xk o x') ∧ w = wi ++ o ++ [.compute (W.enc x')] ∧
       ∃ r, LocalExecution I.ℓ Λ w r := by
   obtain ⟨x0, hx0, ⟨h0, _⟩ | ⟨wi, Λk, xk, evs, o, x', f, hi, ht, hf, hw, r, hl⟩⟩ := hB
@@ -325,11 +325,11 @@ theorem grounded_transition {h : List (CommittedExecution E C)} {k : Nat} {Λk :
 
 /-- At the start of every commit of a linked history of the witness, from an empty record and
     queue, the decoded state satisfies the invariant. -/
-theorem grounded_invariant (hget : ∀ x, W.get (W.enc x) = some x) {d0 : C} {x00 : ToolState S E Key Req Res}
-    (h0 : W.get d0 = some x00) (hR0 : x00.record = []) (hQ0 : x00.queue = [])
+theorem grounded_invariant (hget : ∀ x, W.decode (W.enc x) = some x) {d0 : C} {x00 : ToolState S E Key Req Res}
+    (h0 : W.decode d0 = some x00) (hR0 : x00.record = []) (hQ0 : x00.queue = [])
     {h : List (CommittedExecution E C)} (hl : Linked (some d0) h)
     (hB : ∀ c ∈ h, (W.program I τ).Translation c.view c.steps) :
-    ∀ k c, h[k]? = some c → ∃ x, W.get c.view.data = some x ∧ W.Grounded h k x := by
+    ∀ k c, h[k]? = some c → ∃ x, W.decode c.view.data = some x ∧ W.Grounded h k x := by
   obtain ⟨hfirst, hnext⟩ := linked_getElem hl
   intro k
   induction k with
@@ -366,19 +366,149 @@ theorem grounded_invariant (hget : ∀ x, W.get (W.enc x) = some x) {d0 : C} {x0
 
 end ToolWitness
 
-/-! ## T0–T3 -/
+/-! ## T0–T3 from commit summaries
+
+Any program whose state carries the Tool record as `ToolState` satisfies T0–T3 on a history if
+every commit has a *summary*: each entry is unchanged, becomes an intent for a call read and
+accepted up to that commit, or turns from an intent into a result related by `𝓕_T`; and every
+write is a reply grounded in the record. The Tool witness below and the User Interaction
+witness (`Witness/UserInteraction.lean`) prove only their summaries. -/
 
 namespace ToolWitness
 
 variable {W : ToolWitness E Msg S Key Req Res} {I : Instance E (MessageMultiset Msg)} {τ : I.T}
 
 theorem tool_viewState {cm : CommittedExecution E C} {x : ToolState S E Key Req Res}
-    (hx : W.get cm.view.data = some x) : W.tool.viewState cm = some (toState x) := by
+    (hx : W.decode cm.view.data = some x) : W.tool.viewState cm = some (toState x) := by
   simp [Tool.viewState, tool, hx]
 
 theorem tool_finalState {cm : CommittedExecution E C} {Λ' : LocalView E C} {x' : ToolState S E Key Req Res}
-    (hv : commitFinalView cm = some Λ') (hx : W.get Λ'.data = some x') : W.tool.finalState cm = some (toState x') := by
+    (hv : commitFinalView cm = some Λ') (hx : W.decode Λ'.data = some x') : W.tool.finalState cm = some (toState x') := by
   simp [Tool.finalState, tool, hv, hx]
+
+/-- How commit `k` changes the entry of `(c̄, κ)`, from the state `x` of its view to its final
+    state `x'`: not at all; a new intent for a call read and accepted up to commit `k`; or an
+    intent completed with a result related by `𝓕_T` to the commit's change of Tool state. -/
+def EntryChange (W : ToolWitness E Msg S Key Req Res) (h : List (CommittedExecution E C)) (k : Nat)
+    (x x' : ToolState S E Key Req Res) (cb : Endpoint E) (κ : Key) : Prop :=
+  recordOf cb κ x'.record = recordOf cb κ x.record ∨
+  (recordOf cb κ x.record = none ∧ ∃ q, recordOf cb κ x'.record = some (.intent q) ∧ W.ReadAccepted h (k + 1) cb κ q) ∨
+  (∃ q r, recordOf cb κ x.record = some (.intent q) ∧ W.F x.state q x'.state r ∧
+    recordOf cb κ x'.record = some (.done q r))
+
+/-- A write of payload `v` through `c̄` in commit `k` is a reply: `reply(κ, ok(r))` for an entry
+    `done(q, r)` of the final record whose call was read and accepted up to commit `k`, or
+    `reply(κ, uncertain)` for an entry `intent(q)` of the view's record. -/
+def ReplyWrite (W : ToolWitness E Msg S Key Req Res) (h : List (CommittedExecution E C)) (k : Nat)
+    (x x' : ToolState S E Key Req Res) (cb : Endpoint E) (v : C) : Prop :=
+  ∃ κ, (∃ q r, recordOf cb κ x'.record = some (.done q r) ∧ W.ReadAccepted h (k + 1) cb κ q ∧
+      v = MessageMultiset.single (W.okMessage κ r)) ∨
+    (∃ q, recordOf cb κ x.record = some (.intent q) ∧ v = MessageMultiset.single (W.uncertainMessage κ))
+
+/-- The summary of commit `k`: its view decodes; either its final data decode, every entry
+    changes as `EntryChange` allows and every write is a `ReplyWrite`, or it ends the executor
+    and writes nothing. -/
+def Summary (W : ToolWitness E Msg S Key Req Res) (h : List (CommittedExecution E C)) (k : Nat)
+    (c : CommittedExecution E C) : Prop :=
+  ∃ x, W.decode c.view.data = some x ∧
+    ((∃ x' Λ', commitFinalView c = some Λ' ∧ W.decode Λ'.data = some x' ∧ (∀ cb κ, W.EntryChange h k x x' cb κ) ∧
+        ∀ (i : Nat) cb d v, c.steps[i]? = some (LocalStep.write cb d v) → W.ReplyWrite h k x x' cb v) ∨
+     (commitFinalView c = none ∧ ∀ (i : Nat) cb d v, c.steps[i]? ≠ some (LocalStep.write cb d v)))
+
+/-- **T0–T3 from commit summaries.** -/
+theorem contract_of_summaries (hrep : W.ProtocolReplies) {h : List (CommittedExecution E C)}
+    (hsum : ∀ k c, h[k]? = some c → W.Summary h k c) : W.tool.Contract h where
+  decode := by
+    intro cm hcm
+    obtain ⟨k, hk⟩ := List.mem_iff_getElem?.1 hcm
+    obtain ⟨x, hx, hc⟩ := hsum k cm hk
+    refine ⟨⟨_, tool_viewState hx⟩, fun Λ' hv => ?_⟩
+    rcases hc with ⟨x', Λ'', hv', hx', -⟩ | ⟨hn, -⟩
+    · rw [hv] at hv'; cases hv'; exact ⟨toState x', by simp [tool, hx']⟩
+    · rw [hv] at hn; cases hn
+  monotone := by
+    intro k cm st st' hk hv hf cb κ
+    obtain ⟨x, hx, hc⟩ := hsum k cm hk
+    rw [tool_viewState hx] at hv; cases hv
+    rcases hc with ⟨x', Λ', hv', hx', hent, -⟩ | ⟨hn, -⟩
+    · rw [tool_finalState hv' hx'] at hf; cases hf
+      have hx0 : (toState x).record cb κ = recordOf cb κ x.record := rfl
+      have hx1 : (toState x').record cb κ = recordOf cb κ x'.record := rfl
+      rw [hx0, hx1]
+      rcases hent cb κ with heq | ⟨hnone, q, hnew, ro, hlt, hro, hc, -⟩ | ⟨q, r, hint, -, hdone⟩
+      · rw [heq]
+        refine ⟨fun _ _ h => h, fun _ h => .inl h, fun hn e he => ?_⟩
+        rw [hn] at he; cases he
+      · rw [hnone, hnew]
+        refine ⟨fun _ _ h => (by cases h), fun _ h => (by cases h), fun _ e he => ?_⟩
+        cases he
+        exact ⟨ro, hro, hc, Nat.le_of_lt_succ hlt⟩
+      · rw [hint, hdone]
+        refine ⟨fun _ _ h => (by cases h), fun q' h => ?_, fun h => (by cases h)⟩
+        cases h
+        exact .inr ⟨r, rfl⟩
+    · simp [Tool.finalState, hn] at hf
+  grounded := by
+    intro cb mo κ r hw hr
+    obtain ⟨d, v, hst, hcnt⟩ := hw
+    cases hk : h[mo.step.1]? with
+    | none => simp [stepAt, hk] at hst
+    | some c =>
+    have hs : c.steps[mo.step.2]? = some (LocalStep.write cb d v) := by simpa [stepAt, hk] using hst
+    change W.protocol.reply mo.message = some (κ, .ok r) at hr
+    obtain ⟨x, -, ⟨x', Λ', hv', hx', -, hwr⟩ | ⟨-, hnw⟩⟩ := hsum _ c hk
+    · obtain ⟨κ0, ⟨q, r0, hd, ⟨ro, hlt, hro, hc, Λ, hv, hacc⟩, rfl⟩ | ⟨q, -, rfl⟩⟩ := hwr _ _ _ _ hs
+      · have hm : mo.message = W.okMessage κ0 r0 := count_single_pos (Nat.lt_of_le_of_lt (Nat.zero_le _) hcnt)
+        rw [hm, hrep.ok] at hr
+        injection hr with hr; injection hr with h1 h2; injection h2 with h2
+        subst h1 h2
+        exact ⟨ro, q, hro, hc, Nat.le_of_lt_succ hlt, ⟨Λ, hv, hacc⟩, c, rfl, toState x', tool_finalState hv' hx', hd⟩
+      · have hm : mo.message = W.uncertainMessage κ0 := count_single_pos (Nat.lt_of_le_of_lt (Nat.zero_le _) hcnt)
+        rw [hm, hrep.uncertain] at hr
+        injection hr with hr; injection hr with _ h2; cases h2
+    · exact absurd hs (hnw _ _ _ _)
+  introduced := by
+    intro cm hcm st st' hv hf cb κ q r hdone hnot
+    obtain ⟨k, hk⟩ := List.mem_iff_getElem?.1 hcm
+    obtain ⟨x, hx, ⟨x', Λ', hv', hx', hent, -⟩ | ⟨hn, -⟩⟩ := hsum k cm hk
+    · rw [tool_viewState hx] at hv; cases hv
+      rw [tool_finalState hv' hx'] at hf; cases hf
+      change recordOf cb κ x'.record = some (.done q r) at hdone
+      change ∀ q' r', recordOf cb κ x.record ≠ some (.done q' r') at hnot
+      rcases hent cb κ with heq | ⟨-, q', hnew, -⟩ | ⟨q', r', hint, hF, hd⟩
+      · rw [heq] at hdone; exact absurd hdone (hnot q r)
+      · rw [hnew] at hdone; cases hdone
+      · rw [hd] at hdone
+        cases hdone
+        exact ⟨hF, fun _ => hint⟩
+    · simp [Tool.finalState, hn] at hf
+  uncertain := by
+    intro mo cb κ hw hr
+    obtain ⟨d, v, hst, hcnt⟩ := hw
+    cases hk : h[mo.step.1]? with
+    | none => simp [stepAt, hk] at hst
+    | some c =>
+    have hs : c.steps[mo.step.2]? = some (LocalStep.write cb d v) := by simpa [stepAt, hk] using hst
+    change W.protocol.reply mo.message = some (κ, .uncertain) at hr
+    obtain ⟨x, hx, ⟨x', Λ', -, -, -, hwr⟩ | ⟨-, hnw⟩⟩ := hsum _ c hk
+    · obtain ⟨κ0, ⟨q, r0, -, -, rfl⟩ | ⟨q, hi, rfl⟩⟩ := hwr _ _ _ _ hs
+      · have hm : mo.message = W.okMessage κ0 r0 := count_single_pos (Nat.lt_of_le_of_lt (Nat.zero_le _) hcnt)
+        rw [hm, hrep.ok] at hr
+        injection hr with hr; injection hr with _ h2; cases h2
+      · have hm : mo.message = W.uncertainMessage κ0 := count_single_pos (Nat.lt_of_le_of_lt (Nat.zero_le _) hcnt)
+        rw [hm, hrep.uncertain] at hr
+        injection hr with hr; injection hr with h1 _
+        subst h1
+        exact ⟨c, toState x, q, rfl, tool_viewState hx, hi⟩
+    · exact absurd hs (hnw _ _ _ _)
+
+end ToolWitness
+
+/-! ## T0–T3 for the Tool witness -/
+
+namespace ToolWitness
+
+variable {W : ToolWitness E Msg S Key Req Res} {I : Instance E (MessageMultiset Msg)} {τ : I.T}
 
 theorem mem_replySteps_write {d' : C} {p cb : Endpoint E} {μ : Msg} {d v : C}
     (h : LocalStep.write cb d v ∈ replySteps d' p μ) : cb = p ∧ v = MessageMultiset.single μ := by
@@ -389,15 +519,15 @@ theorem mem_replySteps_write {d' : C} {p cb : Endpoint E} {μ : Msg} {d v : C}
 /-- A non-empty commit of a linked history of the witness: its decoded state, the state after
     the intake (grounded up to and including this commit, with the Tool state and the record
     unchanged), the transition, the final state, and where its writes are. -/
-theorem commit_facts (hget : ∀ x, W.get (W.enc x) = some x) {d0 : C} {x00 : ToolState S E Key Req Res}
-    (h0 : W.get d0 = some x00) (hR0 : x00.record = []) (hQ0 : x00.queue = [])
+theorem commit_facts (hget : ∀ x, W.decode (W.enc x) = some x) {d0 : C} {x00 : ToolState S E Key Req Res}
+    (h0 : W.decode d0 = some x00) (hR0 : x00.record = []) (hQ0 : x00.queue = [])
     {h : List (CommittedExecution E C)} (hl : Linked (some d0) h)
     (hB : ∀ c ∈ h, (W.program I τ).Translation c.view c.steps) {k : Nat} {c : CommittedExecution E C}
     (hk : h[k]? = some c) (hne : c.steps ≠ []) :
-    ∃ x Λk xk o x' Λ', W.get c.view.data = some x ∧ W.Grounded h (k + 1) xk ∧ xk.state = x.state ∧
+    ∃ x Λk xk o x' Λ', W.decode c.view.data = some x ∧ W.Grounded h (k + 1) xk ∧ xk.state = x.state ∧
       xk.record = x.record ∧ ((o = [] ∧ x' = xk) ∨ W.Transition Λk xk o x') ∧
       (∀ (i : Nat) cb d v, c.steps[i]? = some (LocalStep.write cb d v) → LocalStep.write cb d v ∈ o) ∧
-      commitFinalView c = some Λ' ∧ W.get Λ'.data = some x' := by
+      commitFinalView c = some Λ' ∧ W.decode Λ'.data = some x' := by
   obtain ⟨x, hx, hg⟩ := grounded_invariant hget h0 hR0 hQ0 hl hB k c hk
   obtain ⟨x0, wi, Λk, xk, evs, o, x', hx0, hi, ht, hw, r, hlx⟩ := commit_shape (hB c (List.mem_of_getElem? hk)) hne
   rw [hx] at hx0; injection hx0 with hx0; subst hx0
@@ -413,23 +543,6 @@ theorem commit_facts (hget : ∀ x, W.get (W.enc x) = some x) {d0 : C} {x00 : To
       · exact hmem
     · simp at hmem
   · rw [final_data (hw ▸ hlx)]; exact hget x'
-
-/-- SEL4 `StatesDecode` for the witness. -/
-theorem states_decode (hget : ∀ x, W.get (W.enc x) = some x) {d0 : C} {x00 : ToolState S E Key Req Res}
-    (h0 : W.get d0 = some x00) (hR0 : x00.record = []) (hQ0 : x00.queue = [])
-    {h : List (CommittedExecution E C)} (hl : Linked (some d0) h)
-    (hB : ∀ c ∈ h, (W.program I τ).Translation c.view c.steps) : W.tool.StatesDecode h := by
-  intro cm hcm
-  obtain ⟨k, hk⟩ := List.mem_iff_getElem?.1 hcm
-  obtain ⟨x, hx, -⟩ := grounded_invariant hget h0 hR0 hQ0 hl hB k cm hk
-  refine ⟨⟨_, tool_viewState hx⟩, fun Λ' hv => ?_⟩
-  by_cases hne : cm.steps = []
-  · simp only [commitFinalView, hne, viewAfterSteps] at hv
-    cases hv
-    exact ⟨toState x, by simp [tool, hx]⟩
-  · obtain ⟨-, -, -, -, x', Λ'', -, -, -, -, -, -, hv', hx'⟩ := commit_facts hget h0 hR0 hQ0 hl hB hk hne
-    rw [hv] at hv'; cases hv'
-    exact ⟨toState x', by simp [tool, hx']⟩
 
 /-- How a transition changes the entry of `(c̄, κ)`: not at all; a new intent from the queue;
     or an intent completed with a result of `𝓕_T`. -/
@@ -455,169 +568,46 @@ theorem transition_entry {Λk : LocalView E C} {xk x' : ToolState S E Key Req Re
   · exact .inl rfl
   · exact .inl rfl
 
-/-- SEL4 T0 for the witness. -/
-theorem record_monotone (hget : ∀ x, W.get (W.enc x) = some x) {d0 : C} {x00 : ToolState S E Key Req Res}
-    (h0 : W.get d0 = some x00) (hR0 : x00.record = []) (hQ0 : x00.queue = [])
+/-- Every commit of a linked history of the Tool witness, from an empty record and queue, has a
+    summary. -/
+theorem summary (hget : ∀ x, W.decode (W.enc x) = some x) {d0 : C} {x00 : ToolState S E Key Req Res}
+    (h0 : W.decode d0 = some x00) (hR0 : x00.record = []) (hQ0 : x00.queue = [])
     {h : List (CommittedExecution E C)} (hl : Linked (some d0) h)
-    (hB : ∀ c ∈ h, (W.program I τ).Translation c.view c.steps) : W.tool.RecordMonotone h := by
-  intro k cm st st' hk hv hf cb κ
-  have same : st'.record cb κ = st.record cb κ →
-      (∀ q r, st.record cb κ = some (.done q r) → st'.record cb κ = some (.done q r)) ∧
-      (∀ q, st.record cb κ = some (.intent q) →
-        st'.record cb κ = some (.intent q) ∨ ∃ r, st'.record cb κ = some (.done q r)) ∧
-      (st.record cb κ = none → ∀ e, st'.record cb κ = some e →
-        ∃ ro, ReadOccurrence h ro cb ∧ W.tool.protocol.call ro.message = some (κ, e.request) ∧ ro.step.1 ≤ k) := by
-    intro heq
-    refine ⟨fun q r hd => heq ▸ hd, fun q hi => .inl (heq ▸ hi), fun hn e he => ?_⟩
-    rw [heq, hn] at he; cases he
-  by_cases hne : cm.steps = []
-  · have hv' : commitFinalView cm = some cm.view := by simp [commitFinalView, hne, viewAfterSteps]
-    have : W.tool.finalState cm = W.tool.viewState cm := by simp [Tool.finalState, Tool.viewState, hv']
-    rw [this, hv] at hf; cases hf
-    exact same rfl
-  obtain ⟨x, Λk, xk, o, x', Λ', hx, hg, -, hrec, ht, -, hv', hx'⟩ := commit_facts hget h0 hR0 hQ0 hl hB hk hne
-  rw [tool_viewState hx] at hv; cases hv
-  rw [tool_finalState hv' hx'] at hf; cases hf
-  have hx0 : (toState x).record cb κ = recordOf cb κ xk.record := by
-    show recordOf cb κ x.record = _; rw [hrec]
-  have hx1 : (toState x').record cb κ = recordOf cb κ x'.record := rfl
-  rcases transition_entry ht cb κ with heq | ⟨q, rest, hq, hnone, hnew⟩ | ⟨q, r, hint, -, hdone⟩
-  · exact same (by rw [hx0, hx1]; exact heq)
-  all_goals rw [hx0, hx1]
-  · rw [hnone, hnew]
-    refine ⟨fun _ _ h => (by cases h), fun _ h => (by cases h), fun _ e he => ?_⟩
-    cases he
-    obtain ⟨ro, hlt, hro, hc, -⟩ := hg.2 cb κ q (by rw [hq]; exact List.mem_cons_self)
-    exact ⟨ro, hro, hc, Nat.le_of_lt_succ hlt⟩
-  · rw [hint, hdone]
-    refine ⟨fun _ _ h => (by cases h), fun q' h => ?_, fun h => (by cases h)⟩
-    cases h
-    exact .inr ⟨r, rfl⟩
-
-/-- SEL4 T2 for the witness. -/
-theorem result_introduced (hget : ∀ x, W.get (W.enc x) = some x) {d0 : C} {x00 : ToolState S E Key Req Res}
-    (h0 : W.get d0 = some x00) (hR0 : x00.record = []) (hQ0 : x00.queue = [])
-    {h : List (CommittedExecution E C)} (hl : Linked (some d0) h)
-    (hB : ∀ c ∈ h, (W.program I τ).Translation c.view c.steps) : W.tool.ResultIntroduced h := by
-  intro cm hcm st st' hv hf cb κ q r hdone hnot
-  obtain ⟨k, hk⟩ := List.mem_iff_getElem?.1 hcm
-  by_cases hne : cm.steps = []
-  · have hv' : commitFinalView cm = some cm.view := by simp [commitFinalView, hne, viewAfterSteps]
-    have : W.tool.finalState cm = W.tool.viewState cm := by simp [Tool.finalState, Tool.viewState, hv']
-    rw [this, hv] at hf; cases hf
-    exact absurd hdone (hnot q r)
-  obtain ⟨x, Λk, xk, o, x', Λ', hx, -, hst, hrec, ht, -, hv', hx'⟩ := commit_facts hget h0 hR0 hQ0 hl hB hk hne
-  rw [tool_viewState hx] at hv; cases hv
-  rw [tool_finalState hv' hx'] at hf; cases hf
-  change recordOf cb κ x'.record = some (.done q r) at hdone
-  change ∀ q' r', recordOf cb κ x.record ≠ some (.done q' r') at hnot
-  rw [← hrec] at hnot
-  rcases transition_entry ht cb κ with heq | ⟨q', rest, -, -, hnew⟩ | ⟨q', r', hint, hF, hd⟩
-  · rw [heq] at hdone; exact absurd hdone (hnot q r)
-  · rw [hnew] at hdone; cases hdone
-  · rw [hd] at hdone
-    cases hdone
-    refine ⟨?_, fun _ => ?_⟩
-    · show W.F x.state q x'.state r
-      rw [← hst]; exact hF
-    · show recordOf cb κ x.record = some (.intent q)
-      rw [← hrec]; exact hint
-
-/-- A write occurrence of the witness is its reply, through the end of the entry its
-    transition works on: a completed intent, a repeated result, or an uncertainty. -/
-theorem reply_occurrence (hget : ∀ x, W.get (W.enc x) = some x) {d0 : C} {x00 : ToolState S E Key Req Res}
-    (h0 : W.get d0 = some x00) (hR0 : x00.record = []) (hQ0 : x00.queue = [])
-    {h : List (CommittedExecution E C)} (hl : Linked (some d0) h)
-    (hB : ∀ c ∈ h, (W.program I τ).Translation c.view c.steps) {mo : MessageOccurrence Msg} {cb : Endpoint E}
-    (hw : WriteOccurrence h mo cb) :
-    ∃ c x xk x' Λ', h[mo.step.1]? = some c ∧ W.get c.view.data = some x ∧ W.Grounded h (mo.step.1 + 1) xk ∧
-      xk.record = x.record ∧ commitFinalView c = some Λ' ∧ W.get Λ'.data = some x' ∧
-      ((∃ κ q r, recordOf cb κ xk.record = some (.intent q) ∧ recordOf cb κ x'.record = some (.done q r) ∧
-          mo.message = W.okMsg κ r) ∨
-       (∃ κ q r, recordOf cb κ xk.record = some (.done q r) ∧ recordOf cb κ x'.record = some (.done q r) ∧
-          mo.message = W.okMsg κ r) ∨
-       (∃ κ q, recordOf cb κ xk.record = some (.intent q) ∧ mo.message = W.uncertainMsg κ)) := by
-  obtain ⟨d, v, hst, hcnt⟩ := hw
-  cases hk : h[mo.step.1]? with
-  | none => simp [stepAt, hk] at hst
-  | some c =>
-  have hs : c.steps[mo.step.2]? = some (LocalStep.write cb d v) := by simpa [stepAt, hk] using hst
-  have hne : c.steps ≠ [] := fun he => by rw [he] at hs; simp at hs
-  obtain ⟨x, Λk, xk, o, x', Λ', hx, hg, -, hrec, ht, hwo, hv', hx'⟩ := commit_facts hget h0 hR0 hQ0 hl hB hk hne
-  have hmem := hwo _ _ _ _ hs
-  refine ⟨c, x, xk, x', Λ', rfl, hx, hg, hrec, hv', hx', ?_⟩
-  rcases ht with ⟨rfl, -⟩ | ⟨_, _, -, rfl, -⟩ | ⟨_, _, _, _, -, -, rfl, -⟩ |
-      ⟨p, κ0, q, s', r, hr, -, rfl, rfl⟩ | ⟨p, κ0, q, r, hr, rfl, rfl⟩ | ⟨p, κ0, q, hr, rfl, rfl⟩
-  · cases hmem
-  · cases hmem
-  · cases hmem
-  · obtain ⟨rfl, rfl⟩ := mem_replySteps_write hmem
-    exact .inl ⟨κ0, q, r, hr, recordOf_cons_self _ _ _ _, count_single_pos (Nat.lt_of_le_of_lt (Nat.zero_le _) hcnt)⟩
-  · obtain ⟨rfl, rfl⟩ := mem_replySteps_write hmem
-    exact .inr (.inl ⟨κ0, q, r, hr, hr, count_single_pos (Nat.lt_of_le_of_lt (Nat.zero_le _) hcnt)⟩)
-  · obtain ⟨rfl, rfl⟩ := mem_replySteps_write hmem
-    exact .inr (.inr ⟨κ0, q, hr, count_single_pos (Nat.lt_of_le_of_lt (Nat.zero_le _) hcnt)⟩)
-
-/-- SEL4 T1 for the witness. -/
-theorem replies_grounded (hrep : W.ProtocolReplies) (hget : ∀ x, W.get (W.enc x) = some x) {d0 : C}
-    {x00 : ToolState S E Key Req Res} (h0 : W.get d0 = some x00) (hR0 : x00.record = []) (hQ0 : x00.queue = [])
-    {h : List (CommittedExecution E C)} (hl : Linked (some d0) h)
-    (hB : ∀ c ∈ h, (W.program I τ).Translation c.view c.steps) : W.tool.RepliesGrounded h := by
-  intro cb mo κ r hw hr
-  obtain ⟨c, x, xk, x', Λ', hk, -, hg, -, hv', hx', hcase⟩ := reply_occurrence hget h0 hR0 hQ0 hl hB hw
-  have ground : ∀ q e, (cb, κ, e) ∈ xk.record → e.request = q →
-      recordOf cb κ x'.record = some (.done q r) →
-      ∃ ro q', ReadOccurrence h ro cb ∧ W.tool.protocol.call ro.message = some (κ, q') ∧ ro.step.1 ≤ mo.step.1 ∧
-        (∃ Λ, viewAt h ro.step = some Λ ∧ W.tool.accepts Λ cb q') ∧
-        ∃ cm, h[mo.step.1]? = some cm ∧ W.tool.RecordedResult cb κ q' r cm := by
-    intro q e hm hq hd
-    obtain ⟨ro, hlt, hro, hc, Λ, hv, hacc⟩ := hg.1 cb κ e hm
-    rw [hq] at hc hacc
-    exact ⟨ro, q, hro, hc, Nat.le_of_lt_succ hlt, ⟨Λ, hv, hacc⟩, c, hk, toState x', tool_finalState hv' hx', hd⟩
-  rcases hcase with ⟨κ0, q, r0, hi, hd, hm⟩ | ⟨κ0, q, r0, hd0, hd, hm⟩ | ⟨κ0, q, -, hm⟩
-  · change W.protocol.reply mo.message = some (κ, .ok r) at hr
-    rw [hm, hrep.ok] at hr
-    injection hr with hr; injection hr with h1 h2; injection h2 with h2
-    subst h1 h2
-    exact ground q _ (recordOf_mem hi) rfl hd
-  · change W.protocol.reply mo.message = some (κ, .ok r) at hr
-    rw [hm, hrep.ok] at hr
-    injection hr with hr; injection hr with h1 h2; injection h2 with h2
-    subst h1 h2
-    exact ground q _ (recordOf_mem hd0) rfl hd
-  · change W.protocol.reply mo.message = some (κ, .ok r) at hr
-    rw [hm, hrep.uncertain] at hr
-    injection hr with hr; injection hr with _ h2; cases h2
-
-/-- SEL4 T3 for the witness. -/
-theorem uncertain_justified (hrep : W.ProtocolReplies) (hget : ∀ x, W.get (W.enc x) = some x) {d0 : C}
-    {x00 : ToolState S E Key Req Res} (h0 : W.get d0 = some x00) (hR0 : x00.record = []) (hQ0 : x00.queue = [])
-    {h : List (CommittedExecution E C)} (hl : Linked (some d0) h)
-    (hB : ∀ c ∈ h, (W.program I τ).Translation c.view c.steps) : W.tool.UncertainJustified h := by
-  intro mo cb κ hw hr
-  obtain ⟨c, x, xk, x', Λ', hk, hx, -, hrec, -, -, hcase⟩ := reply_occurrence hget h0 hR0 hQ0 hl hB hw
-  change W.protocol.reply mo.message = some (κ, .uncertain) at hr
-  rcases hcase with ⟨κ0, q, r0, -, -, hm⟩ | ⟨κ0, q, r0, -, -, hm⟩ | ⟨κ0, q, hi, hm⟩
-  · rw [hm, hrep.ok] at hr
-    injection hr with hr; injection hr with _ h2; cases h2
-  · rw [hm, hrep.ok] at hr
-    injection hr with hr; injection hr with _ h2; cases h2
-  · rw [hm, hrep.uncertain] at hr
-    injection hr with hr; injection hr with h1 _
-    subst h1
-    refine ⟨c, toState x, q, hk, tool_viewState hx, ?_⟩
-    show recordOf cb κ0 x.record = some (.intent q)
-    rw [← hrec]; exact hi
+    (hB : ∀ c ∈ h, (W.program I τ).Translation c.view c.steps) : ∀ k c, h[k]? = some c → W.Summary h k c := by
+  intro k c hk
+  obtain ⟨x, hx, -⟩ := grounded_invariant hget h0 hR0 hQ0 hl hB k c hk
+  by_cases hne : c.steps = []
+  · refine ⟨x, hx, .inl ⟨x, c.view, by simp [commitFinalView, hne, viewAfterSteps], hx, fun cb κ => .inl rfl,
+      fun i cb d v hs => ?_⟩⟩
+    rw [hne] at hs; simp at hs
+  obtain ⟨x1, Λk, xk, o, x', Λ', hx1, hgk, hst, hrec, ht, hwo, hv', hx'⟩ := commit_facts hget h0 hR0 hQ0 hl hB hk hne
+  rw [hx] at hx1; injection hx1 with hx1; subst hx1
+  refine ⟨x, hx, .inl ⟨x', Λ', hv', hx', fun cb κ => ?_, fun i cb d v hs => ?_⟩⟩
+  · have e0 : recordOf cb κ x.record = recordOf cb κ xk.record := by rw [hrec]
+    rcases transition_entry ht cb κ with heq | ⟨q, rest, hq, hnone, hnew⟩ | ⟨q, r, hint, hF, hdone⟩
+    · exact .inl (heq.trans e0.symm)
+    · exact .inr (.inl ⟨by rw [e0]; exact hnone, q, hnew, hgk.2 cb κ q (by rw [hq]; exact List.mem_cons_self)⟩)
+    · exact .inr (.inr ⟨q, r, by rw [e0]; exact hint, by rw [← hst]; exact hF, hdone⟩)
+  · have hmem := hwo _ _ _ _ hs
+    rcases ht with ⟨rfl, -⟩ | ⟨_, _, -, rfl, -⟩ | ⟨_, _, _, _, -, -, rfl, -⟩ |
+        ⟨p, κ0, q, s', r, hr, -, rfl, rfl⟩ | ⟨p, κ0, q, r, hr, rfl, rfl⟩ | ⟨p, κ0, q, hr, rfl, rfl⟩
+    · cases hmem
+    · cases hmem
+    · cases hmem
+    · obtain ⟨rfl, rfl⟩ := mem_replySteps_write hmem
+      exact ⟨κ0, .inl ⟨q, r, recordOf_cons_self _ _ _ _, hgk.1 cb κ0 (.intent q) (recordOf_mem hr), rfl⟩⟩
+    · obtain ⟨rfl, rfl⟩ := mem_replySteps_write hmem
+      exact ⟨κ0, .inl ⟨q, r, hr, hgk.1 cb κ0 (.done q r) (recordOf_mem hr), rfl⟩⟩
+    · obtain ⟨rfl, rfl⟩ := mem_replySteps_write hmem
+      exact ⟨κ0, .inr ⟨q, by rw [← hrec]; exact hr, rfl⟩⟩
 
 /-- **SEL4 (T0–T3) for the Tool witness**, on a linked history of its commits from a state
     with an empty record and queue. -/
-theorem satisfies_contract (hrep : W.ProtocolReplies) (hget : ∀ x, W.get (W.enc x) = some x) {d0 : C}
-    {x00 : ToolState S E Key Req Res} (h0 : W.get d0 = some x00) (hR0 : x00.record = []) (hQ0 : x00.queue = [])
+theorem satisfies_contract (hrep : W.ProtocolReplies) (hget : ∀ x, W.decode (W.enc x) = some x) {d0 : C}
+    {x00 : ToolState S E Key Req Res} (h0 : W.decode d0 = some x00) (hR0 : x00.record = []) (hQ0 : x00.queue = [])
     {h : List (CommittedExecution E C)} (hl : Linked (some d0) h)
     (hB : ∀ c ∈ h, (W.program I τ).Translation c.view c.steps) : W.tool.Contract h :=
-  ⟨states_decode hget h0 hR0 hQ0 hl hB, record_monotone hget h0 hR0 hQ0 hl hB,
-    replies_grounded hrep hget h0 hR0 hQ0 hl hB, result_introduced hget h0 hR0 hQ0 hl hB,
-    uncertain_justified hrep hget h0 hR0 hQ0 hl hB⟩
+  contract_of_summaries hrep (summary hget h0 hR0 hQ0 hl hB)
 
 end ToolWitness
 
@@ -633,7 +623,7 @@ def Observable (W : ToolWitness E Msg S Key Req Res) : Prop :=
 
 /-- C9 validity of the Tool witness: the encoding decodes and is typed, and the acceptance
     policy is observable. Its transitions spawn nothing and read nothing. -/
-theorem wellFormed (hget : ∀ x, W.get (W.enc x) = some x) (hty : ∀ x, typeOf I (W.enc x) = some τ)
+theorem wellFormed (hget : ∀ x, W.decode (W.enc x) = some x) (hty : ∀ x, typeOf I (W.enc x) = some τ)
     (hobs : W.Observable) : (W.program I τ).WellFormed where
   dec_enc := hget
   typed := hty
@@ -679,10 +669,10 @@ variable {ℓ : MessageMultiset Msg → MessageMultiset Msg → Prop}
 theorem ToolWitness.satisfies_contract_throughout {W : ToolWitness (ChannelName E0 X) Msg S Key Req Res}
     {I : Instance (ChannelName E0 X) (MessageMultiset Msg)} {τ : I.T}
     {M0 : RawState4 U (ChannelName E0 X) (MessageMultiset Msg)} {tr : List (TraceStep Wk X U (ChannelName E0 X) (MessageMultiset Msg))}
-    (hrun : CoreRun ℓ M0 tr) (hv : Valid4 M0) (hrep : W.ProtocolReplies) (hget : ∀ x, W.get (W.enc x) = some x)
+    (hrun : CoreRun ℓ M0 tr) (hv : Valid4 M0) (hrep : W.ProtocolReplies) (hget : ∀ x, W.decode (W.enc x) = some x)
     {cre : ExecutorIdentity U}
     (hinit : ∀ t ≤ tr.length, ∀ d, creationData M0 (stateAt M0 tr t).k.J cre = some d →
-      ∃ x, W.get d = some x ∧ x.record = [] ∧ x.queue = [])
+      ∃ x, W.decode d = some x ∧ x.record = [] ∧ x.queue = [])
     (hB : SatisfiedThroughout (fun h => ∀ c ∈ h, (W.program I τ).Translation c.view c.steps) cre tr) :
     SatisfiedThroughout (fun h => W.tool.Contract h) cre tr := by
   intro t ht
