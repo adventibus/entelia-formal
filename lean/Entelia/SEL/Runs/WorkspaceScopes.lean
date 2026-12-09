@@ -1,7 +1,7 @@
 /-
-  Entelia-SEL — Realization run: Workspace narrowing and attachment (SEL7 W0–W3, SEL8)
+  Entelia-SEL — Realization run: Workspace narrowing and attachment (SEL11 W0–W3, SEL12)
 
-  The Workspace witness (SEL7, `WorkspaceWitness`) with two scripted clients (a witness choice,
+  The Workspace witness (SEL11, `WorkspaceWitness`) with two scripted clients (a witness choice,
   not an SEL concept). A concrete CEM instance with two types, both Standard Programs: the
   Workspace with files `{1 ↦ 10, 2 ↦ 20}`, `𝓕_op(s, read f, s', r) ⟺ s' = s ∧ r = content(f)`,
   issuance `𝓕_issue(s, σ, s', k) ⟺ s' = s ∧ k = σ` (an abstract credential: the scope it is for,
@@ -34,7 +34,7 @@
   `read_within_scope`, `read_outside_scope_refused`, `attach_credential`,
   `narrow_not_below_refused`.
 
-  External, not in the run: what the credential lets a Sandbox reach in its runtime. SEL8's
+  External, not in the run: what the credential lets a Sandbox reach in its runtime. SEL12's
   `H_K` (a credential for `(w, σ')` gives direct access to at most `σ'`) and the Sandbox's
   isolation are hypotheses on implementations outside the model; the run shows only that the
   credential issued is for a scope below the caller's.
@@ -42,6 +42,7 @@
 
 import Entelia.SEL.Witness.Workspace
 import Entelia.SEL.Proofs.ScopeAttenuation
+import Entelia.SEL.Runs.Support
 
 namespace Entelia.SEL.Runs.WorkspaceScopes
 
@@ -130,7 +131,6 @@ def e1 : E := .initial 1
 def e0p : Endpoint E := ⟨e0, .pos⟩
 def e0n : Endpoint E := ⟨e0, .neg⟩
 def e1p : Endpoint E := ⟨e1, .pos⟩
-def e1n : Endpoint E := ⟨e1, .neg⟩
 
 /-- The channel the Workspace allocates for the narrowed end: right `1`, its commit `1`,
     step `1`. -/
@@ -358,15 +358,6 @@ theorem payload_M0_empty (p : Endpoint E) : payloadAt M0 p = 0 := by
     intro h
     exact hc (by simpa [M0, SharedState.addChannelOrient, SharedState.addChannel, g0] using h)
 
-theorem executable_of {k : EMState Nat E D} {a : Nat} {cre : ExecutorIdentity Nat} (hd : a ∈ k.M.2.dom)
-    (hi : (identities M0 k.J).executor a = some cre) (hl : lastDeclaredContext cre k.J = none) :
-    Executable M0 k a :=
-  ⟨cre, hd, hi, fun V h => by rw [hl] at h; cases h⟩
-
-theorem updR_id (Λ : LocalView E D) : ViewAfterCommit id Λ Λ :=
-  ⟨rfl, fun r => ⟨fun h => ⟨r, h, renameEndpoint_id r⟩, fun ⟨r0, h, e⟩ => by rw [← e, renameEndpoint_id]; exact h⟩,
-    fun r0 _ => by rw [renameEndpoint_id]⟩
-
 def lrun (Λ : LocalView E D) (w : List (LocalStep E D)) : LocalView E D :=
   w.foldl (fun Λ s => (applyLocalStep Λ s).getD Λ) Λ
 
@@ -409,7 +400,7 @@ def s1 : S :=
   { s0 with right := setAt s0.right creC (some ⟨0, 0, 0, ΛC0, 0⟩), issued := fun y => s0.issued y ∨ y = 0 }
 
 theorem step1 : CEMStep ℓ M0 s0 (.acquire creC 0 0) s1 :=
-  .other (DEMStep.acquire (a := 0) rfl (by decide) (executable_of (cre := creC) (by decide) (by decide) rfl)
+  .other (DEMStep.acquire (a := 0) rfl (by decide) (executable_of_no_empty_record (cre := creC) (by decide) (by decide) rfl)
     (fun h => h)) (fun _ _ _ _ _ h => by cases h)
 
 theorem ΛC0_data : ΛC0.data = clEnc c0 := by decide
@@ -437,7 +428,7 @@ theorem realized_C1 : Execution ℓ k0.M 0 tC1 (applyPath k0.M tC1) :=
 
 theorem step2 : CEMStep ℓ M0 s1 (.commit creC 0 0 0 lwC1) s2 :=
   CEMStep.commit (a := 0) (ρ := id) (t := tC1) (r := some ΛC1) rfl (by decide) committable_C1
-    ⟨⟨rfl, rfl, rfl, rfl⟩, realized_C1⟩ ⟨creC, realized_C1, by decide, rfl, rfl⟩ ⟨ΛC1, updR_id _, rfl⟩
+    ⟨⟨rfl, rfl, rfl, rfl⟩, realized_C1⟩ ⟨creC, realized_C1, by decide, rfl, rfl⟩ ⟨ΛC1, viewAfterCommit_id _, rfl⟩
     (by simp [tC1, PrescribedNames, allocatedName])
 
 def s3 : S := { s2 with right := setAt s2.right creC none }
@@ -452,7 +443,7 @@ def s4 : S :=
   { s3 with right := setAt s3.right creW (some ⟨1, 1, 0, ΛW0, 1⟩), issued := fun y => s3.issued y ∨ y = 1 }
 
 theorem step4 : CEMStep ℓ M0 s3 (.acquire creW 1 1) s4 :=
-  .other (DEMStep.acquire (a := 1) rfl (by decide) (executable_of (cre := creW) (by decide) (by decide) rfl)
+  .other (DEMStep.acquire (a := 1) rfl (by decide) (executable_of_no_empty_record (cre := creW) (by decide) (by decide) rfl)
     (by rintro (h | h) <;> cases h)) (fun _ _ _ _ _ h => by cases h)
 
 theorem ΛW0_data : ΛW0.data = wsEnc w0 := by decide
@@ -481,7 +472,7 @@ theorem realized_W1 : Execution ℓ k1.M 1 tW1 (applyPath k1.M tW1) :=
 
 theorem step5 : CEMStep ℓ M0 s4 (.commit creW 1 1 0 lwW1) s5 :=
   CEMStep.commit (a := 1) (ρ := id) (t := tW1) (r := some ΛW1) rfl (by decide) committable_W1
-    ⟨⟨rfl, rfl, rfl, rfl⟩, realized_W1⟩ ⟨creW, realized_W1, by decide, rfl, rfl⟩ ⟨ΛW1, updR_id _, rfl⟩
+    ⟨⟨rfl, rfl, rfl, rfl⟩, realized_W1⟩ ⟨creW, realized_W1, by decide, rfl, rfl⟩ ⟨ΛW1, viewAfterCommit_id _, rfl⟩
     (by simp [tW1, PrescribedNames, allocatedName])
 
 theorem ΛW1_data : ΛW1.data = wsEnc w2 := rfl
@@ -518,7 +509,7 @@ theorem realized_W2 : Execution ℓ k2.M 1 tW2 (applyPath k2.M tW2) :=
 theorem step6 : CEMStep ℓ M0 s5 (.commit creW 1 1 1 lwW2) s6 :=
   CEMStep.commit (a := 1) (ρ := id) (t := tW2) (r := some ΛW2) rfl (by decide) committable_W2
     ⟨⟨0, f, rfl, rfl, rfl, rfl, (setAt_id_self f).symm⟩, realized_W2⟩ ⟨creW, realized_W2, by decide, rfl, rfl⟩
-    ⟨ΛW2, updR_id _, rfl⟩ (by simp [tW2, PrescribedNames, allocatedName, f])
+    ⟨ΛW2, viewAfterCommit_id _, rfl⟩ (by simp [tW2, PrescribedNames, allocatedName, f])
 
 def s7 : S := { s6 with right := setAt s6.right creW none }
 
@@ -532,7 +523,7 @@ def s8 : S :=
   { s7 with right := setAt s7.right creC (some ⟨0, 2, 0, ΛC2, 3⟩), issued := fun y => s7.issued y ∨ y = 2 }
 
 theorem step8 : CEMStep ℓ M0 s7 (.acquire creC 0 2) s8 :=
-  .other (DEMStep.acquire (a := 0) rfl (by decide) (executable_of (cre := creC) (by decide) (by decide) rfl)
+  .other (DEMStep.acquire (a := 0) rfl (by decide) (executable_of_no_empty_record (cre := creC) (by decide) (by decide) rfl)
     (by rintro ((h | h) | h) <;> cases h)) (fun _ _ _ _ _ h => by cases h)
 
 theorem ΛC2_data : ΛC2.data = clEnc c1 := by decide
@@ -577,7 +568,7 @@ theorem realized_C2 : Execution ℓ k3.M 0 tC2 (applyPath k3.M tC2) :=
 theorem step9 : CEMStep ℓ M0 s8 (.commit creC 0 2 0 lwC2) s9 :=
   CEMStep.commit (a := 0) (ρ := id) (t := tC2) (r := some ΛC3) rfl (by decide) committable_C2
     ⟨⟨rfl, rfl, rfl, 2, rfl, rfl, rfl, rfl, rfl⟩, realized_C2⟩ ⟨creC, realized_C2, by decide, rfl, rfl⟩
-    ⟨ΛC3, updR_id _, rfl⟩ (by simp [tC2, PrescribedNames, allocatedName])
+    ⟨ΛC3, viewAfterCommit_id _, rfl⟩ (by simp [tC2, PrescribedNames, allocatedName])
 
 def s10 : S := { s9 with right := setAt s9.right creC none }
 
@@ -591,7 +582,7 @@ def s11 : S :=
   { s10 with right := setAt s10.right creD (some ⟨2, 3, 0, ΛD0, 4⟩), issued := fun y => s10.issued y ∨ y = 3 }
 
 theorem step11 : CEMStep ℓ M0 s10 (.acquire creD 2 3) s11 :=
-  .other (DEMStep.acquire (a := 2) rfl (by decide) (executable_of (cre := creD) (by decide) (by decide) rfl)
+  .other (DEMStep.acquire (a := 2) rfl (by decide) (executable_of_no_empty_record (cre := creD) (by decide) (by decide) rfl)
     (by rintro (((h | h) | h) | h) <;> cases h)) (fun _ _ _ _ _ h => by cases h)
 
 theorem ΛD0_data : ΛD0.data = clEnc d0 := by decide
@@ -623,7 +614,7 @@ theorem realized_D1 : Execution ℓ k4.M 2 tD1 (applyPath k4.M tD1) :=
 
 theorem step12 : CEMStep ℓ M0 s11 (.commit creD 2 3 0 lwD1) s12 :=
   CEMStep.commit (a := 2) (ρ := id) (t := tD1) (r := some ΛD1) rfl (by decide) committable_D1
-    ⟨⟨rfl, rfl, rfl, rfl, rfl⟩, realized_D1⟩ ⟨creD, realized_D1, by decide, rfl, rfl⟩ ⟨ΛD1, updR_id _, rfl⟩
+    ⟨⟨rfl, rfl, rfl, rfl, rfl⟩, realized_D1⟩ ⟨creD, realized_D1, by decide, rfl, rfl⟩ ⟨ΛD1, viewAfterCommit_id _, rfl⟩
     (by simp [tD1, PrescribedNames, allocatedName])
 
 def s13 : S := { s12 with right := setAt s12.right creD none }
@@ -638,7 +629,7 @@ def s14 : S :=
   { s13 with right := setAt s13.right creW (some ⟨1, 4, 0, ΛW3, 5⟩), issued := fun y => s13.issued y ∨ y = 4 }
 
 theorem step14 : CEMStep ℓ M0 s13 (.acquire creW 1 4) s14 :=
-  .other (DEMStep.acquire (a := 1) rfl (by decide) (executable_of (cre := creW) (by decide) (by decide) rfl)
+  .other (DEMStep.acquire (a := 1) rfl (by decide) (executable_of_no_empty_record (cre := creW) (by decide) (by decide) rfl)
     (by rintro ((((h | h) | h) | h) | h) <;> cases h)) (fun _ _ _ _ _ h => by cases h)
 
 theorem ΛW3_data : ΛW3.data = wsEnc w3 := by decide
@@ -693,7 +684,7 @@ theorem realized_W3 : Execution ℓ k5.M 1 tW3 (applyPath k5.M tW3) :=
 theorem step15 : CEMStep ℓ M0 s14 (.commit creW 1 4 0 lwW3) s15 :=
   CEMStep.commit (a := 1) (ρ := id) (t := tW3) (r := some ΛW4) rfl (by decide) committable_W3
     ⟨⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩, realized_W3⟩ ⟨creW, realized_W3, by decide, rfl, rfl⟩
-    ⟨ΛW4, updR_id _, rfl⟩ (by simp [tW3, PrescribedNames, allocatedName])
+    ⟨ΛW4, viewAfterCommit_id _, rfl⟩ (by simp [tW3, PrescribedNames, allocatedName])
 
 theorem ΛW4_data : ΛW4.data = wsEnc v5 := rfl
 
@@ -723,7 +714,7 @@ theorem realized_W4 : Execution ℓ k6.M 1 tW4 (applyPath k6.M tW4) :=
 
 theorem step16 : CEMStep ℓ M0 s15 (.commit creW 1 4 1 lwW4) s16 :=
   CEMStep.commit (a := 1) (ρ := id) (t := tW4) (r := some ΛW5) rfl (by decide) committable_W4
-    ⟨⟨rfl, rfl, rfl, rfl⟩, realized_W4⟩ ⟨creW, realized_W4, by decide, rfl, rfl⟩ ⟨ΛW5, updR_id _, rfl⟩
+    ⟨⟨rfl, rfl, rfl, rfl⟩, realized_W4⟩ ⟨creW, realized_W4, by decide, rfl, rfl⟩ ⟨ΛW5, viewAfterCommit_id _, rfl⟩
     (by simp [tW4, PrescribedNames, allocatedName])
 
 theorem ΛW5_data : ΛW5.data = wsEnc v6 := rfl
@@ -749,7 +740,7 @@ theorem realized_W5 : Execution ℓ k7.M 1 tW5 (applyPath k7.M tW5) :=
 
 theorem step17 : CEMStep ℓ M0 s16 (.commit creW 1 4 2 lwW5) s17 :=
   CEMStep.commit (a := 1) (ρ := id) (t := tW5) (r := some ΛW6) rfl (by decide) committable_W5
-    ⟨⟨rfl, rfl⟩, realized_W5⟩ ⟨creW, realized_W5, by decide, rfl, rfl⟩ ⟨ΛW6, updR_id _, rfl⟩
+    ⟨⟨rfl, rfl⟩, realized_W5⟩ ⟨creW, realized_W5, by decide, rfl, rfl⟩ ⟨ΛW6, viewAfterCommit_id _, rfl⟩
     (by simp [tW5, PrescribedNames, allocatedName])
 
 theorem ΛW6_data : ΛW6.data = wsEnc v7 := rfl
@@ -775,7 +766,7 @@ theorem realized_W6 : Execution ℓ k8.M 1 tW6 (applyPath k8.M tW6) :=
 
 theorem step18 : CEMStep ℓ M0 s17 (.commit creW 1 4 3 lwW6) s18 :=
   CEMStep.commit (a := 1) (ρ := id) (t := tW6) (r := some ΛW7) rfl (by decide) committable_W6
-    ⟨⟨rfl, rfl⟩, realized_W6⟩ ⟨creW, realized_W6, by decide, rfl, rfl⟩ ⟨ΛW7, updR_id _, rfl⟩
+    ⟨⟨rfl, rfl⟩, realized_W6⟩ ⟨creW, realized_W6, by decide, rfl, rfl⟩ ⟨ΛW7, viewAfterCommit_id _, rfl⟩
     (by simp [tW6, PrescribedNames, allocatedName])
 
 theorem ΛW7_data : ΛW7.data = wsEnc v8 := rfl
@@ -806,7 +797,7 @@ theorem realized_W7 : Execution ℓ k9.M 1 tW7 (applyPath k9.M tW7) :=
 
 theorem step19 : CEMStep ℓ M0 s18 (.commit creW 1 4 4 lwW7) s19 :=
   CEMStep.commit (a := 1) (ρ := id) (t := tW7) (r := some ΛW8) rfl (by decide) committable_W7
-    ⟨⟨rfl, rfl, rfl, rfl⟩, realized_W7⟩ ⟨creW, realized_W7, by decide, rfl, rfl⟩ ⟨ΛW8, updR_id _, rfl⟩
+    ⟨⟨rfl, rfl, rfl, rfl⟩, realized_W7⟩ ⟨creW, realized_W7, by decide, rfl, rfl⟩ ⟨ΛW8, viewAfterCommit_id _, rfl⟩
     (by simp [tW7, PrescribedNames, allocatedName])
 
 theorem ΛW8_data : ΛW8.data = wsEnc v9 := rfl
@@ -832,7 +823,7 @@ theorem realized_W8 : Execution ℓ k10.M 1 tW8 (applyPath k10.M tW8) :=
 
 theorem step20 : CEMStep ℓ M0 s19 (.commit creW 1 4 5 lwW8) s20 :=
   CEMStep.commit (a := 1) (ρ := id) (t := tW8) (r := some ΛW9) rfl (by decide) committable_W8
-    ⟨⟨rfl, rfl⟩, realized_W8⟩ ⟨creW, realized_W8, by decide, rfl, rfl⟩ ⟨ΛW9, updR_id _, rfl⟩
+    ⟨⟨rfl, rfl⟩, realized_W8⟩ ⟨creW, realized_W8, by decide, rfl, rfl⟩ ⟨ΛW9, viewAfterCommit_id _, rfl⟩
     (by simp [tW8, PrescribedNames, allocatedName])
 
 def s21 : S := { s20 with right := setAt s20.right creW none }
@@ -988,7 +979,7 @@ theorem workspace_contract_nil : WW.service.Contract [] where
 theorem creation_w (t : Nat) : creationData M0 (stateAt M0 tr t).k.J creW = some (wsEnc w0) :=
   (by decide : M0.2.lookup 1 = some (wsEnc w0))
 
-/-- **SEL7 (T0–T3, W0–W3) on the run** (`WorkspaceWitness.satisfies_contract`), on the
+/-- **SEL11 (T0–T3, W0–W3) on the run** (`WorkspaceWitness.satisfies_contract`), on the
     Workspace's retained history at every prefix: the narrowing, the operation within the
     narrowed scope and the attachment are introduced as W1–W3 require. -/
 theorem workspace_satisfies_contract_throughout : SatisfiedThroughout (fun h => WW.service.Contract h) creW tr := by
@@ -1050,7 +1041,7 @@ theorem scope_attenuation_on_run (t : Nat) (ht : t ≤ tr.length) :
 
 /-! ## Computed on the run -/
 
-/-- Computed: the Workspace's initial data satisfy SEL7's initial-state condition: the scope
+/-- Computed: the Workspace's initial data satisfy SEL11's initial-state condition: the scope
     record decodes and names only `c`'s end `e₀⁻`. -/
 theorem initial_scopes : WW.service.InitialScopes (wsEnc w0) [e0n] := by
   refine ⟨fun p => findKey p w0.scopes, scopeRecord_w0, fun e σ h => ?_⟩

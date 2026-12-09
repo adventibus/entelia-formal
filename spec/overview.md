@@ -1,6 +1,6 @@
 # Entelia — Overview
 
-**Formal specification v0.1.0 (2026-12-08): Foundations, EM, DEM, SEM, CEM and Entelia-Core; Entelia-SEL not included · Verification roadmap** · Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
+**Formal specification v0.1.1, in preparation (not released): Foundations, EM, DEM, SEM, CEM, Entelia-Core and Entelia-SEL. v0.1.0 (2026-12-08) released the models through Entelia-Core; v0.1.1 adds Entelia-SEL and consolidates the documents, with every lower model unchanged.** · Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
 
 ## 1. Purpose and the mathematical models
 
@@ -25,7 +25,7 @@ Entelia is specified as four general mathematical models, the concrete machine t
 | **Specialized Executor Machine** (SEM) | What does each executor compute? | The execution semantics of developer-defined programs, selected by the type carried in executor data: specialization and conformance only | [`specialized.md`](specialized.md) | `Entelia/Specialized/` |
 | **Concrete Executor Machine** (CEM) | On which machine does the actual system run? | The SEM instantiated as a common execution environment: data representation, open types, the uniform execution contract, interfaces, conditions on an initial configuration; registration, discovery and provisioning shown expressible by witness programs | [`cem.md`](cem.md) | `Entelia/CEM/` |
 | **Entelia-Core** (formal specification) | How is the actual system composed? | The Standard Program Model, interaction and external implementation contracts, the bootstrap ($u$ and Root), and the system programs User, Root and Generic Provider | [`core.md`](core.md) | `Entelia/Core/` |
-| **Entelia-SEL** (formal contracts) | Which standard functionality does Entelia provide? | The contracts of Session, Agent, Tool, Workspace, Sandbox and Model with external implementations | [`sel.md`](sel.md) (draft, not in v0.1.0) | not yet |
+| **Entelia-SEL** (formal contracts) | Which standard functionality does Entelia provide? | Ordinary programs and interoperability contracts on Core: external authorization, the call protocol, Tool, the standard environment (registries, resolution, membership), configured provisioning, Session and the User executor, discovery, Auth Service, User Interaction, Workspace, Sandbox, Agent, external functionality, confinement | [`sel.md`](sel.md) | `Entelia/SEL/` |
 
 **Executor and Worker.** An executor is the logical subject of computation: it exists in the machine, from Spawn to termination, with private data, endpoints and ownership. A Worker is the physical realization of that computation, abstracted: it may fail and be replaced, and its temporary state is not part of the machine. $\mathsf M_0$–$\mathsf M_5$ define the executors' computations; the EM is the first model with a Worker. Its question is how the semantics of the logical machine is kept against the behaviour and failure of physical Workers; atomicity, durability and robustness are the guarantees that separation needs.
 
@@ -79,25 +79,25 @@ An API exposes the CEM's semantics; it creates no execution semantics of its own
 
 ### 1.2 Entelia-SEL
 
-SEL is the set of standard executors defined with the Core SDK on Entelia-Core: Session Provider and Session (per-user environments), Agent (harness, reasoning, planning, context management, subagent orchestration) and Tool (environment interaction: Workspace, Model, MCP, Sandbox, human interaction). **SEL uses no special Core privilege and no private operation:** every SEL executor is one a developer could implement with the Core SDK. Core stays independent of changes in Agent technology; new harnesses, MCP implementations, model providers or workspace backends extend SEL only.
+**Boundary.** The execution model and its contract are complete through Entelia-Core. SEL is a library of ordinary programs and interoperability contracts over unchanged Engine semantics (`sel.md` SEL0): it is never a condition for execution, adds no operation, state, transition or privilege, and imposes no scheduling, activation or Agent-architecture pattern; the execution patterns it describes are optional, each under its own hypotheses (`sel.md` SEL17). Every SEL program is one a developer could write with the Core SDK. Core stays independent of changes in Agent technology; new harnesses, MCP implementations, model providers or workspace backends extend SEL only.
 
-Each standard executor can have a formal contract:
+**Content** (`sel.md`):
 
-| Executor | Contract |
+| Part | Sections |
 |---|---|
-| Agent | preservation of execution state; consistency of interaction |
-| Tool | relation between external effects and logical execution |
-| Workspace | access control, data isolation, concurrent access |
-| Model | correspondence of model requests and responses |
-| MCP | external service calls and handling of their results |
-| Sandbox | isolation of the external execution environment |
-| Human interaction | exact pairing of user requests and responses |
+| Interfaces, external authorization, the call protocol and keyed grounding, Tool | SEL1–SEL4 |
+| The standard environment: standard registry, hierarchical resolution, member record, member migration | SEL5 |
+| Configured provisioning; Session $(R,U,\mathcal P)$: a standard registry $R$, a User executor $U$ and the Session Provider's policy | SEL6, SEL7 |
+| Discovery (descriptions, listing), Auth Service and credential mediation, User Interaction | SEL8–SEL10 |
+| Workspace (scopes), attachment and Sandbox, Agent and the pure standard Agent, external functionality | SEL11–SEL15 |
+| Optional patterns, standard configuration, confinement | SEL16–SEL19 |
+| Theorems SEL-1–SEL-21, formalization, acceptance runs S5-A–S5-H | SEL20–SEL22 |
 
-Core's formal safety does not extend to external services or physical sandboxes: those need implementation contracts of their own.
+Core's formal safety does not extend to external services or physical sandboxes: SEL states what it needs of them as hypotheses on the Workers of the programs that use them ($H_{\mathrm{NR}}$, $H_{\mathrm{scope}}$ and the external implementation contracts of `core.md` C3.7).
 
 **What is an executor.** Not every computation or external interaction is an executor. An executor is for a logical subject that needs, on its own, some of: durable state, an independent lifecycle, distributed execution, recovery from Worker failure, interaction over channels, atomic history. Everything else is ordinary code the Worker runs within one local execution (Compute, unrestricted in Core): parsing, token validation, an OIDC login, a protocol client, library calls. An external call made inside a local execution is an external effect: whether it may be repeated after a Worker failure is the contract of the executor's type. SEL introduces no executor kind that this test does not require.
 
-The reasons for the current EM and DEM are in [`redesign.md`](redesign.md).
+The reasons for the current EM and DEM are in [`../reports/2026-12-05-redesign-rationale.md`](../reports/2026-12-05-redesign-rationale.md).
 
 ## 2. Relations between the models
 
@@ -111,12 +111,13 @@ The relations differ in kind. Only the Foundations are a chain of one-step refin
 | DEM $\to$ EM, transitions | stuttering projection | The projection $e\mapsto k_e$ maps every DEM transition to no change (acquire, release, revoke), an EM commit, an EM empty commit or an EM restore (D-1); every reachable DEM state has a reachable EM state (D-1 corollary). | yes |
 | DEM $\to$ EM, realization | realization | A local execution built on an activation's view is realized as an EM commit on the actual, later state, with the arrivals since observation kept exactly (D-T, D-T exactness, D-I, D-T at the DEM); every local execution under a held right is committable. Every held right stays related to the actual state (D-4, from D-V1 and D-V2). | yes |
 | CEM $\to$ SEM | instantiation | The CEM fixes $\mathcal I_{\mathrm{CEM}}$ (types open) and its execution contract; every SEM result holds for it. | yes (`CEM/`): G2–G6 |
-| Core $\to$ CEM | composition | Core's programs are SEM programs on the CEM (P-1); its bootstrap is a CEM initial configuration; its theorems use the CEM's as lemmas. | in part (`Core/`): C-L1–C-L7 |
+| Core $\to$ CEM | composition | Core's programs are SEM programs on the CEM (P-1); its bootstrap is a CEM initial configuration; its theorems use the CEM's as lemmas. | yes (`Core/`) |
+| SEL $\to$ Core | ordinary programs | SEL's programs are Standard Programs or SEM programs on the CEM, composed under Core's contracts; SEL changes no Core definition or theorem. | yes (`SEL/`): SEL-3, SEL-4, SEL-6, SEL-10 item 1, SEL-11–SEL-16, SEL-18, SEL-21 in Lean (some in part), the others derived (`sel.md` SEL20, SEL21.2) |
 | SEM $\to$ DEM | program conformance | The SEM adds no state and no transition. Its program relation $\mathcal B$ selects, by type, which local executions an executor's program may commit, including the empty one; every program execution is locally legal. Its guarantees hold for DEM runs in which the commits of the named executors conform. | yes (`Specialized/`): S-1–S-3 |
 
 ## 3. Identifiers
 
-Statements and sections are labelled by model: E-… and E0–E12 for the EM, D-… and D0–D12 for the DEM, S-… and S0–S10 for the SEM, K0–K11 for the CEM, C0–C12 for Entelia-Core, SEL0–SEL8 for Entelia-SEL. Labels stay in doc comments and in each specification's label → Lean table; a Lean name says what its object is, for example `commit_refines_m5` (E-A2), `held_views_related` (D-4), `type_stability` (S-1), `message_provenance` (G5), `system_composition` (C6.4). The vocabulary is the glossary of `reports/naming/proposal.md` §2.
+Statements and sections are labelled by model: E-… and E0–E12 for the EM, D-… and D0–D12 for the DEM, S-… and S0–S10 for the SEM, K0–K11 for the CEM, C0–C12 for Entelia-Core, SEL0–SEL24 and SEL-1–SEL-21 for Entelia-SEL. Labels stay in doc comments and in each specification's label → Lean table; a Lean name says what its object is, for example `commit_refines_m5` (E-A2), `held_views_related` (D-4), `type_stability` (S-1), `message_provenance` (G5), `system_composition` (C6.4). The vocabulary is the glossary of `reports/naming/proposal.md` §2.
 
 ## 4. Verification state
 
@@ -132,9 +133,9 @@ Statements and sections are labelled by model: E-… and E0–E12 for the EM, D-
 | 6 | SEM Lean, concrete run, review | Done 2026-12-06 ([`specialized.md`](specialized.md) S8) |
 | 7 | CEM specification (formerly Entelia-Core) | Approved 2026-12-06, rewritten after review ([`cem.md`](cem.md) K11) |
 | 8 | CEM Lean, concrete run, review | Done and closed 2026-12-06 ([`cem.md`](cem.md) K10) |
-| 9 | Entelia-Core specification and Lean | Restructured 2026-12-07 ([`core.md`](core.md)): reordered 2026-12-07 into System Model (C0–C8), Programming Model (C9), Interfaces (C10), witnesses and records (C11, C12); C9 closed; C2–C6 contracts approved; contracts, witnesses and realization runs A–E formalized; closed 2026-12-07 after the closing review (C12.3); released in v0.1.0 |
+| 9 | Entelia-Core specification and Lean | Restructured 2026-12-07 ([`core.md`](core.md)): reordered 2026-12-07 into System Model (C0–C8), Programming Model (C9), Interfaces (C10), witnesses and records (C11, C12); C9 closed; C2–C6 contracts approved; contracts, witnesses and realization runs A–E formalized; closed 2026-12-07 (C12.3); released in v0.1.0 |
 | 10 | Core API specification | After the Core formal specification |
-| 11 | Entelia-SEL formal contracts | Next version; not in v0.1.0 ([`sel.md`](sel.md), draft) |
+| 11 | Entelia-SEL specification, Lean, witnesses, acceptance runs | Done 2026-12-09 ([`sel.md`](sel.md) SEL20–SEL22); consolidated for v0.1.1, in preparation, not released |
 
 Every Lean change keeps the gates of `CLAUDE.md`: a clean build, no `sorry`, `admit` or `axiom`, `#print axioms` limited to `propext` and `Quot.sound`, and `leanchecker`.
 

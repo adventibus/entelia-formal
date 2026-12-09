@@ -94,10 +94,6 @@ variable {W X U E0 Msg : Type} [DecidableEq U] [DecidableEq E0] [DecidableEq X] 
 local notation "E" => ChannelName E0 X
 local notation "C" => MessageMultiset Msg
 
-/-- Executor `cre` exists at trace index `j`. -/
-def ExistsAt (M0 : RawState4 U E C) (tr : List (TraceStep W X U E C)) (j : Nat) (cre : ExecutorIdentity U) : Prop :=
-  ∃ b, (identities M0 (stateAt M0 tr j).k.J).executor b = some cre
-
 /-- Executor `cre` has data `d` at trace index `j`. -/
 def DataAt (M0 : RawState4 U E C) (tr : List (TraceStep W X U E C)) (j : Nat) (cre : ExecutorIdentity U) (d : C) : Prop :=
   ∃ b, (identities M0 (stateAt M0 tr j).k.J).executor b = some cre ∧ (stateAt M0 tr j).k.M.2.lookup b = some d

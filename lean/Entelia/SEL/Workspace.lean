@@ -1,5 +1,5 @@
 /-
-  Entelia-SEL — Workspace: resource, service and scopes (`spec/sel.md` SEL7)
+  Entelia-SEL — Workspace: resource, service and scopes (`spec/sel.md` SEL11)
 
   The Workspace resource is external (identifier `w`, operations, `H_W`); the Workspace
   service is an ordinary executor exposing it: a Tool (SEL4) whose requests are `op(o)`,
@@ -43,14 +43,14 @@ local notation "C" => MessageMultiset Msg
 
 namespace Workspace
 
-/-- SEL7: scopes, a preorder `⊑`, and `within(o, σ)`: operation `o` lies in scope `σ`. -/
+/-- SEL11: scopes, a preorder `⊑`, and `within(o, σ)`: operation `o` lies in scope `σ`. -/
 structure Scopes (Scope Op : Type) where
   le : Scope → Scope → Prop
   le_refl : ∀ σ, le σ σ
   le_trans : ∀ σ₁ σ₂ σ₃, le σ₁ σ₂ → le σ₂ σ₃ → le σ₁ σ₃
   within : Op → Scope → Prop
 
-/-- SEL7, scope compatibility: `σ' ⊑ σ ∧ within(o, σ') → within(o, σ)`. A condition on the
+/-- SEL11, scope compatibility: `σ' ⊑ σ ∧ within(o, σ') → within(o, σ)`. A condition on the
     instance's parameters, not on executions. -/
 def Scopes.Compatible {Scope Op : Type} (Sc : Scopes Scope Op) : Prop :=
   ∀ o σ' σ, Sc.le σ' σ → Sc.within o σ' → Sc.within o σ
@@ -61,13 +61,13 @@ theorem Scopes.within_of_le {Scope Op : Type} {Sc : Scopes Scope Op} (hc : Sc.Co
     {o : Op} {σ' σ : Scope} (hle : Sc.le σ' σ) (hw : Sc.within o σ') : Sc.within o σ :=
   hc o σ' σ hle hw
 
-/-- SEL7: the service's requests. -/
+/-- SEL11: the service's requests. -/
 inductive Request (Op Scope : Type) where
   | op (o : Op)
   | narrow (σ : Scope)
   | attach (σ : Scope)
 
-/-- SEL7: the service's results: an operation's outcome, the narrowed end `ē` handed to the
+/-- SEL11: the service's results: an operation's outcome, the narrowed end `ē` handed to the
     requester, or a credential. -/
 inductive Result (E Out Cred : Type) where
   | outcome (r : Out)
@@ -76,7 +76,7 @@ inductive Result (E Out Cred : Type) where
 
 end Workspace
 
-/-- SEL7: a Workspace service: its scopes, its operations `Fop`, credential issuance
+/-- SEL11: a Workspace service: its scopes, its operations `Fop`, credential issuance
     `Fissue` with the scope a credential is for (`credentialFor`), its effect class (one per
     Tool, SEL4), the decoders of its Tool state and of its scope record, the call protocol and
     its acceptance policy. -/
@@ -95,7 +95,7 @@ namespace Workspace
 
 variable {S Key Op Scope Out Cred : Type} (W : Workspace E Msg S Key Op Scope Out Cred)
 
-/-- SEL7 `𝓕_W`: operations by `Fop`; narrowing leaves the state unchanged and names an
+/-- SEL11 `𝓕_W`: operations by `Fop`; narrowing leaves the state unchanged and names an
     endpoint (which one is W1's); attachment issues a credential by `Fissue`. -/
 def F : S → Request Op Scope → S → Result E Out Cred → Prop
   | s, .op o, s', .outcome r => W.Fop s o s' r
@@ -134,7 +134,7 @@ def Introduces (cm : CommittedExecution E C) (cb : Endpoint E) (κ : Key) (q : R
   ∃ st st', W.tool.viewState cm = some st ∧ W.tool.finalState cm = some st' ∧
     st'.record cb κ = some (.done q r) ∧ ∀ q' r', st.record cb κ ≠ some (.done q' r')
 
-/-- SEL7, the initial-state condition ("`Init` gives scopes for initial ends only"): the scope
+/-- SEL11, the initial-state condition ("`Init` gives scopes for initial ends only"): the scope
     record of the initial data `v` decodes, and names only endpoints of `ends`, the child's
     initial ends. Decoding is part of the condition, so it is not met vacuously by data with
     no scope record.
@@ -143,7 +143,7 @@ def Introduces (cm : CommittedExecution E C) (cb : Endpoint E) (κ : Key) (q : R
 def InitialScopes (v : C) (ends : List (Endpoint E)) : Prop :=
   ∃ sc, W.scopeRecord v = some sc ∧ ∀ e σ, sc e = some σ → e ∈ ends
 
-/-- SEL7 W0: scope entries are kept; a new entry `scope(e) = σ` is set only for the service's
+/-- SEL11 W0: scope entries are kept; a new entry `scope(e) = σ` is set only for the service's
     new end `e = ⟨f, sg⟩` of a dup across one of its ends `c̄` in that commit, the commit
     introducing the narrowing result `done(narrow(σ), ⟨f, sg.flip⟩)` for some `(c̄, κ)`. -/
 def ScopeRecordKept (h : List (CommittedExecution E C)) : Prop :=
@@ -153,7 +153,7 @@ def ScopeRecordKept (h : List (CommittedExecution E C)) : Prop :=
       ∃ (j : Nat), ∃ cb f sg κ, cm.steps[j]? = some (LocalStep.duplicate cb f sg) ∧ e = ⟨f, sg⟩ ∧
         W.Introduces cm cb κ (.narrow σ) (.narrowed ⟨f, sg.flip⟩)
 
-/-- SEL7 W1: a narrowing result `done(narrow(σ'), ē)` for `(c̄, κ)` is introduced only by a
+/-- SEL11 W1: a narrowing result `done(narrow(σ'), ē)` for `(c̄, κ)` is introduced only by a
     commit that dups across `c̄`, allocating `e` for the service and `ē` for the owner of `c`,
     and records `scope(e) = σ'`, with `scope(c̄) = σ` in its view and `σ' ⊑ σ`, and that rests
     on a read of `call(κ, narrow(σ'))` through `c̄`, in it or earlier, accepted on the view at
@@ -166,20 +166,20 @@ def NarrowingIntroduced (h : List (CommittedExecution E C)) : Prop :=
     ∃ ro, ReadOccurrence h ro cb ∧ W.protocol.call ro.message = some (κ, .narrow σ') ∧ ro.step.1 ≤ k ∧
       ∃ Λ, viewAt h ro.step = some Λ ∧ W.accepts Λ cb (.narrow σ')
 
-/-- SEL7 W2 (fail-closed): an operation result for a call read through `c̄` is introduced
+/-- SEL11 W2 (fail-closed): an operation result for a call read through `c̄` is introduced
     only if `scope(c̄)` is defined in the view and `within(o, scope(c̄))`. -/
 def OperationsWithinScope (h : List (CommittedExecution E C)) : Prop :=
   ∀ cm ∈ h, ∀ cb κ o r, W.Introduces cm cb κ (.op o) r →
     ∃ sc σ, W.viewScopes cm = some sc ∧ sc cb = some σ ∧ W.scopes.within o σ
 
-/-- SEL7 W3: a credential result for `attach(σ')` through `c̄` is introduced only if
+/-- SEL11 W3: a credential result for `attach(σ')` through `c̄` is introduced only if
     `scope(c̄) = σ` in the view, `σ' ⊑ σ`, and the credential is for `σ'`. -/
 def AttachmentWithinScope (h : List (CommittedExecution E C)) : Prop :=
   ∀ cm ∈ h, ∀ cb κ σ' r, W.Introduces cm cb κ (.attach σ') r →
     ∃ sc σ k, W.viewScopes cm = some sc ∧ sc cb = some σ ∧ W.scopes.le σ' σ ∧
       r = .credential k ∧ W.credentialFor k σ'
 
-/-- SEL7: the Workspace contract on a retained history: the Tool contract T0–T3 and W0–W3. -/
+/-- SEL11: the Workspace contract on a retained history: the Tool contract T0–T3 and W0–W3. -/
 structure Contract (h : List (CommittedExecution E C)) : Prop where
   tool : W.tool.Contract h
   scopesDecode : W.ScopesDecode h

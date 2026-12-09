@@ -1,5 +1,5 @@
 /-
-  Entelia-SEL — Proofs: SEL-4, call correspondence (`spec/sel.md` SEL12)
+  Entelia-SEL — Proofs: SEL-4, call correspondence (`spec/sel.md` SEL20)
 
   `call_correspondence : CallCorrespondence ℓ M0 P`, the approved proposition, unchanged.
 

@@ -1,0 +1,38 @@
+Semantic audit, v0.1.1 consolidation (Entelia-SEL)
+before: develop 476b37d; after: chore/v0.1.1 (commits A, B, C)
+tool: reports/naming/audit/compare.py with reports/v0.1.1/{name-map,module-map,removed}.json
+compare.py: before 22112 after 22092 missing 23 new 3 differing 0
+declarations removed (removed.json): 70
+
+MISSING beyond removed.json: compiler-generated auxiliaries of removed declarations
+  Entelia.SEL.Runs.Agentic.updR_id.match_1_1 <- Entelia.SEL.Runs.Agentic.updR_id
+  Entelia.SEL.Runs.AgenticFiles.boolC._proof_1 <- Entelia.SEL.Runs.AgenticFiles.boolC
+  Entelia.SEL.Runs.AgenticFiles.optC._proof_1 <- Entelia.SEL.Runs.AgenticFiles.optC
+  Entelia.SEL.Runs.AgenticFiles.optC.match_1 <- Entelia.SEL.Runs.AgenticFiles.optC
+  Entelia.SEL.Runs.AgenticFiles.unitC._proof_1 <- Entelia.SEL.Runs.AgenticFiles.unitC
+  Entelia.SEL.Runs.AgenticFiles.updR_id.match_1_1 <- Entelia.SEL.Runs.AgenticFiles.updR_id
+  Entelia.SEL.Runs.AgenticResources.updR_id.match_1_1 <- Entelia.SEL.Runs.AgenticResources.updR_id
+  Entelia.SEL.Runs.Confinement.updR_id.match_1_1 <- Entelia.SEL.Runs.Confinement.updR_id
+  Entelia.SEL.Runs.CredentialFlow.updR_id.match_1_1 <- Entelia.SEL.Runs.CredentialFlow.updR_id
+  Entelia.SEL.Runs.Environments.updR_id.match_1_1 <- Entelia.SEL.Runs.Environments.updR_id
+  Entelia.SEL.Runs.EnvironmentsAdmin.updR_id.match_1_1 <- Entelia.SEL.Runs.EnvironmentsAdmin.updR_id
+  Entelia.SEL.Runs.Forwarding.updR_id.match_1_1 <- Entelia.SEL.Runs.Forwarding.updR_id
+  Entelia.SEL.Runs.Migration.updR_id.match_1_1 <- Entelia.SEL.Runs.Migration.updR_id
+  Entelia.SEL.Runs.Recovery.updR_id.match_1_1 <- Entelia.SEL.Runs.Recovery.updR_id
+  Entelia.SEL.Runs.RegistryCreate.updR_id.match_1_1 <- Entelia.SEL.Runs.RegistryCreate.updR_id
+  Entelia.SEL.Runs.Resolution.updR_id.match_1_1 <- Entelia.SEL.Runs.Resolution.updR_id
+  Entelia.SEL.Runs.Routing.updR_id.match_1_1 <- Entelia.SEL.Runs.Routing.updR_id
+  Entelia.SEL.Runs.UserInteraction.updR_id.match_1_1 <- Entelia.SEL.Runs.UserInteraction.updR_id
+  Entelia.SEL.Runs.WorkspaceScopes.updR_id.match_1_1 <- Entelia.SEL.Runs.WorkspaceScopes.updR_id
+  Entelia.SEL.Witness.AgentWitness.readsOf_outSteps._f <- Entelia.SEL.Witness.AgentWitness.readsOf_outSteps
+  Entelia.SEL.Witness.AgentWitness.readsOf_outSteps.match_1_1 <- Entelia.SEL.Witness.AgentWitness.readsOf_outSteps
+  Entelia.SEL.Witness.AgentWitness.readsOf_transferSteps._f <- Entelia.SEL.Witness.AgentWitness.readsOf_transferSteps
+  Entelia.SEL.Witness.AgentWitness.readsOf_transferSteps.match_1_1 <- Entelia.SEL.Witness.AgentWitness.readsOf_transferSteps
+
+NEW: the shared run facts of commit C (Runs/Support.lean) and their auxiliaries
+  Entelia.SEL.Runs.executable_of_no_empty_record 
+  Entelia.SEL.Runs.viewAfterCommit_id 
+  Entelia.SEL.Runs.viewAfterCommit_id.match_1_1 
+
+differing records (type, value, inductive data, axioms) among retained constants: 0
+RESULT: PASS

@@ -3,7 +3,7 @@
   definitions only)
 
   An Auth Service is a Tool (T0–T3) whose external function is an identity provider, policy
-  engine or credential manager. SEL1's relations are unchanged; the service's results are
+  engine or credential manager. SEL2's relations are unchanged; the service's results are
   constrained by them through its external semantics `𝓕_T`: every result `r` the Tool can
   introduce for a request `q` (`(s, q, s', r) ∈ 𝓕_T`) is related to `q` by `AuthRelation`. With
   T1 (`RepliesGrounded`) and SEL-4, an ok-reply received from a conforming Auth Service
@@ -45,7 +45,7 @@ inductive Result (Usr Cl Ref Flow : Type) where
   | credential (ι : Ref)
   | pending (f : Flow)
 
-/-- D5: the external relations an Auth Service answers by: SEL1's `Auth` and `Allow`, the
+/-- D5: the external relations an Auth Service answers by: SEL2's `Auth` and `Allow`, the
     access decision `access(r, σ)`, the delegation relation (`delegates ctx u c q`: context `ctx`
     is a delegation from user `u` with claims `c` covering `q`), `CredentialFor(ι, u, r, σ)`,
     the flow started for `(u, r, σ)` (`flowFor`), and its external completion (`completed`;

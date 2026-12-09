@@ -1,0 +1,12 @@
+old	new	note
+Entelia.SEL.Runs.Interaction.*	Entelia.SEL.Runs.UserInteraction.*	namespace of Runs/UserInteraction.lean (module path unchanged)
+Entelia.SEL.Runs.Bootstrap.root_satisfies_contract_throughout	Entelia.Core.Runs.Composition.registry_satisfies_contract_throughout	S5-A "contract R for Root": the Core run C theorem, applied unchanged
+Entelia.SEL.ownerIs_unique	Entelia.Core.ownerIs_unique	identical statement
+Entelia.SEL.lt_of_getElem?_some	Entelia.Core.lt_length_of_getElem?_eq_some	identical statement
+Entelia.SEL.newOwner_cases	Entelia.Execution.newOwner_cases	identical statement
+Entelia.SEL.Witness.SessionProviderWitness.sign_flip_ne	Entelia.Foundation.Sign.flip_ne_self	identical statement
+Entelia.SEL.Witness.StandardRegistryWitness.core_entry	Entelia.SEL.Witness.StandardRegistryWitness.entry_of	identical statement
+Entelia.SEL.ExistsAt	(removed)	unused; DataAt kept
+Entelia.SEL.Runs.*.updR_id	Entelia.SEL.Runs.viewAfterCommit_id	shared in Runs/Support.lean
+Entelia.SEL.Runs.*.executable_of	Entelia.SEL.Runs.executable_of_no_empty_record	shared in Runs/Support.lean
+(new module)	lean/Entelia/SEL/Runs/Support.lean	two shared run facts

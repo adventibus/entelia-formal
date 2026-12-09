@@ -700,14 +700,14 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Core.Runs.ExternalProvisioning.provider_satisfies_contract_throughout
 #print axioms Entelia.Core.Runs.ExternalProvisioning.histP
 
--- Entelia-SEL: definitions (`spec/sel.md` SEL1–SEL5, stage L1)
+-- Entelia-SEL: definitions (`spec/sel.md` SEL2–SEL13, stage L1)
 #print axioms Entelia.SEL.not_authorized_of_invalid
 #print axioms Entelia.SEL.keyedGrounded_of_no_reply
--- Entelia-SEL revision 4: definitions (SEL6, SEL7, SEL9, stage L1 extension)
+-- Entelia-SEL revision 4: definitions (SEL8, SEL11, SEL6, stage L1 extension)
 #print axioms Entelia.SEL.Describing.empty_listing_of_no_entry
 #print axioms Entelia.SEL.Workspace.F_narrow
 #print axioms Entelia.SEL.Workspace.Scopes.within_of_le
--- Entelia-SEL: general theorems (`spec/sel.md` SEL12, stage L2)
+-- Entelia-SEL: general theorems (`spec/sel.md` SEL20, stage L2)
 #print axioms Entelia.SEL.tool_record_correctness
 #print axioms Entelia.SEL.scope_attenuation
 #print axioms Entelia.SEL.call_correspondence
@@ -764,7 +764,6 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.SEL.Witness.SessionProviderWitness.sessionInvariant_all
 #print axioms Entelia.SEL.Witness.SessionProviderWitness.session_initialization
 #print axioms Entelia.SEL.Witness.SessionProviderWitness.finish_distinct
-#print axioms Entelia.SEL.ownerIs_unique
 #print axioms Entelia.SEL.handover_at
 #print axioms Entelia.SEL.dup_peer_at
 #print axioms Entelia.SEL.session_handover
@@ -823,7 +822,6 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.SEL.Runs.Bootstrap.registered
 #print axioms Entelia.SEL.Runs.Bootstrap.typed_runS
 #print axioms Entelia.SEL.Runs.Bootstrap.configured_satisfies_contract_throughout
-#print axioms Entelia.SEL.Runs.Bootstrap.root_satisfies_contract_throughout
 #print axioms Entelia.SEL.Runs.Recovery.programs
 #print axioms Entelia.SEL.Runs.Recovery.failed_no_result
 #print axioms Entelia.SEL.Runs.Recovery.retry_receipt
@@ -833,18 +831,18 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.SEL.Runs.Recovery.typed_run
 #print axioms Entelia.SEL.Runs.Recovery.runHypotheses
 #print axioms Entelia.SEL.Runs.Recovery.tool_satisfies_contract_throughout
-#print axioms Entelia.SEL.Runs.Interaction.programs
-#print axioms Entelia.SEL.Runs.Interaction.allocated_pending
-#print axioms Entelia.SEL.Runs.Interaction.wrong_responder_refused
-#print axioms Entelia.SEL.Runs.Interaction.direct_resolved
-#print axioms Entelia.SEL.Runs.Interaction.delegated_resolved
-#print axioms Entelia.SEL.Runs.Interaction.duplicate_receipt
-#print axioms Entelia.SEL.Runs.Interaction.observer_visible
-#print axioms Entelia.SEL.Runs.Interaction.non_observer_not_visible
-#print axioms Entelia.SEL.Runs.Interaction.restored_not_pending
-#print axioms Entelia.SEL.Runs.Interaction.typed_run
-#print axioms Entelia.SEL.Runs.Interaction.runHypotheses
-#print axioms Entelia.SEL.Runs.Interaction.interaction_satisfies_contract_throughout
+#print axioms Entelia.SEL.Runs.UserInteraction.programs
+#print axioms Entelia.SEL.Runs.UserInteraction.allocated_pending
+#print axioms Entelia.SEL.Runs.UserInteraction.wrong_responder_refused
+#print axioms Entelia.SEL.Runs.UserInteraction.direct_resolved
+#print axioms Entelia.SEL.Runs.UserInteraction.delegated_resolved
+#print axioms Entelia.SEL.Runs.UserInteraction.duplicate_receipt
+#print axioms Entelia.SEL.Runs.UserInteraction.observer_visible
+#print axioms Entelia.SEL.Runs.UserInteraction.non_observer_not_visible
+#print axioms Entelia.SEL.Runs.UserInteraction.restored_not_pending
+#print axioms Entelia.SEL.Runs.UserInteraction.typed_run
+#print axioms Entelia.SEL.Runs.UserInteraction.runHypotheses
+#print axioms Entelia.SEL.Runs.UserInteraction.interaction_satisfies_contract_throughout
 #print axioms Entelia.SEL.Runs.Resolution.programs
 #print axioms Entelia.SEL.Runs.Resolution.outstanding_forwards
 #print axioms Entelia.SEL.Runs.Resolution.own_bindings
@@ -1016,3 +1014,5 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.SEL.Witness.StandardRegistryWitness.create_effect
 #print axioms Entelia.SEL.Witness.StandardRegistryWitness.additionAssignment
 #print axioms Entelia.SEL.Witness.StandardRegistryWitness.core_answers_grounded
+#print axioms Entelia.SEL.Runs.viewAfterCommit_id
+#print axioms Entelia.SEL.Runs.executable_of_no_empty_record

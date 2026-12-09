@@ -3,7 +3,7 @@
   revision 5 L1; definitions only)
 
   One registry program: Core's Generic Registry role (`Registry.Role`: table, reserved
-  endpoints, `Allow`, provider part) with SEL's parameters. Listing is SEL6 (`Describing`)
+  endpoints, `Allow`, provider part) with SEL's parameters. Listing is SEL8 (`Describing`)
   with `TableAgrees` for the role's table; it is not repeated here.
 
   * Admin ends (D3.2): `admin d e`, the registry's own ends. `grantAdmin` read through an admin

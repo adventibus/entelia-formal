@@ -1,5 +1,5 @@
 /-
-  Entelia-SEL — Proofs: SEL-6, scope attenuation (`spec/sel.md` SEL12)
+  Entelia-SEL — Proofs: SEL-6, scope attenuation (`spec/sel.md` SEL20)
 
   `scope_attenuation : ScopeAttenuation W`, the approved proposition, unchanged.
 

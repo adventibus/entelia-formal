@@ -3,7 +3,7 @@
   D14; Final Verification)
 
   The Session Provider witness (D4.2, `SessionProviderWitness`) initializing a Session `(R, U)`
-  from an external `createSession`, with a configured User Provider (SEL9,
+  from an external `createSession`, with a configured User Provider (SEL6,
   `ConfiguredProviderWitness`) and the User executor witness (D4.3, `UserExecutorWitness`)
   accepting its environment. A concrete CEM instance with five types, all Standard Programs:
   the Session Provider, the User Provider, the User executor, the standard registry (D3.2,
@@ -60,6 +60,7 @@
 import Entelia.SEL.Witness.StandardRegistry
 import Entelia.SEL.Proofs.SessionReady
 import Entelia.SEL.Witness.ConfiguredProvider
+import Entelia.SEL.Runs.Support
 
 namespace Entelia.SEL.Runs.Environments
 
@@ -168,7 +169,6 @@ abbrev Jobs := List (Msg × Option (Endpoint E))
 abbrev D := MessageMultiset Msg
 abbrev S := DEMState Nat Nat Nat E D
 
-def mk (l : List Msg) : D := MessageMultiset.mk l
 def sg (μ : Msg) : D := MessageMultiset.single μ
 
 /-! ## Encodings -/
@@ -388,7 +388,6 @@ def e1 : E := .initial 1
 def e0p : Endpoint E := ⟨e0, .pos⟩
 def e0n : Endpoint E := ⟨e0, .neg⟩
 def e1p : Endpoint E := ⟨e1, .pos⟩
-def e1n : Endpoint E := ⟨e1, .neg⟩
 
 /-- Credentials `1` and `2` verify to alice (`1`) and bob (`2`); only alice is allowed any
     decision. -/
@@ -455,40 +454,6 @@ def W : StandardRegistryWitness Nm Unit E Msg Nat (Nm × Nat) Unit where
   enc := regEnc
   decode := regDec
 
-theorem messages : W.Messages where
-  reply_reply _ _ := rfl
-  call_call _ _ := rfl
-  resolve_request _ _ := rfl
-  migration_offer _ _ := rfl
-  migration_consent _ _ := rfl
-  migration_moved _ _ := rfl
-  reply_call _ _ := rfl
-  reply_admin _ := rfl
-  reply_offer _ _ := rfl
-  reply_consent _ _ := rfl
-  reply_moved _ _ := rfl
-  call_reply _ _ := rfl
-  call_admin _ := rfl
-  call_offer _ _ := rfl
-  call_consent _ _ := rfl
-  call_moved _ _ := rfl
-  migration_reply _ _ := rfl
-  migration_call _ _ := rfl
-  migration_admin _ := rfl
-  reply_ok _ _ := rfl
-  reply_refusal _ := rfl
-  reply_list _ _ := rfl
-  reply_members _ _ := rfl
-  call_ok _ _ := rfl
-  call_refusal _ := rfl
-  call_list _ _ := rfl
-  call_members _ _ := rfl
-  migration_ok _ _ := rfl
-  migration_refusal _ := rfl
-  migration_list _ _ := rfl
-  migration_members _ _ := rfl
-  key_injective _ _ h := h
-
 /-! ## The Session Provider -/
 
 /-- The registry data as an environment: its RegistryRef; registry data are those that decode. -/
@@ -536,7 +501,7 @@ theorem spAnswers : SPW.ProtocolAnswers := ⟨fun _ _ => rfl, fun _ => rfl, fun 
 
 theorem spStop : StopReserved SPW.π SPW.provider.role.isRequest := fun _ h => h.elim
 
-/-! ## The User Provider (SEL9) -/
+/-! ## The User Provider (SEL6) -/
 
 /-- The initial state of a User executor for principal `u` with RegistryRef `Pending(h)`. -/
 def usr0 (u : Nat) (h : Endpoint E) : US := ⟨u, [], [], [], [], .pending h, [], []⟩
@@ -544,7 +509,7 @@ def usr0 (u : Nat) (h : Endpoint E) : US := ⟨u, [], [], [], [], .pending h, []
 def usrρE : EnvironmentInterpretation E D :=
   ⟨fun d => (usrDec d).map (·.registryRef), fun _ => False, fun _ _ => False, fun _ _ => False⟩
 
-/-- SEL9's parameters of the User Provider: `userReq(u, a)` asks for a User executor for `u`;
+/-- SEL6's parameters of the User Provider: `userReq(u, a)` asks for a User executor for `u`;
     no access grant; the child's initial state is principal `u` with RegistryRef `Pending(h)` on
     its handover end `h` (its spawn end without one). -/
 def upCfg : ConfiguredProvider E Msg Unit Nat where
@@ -664,7 +629,7 @@ theorem registryTyped : spCfg.RegistryTyped I .reg := by
 theorem spWellFormed : (SPW.program I Ty.sp).WellFormed :=
   SessionProviderWitness.wellFormed spDec_enc typeOf_sp registryTyped
 
-/-- SEL9 `InitTyped` for the User Provider: every child it admits is a User executor with an
+/-- SEL6 `InitTyped` for the User Provider: every child it admits is a User executor with an
     empty record. -/
 theorem upInitTyped : upCfg.InitTyped I (fun _ => .usr) := by
   rintro Λ τ d G - - eb fs hh
@@ -787,15 +752,6 @@ theorem payload_M0_empty (p : Endpoint E) : payloadAt M0 p = 0 := by
     intro h
     exact hc (by simpa [M0, SharedState.addChannelOrient, SharedState.addChannel, g0] using h)
 
-theorem executable_of {k : EMState Nat E D} {a : Nat} {cre : ExecutorIdentity Nat} (hd : a ∈ k.M.2.dom)
-    (hi : (identities M0 k.J).executor a = some cre) (hl : lastDeclaredContext cre k.J = none) :
-    Executable M0 k a :=
-  ⟨cre, hd, hi, fun V h => by rw [hl] at h; cases h⟩
-
-theorem updR_id (Λ : LocalView E D) : ViewAfterCommit id Λ Λ :=
-  ⟨rfl, fun r => ⟨fun h => ⟨r, h, renameEndpoint_id r⟩, fun ⟨r0, h, e⟩ => by rw [← e, renameEndpoint_id]; exact h⟩,
-    fun r0 _ => by rw [renameEndpoint_id]⟩
-
 def lrun (Λ : LocalView E D) (w : List (LocalStep E D)) : LocalView E D :=
   w.foldl (fun Λ s => (applyLocalStep Λ s).getD Λ) Λ
 
@@ -895,7 +851,7 @@ def s1 : S :=
   { s0 with right := setAt s0.right creSP (some ⟨0, 0, 0, ΛS0, 0⟩), issued := fun y => s0.issued y ∨ y = 0 }
 
 theorem step1 : CEMStep ℓ M0 s0 (.acquire creSP 0 0) s1 :=
-  .other (DEMStep.acquire (a := 0) rfl (by decide) (executable_of (cre := creSP) (by decide) (by decide) rfl)
+  .other (DEMStep.acquire (a := 0) rfl (by decide) (executable_of_no_empty_record (cre := creSP) (by decide) (by decide) rfl)
     (fun h => h)) (fun _ _ _ _ _ h => by cases h)
 
 theorem ΛS0_data : ΛS0.data = spEnc sp0 := by decide
@@ -961,7 +917,7 @@ theorem step2 : CEMStep ℓ M0 s1 (.commit creSP 0 0 0 lwS1) s2 :=
   CEMStep.commit (a := 0) (ρ := id) (t := tS1) (r := some ΛS1) rfl (by decide) committable_S1
     ⟨⟨rfl, rfl, rfl, 3, eR, rfl, 2, gT, rfl, 3, rfl, rfl,
       by rw [setAt_id_self, setAt_id_self]; rfl⟩, realized_S1⟩
-    ⟨creSP, realized_S1, by decide, rfl, rfl⟩ ⟨ΛS1, updR_id _, rfl⟩
+    ⟨creSP, realized_S1, by decide, rfl, rfl⟩ ⟨ΛS1, viewAfterCommit_id _, rfl⟩
     (by simp [tS1, PrescribedNames, allocatedName, eR, gT])
 
 theorem ΛS1_data : ΛS1.data = spEnc x3 := rfl
@@ -985,7 +941,7 @@ theorem realized_S2 : Execution ℓ k1.M 0 tS2 (applyPath k1.M tS2) :=
 
 theorem step3 : CEMStep ℓ M0 s2 (.commit creSP 0 0 1 lwS2) s3 :=
   CEMStep.commit (a := 0) (ρ := id) (t := tS2) (r := some ΛS2) rfl (by decide) committable_S2
-    ⟨⟨rfl, rfl⟩, realized_S2⟩ ⟨creSP, realized_S2, by decide, rfl, rfl⟩ ⟨ΛS2, updR_id _, rfl⟩
+    ⟨⟨rfl, rfl⟩, realized_S2⟩ ⟨creSP, realized_S2, by decide, rfl, rfl⟩ ⟨ΛS2, viewAfterCommit_id _, rfl⟩
     (by simp [tS2, PrescribedNames, allocatedName])
 
 theorem ΛS2_data : ΛS2.data = spEnc x4 := rfl
@@ -1017,7 +973,7 @@ theorem realized_S3 : Execution ℓ k2.M 0 tS3 (applyPath k2.M tS3) :=
 
 theorem step4 : CEMStep ℓ M0 s3 (.commit creSP 0 0 2 lwS3) s4 :=
   CEMStep.commit (a := 0) (ρ := id) (t := tS3) (r := some ΛS3) rfl (by decide) committable_S3
-    ⟨⟨rfl, rfl, rfl, rfl⟩, realized_S3⟩ ⟨creSP, realized_S3, by decide, rfl, rfl⟩ ⟨ΛS3, updR_id _, rfl⟩
+    ⟨⟨rfl, rfl, rfl, rfl⟩, realized_S3⟩ ⟨creSP, realized_S3, by decide, rfl, rfl⟩ ⟨ΛS3, viewAfterCommit_id _, rfl⟩
     (by simp [tS3, PrescribedNames, allocatedName])
 
 def s5 : S := { s4 with right := setAt s4.right creSP none }
@@ -1032,7 +988,7 @@ def s6 : S :=
   { s5 with right := setAt s5.right creUP (some ⟨1, 1, 0, ΛP0, 3⟩), issued := fun y => s5.issued y ∨ y = 1 }
 
 theorem step6 : CEMStep ℓ M0 s5 (.acquire creUP 1 1) s6 :=
-  .other (DEMStep.acquire (a := 1) rfl (by decide) (executable_of (cre := creUP) (by decide) (by decide) rfl)
+  .other (DEMStep.acquire (a := 1) rfl (by decide) (executable_of_no_empty_record (cre := creUP) (by decide) (by decide) rfl)
     (by rintro (h | h) <;> cases h)) (fun _ _ _ _ _ h => by cases h)
 
 theorem ΛP0_data : ΛP0.data = upEnc [] := by decide
@@ -1094,7 +1050,7 @@ theorem step7 : CEMStep ℓ M0 s6 (.commit creUP 1 1 0 lwP1) s7 :=
   CEMStep.commit (a := 1) (ρ := id) (t := tP1) (r := some ΛP1) rfl (by decide) committable_P1
     ⟨⟨rfl, rfl, rfl, 4, eU, rfl, 4, hU, rfl, 0, rfl, rfl, rfl, rfl,
       by rw [setAt_id_self, setAt_id_self]; rfl⟩, realized_P1⟩
-    ⟨creUP, realized_P1, by decide, rfl, rfl⟩ ⟨ΛP1, updR_id _, rfl⟩
+    ⟨creUP, realized_P1, by decide, rfl, rfl⟩ ⟨ΛP1, viewAfterCommit_id _, rfl⟩
     (by simp [tP1, PrescribedNames, allocatedName, eU, hU])
 
 def s8 : S := { s7 with right := setAt s7.right creUP none }
@@ -1109,7 +1065,7 @@ def s9 : S :=
   { s8 with right := setAt s8.right creSP (some ⟨0, 2, 0, ΛT0, 4⟩), issued := fun y => s8.issued y ∨ y = 2 }
 
 theorem step9 : CEMStep ℓ M0 s8 (.acquire creSP 0 2) s9 :=
-  .other (DEMStep.acquire (a := 0) rfl (by decide) (executable_of (cre := creSP) (by decide) (by decide) rfl)
+  .other (DEMStep.acquire (a := 0) rfl (by decide) (executable_of_no_empty_record (cre := creSP) (by decide) (by decide) rfl)
     (by rintro ((h | h) | h) <;> cases h)) (fun _ _ _ _ _ h => by cases h)
 
 theorem ΛT0_data : ΛT0.data = spEnc x5 := by decide
@@ -1169,7 +1125,7 @@ theorem realized_T1 : Execution ℓ k4.M 0 tT1 (applyPath k4.M tT1) :=
 theorem step10 : CEMStep ℓ M0 s9 (.commit creSP 0 2 0 lwT1) s10 :=
   CEMStep.commit (a := 0) (ρ := id) (t := tT1) (r := some ΛT1) rfl (by decide) committable_T1
     ⟨⟨rfl, rfl, 3, fF, rfl, 4, rfl, rfl, rfl, 4, rfl, 4, rfl, rfl, (setAt_id_self fF).symm⟩, realized_T1⟩
-    ⟨creSP, realized_T1, by decide, rfl, rfl⟩ ⟨ΛT1, updR_id _, rfl⟩
+    ⟨creSP, realized_T1, by decide, rfl, rfl⟩ ⟨ΛT1, viewAfterCommit_id _, rfl⟩
     (by simp [tT1, PrescribedNames, allocatedName, fF])
 
 def s11 : S := { s10 with right := setAt s10.right creSP none }
@@ -1184,7 +1140,7 @@ def s12 : S :=
   { s11 with right := setAt s11.right creU (some ⟨4, 3, 0, ΛV0, 5⟩), issued := fun y => s11.issued y ∨ y = 3 }
 
 theorem step12 : CEMStep ℓ M0 s11 (.acquire creU 4 3) s12 :=
-  .other (DEMStep.acquire (a := 4) rfl (by decide) (executable_of (cre := creU) (by decide) (by decide) rfl)
+  .other (DEMStep.acquire (a := 4) rfl (by decide) (executable_of_no_empty_record (cre := creU) (by decide) (by decide) rfl)
     (by rintro (((h | h) | h) | h) <;> cases h)) (fun _ _ _ _ _ h => by cases h)
 
 theorem ΛV0_data : ΛV0.data = vU := by decide
@@ -1215,7 +1171,7 @@ theorem realized_V1 : Execution ℓ k5.M 4 tV1 (applyPath k5.M tV1) :=
 
 theorem step13 : CEMStep ℓ M0 s12 (.commit creU 4 3 0 lwV1) s13 :=
   CEMStep.commit (a := 4) (ρ := id) (t := tV1) (r := some ΛV1) rfl (by decide) committable_V1
-    ⟨⟨rfl, rfl, rfl, rfl⟩, realized_V1⟩ ⟨creU, realized_V1, by decide, rfl, rfl⟩ ⟨ΛV1, updR_id _, rfl⟩
+    ⟨⟨rfl, rfl, rfl, rfl⟩, realized_V1⟩ ⟨creU, realized_V1, by decide, rfl, rfl⟩ ⟨ΛV1, viewAfterCommit_id _, rfl⟩
     (by simp [tV1, PrescribedNames, allocatedName])
 
 def s14 : S := { s13 with right := setAt s13.right creU none }
@@ -1374,7 +1330,7 @@ theorem session_effect :
     ∃ m ρ N S i acc hand, spCfg.ProvisioningEffect m ρ N ΛS0 lwS1 S i ⟨eR, .pos⟩ vR acc hand :=
   SessionProviderWitness.provisioning_obligation (W := SPW) sp_conforms_1 (by simp [lwS1])
 
-/-- **SEL9's effect obligation on the run**: the spawn of `U` is the spawn of a commit with the
+/-- **SEL6's effect obligation on the run**: the spawn of `U` is the spawn of a commit with the
     User Provider's `ProvisioningEffect` (`Prov_cfg` and `InitLinked`: `U`'s data is
     `init(N)` for its actual initial ends). -/
 theorem user_provider_effect :
@@ -1408,7 +1364,7 @@ theorem sp_satisfies_contract_throughout :
       obtain rfl := Option.some.inj (hr.symm.trans (rfl : s9.right creSP = some ⟨0, 2, 0, ΛT0, 4⟩))
       exact sp_conforms_4
 
-/-- **Contract P for the User Provider throughout the run** (SEL9:
+/-- **Contract P for the User Provider throughout the run** (SEL6:
     `ConfiguredProviderWitness.satisfies_contract_throughout`). -/
 theorem up_satisfies_contract_throughout :
     SatisfiedThroughout (Provider.Contract π usrρE upCfg.role) creUP tr := by

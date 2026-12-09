@@ -5,7 +5,7 @@
   run is Core's composition run C (`Entelia.Core.Runs.Composition`, 20 CEM transitions from
   `M₀ = {u, r}`), unchanged: the CEM steps do not depend on the programs (the instance's `ℓ`
   is `True`). What changes is the provider's type: it is SEL's configured provider witness
-  (SEL9, `ConfiguredProviderWitness`), Core's Generic Provider with `Prov_cfg` and the effect
+  (SEL6, `ConfiguredProviderWitness`), Core's Generic Provider with `Prov_cfg` and the effect
   obligation `InitLinked`, instead of Core's provider with an ad-hoc role.
 
   The configured provider's parameters (witness choices, not SEL requirements): one request
@@ -19,7 +19,7 @@
   (`registered`). Applications of the general theorems: P-1 for the instance (`programs`), S-1
   (`typed_run`), contract P for the configured provider throughout the run
   (`ConfiguredProviderWitness.satisfies_contract_throughout`), contract R for Root throughout
-  the run, and SEL9's effect obligation on the provider's commit (`provisioning_obligation`):
+  the run, and SEL6's effect obligation on the provider's commit (`provisioning_obligation`):
   the child's data is `init(N)` for its actual initial ends, for the request it serves.
 -/
 
@@ -39,7 +39,7 @@ def request : Msg → Option (Ty × Unit)
   | .provReq 1 => some (.child, ())
   | _ => none
 
-/-- SEL9's parameters of the standard provider: type `child` only, no access grant, and the
+/-- SEL6's parameters of the standard provider: type `child` only, no access grant, and the
     child's initial state `Pending(h)` on its handover end `h` (its spawn end without one). -/
 def cfg : ConfiguredProvider E Msg Ty Unit where
   request := request
@@ -89,7 +89,7 @@ theorem typeOf_single_encS (x : Σ τ : Ty, St τ) : typeOf IS (MessageMultiset.
   show ((MessageMultiset.theOnly (MessageMultiset.single (enc x))).bind decM).map Sigma.fst = _
   rw [MessageMultiset.theOnly_single, Option.bind_some, decM_enc]; rfl
 
-/-- SEL9 `InitTyped` for the standard provider: every admitted child state is an initial state
+/-- SEL6 `InitTyped` for the standard provider: every admitted child state is an initial state
     of type `child`. -/
 theorem initTyped : cfg.InitTyped IS id := by
   rintro Λ τ d G rfl - eb fs hh
@@ -161,7 +161,7 @@ theorem configured_conforms : (WC.program IS Ty.prov).Translation ΛP0 lwP1 := b
     (.inl ⟨gn, pr1, rfl, Or.inr ⟨⟨(.child, ()), rfl⟩, trivial, rfl⟩⟩) ?_
   exact .nil _ _
 
-/-- **SEL9's effect obligation on the run**: the child spawned by the provider's commit is
+/-- **SEL6's effect obligation on the run**: the child spawned by the provider's commit is
     provisioned for a request with `Prov_cfg`, and its data is `init(N)` for its actual initial
     ends (`InitLinked`). -/
 theorem configured_effect :
@@ -249,7 +249,7 @@ theorem typed_runS : ∀ b c d, (identities M0 k9.J).executor b = some c → Con
 
 /-! ## The contracts on the run (applications of the general theorems) -/
 
-/-- SEL9 / Core C4.2 on the run: the standard provider satisfies contract P with the configured
+/-- SEL6 / Core C4.2 on the run: the standard provider satisfies contract P with the configured
     role on its retained history at every prefix of the run. -/
 theorem configured_satisfies_contract_throughout :
     SatisfiedThroughout (Provider.Contract π ρE cfg.role) creP tr := by
@@ -266,9 +266,5 @@ theorem configured_satisfies_contract_throughout :
     · cases hl
       obtain rfl := Option.some.inj (hr.symm.trans (rfl : s14.right creP = some ⟨2, 5, 0, ΛP0, 6⟩))
       exact configured_conforms
-
-/-- Root keeps contract R throughout the run (the run's Root commits are unchanged). -/
-theorem root_satisfies_contract_throughout : SatisfiedThroughout (Registry.Contract regRole π ρE ℓ) creR tr :=
-  registry_satisfies_contract_throughout
 
 end Entelia.SEL.Runs.Bootstrap

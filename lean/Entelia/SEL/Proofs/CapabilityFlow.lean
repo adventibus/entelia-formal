@@ -185,13 +185,6 @@ theorem realizes_spawn_inv {a a' b : U} {sl : LocalStep E C} {v : C} {f : E} {σ
   | close => cases h
   | terminate => cases h
 
-theorem newOwner_cases (σ : Sign) (a b : U) (s : Sign) : newOwner σ a b s = a ∨ newOwner σ a b s = b := by
-  cases σ <;> cases s
-  · exact Or.inl rfl
-  · exact Or.inr rfl
-  · exact Or.inr rfl
-  · exact Or.inl rfl
-
 theorem live_of_ownerOf {M : RawState4 U E C} {p : Endpoint E} {b : U} (h : ownerOf M p = some b) :
     p.channel ∈ M.1.L :=
   (ownerOf_eq_some.1 h).1
@@ -327,7 +320,7 @@ theorem commit_confined (hrun : RunHypotheses ℓ M0 tr) (hN : InitialNames M0) 
                 · cases hi
             have hA := ihk q' hqK a' hqa
             have hB := ihk q'.dual hqK b' hqb
-            rcases newOwner_cases σ a' b' p.sign with h | h
+            rcases Entelia.Execution.newOwner_cases σ a' b' p.sign with h | h
             · rw [h] at hbo; rw [← hbo] at hc; exact hA c hc
             · rw [h] at hbo; rw [← hbo] at hc; exact hB c hc
           · cases hb

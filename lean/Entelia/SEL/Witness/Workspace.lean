@@ -1,5 +1,5 @@
 /-
-  Entelia-SEL — Witness: the Workspace service (`spec/sel.md` SEL7; SEL completion B4)
+  Entelia-SEL — Witness: the Workspace service (`spec/sel.md` SEL11; SEL completion B4)
 
   A Standard Program (Core C9) built on the Tool record of `Witness/Tool.lean` that satisfies the
   Workspace contract: T0–T3 (from commit summaries, `contract_of_summaries`, with no second copy
@@ -68,7 +68,7 @@ namespace WorkspaceWitness
 
 variable (W : WorkspaceWitness E Msg S Key Op Scope Out Cred)
 
-/-- The Workspace service the witness implements (SEL7). -/
+/-- The Workspace service the witness implements (SEL11). -/
 def service : Workspace E Msg S Key Op Scope Out Cred where
   scopes := W.scopes
   Fop := W.Fop
@@ -110,7 +110,7 @@ def Transition (_ : LocalView E C) (x : WorkspaceState S E Key Op Scope Out Cred
   (∃ p κ q, recordOf p κ x.tool.record = some (.intent q) ∧ x' = x ∧
     o = ToolWitness.replySteps (W.enc x) p (W.uncertainMessage κ))
 
-/-- SEL7: the Workspace witness for type `τ` of instance `I`. -/
+/-- SEL11: the Workspace witness for type `τ` of instance `I`. -/
 def program (I : Instance E C) (τ : I.T) : StandardProgram I τ where
   X := WorkspaceState S E Key Op Scope Out Cred
   Control := Unit
@@ -522,7 +522,7 @@ theorem introduced_facts {k : Nat} {c : CommittedExecution E C} (hk : h[k]? = so
   rw [← hsc]
   exact hcase
 
-/-- **SEL7 (T0–T3, W0–W3) for the Workspace witness**, on a linked history of its commits from a
+/-- **SEL11 (T0–T3, W0–W3) for the Workspace witness**, on a linked history of its commits from a
     state with an empty record and queue. -/
 theorem satisfies_contract (hrep : W.toolView.ProtocolReplies) : W.service.Contract h where
   tool := ToolWitness.contract_of_summaries hrep (summary hget h0 hR0 hQ0 hl hB)

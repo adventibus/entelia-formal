@@ -1,6 +1,6 @@
 /-
   Entelia-SEL — Proofs: SEL-10 item 1, observable write and the call/reply boundary
-  (`spec/sel.md` SEL12)
+  (`spec/sel.md` SEL20)
 
   `observable_write : ObservableWrite ℓ M0` and `call_reply_boundary : CallReplyBoundary ℓ M0 P`,
   the approved propositions, unchanged.
@@ -220,8 +220,8 @@ theorem written_append {J : List (Record U E C)} {l : List (Record U E C)} {cre 
       (∃ (k : Nat), ∃ rec : Record U E C, (J ++ l)[k]? = some rec ∧ rec.actorIdentity = cre ∧
         0 < MessageMultiset.count μ (pathWrites p.dual rec.steps)) := by
   rcases h with ⟨k, rec, hk, hr, hw⟩ | ⟨k, rec, hr, ha, hw⟩
-  · exact .inl ⟨k, rec, hk, by rw [List.getElem?_append_left (lt_of_getElem?_some hr)]; exact hr, hw⟩
-  · exact .inr ⟨k, rec, by rw [List.getElem?_append_left (lt_of_getElem?_some hr)]; exact hr, ha, hw⟩
+  · exact .inl ⟨k, rec, hk, by rw [List.getElem?_append_left (Entelia.Core.lt_length_of_getElem?_eq_some hr)]; exact hr, hw⟩
+  · exact .inr ⟨k, rec, by rw [List.getElem?_append_left (Entelia.Core.lt_length_of_getElem?_eq_some hr)]; exact hr, ha, hw⟩
 
 theorem payloadOf_getD (M : RawState4 U E C) (p : Endpoint E) : (payloadOf M p).getD 0 = payloadAt M p := by
   unfold payloadOf payloadAt
@@ -264,7 +264,7 @@ theorem viewIncomingWritten_step (hv : Valid4 M0) (h0 : ∀ p, payloadAt M0 p = 
         rw [payloadOf_getD] at hc
         have hG5 := payload_provenance hv h0 hreach p.dual μ
         obtain ⟨k, rec, hk, hw⟩ := count_wrJ_pos (p := p.dual) (μ := μ) (J := s.k.J) (by omega)
-        exact .inl ⟨k, rec, lt_of_getElem?_some hk, hk, hw⟩
+        exact .inl ⟨k, rec, Entelia.Core.lt_length_of_getElem?_eq_some hk, hk, hw⟩
       · exact hI cre0 r hr p μ hp hc
     | release =>
       intro cre0 r hr p μ hp hc
@@ -454,8 +454,8 @@ theorem exists_first_write (J : List (Record U E C)) (e : Endpoint E) (μ : Msg)
 
 theorem pairwise_getElem? {α : Type} {R : α → α → Prop} {l : List α} (h : l.Pairwise R) {i i' : Nat} {a b : α}
     (ha : l[i]? = some a) (hb : l[i']? = some b) (hlt : i < i') : R a b := by
-  have hi := lt_of_getElem?_some ha
-  have hi' := lt_of_getElem?_some hb
+  have hi := Entelia.Core.lt_length_of_getElem?_eq_some ha
+  have hi' := Entelia.Core.lt_length_of_getElem?_eq_some hb
   rw [List.getElem?_eq_getElem hi] at ha
   rw [List.getElem?_eq_getElem hi'] at hb
   injection ha with ha
@@ -479,7 +479,7 @@ theorem observable_write (ℓ : MessageMultiset Msg → MessageMultiset Msg → 
   obtain ⟨hpre, -, hstep⟩ := coreRun_at hrun.1 hj
   rw [hl] at hstep
   obtain ⟨ho, hc⟩ := commit_reads_view hstep hr hread hnow
-  have hlt : j < tr.length := lt_of_getElem?_some hj
+  have hlt : j < tr.length := Entelia.Core.lt_length_of_getElem?_eq_some hj
   have hI := viewIncomingWritten_run hrun hcan j (Nat.le_of_lt hlt)
   rw [← hpre] at hI
   have ha : ∃ (k : Nat), ∃ rec, k < rgt.observedAt ∧ WritesAt M0 tr j k c.dual μ rec ∧ rec.actorIdentity ≠ creA := by
@@ -510,7 +510,7 @@ theorem call_reply_boundary (ℓ : MessageMultiset Msg → MessageMultiset Msg �
   intro tr j st creA w x n lw rgt c μ κ r q Acc RS hrun hcan hj hl hr hrep hread hnow hnot hC2 hC3
   obtain ⟨ha, hb⟩ := observable_write ℓ M0 tr j st creA w x n lw rgt c μ hrun hcan hj hl hr hread hnow hnot
   obtain ⟨k0, rec0, -, hW0, -⟩ := ha
-  have hlt : j < tr.length := lt_of_getElem?_some hj
+  have hlt : j < tr.length := Entelia.Core.lt_length_of_getElem?_eq_some hj
   -- the earliest write of the reply through `c̄`
   obtain ⟨k₂, -, rec₂, hW₂, hmin⟩ : ∃ k₂ < k0 + 1, ∃ rec₂, WritesAt M0 tr j k₂ c.dual μ rec₂ ∧
       ∀ (k' : Nat), ∀ rec', k' < k₂ → ¬ WritesAt M0 tr j k' c.dual μ rec' := by
@@ -563,7 +563,7 @@ theorem call_reply_boundary (ℓ : MessageMultiset Msg → MessageMultiset Msg �
   have hG5 := payload_provenance hrun.2.1 hrun.2.2 (coreRun_reachable hrun.1 (cR.traceIndex + 1)) c ro.message
   obtain ⟨k, R, hR, hRw⟩ := count_wrJ_pos (p := c) (μ := ro.message)
     (J := (stateAt M0 tr (cR.traceIndex + 1)).k.J) (by rw [← hG5]; exact Nat.lt_of_lt_of_le hreads (Nat.le_add_left _ _))
-  have hkl : k < cR.journalPosition + 1 := by rw [← hlen]; exact lt_of_getElem?_some hR
+  have hkl : k < cR.journalPosition + 1 := by rw [← hlen]; exact Entelia.Core.lt_length_of_getElem?_eq_some hR
   have hRj : (stateAt M0 tr j).k.J[k]? = some R := by
     rw [← htake, List.getElem?_take_of_lt hkl] at hR
     exact hR
