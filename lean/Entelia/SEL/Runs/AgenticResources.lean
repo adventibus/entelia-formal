@@ -4,7 +4,9 @@
   binding
 
   A supplement to `Agentic.lean` (Worker replacement, purity) for the part of the S5-G row "a
-  pure Agent binds the Model Provider once and provisions three inferences". The Skill, the
+  pure Agent binds the Model Provider once and makes three inferences". The three inferences
+  are keyed invocations of one long-lived Model service over the binding, not provisionings
+  (provisioning per inference is the optional one-shot pattern, `spec/sel.md` SEL22). The Skill, the
   Workspace, the Sandbox and MCP are in `AgenticFiles.lean`.
 
   A concrete CEM instance with three types, all Standard Programs:
