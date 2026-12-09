@@ -1014,3 +1014,5 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.SEL.Witness.StandardRegistryWitness.create_effect
 #print axioms Entelia.SEL.Witness.StandardRegistryWitness.additionAssignment
 #print axioms Entelia.SEL.Witness.StandardRegistryWitness.core_answers_grounded
+#print axioms Entelia.SEL.Runs.viewAfterCommit_id
+#print axioms Entelia.SEL.Runs.executable_of_no_empty_record

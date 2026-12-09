@@ -46,3 +46,47 @@ The other SEL names were checked against `CLAUDE.md` and `reports/naming/proposa
 - **Spec labels.** No library identifier carries a specification label. Suffixes such as `committable_A1` or `agent_conforms_R2` in runs number one executor's commits within one run; they are local notation, not labels.
 - **Proof names.** `wellFormed`, `coreRun`, `runHypotheses` and `messages` are lowerCamelCase proofs of structure-valued properties. Core and the CEM name the same proofs this way (`GenericProvider.wellFormed`, `Core.Runs.*.coreRun`). Renaming them in SEL alone would give one concept two names across models.
 - **Glossary terms.** "conforms" is used only for commit conformance (`client_conforms`, `ConformingStep`) and "satisfies" only for contracts (`satisfies_contract_throughout`). "Valid" is used only for states, and an acceptance policy is `…Accepts` or `AcceptancePolicy`.
+
+## 4. Proof and realization simplification (commit C)
+
+| Change | Before | After |
+|---|---|---|
+| Identity renaming in the view after a commit | `updR_id`, a copy in each of 15 runs | `Entelia.SEL.Runs.viewAfterCommit_id`, generic in names, channels and data (`Runs/Support.lean`) |
+| Executability of an executor with no empty record | `executable_of`, a copy in each of 15 runs (two in `Forwarding`) | `Entelia.SEL.Runs.executable_of_no_empty_record` (`Runs/Support.lean`) |
+
+The shared statements are the run copies with the run's concrete `Nat`, `E`, `D` and `M0` made implicit parameters. They are plain lemmas, not a framework, and they use the names that the DEM and CEM runs give the same facts (`viewAfterCommit_id`, `executable_of_no_empty_record`). The 31 run copies are removed (`removed.json`).
+
+**Not simplified, deliberately:**
+- `conformingStep_of_not_commit` is three lines per run and is stated over the run's own `ConformingStep`. Sharing it would change every use site's shape for no saving.
+- The registry runs' encodings (`encW`/`decW`, `encR`/`decR`, `encφ`/`decφ`) are over each run's own message type. Sharing them would need a parametric encoding framework, which is excluded.
+- Run proofs are otherwise left as they are, with no wholesale rewriting.
+
+No hypothesis was removed from a retained statement. No declaration was made `private`: the internal lemmas of the witnesses are cited by the witness proofs of other modules, so `private` would not apply.
+
+## 5. Semantic audit
+
+`reports/naming/audit/compare.py` was run against a dump of every `Entelia` constant at `476b37d`, with `name-map.json`, `module-map.json` (empty) and `removed.json`. The full output is in `audit-result.txt`. The tool compares types, definition bodies, inductive data and axioms; it does not compare theorem proofs.
+
+- **Retained constants:** 0 differ.
+- **Missing constants:** the 70 removed declarations, plus 23 compiler-generated auxiliaries of removed declarations (`match_1_1`, `_proof_1`, `_f`), each attributed to its removed parent.
+- **New constants:** the two shared run facts and one auxiliary.
+- **Result:** PASS.
+
+The lower models are byte-identical to v0.1.0: `git diff v0.1.0` on Foundation, EM, DEM, SEM, CEM and Core Lean is empty.
+
+## 6. Counts
+
+| | 476b37d | after |
+|---|---|---|
+| SEL Lean lines | 35,936 | 35,712 |
+| SEL constants in the dump (generated included) | 14,663 | 14,573 |
+| user-declared SEL declarations removed | | 70 (5 redundant, 1 restatement, 64 unused helpers or per-run copies) |
+| declarations added | | 2 shared run facts |
+| renamed | | 1 namespace (`Runs.Interaction` → `Runs.UserInteraction`) |
+| retained statements changed | | 0 |
+
+The SEL library is already lean: definitions, statements, general proofs and witnesses. The audit found no dead or obsolete library declaration beyond those removed. The size of the formalization is in the realization runs, roughly 20,000 of the 35,700 lines. They are explicit traces of 7 to 27 CEM transitions with state encodings and contract applications, and they are reduced here only where that needs no abstraction.
+
+## 7. Gates
+
+`reports/naming/audit/gates.sh` (unchanged), on `chore/v0.1.1` after commit C: build succeeds (164 jobs); `Checks.lean` elaborates with 790 axiom reports, none naming an axiom other than `propext` and `Quot.sound` (two reports removed with their declarations, two added for the shared run facts); no `sorry`, `admit` or `axiom`; `leanchecker` exits 0.

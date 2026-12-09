@@ -60,6 +60,7 @@
 import Entelia.SEL.Witness.StandardRegistry
 import Entelia.SEL.Proofs.SessionReady
 import Entelia.SEL.Witness.ConfiguredProvider
+import Entelia.SEL.Runs.Support
 
 namespace Entelia.SEL.Runs.Environments
 
@@ -751,15 +752,6 @@ theorem payload_M0_empty (p : Endpoint E) : payloadAt M0 p = 0 := by
     intro h
     exact hc (by simpa [M0, SharedState.addChannelOrient, SharedState.addChannel, g0] using h)
 
-theorem executable_of {k : EMState Nat E D} {a : Nat} {cre : ExecutorIdentity Nat} (hd : a ∈ k.M.2.dom)
-    (hi : (identities M0 k.J).executor a = some cre) (hl : lastDeclaredContext cre k.J = none) :
-    Executable M0 k a :=
-  ⟨cre, hd, hi, fun V h => by rw [hl] at h; cases h⟩
-
-theorem updR_id (Λ : LocalView E D) : ViewAfterCommit id Λ Λ :=
-  ⟨rfl, fun r => ⟨fun h => ⟨r, h, renameEndpoint_id r⟩, fun ⟨r0, h, e⟩ => by rw [← e, renameEndpoint_id]; exact h⟩,
-    fun r0 _ => by rw [renameEndpoint_id]⟩
-
 def lrun (Λ : LocalView E D) (w : List (LocalStep E D)) : LocalView E D :=
   w.foldl (fun Λ s => (applyLocalStep Λ s).getD Λ) Λ
 
@@ -859,7 +851,7 @@ def s1 : S :=
   { s0 with right := setAt s0.right creSP (some ⟨0, 0, 0, ΛS0, 0⟩), issued := fun y => s0.issued y ∨ y = 0 }
 
 theorem step1 : CEMStep ℓ M0 s0 (.acquire creSP 0 0) s1 :=
-  .other (DEMStep.acquire (a := 0) rfl (by decide) (executable_of (cre := creSP) (by decide) (by decide) rfl)
+  .other (DEMStep.acquire (a := 0) rfl (by decide) (executable_of_no_empty_record (cre := creSP) (by decide) (by decide) rfl)
     (fun h => h)) (fun _ _ _ _ _ h => by cases h)
 
 theorem ΛS0_data : ΛS0.data = spEnc sp0 := by decide
@@ -925,7 +917,7 @@ theorem step2 : CEMStep ℓ M0 s1 (.commit creSP 0 0 0 lwS1) s2 :=
   CEMStep.commit (a := 0) (ρ := id) (t := tS1) (r := some ΛS1) rfl (by decide) committable_S1
     ⟨⟨rfl, rfl, rfl, 3, eR, rfl, 2, gT, rfl, 3, rfl, rfl,
       by rw [setAt_id_self, setAt_id_self]; rfl⟩, realized_S1⟩
-    ⟨creSP, realized_S1, by decide, rfl, rfl⟩ ⟨ΛS1, updR_id _, rfl⟩
+    ⟨creSP, realized_S1, by decide, rfl, rfl⟩ ⟨ΛS1, viewAfterCommit_id _, rfl⟩
     (by simp [tS1, PrescribedNames, allocatedName, eR, gT])
 
 theorem ΛS1_data : ΛS1.data = spEnc x3 := rfl
@@ -949,7 +941,7 @@ theorem realized_S2 : Execution ℓ k1.M 0 tS2 (applyPath k1.M tS2) :=
 
 theorem step3 : CEMStep ℓ M0 s2 (.commit creSP 0 0 1 lwS2) s3 :=
   CEMStep.commit (a := 0) (ρ := id) (t := tS2) (r := some ΛS2) rfl (by decide) committable_S2
-    ⟨⟨rfl, rfl⟩, realized_S2⟩ ⟨creSP, realized_S2, by decide, rfl, rfl⟩ ⟨ΛS2, updR_id _, rfl⟩
+    ⟨⟨rfl, rfl⟩, realized_S2⟩ ⟨creSP, realized_S2, by decide, rfl, rfl⟩ ⟨ΛS2, viewAfterCommit_id _, rfl⟩
     (by simp [tS2, PrescribedNames, allocatedName])
 
 theorem ΛS2_data : ΛS2.data = spEnc x4 := rfl
@@ -981,7 +973,7 @@ theorem realized_S3 : Execution ℓ k2.M 0 tS3 (applyPath k2.M tS3) :=
 
 theorem step4 : CEMStep ℓ M0 s3 (.commit creSP 0 0 2 lwS3) s4 :=
   CEMStep.commit (a := 0) (ρ := id) (t := tS3) (r := some ΛS3) rfl (by decide) committable_S3
-    ⟨⟨rfl, rfl, rfl, rfl⟩, realized_S3⟩ ⟨creSP, realized_S3, by decide, rfl, rfl⟩ ⟨ΛS3, updR_id _, rfl⟩
+    ⟨⟨rfl, rfl, rfl, rfl⟩, realized_S3⟩ ⟨creSP, realized_S3, by decide, rfl, rfl⟩ ⟨ΛS3, viewAfterCommit_id _, rfl⟩
     (by simp [tS3, PrescribedNames, allocatedName])
 
 def s5 : S := { s4 with right := setAt s4.right creSP none }
@@ -996,7 +988,7 @@ def s6 : S :=
   { s5 with right := setAt s5.right creUP (some ⟨1, 1, 0, ΛP0, 3⟩), issued := fun y => s5.issued y ∨ y = 1 }
 
 theorem step6 : CEMStep ℓ M0 s5 (.acquire creUP 1 1) s6 :=
-  .other (DEMStep.acquire (a := 1) rfl (by decide) (executable_of (cre := creUP) (by decide) (by decide) rfl)
+  .other (DEMStep.acquire (a := 1) rfl (by decide) (executable_of_no_empty_record (cre := creUP) (by decide) (by decide) rfl)
     (by rintro (h | h) <;> cases h)) (fun _ _ _ _ _ h => by cases h)
 
 theorem ΛP0_data : ΛP0.data = upEnc [] := by decide
@@ -1058,7 +1050,7 @@ theorem step7 : CEMStep ℓ M0 s6 (.commit creUP 1 1 0 lwP1) s7 :=
   CEMStep.commit (a := 1) (ρ := id) (t := tP1) (r := some ΛP1) rfl (by decide) committable_P1
     ⟨⟨rfl, rfl, rfl, 4, eU, rfl, 4, hU, rfl, 0, rfl, rfl, rfl, rfl,
       by rw [setAt_id_self, setAt_id_self]; rfl⟩, realized_P1⟩
-    ⟨creUP, realized_P1, by decide, rfl, rfl⟩ ⟨ΛP1, updR_id _, rfl⟩
+    ⟨creUP, realized_P1, by decide, rfl, rfl⟩ ⟨ΛP1, viewAfterCommit_id _, rfl⟩
     (by simp [tP1, PrescribedNames, allocatedName, eU, hU])
 
 def s8 : S := { s7 with right := setAt s7.right creUP none }
@@ -1073,7 +1065,7 @@ def s9 : S :=
   { s8 with right := setAt s8.right creSP (some ⟨0, 2, 0, ΛT0, 4⟩), issued := fun y => s8.issued y ∨ y = 2 }
 
 theorem step9 : CEMStep ℓ M0 s8 (.acquire creSP 0 2) s9 :=
-  .other (DEMStep.acquire (a := 0) rfl (by decide) (executable_of (cre := creSP) (by decide) (by decide) rfl)
+  .other (DEMStep.acquire (a := 0) rfl (by decide) (executable_of_no_empty_record (cre := creSP) (by decide) (by decide) rfl)
     (by rintro ((h | h) | h) <;> cases h)) (fun _ _ _ _ _ h => by cases h)
 
 theorem ΛT0_data : ΛT0.data = spEnc x5 := by decide
@@ -1133,7 +1125,7 @@ theorem realized_T1 : Execution ℓ k4.M 0 tT1 (applyPath k4.M tT1) :=
 theorem step10 : CEMStep ℓ M0 s9 (.commit creSP 0 2 0 lwT1) s10 :=
   CEMStep.commit (a := 0) (ρ := id) (t := tT1) (r := some ΛT1) rfl (by decide) committable_T1
     ⟨⟨rfl, rfl, 3, fF, rfl, 4, rfl, rfl, rfl, 4, rfl, 4, rfl, rfl, (setAt_id_self fF).symm⟩, realized_T1⟩
-    ⟨creSP, realized_T1, by decide, rfl, rfl⟩ ⟨ΛT1, updR_id _, rfl⟩
+    ⟨creSP, realized_T1, by decide, rfl, rfl⟩ ⟨ΛT1, viewAfterCommit_id _, rfl⟩
     (by simp [tT1, PrescribedNames, allocatedName, fF])
 
 def s11 : S := { s10 with right := setAt s10.right creSP none }
@@ -1148,7 +1140,7 @@ def s12 : S :=
   { s11 with right := setAt s11.right creU (some ⟨4, 3, 0, ΛV0, 5⟩), issued := fun y => s11.issued y ∨ y = 3 }
 
 theorem step12 : CEMStep ℓ M0 s11 (.acquire creU 4 3) s12 :=
-  .other (DEMStep.acquire (a := 4) rfl (by decide) (executable_of (cre := creU) (by decide) (by decide) rfl)
+  .other (DEMStep.acquire (a := 4) rfl (by decide) (executable_of_no_empty_record (cre := creU) (by decide) (by decide) rfl)
     (by rintro (((h | h) | h) | h) <;> cases h)) (fun _ _ _ _ _ h => by cases h)
 
 theorem ΛV0_data : ΛV0.data = vU := by decide
@@ -1179,7 +1171,7 @@ theorem realized_V1 : Execution ℓ k5.M 4 tV1 (applyPath k5.M tV1) :=
 
 theorem step13 : CEMStep ℓ M0 s12 (.commit creU 4 3 0 lwV1) s13 :=
   CEMStep.commit (a := 4) (ρ := id) (t := tV1) (r := some ΛV1) rfl (by decide) committable_V1
-    ⟨⟨rfl, rfl, rfl, rfl⟩, realized_V1⟩ ⟨creU, realized_V1, by decide, rfl, rfl⟩ ⟨ΛV1, updR_id _, rfl⟩
+    ⟨⟨rfl, rfl, rfl, rfl⟩, realized_V1⟩ ⟨creU, realized_V1, by decide, rfl, rfl⟩ ⟨ΛV1, viewAfterCommit_id _, rfl⟩
     (by simp [tV1, PrescribedNames, allocatedName])
 
 def s14 : S := { s13 with right := setAt s13.right creU none }
