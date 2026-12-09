@@ -207,7 +207,7 @@ A registry $r$ reads `resolve(n, k)` with key $\kappa$ through an end $\rho$; th
   - it obtains $g$ as the fresh binding for that request (R-5), or passes it on by step 4 of its own forward;
   - it transfers $g$ across its end $\bar d_r$, which by Rule 5.6 moves $g$ to $o(d_r)=r$.
 
-  Each $g$ is named in exactly one answer, and its keys are those it read.
+  Its keys are those it read (the requester's and each forward's). No uniqueness of the endpoint across answers is assumed: provenance is keyed (D17.10, removal approved).
 - **(Pv3) Retention.** The requester keeps $\bar\rho$ from its request until the answer is passed, and $r$ keeps $\rho$ and $d_r$ over the same interval.
 
 Under these and the caller discipline, the $g$ that $r$ passes for $\kappa'$ is the binding the parent produced for exactly the request $r$ forwarded under $\kappa'$. This is SEL-4's call correspondence, with the parent as replier, plus Pv2 for the transferred endpoint. Pv2 is a theorem hypothesis about the parent, as Core's composition theorems assume conformance of the roles, so a non-conforming parent's answers carry no guarantee. Names are not reused (G3).
@@ -1254,6 +1254,35 @@ D4.2's "Ready" state therefore needs four facts: `parent(U) = R`, `U` owning `e�
 **Pv2's "each binding named in exactly one answer" (review item).** It is not derivable from the contracts, and it is not needed.
 - *Not derivable:* `ResolveResult` asks for a transfer of `g` over `c̄` in the answering commit. Two answers in one commit could name the same `g` with one transfer, and across commits `g` can be transferred back to the registry and passed again.
 - *Not needed:* provenance is keyed. The requester identifies its answer by key (SEL-4 with (C3)), and each hop identifies the upstream answer by `κ' ∈ dom F`, whose record is unique by `forward_key_unique`. The endpoint passed is the one named in that keyed answer, and the upstream's conformance (`ResolveResult`) places a transfer of it over `d̄_r` in the answering commit.
-- So the sentence is removed from Pv2 rather than added as a hypothesis. Rule 0: no requirement uses it.
+- So the sentence is removed from Pv2 rather than added as a hypothesis. Rule 0: no requirement uses it. **Approved (sixteenth review); D3.3 Pv2 edited.** Core's fresh-binding Lookup (R-5) is unchanged. Distinct requests receiving independent bindings, as in S5-C's two outstanding forwards, is checked on the run (L4), not withdrawn.
 
 Pending for stage 7: I3 routing under retention, member soundness with Attach, migration correspondence, Agent A3 composition, and the Workspace, Auth and Tool instantiations.
+
+### D17.11 Stage 7d: SEL-11 along the chain (done)
+
+The sixteenth review asked for the chain-level derivation in Lean. It is now proved: `SEL/Proofs/ResolutionChain.lean` and `SEL/Proofs/ResolutionAccounting.lean`. They use the single-hop results, SEL-4 (`call_correspondence`), G5 (`read_written`, `read_occurrences_written`) and Core's `MessageOccurrence`, with no other occurrence model.
+
+**Conclusion form.** `ResolveProvenance` is SEL-11 (c)'s statement as D3.3 gives it, written as an inductive predicate over the hops. It is not a new semantic notion.
+- *Last hop:* the request was accepted, and the registry has `n` in its table and supplies a fresh binding (a dup across the entry, transferred over the requester end).
+- *Each earlier hop:* the request was accepted, and the registry had no entry for `n` and `Fwd` at its forwarding commit. It forwarded `resolve(n, k−1)` under a recorded key, read the upstream answer naming `g₀` through its environment endpoint `d`, and passed `g₀` (or a dup across it) over the requester end in that commit.
+- The next hop is the replier through `d̄`.
+- A budget-`k` request has at most `k` passing hops (the index drops by one per hop).
+
+**Lemmas.**
+
+| Review item | Lemma |
+|---|---|
+| request name and budget correspondence | `read_call_eq`: under the requester's caller discipline, every call with its key read through `c̄` by a retained commit carries its request (G5 back to the write). Inside `resolve_provenance` this identifies the answered request with the forwarded one (`n` equal, budget `k+1 ↦ k`), and it excludes passing at budget 0. |
+| forwarding-channel correspondence | `forward_caller`: SEL-4's (C3) on `d`, from the registry's `forward_key_unique` and the channel facts `hch`. SEL-4 then gives the replier that read the forwarded request through `d̄`. The forward's endpoint need not equal the answer's: key uniqueness is over the registry's whole history. |
+| registry key uniqueness vs. complete caller discipline | kept apart: `forward_key_unique` is the registry's own. `forward_caller` adds `hch`: every retained commit writing a call through `d` is the registry's, with `d` as its environment endpoint, writing a resolve request. That is Pv3 (`r` holds `d`) plus the registry's channel use (it writes only forwards as calls through its environment endpoint). It is an explicit hypothesis, checked on the witness and runs. |
+| occurrence accounting, causal non-branching | `forward_written_once`: the journal's writes at `d` hold at most one occurrence of a forward message (each record writing it is a registry commit with a forward of that key: `originFrom_of_run`, `hch`; `forward_key_unique` gives one commit and one step; `forward_copies` one copy; counting over records aligned with commits, `retained_record`). `forward_read_once`: G5 (reads ≤ writes at `d`) makes any two read steps of it, in any retained commits, the same record and step, with one copy. With `forward_nonbranching` (≤ 1 forward per read request), the forwards caused by one request form a path. Its length is bounded by the budget (`resolve_provenance`'s index, and `forwarding_chain_bounded`). No unique write–read matching is assumed: only multiset counts. |
+| binding supply and retention | at each hop the binding is transferred in the commit named (`ResolveResult` of a conforming registry). G3 (names never reused) makes `g₀` named by the upstream answer the endpoint the upstream allocated or passed. Provenance (SEL-11 (c)) therefore needs **no retention hypothesis**. That `r` actually receives `g₀` (holds `d` at the upstream's transfer, Rule 5.6) and that the requester still holds the end later are persistent access: Pv3 and C6.2's retention, used by SEL-11 (d) and stated there. |
+
+**Hypotheses of `resolve_provenance`.**
+- CEM run hypotheses and canonical names;
+- a set `Reg` of conforming standard registries on their retained histories, linked from data with `ForwardEmpty` and sharing the call protocol and resolve decoder;
+- `hup` (Pv2): repliers through `d̄` are in `Reg`;
+- `hch` (above);
+- the requester's caller discipline for its key.
+
+No new definition beyond the conclusion predicate and the proof-local counting lemmas. Lower models are unchanged.

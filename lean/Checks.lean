@@ -724,6 +724,12 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.SEL.StandardRegistry.forward_origin
 #print axioms Entelia.SEL.StandardRegistry.forward_key_unique
 #print axioms Entelia.SEL.StandardRegistry.resolve_answer_provenance
+#print axioms Entelia.SEL.StandardRegistry.read_call_eq
+#print axioms Entelia.SEL.StandardRegistry.forward_caller
+#print axioms Entelia.SEL.StandardRegistry.resolve_provenance
+#print axioms Entelia.SEL.retained_record
+#print axioms Entelia.SEL.StandardRegistry.forward_written_once
+#print axioms Entelia.SEL.StandardRegistry.forward_read_once
 #print axioms Entelia.SEL.member_record_grounding
 #print axioms Entelia.SEL.attach_grounding
 #print axioms Entelia.SEL.delegated_response_grounding
