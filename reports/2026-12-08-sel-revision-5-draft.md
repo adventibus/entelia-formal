@@ -1133,7 +1133,7 @@ A `createSession` with a valid credential but without `Allow(u, c, createSession
 - an upstream binding is passed on only if it is no member end and no entry;
 - `Fwd` and `MigAllow` are parameters on the owned set, so the transition's decision is the decision on the commit's view.
 
-**Not claimed for this witness.** Core's registry contract (`Registry.Contract`). `StandardRegistry.Contract` assumes it separately (D3.2). This witness's register intake is a simplification, and the Core contract is shown for Core's Generic Registry witness. A run that needs both contracts on one registry uses the Generic Registry witness's fragments for Core's part, or states Core's contract as its hypothesis.
+**Superseded by D17.8.** At stage 5, Core's registry contract was not claimed for this witness. The fifteenth review required it, and D17.8 proves it for the same program.
 
 ### D17.7 Stage 6: the pure Agent witness (done)
 
@@ -1156,3 +1156,45 @@ An output carrying an ok-reply with key `κ` through `c̄` is allowed only for a
 **Hypotheses.** The encoding round trip, typing, an observable acceptance policy, and conformance. $H_{\mathrm{pure}}$ and $H_{\mathrm{svc}}$ stay Worker hypotheses (D7, D16).
 
 **Witness choices, not SEL requirements:** one $\mathcal F_A$ step per advancing commit; outputs are writes only, with no transfer, spawn or close; tasks are kept once recorded.
+
+## Fifteenth review: L3 approved, stage 7 authorized (2026-12-09)
+
+The review approves `Translation ∧ Cleared` as a witness-specific choice only: it is not a Standard Program requirement, and durable work (offers, consents, migration requests, outstanding forwards) may carry over between commits. It also approves the witness hypotheses: `Messages`, which is protocol interpretation and not sender trust, key injectivity, `Fwd` and `MigAllow` on the owned set, an observable acceptance, and no initial pending work. It requires the following before L4:
+- one standard registry program satisfying both contracts;
+- the D4.2 Session initialization, with E3 acceptance in the User executor;
+- the remaining general proofs (stage 7);
+- then stage 8, naming and correspondence.
+
+### D17.8 Stage 7a: joint registry contract (done)
+
+`SEL/Witness/StandardRegistryCore.lean`. The program `registryProgram` of D17.6 satisfies Core's contract R (`Registry.Contract`, C5.2) for its Core part `W.registry.core`, on any history of its commits. `joint_contract` and `joint_contract_throughout` give both contracts on one program, with Core's contract proved, not assumed.
+
+**Changes to the witness (D17.6).** Each is a witness behaviour; the contracts are unchanged.
+- Register at intake checks Core's `Allow` at the read and records `(n, μ, i)` in `regs`, with `i` the read's intake index. A counter `reads` counts the intake's reads and is reset by every transition. `Cleared` also requires `reads = 0`, so an empty transition still drops the counter.
+- The three transitions that transfer an endpoint check that it is not reserved, besides not being an entry:
+  - the fresh bound end of a local resolve;
+  - an upstream binding passed on;
+  - a detached member.
+- `Observable` also covers `Allow`.
+
+**Proofs, all per commit (no history invariant).**
+- `core_consistent` (C5.2 (1)). The intake reads and computes only. A new entry is owned and not reserved at its read (`IntakeFacts.newEntries`). Transitions keep the table and `Res`, close nothing, and transfer only endpoints that are neither entries nor reserved (`transition_transfer_undesignated`). `path_keeps_owned` then keeps every designated endpoint.
+- `additionAssignment` (C5.2 (2)), with no choice. The request occurrence of an addition `(k, n)` is read from the committed state's registration record of `n` (`registrationRequest`). `registrationRequest_spec` gives four facts:
+  - the read occurrence in commit `k`;
+  - `Allow` on the view at the read;
+  - `register(n, p)`;
+  - `p` owned and not reserved at the end.
+
+  Injectivity holds because distinct additions differ in commit index or in name, and the name is decoded from the message. There is no Create, so the effect sets are empty and disjointness is vacuous.
+- `core_answers_grounded` (X1), by operation scope: the witness writes no Core answer.
+- X2 is the protocol's `StopReserved`, the same hypothesis as for Core's Generic Registry (`GenericRegistry.satisfies_contract`).
+
+**New witness hypothesis `CoreSilent π`.** The six message families the witness writes (reply, call, admin answer, offer, consent, moved) are not Core answers: `π.ans = none`. It belongs to the same category as `Messages`, protocol interpretation of the witness's own encoding. It is not a restriction of SEL or Core.
+
+**Reuse.** The contract is Core's definition, unchanged. The proof reuses:
+- Core's table functions `entryOf`;
+- `localExecutionPath_suffix` from the Generic Provider witness;
+- the stage 5 commit lemmas: `commit_shape`, `step_facts`, `commit_read`, `commit_write`, `commit_take`, `transition_write`.
+
+The Generic Registry's own consistency and assignment proofs are not reused. They are about its FIFO job queue and sequence numbers, a different state and transition relation. Reusing them would need the Generic Registry program itself, which does not implement the SEL clauses. Lookup, Unregister and Create stay unimplemented (completion minimality), and Core's contract does not require them.
+

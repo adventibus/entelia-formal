@@ -751,6 +751,12 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.SEL.Witness.StandardRegistryWitness.registryProgram_keeps_type
 #print axioms Entelia.SEL.Witness.StandardRegistryWitness.registryProgram_spawns_typed
 #print axioms Entelia.SEL.Witness.StandardRegistry.contract_nil
+#print axioms Entelia.SEL.Witness.StandardRegistryWitness.core_consistent
+#print axioms Entelia.SEL.Witness.StandardRegistryWitness.additionAssignment
+#print axioms Entelia.SEL.Witness.StandardRegistryWitness.core_answers_grounded
+#print axioms Entelia.SEL.Witness.StandardRegistryWitness.satisfies_core_contract
+#print axioms Entelia.SEL.Witness.StandardRegistryWitness.joint_contract
+#print axioms Entelia.SEL.Witness.StandardRegistryWitness.joint_contract_throughout
 #print axioms Entelia.SEL.Witness.AgentWitness.satisfies_contract
 #print axioms Entelia.SEL.Witness.AgentWitness.satisfies_contract_throughout
 #print axioms Entelia.SEL.Witness.AgentWitness.no_external_input

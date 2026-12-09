@@ -65,7 +65,7 @@ inductive RegistryWork (N E Key : Type) where
 /-- The standard registry witness's state. `forwards` maps a forward key `κ'` to the requester
     end, the requester's key and the name; `offersReceived` and `consentsReceived` hold
     `(μ, e, q)` with the end `q` the message was read through. -/
-structure StandardRegistryState (N E Key Dsc : Type) where
+structure StandardRegistryState (N E Msg Key Dsc : Type) where
   table : List (N × Endpoint E)
   descriptions : List (N × Dsc)
   reserved : List (Endpoint E)
@@ -81,6 +81,8 @@ structure StandardRegistryState (N E Key Dsc : Type) where
   offersReceived : List (E × Endpoint E × Endpoint E)
   consentsReceived : List (E × Endpoint E × Endpoint E)
   pending : Option (RegistryWork N E Key)
+  reads : Nat
+  regs : List (N × Msg × Nat)
 
 /-- The parameters of the standard registry witness: Core's request decoder, `Allow` and provider
     part; the description of a register request; the call protocol with `resolve(n, k)`; the
@@ -107,8 +109,8 @@ structure StandardRegistryWitness (N K E Msg Key Req Dsc : Type) where
   consentMessage : E → Endpoint E → Msg
   movedMessage : E → Endpoint E → Msg
   key : Nat → Key
-  enc : StandardRegistryState N E Key Dsc → MessageMultiset Msg
-  decode : MessageMultiset Msg → Option (StandardRegistryState N E Key Dsc)
+  enc : StandardRegistryState N E Msg Key Dsc → MessageMultiset Msg
+  decode : MessageMultiset Msg → Option (StandardRegistryState N E Msg Key Dsc)
 
 namespace StandardRegistryWitness
 
@@ -143,7 +145,7 @@ def registry : StandardRegistry N K E Msg Key Req where
     fun d p => ∃ x, W.decode d = some x ∧ p ∈ x.reserved⟩
 
 /-- A request to act on, read through `p` as the single message `μ` on the view `Λ`. -/
-def SlotFill (Λ : LocalView E C) (x : StandardRegistryState N E Key Dsc) (p : Endpoint E) (μ : Msg)
+def SlotFill (Λ : LocalView E C) (x : StandardRegistryState N E Msg Key Dsc) (p : Endpoint E) (μ : Msg)
     (w : RegistryWork N E Key) : Prop :=
   (∃ κ q n k, W.protocol.call μ = some (κ, q) ∧ W.resolve q = some (n, k) ∧ W.resolveAccepts Λ p q ∧
     w = .resolve p κ n k) ∨
@@ -156,83 +158,86 @@ def SlotFill (Λ : LocalView E C) (x : StandardRegistryState N E Key Dsc) (p : E
 /-- The handlers: a single message read through `p` is ignored, or taken in: a register through
     an admin end, a request to act on in this commit (if none is pending), an admin
     `migrateOut`, an offer or a consent received. -/
-def Handler (Λ : LocalView E C) (x : StandardRegistryState N E Key Dsc) (e : InputEvent E C Empty)
-    (x' : StandardRegistryState N E Key Dsc) : Prop :=
+def Handler (Λ : LocalView E C) (x : StandardRegistryState N E Msg Key Dsc) (e : InputEvent E C Empty)
+    (x' : StandardRegistryState N E Msg Key Dsc) : Prop :=
   ∃ p μ, e = .channel p (MessageMultiset.single μ) ∧
-    (x' = x ∨
+    (x' = { x with reads := x.reads + 1 } ∨
      (∃ n f δ, W.request μ = some (.register n f) ∧ W.descriptionOf μ = some δ ∧ p ∈ x.admin ∧
-       entryOf n x.table = none ∧ Λ.owned f ∧ f ∉ x.reserved ∧
-       x' = { x with table := (n, f) :: x.table, descriptions := (n, δ) :: x.descriptions }) ∨
-     (x.pending = none ∧ ∃ w, W.SlotFill Λ x p μ w ∧ x' = { x with pending := some w }) ∨
+       entryOf n x.table = none ∧ Λ.owned f ∧ f ∉ x.reserved ∧ W.allow Λ p μ ∧
+       x' = { x with table := (n, f) :: x.table, descriptions := (n, δ) :: x.descriptions, regs := (n, μ, 2 * x.reads) :: x.regs, reads := x.reads + 1 }) ∨
+     (x.pending = none ∧ ∃ w, W.SlotFill Λ x p μ w ∧ x' = { x with pending := some w, reads := x.reads + 1 }) ∨
      (∃ e', W.management μ = some (.migrateOut e') ∧ p ∈ x.admin ∧
-       x' = { x with migrateRequests := e' :: x.migrateRequests }) ∨
-     (∃ i e', W.migration μ = some (.offer i e') ∧ x' = { x with offersReceived := (i, e', p) :: x.offersReceived }) ∨
-     (∃ i e', W.migration μ = some (.consent i e') ∧ x' = { x with consentsReceived := (i, e', p) :: x.consentsReceived }))
+       x' = { x with migrateRequests := e' :: x.migrateRequests, reads := x.reads + 1 }) ∨
+     (∃ i e', W.migration μ = some (.offer i e') ∧
+       x' = { x with offersReceived := (i, e', p) :: x.offersReceived, reads := x.reads + 1 }) ∨
+     (∃ i e', W.migration μ = some (.consent i e') ∧
+       x' = { x with consentsReceived := (i, e', p) :: x.consentsReceived, reads := x.reads + 1 }))
 
 /-- The transitions; each ends with no pending request. -/
-def Transition (Λ : LocalView E C) (x : StandardRegistryState N E Key Dsc) (o : List (LocalStep E C))
-    (x' : StandardRegistryState N E Key Dsc) : Prop :=
+def Transition (Λ : LocalView E C) (x : StandardRegistryState N E Msg Key Dsc) (o : List (LocalStep E C))
+    (x' : StandardRegistryState N E Msg Key Dsc) : Prop :=
   -- drop the pending request, or nothing to do
-  (o = [] ∧ x' = { x with pending := none }) ∨
+  (o = [] ∧ x' = { x with pending := none, reads := 0 }) ∨
   -- resolve: a fresh local binding
   (∃ ρ κ n k e f σ, x.pending = some (.resolve ρ κ n k) ∧ entryOf n x.table = some e ∧ (⟨f, σ⟩ : Endpoint E) ∉ x.members ∧
-    x' = { x with pending := none } ∧
+    (∀ n', entryOf n' x.table ≠ some ⟨f, σ⟩) ∧ (⟨f, σ⟩ : Endpoint E) ∉ x.reserved ∧
+    x' = { x with pending := none, reads := 0 } ∧
     o = .duplicate e f σ :: .transfer ⟨f, σ⟩ ρ :: ToolWitness.replySteps (W.enc x') ρ (W.replyMessage κ (.ok (.bound ⟨f, σ⟩)))) ∨
   -- resolve: not found
-  (∃ ρ κ n k, x.pending = some (.resolve ρ κ n k) ∧ entryOf n x.table = none ∧ x' = { x with pending := none } ∧
+  (∃ ρ κ n k, x.pending = some (.resolve ρ κ n k) ∧ entryOf n x.table = none ∧ x' = { x with pending := none, reads := 0 } ∧
     o = ToolWitness.replySteps (W.enc x') ρ (W.replyMessage κ (.ok .notFound))) ∨
   -- resolve: refused
-  (∃ ρ κ n k, x.pending = some (.resolve ρ κ n k) ∧ x' = { x with pending := none } ∧
+  (∃ ρ κ n k, x.pending = some (.resolve ρ κ n k) ∧ x' = { x with pending := none, reads := 0 } ∧
     o = ToolWitness.replySteps (W.enc x') ρ (W.replyMessage κ (.ok .refused))) ∨
   -- resolve: forward through the environment end
   (∃ ρ κ n k d, x.pending = some (.resolve ρ κ n (k + 1)) ∧ entryOf n x.table = none ∧ x.env = some (.endpoint d) ∧
     Λ.owned d ∧ W.fwd Λ.owned ρ n ∧
-    x' = { x with pending := none, forwards := (W.key x.nextKey, (ρ, κ, n)) :: x.forwards, nextKey := x.nextKey + 1 } ∧
+    x' = { x with pending := none, reads := 0, forwards := (W.key x.nextKey, (ρ, κ, n)) :: x.forwards, nextKey := x.nextKey + 1 } ∧
     o = ToolWitness.replySteps (W.enc x') d (W.callMessage (W.key x.nextKey) (W.resolveRequest n k))) ∨
   -- upstream answer: a binding passed on
   (∃ κ' g ρ κ n, x.pending = some (.answer κ' (.ok (.bound g))) ∧ findKey κ' x.forwards = some (ρ, κ, n) ∧
-    g ∉ x.members ∧ (∀ n', entryOf n' x.table ≠ some g) ∧
-    x' = { x with pending := none, forwards := x.forwards.filter (fun t => t.1 ≠ κ') } ∧
+    g ∉ x.members ∧ (∀ n', entryOf n' x.table ≠ some g) ∧ g ∉ x.reserved ∧
+    x' = { x with pending := none, reads := 0, forwards := x.forwards.filter (fun t => t.1 ≠ κ') } ∧
     o = .transfer g ρ :: ToolWitness.replySteps (W.enc x') ρ (W.replyMessage κ (.ok (.bound g)))) ∨
   -- upstream answer: not found passed on
   (∃ κ' ρ κ n, x.pending = some (.answer κ' (.ok .notFound)) ∧ findKey κ' x.forwards = some (ρ, κ, n) ∧
-    entryOf n x.table = none ∧ x' = { x with pending := none, forwards := x.forwards.filter (fun t => t.1 ≠ κ') } ∧
+    entryOf n x.table = none ∧ x' = { x with pending := none, reads := 0, forwards := x.forwards.filter (fun t => t.1 ≠ κ') } ∧
     o = ToolWitness.replySteps (W.enc x') ρ (W.replyMessage κ (.ok .notFound))) ∨
   -- upstream answer: refused
   (∃ κ' out ρ κ n, x.pending = some (.answer κ' out) ∧ findKey κ' x.forwards = some (ρ, κ, n) ∧
-    x' = { x with pending := none, forwards := x.forwards.filter (fun t => t.1 ≠ κ') } ∧
+    x' = { x with pending := none, reads := 0, forwards := x.forwards.filter (fun t => t.1 ≠ κ') } ∧
     o = ToolWitness.replySteps (W.enc x') ρ (W.replyMessage κ (.ok .refused))) ∨
   -- grantAdmin
-  (∃ ρ f σ, x.pending = some (.grant ρ) ∧ x' = { x with pending := none, admin := ⟨f, σ⟩ :: x.admin } ∧
+  (∃ ρ f σ, x.pending = some (.grant ρ) ∧ x' = { x with pending := none, reads := 0, admin := ⟨f, σ⟩ :: x.admin } ∧
     o = .duplicate ρ f σ :: ToolWitness.replySteps (W.enc x') ρ (W.adminAnswer ⟨f, σ.flip⟩)) ∨
   -- member notice
-  (∃ p, x.pending = some (.member p) ∧ o = [] ∧ x' = { x with pending := none, members := p :: x.members }) ∨
+  (∃ p, x.pending = some (.member p) ∧ o = [] ∧ x' = { x with pending := none, reads := 0, members := p :: x.members }) ∨
   -- Attach
-  (∃ e, x.pending = some (.attach e) ∧ o = [] ∧ x' = { x with pending := none, members := e :: x.members }) ∨
+  (∃ e, x.pending = some (.attach e) ∧ o = [] ∧ x' = { x with pending := none, reads := 0, members := e :: x.members }) ∨
   -- offer
   (∃ e q i σ, x.pending = none ∧ e ∈ x.migrateRequests ∧ e ∈ x.members ∧ e ∉ x.registryMembers ∧ W.migAllow Λ.owned q ∧
-    findKey i x.offered = none ∧ x' = { x with offered := (i, (e, q)) :: x.offered } ∧
+    findKey i x.offered = none ∧ x' = { x with offered := (i, (e, q)) :: x.offered, reads := 0 } ∧
     o = .duplicate q i σ :: ToolWitness.replySteps (W.enc x') q (W.offerMessage i e)) ∨
   -- consent
   (∃ i e qb, x.pending = none ∧ (i, e, qb) ∈ x.offersReceived ∧ W.migAllow Λ.owned qb ∧
-    x' = { x with consented := (i, (e, qb)) :: x.consented } ∧
+    x' = { x with consented := (i, (e, qb)) :: x.consented, reads := 0 } ∧
     o = ToolWitness.replySteps (W.enc x') qb (W.consentMessage i e)) ∨
   -- Detach + Transfer
   (∃ i e q, x.pending = none ∧ (i, e, q) ∈ x.consentsReceived ∧ findKey i x.offered = some (e, q) ∧ e ∈ x.members ∧
-    (∀ n, entryOf n x.table ≠ some e) ∧ e ∉ x.admin ∧ (∀ t ∈ x.forwards, t.2.1 ≠ e) ∧
-    x' = { x with members := x.members.filter (fun m => m ≠ e) } ∧
+    (∀ n, entryOf n x.table ≠ some e) ∧ e ∉ x.admin ∧ (∀ t ∈ x.forwards, t.2.1 ≠ e) ∧ e ∉ x.reserved ∧
+    x' = { x with members := x.members.filter (fun m => m ≠ e), reads := 0 } ∧
     o = ToolWitness.replySteps (W.enc x') q (W.movedMessage i e) ++ [.transfer e q])
 
 /-- D3.2: the standard registry as a Standard Program (C9) for type `τ` of instance `I`. -/
 def program (I : Instance E C) (τ : I.T) : StandardProgram I τ where
-  X := StandardRegistryState N E Key Dsc
+  X := StandardRegistryState N E Msg Key Dsc
   Control := Unit
   control _ := ()
   Input := Empty
   dec := W.decode
   enc := W.enc
   Init x := x.forwards = [] ∧ x.pending = none ∧ x.migrateRequests = [] ∧ x.offersReceived = [] ∧
-    x.consentsReceived = []
+    x.consentsReceived = [] ∧ x.reads = 0 ∧ x.regs = []
   Admit _ _ e := ∃ p μ, e = .channel p (MessageMultiset.single μ)
   H := W.Handler
   T := W.Transition
@@ -243,7 +248,7 @@ def program (I : Instance E C) (τ : I.T) : StandardProgram I τ where
 /-- A local execution ends with no pending request: if its last step is a Compute of data that
     decode, the decoded state has none. -/
 def Cleared (w : List (LocalStep E C)) : Prop :=
-  ∀ d, w.getLast? = some (.compute d) → ∀ x, W.decode d = some x → x.pending = none
+  ∀ d, w.getLast? = some (.compute d) → ∀ x, W.decode d = some x → x.pending = none ∧ x.reads = 0
 
 /-- The program of the standard registry type: the C9 translation, restricted to local
     executions that end with no pending request. -/
@@ -267,7 +272,7 @@ theorem ReadAt.shift2 {w : List (LocalStep E C)} {i : Nat} {p : Endpoint E} {μ 
   ⟨by have := h.1; simp only [List.length_cons]; omega, h.2⟩
 
 /-- `SlotFill` reads only the fields the intake keeps. -/
-theorem slotFill_congr {Λ : LocalView E C} {x x1 : StandardRegistryState N E Key Dsc} {p : Endpoint E} {μ : Msg}
+theorem slotFill_congr {Λ : LocalView E C} {x x1 : StandardRegistryState N E Msg Key Dsc} {p : Endpoint E} {μ : Msg}
     {w : RegistryWork N E Key} (he : x1.env = x.env) (hf : x1.forwards = x.forwards) (ha : x1.admin = x.admin)
     (hc : x1.consented = x.consented) (h : W.SlotFill Λ x1 p μ w) : W.SlotFill Λ x p μ w := by
   unfold SlotFill at h ⊢
@@ -279,8 +284,8 @@ theorem slotFill_congr {Λ : LocalView E C} {x x1 : StandardRegistryState N E Ke
     to act on, read in the intake (when none was pending); and the migration requests, offers
     and consents it records, each read in the intake. -/
 structure IntakeFacts (W : StandardRegistryWitness N K E Msg Key Req Dsc) (Λ : LocalView E C)
-    (x : StandardRegistryState N E Key Dsc) (wi : List (LocalStep E C)) (Λk : LocalView E C)
-    (xk : StandardRegistryState N E Key Dsc) : Prop where
+    (x : StandardRegistryState N E Msg Key Dsc) (wi : List (LocalStep E C)) (Λk : LocalView E C)
+    (xk : StandardRegistryState N E Msg Key Dsc) : Prop where
   view : viewAfterSteps Λ wi = some Λk
   steps : ∀ s ∈ wi, (∃ p u v, s = LocalStep.read p u v) ∨ ∃ d, s = LocalStep.compute d
   owned : Λk.owned = Λ.owned
@@ -302,8 +307,15 @@ structure IntakeFacts (W : StandardRegistryWitness N K E Msg Key Req Dsc) (Λ : 
     ReadAt wi i t.2.2 μ ∧ W.migration μ = some (.offer t.1 t.2.1)
   consentsReceived : ∃ new, xk.consentsReceived = new ++ x.consentsReceived ∧ ∀ t ∈ new, ∃ (i : Nat), ∃ μ,
     ReadAt wi i t.2.2 μ ∧ W.migration μ = some (.consent t.1 t.2.1)
+  newEntries : ∀ n e, entryOf n xk.table = some e → entryOf n x.table = some e ∨ (Λ.owned e ∧ e ∉ x.reserved)
+  regs : ∃ new, xk.regs = new ++ x.regs ∧
+    (∀ n e, entryOf n xk.table = some e → entryOf n x.table = some e ∨ ∃ t ∈ new, t.1 = n) ∧
+    ∀ t ∈ new, 2 * x.reads ≤ t.2.2 ∧ ∃ p f Λr,
+    ReadAt wi (t.2.2 - 2 * x.reads) p t.2.1 ∧ viewAfterSteps Λ (wi.take (t.2.2 - 2 * x.reads)) = some Λr ∧
+    W.allow Λr p t.2.1 ∧ W.request t.2.1 = some (.register t.1 f) ∧ entryOf t.1 xk.table = some f ∧
+    Λ.owned f ∧ f ∉ x.reserved
 
-theorem facts_nil (Λ : LocalView E C) (x : StandardRegistryState N E Key Dsc) : W.IntakeFacts Λ x [] Λ x where
+theorem facts_nil (Λ : LocalView E C) (x : StandardRegistryState N E Msg Key Dsc) : W.IntakeFacts Λ x [] Λ x where
   view := rfl
   steps _ h := absurd h List.not_mem_nil
   owned := rfl
@@ -321,10 +333,12 @@ theorem facts_nil (Λ : LocalView E C) (x : StandardRegistryState N E Key Dsc) :
   migrateRequests := ⟨[], rfl, fun _ h => absurd h List.not_mem_nil⟩
   offersReceived := ⟨[], rfl, fun _ h => absurd h List.not_mem_nil⟩
   consentsReceived := ⟨[], rfl, fun _ h => absurd h List.not_mem_nil⟩
+  newEntries _ _ h := .inl h
+  regs := ⟨[], rfl, fun _ _ h => .inl h, fun _ h => absurd h List.not_mem_nil⟩
 
 /-- A handler step before the rest of an intake: the read of `μ` through `p` and the Compute of
     the new state `x1`, composed with the facts of the rest. -/
-theorem facts_cons {Λ Λk : LocalView E C} {x x1 xk : StandardRegistryState N E Key Dsc} {p : Endpoint E} {u : C}
+theorem facts_cons {Λ Λk : LocalView E C} {x x1 xk : StandardRegistryState N E Msg Key Dsc} {p : Endpoint E} {u : C}
     {μ : Msg} {w : List (LocalStep E C)}
     (F : W.IntakeFacts { Λ with data := W.enc x1, incoming := setAt Λ.incoming p u } x1 w Λk xk)
     (hh : W.Handler Λ x (.channel p (MessageMultiset.single μ)) x1) :
@@ -341,7 +355,7 @@ theorem facts_cons {Λ Λk : LocalView E C} {x x1 xk : StandardRegistryState N E
   have keep : x1.reserved = x.reserved ∧ x1.env = x.env ∧ x1.admin = x.admin ∧ x1.members = x.members ∧
       x1.registryMembers = x.registryMembers ∧ x1.forwards = x.forwards ∧ x1.nextKey = x.nextKey ∧
       x1.offered = x.offered ∧ x1.consented = x.consented := by
-    rcases hc with rfl | ⟨_, _, _, -, -, -, -, -, -, rfl⟩ | ⟨-, _, -, rfl⟩ | ⟨_, -, -, rfl⟩ | ⟨_, _, -, rfl⟩ |
+    rcases hc with rfl | ⟨_, _, _, -, -, -, -, -, -, -, rfl⟩ | ⟨-, _, -, rfl⟩ | ⟨_, -, -, rfl⟩ | ⟨_, _, -, rfl⟩ |
       ⟨_, _, -, rfl⟩ <;> exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
   obtain ⟨kr, ke, ka, km, kg, kf, kn, ko, kc⟩ := keep
   have hst : ∀ s ∈ (LocalStep.read p u (MessageMultiset.single μ') :: LocalStep.compute (W.enc x1) :: w),
@@ -357,7 +371,7 @@ theorem facts_cons {Λ Λk : LocalView E C} {x x1 xk : StandardRegistryState N E
   -- the table
   have htab : ∀ n e, entryOf n x.table = some e → entryOf n x1.table = some e := by
     intro n e h
-    rcases hc with rfl | ⟨n', f, _, -, -, -, hn, -, -, rfl⟩ | ⟨-, _, -, rfl⟩ | ⟨_, -, -, rfl⟩ | ⟨_, _, -, rfl⟩ |
+    rcases hc with rfl | ⟨n', f, _, -, -, -, hn, -, -, -, rfl⟩ | ⟨-, _, -, rfl⟩ | ⟨_, -, -, rfl⟩ | ⟨_, _, -, rfl⟩ |
       ⟨_, _, -, rfl⟩
     · exact h
     · show entryOf n ((n', f) :: x.table) = some e
@@ -366,10 +380,10 @@ theorem facts_cons {Λ Λk : LocalView E C} {x x1 xk : StandardRegistryState N E
     all_goals exact h
   refine ⟨F.view, hst, F.owned, F.reserved.trans kr, F.env.trans ke, F.admin.trans ka, F.members.trans km,
     F.registryMembers.trans kg, F.forwards.trans kf, F.nextKey.trans kn, F.offered.trans ko, F.consented.trans kc,
-    fun n e h => F.table n e (htab n e h), ?_, ?_, ?_, ?_⟩
+    fun n e h => F.table n e (htab n e h), ?_, ?_, ?_, ?_, ?_, ?_⟩
   · -- the pending request
     have hpend : x1.pending = x.pending ∨ (x.pending = none ∧ ∃ w0, W.SlotFill Λ x p μ' w0 ∧ x1.pending = some w0) := by
-      rcases hc with rfl | ⟨_, _, _, -, -, -, -, -, -, rfl⟩ | ⟨hn, w0, hs, rfl⟩ | ⟨_, -, -, rfl⟩ | ⟨_, _, -, rfl⟩ |
+      rcases hc with rfl | ⟨_, _, _, -, -, -, -, -, -, -, rfl⟩ | ⟨hn, w0, hs, rfl⟩ | ⟨_, -, -, rfl⟩ | ⟨_, _, -, rfl⟩ |
         ⟨_, _, -, rfl⟩
       · exact .inl rfl
       · exact .inl rfl
@@ -389,7 +403,7 @@ theorem facts_cons {Λ Λk : LocalView E C} {x x1 xk : StandardRegistryState N E
       intro e he
       obtain ⟨i, p0, μ0, hr, hm, ha⟩ := hnew e he
       exact ⟨i + 2, p0, μ0, hr.shift2 _ _, hm, ka ▸ ha⟩
-    rcases hc with rfl | ⟨_, _, _, -, -, -, -, -, -, rfl⟩ | ⟨-, _, -, rfl⟩ | ⟨e', hm, ha, rfl⟩ | ⟨_, _, -, rfl⟩ |
+    rcases hc with rfl | ⟨_, _, _, -, -, -, -, -, -, -, rfl⟩ | ⟨-, _, -, rfl⟩ | ⟨e', hm, ha, rfl⟩ | ⟨_, _, -, rfl⟩ |
       ⟨_, _, -, rfl⟩
     · exact ⟨new, hxk, hshift⟩
     · exact ⟨new, hxk, hshift⟩
@@ -407,7 +421,7 @@ theorem facts_cons {Λ Λk : LocalView E C} {x x1 xk : StandardRegistryState N E
       intro t ht
       obtain ⟨i, μ0, hr, hm⟩ := hnew t ht
       exact ⟨i + 2, μ0, hr.shift2 _ _, hm⟩
-    rcases hc with rfl | ⟨_, _, _, -, -, -, -, -, -, rfl⟩ | ⟨-, _, -, rfl⟩ | ⟨_, -, -, rfl⟩ | ⟨i0, e', hm, rfl⟩ |
+    rcases hc with rfl | ⟨_, _, _, -, -, -, -, -, -, -, rfl⟩ | ⟨-, _, -, rfl⟩ | ⟨_, -, -, rfl⟩ | ⟨i0, e', hm, rfl⟩ |
       ⟨_, _, -, rfl⟩
     · exact ⟨new, hxk, hshift⟩
     · exact ⟨new, hxk, hshift⟩
@@ -425,7 +439,7 @@ theorem facts_cons {Λ Λk : LocalView E C} {x x1 xk : StandardRegistryState N E
       intro t ht
       obtain ⟨i, μ0, hr, hm⟩ := hnew t ht
       exact ⟨i + 2, μ0, hr.shift2 _ _, hm⟩
-    rcases hc with rfl | ⟨_, _, _, -, -, -, -, -, -, rfl⟩ | ⟨-, _, -, rfl⟩ | ⟨_, -, -, rfl⟩ | ⟨_, _, -, rfl⟩ |
+    rcases hc with rfl | ⟨_, _, _, -, -, -, -, -, -, -, rfl⟩ | ⟨-, _, -, rfl⟩ | ⟨_, -, -, rfl⟩ | ⟨_, _, -, rfl⟩ |
       ⟨i0, e', hm, rfl⟩
     · exact ⟨new, hxk, hshift⟩
     · exact ⟨new, hxk, hshift⟩
@@ -437,10 +451,55 @@ theorem facts_cons {Λ Λk : LocalView E C} {x x1 xk : StandardRegistryState N E
       · exact hshift t ht
       · rw [List.mem_singleton.1 ht]
         exact ⟨0, μ', ⟨by simp, u, rfl⟩, hm⟩
+  · -- new entries
+    intro n e he
+    rcases F.newEntries n e he with he | ⟨ho, hr⟩
+    · rcases hc with rfl | ⟨n', f, _, -, -, -, hn, hof, hfr, -, rfl⟩ | ⟨-, _, -, rfl⟩ | ⟨_, -, -, rfl⟩ | ⟨_, _, -, rfl⟩ |
+        ⟨_, _, -, rfl⟩
+      · exact .inl he
+      · by_cases hnn : n' = n
+        · subst hnn; rw [entryOf_cons_self] at he; injection he with he; subst he; exact .inr ⟨hof, hfr⟩
+        · rw [entryOf_cons_ne _ _ hnn] at he; exact .inl he
+      all_goals exact .inl he
+    · exact .inr ⟨ho, fun h => hr (by rw [kr]; exact h)⟩
+  · -- registrations
+    have hreads : x1.reads = x.reads + 1 := by
+      rcases hc with rfl | ⟨_, _, _, -, -, -, -, -, -, -, rfl⟩ | ⟨-, _, -, rfl⟩ | ⟨_, -, -, rfl⟩ | ⟨_, _, -, rfl⟩ |
+        ⟨_, _, -, rfl⟩ <;> rfl
+    obtain ⟨new, hxk, hcov, hnew⟩ := F.regs
+    have hshift : ∀ t ∈ new, 2 * x.reads ≤ t.2.2 ∧ ∃ p0 f Λr,
+        ReadAt (LocalStep.read p u (MessageMultiset.single μ') :: LocalStep.compute (W.enc x1) :: w)
+          (t.2.2 - 2 * x.reads) p0 t.2.1 ∧
+        viewAfterSteps Λ ((LocalStep.read p u (MessageMultiset.single μ') :: LocalStep.compute (W.enc x1) :: w).take
+          (t.2.2 - 2 * x.reads)) = some Λr ∧
+        W.allow Λr p0 t.2.1 ∧ W.request t.2.1 = some (.register t.1 f) ∧ entryOf t.1 xk.table = some f ∧
+        Λ.owned f ∧ f ∉ x.reserved := by
+      intro t ht
+      obtain ⟨hle, p0, f, Λr, hr, hv, ha, hq, he, ho, hres⟩ := hnew t ht
+      rw [hreads] at hle hr hv
+      have hidx : t.2.2 - 2 * x.reads = (t.2.2 - 2 * (x.reads + 1)) + 2 := by omega
+      refine ⟨by omega, p0, f, Λr, ?_, ?_, ha, hq, he, ho, fun h => hres (by rw [kr]; exact h)⟩
+      · rw [hidx]; exact hr.shift2 _ _
+      · rw [hidx, htake]; exact hv
+    rcases hc with rfl | ⟨n0, f0, _, hq0, -, -, hn0, ho0, hr0, ha0, rfl⟩ | ⟨-, _, -, rfl⟩ | ⟨_, -, -, rfl⟩ |
+      ⟨_, _, -, rfl⟩ | ⟨_, _, -, rfl⟩
+    · exact ⟨new, hxk, hcov, hshift⟩
+    · refine ⟨new ++ [(n0, μ', 2 * x.reads)], by rw [hxk]; simp, fun n e he => ?_, fun t ht => ?_⟩
+      · rcases hcov n e he with he | ⟨t, ht, htn⟩
+        · by_cases hnn : n0 = n
+          · subst hnn; exact .inr ⟨_, List.mem_append_right _ (List.mem_singleton_self _), rfl⟩
+          · rw [entryOf_cons_ne _ _ hnn] at he; exact .inl he
+        · exact .inr ⟨t, List.mem_append_left _ ht, htn⟩
+      rcases List.mem_append.1 ht with ht | ht
+      · exact hshift t ht
+      · rw [List.mem_singleton.1 ht]
+        refine ⟨Nat.le_refl _, p, f0, Λ, ⟨by simp, u, by simp⟩, by simp [viewAfterSteps], ha0, hq0,
+          F.table n0 f0 (entryOf_cons_self _ _ _), ho0, hr0⟩
+    all_goals exact ⟨new, hxk, hcov, hshift⟩
 
 /-- The facts of every intake of the witness. -/
-theorem intake_facts {Λ : LocalView E C} {x : StandardRegistryState N E Key Dsc} {wi : List (LocalStep E C)}
-    {Λk : LocalView E C} {xk : StandardRegistryState N E Key Dsc} {evs : List (InputEvent E C (W.program I τ).Input)}
+theorem intake_facts {Λ : LocalView E C} {x : StandardRegistryState N E Msg Key Dsc} {wi : List (LocalStep E C)}
+    {Λk : LocalView E C} {xk : StandardRegistryState N E Msg Key Dsc} {evs : List (InputEvent E C (W.program I τ).Input)}
     (hi : (W.program I τ).Intake Λ x wi Λk xk evs) : W.IntakeFacts Λ x wi Λk xk := by
   refine StandardProgram.Intake.rec
     (motive := fun Λ x wi Λk xk _ _ => W.IntakeFacts Λ x wi Λk xk) ?_ ?_ ?_ hi
@@ -463,21 +522,21 @@ namespace StandardRegistryWitness
 variable {W : StandardRegistryWitness N K E Msg Key Req Dsc} {I : Instance E (MessageMultiset Msg)} {τ : I.T}
 
 /-- No transition of the witness ends the executor or reads. -/
-theorem transition_steps {Λ : LocalView E C} {x x' : StandardRegistryState N E Key Dsc} {o : List (LocalStep E C)}
+theorem transition_steps {Λ : LocalView E C} {x x' : StandardRegistryState N E Msg Key Dsc} {o : List (LocalStep E C)}
     (T : W.Transition Λ x o x') : LocalStep.terminate ∉ o ∧ ∀ p u v, LocalStep.read p u v ∉ o := by
-  rcases T with ⟨rfl, rfl⟩ | ⟨ρ, κ, n, k, e, f, σ, hp, he, hm, rfl, rfl⟩ | ⟨ρ, κ, n, k, hp, he, rfl, rfl⟩ | ⟨ρ, κ, n, k, hp, rfl, rfl⟩ | ⟨ρ, κ, n, k, d, hp, he, hen, hd, hf, rfl, rfl⟩ | ⟨κ', g, ρ, κ, n, hp, hfk, hgm, hge, rfl, rfl⟩ | ⟨κ', ρ, κ, n, hp, hfk, he, rfl, rfl⟩ | ⟨κ', out, ρ, κ, n, hp, hfk, rfl, rfl⟩ | ⟨ρ, f, σ, hp, rfl, rfl⟩ | ⟨p, hp, rfl, rfl⟩ | ⟨e, hp, rfl, rfl⟩ | ⟨e, q, i, σ, hp, hmr, hme, hrm, hma, hoff, rfl, rfl⟩ | ⟨i, e, qb, hp, hor, hma, rfl, rfl⟩ | ⟨i, e, q, hp, hcr, hoff, hme, hent, had, hfw, rfl, rfl⟩
+  rcases T with ⟨rfl, rfl⟩ | ⟨ρ, κ, n, k, e, f, σ, hp, he, hm, hfe, hfr, rfl, rfl⟩ | ⟨ρ, κ, n, k, hp, he, rfl, rfl⟩ | ⟨ρ, κ, n, k, hp, rfl, rfl⟩ | ⟨ρ, κ, n, k, d, hp, he, hen, hd, hf, rfl, rfl⟩ | ⟨κ', g, ρ, κ, n, hp, hfk, hgm, hge, hgr, rfl, rfl⟩ | ⟨κ', ρ, κ, n, hp, hfk, he, rfl, rfl⟩ | ⟨κ', out, ρ, κ, n, hp, hfk, rfl, rfl⟩ | ⟨ρ, f, σ, hp, rfl, rfl⟩ | ⟨p, hp, rfl, rfl⟩ | ⟨e, hp, rfl, rfl⟩ | ⟨e, q, i, σ, hp, hmr, hme, hrm, hma, hoff, rfl, rfl⟩ | ⟨i, e, qb, hp, hor, hma, rfl, rfl⟩ | ⟨i, e, q, hp, hcr, hoff, hme, hent, had, hfw, her, rfl, rfl⟩
   all_goals first
     | exact ⟨List.not_mem_nil, fun _ _ _ h => List.not_mem_nil h⟩
     | exact ⟨by simp [ToolWitness.replySteps], fun _ _ _ h => by simp [ToolWitness.replySteps] at h⟩
 
 /-- What every transition keeps: no pending request at its end, and the fields only intake or no
     step changes. -/
-theorem transition_keeps {Λ : LocalView E C} {x x' : StandardRegistryState N E Key Dsc} {o : List (LocalStep E C)}
+theorem transition_keeps {Λ : LocalView E C} {x x' : StandardRegistryState N E Msg Key Dsc} {o : List (LocalStep E C)}
     (T : W.Transition Λ x o x') : x'.pending = none ∧ x'.table = x.table ∧ x'.descriptions = x.descriptions ∧
       x'.reserved = x.reserved ∧ x'.env = x.env ∧ x'.registryMembers = x.registryMembers ∧
       x'.migrateRequests = x.migrateRequests ∧ x'.offersReceived = x.offersReceived ∧
       x'.consentsReceived = x.consentsReceived := by
-  rcases T with ⟨rfl, rfl⟩ | ⟨ρ, κ, n, k, e, f, σ, hp, he, hm, rfl, rfl⟩ | ⟨ρ, κ, n, k, hp, he, rfl, rfl⟩ | ⟨ρ, κ, n, k, hp, rfl, rfl⟩ | ⟨ρ, κ, n, k, d, hp, he, hen, hd, hf, rfl, rfl⟩ | ⟨κ', g, ρ, κ, n, hp, hfk, hgm, hge, rfl, rfl⟩ | ⟨κ', ρ, κ, n, hp, hfk, he, rfl, rfl⟩ | ⟨κ', out, ρ, κ, n, hp, hfk, rfl, rfl⟩ | ⟨ρ, f, σ, hp, rfl, rfl⟩ | ⟨p, hp, rfl, rfl⟩ | ⟨e, hp, rfl, rfl⟩ | ⟨e, q, i, σ, hp, hmr, hme, hrm, hma, hoff, rfl, rfl⟩ | ⟨i, e, qb, hp, hor, hma, rfl, rfl⟩ | ⟨i, e, q, hp, hcr, hoff, hme, hent, had, hfw, rfl, rfl⟩
+  rcases T with ⟨rfl, rfl⟩ | ⟨ρ, κ, n, k, e, f, σ, hp, he, hm, hfe, hfr, rfl, rfl⟩ | ⟨ρ, κ, n, k, hp, he, rfl, rfl⟩ | ⟨ρ, κ, n, k, hp, rfl, rfl⟩ | ⟨ρ, κ, n, k, d, hp, he, hen, hd, hf, rfl, rfl⟩ | ⟨κ', g, ρ, κ, n, hp, hfk, hgm, hge, hgr, rfl, rfl⟩ | ⟨κ', ρ, κ, n, hp, hfk, he, rfl, rfl⟩ | ⟨κ', out, ρ, κ, n, hp, hfk, rfl, rfl⟩ | ⟨ρ, f, σ, hp, rfl, rfl⟩ | ⟨p, hp, rfl, rfl⟩ | ⟨e, hp, rfl, rfl⟩ | ⟨e, q, i, σ, hp, hmr, hme, hrm, hma, hoff, rfl, rfl⟩ | ⟨i, e, qb, hp, hor, hma, rfl, rfl⟩ | ⟨i, e, q, hp, hcr, hoff, hme, hent, had, hfw, her, rfl, rfl⟩
   all_goals first
     | exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
     | exact ⟨hp, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
@@ -498,24 +557,24 @@ theorem commit_shape (hget : ∀ x, W.decode (W.enc x) = some x) {Λ : LocalView
       · simp at ho
       · exact absurd (ho ▸ List.mem_append_right o' (List.mem_singleton_self _)) (transition_steps ht).1
   subst hf'
-  have hpend : x'.pending = none := hcl _ (by rw [hw]; simp) x' (hget x')
+  obtain ⟨hpend, hreads⟩ := hcl _ (by rw [hw]; simp) x' (hget x')
   refine ⟨x0, wi, Λk, xk, o, x', hx0, F, ?_, hw, r, hl⟩
   rcases ht with ⟨rfl, rfl, -⟩ | ht
   · refine .inl ⟨rfl, ?_⟩
     cases x'
-    simp only at hpend
-    subst hpend
+    simp only at hpend hreads
+    subst hpend hreads
     rfl
   · exact ht
 
 /-- The view after a non-empty commit of the witness holds the new state. -/
-theorem final_data {Λ Λ' : LocalView E C} {wi o : List (LocalStep E C)} {x' : StandardRegistryState N E Key Dsc}
+theorem final_data {Λ Λ' : LocalView E C} {wi o : List (LocalStep E C)} {x' : StandardRegistryState N E Msg Key Dsc}
     (hl : LocalExecution I.ℓ Λ (wi ++ o ++ [LocalStep.compute (W.enc x')]) (some Λ')) : Λ'.data = W.enc x' := by
   rw [CEM.localExecution_data hl, lpriv_append_compute]
 
 /-- The witness's commits do not end the executor. -/
 theorem commit_not_terminate {Λ Λk : LocalView E C} {wi o : List (LocalStep E C)}
-    {x0 xk x' : StandardRegistryState N E Key Dsc} (F : W.IntakeFacts Λ x0 wi Λk xk) (T : W.Transition Λk xk o x')
+    {x0 xk x' : StandardRegistryState N E Msg Key Dsc} (F : W.IntakeFacts Λ x0 wi Λk xk) (T : W.Transition Λk xk o x')
     {r : Option (LocalView E C)} (hl : LocalExecution I.ℓ Λ (wi ++ o ++ [LocalStep.compute (W.enc x')]) r) :
     ∃ Λ', r = some Λ' := by
   cases r with
@@ -552,39 +611,39 @@ variable {W : StandardRegistryWitness N K E Msg Key Req Dsc} {I : Instance E (Me
 
 /-- Every write of a transition is one message, of one of the transitions' kinds, with the facts
     of that transition. -/
-theorem transition_write {Λ : LocalView E C} {x x' : StandardRegistryState N E Key Dsc} {o : List (LocalStep E C)}
+theorem transition_write {Λ : LocalView E C} {x x' : StandardRegistryState N E Msg Key Dsc} {o : List (LocalStep E C)}
     (T : W.Transition Λ x o x') {p : Endpoint E} {d v : C} (hw : LocalStep.write p d v ∈ o) :
     ∃ μ, v = MessageMultiset.single μ ∧
       ((∃ κ n k e f σ, x.pending = some (.resolve p κ n k) ∧ entryOf n x.table = some e ∧
-          x' = { x with pending := none } ∧ μ = W.replyMessage κ (.ok (.bound ⟨f, σ⟩)) ∧
+          x' = { x with pending := none, reads := 0 } ∧ μ = W.replyMessage κ (.ok (.bound ⟨f, σ⟩)) ∧
           LocalStep.duplicate e f σ ∈ o ∧ LocalStep.transfer ⟨f, σ⟩ p ∈ o) ∨
-       (∃ κ n k, x.pending = some (.resolve p κ n k) ∧ entryOf n x.table = none ∧ x' = { x with pending := none } ∧
+       (∃ κ n k, x.pending = some (.resolve p κ n k) ∧ entryOf n x.table = none ∧ x' = { x with pending := none, reads := 0 } ∧
           μ = W.replyMessage κ (.ok .notFound)) ∨
-       (∃ κ n k, x.pending = some (.resolve p κ n k) ∧ x' = { x with pending := none } ∧
+       (∃ κ n k, x.pending = some (.resolve p κ n k) ∧ x' = { x with pending := none, reads := 0 } ∧
           μ = W.replyMessage κ (.ok .refused)) ∨
        (∃ ρ κ n k, x.pending = some (.resolve ρ κ n (k + 1)) ∧ entryOf n x.table = none ∧ x.env = some (.endpoint p) ∧
           Λ.owned p ∧ W.fwd Λ.owned ρ n ∧
-          x' = { x with pending := none, forwards := (W.key x.nextKey, (ρ, κ, n)) :: x.forwards, nextKey := x.nextKey + 1 } ∧
+          x' = { x with pending := none, reads := 0, forwards := (W.key x.nextKey, (ρ, κ, n)) :: x.forwards, nextKey := x.nextKey + 1 } ∧
           μ = W.callMessage (W.key x.nextKey) (W.resolveRequest n k) ∧ o = ToolWitness.replySteps (W.enc x') p μ) ∨
        (∃ κ' g κ n, x.pending = some (.answer κ' (.ok (.bound g))) ∧ findKey κ' x.forwards = some (p, κ, n) ∧
-          x' = { x with pending := none, forwards := x.forwards.filter (fun t => t.1 ≠ κ') } ∧
+          x' = { x with pending := none, reads := 0, forwards := x.forwards.filter (fun t => t.1 ≠ κ') } ∧
           μ = W.replyMessage κ (.ok (.bound g)) ∧ LocalStep.transfer g p ∈ o) ∨
        (∃ κ' κ n, x.pending = some (.answer κ' (.ok .notFound)) ∧ findKey κ' x.forwards = some (p, κ, n) ∧
-          entryOf n x.table = none ∧ x' = { x with pending := none, forwards := x.forwards.filter (fun t => t.1 ≠ κ') } ∧
+          entryOf n x.table = none ∧ x' = { x with pending := none, reads := 0, forwards := x.forwards.filter (fun t => t.1 ≠ κ') } ∧
           μ = W.replyMessage κ (.ok .notFound)) ∨
        (∃ κ' out κ n, x.pending = some (.answer κ' out) ∧ findKey κ' x.forwards = some (p, κ, n) ∧
-          x' = { x with pending := none, forwards := x.forwards.filter (fun t => t.1 ≠ κ') } ∧
+          x' = { x with pending := none, reads := 0, forwards := x.forwards.filter (fun t => t.1 ≠ κ') } ∧
           μ = W.replyMessage κ (.ok .refused)) ∨
        (∃ e, μ = W.adminAnswer e) ∨
        (∃ e i σ, x.pending = none ∧ e ∈ x.migrateRequests ∧ e ∈ x.members ∧ e ∉ x.registryMembers ∧ W.migAllow Λ.owned p ∧
-          findKey i x.offered = none ∧ x' = { x with offered := (i, (e, p)) :: x.offered } ∧
+          findKey i x.offered = none ∧ x' = { x with offered := (i, (e, p)) :: x.offered, reads := 0 } ∧
           μ = W.offerMessage i e ∧ LocalStep.duplicate p i σ ∈ o) ∨
        (∃ i e, x.pending = none ∧ (i, e, p) ∈ x.offersReceived ∧ W.migAllow Λ.owned p ∧
-          x' = { x with consented := (i, (e, p)) :: x.consented } ∧ μ = W.consentMessage i e) ∨
+          x' = { x with consented := (i, (e, p)) :: x.consented, reads := 0 } ∧ μ = W.consentMessage i e) ∨
        (∃ i e, x.pending = none ∧ (i, e, p) ∈ x.consentsReceived ∧ findKey i x.offered = some (e, p) ∧
-          x' = { x with members := x.members.filter (fun m => m ≠ e) } ∧ μ = W.movedMessage i e ∧
+          x' = { x with members := x.members.filter (fun m => m ≠ e), reads := 0 } ∧ μ = W.movedMessage i e ∧
           LocalStep.transfer e p ∈ o)) := by
-  rcases T with ⟨rfl, rfl⟩ | ⟨ρ, κ, n, k, e, f, σ, hp, he, hm, rfl, rfl⟩ | ⟨ρ, κ, n, k, hp, he, rfl, rfl⟩ | ⟨ρ, κ, n, k, hp, rfl, rfl⟩ | ⟨ρ, κ, n, k, d, hp, he, hen, hd, hf, rfl, rfl⟩ | ⟨κ', g, ρ, κ, n, hp, hfk, hgm, hge, rfl, rfl⟩ | ⟨κ', ρ, κ, n, hp, hfk, he, rfl, rfl⟩ | ⟨κ', out, ρ, κ, n, hp, hfk, rfl, rfl⟩ | ⟨ρ, f, σ, hp, rfl, rfl⟩ | ⟨p, hp, rfl, rfl⟩ | ⟨e, hp, rfl, rfl⟩ | ⟨e, q, i, σ, hp, hmr, hme, hrm, hma, hoff, rfl, rfl⟩ | ⟨i, e, qb, hp, hor, hma, rfl, rfl⟩ | ⟨i, e, q, hp, hcr, hoff, hme, hent, had, hfw, rfl, rfl⟩
+  rcases T with ⟨rfl, rfl⟩ | ⟨ρ, κ, n, k, e, f, σ, hp, he, hm, hfe, hfr, rfl, rfl⟩ | ⟨ρ, κ, n, k, hp, he, rfl, rfl⟩ | ⟨ρ, κ, n, k, hp, rfl, rfl⟩ | ⟨ρ, κ, n, k, d, hp, he, hen, hd, hf, rfl, rfl⟩ | ⟨κ', g, ρ, κ, n, hp, hfk, hgm, hge, hgr, rfl, rfl⟩ | ⟨κ', ρ, κ, n, hp, hfk, he, rfl, rfl⟩ | ⟨κ', out, ρ, κ, n, hp, hfk, rfl, rfl⟩ | ⟨ρ, f, σ, hp, rfl, rfl⟩ | ⟨p, hp, rfl, rfl⟩ | ⟨e, hp, rfl, rfl⟩ | ⟨e, q, i, σ, hp, hmr, hme, hrm, hma, hoff, rfl, rfl⟩ | ⟨i, e, qb, hp, hor, hma, rfl, rfl⟩ | ⟨i, e, q, hp, hcr, hoff, hme, hent, had, hfw, her, rfl, rfl⟩
   · exact absurd hw List.not_mem_nil
   · simp only [ToolWitness.replySteps, List.mem_cons, List.mem_nil_iff, or_false, reduceCtorEq, false_or,
       LocalStep.write.injEq] at hw
@@ -699,7 +758,7 @@ theorem findKey_filter_ne {α β : Type} [DecidableEq α] {a a' : α} (h : a' �
       · subst h2; rw [findKey_cons_self, findKey_cons_self]
       · rw [findKey_cons_ne _ _ h2, findKey_cons_ne _ _ h2]; exact findKey_filter_ne h l
 
-theorem slotFill_resolve {Λ : LocalView E C} {x : StandardRegistryState N E Key Dsc} {p ρ : Endpoint E} {μ : Msg}
+theorem slotFill_resolve {Λ : LocalView E C} {x : StandardRegistryState N E Msg Key Dsc} {p ρ : Endpoint E} {μ : Msg}
     {κ : Key} {n : N} {k : Nat} (h : W.SlotFill Λ x p μ (.resolve ρ κ n k)) :
     p = ρ ∧ ∃ q, W.protocol.call μ = some (κ, q) ∧ W.resolve q = some (n, k) ∧ W.resolveAccepts Λ p q := by
   rcases h with ⟨κ0, q, n0, k0, hc, hr, ha, he⟩ | ⟨_, _, _, -, -, -, he⟩ | ⟨-, -, he⟩ | ⟨-, he⟩ | ⟨_, _, -, -, -, he⟩
@@ -708,7 +767,7 @@ theorem slotFill_resolve {Λ : LocalView E C} {x : StandardRegistryState N E Key
     exact ⟨rfl, q, hc, hr, ha⟩
   all_goals cases he
 
-theorem slotFill_answer {Λ : LocalView E C} {x : StandardRegistryState N E Key Dsc} {p : Endpoint E} {μ : Msg}
+theorem slotFill_answer {Λ : LocalView E C} {x : StandardRegistryState N E Msg Key Dsc} {p : Endpoint E} {μ : Msg}
     {κ' : Key} {out : Call.Outcome (Resolution E)} (h : W.SlotFill Λ x p μ (.answer κ' out)) :
     x.env = some (.endpoint p) ∧ W.protocol.reply μ = some (κ', out) := by
   rcases h with ⟨_, _, _, _, -, -, -, he⟩ | ⟨κ0, out0, t, hen, hr, -, he⟩ | ⟨-, -, he⟩ | ⟨-, he⟩ | ⟨_, _, -, -, -, he⟩
@@ -718,7 +777,7 @@ theorem slotFill_answer {Λ : LocalView E C} {x : StandardRegistryState N E Key 
     exact ⟨hen, hr⟩
   all_goals cases he
 
-theorem slotFill_grant {Λ : LocalView E C} {x : StandardRegistryState N E Key Dsc} {p ρ : Endpoint E} {μ : Msg}
+theorem slotFill_grant {Λ : LocalView E C} {x : StandardRegistryState N E Msg Key Dsc} {p ρ : Endpoint E} {μ : Msg}
     (h : W.SlotFill Λ x p μ (.grant ρ)) : p = ρ ∧ W.management μ = some .grantAdmin ∧ p ∈ x.admin := by
   rcases h with ⟨_, _, _, _, -, -, -, he⟩ | ⟨_, _, _, -, -, -, he⟩ | ⟨hm, ha, he⟩ | ⟨-, he⟩ | ⟨_, _, -, -, -, he⟩
   · cases he
@@ -726,7 +785,7 @@ theorem slotFill_grant {Λ : LocalView E C} {x : StandardRegistryState N E Key D
   · cases he; exact ⟨rfl, hm, ha⟩
   all_goals cases he
 
-theorem slotFill_member {Λ : LocalView E C} {x : StandardRegistryState N E Key Dsc} {p e : Endpoint E} {μ : Msg}
+theorem slotFill_member {Λ : LocalView E C} {x : StandardRegistryState N E Msg Key Dsc} {p e : Endpoint E} {μ : Msg}
     (h : W.SlotFill Λ x p μ (.member e)) : p = e ∧ W.notice μ = some .member := by
   rcases h with ⟨_, _, _, _, -, -, -, he⟩ | ⟨_, _, _, -, -, -, he⟩ | ⟨-, -, he⟩ | ⟨hn, he⟩ | ⟨_, _, -, -, -, he⟩
   · cases he
@@ -735,7 +794,7 @@ theorem slotFill_member {Λ : LocalView E C} {x : StandardRegistryState N E Key 
   · cases he; exact ⟨rfl, hn⟩
   · cases he
 
-theorem slotFill_attach {Λ : LocalView E C} {x : StandardRegistryState N E Key Dsc} {p e : Endpoint E} {μ : Msg}
+theorem slotFill_attach {Λ : LocalView E C} {x : StandardRegistryState N E Msg Key Dsc} {p e : Endpoint E} {μ : Msg}
     (h : W.SlotFill Λ x p μ (.attach e)) :
     ∃ i, W.migration μ = some (.moved i e) ∧ findKey i x.consented = some (e, p) ∧ Λ.owned e := by
   rcases h with ⟨_, _, _, _, -, -, -, he⟩ | ⟨_, _, _, -, -, -, he⟩ | ⟨-, -, he⟩ | ⟨-, he⟩ | ⟨i, e0, hm, hc, ho, he⟩
@@ -747,21 +806,21 @@ theorem slotFill_attach {Λ : LocalView E C} {x : StandardRegistryState N E Key 
 
 /-! ### What a transition does to each field -/
 
-theorem transition_admin {Λ : LocalView E C} {x x' : StandardRegistryState N E Key Dsc} {o : List (LocalStep E C)}
+theorem transition_admin {Λ : LocalView E C} {x x' : StandardRegistryState N E Msg Key Dsc} {o : List (LocalStep E C)}
     (T : W.Transition Λ x o x') {e : Endpoint E} (h : e ∈ x'.admin) :
     e ∈ x.admin ∨ ∃ ρ f σ, x.pending = some (.grant ρ) ∧ e = ⟨f, σ⟩ ∧ LocalStep.duplicate ρ f σ ∈ o := by
-  rcases T with ⟨rfl, rfl⟩ | ⟨ρ, κ, n, k, e, f, σ, hp, he, hm, rfl, rfl⟩ | ⟨ρ, κ, n, k, hp, he, rfl, rfl⟩ | ⟨ρ, κ, n, k, hp, rfl, rfl⟩ | ⟨ρ, κ, n, k, d, hp, he, hen, hd, hf, rfl, rfl⟩ | ⟨κ', g, ρ, κ, n, hp, hfk, hgm, hge, rfl, rfl⟩ | ⟨κ', ρ, κ, n, hp, hfk, he, rfl, rfl⟩ | ⟨κ', out, ρ, κ, n, hp, hfk, rfl, rfl⟩ | ⟨ρ, f, σ, hp, rfl, rfl⟩ | ⟨p, hp, rfl, rfl⟩ | ⟨e, hp, rfl, rfl⟩ | ⟨e, q, i, σ, hp, hmr, hme, hrm, hma, hoff, rfl, rfl⟩ | ⟨i, e, qb, hp, hor, hma, rfl, rfl⟩ | ⟨i, e, q, hp, hcr, hoff, hme, hent, had, hfw, rfl, rfl⟩
+  rcases T with ⟨rfl, rfl⟩ | ⟨ρ, κ, n, k, e, f, σ, hp, he, hm, hfe, hfr, rfl, rfl⟩ | ⟨ρ, κ, n, k, hp, he, rfl, rfl⟩ | ⟨ρ, κ, n, k, hp, rfl, rfl⟩ | ⟨ρ, κ, n, k, d, hp, he, hen, hd, hf, rfl, rfl⟩ | ⟨κ', g, ρ, κ, n, hp, hfk, hgm, hge, hgr, rfl, rfl⟩ | ⟨κ', ρ, κ, n, hp, hfk, he, rfl, rfl⟩ | ⟨κ', out, ρ, κ, n, hp, hfk, rfl, rfl⟩ | ⟨ρ, f, σ, hp, rfl, rfl⟩ | ⟨p, hp, rfl, rfl⟩ | ⟨e, hp, rfl, rfl⟩ | ⟨e, q, i, σ, hp, hmr, hme, hrm, hma, hoff, rfl, rfl⟩ | ⟨i, e, qb, hp, hor, hma, rfl, rfl⟩ | ⟨i, e, q, hp, hcr, hoff, hme, hent, had, hfw, her, rfl, rfl⟩
   all_goals first
     | exact .inl h
     | rcases List.mem_cons.1 h with rfl | h
       · exact .inr ⟨ρ, f, σ, hp, rfl, by simp⟩
       · exact .inl h
 
-theorem transition_members {Λ : LocalView E C} {x x' : StandardRegistryState N E Key Dsc} {o : List (LocalStep E C)}
+theorem transition_members {Λ : LocalView E C} {x x' : StandardRegistryState N E Msg Key Dsc} {o : List (LocalStep E C)}
     (T : W.Transition Λ x o x') (e0 : Endpoint E) :
     (e0 ∈ x'.members → e0 ∈ x.members ∨ x.pending = some (.member e0) ∨ (x.pending = some (.attach e0) ∧ o = [])) ∧
     (e0 ∈ x.members → e0 ∉ x'.members → ∃ q, LocalStep.transfer e0 q ∈ o) := by
-  rcases T with ⟨rfl, rfl⟩ | ⟨ρ, κ, n, k, e, f, σ, hp, he, hm, rfl, rfl⟩ | ⟨ρ, κ, n, k, hp, he, rfl, rfl⟩ | ⟨ρ, κ, n, k, hp, rfl, rfl⟩ | ⟨ρ, κ, n, k, d, hp, he, hen, hd, hf, rfl, rfl⟩ | ⟨κ', g, ρ, κ, n, hp, hfk, hgm, hge, rfl, rfl⟩ | ⟨κ', ρ, κ, n, hp, hfk, he, rfl, rfl⟩ | ⟨κ', out, ρ, κ, n, hp, hfk, rfl, rfl⟩ | ⟨ρ, f, σ, hp, rfl, rfl⟩ | ⟨p, hp, rfl, rfl⟩ | ⟨e, hp, rfl, rfl⟩ | ⟨e, q, i, σ, hp, hmr, hme, hrm, hma, hoff, rfl, rfl⟩ | ⟨i, e, qb, hp, hor, hma, rfl, rfl⟩ | ⟨i, e, q, hp, hcr, hoff, hme, hent, had, hfw, rfl, rfl⟩
+  rcases T with ⟨rfl, rfl⟩ | ⟨ρ, κ, n, k, e, f, σ, hp, he, hm, hfe, hfr, rfl, rfl⟩ | ⟨ρ, κ, n, k, hp, he, rfl, rfl⟩ | ⟨ρ, κ, n, k, hp, rfl, rfl⟩ | ⟨ρ, κ, n, k, d, hp, he, hen, hd, hf, rfl, rfl⟩ | ⟨κ', g, ρ, κ, n, hp, hfk, hgm, hge, hgr, rfl, rfl⟩ | ⟨κ', ρ, κ, n, hp, hfk, he, rfl, rfl⟩ | ⟨κ', out, ρ, κ, n, hp, hfk, rfl, rfl⟩ | ⟨ρ, f, σ, hp, rfl, rfl⟩ | ⟨p, hp, rfl, rfl⟩ | ⟨e, hp, rfl, rfl⟩ | ⟨e, q, i, σ, hp, hmr, hme, hrm, hma, hoff, rfl, rfl⟩ | ⟨i, e, qb, hp, hor, hma, rfl, rfl⟩ | ⟨i, e, q, hp, hcr, hoff, hme, hent, had, hfw, her, rfl, rfl⟩
   all_goals first
     | exact ⟨fun h => .inl h, fun h h' => absurd h h'⟩
     | skip
@@ -780,7 +839,7 @@ theorem transition_members {Λ : LocalView E C} {x x' : StandardRegistryState N 
 
 /-- How a transition changes the outstanding forwards: kept; a new key `key(nextKey)` with the
     forward write; or a key removed with a reply written to the requester. -/
-theorem transition_forwards {Λ : LocalView E C} {x x' : StandardRegistryState N E Key Dsc} {o : List (LocalStep E C)}
+theorem transition_forwards {Λ : LocalView E C} {x x' : StandardRegistryState N E Msg Key Dsc} {o : List (LocalStep E C)}
     (T : W.Transition Λ x o x') :
     (x'.forwards = x.forwards ∧ x'.nextKey = x.nextKey) ∨
     (∃ ρ κ n k d, x.pending = some (.resolve ρ κ n (k + 1)) ∧ entryOf n x.table = none ∧ x.env = some (.endpoint d) ∧
@@ -789,7 +848,7 @@ theorem transition_forwards {Λ : LocalView E C} {x x' : StandardRegistryState N
     (∃ κ' ρ κ n out, findKey κ' x.forwards = some (ρ, κ, n) ∧ x'.forwards = x.forwards.filter (fun t => t.1 ≠ κ') ∧
       x'.nextKey = x.nextKey ∧
       LocalStep.write ρ (W.enc x') (MessageMultiset.single (W.replyMessage κ out)) ∈ o) := by
-  rcases T with ⟨rfl, rfl⟩ | ⟨ρ, κ, n, k, e, f, σ, hp, he, hm, rfl, rfl⟩ | ⟨ρ, κ, n, k, hp, he, rfl, rfl⟩ | ⟨ρ, κ, n, k, hp, rfl, rfl⟩ | ⟨ρ, κ, n, k, d, hp, he, hen, hd, hf, rfl, rfl⟩ | ⟨κ', g, ρ, κ, n, hp, hfk, hgm, hge, rfl, rfl⟩ | ⟨κ', ρ, κ, n, hp, hfk, he, rfl, rfl⟩ | ⟨κ', out, ρ, κ, n, hp, hfk, rfl, rfl⟩ | ⟨ρ, f, σ, hp, rfl, rfl⟩ | ⟨p, hp, rfl, rfl⟩ | ⟨e, hp, rfl, rfl⟩ | ⟨e, q, i, σ, hp, hmr, hme, hrm, hma, hoff, rfl, rfl⟩ | ⟨i, e, qb, hp, hor, hma, rfl, rfl⟩ | ⟨i, e, q, hp, hcr, hoff, hme, hent, had, hfw, rfl, rfl⟩
+  rcases T with ⟨rfl, rfl⟩ | ⟨ρ, κ, n, k, e, f, σ, hp, he, hm, hfe, hfr, rfl, rfl⟩ | ⟨ρ, κ, n, k, hp, he, rfl, rfl⟩ | ⟨ρ, κ, n, k, hp, rfl, rfl⟩ | ⟨ρ, κ, n, k, d, hp, he, hen, hd, hf, rfl, rfl⟩ | ⟨κ', g, ρ, κ, n, hp, hfk, hgm, hge, hgr, rfl, rfl⟩ | ⟨κ', ρ, κ, n, hp, hfk, he, rfl, rfl⟩ | ⟨κ', out, ρ, κ, n, hp, hfk, rfl, rfl⟩ | ⟨ρ, f, σ, hp, rfl, rfl⟩ | ⟨p, hp, rfl, rfl⟩ | ⟨e, hp, rfl, rfl⟩ | ⟨e, q, i, σ, hp, hmr, hme, hrm, hma, hoff, rfl, rfl⟩ | ⟨i, e, qb, hp, hor, hma, rfl, rfl⟩ | ⟨i, e, q, hp, hcr, hoff, hme, hent, had, hfw, her, rfl, rfl⟩
   all_goals first
     | exact .inl ⟨rfl, rfl⟩
     | skip
@@ -800,14 +859,14 @@ theorem transition_forwards {Λ : LocalView E C} {x x' : StandardRegistryState N
 
 /-- The transfers of a transition: a new end (allocated by a dup in it), an upstream binding,
     neither a member end; or the Detach + Transfer of a member end. -/
-theorem transition_transfer {Λ : LocalView E C} {x x' : StandardRegistryState N E Key Dsc} {o : List (LocalStep E C)}
+theorem transition_transfer {Λ : LocalView E C} {x x' : StandardRegistryState N E Msg Key Dsc} {o : List (LocalStep E C)}
     (T : W.Transition Λ x o x') {e q : Endpoint E} (h : LocalStep.transfer e q ∈ o) :
     e ∉ x.members ∨
     ∃ i, x.pending = none ∧ (i, e, q) ∈ x.consentsReceived ∧ findKey i x.offered = some (e, q) ∧ e ∈ x.members ∧
-      (∀ n, entryOf n x.table ≠ some e) ∧ e ∉ x.admin ∧ (∀ t ∈ x.forwards, t.2.1 ≠ e) ∧
-      x' = { x with members := x.members.filter (fun m => m ≠ e) } ∧
+      (∀ n, entryOf n x.table ≠ some e) ∧ e ∉ x.admin ∧ (∀ t ∈ x.forwards, t.2.1 ≠ e) ∧ e ∉ x.reserved ∧
+      x' = { x with members := x.members.filter (fun m => m ≠ e), reads := 0 } ∧
       LocalStep.write q (W.enc x') (MessageMultiset.single (W.movedMessage i e)) ∈ o := by
-  rcases T with ⟨rfl, rfl⟩ | ⟨ρ, κ, n, k, e, f, σ, hp, he, hm, rfl, rfl⟩ | ⟨ρ, κ, n, k, hp, he, rfl, rfl⟩ | ⟨ρ, κ, n, k, hp, rfl, rfl⟩ | ⟨ρ, κ, n, k, d, hp, he, hen, hd, hf, rfl, rfl⟩ | ⟨κ', g, ρ, κ, n, hp, hfk, hgm, hge, rfl, rfl⟩ | ⟨κ', ρ, κ, n, hp, hfk, he, rfl, rfl⟩ | ⟨κ', out, ρ, κ, n, hp, hfk, rfl, rfl⟩ | ⟨ρ, f, σ, hp, rfl, rfl⟩ | ⟨p, hp, rfl, rfl⟩ | ⟨e, hp, rfl, rfl⟩ | ⟨e, q, i, σ, hp, hmr, hme, hrm, hma, hoff, rfl, rfl⟩ | ⟨i, e, qb, hp, hor, hma, rfl, rfl⟩ | ⟨i, e, q, hp, hcr, hoff, hme, hent, had, hfw, rfl, rfl⟩
+  rcases T with ⟨rfl, rfl⟩ | ⟨ρ, κ, n, k, e, f, σ, hp, he, hm, hfe, hfr, rfl, rfl⟩ | ⟨ρ, κ, n, k, hp, he, rfl, rfl⟩ | ⟨ρ, κ, n, k, hp, rfl, rfl⟩ | ⟨ρ, κ, n, k, d, hp, he, hen, hd, hf, rfl, rfl⟩ | ⟨κ', g, ρ, κ, n, hp, hfk, hgm, hge, hgr, rfl, rfl⟩ | ⟨κ', ρ, κ, n, hp, hfk, he, rfl, rfl⟩ | ⟨κ', out, ρ, κ, n, hp, hfk, rfl, rfl⟩ | ⟨ρ, f, σ, hp, rfl, rfl⟩ | ⟨p, hp, rfl, rfl⟩ | ⟨e, hp, rfl, rfl⟩ | ⟨e, q, i, σ, hp, hmr, hme, hrm, hma, hoff, rfl, rfl⟩ | ⟨i, e, qb, hp, hor, hma, rfl, rfl⟩ | ⟨i, e, q, hp, hcr, hoff, hme, hent, had, hfw, her, rfl, rfl⟩
   all_goals first
     | exact absurd h List.not_mem_nil
     | (simp [ToolWitness.replySteps] at h; done)
@@ -820,7 +879,7 @@ theorem transition_transfer {Λ : LocalView E C} {x x' : StandardRegistryState N
     exact .inl hgm
   · simp [ToolWitness.replySteps] at h
     obtain ⟨rfl, rfl⟩ := h
-    exact .inr ⟨i, hp, hcr, hoff, hme, hent, had, hfw, rfl, by simp [ToolWitness.replySteps]⟩
+    exact .inr ⟨i, hp, hcr, hoff, hme, hent, had, hfw, her, rfl, by simp [ToolWitness.replySteps]⟩
 
 end StandardRegistryWitness
 
@@ -832,7 +891,7 @@ variable {W : StandardRegistryWitness N K E Msg Key Req Dsc} {I : Instance E (Me
 
 section Commit
 
-variable {cm : CommittedExecution E (MessageMultiset Msg)} {x0 xk x' : StandardRegistryState N E Key Dsc}
+variable {cm : CommittedExecution E (MessageMultiset Msg)} {x0 xk x' : StandardRegistryState N E Msg Key Dsc}
   {wi o : List (LocalStep E (MessageMultiset Msg))} {Λk : LocalView E (MessageMultiset Msg)} (F : W.IntakeFacts cm.view x0 wi Λk xk) (hw : cm.steps = wi ++ o ++ [.compute (W.enc x')])
 include F hw
 
@@ -887,7 +946,7 @@ end Commit
 section History
 
 variable {h : List (CommittedExecution E (MessageMultiset Msg))} {k : Nat} {cm : CommittedExecution E (MessageMultiset Msg)}
-  {x0 xk x' : StandardRegistryState N E Key Dsc} {wi o : List (LocalStep E (MessageMultiset Msg))}
+  {x0 xk x' : StandardRegistryState N E Msg Key Dsc} {wi o : List (LocalStep E (MessageMultiset Msg))}
   {Λk : LocalView E (MessageMultiset Msg)}
   (hk : h[k]? = some cm) (F : W.IntakeFacts cm.view x0 wi Λk xk) (hw : cm.steps = wi ++ o ++ [.compute (W.enc x')])
 include hk F hw
@@ -937,7 +996,7 @@ variable {W : StandardRegistryWitness N K E Msg Key Req Dsc} {I : Instance E (Me
 
 section Forward
 
-variable {cm : CommittedExecution E (MessageMultiset Msg)} {x0 xk x' : StandardRegistryState N E Key Dsc}
+variable {cm : CommittedExecution E (MessageMultiset Msg)} {x0 xk x' : StandardRegistryState N E Msg Key Dsc}
   {wi o : List (LocalStep E (MessageMultiset Msg))} {Λk : LocalView E (MessageMultiset Msg)}
 
 /-- A forward written in a commit: the forward transition, its only write, with the key
@@ -949,7 +1008,7 @@ theorem forward_write (hM : W.Messages) (F : W.IntakeFacts cm.view x0 wi Λk xk)
     cm.steps[wi.length + 1]? = some (LocalStep.write d (W.enc x') (MessageMultiset.single mo.message)) ∧
     κ' = W.key xk.nextKey ∧ entryOf n xk.table = none ∧ xk.env = some (.endpoint d) ∧
     ∃ ρ κ, xk.pending = some (.resolve ρ κ n (k' + 1)) ∧ W.fwd Λk.owned ρ n ∧
-      x' = { xk with pending := none, forwards := (W.key xk.nextKey, (ρ, κ, n)) :: xk.forwards, nextKey := xk.nextKey + 1 } := by
+      x' = { xk with pending := none, reads := 0, forwards := (W.key xk.nextKey, (ρ, κ, n)) :: xk.forwards, nextKey := xk.nextKey + 1 } := by
   obtain ⟨-, ⟨h0, hwo⟩, q', hc, hr⟩ := hf
   change W.protocol.call mo.message = some (κ', q') at hc
   change W.resolve q' = some (n, k') at hr
@@ -995,7 +1054,7 @@ section Invariant
     consent received was read in an earlier commit (with the forward's request accepted); and the
     forwards of the earlier commits used keys below the counter. -/
 structure Inv (W : StandardRegistryWitness N K E Msg Key Req Dsc) (h : List (CommittedExecution E (MessageMultiset Msg)))
-    (k : Nat) (x : StandardRegistryState N E Key Dsc) : Prop where
+    (k : Nat) (x : StandardRegistryState N E Msg Key Dsc) : Prop where
   pending : x.pending = none
   keys : ∀ t ∈ x.forwards, ∃ m < x.nextKey, t.1 = W.key m
   forwards : ∀ t ∈ x.forwards, ∃ (ro : MessageOccurrence Msg) (q : Req) (kk : Nat), ReadOccurrence h ro t.2.1 ∧
@@ -1010,7 +1069,7 @@ structure Inv (W : StandardRegistryWitness N K E Msg Key Req Dsc) (h : List (Com
   pastKeys : ∀ i < k, ∀ cmi, h[i]? = some cmi → ∀ d mo κ' n k', W.registry.ForwardWrite cmi d mo κ' n k' →
     ∃ m < x.nextKey, κ' = W.key m
 
-theorem inv_init {h : List (CommittedExecution E (MessageMultiset Msg))} {x : StandardRegistryState N E Key Dsc}
+theorem inv_init {h : List (CommittedExecution E (MessageMultiset Msg))} {x : StandardRegistryState N E Msg Key Dsc}
     (hx : (W.program I τ).Init x) : W.Inv h 0 x := by
   obtain ⟨hf, hp, hm, ho, hc⟩ := hx
   refine ⟨hp, ?_, ?_, ?_, ?_, ?_, fun i hi => absurd hi (Nat.not_lt_zero i)⟩ <;>
@@ -1026,7 +1085,7 @@ theorem no_forward_nil {cm : CommittedExecution E (MessageMultiset Msg)} (hne : 
   rw [show mo.step = (0, mo.step.2) from Prod.ext h0 rfl] at hs
   simp [hne] at hs
 
-theorem inv_mono {h : List (CommittedExecution E (MessageMultiset Msg))} {k : Nat} {x : StandardRegistryState N E Key Dsc}
+theorem inv_mono {h : List (CommittedExecution E (MessageMultiset Msg))} {k : Nat} {x : StandardRegistryState N E Msg Key Dsc}
     {cm : CommittedExecution E (MessageMultiset Msg)} (hk : h[k]? = some cm) (hne : cm.steps = []) (hI : W.Inv h k x) :
     W.Inv h (k + 1) x := by
   refine ⟨hI.pending, hI.keys, fun t ht => ?_, fun e he => ?_, fun t ht => ?_, fun t ht => ?_, ?_⟩
@@ -1046,7 +1105,7 @@ theorem inv_mono {h : List (CommittedExecution E (MessageMultiset Msg))} {k : Na
 
 /-- One non-empty commit keeps the invariant. -/
 theorem inv_step (hM : W.Messages) {h : List (CommittedExecution E (MessageMultiset Msg))} {k : Nat}
-    {cm : CommittedExecution E (MessageMultiset Msg)} {x0 xk x' : StandardRegistryState N E Key Dsc}
+    {cm : CommittedExecution E (MessageMultiset Msg)} {x0 xk x' : StandardRegistryState N E Msg Key Dsc}
     {wi o : List (LocalStep E (MessageMultiset Msg))} {Λk : LocalView E (MessageMultiset Msg)}
     (hk : h[k]? = some cm) (hx0 : W.decode cm.view.data = some x0) (F : W.IntakeFacts cm.view x0 wi Λk xk)
     (T : W.Transition Λk xk o x') (hw : cm.steps = wi ++ o ++ [.compute (W.enc x')]) (hI : W.Inv h k x0) :
@@ -1131,7 +1190,7 @@ end Invariant
 section History
 
 variable (hget : ∀ x, W.decode (W.enc x) = some x) (hM : W.Messages) {d0 : MessageMultiset Msg}
-  {x00 : StandardRegistryState N E Key Dsc} (h0 : W.decode d0 = some x00) (hinit : (W.program I τ).Init x00)
+  {x00 : StandardRegistryState N E Msg Key Dsc} (h0 : W.decode d0 = some x00) (hinit : (W.program I τ).Init x00)
   {h : List (CommittedExecution E (MessageMultiset Msg))} (hl : Linked (some d0) h)
   (hB : ∀ c ∈ h, W.registryProgram I τ c.view c.steps)
 include hget hM h0 hinit hl hB
@@ -1185,7 +1244,7 @@ end History
 
 section Fields
 
-variable {d : MessageMultiset Msg} {x : StandardRegistryState N E Key Dsc} (hx : W.decode d = some x)
+variable {d : MessageMultiset Msg} {x : StandardRegistryState N E Msg Key Dsc} (hx : W.decode d = some x)
 include hx
 
 theorem admin_iff (e : Endpoint E) : W.registry.admin d e ↔ e ∈ x.admin :=
@@ -1221,7 +1280,7 @@ theorem pendingFrom_iff (e : Endpoint E) :
 
 end Fields
 
-theorem forward_none_of_keys {x : StandardRegistryState N E Key Dsc} (hinj : Function.Injective W.key)
+theorem forward_none_of_keys {x : StandardRegistryState N E Msg Key Dsc} (hinj : Function.Injective W.key)
     (hkeys : ∀ t ∈ x.forwards, ∃ m < x.nextKey, t.1 = W.key m) : findKey (W.key x.nextKey) x.forwards = none := by
   cases hf : findKey (W.key x.nextKey) x.forwards with
   | none => rfl
@@ -1230,7 +1289,7 @@ theorem forward_none_of_keys {x : StandardRegistryState N E Key Dsc} (hinj : Fun
     have := hinj he
     omega
 
-theorem table_none {x0 xk : StandardRegistryState N E Key Dsc} (htab : ∀ n e, entryOf n x0.table = some e → entryOf n xk.table = some e)
+theorem table_none {x0 xk : StandardRegistryState N E Msg Key Dsc} (htab : ∀ n e, entryOf n x0.table = some e → entryOf n xk.table = some e)
     {n : N} (h : entryOf n xk.table = none) : entryOf n x0.table = none := by
   cases he : entryOf n x0.table with
   | none => rfl
@@ -1239,7 +1298,7 @@ theorem table_none {x0 xk : StandardRegistryState N E Key Dsc} (htab : ∀ n e, 
 section Reads
 
 variable {h : List (CommittedExecution E (MessageMultiset Msg))} {k : Nat} {cm : CommittedExecution E (MessageMultiset Msg)}
-  {x0 xk x' : StandardRegistryState N E Key Dsc} {wi o : List (LocalStep E (MessageMultiset Msg))}
+  {x0 xk x' : StandardRegistryState N E Msg Key Dsc} {wi o : List (LocalStep E (MessageMultiset Msg))}
   {Λk : LocalView E (MessageMultiset Msg)}
 
 /-- A consent received by the state after the intake was read in this commit or an earlier one. -/
@@ -1288,7 +1347,7 @@ end Reads
 section Contract
 
 variable (hget : ∀ x, W.decode (W.enc x) = some x) (hM : W.Messages) {d0 : MessageMultiset Msg}
-  {x00 : StandardRegistryState N E Key Dsc} (h0 : W.decode d0 = some x00) (hinit : (W.program I τ).Init x00)
+  {x00 : StandardRegistryState N E Msg Key Dsc} (h0 : W.decode d0 = some x00) (hinit : (W.program I τ).Init x00)
   {h : List (CommittedExecution E (MessageMultiset Msg))} (hl : Linked (some d0) h)
   (hB : ∀ c ∈ h, W.registryProgram I τ c.view c.steps)
 include hget hM h0 hinit hl hB
@@ -1621,7 +1680,7 @@ theorem detach_transfer : W.registry.DetachTransfer h := by
   obtain ⟨x0, hx0, hI, ⟨hne, -⟩ | ⟨wi, Λk, xk, o, x', Λ', F, T, hw, hv', hx', -⟩⟩ := commit_cases hget hM h0 hinit hl hB hk
   · simp [hne] at hs
   rw [members_iff hx0, ← F.members] at hmemb
-  rcases transition_transfer T (commit_transfer F hw hs) with hn | ⟨i, -, hcr, hoff, -, hent, had, hfw, hx'', hwr⟩
+  rcases transition_transfer T (commit_transfer F hw hs) with hn | ⟨i, -, hcr, hoff, -, hent, had, hfw, -, hx'', hwr⟩
   · exact absurd hmemb hn
   obtain ⟨jw, hjw⟩ := commit_index_of_mem F hw hwr
   have hp' := (transition_keeps T).1
@@ -1664,25 +1723,27 @@ end Contract
 
 /-! ## Validity -/
 
-/-- The resolve acceptance reads only what a Worker observes (`LocalView.Agree`). -/
-def Observable (W : StandardRegistryWitness N K E Msg Key Req Dsc) : Prop :=
-  ∀ Λ1 Λ2 : LocalView E (MessageMultiset Msg), Λ1.Agree Λ2 → ∀ p q, W.resolveAccepts Λ1 p q → W.resolveAccepts Λ2 p q
+/-- The resolve acceptance and Core's `Allow` read only what a Worker observes (`LocalView.Agree`). -/
+structure Observable (W : StandardRegistryWitness N K E Msg Key Req Dsc) : Prop where
+  resolve : ∀ Λ1 Λ2 : LocalView E (MessageMultiset Msg), Λ1.Agree Λ2 → ∀ p q, W.resolveAccepts Λ1 p q →
+    W.resolveAccepts Λ2 p q
+  allow : ∀ Λ1 Λ2 : LocalView E (MessageMultiset Msg), Λ1.Agree Λ2 → ∀ p m, W.allow Λ1 p m → W.allow Λ2 p m
 
 theorem owned_eq_of_agree {Λ1 Λ2 : LocalView E (MessageMultiset Msg)} (hA : Λ1.Agree Λ2) : Λ1.owned = Λ2.owned :=
   funext fun r => propext (hA.owned r)
 
 theorem slotFill_agree (hobs : W.Observable) {Λ1 Λ2 : LocalView E (MessageMultiset Msg)} (hA : Λ1.Agree Λ2)
-    {x : StandardRegistryState N E Key Dsc} {p : Endpoint E} {μ : Msg} {w : RegistryWork N E Key}
+    {x : StandardRegistryState N E Msg Key Dsc} {p : Endpoint E} {μ : Msg} {w : RegistryWork N E Key}
     (h : W.SlotFill Λ1 x p μ w) : W.SlotFill Λ2 x p μ w := by
   rcases h with ⟨κ, q, n, k, hc, hr, ha, hw⟩ | h | h | h | ⟨i, e, hm, hc, ho, hw⟩
-  · exact .inl ⟨κ, q, n, k, hc, hr, hobs _ _ hA _ _ ha, hw⟩
+  · exact .inl ⟨κ, q, n, k, hc, hr, hobs.resolve _ _ hA _ _ ha, hw⟩
   · exact .inr (.inl h)
   · exact .inr (.inr (.inl h))
   · exact .inr (.inr (.inr (.inl h)))
   · exact .inr (.inr (.inr (.inr ⟨i, e, hm, hc, (hA.owned e).1 ho, hw⟩)))
 
 theorem transition_of_owned {Λ1 Λ2 : LocalView E (MessageMultiset Msg)} (ho : Λ1.owned = Λ2.owned)
-    {x x' : StandardRegistryState N E Key Dsc} {o : List (LocalStep E (MessageMultiset Msg))}
+    {x x' : StandardRegistryState N E Msg Key Dsc} {o : List (LocalStep E (MessageMultiset Msg))}
     (h : W.Transition Λ1 x o x') : W.Transition Λ2 x o x' := by
   unfold Transition at h ⊢
   rw [← ho]; exact h
@@ -1695,9 +1756,9 @@ theorem wellFormed (hget : ∀ x, W.decode (W.enc x) = some x) (hty : ∀ x, typ
   typed := hty
   admit_agree _ _ _ _ _ h := h
   h_agree := by
-    rintro Λ1 Λ2 hA x e x' ⟨p, μ, rfl, h | ⟨n, f, δ, hr, hd, ha, hn, ho, hres, hx⟩ | ⟨hp, w, hs, hx⟩ | h | h | h⟩
+    rintro Λ1 Λ2 hA x e x' ⟨p, μ, rfl, h | ⟨n, f, δ, hr, hd, ha, hn, ho, hres, hal, hx⟩ | ⟨hp, w, hs, hx⟩ | h | h | h⟩
     · exact ⟨p, μ, rfl, .inl h⟩
-    · exact ⟨p, μ, rfl, .inr (.inl ⟨n, f, δ, hr, hd, ha, hn, (hA.owned f).1 ho, hres, hx⟩)⟩
+    · exact ⟨p, μ, rfl, .inr (.inl ⟨n, f, δ, hr, hd, ha, hn, (hA.owned f).1 ho, hres, hobs.allow _ _ hA _ _ hal, hx⟩)⟩
     · exact ⟨p, μ, rfl, .inr (.inr (.inl ⟨hp, w, slotFill_agree hobs hA hs, hx⟩))⟩
     · exact ⟨p, μ, rfl, .inr (.inr (.inr (.inl h)))⟩
     · exact ⟨p, μ, rfl, .inr (.inr (.inr (.inr (.inl h))))⟩
@@ -1706,7 +1767,7 @@ theorem wellFormed (hget : ∀ x, W.decode (W.enc x) = some x) (hty : ∀ x, typ
   rest_agree _ _ _ _ h := h
   spawns_typed := by
     intro Λ x o x' v e σ T hs
-    rcases T with ⟨rfl, rfl⟩ | ⟨ρ, κ, n, k, e, f, σ, hp, he, hm, rfl, rfl⟩ | ⟨ρ, κ, n, k, hp, he, rfl, rfl⟩ | ⟨ρ, κ, n, k, hp, rfl, rfl⟩ | ⟨ρ, κ, n, k, d, hp, he, hen, hd, hf, rfl, rfl⟩ | ⟨κ', g, ρ, κ, n, hp, hfk, hgm, hge, rfl, rfl⟩ | ⟨κ', ρ, κ, n, hp, hfk, he, rfl, rfl⟩ | ⟨κ', out, ρ, κ, n, hp, hfk, rfl, rfl⟩ | ⟨ρ, f, σ, hp, rfl, rfl⟩ | ⟨p, hp, rfl, rfl⟩ | ⟨e, hp, rfl, rfl⟩ | ⟨e, q, i, σ, hp, hmr, hme, hrm, hma, hoff, rfl, rfl⟩ | ⟨i, e, qb, hp, hor, hma, rfl, rfl⟩ | ⟨i, e, q, hp, hcr, hoff, hme, hent, had, hfw, rfl, rfl⟩
+    rcases T with ⟨rfl, rfl⟩ | ⟨ρ, κ, n, k, e, f, σ, hp, he, hm, hfe, hfr, rfl, rfl⟩ | ⟨ρ, κ, n, k, hp, he, rfl, rfl⟩ | ⟨ρ, κ, n, k, hp, rfl, rfl⟩ | ⟨ρ, κ, n, k, d, hp, he, hen, hd, hf, rfl, rfl⟩ | ⟨κ', g, ρ, κ, n, hp, hfk, hgm, hge, hgr, rfl, rfl⟩ | ⟨κ', ρ, κ, n, hp, hfk, he, rfl, rfl⟩ | ⟨κ', out, ρ, κ, n, hp, hfk, rfl, rfl⟩ | ⟨ρ, f, σ, hp, rfl, rfl⟩ | ⟨p, hp, rfl, rfl⟩ | ⟨e, hp, rfl, rfl⟩ | ⟨e, q, i, σ, hp, hmr, hme, hrm, hma, hoff, rfl, rfl⟩ | ⟨i, e, qb, hp, hor, hma, rfl, rfl⟩ | ⟨i, e, q, hp, hcr, hoff, hme, hent, had, hfw, her, rfl, rfl⟩
     all_goals first
       | exact absurd hs List.not_mem_nil
       | (simp [ToolWitness.replySteps] at hs)
