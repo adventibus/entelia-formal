@@ -35,7 +35,7 @@ Serialization, transport, SDKs, Worker placement and Worker strategy are not fix
 
 **Excluded:**
 - A2A, ACP and other external protocols;
-- registry migration;
+- registry migration: outside the scope of SEL. SEL does not standardize it; the execution machine does not forbid it, and the standard member migration contract (SEL5.5) still excludes registries;
 - a universal acyclicity invariant;
 - global hierarchy management;
 - revocation of distributed capabilities;
@@ -344,9 +344,9 @@ For records added by (ii), SEL-13 (d) gives the same conclusion. In Lean, `Membe
 
 Without these hypotheses the record may be stale. That is stated, not excluded.
 
-### SEL5.5 Member migration (registry migration excluded)
+### SEL5.5 Member migration (registry migration outside the scope of SEL)
 
-Member $a$ moves from $R_1$ to $R_2$ by transfer of $\bar e:=\bar d_a$, owned by $R_1$. $a$'s endpoint, data and other channels are not touched. **$a$ is an executor that does not run the standard registry:** registry migration is excluded (SEL0), and $R_1$ refuses `migrateOut` for an end whose description or record marks it as a registry's.
+Member $a$ moves from $R_1$ to $R_2$ by transfer of $\bar e:=\bar d_a$, owned by $R_1$. $a$'s endpoint, data and other channels are not touched. **$a$ is an executor that does not run the standard registry:** registry migration is outside the scope of SEL (SEL0), and in this standard contract $R_1$ refuses `migrateOut` for an end whose description or record marks it as a registry's.
 
 | Step | By | Content |
 |---|---|---|
@@ -929,27 +929,28 @@ This is a conditional theorem about capability flow. It does not show that a reg
 
 ## SEL20. Theorems (exact statements)
 
-Common setting of SEL0. Each statement names its Lean status. "Derived" means no new general Lean: the result is an application of existing theorems, made in the runs.
+Common setting of SEL0. Each statement names its status, with the categories of SEL21.2: **mechanized** (a Lean statement and proof), **derived** (an application of mechanized theorems recorded in this specification, with no new general Lean statement), **definitional** (true by a definition), **external hypothesis** (an assumption about Workers or the outside world, with no Lean definition) and **optional** (a property of an optional pattern, not part of the library's guarantees). A theorem with several items gives the status of each item; where only some items are mechanized, the others are named.
 
 **SEL-1 Authorized Session provisioning (derived).** Let $\mathit{sp}$ be a Session Provider (SEL7.2), $\mathit{cm}\in\mathcal H_{\mathit{sp}}(t)$ the commit at journal position $j$ that spawns $R$ at step index $i$ over the spawn channel $e$ for the session request $m$ (external input or a channel request through $\rho$), with $\operatorname{cred}(m)=k$. Assume:
 - (H0) **run:** `RunHypotheses` for $tr$, and $\mathit{cm}$ is the commit of $\mathit{sp}$ at journal position $j$ (`CommitsAt`);
 - (H1) **effect:** the steps of $\mathit{cm}$ satisfy `SessionProvider.ProvisioningEffect`: `Provider.ProvisioningEffect` with $\rho$, $N$ and the handover of the request, $\operatorname{Prov}_{\mathrm{Session}}$ on the view at index $i$, **`TableGranted` and `AdminInitial`** (the effect obligation of SEL7.2; VerifiedAuth for its Worker);
 - (H2) **canonical names** for $\mathit{sp}$ (`CanonicalNamesFor`);
 - (H3) **SEM conformance and typed children:** $\mathit{cm}$ conforms to the SEM program of $\mathit{sp}$'s type, which lies in a set $\mathcal T'$ of types (`ConformingCommitIn` $I$ $\mathcal T'$), and every type in $\mathcal T'$ satisfies SEM clause 4, children typed (`ChildrenTypedFor` $I$ $\mathcal T'$);
-- (H4) **registry type:** `SessionProvider.RegistryTyped` $I$ $t_R$: data that decodes to a session registry's initial state decodes in $I$ to the standard registry type $t_R$ with an `Init` state.
+- (H4) **registry type:** `SessionProvider.RegistryTyped` $I$ $t_R$: data that decodes to a session registry's initial state decodes in $I$ to the standard registry type $t_R$ with an `Init` state;
+- (H5) **no later move**, only for the counterpart facts of items 3 and 5: the no-later-move condition of V-2′ on $\mathit{cm}$ (`NoOtherMove` for `ChildCounterparts`): no step of $\mathit{cm}$ outside the effect steps moves $e^+$, the far ends of the grants, the ends $\overline{D_{SP}(n)}$, or $\bar\rho$ for a channel request.
 
 Then there are $u,c$ with:
 1. $\operatorname{Auth}(k)=(u,c)$ and $\operatorname{Allow}(u,c,\mathsf{createSession})$;
 2. $R$ is new, its data in the state after $\mathit{cm}$ is $v$, and $v$ is a typed initial state (`TypedInitialData`, V-1, from H3) of $t_R$ (H4) that decodes to the initial table $T$ with $\operatorname{dom}T=A(u,c,\Lambda_i)$, $T(n)=f_{D_{SP}(n)}$ for each such $n$ (`TableGranted`), and $\Delta_T=\Delta_{SP}|_{A(u,c,\Lambda_i)}$ (SEL7.2 policy clause 3);
-3. $O_R=\{e^-\}\cup\{f_{D_{SP}(n)}:n\in A(u,c,\Lambda_i)\}$, together with the handover end $h$ for a channel request, exactly (V-2); each $T(n)$ is owned by $R$ with far end $o(\overline{D_{SP}(n)})$;
+3. **initial endpoints:** $O_R=\{e^-\}\cup\{f_{D_{SP}(n)}:n\in A(u,c,\Lambda_i)\}$, together with the handover end $h$ for a channel request, exactly, at the end of $\mathit{cm}$ (V-2); so each $T(n)$ is owned by $R$. **Counterparts at the end of $\mathit{cm}$, under (H5):** the far end of each $T(n)$ is owned by the owner of $\overline{D_{SP}(n)}$ in the state before $\mathit{cm}$ (V-2′). **Later:** whether these counterparts stay in place after $\mathit{cm}$ is not claimed; it is a retention hypothesis on the executors that hold them (Core C4.2, retention after the commit);
 4. every name in $T$ is allowed: $(n,f)\in T\Rightarrow\operatorname{Allow}(u,c,\mathsf{access}(n))$, and $f$ is an actual endpoint of $R$, by canonical names;
-5. $\mathit{Mgmt}_0=\{e^-\}$ (`AdminInitial`), with $e^+$ owned by $\mathit{sp}$ at that commit.
+5. $\mathit{Mgmt}_0=\{e^-\}$ (`AdminInitial`); under (H5), $e^+$ is owned by $\mathit{sp}$ at the end of $\mathit{cm}$ (V-2′). Whether $\mathit{sp}$ keeps $e^+$ later is again a retention hypothesis, not a conclusion.
 
-*Derivation:* (H0)–(H3) are exactly the premises of `provisioning_correctness` (`ProvisioningCorrectness`) with the role's policy $\operatorname{Prov}_{\mathrm{Session}}$. Its first conclusion gives the policy at the spawn, hence item 1 (clause 1) and the decoding in item 2 (clause 3); its `TypedInitialData` conclusion and its ownership conclusion give items 2 and 3, with (H4) for the type $t_R$; item 4 is policy clause 3 for the names and `TableGranted` for the endpoints, with canonical names; item 5 is `AdminInitial` with the spawn rule. Contract P is not used. The Session Provider witness meets (H1) at every spawning commit (`SessionProviderWitness.provisioning_obligation`), and run S5-B computes the conclusions on its Session.
+*Derivation:* (H0)–(H3) are exactly the premises of `provisioning_correctness` (`ProvisioningCorrectness`) with the role's policy $\operatorname{Prov}_{\mathrm{Session}}$. Its first conclusion gives the policy at the spawn, hence item 1 (clause 1) and the decoding in item 2 (clause 3); its `TypedInitialData` conclusion and its ownership conclusion give item 2 and the exact initial set of item 3, with (H4) for the type $t_R$; (H0)–(H2) with (H5) are the premises of `child_counterparts` (`ChildCounterparts`), whose first two conclusions give the counterparts of $e^-$ and of the $T(n)$ at the end of $\mathit{cm}$ (items 5 and 3); item 4 is policy clause 3 for the names and `TableGranted` for the endpoints, with canonical names; $\mathit{Mgmt}_0$ in item 5 is `AdminInitial`. Nothing is claimed after $\mathit{cm}$. Contract P is not used. The Session Provider witness meets (H1) at every spawning commit (`SessionProviderWitness.provisioning_obligation`), and run S5-B computes the conclusions on its Session.
 
 **SEL-2 Authorized answers (derived).** For a program whose retained history $h$ satisfies Core's `AnswersGrounded` $\pi$ $\mathit{cls}$ $\operatorname{Acc}$ $\operatorname{RO}$ $h$, or SEL3's $\operatorname{KeyedGrounded}(\bar c,\operatorname{Acc},\operatorname{RS},h)$, with $\operatorname{Acc}(\Lambda,\bar c,m)=\operatorname{Authorized}(m)$: every ok-answer (ok-reply) in $h$ to a request $m$ through $\bar c$ comes from a read occurrence of a request $m$ through $\bar c$ no later in $h$ with $\operatorname{Authorized}(m)$, so $\operatorname{Auth}(\operatorname{cred}(m))$ is defined and allows $\operatorname{dec}(m)$. *Derivation:* `answer_accepted`, or the definition of $\operatorname{KeyedGrounded}$. Nothing is claimed about internal acceptance or about unanswered effects (SEL2 table).
 
-**SEL-3 Tool record (Lean).** Let $b$ be a Tool whose every commit in $h=\mathcal H_b(t)$ satisfies T0–T3, starting from the empty record. For every end $\bar c$ and key $\kappa$:
+**SEL-3 Tool record (mechanized).** Let $b$ be a Tool whose every commit in $h=\mathcal H_b(t)$ satisfies T0–T3, starting from the empty record. For every end $\bar c$ and key $\kappa$:
 1. **at most one introduction:** at most one commit of $h$ introduces an entry for $(\bar c,\kappa)$ (its view has none, its final record has one), and at most one commit of $h$ changes $\mathit{rec}(\bar c,\kappa)$ to a $\mathsf{done}$ entry; call the latter $h_d$, with entry $\mathsf{done}(q,r)$;
 2. **stable result:** in every commit of $h$ from $h_d$ on that does not end $b$, $\mathit{rec}(\bar c,\kappa)=\mathsf{done}(q,r)$ at the end;
 3. **replies agree:** every write occurrence of $\mathsf{reply}(\kappa,\mathsf{ok}(r'))$ through $\bar c$ in $h$ is in $h_d$ or later and has $r'=r$;
@@ -958,7 +959,7 @@ Then there are $u,c$ with:
 
 For empty $h$ items 1–4 hold vacuously and item 5 says nothing; the current record is then $\operatorname{Init}$'s, empty. Since $h$ is the retained history, the statement holds after restores: a restore keeps a prefix of $h$, and later commits extend it. *Proof plan:* `retained_linked` (each commit starts from the previous one's final data) and induction over $h$ with T0 and T2.
 
-**SEL-4 Call correspondence (Lean).** Let $c$ be an endpoint, $\bar c$ its dual, and $t$ a trace index. Assume:
+**SEL-4 Call correspondence (mechanized).** Let $c$ be an endpoint, $\bar c$ its dual, and $t$ a trace index. Assume:
 - (C1) **read:** some commit in $J_t$ reads an occurrence of $\mathsf{reply}(\kappa,\mathsf{ok}(r))$ through $c$;
 - (C2) **conforming replier:** every commit in $J_t$ that writes an occurrence of a $\mathsf{reply}(\kappa,\cdot)$ through $\bar c$ is a commit of an executor $S$ whose retained history $\mathcal H_S(t)$ satisfies $\operatorname{KeyedGrounded}(\bar c,\operatorname{Acc}_S,\operatorname{RS}_S,\cdot)$;
 - (C3) **key uniqueness:** every write occurrence through $c$ in $J_t$ of a call with key $\kappa$ is an occurrence of $\mathsf{call}(\kappa,q)$.
@@ -977,7 +978,7 @@ Holding $c$ throughout is not needed; it is one way to ensure (C3′). *Proof pl
 
 **SEL-5 Agent work state (derived).** Let $b$ be an Agent whose commits in $h=\mathcal H_b(t)=\mathit{cm}_1\dots\mathit{cm}_n$ satisfy A1, created with $h_0$. Only the last commit can end $b$ (nothing of $b$ follows it). Let $n'=n-1$ if $\mathit{cm}_n$ ends $b$, else $n'=n$. Then there are $h_1,\dots,h_{n'}$ such that, for each $i\le n'$: if $\mathit{cm}_i$ is advancing, $(h_{i-1},\iota_i,h_i,o_i)\in\mathcal F_A$ with $\iota_i,o_i$ as in A1; otherwise $h_i=h_{i-1}$. If $b$ exists in the state at $t$ (it is in the state's executor domain), then $\mathit{cm}_n$ does not end it, and its work state there is $h_n$, or $h_0$ if $n=0$; after a restore, it is the work state of the last retained advancing commit, or $h_0$. If $b$ does not exist at $t$ (not yet created in the retained journal, or ended), the sequence statement still holds of $h$ and nothing is said about a current state. *Derivation:* `retained_linked` with C9 P-2 (`state_follows_graph`, with the projection to $H_A$ and the stutter edges).
 
-**SEL-6 Scope attenuation (Lean).** Let $W$ be a Workspace service for $w$ whose commits in $h=\mathcal H_W(t)$ satisfy T0–T3 and W0–W3, and let $\Sigma_0=\operatorname{ran}\mathit{scope}_0$ for the scope record $\mathit{scope}_0$ of its initial data. For every commit of $h$ that does not end $W$, with view record $\mathit{scope}$ and final record $\mathit{scope}'$:
+**SEL-6 Scope attenuation (mechanized for committed results; actual effects under external hypotheses).** Let $W$ be a Workspace service for $w$ whose commits in $h=\mathcal H_W(t)$ satisfy T0–T3 and W0–W3, and let $\Sigma_0=\operatorname{ran}\mathit{scope}_0$ for the scope record $\mathit{scope}_0$ of its initial data. For every commit of $h$ that does not end $W$, with view record $\mathit{scope}$ and final record $\mathit{scope}'$:
 1. **origin:** every entry $\mathit{scope}'(e)=\sigma$ is an entry of $\mathit{scope}_0$, or was set by the unique commit of $h$ that sets $\mathit{scope}(e)$, through a narrowing link (below) whose dup allocates $e$ across a service end $\bar b$ with $\mathit{scope}(\bar b)$ defined in that commit's view and $\sigma\sqsubseteq\mathit{scope}(\bar b)$;
 2. **attenuation:** every recorded scope is $\sqsubseteq$ some $\sigma_0\in\Sigma_0$;
 3. **credentials:** every credential $k$ whose result $\mathsf{done}(\mathsf{attach}(\sigma'),k)$ the commit introduces for an attach read through $\bar c$ is for $(w,\sigma')$ with $\sigma'\sqsubseteq\mathit{scope}(\bar c)$, hence $\sqsubseteq$ some $\sigma_0\in\Sigma_0$;
@@ -992,7 +993,7 @@ Over the retained history, so after restores. The statement is about **committed
 
 *Derivation:* definition of $\operatorname{KeyedGrounded}$ with $\operatorname{RS}_{\mathrm{list}}$; SEL-4; `TableAgrees` to read $D'$ as contract R's table where the registry is also a describing registry. Not claimed: that a lookup of a listed name is accepted, executed or connects to a given service (R-5, R-5′ say what an executed lookup does).
 
-**SEL-8 Workspace binding (derived; external part recorded).** Let $b$ read an occurrence of $\mathsf{reply}(\kappa,\mathsf{ok}(k))$ through $c$ in a commit applied at trace index $t'$ (so in $J_{t'}$), for a call $\mathsf{call}(\kappa,\mathsf{attach}(\sigma'))$, and let SEL-4's (C2)–(C3) hold at $t'$ with the replier $S$ a Workspace service for $w$ meeting T0–T3 and W0–W3 from $\Sigma_0$. Then $\mathcal H_S(t')$ contains the commit that introduced $\mathsf{done}(\mathsf{attach}(\sigma'),k)$ for $(\bar c,\kappa)$; $k$ is a credential for $(w,\sigma')$, and that commit's view has $\sigma'\sqsubseteq\mathit{scope}(\bar c)\sqsubseteq\sigma_0$ for some $\sigma_0\in\Sigma_0$ (SEL-4, SEL-3, W3, SEL-6). The conclusion is about $J_{t'}$ and $\mathcal H_S(t')$; it remains true of the trace if a later restore drops these commits, but $J_t$ for $t>t'$ may then contain neither (historical, not retained, issuance). *Recorded derivation.* $H_K$ alone gives only that each credential $b$'s Workers configure was read by $b$ at some $t'$ in an attach-shaped ok-reply through an end $b$ owned; any executor holding $\bar c$ can write a message of that shape. The chain is: $H_K$ (a historical read at $t'$) **and** SEL-4's (C2)–(C3) at $t'$ for that read **and** a replier conforming to T0–T3 and W0–W3 $\Rightarrow$ historical credential provenance (this statement, at $t'$); **then** $H_W$ (the resource enforces $\sigma'$) and $H_S$ (the runtime has no other access) $\Rightarrow$ $b$'s direct access to $w$ stays within $\sigma'$, including after a restore that dropped the read (the attachment is then active with no retained basis). Each link is a stated hypothesis; none follows from another. Not claimed: that a credential is not leaked, that the resource enforces it, revocation, removal or re-validation of attachments after restore.
+**SEL-8 Workspace binding (derived; the external part under external hypotheses).** Let $b$ read an occurrence of $\mathsf{reply}(\kappa,\mathsf{ok}(k))$ through $c$ in a commit applied at trace index $t'$ (so in $J_{t'}$), for a call $\mathsf{call}(\kappa,\mathsf{attach}(\sigma'))$, and let SEL-4's (C2)–(C3) hold at $t'$ with the replier $S$ a Workspace service for $w$ meeting T0–T3 and W0–W3 from $\Sigma_0$. Then $\mathcal H_S(t')$ contains the commit that introduced $\mathsf{done}(\mathsf{attach}(\sigma'),k)$ for $(\bar c,\kappa)$; $k$ is a credential for $(w,\sigma')$, and that commit's view has $\sigma'\sqsubseteq\mathit{scope}(\bar c)\sqsubseteq\sigma_0$ for some $\sigma_0\in\Sigma_0$ (SEL-4, SEL-3, W3, SEL-6). The conclusion is about $J_{t'}$ and $\mathcal H_S(t')$; it remains true of the trace if a later restore drops these commits, but $J_t$ for $t>t'$ may then contain neither (historical, not retained, issuance). *Recorded derivation.* $H_K$ alone gives only that each credential $b$'s Workers configure was read by $b$ at some $t'$ in an attach-shaped ok-reply through an end $b$ owned; any executor holding $\bar c$ can write a message of that shape. The chain is: $H_K$ (a historical read at $t'$) **and** SEL-4's (C2)–(C3) at $t'$ for that read **and** a replier conforming to T0–T3 and W0–W3 $\Rightarrow$ historical credential provenance (this statement, at $t'$); **then** $H_W$ (the resource enforces $\sigma'$) and $H_S$ (the runtime has no other access) $\Rightarrow$ $b$'s direct access to $w$ stays within $\sigma'$, including after a restore that dropped the read (the attachment is then active with no retained basis). Each link is a stated hypothesis; none follows from another. Not claimed: that a credential is not leaked, that the resource enforces it, revocation, removal or re-validation of attachments after restore.
 
 **SEL-9 Configured provisioning (derived).** Let $p$ be a provider whose role $P$ has $P.\operatorname{prov}=\operatorname{Prov}_{\mathrm{cfg}}[\mathcal T,\operatorname{init},\operatorname{Ok}]$, and $\rho E$ the environment interpretation. Each part lists the hypotheses of the Core statement it applies, in the Lean form.
 
@@ -1029,7 +1030,7 @@ then (`persistent_access_of_retention`) `PersistentAccess` $M_0$ $\rho E$ (state
 - $\operatorname{Outstanding}_a(h)$ is the set of logical calls not resolved in $h$; $\operatorname{Awaitable}_a(h,t)=\{(c,\kappa)\in\operatorname{Outstanding}_a(h): a\text{ owns }c\text{ at }t\}$. A call whose end $a$ has transferred is outstanding but not awaitable: its reply, if any, is read by the end's holder. An end $a$ received may carry replies to calls of its earlier holders; those are not $a$'s logical calls.
 
 These are notations of this statement, not contracts. Then:
-1. **Interaction boundary (Lean).** Payloads are multisets, so G5 accounts for message *values* (reads plus what remains equal writes), not for which of several equal write occurrences a read consumed; the statement uses no occurrence identity, and none is added to the Engine (no message identifier, FIFO queue or occurrence tracking). Let a commit $j_3$ of $a$, under a right acquired at trace index $\alpha\le j_3$, read a message $\mu$ through $c$, and suppose no commit of $a$ in $J_{j_3}$, and not the commit $j_3$ itself, writes $\mu$ through $\bar c$ (an activation reads its own writes).
+1. **Interaction boundary (mechanized).** Payloads are multisets, so G5 accounts for message *values* (reads plus what remains equal writes), not for which of several equal write occurrences a read consumed; the statement uses no occurrence identity, and none is added to the Engine (no message identifier, FIFO queue or occurrence tracking). Let a commit $j_3$ of $a$, under a right acquired at trace index $\alpha\le j_3$, read a message $\mu$ through $c$, and suppose no commit of $a$ in $J_{j_3}$, and not the commit $j_3$ itself, writes $\mu$ through $\bar c$ (an activation reads its own writes).
    - *(a) Observable write.* Some commit of another executor in $J_{j_3}$, at an index before $\alpha$, writes $\mu$ through $\bar c$.
    - *(b) Earliest write.* Hence, if $j_2$ is the earliest commit in $J_{j_3}$ writing $\mu$ through $\bar c$, then $j_2<\alpha$: the activation of $j_3$ was acquired after $j_2$.
    - *(c) Call and reply.* If moreover $\mu=\mathsf{reply}(\kappa,\mathsf{ok}(r))$, the commit $j_2$ is by an executor $S\neq a$ whose retained history satisfies $\operatorname{KeyedGrounded}$ on $\bar c$ with its own $\operatorname{Acc}_S,\operatorname{RS}_S$ ((C2)), and every call occurrence with key $\kappa$ written through $c$ in $J_{j_3}$ carries the same request and is written by $a$ ((C3), (C3′)), then some commit $j_1<j_2$ of $a$ wrote the call that $S$ read at or before $j_2$, so $j_1<\alpha$: the call and the read of its reply are in different activations.
@@ -1039,7 +1040,7 @@ These are notations of this statement, not contracts. Then:
 3. **Under the optional patterns (SEL17).** Under $P_{\mathrm{step}}$, a Worker failure loses at most the current step's computation; under $P_{\mathrm{act}}$, an idle Agent holds no right, and one waiting only for channel arrivals is at rest and woken by D-W, while one that may take external input stays executable without rest (K4) (recorded derivations, from the hypotheses). For Workers outside the patterns nothing is claimed beyond items 1, 2 and 4.
 4. **Tools.** For a Tool following SEL17's asynchronous pattern, an $\mathsf{intent}$ with a committed reference can be completed by a later activation of any Worker; an $\mathsf{intent}$ with neither reference nor result is uncertain (SEL-3 item 5, T3).
 
-**Recorded derivations, no Lean** (effects are hypotheses, not modelled):
+**Recorded derivations under external hypotheses** (effects are hypotheses, not modelled):
 - read-only, idempotent: repetition after Worker failure or restore is harmless, by $H_{\mathcal F_T}$;
 - deduplicated: at most one effect per key, if the key given to the implementation is $(\bar c,\kappa)$ (with the creation identity), committed before the invocation and retained (SEL-3), by $H_{\mathcal F_T}$;
 - non-repeatable: under $H_{\mathrm{NR}}$, at most one invocation per introducing commit, so at most one per key while the introducing commit is retained (SEL-3 item 1). A restore that drops the introducing commit permits a new intent and invocation for the key, and no guarantee then holds. Whether the call itself is pending again depends on its read, not on the intent: T0 lets the read and the intent be in different commits, so a restore that drops the intent commit but keeps the read does not put the call back; a restore that drops the commit reading the call, while the commit writing it is retained, makes that occurrence pending again. For a witness that reads the call and introduces the intent in one commit, dropping that commit does both;
@@ -1049,34 +1050,34 @@ These are notations of this statement, not contracts. Then:
 
 | | Statement | Status |
 |---|---|---|
-| SEL-1 | Authorized Session provisioning | derived (`provisioning_correctness`, effect hypothesis with `TableGranted` and `AdminInitial`) |
-| SEL-2 | Authorized answers | derived (`answer_accepted`; definition of KeyedGrounded) |
-| SEL-3 | Tool record | Lean |
-| SEL-4 | Call correspondence | Lean |
-| SEL-5 | Agent work state | derived (`retained_linked`, P-2) |
-| SEL-6 | Scope attenuation (committed results) | Lean; actual effects recorded under $H_{\mathrm{scope}}$, $H_W$ |
-| SEL-7 | Listing | derived (D1, SEL-4, `TableAgrees`) |
-| SEL-8 | Workspace binding | derived (SEL-4, SEL-3, W3, SEL-6) at the read's index; external part recorded |
-| SEL-9 | Configured provisioning | derived (`provisioning_correctness`, `child_counterparts`, `environment_delivery_correctness`, `persistent_access_of_retention`; `InitLinked`) |
-| SEL-10 | Resumption from committed state | item 1 (interaction boundary) Lean; items 2, 4 derived (D-W, SEL-5, SEL-3); item 3 recorded under the optional $P_{\mathrm{step}}$, $P_{\mathrm{act}}$ |
+| SEL-1 | Authorized Session provisioning | derived: `provisioning_correctness` with the effect hypothesis (`TableGranted`, `AdminInitial`); counterparts at the end of the commit from `child_counterparts` under the no-later-move condition; nothing after the commit |
+| SEL-2 | Authorized answers | derived: `answer_accepted`; the definition of `KeyedGrounded` |
+| SEL-3 | Tool record | mechanized |
+| SEL-4 | Call correspondence | mechanized |
+| SEL-5 | Agent work state | derived: `retained_linked`, P-2 |
+| SEL-6 | Scope attenuation | mechanized for committed results; actual effects: external hypotheses $H_{\mathrm{scope}}$, $H_W$ |
+| SEL-7 | Listing | derived: D1, SEL-4, `TableAgrees` |
+| SEL-8 | Workspace binding | derived (SEL-4, SEL-3, W3, SEL-6) at the read's index; the external part: external hypotheses |
+| SEL-9 | Configured provisioning | derived: `provisioning_correctness`, `child_counterparts`, `environment_delivery_correctness`, `persistent_access_of_retention`; `InitLinked` |
+| SEL-10 | Resumption from committed state | item 1 (interaction boundary) mechanized; items 2, 4 derived (D-W, SEL-5, SEL-3); item 3 optional, under $P_{\mathrm{step}}$, $P_{\mathrm{act}}$ |
 
 ### Summary of SEL-11–SEL-21
 
-| Label | Statement | Kind |
+| Label | Statement | Status |
 |---|---|---|
 | SEL-2 for $U$ | principal-bound authorized ingress (SEL7.3) | derived |
-| SEL-11 | resolution (a)–(e): bounded forwarding, final local refusal, attenuation with provenance (Pv1–Pv3, caller discipline on $d_r$), static nearest binding, dynamic (SEL5.3) | Lean (a)–(c) (SEL21.2), (d), (e) derived; the argument: SEL-4 with the upstream registry as replier and `ResolveResult` as its result relation; (a), (b) from `ForwardRule`; the chain by induction |
-| SEL-12 | member record grounding (Lean); soundness under EnvKept and retention derived with SEL-13 (d) (SEL5.4) | Lean, derived |
-| SEL-13 | member migration (a)–(f): transfer step vs commit, Detach, accessible unread requests, record after Attach, no revocation, restore (SEL5.5) | Lean: (a), (e) `MigrationTransfer`; (d) `AttachGrounding`; (b) is `DetachTransfer`; (c) from (a) and Rule 5.6; (f) by retained histories |
-| SEL-14 | admin authority provenance, registry-side ends (SEL5.2) | Lean |
-| SEL-15 | delivery conditional on a read and retention (SEL7.3) | Lean |
-| SEL-16 | keyed ingress: monotone record, at most one dispatch, dispatch grounded in acceptance (possibly a later commit), retries (SEL7.3) | Lean |
-| SEL-17 | Auth answer soundness for the call's arguments (SEL9) | derived from SEL-4 |
-| SEL-18 | User Interaction response correctness per retained history (SEL10) | Lean (b) `delegated_response_grounding`; otherwise derived: SEL-3 with the User Interaction clauses |
-| SEL-19 | purity on the journal; no Agent Worker interaction; attribution to services under $H_{\mathrm{svc}}$ (SEL14) | no Lean: external input is nondeterminism (SEM S6) and is not visible in a committed execution, so Pu1, $H_{\mathrm{pure}}$ and $H_{\mathrm{svc}}$ are hypotheses |
+| SEL-11 | resolution (a)–(e): bounded forwarding, final local refusal, attenuation with provenance (Pv1–Pv3, caller discipline on $d_r$), static nearest binding, dynamic (SEL5.3) | mechanized: (a)–(c); derived: (d), (e), by SEL-4 with the upstream registry as replier and `ResolveResult` as its result relation, the chain by induction |
+| SEL-12 | member record grounding; soundness under EnvKept and retention (SEL5.4) | mechanized: grounding; derived: soundness, with SEL-13 (d) |
+| SEL-13 | member migration (a)–(f): transfer step vs commit, Detach, accessible unread requests, record after Attach, no revocation, restore (SEL5.5) | mechanized: (a), (e) `MigrationTransfer`, (d) `AttachGrounding`; definitional: (b) `DetachTransfer`; derived: (c) from (a) and Rule 5.6, (f) by retained histories |
+| SEL-14 | admin authority provenance, registry-side ends (SEL5.2) | mechanized |
+| SEL-15 | delivery conditional on a read and retention (SEL7.3) | mechanized |
+| SEL-16 | keyed ingress: monotone record, at most one dispatch, dispatch grounded in acceptance (possibly a later commit), retries (SEL7.3) | mechanized |
+| SEL-17 | Auth answer soundness for the call's arguments (SEL9) | derived from SEL-4, under the external hypothesis $H_{\mathrm{auth}}$ |
+| SEL-18 | User Interaction response correctness per retained history (SEL10) | mechanized: (b) `delegated_response_grounding`; derived: the other items, SEL-3 with the User Interaction clauses |
+| SEL-19 | purity on the journal; no Agent Worker interaction; attribution to services under $H_{\mathrm{svc}}$ (SEL14) | external hypotheses: Pu1, $H_{\mathrm{pure}}$, $H_{\mathrm{svc}}$; no Lean statement, since external input is nondeterminism (SEM S6) and is not visible in a committed execution |
 | SEL-20 | description soundness for ok-results (SEL15) | derived from SEL-4 |
-| SEL-21 | conditional capability flow with dynamic $K$, $H$ (SEL19) | Lean |
-| SEL-A | optional acyclicity over a segment (SEL5.6) | optional, not stated in Lean |
+| SEL-21 | conditional capability flow with dynamic $K$, $H$ (SEL19) | mechanized |
+| SEL-A | optional acyclicity over a segment (SEL5.6) | optional; not stated in Lean |
 
 Where each theorem is proved, which witnesses satisfy which contracts and which runs exercise them: SEL21 (formalization) and SEL22 (runs).
 
@@ -1132,32 +1133,32 @@ The external and Worker hypotheses ($H_{\mathcal F_T}$, $H_{\mathrm{NR}}$, $H_{\
 
 **Theorems.**
 
-| Theorem | Kind | Lean or derivation |
+| Theorem | Status | Lean or derivation |
 |---|---|---|
-| SEL-1 Authorized Session provisioning | derived | `provisioning_correctness` with `SessionProvider.ProvisioningEffect` |
+| SEL-1 Authorized Session provisioning | derived | `provisioning_correctness` with `SessionProvider.ProvisioningEffect`; `child_counterparts` for items 3 and 5 under `NoOtherMove` |
 | SEL-2 Authorized answers | derived | `answer_accepted`; the definition of `KeyedGrounded` |
-| SEL-3 Tool record | Lean | `ToolRecordCorrectness` (with `Tool.IntroducesEntry`, `Tool.IntroducesResult`), `tool_record_correctness` (`Proofs/ToolRecord.lean`) |
-| SEL-4 Call correspondence | Lean | `CallCorrespondence`, `call_correspondence` (`Proofs/CallCorrespondence.lean`) |
+| SEL-3 Tool record | mechanized | `ToolRecordCorrectness` (with `Tool.IntroducesEntry`, `Tool.IntroducesResult`), `tool_record_correctness` (`Proofs/ToolRecord.lean`) |
+| SEL-4 Call correspondence | mechanized | `CallCorrespondence`, `call_correspondence` (`Proofs/CallCorrespondence.lean`) |
 | SEL-5 Agent work state | derived | `retained_linked`, C9 P-2 |
-| SEL-6 Scope attenuation | Lean | `ScopeAttenuation` (with `Workspace.SetsScope`, links `Workspace.NarrowsIn`, `Workspace.Narrows`, chains `ReflTransGen`), `scope_attenuation` (`Proofs/ScopeAttenuation.lean`) |
+| SEL-6 Scope attenuation | mechanized | `ScopeAttenuation` (with `Workspace.SetsScope`, links `Workspace.NarrowsIn`, `Workspace.Narrows`, chains `ReflTransGen`), `scope_attenuation` (`Proofs/ScopeAttenuation.lean`) |
 | SEL-7 Listing | derived | D1, SEL-4, `TableAgrees` |
 | SEL-8 Workspace binding | derived | SEL-4, SEL-3, W3, SEL-6; the external part recorded |
 | SEL-9 Configured provisioning | derived | `provisioning_correctness`, `child_counterparts`, `environment_delivery_correctness`, `persistent_access_of_retention`; `InitLinked` |
-| SEL-10 item 1 Interaction boundary | Lean | `ObservableWrite`, `observable_write`; `CallReplyBoundary`, `call_reply_boundary` (`Proofs/ObservableWrite.lean`); items 2 and 4 derived (D-W, SEL-5, SEL-3), item 3 recorded under the optional patterns |
-| SEL-11 Resolution | Lean, derived | (a), (b) `forward_nonbranching`, `forward_copies`, `forwarding_chain_bounded` (`Proofs/Resolution.lean`); (c) one hop `resolve_answer_provenance` (`Proofs/BindingProvenance.lean`), the chain `resolve_provenance` (`Proofs/ResolutionChain.lean`, with `Proofs/ResolutionAccounting.lean`); (d), (e) derived |
-| SEL-12 Member record | Lean, derived | `MemberRecordGrounding`, `member_record_grounding` (`Proofs/Grounding.lean`); soundness derived with SEL-13 (d) |
-| SEL-13 Member migration | Lean, derived | (a), (e) `MigrationTransfer`, `migration_transfer` (`Proofs/Delivery.lean`); (d) `AttachGrounding`, `attach_grounding`; (b) is `DetachTransfer`; (c) from (a) and Rule 5.6; (f) by retained histories |
-| SEL-14 Admin authority provenance | Lean | `AdminAuthorityProvenance`, `admin_authority_provenance` |
-| SEL-15 Delivery conditional on a read | Lean | `ConditionalDelivery`, `conditional_delivery` |
-| SEL-16 Keyed ingress | Lean | `IngressRecordCorrectness`, `ingress_record_correctness` (`Proofs/IngressRecord.lean`) |
+| SEL-10 item 1 Interaction boundary | mechanized | `ObservableWrite`, `observable_write`; `CallReplyBoundary`, `call_reply_boundary` (`Proofs/ObservableWrite.lean`); items 2 and 4 derived (D-W, SEL-5, SEL-3), item 3 optional, under the optional patterns |
+| SEL-11 Resolution | mechanized in part, derived in part | (a), (b) `forward_nonbranching`, `forward_copies`, `forwarding_chain_bounded` (`Proofs/Resolution.lean`); (c) one hop `resolve_answer_provenance` (`Proofs/BindingProvenance.lean`), the chain `resolve_provenance` (`Proofs/ResolutionChain.lean`, with `Proofs/ResolutionAccounting.lean`); (d), (e) derived |
+| SEL-12 Member record | mechanized in part, derived in part | `MemberRecordGrounding`, `member_record_grounding` (`Proofs/Grounding.lean`); soundness derived with SEL-13 (d) |
+| SEL-13 Member migration | mechanized in part, derived in part | (a), (e) `MigrationTransfer`, `migration_transfer` (`Proofs/Delivery.lean`); (d) `AttachGrounding`, `attach_grounding`; (b) definitional, `DetachTransfer`; (c) from (a) and Rule 5.6; (f) by retained histories |
+| SEL-14 Admin authority provenance | mechanized | `AdminAuthorityProvenance`, `admin_authority_provenance` |
+| SEL-15 Delivery conditional on a read | mechanized | `ConditionalDelivery`, `conditional_delivery` |
+| SEL-16 Keyed ingress | mechanized | `IngressRecordCorrectness`, `ingress_record_correctness` (`Proofs/IngressRecord.lean`) |
 | SEL-17 Auth answer soundness | derived | SEL-4; the Auth Service instance meets `Auth.Sound` (`ToolWitness.authorized_sound`) |
-| SEL-18 Response correctness | Lean, derived | SEL-3 with the User Interaction clauses; (b) delegated `DelegatedResponseGrounding`, `delegated_response_grounding` |
-| SEL-19 Purity | no Lean statement | Pu1, $H_{\mathrm{pure}}$, $H_{\mathrm{svc}}$ are hypotheses: external input is nondeterminism (SEM S6), not visible in a committed execution |
+| SEL-18 Response correctness | mechanized in part, derived in part | SEL-3 with the User Interaction clauses; (b) delegated `DelegatedResponseGrounding`, `delegated_response_grounding` |
+| SEL-19 Purity | external hypothesis | Pu1, $H_{\mathrm{pure}}$, $H_{\mathrm{svc}}$ are hypotheses: external input is nondeterminism (SEM S6), not visible in a committed execution |
 | SEL-20 Description soundness for results | derived | SEL-4; the described instances meet `Operations.Sound` (`ToolWitness.described_sound`) |
-| SEL-21 Conditional capability flow | Lean | `CapabilityFlow`, `capability_flow` (`Proofs/CapabilityFlow.lean`) |
+| SEL-21 Conditional capability flow | mechanized | `CapabilityFlow`, `capability_flow` (`Proofs/CapabilityFlow.lean`) |
 | SEL-A Acyclicity | optional | not stated |
-| Session readiness (SEL7.2) | Lean | `session_handover`, `session_ready`, `principal_constant` (`Proofs/SessionReady.lean`) |
-| Authorized observation (SEL21.4) | Lean | `visible_status_authorized`, `visible_result_authorized` (`Proofs/Visibility.lean`) |
+| Session readiness (SEL7.2) | mechanized | `session_handover`, `session_ready`, `principal_constant` (`Proofs/SessionReady.lean`) |
+| Authorized observation (SEL21.4) | mechanized | `visible_status_authorized`, `visible_result_authorized` (`Proofs/Visibility.lean`) |
 
 Auxiliary proof invariants, local to `Proofs/` and used by no statement: `Workspace.Origin`, `IncomingFrom`, `ViewIncomingWritten`, `ForwardRecorded`, `ForwardOf`.
 
@@ -1211,7 +1212,7 @@ Observation is a read of committed data through the External API (CEM K4), not a
 - **Composition hypotheses** (retention, EnvKept, the requester's caller discipline, CanonicalNames, InitialNames) are hypotheses of the theorems, never execution restrictions.
 - **Witnesses are representative, not exhaustive:** each standard executor has one witness meeting its contracts.
 - **Runs are representative:** one or a few runs per acceptance criterion, from stated configurations; the cases not covered are listed per row in SEL22.2 with their reasons.
-- **Not proved:** liveness and progress (a read, an answer or a completion happening), physical isolation or secrecy, SEL-A (optional), registry migration (excluded, SEL0, SEL5.5).
+- **Not proved:** liveness and progress (a read, an answer or a completion happening), physical isolation or secrecy, SEL-A (optional), registry migration (outside the scope of SEL, SEL0, SEL5.5).
 
 ### SEL21.7 Gates
 
