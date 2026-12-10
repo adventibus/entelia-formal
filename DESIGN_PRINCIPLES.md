@@ -45,7 +45,7 @@ The models are mathematical models, not software architecture layers. The Mathem
 | Model | Problem it solves | Main concepts | What it proves |
 |---|---|---|---|
 | Mathematical Foundations ($\mathsf M_0$–$\mathsf M_5$) | How is computation structured? | Resource, operation | Algebraic properties of the resource model |
-| Execution Machine (EM) | How is the computation of a logical executor realized by a physical Worker? | The unit execution of one executor, applied atomically; history, replay, restore; Worker semantics: opportunities, outcomes, robustness (proposed, E12) | Atomicity, commit safety, replay, restore |
+| Execution Machine (EM) | How is the computation of a logical executor realized by a physical Worker? | The unit execution of one executor, applied atomically; history, replay, restore; Worker semantics: opportunities, outcomes, robustness (E12) | Atomicity, commit safety, replay, restore |
 | Distributed Execution Machine (DEM) | How are EM executions realized safely when computation is asynchronous and distributed? | Execution right, activation, local view, durability | Simulation of an activation's local execution against the changing authoritative EM state; exclusive rights; durability |
 | Specialized Executor Machine (SEM) | How does each executor run a program that a developer defines? | Executor types and their programs, dispatched by type; conformance of Workers to those programs | Interface semantics and their realization through the DEM, for conforming executors |
 
@@ -319,19 +319,6 @@ Ordering rules:
 
 When an architectural change becomes necessary, document the reason and its exact semantic consequences before changing the model.
 
-Current order of work:
-
-| Step | Work | Scope |
-|---|---|---|
-| 1 | Fix the design principles | All models |
-| 2 | Rewrite the EM specification | Executor, lifecycle, composition, history |
-| 3 | Complete the EM in Lean | Definitions, theorems, concrete witness |
-| 4 | Review and settle the EM | Semantics, minimality, axiom audit |
-| 5 | Rewrite the DEM specification | Execution rights, context, commit, recovery |
-| 6 | Complete the DEM in Lean | Contracts, safety, recovery, concrete witness |
-| 7 | Verify the whole | Refinement, build, axiom audit |
-| 8 | Design SEM | From the requirements established then |
-
 ## 12. Completion Criteria
 
 A model is complete when:
@@ -357,8 +344,8 @@ Each model answers one question:
 - **DEM:** how those executions are realized safely when computation is asynchronous and distributed, and how committed state survives failure.
 - **SEM:** how each executor runs a program that a developer defines; the last general model: type-indexed specialized executor machines over the common executor machine, dispatched by each executor's type.
 - **CEM:** the machine the actual system runs on: one SEM instance with open types, its execution contract and interfaces, and the guarantees proved for it, including on witness registry and provider programs.
-- **Entelia-Core:** how the actual system is composed from programs on the CEM: the Standard Program Model, the bootstrap, and the system programs User, Root and Generic Provider.
-- **Entelia-SEL:** standard functionality built on Core: Session, Agent, Tool, Workspace, Sandbox, Model.
+- **Entelia-Core:** how the actual system is composed from programs on the CEM: the Standard Program Model, the interaction contracts (X1, X2, P, R, environments E0–E3), the bootstrap, and the system programs User, Root (an instance of the Generic Registry) and Generic Provider.
+- **Entelia-SEL:** standard functionality built on Core as ordinary programs and interoperability contracts over unchanged Engine semantics, never a condition for execution: the call protocol and Generic Tool contract, the standard registry and Session, the User executor, Auth Service, User Interaction, Workspace, Agent, and Model, native Tool, Sandbox and MCP as described Tools.
 
 Each model adds only the minimum semantics its purpose needs.
 

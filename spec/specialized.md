@@ -1,8 +1,8 @@
 # Entelia — Specialized Executor Machine (SEM)
 
-**Released in v0.1.0 (2026-12-08).** **Specification, started 2026-12-05, revised 2026-12-06 for E12, D12 and option 3 · approved 2026-12-06 · reduced 2026-12-06 to pure specialization and conformance (S10); authority, requests and the system's programs moved to Entelia-Core (since 2026-12-07 split into the CEM, [`cem.md`](cem.md), and Entelia-Core, [`core.md`](core.md))** · Depends on the DEM ([`distributed.md`](distributed.md)) and the EM ([`execution.md`](execution.md)), used unchanged. Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
+**Pure specialization and conformance (S10); authority, requests and the system's programs are the CEM's ([`cem.md`](cem.md)) and Entelia-Core's ([`core.md`](core.md)).** · Depends on the DEM ([`distributed.md`](distributed.md)) and the EM ([`execution.md`](execution.md)), used unchanged. Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
 
-Approved items are marked **(approved)**. Items still proposed carry the four answers of the design rules (why necessary, why this model, why not derived, what it excludes) and are marked **(proposed)**. The earlier SEM draft (standard Providers on a Root and EM-level authorization) is in the Git history at `4ff51d2`. It depends on concepts that no longer exist and is not restored.
+A definition the SEM adds carries the four answers of the design rules (why necessary, why this model, why not derived, what it excludes).
 
 ## S0. Purpose and scope
 
@@ -60,13 +60,13 @@ SEM proves the properties needed to establish the interface semantics and their 
 
 ## S2. Typed executors
 
-**S2.1 SEM instance (approved).**
+**S2.1 SEM instance.**
 
 $$\mathcal I=(C,\ \ell,\ \mathcal T,\ \operatorname{dec}),\qquad \operatorname{dec}:C\rightharpoonup\textstyle\sum_{\tau\in\mathcal T}S_\tau .$$
 
 SEM fixes the parameters that the lower models leave open. The EM and the DEM are instantiated with this $C$ and $\ell$, without change. $\operatorname{dec}(d)=(\tau,s)$ reads private data as a type and a state. Data that do not decode are untyped. They are allowed, and no SEM guarantee speaks about them.
 
-**S2.2 Executor type (approved).**
+**S2.2 Executor type.**
 
 $$\tau=(S_\tau,\ \operatorname{Init}_\tau,\ \mathcal B_\tau),\qquad \mathcal B_\tau\subseteq\mathit{View}\times\mathit{LocalExecution}.$$
 
@@ -81,7 +81,7 @@ The empty execution is in S2.4.
 
 Type stability concerns the committed states of one executor, identified by its EM allocation identity $\mathrm{cre}$, not by its name: names are reused, identities are not.
 
-**S2.3 Dispatch (approved as the reading of S2.1–S2.2).** Write $\operatorname{type}(d)=\tau$ when $\operatorname{dec}(d)=(\tau,\cdot)$. SEM's common program relation is
+**S2.3 Dispatch (the reading of S2.1–S2.2).** Write $\operatorname{type}(d)=\tau$ when $\operatorname{dec}(d)=(\tau,\cdot)$. SEM's common program relation is
 
 $$\mathcal B(\Lambda,\hat w)\iff\exists\tau\in\mathcal T.\ \operatorname{type}(d^\Lambda)=\tau\ \land\ \mathcal B_\tau(\Lambda,\hat w).$$
 
@@ -93,16 +93,16 @@ $$C_\tau=\{d\in C\mid\operatorname{type}(d)=\tau\},\qquad C_{\mathrm{typed}}=\bi
 
 What is partitioned is the logical execution semantics, not the EM state or the physical execution. Executors of different types share channels and interact through them. With this notation, clause 3 and S-1 say that a conforming commit by an executor that continues keeps it in its part: $d\in C_\tau$ and $a[d]\to a[d']$ by a conforming commit imply $d'\in C_\tau$.
 
-**No $\operatorname{Supports}(w,\tau)$, no Worker registry, no scheduling semantics (approved).** Which Worker runs which type is how an implementation meets the conformance contract (S3), not part of it.
+**No $\operatorname{Supports}(w,\tau)$, no Worker registry, no scheduling semantics.** Which Worker runs which type is how an implementation meets the conformance contract (S3), not part of it.
 
-**S2.4 The empty execution (approved).** E12 makes declaring $()$ the program's decision: a program that must run again without a change to its context does not declare it (E12.3, S6). $\mathcal B_\tau$ ranges only over non-empty local executions, so conformance (S3) says nothing about the empty commit. $\mathcal B_\tau\subseteq\mathit{View}\times(\mathit{LocalExecution}\cup\{()\})$, and the empty commit $(a,(),\Lambda)$ under $\mathrm{Right}(\mathrm{cre})=(w,x,n,\Lambda,j)$ conforms when $(\Lambda,())\in\mathcal B_\tau$. Clauses 2–4 hold for $()$ trivially; clause 1 applies.
+**S2.4 The empty execution.** E12 makes declaring $()$ the program's decision: a program that must run again without a change to its context does not declare it (E12.3, S6). Over non-empty local executions alone, conformance (S3) would say nothing about the empty commit. So $\mathcal B_\tau\subseteq\mathit{View}\times(\mathit{LocalExecution}\cup\{()\})$, and the empty commit $(a,(),\Lambda)$ under $\mathrm{Right}(\mathrm{cre})=(w,x,n,\Lambda,j)$ conforms when $(\Lambda,())\in\mathcal B_\tau$. Clauses 2–4 hold for $()$ trivially; clause 1 applies.
 
 - **Why necessary.** S3.2 requires every commit of $A$ to conform; for the empty commit that is undefined. And a Worker that declares $()$ for a conforming executor against its program makes it not executable on that context (E12.3): the program's "I must run again" is lost.
 - **Why SEM.** When to declare $()$ is program semantics; the EM and DEM only record it.
 - **Why not derived.** No existing clause speaks about the empty commit.
 - **What it excludes.** Nothing in the lower models. For executors of $A$, an empty commit the program does not allow. No safety guarantee (S-1–S-3) depends on it: the empty commit changes no data. It matters for liveness under E12's contracts.
 
-## S3. Conformance (approved)
+## S3. Conformance
 
 **S3.1 Conforming commit.** A commit $\mathsf{commit}(\mathrm{cre},w,x,n,\hat w)$ in a state where $\mathrm{Right}(\mathrm{cre})=(w,x,n,\Lambda,j)$ **conforms** when $\mathcal B(\Lambda,\hat w)$, that is, $(\Lambda,\hat w)\in\mathcal B_\tau$ for $\tau=\operatorname{type}(d^\Lambda)$. The DEM applies a commit only with $\operatorname{LExec}_n$, so an applied conforming commit lies in the intersection of clause 2. For the empty commit ($\hat w=()$), see S2.4.
 
@@ -152,16 +152,16 @@ External input is nondeterminism of a program: $\mathcal B_\tau$ allows several 
 - **In Entelia-SEL** ([`sel.md`](sel.md), [`overview.md`](overview.md) §1.2): Session, Agent, Tool, Workspace, Model, MCP, Sandbox, human interaction.
 - **In no model:** EM-level or DEM-level authorization, a Worker registry, a global scheduler, and concrete credentials, tokens or policy languages (implementation).
 
-## S8. Lean plan
+## S8. Lean formalization
 
-| Stage | Work |
+| Part | Content |
 |---|---|
-| S-L1 | SEM instance, types, dispatch, the empty execution, conformance (S2, S3); statements S-1–S-3. Done: `Specialized/Instance.lean`, `Specialized/Statements.lean` |
-| S-L2 | Proofs of S-1–S-3 from the DEM and EM theorems, including restore. Done: `Specialized/Proofs/` |
-| S-L3 | A concrete run: two types, a typed spawn, an empty commit, a non-conforming executor outside $A$ that cannot break $A$'s guarantees, a restore. Done: `Specialized/Run.lean` |
-| S-L4 | Axiom audit, `leanchecker`, review. Done 2026-12-06: only `propext` and `Quot.sound`; `leanchecker` exits 0; no `sorry`, `admit` or `axiom` |
+| S-L1 | SEM instance, types, dispatch, the empty execution, conformance (S2, S3); statements S-1–S-3: `Specialized/Instance.lean`, `Specialized/Statements.lean` |
+| S-L2 | Proofs of S-1–S-3 from the DEM and EM theorems, including restore: `Specialized/Proofs/` |
+| S-L3 | A concrete run: two types, a typed spawn, an empty commit, a non-conforming executor outside $A$ that cannot break $A$'s guarantees, a restore: `Specialized/Run.lean` |
+| S-L4 | Axiom audit and `leanchecker`: only `propext` and `Quot.sound`; `leanchecker` exits 0; no `sorry`, `admit` or `axiom` |
 
-**S8.1 How the Lean reads the specification.** No definition beyond the specification was needed. Four readings fix what the text leaves informal:
+**S8.1 How the Lean reads the specification.** The Lean adds no definition beyond the specification. Four readings fix what the text leaves informal:
 
 - **Instance.** `Instance` holds $\ell$, $\mathcal T$, $S_\tau$, $\operatorname{dec}$, $\operatorname{Init}_\tau$ and $\mathcal B_\tau$; the empty execution $()$ is the empty list, which no non-empty local execution is (S2.4). `Instance.WellFormed` is clauses 1–4.
 - **Conforming run (S3.2).** `ConformingStep` is a DEM step in which every commit of an executor of $A$, and every commit that creates an executor of $A$ (`Creates`: a live executor gets an identity allocated by the appended record), conforms (`ConformingCommit`). "Spawned by a conforming commit" is the second part; nothing is required of other commits. `InitiallyTyped` is the condition on $M_0$.
@@ -186,16 +186,12 @@ The concrete run reads the DEM run (`Distributed/Run.lean`) under a parity insta
 | the condition on $M_0$ | `InitiallyTyped` |
 | the type of its creation | `creationData` |
 
-## S9. Review notes
+## S9. Notes
 
 - **Conformance is realistic for nondeterministic programs.** Clauses 2–4 are structural. An SDK can enforce them whatever a program's choices, so an LLM-driven program can still conform.
 - **The empty commit and conformance.** See S2.4.
-- **Review corrections (2026-12-06).** Clause 2 no longer says that a program ends its executor under a fresh right: committable executions are the intersection of $\mathcal B_\tau$ with $\operatorname{LExec}_n$, with no progress assumed beyond it. The safety-preservation criterion (S0) separates the unconditional structural safety of the models below from the SEM's guarantees, which alone depend on conformance.
-- **Moved to Entelia-Core.** The authority component and its clause (formerly S2.4), the request convention (formerly S2.5), the interfaces of Provider, Auth, Agent, Tool and users (formerly S5), and the S-4 counterexample. They were input to the Core specification, not decisions; the Core rewrite of 2026-12-06 left authority, authentication and requests to programs (now [`cem.md`](cem.md) K11).
 
-## S10. Decisions (2026-12-06)
+## S10. Scope summary
 
-1. **The SEM is pure specialization and conformance.** It keeps the instance $(C,\ell,\mathcal T,\operatorname{dec})$, types $(S_\tau,\operatorname{Init}_\tau,\mathcal B_\tau)$, dispatch, type stability, typed creation, conformance, the empty execution, and the realization through the DEM. Authority, requests and the system's programs move to Entelia-Core. This supersedes the earlier decisions on authority (clause 5, adopted) and on requests (an SDK convention): both are now Core questions.
-2. **The empty execution (S2.4): adopted.** $\mathcal B_\tau$ decides when a program declares $()$; conformance covers the empty commit.
-
-Earlier approvals: the SEM instance, executor types, dispatch, no Worker registry (S2.1–S2.3), conformance (S3), S-1–S-3.
+1. **The SEM is pure specialization and conformance.** It contains the instance $(C,\ell,\mathcal T,\operatorname{dec})$, types $(S_\tau,\operatorname{Init}_\tau,\mathcal B_\tau)$, dispatch, type stability, typed creation, conformance, the empty execution, and the realization through the DEM. Authority, requests and the system's programs are Entelia-Core questions.
+2. **The empty execution (S2.4).** $\mathcal B_\tau$ decides when a program declares $()$; conformance covers the empty commit.

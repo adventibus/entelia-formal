@@ -1,26 +1,33 @@
 # Entelia — Formal Specification & Verification
 
-**Version 0.1.0** (2026-12-08; it replaces the first v0.1.0 of 2026-12-07, withdrawn the same day, and follows the terminology and naming refactor, `reports/naming/proposal.md`): the Mathematical Foundations, EM, DEM, SEM, CEM and Entelia-Core, specified, mechanized in Lean and closed: the mathematical execution foundation and the system composition contracts of Entelia, the reference specification for the Rust engine and SDKs. Entelia-SEL is not part of this version. Release notes: [`docs/releases/0.1.0.md`](docs/releases/0.1.0.md).
-
-Mechanized formal specification and structural safety verification of Entelia in **Lean 4 (`v4.35.0`)** with zero external dependencies.
+The mathematical specification of Entelia, mechanized in **Lean 4 (`v4.35.0`)** with zero external dependencies. Entelia's purpose is to let developers define arbitrary programs and run them in a safe distributed execution environment. The specification is a hierarchy of mathematical models: the **Mathematical Foundations** ($\mathsf M_0$–$\mathsf M_5$), the **Execution Machine** (EM), the **Distributed Execution Machine** (DEM) and the **Specialized Executor Machine** (SEM), instantiated as the **Concrete Executor Machine** (CEM), on which **Entelia-Core** composes the actual system and **Entelia-SEL** gives standard functionality as ordinary programs. They are mathematical models, not software architecture layers; their purpose and relations are in [`spec/overview.md`](spec/overview.md). It is the reference specification for the Rust engine and SDKs (`entelia`).
 
 Design and formalization rules: [`DESIGN_PRINCIPLES.md`](DESIGN_PRINCIPLES.md) (each model adds only what its own semantics needs; contracts before mechanisms; composition before kinds; proofs follow the specification). Agent rules: [`CLAUDE.md`](CLAUDE.md).
 
-The specification is a hierarchy of mathematical models: the **Mathematical Foundations** ($\mathsf M_0$–$\mathsf M_5$), the **Execution Machine** (EM), the **Distributed Execution Machine** (DEM) and the **Specialized Executor Machine** (SEM), instantiated as the **Concrete Executor Machine** (CEM), on which **Entelia-Core** composes the actual system and **Entelia-SEL** gives standard functionality. They are mathematical models, not software architecture layers; their purpose (let developers define arbitrary programs and run them in a safe distributed execution environment) and relations are described in [`spec/overview.md`](spec/overview.md).
+## Versions
 
-## Specifications (`spec/`)
-
-| Document | Scope | Status |
+| Version | State | Content |
 |---|---|---|
-| [`spec/foundations.md`](spec/foundations.md) | **Mathematical Foundations ($\mathsf M_0$–$\mathsf M_5$):** State, Executor, Concurrent, Private, Channel, and Capability Channel Machines | v0.1.0 · Mechanized & proved in `lean/` |
-| [`spec/overview.md`](spec/overview.md) | Architecture and verification roadmap | v0.1.0 |
-| [`spec/execution.md`](spec/execution.md) | **Execution Machine (EM)** = $\mathsf M_5$ + atomic execution + history + Worker semantics: how a Worker realizes an executor's computation; the unit execution, applied atomically; journal, replay, restore, identities derived from history | v0.1.0 · Specification, rewritten 2026-12-05; Lean in `lean/Entelia/Execution/`: every theorem proved except the optional E-A3, a concrete run, reviewed (E11). Worker semantics (E12): approved 2026-12-06 and proved (E-SP, E-X1, E-X2, E-B), with an empty commit in the concrete run |
-| [`spec/distributed.md`](spec/distributed.md) | **Distributed Execution Machine (DEM)**: execution rights, activations with a local view, realization of local executions on the actual EM state (simulation), durability | v0.1.0 · Specification, rewritten 2026-12-05; Lean in `lean/Entelia/Distributed/`: every theorem proved, a concrete run, reviewed (D11). D12 done: option 3 (every local execution under a held right is committable: D-I, D-T at the DEM), acquire requires `Executable`, the empty commit, D-W |
-| [`spec/redesign.md`](spec/redesign.md) | Rationale for the current EM and DEM, audited against `DESIGN_PRINCIPLES.md` §0 | Rationale; `execution.md` and `distributed.md` hold |
-| [`spec/specialized.md`](spec/specialized.md) | **Specialized Executor Machine (SEM)**: typed executors, programs, dispatch and conformance | v0.1.0 · Specification approved 2026-12-06, reduced to specialization and conformance (S10); Lean in `lean/Entelia/Specialized/`: S-1–S-3 proved, a concrete run (S8) |
-| [`spec/cem.md`](spec/cem.md) | **Concrete Executor Machine (CEM)**, formerly Entelia-Core: the SEM instantiated as the common execution environment of the actual system: data, open types, the uniform execution contract, interfaces, conditions on initial configurations; registration, discovery and provisioning as compositions of ordinary programs, shown by witnesses | v0.1.0 · Specification approved and closed 2026-12-06 (K11); Lean in `lean/Entelia/CEM/`: G2–G6, composition lemmas, concrete runs (K10) |
-| [`spec/core.md`](spec/core.md) | **Entelia-Core**: the system composition model: Standard Program Model, common executor contracts (X1, X2), Generic Provider and Generic Registry with contracts P and R, environments (E0–E3), bootstrap ($u$ and Root), User, Root | v0.1.0 · Closed 2026-12-07 after its closing review (C12.3): every C8 guarantee proved or recorded with its derivation; Lean in `lean/Entelia/Core/`: C-L1–C-L7, contracts (`Contract/`), witnesses (`Witness/`), realization runs A–E |
-| [`spec/sel.md`](spec/sel.md) | **Entelia-SEL**: Session, Agent, Tool, Workspace, Sandbox, Model contracts with external implementations | Not in v0.1.0: draft, not approved (next version) |
+| **0.1.0** | released 2026-12-08 ([`docs/releases/0.1.0.md`](docs/releases/0.1.0.md)) | Foundations, EM, DEM, SEM, CEM and Entelia-Core, specified, mechanized and closed |
+| **0.1.1** | released 2026-12-10 ([`docs/releases/0.1.1.md`](docs/releases/0.1.1.md)) | adds Entelia-SEL (specification, Lean, witnesses, acceptance runs) and consolidates the documents; the lower models and Core are unchanged |
+
+## Documents
+
+| Document | Model or purpose | Lean | Status |
+|---|---|---|---|
+| [`spec/overview.md`](spec/overview.md) | Purpose, the models and their relations, verification state | — | current |
+| [`spec/foundations.md`](spec/foundations.md) | **Mathematical Foundations** ($\mathsf M_0$–$\mathsf M_5$): State, Executor, Concurrent, Private, Channel and Capability Channel Machines | `lean/Entelia/Foundation/` | v0.1.0, proved |
+| [`spec/execution.md`](spec/execution.md) | **EM**: atomic unit executions, journal, replay, restore, Worker semantics (E12) | `lean/Entelia/Execution/` | v0.1.0, proved except the optional E-A3 |
+| [`spec/distributed.md`](spec/distributed.md) | **DEM**: execution rights, local views, realization on the actual state, durability, preserving Executable (D12) | `lean/Entelia/Distributed/` | v0.1.0, proved |
+| [`spec/specialized.md`](spec/specialized.md) | **SEM**: typed executors, programs, dispatch and conformance | `lean/Entelia/Specialized/` | v0.1.0, proved |
+| [`spec/cem.md`](spec/cem.md) | **CEM**: the SEM as the common execution environment: data, open types, the uniform execution contract, interfaces, initial configurations | `lean/Entelia/CEM/` | v0.1.0, proved |
+| [`spec/core.md`](spec/core.md) | **Entelia-Core**: Standard Program Model, contracts X1, X2, P, R, environments E0–E3, bootstrap, User, Root, Generic Provider and Registry witnesses, runs A–E | `lean/Entelia/Core/` | v0.1.0, closed |
+| [`spec/sel.md`](spec/sel.md) | **Entelia-SEL**: authorization, calls, Tool, standard environment, configured provisioning, Session and User executor, discovery, Auth Service, User Interaction, Workspace, Sandbox, Agent, external functionality, confinement; runs S5-A–S5-H | `lean/Entelia/SEL/` | v0.1.1, complete |
+| [`spec/example-system.md`](spec/example-system.md) | Design goals of the target application; not a formal model | — | design document |
+| [`DESIGN_PRINCIPLES.md`](DESIGN_PRINCIPLES.md) | Design and formalization principles | — | current |
+| [`reports/`](reports/) | Development records: proposals, reviews, audits, the rationale for the current EM and DEM ([`reports/2026-12-05-redesign-rationale.md`](reports/2026-12-05-redesign-rationale.md)), the development history ([`reports/development-history.md`](reports/development-history.md)), the naming glossary ([`reports/naming/proposal.md`](reports/naming/proposal.md) §2) | — | records |
+| [`docs/paper/entelia-machine-paper.tex`](docs/paper/entelia-machine-paper.tex) ([PDF](docs/paper/entelia-machine-paper.pdf)) | The paper: shared vocabulary of the models | — | paper |
+| [`docs/releases/`](docs/releases/) | Release notes | — | per release |
 
 ## Lean 4 Verification (`lean/`)
 
@@ -45,9 +52,18 @@ and organizes all theorems into **Validity Preservation**, **Refinement**, and *
 | [`Specialized/`](lean/Entelia/Specialized/) | SEM (`spec/specialized.md`) | The instance, types, programs and their clauses, dispatch, conformance of commits and of runs for a set $A$, creation data (`Instance`); S-1, S-2, S-3 (`Statements`); proofs, S-1 by an invariant over journal prefixes that survives restore (`Proofs/`); a concrete run of the DEM run under a two-type instance, with a non-conforming executor outside $A$, an empty commit and a restore (`Run`) |
 | [`CEM/`](lean/Entelia/CEM/) | CEM (`spec/cem.md`) | Allocation names from rights and canonical names (`ChannelNames`), CEM runs `CEMStep` (`Machine`), the instance with the free payload monoid (`Instance`); G2 `prescribed_name_realizability`, G3 `prescribed_names_fresh`/`allocationOccurrence_unique`, G4 `name_preservation`, G5 `message_provenance`, G6 `type_stability_in`–`others_preserved_in`; witness registry and provider programs with `registry_program_entries_owned`, `lookup_connects_requester`, `provision_connects_child`, `provisioned_child_reaches_registry` (`WitnessPrograms`, `Proofs/`); a concrete typed run (`Run`) |
 | [`Core/`](lean/Entelia/Core/) | Entelia-Core (`spec/core.md`) | The Standard Program Model and its translation (`StandardProgram`), P-1 and P-2/P-6 over a run's history (`StandardProgram/Proofs/Translation`, `StandardProgram/Proofs/History`); User and Root as Standard Programs (`Bootstrap`, `Bootstrap/Proofs/User`, `Bootstrap/Proofs/Root`, `Bootstrap/Proofs/RootRun`); the User–Root composition (`Bootstrap/Proofs/UserRoot`); concrete runs (`Runs/ProgramRun`, `Runs/BootstrapRun`); contract definitions and the C8.4 theorems (`Contract/`, `Contract/Proofs/`); the Generic Provider and Generic Registry witnesses with conformance (`Witness/`); realization runs A–E (`Runs/`: `Provisioning`, `RuntimeRegistry`, `Composition`, `CombinedRoles`, `ExternalProvisioning`) |
+| [`SEL/`](lean/Entelia/SEL/) | Entelia-SEL (`spec/sel.md`) | Definitions and statements (`Authorization`, `Call`, `Tool`, `Registry`, `Session`, `Discovery`, `Provisioning`, `Workspace`, `Auth`, `UserInteraction`, `Operations`, `Agent`, `Statements`, `CompositionStatements`); proofs (`Proofs/`); witnesses with their contracts (`Witness/`); acceptance runs S5-A–S5-H (`Runs/`); correspondence in `spec/sel.md` SEL21 |
 | [`Checks.lean`](lean/Checks.lean) | Verification & Axiom Audit | End-to-end concrete execution witnesses firing all rules (`initSeed →₅* emptyState5`, derived connection, projection to $\mathsf M_0$) and exhaustive `#print axioms` audit |
 
 ## Build & Replay Audit
+
+The four gates of `CLAUDE.md` (build, axioms, `leanchecker`, no gaps) run together with
+
+```bash
+reports/naming/audit/gates.sh   # exits non-zero if any gate fails
+```
+
+or by hand:
 
 ```bash
 export PATH="$HOME/.elan/bin:$PATH"

@@ -1,8 +1,8 @@
 # Entelia — Execution Machine (EM)
 
-**Released in v0.1.0 (2026-12-08).** **Mathematical specification, rewritten 2026-12-05** · Depends on the verified Capability Channel Machine $\mathsf M_5$ ([`foundations.md`](foundations.md), `lean/Entelia/Foundation/`). Rationale: [`redesign.md`](redesign.md). Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
+**Mathematical specification** · Depends on the verified Capability Channel Machine $\mathsf M_5$ ([`foundations.md`](foundations.md), `lean/Entelia/Foundation/`). Rationale: [`../reports/2026-12-05-redesign-rationale.md`](../reports/2026-12-05-redesign-rationale.md). Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
 
-The earlier EM, with thirteen result kinds, is in the Git history at `4ff51d2`. The Lean definitions of this specification are in `lean/Entelia/Execution/` (E10).
+The Lean definitions of this specification are in `lean/Entelia/Execution/` (E10).
 
 ## E0. Purpose
 
@@ -22,7 +22,7 @@ The EM is the synchronous reference machine: logically one Worker, and an execut
 
 $$\mathsf{EM}=\mathsf M_5+\mathsf{AtomicExecution}+\mathsf{History}+\mathsf{WorkerSemantics}.$$
 
-The first three are defined and proved (E1–E11). The journal is supporting structure: it records the executions that occur, and it is the basis of replay, restore, allocation identity, and the DEM's exact arrivals. $\mathsf{WorkerSemantics}$ (execution opportunities, the outcomes of a Worker's computation, robustness, conditional progress) is specified in E12, approved on 2026-12-06 and formalized (E12.6). It changes no operation and no existing execution.
+The first three are defined and proved (E1–E11). The journal is supporting structure: it records the executions that occur, and it is the basis of replay, restore, allocation identity, and the DEM's exact arrivals. $\mathsf{WorkerSemantics}$ (execution opportunities, the outcomes of a Worker's computation, robustness, conditional progress) is specified in E12 and formalized (E12.6). It changes no operation and no existing execution.
 
 | Question | State |
 |---|---|
@@ -134,7 +134,7 @@ A transaction over several executors would be a separate model. None is defined.
 
 $\operatorname{Exec}(M,a,t_1t_2t_3t_4,M')$ committed once, and the same steps committed as $t_1t_2$ then $t_3t_4$, are both legal. They differ in what others can see in between, and in where a restore can stop. Choosing between them belongs to the executor's program, not to the EM.
 
-### E2.4 Former kinds as executions
+### E2.4 Common patterns as executions
 
 | Pattern | Steps of one executor |
 |---|---|
@@ -338,22 +338,21 @@ What the EM does not do:
 - **It adds no restriction for higher models.** None is placed on data, types, creation, termination, recipients or commit size.
 - **Identity is not given to executors.** Interaction goes through owned endpoints, and private data are the executor's own computation data. The three are not linked: no identity substitution, no rule on how commits are split.
 
-## E10. Lean plan
+## E10. Lean formalization
 
-| Stage | Work |
+| Part | Content |
 |---|---|
-| E-L1 | Replace the earlier EM and DEM code: keep `Witness` (now `GlobalStep`); the rest stays in Git history at `4ff51d2` |
 | E-L2 | Definitions on `GlobalStep`: actor, `Execution`, records, identities, $\operatorname{Id}$ and $\operatorname{CId}$ by replay, `Replay`, `LegalHistory`, commit, restore, `EMReachable`, $\operatorname{Valid}_E$; the statements of E8 as propositions |
 | E-L3 | Per-step lemmas and their lifting: E-T1–T4, E-C, E-E1 |
-| E-L4 | E-S1, E-S2, E-D1–D3, E-A1, E-A2, E-P; E-A3 only if it follows without additions |
+| E-L4 | E-S1, E-S2, E-D1–D3, E-A1, E-A2, E-P |
 | E-L5 | A concrete run (`Execution/Run.lean`): genesis; one execution that spawns, duplicates, computes and writes; a read and a transfer in one execution; close and reuse of a channel name; restore; reuse of the name in the next generation; leave. Every state is $\operatorname{Valid}_E$, the name carries three identities, and the discarded one never resolves again |
 | E-L6 | Axiom audit, `leanchecker`, README |
 
-Each stage ends with the gates of `CLAUDE.md`. E-L1 to E-L5 are done (`lean/Entelia/Execution/`, proofs in `Execution/Proofs/`, the run in `Execution/Run.lean`): every theorem of E8 is proved except the optional E-A3. E-S1 and E-D2 assume a valid $M_0$, as every theorem here does: a restore to the empty prefix returns to $M_0$.
+The definitions are in `lean/Entelia/Execution/`, the proofs in `Execution/Proofs/`, the run in `Execution/Run.lean`, and the gates of `CLAUDE.md` pass. Every theorem of E8 is proved except the optional E-A3. E-S1 and E-D2 assume a valid $M_0$, as every theorem here does: a restore to the empty prefix returns to $M_0$.
 
-## E11. Review
+## E11. Verification against the purpose
 
-The final review of the EM, against its purpose.
+The EM checked against its purpose.
 
 | Check | Result |
 |---|---|
@@ -361,18 +360,14 @@ The final review of the EM, against its purpose.
 | Every commit refines a legal $\mathsf M_5$ path | E-A2. |
 | The required theorems are proved, under the intended assumptions | E-A1, E-A2, E-S1, E-E1, E-D1, E-D2, E-T1, E-D3, with the lemmas E-T2–T4, E-T3 provenance, E-C, E-S2 and E-P. The only assumption is a valid $M_0$, where the statement needs it (E-A1, E-S1, E-S2, E-D1–D3). Axioms: `propext` and `Quot.sound`. E-A3 is optional and not proved. |
 | Replay, restore and allocation identity are correct | E-D1, E-D2, E-T1 and E-D3, and the run. |
-| No unnecessary definition or restriction | Each definition is used by a commit, a restore, $\operatorname{Valid}_E$ or a required theorem. Removed in review: the per-executor history projection, and `Live` and `Chan` in Lean, which are notation for $\operatorname{Id}_J(a)=\mathrm{cre}$ and $\operatorname{CId}_J(e)=r$. Nothing restricts $\mathsf M_5$ beyond one actor per commit. `emCommits` serves only the optional E-A3 statement. |
+| No unnecessary definition or restriction | Each definition is used by a commit, a restore, $\operatorname{Valid}_E$ or a required theorem. There is no per-executor history projection, and no `Live` or `Chan` in Lean: they would be notation for $\operatorname{Id}_J(a)=\mathrm{cre}$ and $\operatorname{CId}_J(e)=r$. Nothing restricts $\mathsf M_5$ beyond one actor per commit. `emCommits` serves only the optional E-A3 statement. |
 | The run exercises the semantics without new requirements | `Execution/Run.lean` uses only the definitions above, with $\ell$ an increment on $\mathbb N$. |
 
-Statement corrections made while proving: E-T1, where a channel name can be closed and reallocated within one execution; E-S1 and E-D2, which were missing the valid-$M_0$ assumption; E-D3, which now states reuse safety across restores.
+## E12. Worker semantics
 
-The EM is complete. Like the Foundation, it changes only for a demonstrated deficiency, never to simplify DEM proofs.
+The EM defines how a given legal execution is applied. It does not define the relation between the machine and the Worker that produces executions: which executors must be executed, what each outcome of a Worker's computation means, and what survives a Worker's failure. This section is formalized in Lean (E12.6).
 
-## E12. Worker semantics (approved 2026-12-06, formalized)
-
-The EM defines how a given legal execution is applied. It does not define the relation between the machine and the Worker that produces executions: which executors must be executed, what each outcome of a Worker's computation means, and what survives a Worker's failure. This section was approved on 2026-12-06 and is formalized in Lean (E12.6).
-
-**Preserved exactly.** No operation, resource rule, execution path, commit, replay or restore is redesigned. Every existing non-empty execution keeps its meaning, and this is stated as a theorem (E-SP).
+**Preserved exactly.** No operation, resource rule, execution path, commit, replay or restore is changed by Worker semantics. Every existing non-empty execution keeps its meaning, and this is stated as a theorem (E-SP).
 
 **One new concept.** Worker semantics adds one definition, $\operatorname{Executable}$. Everything else reuses what exists:
 
@@ -435,7 +430,7 @@ This is computed from $k$ alone, so it adds no new state. After a restore it is 
 
 **Candidates and commits are independent.**
 - A non-empty execution never removes its executor from $\operatorname{Executable}$, whatever it changed and whatever it was computed from.
-- Only the empty execution, the new outcome "nothing to do", does.
+- Only the empty execution, the outcome "nothing to do", does.
 
 So defining $\operatorname{Executable}$ changes nothing about which non-empty executions can be committed, in the EM or in the DEM (D12).
 
@@ -460,11 +455,11 @@ An executor that does not declare it stays executable. A program that must run a
 - **Why not a commit guard.** In the DEM, an execution started when $a$ was executable may be committed after others' commits made $a$ not executable. For example, $a$ declares $()$ at $V_0$; its context becomes $V_1$ and it is activated; others return its context to $V_0$; its Worker then submits a legal non-empty execution. A commit guard would reject that commit, against the existing realization guarantee. Starting is checked when the execution starts; an execution already started proceeds under the DEM's right (D12).
 - **External input.** An executor that waits on external input never declares $()$, so it stays executable, and executions for it may always be started.
 
-**Considered and rejected: comparing with the actual context at the declaration.** Without $\bar V$, the declaration would be about the actual context when it is applied, and in the DEM that may contain changes the Worker never saw. Preventing that would need a condition on the empty commit that the Worker cannot check. $\bar V$ makes the declaration exactly what the Worker knows, so the commit needs no condition.
+**Why not compare with the actual context at the declaration.** Without $\bar V$, the declaration would be about the actual context when it is applied, and in the DEM that may contain changes the Worker never saw. Preventing that would need a condition on the empty commit that the Worker cannot check. $\bar V$ makes the declaration exactly what the Worker knows, so the commit needs no condition.
 
-**Considered and rejected: a position $d$ in the empty record.** The earlier proposal named the context by the right's observation position and counted others' later records that change $V_a$. The counterexample above defeats it, and so does a self-transfer under option 3 of D12 (an endpoint the view lacks, given by $a$'s own commit).
+**Why not a position $d$ in the empty record.** Naming the context by the right's observation position, and counting others' later records that change $V_a$, is not exact. The counterexample above defeats it, and so does a self-transfer (D12: an endpoint the view lacks, given by $a$'s own commit).
 
-**Considered and rejected: the fixpoint definition.** In it, any execution that left its context unchanged would remove its executor from $\operatorname{Executable}$. In the DEM, a non-empty execution computed on a stale view would then remove its executor from $\operatorname{Executable}$ on a context it never saw. Preventing that requires rejecting existing legal non-empty commits, which is an exception to D-T's no-restart property. Candidate management must not restrict existing commits.
+**Why not the fixpoint definition.** In it, any execution that left its context unchanged would remove its executor from $\operatorname{Executable}$. In the DEM, a non-empty execution computed on a stale view would then remove its executor from $\operatorname{Executable}$ on a context it never saw. Preventing that requires rejecting existing legal non-empty commits, which is an exception to D-T's no-restart property. Candidate management must not restrict existing commits.
 
 ### E12.4 Robustness against the Worker
 
@@ -477,33 +472,33 @@ An executor that does not declare it stays executable. A program that must run a
 | A replacement Worker resumes from the committed state | Legality, $\operatorname{Executable}$ and the basis are functions of $k$ alone, and no Worker state is part of $k$. |
 | An execution is not applied twice in recovery | The basis condition below. |
 
-**The basis condition (proposed).** The basis of $k=(M,J,\eta)$ is $\operatorname{Basis}(k)=(\eta,\lvert J\rvert)$, the restore generation (E3) and the journal length. A proposal names the basis on which it was computed, $(a,w,(g,i))$, and it is applied only if $(g,i)=\operatorname{Basis}(k)$.
+**The basis condition.** The basis of $k=(M,J,\eta)$ is $\operatorname{Basis}(k)=(\eta,\lvert J\rvert)$, the restore generation (E3) and the journal length. A proposal names the basis on which it was computed, $(a,w,(g,i))$, and it is applied only if $(g,i)=\operatorname{Basis}(k)$.
 
-The position alone is not enough: after $\lvert J\rvert=5\xrightarrow{\text{commit}}6\xrightarrow{\mathsf{restore}(5)}5$, a proposal computed at position $5$ would be accepted again. A commit keeps $\eta$ and extends $J$, and a restore sets $\eta+1$ (E6). So the basis strictly increases, lexicographically, along every run, and no new state or identity is needed. Rule 2:
-- **Why necessary:** after a Worker fails between commit and acknowledgement, a resubmission of the same $w$ is in general legal on the new state: a write applied twice doubles its effect. Today's commit admits this.
+The position alone is not enough: after $\lvert J\rvert=5\xrightarrow{\text{commit}}6\xrightarrow{\mathsf{restore}(5)}5$, a proposal computed at position $5$ would be accepted again. A commit keeps $\eta$ and extends $J$, and a restore sets $\eta+1$ (E6). So the basis strictly increases, lexicographically, along every run, and no new state or identity is needed. Rationale:
+- **Why necessary:** after a Worker fails between commit and acknowledgement, a resubmission of the same $w$ is in general legal on the new state: a write applied twice doubles its effect. The commit rule alone admits this.
 - **Why this model:** it concerns the Worker and the committed state, with one logical Worker. No distribution is involved.
 - **Why not derived:** nothing in the commit rule relates an execution to the state it was computed from.
-- **What it excludes:** only proposals computed on another basis. As a relation on states, commit is unchanged: it is the old commit at the current basis. A Worker may propose the same steps again, computed on a new basis.
+- **What it excludes:** only proposals computed on another basis. As a relation on states, commit is unchanged: it is the commit at the current basis. A Worker may propose the same steps again, computed on a new basis.
 
-**Rule 2, $\operatorname{Executable}$.**
+**Rationale for $\operatorname{Executable}$.**
 - **Why necessary:** without it, an executor whose context changed may never be executed, and the DEM has no execution semantics to preserve.
 - **Why this model:** it is defined from the EM state and journal alone.
 - **Why not derived:** no existing definition relates an executor to the contexts it has executed on.
 - **What it excludes:** nothing. It is a set computed from $k$, and the commit rule is unchanged.
 
-**Rule 2, the empty execution.**
+**Rationale for the empty execution.**
 - **Why necessary:** without it, "nothing to do on this context" cannot be stated. Every executor would stay executable forever, and $\operatorname{Executable}=\varnothing$ could never hold.
 - **Why this model:** it is an outcome of the Worker's computation, independent of distribution.
 - **Why not derived:** the journal records only non-empty executions, and "nothing to do" changes no state.
 - **What it excludes:** nothing, by E-SP.
 
-**Rule 2, the context $\bar V$ in the empty record.**
+**Rationale for the context $\bar V$ in the empty record.**
 - **Why necessary:** a declaration is about the context the Worker processed. Without it, the declaration would be read against the actual context, which in the DEM may contain changes the Worker never saw, and no journal-derived substitute is exact (the counterexample in E12.3).
 - **Why this model:** the empty record is the EM's.
 - **Why not derived:** realized records carry actual values, not what the Worker saw.
-- **What it excludes:** nothing. In the EM's own runs $\bar V=V_a(k)$. Honestly stated: $\bar V$ carries information only in the DEM. It is part of the empty record, which E12 introduces, and it changes no existing record. Whether a concrete system stores the whole context or an equivalent is an implementation matter.
+- **What it excludes:** nothing. In the EM's own runs $\bar V=V_a(k)$. $\bar V$ carries information only in the DEM. It is part of the empty record, which E12 introduces, and it changes no existing record. Whether a concrete system stores the whole context or an equivalent is an implementation matter.
 
-**Rule 2, the selection contract.**
+**Rationale for the selection contract.**
 - **Why necessary:** without it, an executor that declared it had nothing to do may be started again on the same context, and $\operatorname{Executable}=\varnothing$ would not mean that no new execution starts.
 - **Why this model:** it concerns which executions the one logical Worker starts, independent of distribution.
 - **Why not derived:** nothing relates the start of an execution to the journal.
@@ -538,7 +533,7 @@ The position alone is not enough: after $\lvert J\rvert=5\xrightarrow{\text{comm
 - **E-F (progress).** Assume opportunity fairness, and that the Worker's computations for $a$ eventually end without failure, with a legal proposal on the current basis. Then an executor that stays executable eventually has a commit. A program that never declares $()$ keeps being executed: that is its semantics.
 - **Quiescence.** Under the selection contract, $\operatorname{Executable}(k)=\varnothing$ means that no new execution starts. Without external input or a restore, the machine stays at $k$. In the DEM this is a transition-level stop (D12).
 
-**Decisions (approved 2026-12-06).**
+**Summary of the design.**
 1. Worker semantics as above, with $\operatorname{Executable}$ the only new concept.
 2. Only the empty execution removes an executor from $\operatorname{Executable}$. Its record carries the context the Worker processed, and the executor is executable again exactly when its current context differs from it.
 3. $\operatorname{Executable}$ governs the start of executions (the selection contract), never commit.
@@ -553,8 +548,8 @@ Definitions in `lean/Entelia/Execution/` (`History`, `Commit`, `Worker`); proofs
 | Specification | Lean |
 |---|---|
 | the empty record $(a,(),\bar V)$ | `Record.declaredContext`: `some V̄` on a record with no steps, `none` on a non-empty record |
-| one record kind, $n\ge0$ (decision 4) | `LegalFrom`: each record is a legal sequence of $n\ge0$ steps of one actor, live if $n=0$, and carries a declared context exactly when it is empty (`declaredContext.isSome = steps.isEmpty`); so every valid, hence every reachable, journal has this form |
-| the empty commit | `EmptyCommit`; `EMStep` is commit, empty commit or restore; `EMStepNonEmpty`/`emNonEmpty` is the EM before E12 |
+| one record kind, $n\ge0$ (summary item 4) | `LegalFrom`: each record is a legal sequence of $n\ge0$ steps of one actor, live if $n=0$, and carries a declared context exactly when it is empty (`declaredContext.isSome = steps.isEmpty`); so every valid, hence every reachable, journal has this form |
+| the empty commit | `EmptyCommit`; `EMStep` is commit, empty commit or restore; `EMStepNonEmpty`/`emNonEmpty` is the EM without empty commits |
 | $V_a(k)$, $\bar V_a(k)$, $\operatorname{Executable}$ | `context`, `lastDeclaredContext` (by the identity `actorIdentity`, so "since its allocation"), `Executable` |
 | $\operatorname{Basis}$, the basis condition | `Basis`, `BasisLt` (lexicographic); `CommitAt`, `EmptyCommitAt`: a proposal of basis $b$ applied only at a state of basis $b$, otherwise the existing commit |
 | E-SP 1, 2, 3 | `existing_steps_preserved`, `emptyCommit_journal_only`, `resource_states_preserved` (resource state, generation, and the generations and steps of the non-empty records) |

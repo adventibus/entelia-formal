@@ -5,7 +5,7 @@
   provisioning request by the provider part's `accepts`, and `Registry.Result` by its
   `ProvisioningResult`. So contract R on a registry's retained history gives contract P for
   its provider part on the same history, when no message is both a registry request and a
-  provisioning request (approved 2026-12-07 as a sufficient hypothesis of this theorem only).
+  provisioning request (a sufficient hypothesis of this theorem only).
   A role whose two request classes overlap is legal; its contract P is then shown directly.
   No new definition: one executor, one history, the two existing contracts.
 -/

@@ -1,10 +1,10 @@
 # CEM — Concrete Executor Machine
 
-**Released in v0.1.0 (2026-12-08).** **Formerly Entelia-Core. Renamed 2026-12-07 when the system composition model became Entelia-Core ([`core.md`](core.md)); every definition, theorem, hypothesis and approval below is unchanged, with labels C→K (C0–C11 → K0–K11, C-L1–C-L5 → K-L1–K-L5). Scope fixed 2026-12-06 · first specification approved 2026-12-06 · rewritten 2026-12-06 after review (K11): a common execution environment, not a set of system programs** · An instantiation of the SEM ([`specialized.md`](specialized.md)), over the DEM ([`distributed.md`](distributed.md)) and the EM ([`execution.md`](execution.md)), all used unchanged. Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
+**A common execution environment, not a set of system programs (K11); the system composition model is Entelia-Core ([`core.md`](core.md)).** · An instantiation of the SEM ([`specialized.md`](specialized.md)), over the DEM ([`distributed.md`](distributed.md)) and the EM ([`execution.md`](execution.md)), all used unchanged. Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
 
 **CEM is an instantiation of the SEM, not another general machine:** it adds no state, operation or transition. It knows no system program. The normative User, Registry (Root) and Provider, the Standard Program Model and the actual system's initial configuration are Entelia-Core's ([`core.md`](core.md)). The concrete programs of K9 are witnesses of what the machine can express, and the composition theorems of K8 are lemmas Core uses. In the Lean, the CEM is `lean/Entelia/CEM/`; its names follow the glossary (`CEMStep`, `CEMReachable`, `cemInstance`; table in K10).
 
-Items marked **(approved)** carry the four answers of the design rules (why necessary, why this model, why not derived, what it excludes). Items marked **(derived)** add no definition: they say how existing semantics are used.
+A definition the CEM adds carries the four answers of the design rules (why necessary, why this model, why not derived, what it excludes). Items marked **(derived)** add no definition: they say how existing semantics are used.
 
 ## K0. Purpose
 
@@ -52,7 +52,7 @@ $$\mathsf{CEM}[\mathcal T]=\mathsf{SEM}[(C_{\mathrm{CEM}},\ \ell_{\mathrm{CEM}},
 
 CEM fixes the data, the computation, the decoding and the channel names. The types $\mathcal T$ are a parameter. CEM adds no primitive operation, no state and no transition.
 
-**K2.1 Data: payloads are finite multisets of messages (approved).**
+**K2.1 Data: payloads are finite multisets of messages.**
 
 $$C_{\mathrm{CEM}}=\mathbb N^{(\mathcal M)},\qquad d+d'=d\uplus d',\qquad 0=\varnothing,$$
 
@@ -64,14 +64,14 @@ for a set $\mathcal M$ of messages, which contains the states $\langle\tau,s\ran
 - **What it excludes.** Payload monoids that are not free, such as $\max$ or numeric sums. Developer programs lose nothing: any data can be encoded as messages.
 - **What it does not give.** That a message was written is not that its content is true or its request legitimate: that is the reading program's concern.
 
-**K2.2 Computation is unrestricted (approved).** $\ell_{\mathrm{CEM}}=C\times C$.
+**K2.2 Computation is unrestricted.** $\ell_{\mathrm{CEM}}=C\times C$.
 
 - **Why necessary.** External input enters by Compute (SEM S6, K4), and programs are restricted by $\mathcal B_\tau$, not by $\ell$.
 - **Why CEM.** $\ell$ is an SEM parameter.
 - **Why not derived.** $\ell$ must be fixed for the instance.
 - **What it excludes.** Nothing. No CEM guarantee depends on what an executor computes in its own data.
 
-**K2.3 Types are open (approved).** $\mathcal T$, with its states, initial states and programs, is a parameter: the types of SEL, of applications, and of the concrete programs of K9. $\operatorname{dec}(d)=(\tau,s)$ exactly when $d=\{\langle\tau,s\rangle\}$. CEM fixes no type. Every CEM guarantee holds for every $\mathcal T$ and assumes nothing of the programs of types outside the conforming set it names: not even SEM clauses 1–4.
+**K2.3 Types are open.** $\mathcal T$, with its states, initial states and programs, is a parameter: the types of SEL, of applications, and of the concrete programs of K9. $\operatorname{dec}(d)=(\tau,s)$ exactly when $d=\{\langle\tau,s\rangle\}$. CEM fixes no type. Every CEM guarantee holds for every $\mathcal T$ and assumes nothing of the programs of types outside the conforming set it names: not even SEM clauses 1–4.
 
 - **Why necessary.** SEL and applications add types without changing CEM, and CEM's guarantees must survive any of them (`overview.md` §1.2).
 - **Why CEM.** Which types an instance has is the instance.
@@ -94,20 +94,20 @@ Every executor is executed the same way: the DEM transitions, the SEM dispatch, 
 
 A Worker may fail at any time; another Worker may resume from the last committed state. CEM defines the normal behaviour of Workers but never assumes that a Worker completes it. **Formal reading.** Steps 1–3 and 6–8 are DEM transitions and SEM dispatch; step 5 is the hypothesis of a guarantee, for the executors it names. Failure is the absence of a transition. Progress needs E12's fairness contracts and is not claimed.
 
-**K3.1 Allocation names from rights (approved).** The actual name of a channel allocated by a commit is determined by the commit:
+**K3.1 Allocation names from rights.** The actual name of a channel allocated by a commit is determined by the commit:
 
 $$E_{\mathrm{CEM}}=E_0\ \sqcup\ (X\times\mathbb N\times\mathbb N),\qquad \text{the allocation at step } i \text{ of } \mathsf{commit}(\mathrm{cre},w,x,n,\hat w)\ \text{is realized as the channel } (x,n,i).$$
 
 $E_0$ holds the channel names of $M_0$. A **CEM run** is a DEM run from a CEM initial configuration (K5) whose every commit is realized with these names. This is a contract on the CEM Runtime (the Store), which realizes commits: it applies to every commit, conforming or not.
 
 - **Freshness.** $(x,n,i)$ is fresh in every state of a CEM run. A right identity is never issued twice: acquire requires $\neg\mathrm{Issued}(x)$, and restore keeps $\mathrm{Issued}$ (DEM D6). The commit $(x,n)$ is applied at most once along any run, restores included (D-3), and step indices are distinct. Names are never reused, not even after a restore.
-- **Prescribed-name realizability.** Every legal local execution under a held right, $\operatorname{LExec}_n(\Lambda,\hat w,\Lambda')$, canonical or not, is committable with these names. Its local names are renamed as before (D5), so the DEM's applicability (D-T) is not weakened. To prove in the Lean.
+- **Prescribed-name realizability.** Every legal local execution under a held right, $\operatorname{LExec}_n(\Lambda,\hat w,\Lambda')$, canonical or not, is committable with these names. Its local names are renamed as in the DEM (D5), so the DEM's applicability (D-T) is not weakened. K3.1 itself is a contract on the CEM Runtime; prescribed-name realizability is established by G2 (`prescribed_name_realizability`), under its stated hypotheses.
 - **Why necessary.** A program that records a channel it allocates must write its actual name in the same commit, or split an atomic step in two (K11, rejected). Registration in the commit that creates (K9) needs it.
 - **Why CEM.** $E$ is a parameter of every lower model, and fixing it is instantiation. The DEM leaves the realization open (any fresh names); CEM chooses one and states it as a contract on its runtime.
 - **Why not derived.** The DEM requires only that realized names are fresh (D5).
 - **What it excludes.** Realizations of CEM commits under other fresh names. No Foundation, EM, DEM or SEM state, operation or transition changes; CEM runs are DEM runs, so every DEM theorem holds for them.
 
-**K3.2 Canonical names (approved).** A local execution under the right $(x,n)$ has **canonical names** when every allocation step at position $i$ of $\hat w$ ($\mathsf{spawn}\ v\ e\ \sigma$ or $\mathsf{dup}\ q\ f\ \sigma$) uses the local name $(x,n,i)$:
+**K3.2 Canonical names.** A local execution under the right $(x,n)$ has **canonical names** when every allocation step at position $i$ of $\hat w$ ($\mathsf{spawn}\ v\ e\ \sigma$ or $\mathsf{dup}\ q\ f\ \sigma$) uses the local name $(x,n,i)$:
 
 $$\operatorname{CanonicalNames}(x,n,\hat w).$$
 
@@ -148,7 +148,7 @@ Worker placement is physical and changes; executors and channels persist. The Ex
 
 **Logical duplicates.** D-3 prevents a commit $(x,n)$ from being applied twice. It does not prevent the same external request from being processed again under a new right after a Worker failure, creating a second executor. A program that must process a request once has to say so in its own request contract (for example, by recording handled requests in its data in the same commit).
 
-## K5. Initial configuration (approved)
+## K5. Initial configuration
 
 A **CEM initial configuration** is a state $M_0$ with:
 
@@ -157,7 +157,7 @@ A **CEM initial configuration** is a state $M_0$ with:
 
 Initial payloads are not restricted; G5 assumes $h=0$ in $M_0$ as its own hypothesis. Which executors the External API exposes at the start is a configuration of that interface (K4), not part of the state.
 
-**The actual system's initial configuration** (two ordinary executors, the user executor $u$ and Root, with one channel; approved 2026-12-06) is Entelia-Core's bootstrap (`core.md` C7), moved there unchanged on 2026-12-07. G1–G6 hold for every CEM initial configuration.
+**The actual system's initial configuration** (two ordinary executors, the user executor $u$ and Root, with one channel) is Entelia-Core's bootstrap (`core.md` C7). G1–G6 hold for every CEM initial configuration.
 
 ## K6. Composition (derived)
 
@@ -233,15 +233,15 @@ These are ordinary types of $\mathcal T$, given as examples and **witnesses of t
 
 **Policies and authentication.** A policy is part of the state of the executor that applies it. A program that must tell its peers apart can do it by channel, from K1 and G5, with no CEM support: it records which channel it handed to whom, and the holder of the far end is that party or someone it passed the endpoint on to. Nothing like this is part of CEM.
 
-## K10. Lean plan
+## K10. Lean formalization
 
-| Stage | Work |
+| Part | Content |
 |---|---|
-| K-L1 | $C_{\mathrm{CEM}}$, $\ell_{\mathrm{CEM}}$, $E_{\mathrm{CEM}}$, open types, $\operatorname{dec}_{\mathrm{CEM}}$; CEM initial configurations and CEM runs; G2 (prescribed-name realizability for every $\operatorname{LExec}_n$), G3, G4; G6 (S-1 with clause 3 for the types of $A$ and typed spawns for the creation of $A$'s executors). **Done:** `CEM/ChannelNames.lean`, `CEM/Machine.lean`, `CEM/Instance.lean`, `CEM/Proofs/` |
-| K-L2 | G5: message provenance in the free payload monoid, over the replayed history (kept through restore). **Done:** `CEM/Proofs/Provenance.lean` |
-| K-L3 | The registry and provider programs of K9; the composition guarantees, including Worker faults and restore. **Done:** `CEM/WitnessPrograms.lean`, `CEM/Proofs/RegistrationConsistency.lean`, `CEM/Proofs/Composition.lean`; initial validity, executability and interaction are about $M_0^{\mathrm{CEM}}$ and are shown in K-L4 |
-| K-L4 | A concrete typed CEM run of the actual CEM instance from $M_0^{\mathrm{CEM}}=\{u,r\}$ with $e_0$: typed initialization, initial validity and executability; $u$ asks Root to create a provider; Root creates and registers $P$ in one commit and answers; release and reacquisition by the User Worker to observe the answer; discovery connects $u$ to $P$; $u$ asks $P$ for executors; $P$ creates $a$ and $b$ typed, with endpoints for $u$ and access channels to Root; $a$ requests registration; Root unregisters $P$; $P$ hands its endpoints back and ends in a new activation, $a$'s access kept; a commit from $P$'s earlier Worker is refused; $a$ continues; $b$ violates its program; a new provider is created; a Worker failure; a restore, after which executors, channels and registry agree. S-1, S-2, registration consistency, G5 and G3 applied to the run; the guarantees for the conforming executors hold despite $b$. **Done:** `CEM/Run.lean` |
-| K-L5 | Axiom audit, `leanchecker`, review. **Done:** after the review's corrections (decoder in both directions, access to the actual registry kept through the provider's end, G3 over the whole run, the registry program of K9 with request messages, a typed run of SEM types with S-1 where a non-conforming executor is broken), a repeated independent review, `#print axioms` (only `propext`, `Quot.sound`) and `leanchecker` |
+| K-L1 | $C_{\mathrm{CEM}}$, $\ell_{\mathrm{CEM}}$, $E_{\mathrm{CEM}}$, open types, $\operatorname{dec}_{\mathrm{CEM}}$; CEM initial configurations and CEM runs; G2 (prescribed-name realizability for every $\operatorname{LExec}_n$), G3, G4; G6 (S-1 with clause 3 for the types of $A$ and typed spawns for the creation of $A$'s executors). `CEM/ChannelNames.lean`, `CEM/Machine.lean`, `CEM/Instance.lean`, `CEM/Proofs/` |
+| K-L2 | G5: message provenance in the free payload monoid, over the replayed history (kept through restore): `CEM/Proofs/Provenance.lean` |
+| K-L3 | The registry and provider programs of K9; the composition guarantees, including Worker faults and restore: `CEM/WitnessPrograms.lean`, `CEM/Proofs/RegistrationConsistency.lean`, `CEM/Proofs/Composition.lean`; initial validity, executability and interaction are about $M_0^{\mathrm{CEM}}$ and are shown in K-L4 |
+| K-L4 | A concrete typed CEM run of the actual CEM instance from $M_0^{\mathrm{CEM}}=\{u,r\}$ with $e_0$: typed initialization, initial validity and executability; $u$ asks Root to create a provider; Root creates and registers $P$ in one commit and answers; release and reacquisition by the User Worker to observe the answer; discovery connects $u$ to $P$; $u$ asks $P$ for executors; $P$ creates $a$ and $b$ typed, with endpoints for $u$ and access channels to Root; $a$ requests registration; Root unregisters $P$; $P$ hands its endpoints back and ends in a new activation, $a$'s access kept; a commit from $P$'s earlier Worker is refused; $a$ continues; $b$ violates its program; a new provider is created; a Worker failure; a restore, after which executors, channels and registry agree. S-1, S-2, registration consistency, G5 and G3 applied to the run; the guarantees for the conforming executors hold despite $b$: `CEM/Run.lean` |
+| K-L5 | Axiom audit and `leanchecker`: `#print axioms` shows only `propext` and `Quot.sound`; `leanchecker` accepts the library |
 
 **Lean names.**
 
@@ -290,25 +290,25 @@ These are ordinary types of $\mathcal T$, given as examples and **witnesses of t
 - *Failure and restore.* Root creates a provider for $\mathsf{create}(8)$ (`created_P2`), its Worker fails, and a restore to the prefix after both provisions makes executors, channels and registry agree (`restored`).
 - *On the whole run.* S-1 for the conforming set, every executor but $b$, from `type_stability_in` with conformance of every commit of the set and typed creation of every commit: right after $b$'s violation, where $b$'s data decodes as no type (`type_stability_despite_b`), and after the restore (`type_stability_after_restore`); registration consistency in every state (`registration_run`, applied in `registration_used` with $a$'s registration, after $b$'s violation, and after the restore); G5 at every prefix of the final journal (`provenance_run`); G3 at the restore (`restore_replays`).
 
-## K11. Decisions (2026-12-06)
+## K11. Design choices
 
-1. **Data (K2.1): adopted**, first for authentication. Kept after the rewrite for message provenance (G5).
-2. **Computation unrestricted, open types (K2.2, K2.3): adopted.** System types were removed by the rewrite.
-3. **Allocation names from rights (K3.1): adopted**, as a contract on the CEM Runtime, applying to every commit.
-4. **Canonical names (K3.2): adopted** after a review found that conformance cannot fix local names (`ConformingCommit` reads only the view). It is an SDK convention, assumed only by the guarantees that depend on name preservation. Prescribed-name realizability holds for every legal local execution.
-5. **Termination (K7): limit accepted.** A non-conforming executor cannot be forced to end (Rule 4.15). The Foundation is unchanged.
-6. **Rewrite (2026-12-06), from reviews.** CEM is a common execution environment: data, open programs, a uniform execution contract, interfaces and an initial configuration. Registration, discovery, provisioning, connection and termination are compositions of ordinary programs (K6, K9).
+1. **Data (K2.1).** Payloads are finite multisets of messages, for message provenance (G5).
+2. **Computation unrestricted, open types (K2.2, K2.3).** The CEM has no system types.
+3. **Allocation names from rights (K3.1)**, as a contract on the CEM Runtime, applying to every commit.
+4. **Canonical names (K3.2)**, because conformance cannot fix local names (`ConformingCommit` reads only the view). It is an SDK convention, assumed only by the guarantees that depend on name preservation. Prescribed-name realizability holds for every legal local execution.
+5. **Termination (K7): a limit.** A non-conforming executor cannot be forced to end (Rule 4.15).
+6. **A common execution environment.** CEM is data, open programs, a uniform execution contract, interfaces and an initial configuration. Registration, discovery, provisioning, connection and termination are compositions of ordinary programs (K6, K9).
 
-7. **Review of the rewrite (2026-12-06): corrections, no new concept.** G5 is stated over the replayed history and for occurrences (a restore can make a read occurrence readable again). G6 assumes typed creation only for spawns that create executors of $A$, whoever creates them. Termination follows DEM D3 ($n=0$, closed view) and D-I. The registry records endpoints, not channels, and discovery connects to the current owner of the dual. Initial empty payloads are a hypothesis of G5 only; exposure of entry executors is an External API configuration. Lifecycle limits (K7) are safety, not liveness. The K-L4 run covers the whole lifecycle.
+7. **Exact statements, no further concept.** G5 is stated over the replayed history and for occurrences (a restore can make a read occurrence readable again). G6 assumes typed creation only for spawns that create executors of $A$, whoever creates them. Termination follows DEM D3 ($n=0$, closed view) and D-I. The registry records endpoints, not channels, and discovery connects to the current owner of the dual. Initial empty payloads are a hypothesis of G5 only; exposure of entry executors is an External API configuration. Lifecycle limits (K7) are safety, not liveness. The K-L4 run covers the whole lifecycle.
 
-8. **Initial configuration $\{u,r\}$ (2026-12-06): adopted** (now Core's bootstrap, `core.md` C7). Two ordinary executors and one empty channel; only $u$ is exposed; types and programs are parameters. The User Worker's right is ordinary. Since commits under a held right do not observe new arrivals (DEM D-V2), a Worker that must see an answer releases and reacquires its right; no refresh operation or special right. Committed external input survives a restore only within the retained journal prefix; an acknowledgement confirms that a commit was applied, not that it is irreversible.
+8. **Initial configuration $\{u,r\}$** (Core's bootstrap, `core.md` C7). Two ordinary executors and one empty channel; only $u$ is exposed; types and programs are parameters. The User Worker's right is ordinary. Since commits under a held right do not observe new arrivals (DEM D-V2), a Worker that must see an answer releases and reacquires its right; no refresh operation or special right. Committed external input survives a restore only within the retained journal prefix; an acknowledgement confirms that a commit was applied, not that it is irreversible.
 
-**Removed by the rewrite (design rule 0: no requirement established at the CEM level):**
+**Not in the CEM (design rule 0: no requirement established at the CEM level):**
 - **Principal identity.** An observable identity assigned by a trusted creator, with K3.1 names as identities. A program that needs to identify peers keeps its own table (K9).
-- **Authentication by channel and `bound` messages.** Root wrote $\mathsf{bound}(e,\iota)$ to tell an executor whom a channel belonged to, and a theorem Core-A authenticated principals. Programs can build it from K1 and G5.
-- **The trusted lineage $A_{\mathrm{sys}}$.** The executors of $M_0$ and every system-typed executor they created. Each guarantee now names its conforming set, as in the SEM.
-- **System types Root and Provider.** They are now concrete programs (K9) and roles.
+- **Authentication by channel and `bound` messages.** Root writing $\mathsf{bound}(e,\iota)$ to tell an executor whom a channel belongs to, with a theorem authenticating principals. Programs can build it from K1 and G5.
+- **The trusted lineage $A_{\mathrm{sys}}$.** The executors of $M_0$ and every system-typed executor they created. Each guarantee names its conforming set, as in the SEM.
+- **System types Root and Provider.** Registry and provider are concrete programs (K9) and roles.
 - **CEM-level authorization.** A policy is part of a program.
-- **External authentication note (old K4.2).** Its content is now K4 and K9: external credentials are a program's concern and a hypothesis on its Worker (S6).
+- **External authentication.** External credentials are a program's concern and a hypothesis on its Worker (S6; K4, K9).
 
-**Rejected alternative (recorded): creation in two commits.** Allocate in one commit, then record and hand over from the updated view in the next. It splits an atomic step, and an activation that ends in between leaves an abandoned allocation that cannot be recognised later. Superseded by K3.1 and K3.2.
+**Why not creation in two commits.** Allocating in one commit, then recording and handing over from the updated view in the next, splits an atomic step, and an activation that ends in between leaves an abandoned allocation that cannot be recognised later. K3.1 and K3.2 avoid it.

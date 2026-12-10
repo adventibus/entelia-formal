@@ -91,7 +91,7 @@ abbrev ResultRelation (E Msg : Type) :=
 
 /-! ## X1: policy-conforming answers -/
 
-/-- C3.4 (X1), narrowed to policy conformance (simplification approved 2026-12-07): on a
+/-- C3.4 (X1), policy conformance: on a
     role's retained history, every ok-answer it writes through `cb` to a request `m` of its own
     class `cls` is grounded: some read occurrence of `m` through `cb`, in the same commit or an
     earlier one, was accepted by the role's policy `Acc` on the view at that read, and some

@@ -1,7 +1,7 @@
 /-
   Entelia-Core — Realization run A (`spec/core.md` C12.3 step 5)
 
-  A concrete CEM instance whose five types are Standard Programs: the approved User (C11.1,
+  A concrete CEM instance whose five types are Standard Programs: the User (C11.1,
   `UserRootParams.userProgram`), the Generic Registry witness as Root (`Witness/GenericRegistry.lean`), the Generic
   Provider witness (`Witness/GenericProvider.lean`), and two scripted programs that exist only to
   exercise the run, a client `cli` and the provisioned `child`. The instance and the scripts

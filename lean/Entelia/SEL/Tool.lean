@@ -1,0 +1,144 @@
+/-
+  Entelia-SEL — Tool (`spec/sel.md` SEL4)
+
+  An executor offering a function supplied by an external implementation, with external
+  semantics `𝓕_T ⊆ S_T × Q_T × S_T × R_T` and an effect class (its assumption `H_𝓕T` is about
+  the outside world and is not modelled). Its state is `(s, rec)`: `s ∈ S_T` and a record
+  `rec : Endpoint × κ ⇀ {intent(q), done(q, r)}`, empty in `Init`. The record is read from the
+  executor's data by a decoder, as a Standard Program reads its state.
+
+  The contract, on every commit of the Tool's retained history, with view state `(s, rec)`
+  and final state `(s', rec')`:
+  * T0 (`RecordMonotone`): `rec'` extends `rec`; a new entry for `(c̄, κ)` with request `q`
+    needs a read of `call(κ, q)` through `c̄` in that commit or an earlier one;
+  * T1 (`RepliesGrounded`): keyed grounding of every service end with `RS_T`: the final record
+    of the replying commit has `done(q, r)` for `(c̄, κ)`;
+  * T2 (`ResultIntroduced`): a commit makes `rec(c̄, κ)` a `done(q, r)` that was not `done` in
+    its view only with `(s, q, s', r) ∈ 𝓕_T`, and for the non-repeatable class only from
+    `intent(q)`;
+  * T3 (`UncertainJustified`): `reply(κ, uncertain)` through `c̄` only if the view's record has
+    `intent(q)` for `(c̄, κ)`.
+  The states exist (`StatesDecode`): every commit's view data decodes to a Tool state, and so
+  does its final data unless the commit ends the executor; T0–T3 are stated on these states.
+
+  `H_NR` (when a Worker invokes a non-repeatable implementation) is a hypothesis about Workers
+  outside the model, like VerifiedAuth, and has no definition here.
+-/
+
+import Entelia.SEL.Call
+
+namespace Entelia.SEL
+
+open Entelia.Foundation Entelia.Distributed Entelia.CEM Entelia.Core
+
+set_option linter.unusedSectionVars false
+
+variable {E Msg : Type} [DecidableEq E] [DecidableEq Msg]
+
+local notation "C" => MessageMultiset Msg
+
+namespace Tool
+
+/-- SEL4: the effect classes. Only the non-repeatable class changes the contract (T2). -/
+inductive EffectClass where
+  | readOnly
+  | idempotent
+  | deduplicated
+  | nonRepeatable
+  deriving DecidableEq
+
+/-- SEL4: a record entry: an intent for request `q`, or its result `r`. -/
+inductive Entry (Req Res : Type) where
+  | intent (q : Req)
+  | done (q : Req) (r : Res)
+
+/-- The request of an entry. -/
+def Entry.request {Req Res : Type} : Entry Req Res → Req
+  | .intent q => q
+  | .done q _ => q
+
+/-- SEL4: the Tool state `(s, rec)`. -/
+structure State (S E Key Req Res : Type) where
+  state : S
+  record : Endpoint E → Key → Option (Entry Req Res)
+
+end Tool
+
+/-- SEL4: a Tool: its external semantics `𝓕_T`, its effect class, the decoder of its state
+    from data, the call protocol and its acceptance policy. -/
+structure Tool (E Msg S Key Req Res : Type) where
+  F : S → Req → S → Res → Prop
+  effectClass : Tool.EffectClass
+  decode : MessageMultiset Msg → Option (Tool.State S E Key Req Res)
+  protocol : Call.Protocol Msg Key Req Res
+  accepts : Call.AcceptancePolicy E Msg Req
+
+namespace Tool
+
+variable {S Key Req Res : Type} (T : Tool E Msg S Key Req Res)
+
+/-- The Tool state of a commit's view. -/
+def viewState (cm : CommittedExecution E C) : Option (State S E Key Req Res) := T.decode cm.view.data
+
+/-- The Tool state at the end of a commit (`none` if the commit ends the executor). -/
+def finalState (cm : CommittedExecution E C) : Option (State S E Key Req Res) :=
+  (commitFinalView cm).bind fun Λ => T.decode Λ.data
+
+/-- The record is empty: `Init`. -/
+def RecordEmpty (st : State S E Key Req Res) : Prop := ∀ cb κ, st.record cb κ = none
+
+/-- Every commit's view decodes to a Tool state, and so does its final data unless the
+    commit ends the executor. -/
+def StatesDecode (h : List (CommittedExecution E C)) : Prop :=
+  ∀ cm ∈ h, (∃ st, T.viewState cm = some st) ∧
+    ∀ Λ', commitFinalView cm = some Λ' → ∃ st', T.decode Λ'.data = some st'
+
+/-- SEL4 T0: the record is monotone. A `done` entry is kept unchanged; an `intent(q)` is
+    kept or becomes `done(q, r)` for the same `q`; no entry is removed; a new entry for
+    `(c̄, κ)` with request `q` needs a read of `call(κ, q)` through `c̄` in that commit or an
+    earlier one of the history. -/
+def RecordMonotone (h : List (CommittedExecution E C)) : Prop :=
+  ∀ (k : Nat) cm st st', h[k]? = some cm → T.viewState cm = some st → T.finalState cm = some st' →
+    ∀ cb κ,
+      (∀ q r, st.record cb κ = some (.done q r) → st'.record cb κ = some (.done q r)) ∧
+      (∀ q, st.record cb κ = some (.intent q) →
+        st'.record cb κ = some (.intent q) ∨ ∃ r, st'.record cb κ = some (.done q r)) ∧
+      (st.record cb κ = none → ∀ e, st'.record cb κ = some e →
+        ∃ ro, ReadOccurrence h ro cb ∧ T.protocol.call ro.message = some (κ, e.request) ∧ ro.step.1 ≤ k)
+
+/-- SEL4 `RS_T(κ, q, r, cm)` for the service end `c̄`: the final record of `cm` has
+    `done(q, r)` for `(c̄, κ)`. -/
+def RecordedResult (cb : Endpoint E) : Call.ResultRelation E Msg Key Req Res :=
+  fun κ q r cm => ∃ st', T.finalState cm = some st' ∧ st'.record cb κ = some (.done q r)
+
+/-- SEL4 T1: every service end's ok-replies are grounded, with the recorded result. A reply
+    may be repeated in a later commit, always with the recorded `r`. -/
+def RepliesGrounded (h : List (CommittedExecution E C)) : Prop :=
+  ∀ cb, KeyedGrounded T.protocol cb T.accepts (T.RecordedResult cb) h
+
+/-- SEL4 T2: a commit makes `rec(c̄, κ)` a `done(q, r)` that was not `done` in its view only if
+    `(s, q, s', r) ∈ 𝓕_T` for its state change and, for the non-repeatable class,
+    `rec(c̄, κ) = intent(q)` in its view. -/
+def ResultIntroduced (h : List (CommittedExecution E C)) : Prop :=
+  ∀ cm ∈ h, ∀ st st', T.viewState cm = some st → T.finalState cm = some st' →
+    ∀ cb κ q r, st'.record cb κ = some (.done q r) → (∀ q' r', st.record cb κ ≠ some (.done q' r')) →
+      T.F st.state q st'.state r ∧
+        (T.effectClass = .nonRepeatable → st.record cb κ = some (.intent q))
+
+/-- SEL4 T3: `reply(κ, uncertain)` through `c̄` only if the view's record has an intent for
+    `(c̄, κ)`. -/
+def UncertainJustified (h : List (CommittedExecution E C)) : Prop :=
+  ∀ mo cb κ, WriteOccurrence h mo cb → T.protocol.reply mo.message = some (κ, .uncertain) →
+    ∃ cm st q, h[mo.step.1]? = some cm ∧ T.viewState cm = some st ∧ st.record cb κ = some (.intent q)
+
+/-- SEL4: the Tool contract T0–T3 on a retained history. -/
+structure Contract (h : List (CommittedExecution E C)) : Prop where
+  decode : T.StatesDecode h
+  monotone : T.RecordMonotone h
+  grounded : T.RepliesGrounded h
+  introduced : T.ResultIntroduced h
+  uncertain : T.UncertainJustified h
+
+end Tool
+
+end Entelia.SEL
