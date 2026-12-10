@@ -19,7 +19,7 @@
 \newcommand{\EM}{\mathsf{EM}}\newcommand{\DEM}{\mathsf{DEM}}\newcommand{\SEM}{\mathsf{SEM}}\newcommand{\CEM}{\mathsf{CEM}}
 \newcommand{\op}[1]{\mathsf{#1}}
 \newcommand{\id}[1]{\texttt{\detokenize{#1}}}
-% Source links are pinned to the v0.1.1 release tag; they resolve once the release is tagged.
+% Source links are pinned to the v0.1.1 release tag.
 \newcommand{\reltag}{v0.1.1}
 \newcommand{\repo}{https://github.com/adventibus/entelia-formal/blob/v0.1.1/}
 \newcommand{\src}[2]{\href{\repo#1}{#2}}
@@ -54,7 +54,7 @@
 \newcommand{\status}[1]{\textsf{\small[#1]}}
 \title{\textbf{Entelia: A Formal Model for Safe Distributed Execution, System Composition and Standard Executors}\\[5pt]\large From abstract state transitions to a standard executor library}
 \author{The Entelia project\\\small\url{https://github.com/adventibus/entelia-formal}}
-\date{Technical report, December 9, 2026\\\small Entelia Formal Specification version 0.1.1}
+\date{Technical report, December 10, 2026\\\small Entelia Formal Specification version 0.1.1}
 \begin{document}
 \maketitle
 \begin{abstract}
@@ -63,7 +63,7 @@ Entelia is a formally specified computational model and execution contract, inte
 \noindent\textbf{Keywords:} distributed execution, capability channels, operational semantics, refinement, program composition, formal verification, recovery, durable execution, agent systems, interoperability.
 
 \clearpage
-\noindent\textbf{Reference artifact.} Entelia Formal Specification v0.1.1 (December 9, 2026), source tag \href{https://github.com/adventibus/entelia-formal/tree/v0.1.1}{\texttt{v0.1.1}} (Appendix~\ref{app:repro}). The source specifications and Lean developments are normative. This report is an explanatory synthesis: it introduces no definition, theorem or hypothesis of its own, and every result it states is cited with its specification label and Lean declaration.
+\noindent\textbf{Reference artifact.} Entelia Formal Specification v0.1.1 (December 10, 2026), source tag \href{https://github.com/adventibus/entelia-formal/tree/v0.1.1}{\texttt{v0.1.1}} (Appendix~\ref{app:repro}). The source specifications and Lean developments are normative. This report is an explanatory synthesis: it introduces no definition, theorem or hypothesis of its own, and every result it states is cited with its specification label and Lean declaration.
 
 {\setlength{\parskip}{0pt}\small\tableofcontents}
 \clearpage
@@ -1470,7 +1470,7 @@ Endpoints alone give all-or-nothing access to a service. A Workspace service exp
 \paragraph{Confinement.} Capability flow can be bounded under explicit hypotheses. For protected channels $K$ and permitted holders $H$, both evolving with the run (dups across protected channels are protected, children of permitted holders are permitted), if every protected end starts with a permitted holder and no step of a run segment transfers a protected end outside $H$, every protected end stays with a permitted holder throughout the segment, across restores within it. The theorem is conditional: it does not show that a registry's policy achieves confinement and claims no physical isolation or secrecy.
 
 \subsection{Guarantees and realizability}\label{sec:sel-guarantees}
-SEL's guarantees are Level~3 results (Section~\ref{sec:levels}): they hold for standard programs that meet their contracts, under the hypotheses each theorem states, and they rest on the unchanged lower models. The specification states twenty-one theorems with their exact hypotheses (SEL20) and classifies each with the categories of Section~\ref{sec:verification}: \emph{mechanized} (a Lean theorem: SEL-3, SEL-4, SEL-6 for committed results, SEL-10 item~1, SEL-11 (a)--(c), SEL-12 grounding, the Lean parts of SEL-13, SEL-14--SEL-16, SEL-18 (b), SEL-21), \emph{derived} (an argument recorded in the specification from mechanized results, with no Lean declaration of its own: SEL-1, SEL-2, SEL-5, SEL-7--SEL-9, SEL-10 items~2 and~4, SEL-11 (d), (e), SEL-12 soundness, SEL-13 (c), (f), SEL-17, the rest of SEL-18, SEL-20; SEL-13 (b) is definitional), or \emph{external hypotheses} that are stated, never proved (SEL-19's purity and attribution, the actual effects in SEL-6 and SEL-8, and SEL-10 item~3 under its optional execution pattern). This section states the principal mechanized ones.
+SEL's guarantees are Level~3 results (Section~\ref{sec:levels}): they hold for standard programs that meet their contracts, under the hypotheses each theorem states, and they rest on the unchanged lower models. The specification states twenty-one theorems with their exact hypotheses (SEL20) and classifies each with the categories of Section~\ref{sec:verification}: \emph{mechanized} (a Lean theorem: SEL-3, SEL-4, SEL-6 for committed results, SEL-10 item~1, SEL-11 (a)--(c), SEL-12 grounding, the Lean parts of SEL-13, SEL-14--SEL-16, SEL-18 (b), SEL-21), \emph{derived} (an argument recorded in the specification from mechanized results, with no Lean declaration of its own: SEL-1, SEL-2, SEL-5, SEL-7--SEL-9, SEL-10 items~2 and~4, SEL-11 (d), (e), SEL-12 soundness, SEL-13 (c), (f), SEL-17, the rest of SEL-18, SEL-20; SEL-13 (b) is definitional), \emph{external hypotheses} that are stated, never proved (SEL-19's purity and attribution, the actual effects in SEL-6 and SEL-8, SEL-17's $H_{\mathrm{auth}}$), or \emph{optional} (SEL-10 item~3 under its optional execution patterns, and SEL-A). This section states the principal mechanized ones.
 
 \begin{theorem}[Tool record; SEL-3]\label{thm:toolrecord}
 \leanref{\id{tool_record_correctness}, statement \id{ToolRecordCorrectness}}
@@ -2014,7 +2014,7 @@ Verification & \src{lean/Checks.lean}{Axiom checks}; \src{reports/naming/audit/g
 
 \clearpage\begin{thebibliography}{99}\raggedright
 \item[] \textbf{Entelia specification sources}
-\bibitem{overview} Entelia Formal Specification. \emph{Overview}, version 0.1.1, December 9, 2026. \src{spec/overview.md}{Pinned source}.
+\bibitem{overview} Entelia Formal Specification. \emph{Overview}, version 0.1.1, December 10, 2026. \src{spec/overview.md}{Pinned source}.
 \bibitem{principles} Entelia Formal Specification. \emph{Architectural and Formalization Principles}, version 0.1.1. \src{DESIGN_PRINCIPLES.md}{Pinned source}.
 \bibitem{foundations} Entelia Formal Specification. \emph{Mathematical Foundations ($\M_0$--$\M_5$)}, version 0.1.1. \src{spec/foundations.md}{Pinned source}.
 \bibitem{em} Entelia Formal Specification. \emph{Execution Machine}, version 0.1.1. \src{spec/execution.md}{Pinned source}.
