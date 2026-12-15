@@ -206,6 +206,8 @@ Create, connect, register and hand over in one commit are one atomic step: the D
 | G5 | Message provenance, over the history the current journal replays: in every state, $h(p)$ is the multiset of message occurrences written to $p$ minus those read from $p$; so every occurrence read was written to $p$ by the owner of $p$ at that time and had not been read before. Occurrences, not values: the same value may be written several times. After a restore, an occurrence read in an abandoned branch of the physical execution may be read again; the statement is about the replayed history, not the physical one | CEM run; $C_{\mathrm{CEM}}$ free; $h=0$ in $M_0$ |
 | G6 | SEM S-1–S-3 for a conforming set $A$, with the program clauses assumed only where the proof uses them (in the SEM Lean, S-1 uses only `typeKept` and `childrenTyped`): clause 3 for the types of $A$, and for every commit that creates an executor of $A$ (whoever its creator is), that the spawn allocating it is a typed initial state (clause 4 for that spawn only) | CEM run conforming for $A$ |
 
+**Distributed segments.** A valid segment (`distributed.md` D15) from a CEM-reachable state, whose every non-empty commit chooses the allocation names of its right (K3.1), is a CEM run: each event is the CEM transition of its label (`segment_refines_cem`). The run realizes a commit from its party's record by recomputing read remainders only, which keeps every allocated name (`prescribedNames_rerealize`). The CEM's naming contract is the only coordination requirement the lift adds; it is a condition on each commit's own choices, not between parties.
+
 **Composition guarantees.** These are proved for the concrete witness programs of K9; Core uses them as lemmas for its normative programs (`core.md` C11.1–C11.3). Each names its conforming set $A$, and whether it assumes $\operatorname{CanonicalNames}$ for $A$:
 
 | Guarantee | Statement |
@@ -264,6 +266,7 @@ These are ordinary types of $\mathcal T$, given as examples and **witnesses of t
 | G6 | S-1–S-3 for a conforming set, with clause hypotheses only where used | `type_stability_in`, `typed_creation_in`, `others_preserved_in`; for any DEM run `type_stability_of_kept_types` |
 | K2.3 | the decoder | `cemInstance`, `cemInstance_dec_single`, `cemInstance_dec_iff` |
 | K3.1, K3.2 | allocation names; canonical names | `ChannelName` (`initial`, `allocated`), `PrescribedNames`, `CEMStep`, `CEMReachable`; `CanonicalNames`, `rpath_id_of_canonical` |
+| K8 distributed segments | a valid segment whose commits choose their right's names is a CEM run | `segment_refines_cem`, `eventStep_cemStep`, `prescribedNames_rerealize` (`CEM/Proofs/Segment`) |
 | K8 composition | registration consistency, discovery, provisioning and access of the witness programs | `registry_entries_owned`, `registry_program_entries_owned`, `lookup_connects_requester`, `provision_connects_child`, `provisioned_child_reaches_registry`, `owner_kept_step`, `owner_kept_along_segment` |
 | K-L4 | the concrete run | `Entelia.CEM.Run` |
 

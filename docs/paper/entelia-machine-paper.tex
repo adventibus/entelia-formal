@@ -957,6 +957,20 @@ For a valid $M_{\mathrm{init}}$:
 \status{Mechanized}
 \end{theorem}
 
+\subsection{Locality and distributed execution}\label{sec:dem-locality}
+A DEM transition depends on a part of the state, its frame: for a commit, its right, its actor's identity, the owners and payloads of the channels its steps name and of the actor's endpoints, the executors it creates or ends, and the records after its observation that write to the actor's endpoints; for an acquire, the right, the actor's identity, executability and the issue. Two states framed alike decide the transition alike, even when one has records the other lacks, as long as their writes at the frame are arrivals the commit's reads keep as remainder (DEM D14, D15). Arrivals add in any order; two commits whose footprints share only channels the first writes and the second reads and writes commit in either order with the same resources and rights (D-A6).
+
+\begin{theorem}[Locality and refinement; DEM D-F2, D-S1, D-S2]\label{thm:dem-locality}
+\leanref{\id{frame_step}, \id{frame_step_same_journal}, \id{segment_refines}, \id{segment_refines_of_representations}, \id{segment_refines_cem}}
+\begin{enumerate}
+\item If an event is a transition at a reachable state and another reachable state agrees with it on the event's frame up to pending arrivals, the event is a transition there, its reads keeping the extra arrivals as remainder.
+\item Let events be applied by parties that have each received some earlier events, transitively, each event a transition on what its party received. If two events a party has not related by knowledge act on different rights, issues and executors, only read and write on the channels both depend on, an acquire's observation absorbs what it did not receive, and identities are known up to the creations it depends on, then the events, in one selected order, form a DEM run.
+\item A party need not replay what it received: a step of a representation of it on views decides the event. In the CEM, the run is a CEM run when every commit chooses its right's allocation names.
+\end{enumerate}
+\status{Mechanized}
+\end{theorem}
+These conditions are sufficient, not necessary; parties, knowledge and the selected order are notation for the theorem, not machine state. On the run of the concrete DEM run, a party commits a read without having received another's write; on its information the read keeps remainder $0$, in the run it keeps $3$, the arrival it never received.
+
 \subsection{Termination}
 An apparently empty observed endpoint set need not be empty actually, if an endpoint arrived after acquisition. Termination is therefore admitted only from a fresh activation ($n=0$) with a closed view, where Lemma~\ref{lem:di} makes the view exact; the converse direction of Theorem~\ref{thm:dt} shows that no condition checkable by the worker could accept every termination that is actually safe. Returning endpoints, draining and closing channels, and reacquiring for termination is a composition of existing operations, not a lifecycle mechanism.
 
@@ -1634,6 +1648,9 @@ At-most-once commit, D-3 & \id{at_most_once} (\id{Distributed/Proofs/Rights.lean
 Projection to EM, D-1 & \id{projects_to_em_reachable} (\id{Distributed/Proofs/Rights.lean}) & Mechanized\\
 Store representation, D-R2 & \id{representation_complete}, \id{representation_sound}, \id{representation_sufficient} (\id{Distributed/Proofs/Representation.lean}) & Mechanized\\
 Bounded history, D-R5--D-R7 & \id{horizon_represents}, \id{horizon_records}, \id{issued_watermark}, \id{horizon_store_sufficient} (\id{Distributed/Proofs/Retention.lean}) & Mechanized\\
+Commutation of commits, D-A6 & \id{commits_commute} (\id{Distributed/Proofs/CommitCommutation.lean}) & Mechanized\\
+Locality of transitions, D-F1--D-F3 & \id{commit_frame}, \id{frame_step}, \id{frame_step_same_journal} (\id{Distributed/Proofs/Frame.lean}) & Mechanized\\
+Distributed refinement, D-S1--D-S3 & \id{segment_refines}, \id{segment_refines_of_representations}, \id{segment_restore} (\id{Distributed/Proofs/Refinement.lean}), \id{segment_refines_cem} (\id{CEM/Proofs/Segment.lean}) & Mechanized\\
 Type stability, S-1 & \id{type_stability} (\id{Specialized/Proofs/Guarantees.lean}) & Mechanized\\
 Name freshness, G3 & \id{prescribed_names_fresh} (\id{CEM/Proofs/Freshness.lean}) & Mechanized\\
 Message provenance, G5 & \id{message_provenance} (\id{CEM/Proofs/Provenance.lean}) & Mechanized\\

@@ -96,3 +96,52 @@ have. None is a mechanism.
    - L5, witnesses, positive and negative;
    - L6, the CEM lift;
    - L7, documents.
+
+## Finalization (2026-12-16)
+
+Commits on `feature/distributed-realization`: `fd52663` (representation link), `ffcdb60` (locality),
+`7c96840` (minimal conditions, restore composition, concrete segment), `681f713` (spatial
+sufficiency, `ShiftedOn` as `ShiftedAt`, CEM lift), `9a4e616` (witnesses), then the documents.
+
+**A1, intrinsic locality.** `target_step` held a DEM fact independent of events and knowledge:
+`frame_step` (and `commit_frame`) over `FrameRel`, which replaces the run relation (`RunRelAt` is
+now its instance). The refinement's commit and target steps are these theorems instantiated on the
+frame of two runs. Spec D15, D-F1–D-F3, with the table of what each transition depends on.
+
+**A2, minimization.**
+- `forward` and `point` removed from `CoherentSegment` (no result used them), and with them
+  `commitsBefore`. The role `point` was meant to play, that a forget designates the same prefix in
+  the run and on the information, is not needed for legality: `forget i` at the run needs only
+  `i ≤ |J|`, which the run's longer journal gives.
+- `actor_identity` stays: the DEM label carries no executor name, so the event's named actor is
+  not determined by the DEM step (two executors may have equal views).
+- `Compatible.executors`: an action of both events for one executor under one identity is already
+  excluded by `Compatible.right` (a right is the executor's identity) with identity injectivity.
+  What the condition adds is an action against a creation or end, and actions across a
+  re-creation; deriving those needs the condition itself on the creating event, so it stays,
+  documented as sufficient.
+- `identity` is a position requirement: identities are journal positions, so it asks for the
+  commits before a creation to be known as positions; their contents matter only through the
+  other conditions. The model has no separate notion of "position without contents", and adding
+  one would add structure, so the separation is stated, not formalized.
+- `neutral` is documented as sufficient; `unabsorbed_disagrees` shows it cannot be dropped for the
+  acquire's view to agree with the run.
+- `ShiftedOn` is `ShiftedAt` at every endpoint (an `abbrev`); its duplicate lemmas and
+  `shiftedOn_iff` are gone.
+
+**A3, partial information.** `frame_step_same_journal`: states with one journal that agree on a
+transition's frame decide it alike; with `frame_step`, a party needs only the frame of its
+transition, up to pending arrivals, and `segment_refines_of_representations` lets it hold that as
+a representation on views.
+
+**A4, restores and CEM.** `segment_restore`; `segment_refines_cem` (CEM K8): the naming contract
+is the only coordination requirement the lift adds, and it is a condition on each commit's own
+choices.
+
+**A5, witnesses** (`SegmentRun`): independent acquires and commits on different information,
+a shared channel with an arrival the reader never received, competition for a right (negative),
+an unabsorbed write (negative), restore, stale rejection, refused re-issue and Worker replacement
+after it. Party replacement is inherent: events carry no party, only knowledge.
+
+**Not covered.** Events that do not know a restore before them; a complete classification of
+distributed executions (out of scope by direction).
