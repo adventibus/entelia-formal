@@ -7,8 +7,9 @@
   TerminationCondition: D-T exactness; ClosedViews: D-I; Transport: D-T and the applicable commit;
   EmptyCommit: D-W; Arrivals: accumulated arrivals; Restorable: D-R0, D-R1, D-R3) →
   Representation (D13: the Store's representation; D-R2 completeness, soundness and
-  sufficiency) → ViewOrigin, Locality (D-R2 on views: arrivals only at held views) → Run (D-L5, a concrete run) → RestorableRun (restorable points and the
-  representation on that run).
+  sufficiency) → ViewOrigin, Locality (D-R2 on views: arrivals only at held views) → Retention (D-R5–D-R7:
+  the horizon policy, the horizon representation, sequential right identities) → Run (D-L5, a concrete run) → RestorableRun (restorable points and the
+  representation, bounded history, on that run).
 -/
 
 import Entelia.Distributed.LocalExecution
@@ -31,5 +32,6 @@ import Entelia.Distributed.Representation
 import Entelia.Distributed.Proofs.Representation
 import Entelia.Distributed.Proofs.ViewOrigin
 import Entelia.Distributed.Proofs.Locality
+import Entelia.Distributed.Proofs.Retention
 import Entelia.Distributed.Run
 import Entelia.Distributed.RestorableRun

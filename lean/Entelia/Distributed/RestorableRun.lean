@@ -15,11 +15,16 @@
     every point up to the current one is forgotten. The held right still commits, its arrival
     taken from a representation on views; the new point is the only restorable one, and a
     restore to the forgotten current point is refused.
+  - Bounded history. From the state with both rights held, the horizon is moved to the current
+    point `2` by forgets, with the rights unchanged: only `2` is restorable, and every
+    representation derives its saved summaries from the base at `2` and no kept record. The
+    issued identities `{0, 1}` are the sequential counter `2`.
 -/
 
 import Entelia.Distributed.Run
 import Entelia.Distributed.Proofs.Representation
 import Entelia.Distributed.Proofs.Locality
+import Entelia.Distributed.Proofs.Retention
 
 namespace Entelia.Distributed.Run
 
@@ -143,5 +148,40 @@ theorem commit_from_view_representation (r : Representation Nat Nat Nat Nat MaxN
   · rw [hR.arrivals cre0 _ rfl ⟨0, .pos⟩ (by decide : ownerOf k1.M ⟨0, .pos⟩ = some 0)]; exact arrivals_journal
   · obtain ⟨o, r', hst, hR', _⟩ := representationOnViews_complete valid_M0 reachable4c hR commit_after_forget
     exact ⟨o, r', hst, hR'⟩
+
+/-! ### Bounded history -/
+
+/-- Nothing is forgotten in the state with both rights held: the horizon is `0`. -/
+theorem horizon4 : HorizonAt s4 0 :=
+  ⟨Nat.zero_le _, fun _ => ⟨fun h => (h : False).elim, fun h => absurd h (Nat.not_lt_zero _)⟩⟩
+
+/-- The horizon moves to the current point `2` by forgets, with both rights held and unchanged:
+    only `2` stays restorable, the state is reachable, and every representation of it derives
+    its saved summaries from the base at `2`, keeping no record. -/
+theorem horizon_under_held_rights :
+    ∃ s', (distributed ℓ M0).Steps s4 s' ∧ HorizonAt s' 2 ∧ s'.right = s4.right ∧
+      (∀ i, Restorable s' i ↔ i = 2) ∧ DEMReachable ℓ M0 s' ∧
+      ∀ r : Representation Nat Nat Nat Nat MaxNat, Represents M0 r s' →
+        r.saved = horizonSaved (summarize M0 k2.J) 2 [] := by
+  obtain ⟨s', hs', hH, hk, hr, _⟩ := horizon_advance (ℓ := ℓ) (M0 := M0) 2 horizon4 (by decide)
+  have hreach : DEMReachable ℓ M0 s' := StateMachine.Steps.trans reachable4 hs'
+  have hlen : s'.k.J.length = 2 := by rw [hk]; decide
+  refine ⟨s', hs', hH, hr, fun i => ?_, hreach, fun r hR => ?_⟩
+  · rw [restorable_horizon hH, hlen]
+    exact ⟨fun h => Nat.le_antisymm h.2 h.1, fun h => ⟨Nat.le_of_eq h.symm, Nat.le_of_eq h⟩⟩
+  · rw [horizon_represents_of_reachable valid_M0 hreach hR hH, hk]
+    rfl
+
+/-- The issued identities of the state, `{1, 0}`, are the sequential counter `2`; every
+    representation keeps them as that counter. -/
+theorem sequential4 : SequentialIssue s4 2 := fun x => by
+  show ((False ∨ x = 1) ∨ x = 0) ↔ x < 2
+  constructor
+  · rintro ((h | h) | h) <;> first | exact h.elim | omega
+  · intro h; omega
+
+theorem issued_counter4 (r : Representation Nat Nat Nat Nat MaxNat) (hR : Represents M0 r s4) :
+    r.issued = fun x => x < 2 :=
+  issued_watermark hR sequential4
 
 end Entelia.Distributed.Run
