@@ -417,13 +417,14 @@ exits 0; no `sorry`, `admit` or `axiom`).
 | 5 Preservation, 6 Acceptance runs | `c5dc70c` | No SEM, CEM, Core or SEL statement changed: their diffs are the `forget` case in proofs and the new field in the restore states of their runs. `RestorableRun.lean`: A2/A4 (arrivals $3$ kept exactly by every representation, payload $5+3=5$; the commit as a representation transition), A3 (restore to a forgotten point refused, a second restore accepted, generation $2$), A1 (one saved summary when earlier points are forgotten); `represented_of_reachable`, `saved_only_current`. |
 | 7 Publication | this commit | `spec/execution.md` E13; `spec/distributed.md` D0, D1, D4, D6, D7, D8, D9, D10, D12, new D13; `spec/cem.md` K4; `spec/overview.md`; `DESIGN_PRINCIPLES.md`; the paper; the glossary; `docs/releases/0.1.2.md` (draft, unreleased). |
 
+| 8 Locality and forgetting under a held right | the commit after `7e8e152` | `Proofs/ViewOrigin.lean`: `own_commit_view_origin` (after an own commit every view endpoint was in the view or is on a channel the commit allocated). `Proofs/Locality.lean`: `RepresentsOnViews`, `Representation.AgreeOnViews`, `repStep_agree`, D-R2 on views, `representsOnViews_drop_arrivals`. Run: every point up to the current one forgotten while two rights are held; restore to the current point refused; the held right commits, its arrival from a representation on views; the new point the only restorable one. D12's quiescence wording corrected (revoke and forget can follow, and a restore only to a restorable point). No new semantic primitive. |
+
 **Differences from the proposal.**
 
-- *The representation's arrivals.* `Representation.arrivals` is a total function per executor
-  identity, and `Represents` requires it to agree with D4 at every endpoint of a live channel, not
-  only at the view's endpoints. The realization reads it only at the view's endpoints
-  (`realize_iff_with`), so a Store may keep those alone; that restriction is not itself stated as
-  a theorem.
+- *The representation's arrivals.* `Represents` requires agreement with D4 at every endpoint of
+  a live channel. The locality follow-up (stage 8) proves that agreement at the endpoints of held
+  views suffices (`RepresentsOnViews`, D-R2 on views), and that an ended right's arrivals can be
+  dropped.
 - *Observable results.* D-R2 is proved with the appended record (its realized steps included) as
   the observable result, for every label but restore, plus representation of the target. The
   observed view of an acquire and the continued right are components of the representation, so

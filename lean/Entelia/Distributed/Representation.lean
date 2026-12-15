@@ -115,4 +115,29 @@ structure Represents (M0 : RawState4 U E C) (r : Representation W X U E C) (s : 
   arrivals : ∀ cre rt, s.right cre = some rt → ∀ p, ((identities M0 s.k.J).channel p.channel).isSome →
     r.arrivals cre p = arrivals s.k.J rt.observedAt cre (identities M0 s.k.J).channel p
 
+/-- D13: two representations agree on views: they are equal but for arrivals, which agree at
+    the endpoints of each held right's view. Arrivals elsewhere, and those of an executor
+    identity with no right, are not compared. -/
+structure Representation.AgreeOnViews (r1 r2 : Representation W X U E C) : Prop where
+  current : r1.current = r2.current
+  generation : r1.generation = r2.generation
+  saved : r1.saved = r2.saved
+  right : r1.right = r2.right
+  issued : r1.issued = r2.issued
+  arrivals : ∀ cre rt, r1.right cre = some rt → ∀ p, rt.view.owned p → r1.arrivals cre p = r2.arrivals cre p
+
+/-- D13: `r` represents `s` on views: as `Represents`, with the arrivals of each held right
+    required only at the endpoints of its view, and none for an executor identity with no
+    right. -/
+structure RepresentsOnViews (M0 : RawState4 U E C) (r : Representation W X U E C) (s : DEMState W X U E C) :
+    Prop where
+  current : r.current = summarize M0 s.k.J
+  generation : r.generation = s.k.η
+  saved : ∀ i, (i ≤ s.k.J.length ∧ ¬ s.forgotten i → r.saved i = some (summarize M0 (s.k.J.take i))) ∧
+    (¬ (i ≤ s.k.J.length ∧ ¬ s.forgotten i) → r.saved i = none)
+  right : r.right = s.right
+  issued : r.issued = s.issued
+  arrivals : ∀ cre rt, s.right cre = some rt → ∀ p, rt.view.owned p →
+    r.arrivals cre p = arrivals s.k.J rt.observedAt cre (identities M0 s.k.J).channel p
+
 end Entelia.Distributed

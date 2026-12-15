@@ -365,6 +365,16 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Distributed.executable_dem_iff_representation
 #print axioms Entelia.Distributed.represented_of_reachable
 #print axioms Entelia.Distributed.saved_only_current
+#print axioms Entelia.Distributed.own_commit_view_origin
+#print axioms Entelia.Distributed.representationOnViews_complete
+#print axioms Entelia.Distributed.representationOnViews_sound
+#print axioms Entelia.Distributed.representationOnViews_sufficient
+#print axioms Entelia.Distributed.representedOnViews_of_reachable
+#print axioms Entelia.Distributed.representsOnViews_drop_arrivals
+#print axioms Entelia.Distributed.Run.nothing_restorable
+#print axioms Entelia.Distributed.Run.restore_current_refused
+#print axioms Entelia.Distributed.Run.only_new_point
+#print axioms Entelia.Distributed.Run.commit_from_view_representation
 #print axioms Entelia.Distributed.Run.arrivals_represented
 #print axioms Entelia.Distributed.Run.commit_from_representation
 #print axioms Entelia.Distributed.Run.restore_forgotten_refused

@@ -11,10 +11,15 @@
     refused; a second restore, to `1`, is accepted and opens generation `2`.
   - Bounded representation. With every earlier point forgotten, a representation keeps one
     saved summary, the current one, and no record of the journal.
+  - Forgetting under a held right. While right `0` is held and right `1`'s arrival is pending,
+    every point up to the current one is forgotten. The held right still commits, its arrival
+    taken from a representation on views; the new point is the only restorable one, and a
+    restore to the forgotten current point is refused.
 -/
 
 import Entelia.Distributed.Run
 import Entelia.Distributed.Proofs.Representation
+import Entelia.Distributed.Proofs.Locality
 
 namespace Entelia.Distributed.Run
 
@@ -81,5 +86,62 @@ theorem one_saved_summary (r : Representation Nat Nat Nat Nat MaxNat) (hR : Repr
 /-- The state is represented. -/
 theorem represented22 : ∃ r : Representation Nat Nat Nat Nat MaxNat, Represents M0 r s22 :=
   represented_of_reachable valid_M0 run_restorable
+
+/-! ### Forgetting under a held right -/
+
+/-- Points `0`, `1` and the current point `2` forgotten, with both rights held. -/
+def s4a : S := { s4 with forgotten := fun f => s4.forgotten f ∨ f = 0 }
+def s4b : S := { s4a with forgotten := fun f => s4a.forgotten f ∨ f = 1 }
+def s4c : S := { s4b with forgotten := fun f => s4b.forgotten f ∨ f = 2 }
+
+theorem forget0 : DEMStep ℓ M0 s4 (.forget 0) s4a := DEMStep.forget (by decide)
+theorem forget1 : DEMStep ℓ M0 s4a (.forget 1) s4b := DEMStep.forget (by decide)
+theorem forget2 : DEMStep ℓ M0 s4b (.forget 2) s4c := DEMStep.forget (by decide)
+
+theorem reachable4c : DEMReachable ℓ M0 s4c :=
+  StateMachine.Steps.trans reachable4 (.step ⟨_, forget0⟩ <| .step ⟨_, forget1⟩ <| .single ⟨_, forget2⟩)
+
+/-- No point is restorable, not even the current one; both rights are still held. -/
+theorem nothing_restorable (i : Nat) :
+    ¬ Restorable s4c i ∧ s4c.right cre0 = some ⟨0, 0, 0, Λ0, 1⟩ ∧ s4c.right cre1 = some ⟨1, 1, 2, Λ1b, 0⟩ := by
+  refine ⟨fun ⟨hi, hn⟩ => hn ?_, rfl, rfl⟩
+  show ((s4.forgotten i ∨ i = 0) ∨ i = 1) ∨ i = 2
+  match i, (hi : i ≤ 2) with
+  | 0, _ => exact Or.inl (Or.inl (Or.inr rfl))
+  | 1, _ => exact Or.inl (Or.inr rfl)
+  | 2, _ => exact Or.inr rfl
+  | n + 3, h => exact absurd h (Nat.not_le_of_lt (Nat.lt_of_lt_of_le (by decide : 2 < 3) (Nat.le_add_left 3 n)))
+
+/-- A restore to the forgotten current point is refused. -/
+theorem restore_current_refused (s' : S) : ¬ DEMStep ℓ M0 s4c (.restore 2) s' :=
+  fun h => (restore_restorable h).2 (Or.inr rfl)
+
+def s5c : S := { s5 with forgotten := s4c.forgotten }
+
+/-- The held right commits after the forgets, with the commit of the full history. -/
+theorem commit_after_forget : DEMStep ℓ M0 s4c (.commit cre0 0 0 0 lw0a) s5c :=
+  DEMStep.commit (a := 0) (ρ := id) (t := t0a) (r := some Λ0') rfl (by decide) ⟨localExecution0a, fun h => by simp [lw0a] at h⟩
+    ⟨⟨by
+        show GlobalStep.read ⟨0, .neg⟩ 3 5 =
+          GlobalStep.read ⟨0, .neg⟩ (0 + arrivals k2.J 1 cre0 (identities M0 k2.J).channel ⟨0, .pos⟩) 5
+        rw [arrival_hidden.2.2.2]; rfl, rfl, rfl⟩, exec0a⟩
+    ⟨cre0, exec0a, by decide, rfl, rfl⟩ ⟨Λ0', viewAfterCommit_id _, rfl⟩
+
+/-- After the commit, the new point `3` is the only restorable one. -/
+theorem only_new_point (i : Nat) : Restorable s5c i ↔ i = 3 := by
+  rw [restorable_commit (forgottenWithin_of_reachable reachable4c) commit_after_forget i]
+  exact ⟨fun h => h.elim (fun h' => absurd h' ((nothing_restorable i).1)) id, Or.inr⟩
+
+/-- On views: every representation of the state that keeps arrivals only at the views of
+    held rights has right `0`'s arrival `3`, and takes its commit to a representation on views
+    of the state after it. -/
+theorem commit_from_view_representation (r : Representation Nat Nat Nat Nat MaxNat)
+    (hR : RepresentsOnViews M0 r s4c) :
+    r.arrivals cre0 ⟨0, .pos⟩ = (3 : MaxNat) ∧
+      ∃ o r', RepStep ℓ r (.commit cre0 0 0 0 lw0a) o r' ∧ RepresentsOnViews M0 r' s5c := by
+  refine ⟨?_, ?_⟩
+  · rw [hR.arrivals cre0 _ rfl ⟨0, .pos⟩ (by decide : ownerOf k1.M ⟨0, .pos⟩ = some 0)]; exact arrivals_journal
+  · obtain ⟨o, r', hst, hR', _⟩ := representationOnViews_complete valid_M0 reachable4c hR commit_after_forget
+    exact ⟨o, r', hst, hR'⟩
 
 end Entelia.Distributed.Run
