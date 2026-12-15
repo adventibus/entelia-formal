@@ -116,7 +116,8 @@ def toState (x : ToolState S E Key Req Res) : Tool.State S E Key Req Res :=
 
 /-- The Tool the witness implements: its state is read from data by the witness's decoder. -/
 def tool : Tool E Msg S Key Req Res :=
-  ⟨W.F, W.effectClass, fun d => (W.decode d).map toState, W.protocol, W.accepts⟩
+  ⟨W.F, W.effectClass, fun d => (W.decode d).map toState, W.protocol, W.accepts, fun _ _ => False,
+    fun _ _ _ => False⟩
 
 /-- The protocol's reply messages decode as such. -/
 structure ProtocolReplies : Prop where
@@ -452,6 +453,7 @@ theorem contract_of_summaries (hrep : W.ProtocolReplies) {h : List (CommittedExe
     · rw [hv] at hv'; cases hv'; exact ⟨toState x', by simp [tool, hx']⟩
     · rw [hv] at hn; cases hn
   monotone := by
+    refine Tool.recordMonotone_of_unreleased _ (fun _ _ _ h => h) h ?_
     intro k cm st st' hk hv hf cb κ
     obtain ⟨x, hx, hc⟩ := hsum k cm hk
     rw [tool_viewState hx] at hv; cases hv

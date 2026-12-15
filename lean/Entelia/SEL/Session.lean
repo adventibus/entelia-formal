@@ -169,6 +169,7 @@ end Ingress
 /-- SEL7.3: a User executor: the external relations, the credential, decision, action and target
     of an input, its principal and delegations read from data, the decision `delegate(u, q)` of
     an input that grants `u` a delegation covering `q`, its ingress record read from data, the
+    keys it has retired (their entries may be removed, and they take no new input), the
     endpoint it recorded for a target (its route), its outstanding binding calls (`lookups κ =
     some t`: the `lookup`/`resolve` call with key `κ` was made for target `t`, I3), the binding
     answers (`binding μ = some (κ, g)`: `μ` answers the call `κ` with the endpoint `g`), and the
@@ -183,6 +184,7 @@ structure UserExecutor (E Msg K Usr Cl Q Key Inp Rcpt Act Tgt : Type) where
   delegations : MessageMultiset Msg → Usr → Q → Prop
   delegate : Usr → Q → Q
   record : MessageMultiset Msg → Key → Option (Ingress.Entry Inp Rcpt)
+  retired : MessageMultiset Msg → Key → Prop
   route : MessageMultiset Msg → Tgt → Endpoint E → Prop
   lookups : MessageMultiset Msg → Key → Option Tgt
   binding : Msg → Option (Key × Endpoint E)
@@ -200,17 +202,22 @@ def RecordEmpty (d : C) : Prop := ∀ κ, U.record d κ = none
 def DispatchIn (cm : CommittedExecution E C) (κ : Key) (mo : MessageOccurrence Msg) (p : Endpoint E) (a : Act) : Prop :=
   WriteIn cm mo p ∧ U.dispatch mo.message = some (κ, a)
 
-/-- SEL7.3 I0 (monotone record, admitted inputs): in every commit that does not end the executor,
-    a `dispatched` entry is kept; an `accepted(m)` entry is kept or becomes `dispatched(m, ·)`;
-    and a new entry's input is authorized for the principal of the view, with its delegations. -/
+/-- SEL7.3 I0 (record retention, admitted inputs): in every commit that does not end the
+    executor, a `dispatched` entry is kept, or removed with its key retired at the end of the
+    commit (its retention obligation ended); an `accepted(m)` entry is kept or becomes
+    `dispatched(m, ·)`, never removed; a new entry is for a key not retired in the view, and its
+    input is authorized for the principal of the view, with its delegations; a retired key stays
+    retired. When to retire a key is the executor's policy. -/
 def RecordMonotone (h : List (CommittedExecution E C)) : Prop :=
   ∀ cm ∈ h, ∀ Λ', commitFinalView cm = some Λ' → ∀ κ,
-    (∀ m r, U.record cm.view.data κ = some (.dispatched m r) → U.record Λ'.data κ = some (.dispatched m r)) ∧
+    (∀ m r, U.record cm.view.data κ = some (.dispatched m r) →
+      U.record Λ'.data κ = some (.dispatched m r) ∨ (U.record Λ'.data κ = none ∧ U.retired Λ'.data κ)) ∧
     (∀ m, U.record cm.view.data κ = some (.accepted m) →
       U.record Λ'.data κ = some (.accepted m) ∨ ∃ r, U.record Λ'.data κ = some (.dispatched m r)) ∧
     (U.record cm.view.data κ = none → ∀ e, U.record Λ'.data κ = some e →
-      ∃ u₀, U.principal cm.view.data = some u₀ ∧
-        BoundAuthorized U.authorization U.cred U.dec u₀ (U.delegations cm.view.data) e.input)
+      ¬ U.retired cm.view.data κ ∧ ∃ u₀, U.principal cm.view.data = some u₀ ∧
+        BoundAuthorized U.authorization U.cred U.dec u₀ (U.delegations cm.view.data) e.input) ∧
+    (U.retired cm.view.data κ → U.retired Λ'.data κ)
 
 /-- SEL7.3 I1–I2 (dispatch from acceptance, effect correspondence):
     * a dispatch occurrence for `κ` in a commit is for the input `m` that the view has accepted

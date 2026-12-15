@@ -61,4 +61,6 @@ import Entelia.SEL.Runs.EnvironmentsAdmin
 import Entelia.SEL.Runs.RegistryCreate
 import Entelia.SEL.Runs.CredentialFlow
 import Entelia.SEL.Runs.WorkspaceScopes
+import Entelia.SEL.Runs.ToolRelease
+import Entelia.SEL.Runs.IngressRetirement
 import Entelia.SEL.Proofs.Visibility

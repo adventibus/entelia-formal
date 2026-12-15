@@ -3,7 +3,9 @@
 
   One shared pair of message classes, fixed once by the protocol (like Core's `Stop`):
   `call(κ, q)`, written through the caller's end `c`, and `reply(κ, out)`, written through the
-  service's end `c̄`, with `out ∈ {ok(r), uncertain}`. The protocol is given, as Core's
+  service's end `c̄`, with `out ∈ {ok(r), uncertain}`. A caller may also write a release of a
+  key it no longer needs an answer for (`Release`); what a service does with it is its own
+  contract (SEL4 T0). The protocol is given, as Core's
   `Protocol`, by decoders of single messages; their encodings are the protocol's.
 
   Core's answer function is stateless and its outcome carries endpoints; a reply carrying a
@@ -37,6 +39,11 @@ inductive Outcome (Res : Type) where
 structure Protocol (Msg Key Req Res : Type) where
   call : Msg → Option (Key × Req)
   reply : Msg → Option (Key × Outcome Res)
+
+/-- SEL3: release messages. `releases μ κ` holds when `μ`, written by the caller through `c`,
+    releases the key `κ`: the caller no longer needs an answer for it. A message may release
+    one key, or every key below a bound when keys are ordered; the protocol fixes which. -/
+abbrev Release (Msg Key : Type) := Msg → Key → Prop
 
 /-- SEL3: a service's acceptance policy `Acc(Λ, c̄, q)`: request `q`, read through `c̄`, on
     the view at the read. -/

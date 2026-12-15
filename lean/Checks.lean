@@ -786,6 +786,14 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.SEL.Workspace.Scopes.within_of_le
 -- Entelia-SEL: general theorems (`spec/sel.md` SEL20)
 #print axioms Entelia.SEL.tool_record_correctness
+#print axioms Entelia.SEL.Tool.recordMonotone_of_unreleased
+#print axioms Entelia.SEL.Tool.released_next
+#print axioms Entelia.SEL.Tool.released_forward
+#print axioms Entelia.SEL.Tool.not_introduced_released
+#print axioms Entelia.SEL.Runs.ToolRelease.contract
+#print axioms Entelia.SEL.Runs.ToolRelease.entry_removed
+#print axioms Entelia.SEL.Runs.ToolRelease.rerun_refused
+#print axioms Entelia.SEL.Runs.ToolRelease.released_never_reintroduced
 #print axioms Entelia.SEL.scope_attenuation
 #print axioms Entelia.SEL.call_correspondence
 #print axioms Entelia.SEL.observable_write
@@ -795,6 +803,11 @@ every DEM theorem of D4, D5 and D8. -/
 -- Entelia-SEL: proofs
 #print axioms Entelia.SEL.admin_authority_provenance
 #print axioms Entelia.SEL.ingress_record_correctness
+#print axioms Entelia.SEL.UserExecutor.retired_step
+#print axioms Entelia.SEL.Runs.IngressRetirement.contract
+#print axioms Entelia.SEL.Runs.IngressRetirement.entry_retired
+#print axioms Entelia.SEL.Runs.IngressRetirement.readmission_refused
+#print axioms Entelia.SEL.Runs.IngressRetirement.retired_after_dispatch
 #print axioms Entelia.SEL.StandardRegistry.forward_nonbranching
 #print axioms Entelia.SEL.StandardRegistry.forward_copies
 #print axioms Entelia.SEL.StandardRegistry.forwarding_chain_bounded

@@ -44,7 +44,7 @@ theorem entry_authorized (hl : Linked (some v) h) (hv : U.RecordEmpty v) (hc : U
       ∃ u₀, U.principal v = some u₀ ∧
         BoundAuthorized U.authorization U.cred U.dec u₀ (U.delegations cmi.view.data) e.input := by
   obtain ⟨i, cmi, Λi, e₁, hik, hi, hfi, hnone, he₁, hin⟩ := record_introduced hl hv hc k cm Λ' e hk hf he
-  obtain ⟨u₀, hu₀, hb⟩ := (hc.monotone cmi (mem_of_getElem?_some hi) Λi hfi κ).2.2 hnone e₁ he₁
+  obtain ⟨u₀, hu₀, hb⟩ := ((hc.monotone cmi (mem_of_getElem?_some hi) Λi hfi κ).2.2.1 hnone e₁ he₁).2
   have hp := (principal_constant U.principal hl hc.principal i cmi hi).1
   refine ⟨i, cmi, hik, hi, hnone, u₀, ?_, ?_⟩
   · rw [← hp]; exact hu₀
