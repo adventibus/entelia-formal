@@ -103,7 +103,7 @@ variable {S Key Req Res : Type}
     5. if the last commit does not end the Tool, its final record has `intent(q)` for `(c̄, κ)`
        iff some commit introduced `intent(q)` and none introduced a result;
     6. once `κ` is released for `c̄` at the end of a commit, no later commit introduces an entry
-       for `(c̄, κ)`: a released key never runs again, even after `c̄`'s channel is closed and its
+       for `(c̄, κ)`: a released key takes no new invocation, even after `c̄`'s channel is closed and its
        released keys are dropped;
     7. once a commit closes `c̄`'s channel, no later commit introduces an entry for `c̄`.
     For empty `h` the statement is vacuous. -/

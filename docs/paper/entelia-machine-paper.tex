@@ -1476,7 +1476,7 @@ SEL's guarantees are Level~3 results (Section~\ref{sec:levels}): they hold for s
 
 \begin{theorem}[Tool record; SEL-3]\label{thm:toolrecord}
 \leanref{\id{tool_record_correctness}, statement \id{ToolRecordCorrectness}}
-For a Tool whose commits satisfy T0--T3 from an empty record, in every retained history and for every end and key: at most one commit introduces an entry and at most one introduces a result; the result is stable afterwards; every ok-reply comes at or after the result and carries it; for non-repeatable functions an intent with the same request precedes it; an open intent with no result identifies exactly the uncertain keys; a released key never runs again, and a closed end takes no new entry. The result is stable unless its key is released or the end's channel is closed. The statement holds after restores, since a retained history is extended only by later commits. \status{Mechanized}
+For a Tool whose commits satisfy T0--T3 from an empty record, in every retained history and for every end and key: at most one commit introduces an entry and at most one introduces a result; the result is stable afterwards; every ok-reply comes at or after the result and carries it; for non-repeatable functions an intent with the same request precedes it; an open intent with no result identifies exactly the uncertain keys; a released key takes no new entry (no new invocation is recorded; external effects remain the external hypotheses'), and a closed end takes no new entry. The result is stable unless its key is released or the end's channel is closed. The statement holds after restores, since a retained history is extended only by later commits. \status{Mechanized}
 \end{theorem}
 
 \begin{theorem}[Call correspondence; SEL-4]\label{thm:callcorr}

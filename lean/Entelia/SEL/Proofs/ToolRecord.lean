@@ -397,7 +397,7 @@ theorem tool_record_correctness (T : Tool E Msg S Key Req Res) : ToolRecordCorre
       obtain ⟨n, hn'⟩ : ∃ n, h.length - 1 = i + n := ⟨h.length - 1 - i, by omega⟩
       rw [hn'] at hn
       exact Tool.intent_forward hl hc hno hi hfi hri n cm st' hn hf
-  · -- item 6: a released key never runs again
+  · -- item 6: a released key takes no new invocation
     intro k ck hk hrel j cmj e hkj hj ⟨stj, stj', hvj, hfj, hrj, hrj'⟩
     obtain ⟨n, rfl⟩ : ∃ n, j = k + n + 1 := ⟨j - k - 1, by omega⟩
     exact Tool.not_introduced_blocked hc hj (Tool.blocked_forward hl hc hk (.inl hrel) n cmj hj) hvj hfj hrj e hrj'

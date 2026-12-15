@@ -7,8 +7,8 @@
   - Commit 1 reads `release` through `c̄`: the key becomes released and the `done` entry is
     removed.
   The two commits satisfy the Tool contract T0–T3, with the entry removed. A third commit that
-  reads `call` again and records `done` for the released key violates T0: a released key never
-  runs again.
+  reads `call` again and records `done` for the released key violates T0: a released key takes no
+  new invocation.
 -/
 
 import Entelia.SEL.Proofs.ToolRecord
@@ -171,7 +171,7 @@ theorem entry_removed :
   ⟨⟨_, rfl, recOf_done count_done_done ()⟩, ⟨_, rfl, recOf_none count_done_release cb ()⟩,
     Λ2, rfl, rfl, Nat.zero_lt_one⟩
 
-/-- **A released key never runs again.** Adding a commit that reads `call` again and records
+/-- **A released key takes no new invocation.** Adding a commit that reads `call` again and records
     `done` for the released key violates the contract (T0). -/
 theorem rerun_refused : ¬ T.Contract (h ++ [c2]) := by
   intro hc
