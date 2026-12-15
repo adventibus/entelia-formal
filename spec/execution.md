@@ -652,6 +652,7 @@ an endpoint of $D$ is that of $M$ plus $\Delta$.
 | Theorem | Statement |
 |---|---|
 | E-F6 (shift) | Let $\operatorname{ExecPath}(M,a,\varepsilon)$ with every step's footprint in $D$ and every step keeping $\Delta$, and $M'$ shifted by $\Delta$ on $D$. Then $\operatorname{ExecPath}(M',a,\operatorname{shift}_\Delta(\varepsilon))$, and the results are again shifted by $\Delta$ on $D$. |
+| E-F6 at the endpoints read | E-F6 holds with payloads related only at a set $R$ of endpoints, when every read of $\varepsilon$ is at $R$ and every close is of a channel with both endpoints in $R$; payloads elsewhere, which $\varepsilon$ only writes, may be unrelated. E-F6 is the case where $R$ is every endpoint. |
 | E-F7 (writers and readers) | Let $\varepsilon_1,\varepsilon_2$ be executions of $a_1,a_2$ from $M$ with footprints in $D_1,D_2$, which share no executor; on the channels both name, $\varepsilon_1$ only writes and $\varepsilon_2$ only reads and writes. With $\Delta(p)=\operatorname{writes}(p,\varepsilon_1)$: $\operatorname{shift}_\Delta(\varepsilon_2)$ is an execution of $a_2$ from $\operatorname{ApplyPath}(M,\varepsilon_1)$, $\varepsilon_1$ is an execution of $a_1$ from $\operatorname{ApplyPath}(M,\varepsilon_2)$, and both orders reach the same state. |
 
 E-F7 extends E-F5 to shared channels: the read keeps more as remainder after the write. In the
@@ -671,6 +672,6 @@ depend on its position only through its allocation occurrences (`identitiesPath_
 | E-F5 | `executions_commute` |
 | the counterexample | `Commutation.read_write_order` |
 | writes, shift, keeps, shifted on $D$ | `writesTo`, `shiftReads`, `KeepsShift`, `ShiftedOn` (`Execution/Shift.lean`) |
-| E-F6 | `shift_path` (`Execution/Proofs/Shift.lean`) |
+| E-F6 | `shift_path`, `shift_path_at`, `ShiftedAt`, `ReadsAt` (`Execution/Proofs/Shift.lean`) |
 | E-F7 | `Touches`, `IsWrite`, `ReadsOrWrites`, `writes_commute` (`Execution/Proofs/WriteCommutation.lean`) |
 | identities by occurrence | `identitiesPath_channel_reindex`, `identitiesPath_executor_reindex`, `identitiesPath_channel_untouched`, `identitiesPath_executor_untouched` (`Execution/Proofs/IdentityOccurrence.lean`) |

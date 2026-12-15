@@ -380,6 +380,7 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Distributed.repStep_length_le
 #print axioms Entelia.Distributed.forget_after
 #print axioms Entelia.Execution.shift_path
+#print axioms Entelia.Execution.shift_path_at
 #print axioms Entelia.Execution.writes_commute
 #print axioms Entelia.Distributed.realizationWalk_shift
 #print axioms Entelia.Distributed.realizeWith_after_writes

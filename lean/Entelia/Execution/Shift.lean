@@ -45,6 +45,23 @@ structure ShiftedOn (D : Domain U E) (Δ : Endpoint E → C) (M M' : RawState4 U
   payload : ∀ p, D.channels p.channel → payloadOf M' p = (payloadOf M p).map (· + Δ p)
   data : ∀ a, D.executors a → M'.2.lookup a = M.2.lookup a
 
+/-- On the domain `D`, `M'` is `M` with the payload of every endpoint `p` in `R` increased by
+    `Δ p`: the same owners at the endpoints of its channels, the same data at its executors, and
+    payloads related at the endpoints of `R` only. `ShiftedOn` is the case where `R` is every
+    endpoint. -/
+structure ShiftedAt (D : Domain U E) (R : Endpoint E → Prop) (Δ : Endpoint E → C) (M M' : RawState4 U E C) :
+    Prop where
+  owner : ∀ p, D.channels p.channel → ownerOf M' p = ownerOf M p
+  payload : ∀ p, D.channels p.channel → R p → payloadOf M' p = (payloadOf M p).map (· + Δ p)
+  data : ∀ a, D.executors a → M'.2.lookup a = M.2.lookup a
+
+/-- A step reads payloads only at the endpoints `R`: its reads are at `R`, and a close is of a
+    channel with both endpoints in `R`. -/
+def ReadsAt (R : Endpoint E → Prop) : GlobalStep U E C → Prop
+  | .read p _ _ => R p
+  | .close e => R ⟨e, .pos⟩ ∧ R ⟨e, .neg⟩
+  | _ => True
+
 /-- The channels a step's footprint names; they do not depend on the state. -/
 def Touches : GlobalStep U E C → E → Prop
   | .compute _ _, _ => False
