@@ -1,6 +1,6 @@
 # Bounded history and information lifetime
 
-**Proposal, revision 9, 2026-12-15, branch `feature/bounded-history`, base `develop` at `5092933`.**
+**Proposal, revision 10, 2026-12-15, branch `feature/bounded-history`, base `develop` at `5092933`.**
 
 Revisions:
 - **Revisions 1–2** (`262b94c`, `ed4b82b`) proposed deleting history: record stamps, restore to a
@@ -30,6 +30,8 @@ Revisions:
 - **Revision 9** (this one) follows the review of `11b66dd`, which agreed with revision 8 and asked
   that the name problem of §7.6 be solved in the contract, not by requiring canonical names:
   §7.6 now changes what `ClosesChannel` means. Nothing in §7 is formalized yet.
+- **Revision 10** (this one) adds a second sufficiency track, concurrent realization (§8), from the
+  user's plan of 2026-12-15, checked against the Lean at `8695b6a`. Nothing in §8 is formalized.
 
 The user approved the direction and asked for the formalization to start. The four answers are in
 §4. Stage 1 (§5) is the first to be formalized.
@@ -580,6 +582,104 @@ so they are unchanged), the releasing Tool witness (its commits allocate nothing
 
 Each stage ends with the gates, one commit and a push to `feature/bounded-history`. No release,
 merge or tag.
+
+## 8. Revision 10: concurrent realization sufficiency (EM, DEM, CEM)
+
+### 8.0 Goal and status
+
+The first track shows **storage sufficiency**: continuing a run does not need the whole past
+(D13, D-R5, D-R6). This track would show **concurrent realization sufficiency**: continuing a run
+does not need every resource change to be applied physically in series. It is a result *about*
+the existing EM and DEM, not a new execution model. No primitive, transition or state component
+is added; Foundation, SEM, Core and SEL are unchanged.
+
+**Rule 0 gate.** This is not a deficiency of the model: the DEM already lets activations prepare
+local executions concurrently and commits them one at a time. It is a sufficiency result for
+implementations, like D13, and it is worth stating only under an established requirement. The
+requirement is that the Engine applies independent commits concurrently, or wants to, and needs
+the formal basis for that. The user is asked to confirm it before any definition is written.
+Parallel realization is not horizontal scalability: choosing the global order and contention on
+shared resources are costs the implementation measures, not results of this track.
+
+### 8.1 What already exists
+
+| Result | Where | What it gives |
+|---|---|---|
+| Context sufficiency | Foundation Def 5.2, `context_sufficiency` | legality of a local operation depends only on the actor's context |
+| Private isolation, structural and component locality | Thm 5.10–5.12 | private data change only by the owner; ownership moves only to neighbours |
+| One actor per execution | EM E2.2 | an execution is one actor's; a joint transaction is a separate model, not defined |
+| Other commits keep a held view related | DEM D-V1, `other_commit_keeps_related` | another executor's commit does not invalidate a prepared view |
+| Commit applicability | DEM D-T, `CommitApplicable` | every legal local execution under a held right commits, from any reachable state |
+
+So **"several prepared candidates commit in any order without recomputing the local execution"**
+is a corollary, as the plan says: after one commit the other right is still held (D-V1), and
+D-T applies to the same local execution. What is recomputed is its *realization*: the global
+steps, through arrivals (D5: a read leaves $u+\alpha(p)$) and fresh allocations.
+
+### 8.2 Corrections to the plan
+
+1. **Commutation is of realizations, not of recorded executions.** The plan states
+   $\operatorname{ApplyPath}(\operatorname{ApplyPath}(M,A),B)=\operatorname{ApplyPath}(\operatorname{ApplyPath}(M,B),A)$
+   for fixed global step lists. That fails whenever one writes to a payload the other reads. A
+   recorded `read p u v` fixes the remainder $u$, and in a non-cancellative monoid a recorded read
+   and a write on one payload do not commute (Appendix, finding 1: in $(\mathbb N,\max,0)$). The
+   correct statement is about local executions: for independent candidates $A,B$ there are
+   realizations $t_A,t_B$ (in order $A,B$) and $t'_B,t'_A$ (in order $B,A$) with the same resulting
+   resource state. Independence of the recorded steps themselves must exclude a payload that is
+   both read and written.
+2. **Independence is by footprint, not by executor.** Agreed; the plan's example shows it. The
+   footprint of a global step is what its legality reads and what its effect writes:
+   - its actor's data;
+   - the owner and payload of each endpoint it names;
+   - the liveness of each channel it names;
+   - for a spawn or dup, the names it allocates.
+
+   Two executions are independent when no write of one meets a read or write of the other.
+   Different executors are not enough: in the plan's example, a transfer by $A$ and a dup by $B$
+   of the same channel both read its owners.
+3. **Order shows up in identities and in the journal, not in the resource state.** In the EM an
+   identity is positional: `allocated g i n` names record $i$ (E4.2). In the CEM, channel *names*
+   are `allocated x n i` from the right, independent of journal order (K3.1), but executor
+   identities and journal positions are still positional. So two orders give the same $M$ (by
+   point 1) but different journals and identities. "The parallel result corresponds to a legal
+   DEM run" means: for every chosen linearization there is a DEM run whose state agrees with the
+   parallel result. The resource state is equal, and identities and journal positions are those of
+   that linearization. It does not mean one DEM state for all orders.
+
+### 8.3 Stages
+
+| Stage | Model | Content | New |
+|---|---|---|---|
+| P1 | EM | **Footprint and locality.** `Footprint` of a global step and of a path; a path legal on $M$ is legal on any $N$ that agrees with $M$ on its read footprint, with the same effect there, and leaves everything outside its write footprint unchanged. Built on `LegalStep`, `ExecutionPath`, `applyPath` and context sufficiency | definition (four answers below), theorems |
+| P2 | EM | **Independent executions commute.** For paths with disjoint footprints (no write meets a read or write), both orders are legal and $M_{AB}=M_{BA}$. Counterexamples on the run: a shared read and write of one payload; the plan's transfer and dup | theorems, counterexamples |
+| P3 | DEM | **Concurrent candidates.** Under held rights of different executors, with no restore, revoke or release in between: candidates commit in any order without recomputing local executions (corollary of D-V1 and D-T). Candidates whose realizations are independent (P2) give the same resource state in every order, with arrivals and rights accounted for | corollary, theorem |
+| P4 | DEM | **Placing changes in history.** Applying independent realizations in parallel, then choosing a linearization, gives a DEM run of that order: the journal is the records in that order, identities are computed from it, and arrivals of still-held rights agree. Restore and queries act on prefixes of the chosen order. Atomic visibility (an observation is at a commit boundary) and recovery consistency (a restored state is a legal prefix) follow from the existing D3 and D7 for that run | theorem |
+| P5 | CEM | **Names and order.** Channel names prescribed from rights do not depend on the linearization; executor identities and journal positions do. G3 holds for every linearization | theorem |
+| P6 | runs | Concrete checks (rule 8): two independent candidates committed in both orders with equal state; an interacting pair (shared payload) whose orders differ; the plan's transfer and dup, where one order is illegal | runs |
+
+Rule 3 is kept: EM specification, EM Lean and review (P1–P2), then DEM (P3–P4), then CEM (P5).
+
+**Not proposed.** Removing the global order altogether. Exact prefix queries and restore need a
+linear journal. A history without one (a partial order of records) would be another history
+semantics, and no requirement for it is established.
+
+### 8.4 Four answers for the new definition (`Footprint`, `Independent`)
+
+- *Why necessary:* commutation cannot be stated without saying which resources an execution
+  depends on and changes, and executor identity is not that (§8.2 point 2).
+- *Why this model:* the EM, where global steps, legality and `applyPath` live. The DEM and CEM
+  results use it without new definitions of their own.
+- *Why not derivable:* the Foundations give locality per local operation and per context
+  (Thm 5.10–5.12), not a footprint of a global step path. It is computed from `LegalStep` and
+  `apply`, so it is a definition by cases, not a new primitive.
+- *What it excludes:* nothing in the semantics. It is a proof-level notion: executions that are
+  not independent keep their meaning and only fall outside the commutation theorem.
+
+### 8.5 Order with the other work
+
+After revision 9's stages 8a–8e, on its own branch from `develop` (`feature/concurrent-realization`),
+once the user confirms the requirement (§8.0). Like the first track, it ends with a run and the
+gates; no release without the user's decision.
 
 ## Appendix: why rolling back part of the system is not a machine feature
 
