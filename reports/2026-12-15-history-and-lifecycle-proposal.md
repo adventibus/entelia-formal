@@ -1,6 +1,6 @@
 # Bounded history and information lifetime
 
-**Proposal, revision 8, 2026-12-15, branch `feature/bounded-history`, base `develop` at `5092933`.**
+**Proposal, revision 9, 2026-12-15, branch `feature/bounded-history`, base `develop` at `5092933`.**
 
 Revisions:
 - **Revisions 1–2** (`262b94c`, `ed4b82b`) proposed deleting history: record stamps, restore to a
@@ -25,8 +25,11 @@ Revisions:
   - closed ends are not reclaimed;
   - no standard program uses release.
   Release bounds are done (`e4162c2`). The other three need the decisions in §6.
-- **Revision 8** (this one) follows two reviews of `ba02de5`: contract generalizations, witness
-  corrections and the general form of `ClosedNotHeld` (§7). Nothing in it is formalized yet.
+- **Revision 8** (`11b66dd`) follows two reviews of `ba02de5`: contract generalizations, witness
+  corrections and the general form of `ClosedNotHeld` (§7).
+- **Revision 9** (this one) follows the review of `11b66dd`, which agreed with revision 8 and asked
+  that the name problem of §7.6 be solved in the contract, not by requiring canonical names:
+  §7.6 now changes what `ClosesChannel` means. Nothing in §7 is formalized yet.
 
 The user approved the direction and asked for the formalization to start. The four answers are in
 §4. Stage 1 (§5) is the first to be formalized.
@@ -392,8 +395,8 @@ Following the review of revision 7:
 Two reviews of `ba02de5` judge Foundation through DEM final and ask for three kinds of change:
 contract clauses that fix a realization choice (§7.1, §7.2), wording that claims more than is
 proved (§7.3, §7.4), and witness corrections (§7.5). While working on the first review, the
-hypothesis `ClosedNotHeld` of the releasing Tool's theorem turned out to be false on some CEM runs
-(§7.6). No new abstraction, layer or model is proposed. Nothing here is formalized: each item waits
+hypothesis `ClosedNotHeld` of the releasing Tool's theorem turned out to be false on some CEM runs,
+because T0's `ClosesChannel` reads local names (§7.6). No new abstraction, layer or model is proposed. Nothing here is formalized: each item waits
 for the user's decision.
 
 ### 7.1 I0: several acknowledgements in one commit (contract, rule 2)
@@ -498,31 +501,72 @@ summary $\Sigma_i$ that represents it (E13). No state, transition or definition 
   contract depends on them. Their module comments list them as choices, and the spec's witness
   table says the contracts are stated without them.
 
-### 7.6 `ClosedNotHeld` on general runs
+### 7.6 `ClosesChannel` closes the actual channel (contract, rule 2)
 
-The releasing Tool's T0–T3 theorem assumes `ClosedNotHeld`: in the retained history, no view after
-a commit that closes a channel holds an end of it. The release run checks it directly. In general
-it is **false without canonical names**. `ClosesChannel` reads the commit's local step names, and
-a local name of a spawn is any name the view does not know. The CEM realizes it under a fresh
-name, but the local `close` still names the local one. A commit can therefore spawn and close
-under a local name equal to some other live channel $e$; if an end of $e$ is later transferred to
-the Tool, a later view holds it.
+**Problem.** `Tool.ClosesChannel cm cb` is `close cb.channel ∈ cm.steps`: it reads the commit's
+*local* names. A local name is the actual channel name until the commit allocates it: a spawn or
+dup of a name the view does not know at that point is realized under a fresh name (D5: the
+renaming $\rho$ starts as the identity and changes only at allocation steps; the close is realized
+as $\mathsf{close}(\rho\,e)$). So a commit can satisfy `ClosesChannel cm cb` while $\bar c$'s actual
+channel stays live: transfer $\bar c$ away, spawn under the local name $\bar c.\mathrm{channel}$,
+close it. This breaks T0 in both directions:
+- **removal** (clauses 1, 3): the record and bound of an end whose channel is still live may be
+  removed, although the end can come back;
+- **new entries** (clause 5): a later commit may not record a call on a channel that was never
+  closed, if its name equals a local name closed earlier;
+- and `ClosedNotHeld` fails on such runs.
 
-**Proposal.** Prove `ClosedNotHeld` for the retained history of every executor whose commits have
-canonical names (K3.2), on runs from an initial state with initial names. These are the hypotheses
-SEL-15 and SEL-21 already state. The proof:
-1. under canonical names the realization renames nothing (`rpath_id_of_canonical`), so the
-   commit's `close e` closes the actual channel $e$;
-2. a held view owns only live ends (`HeldViewsRelated`), so a later retained view that holds an
-   end of $e$ means $e$ is live again in the replay of a journal that still contains the close
-   (the closing commit is retained);
-3. a name live after its close was allocated after it, but it was live before it: it is initial
-   (never allocated) or was allocated earlier, and no name is allocated by two commits
-   (`alloc_once`, `alloc_not_live_prefix`, CEM G3).
+Requiring canonical names (K3.2) of every program would hide this. K3.2 is a convention offered to
+programs, not a condition on them, so it is not used.
 
-This adds a theorem, not a definition. It is the run-level counterpart of the hypothesis and
-closes the gap the first review named. If §7.2 is adopted, the theorem is unchanged: it concerns
-new entries, not removal.
+**Proposal.** `ClosesChannel cm cb` holds when the commit closes $\bar c$'s actual channel, stated on
+the local execution: some step $i$ is $\mathsf{close}\ \bar c.\mathrm{channel}$, and no step
+before $i$ allocates that name:
+$$\exists i,\ \hat w[i]=\mathsf{close}\ \bar c.\mathrm{channel}\ \wedge\ \forall j<i,\ \operatorname{localAllocatedName}(\hat w[j])\neq\bar c.\mathrm{channel}.$$
+In a legal local execution, the close needs both ends held at step $i$. Within a commit, ends are
+gained only by allocation, so both ends of $\bar c$'s channel were in the commit's view: it is the
+channel the Tool held.
+Under these conditions, $\rho$ is the identity on $\bar c.\mathrm{channel}$ up to step $i$, so the
+realized step is $\mathsf{close}\ \bar c.\mathrm{channel}$ of the actual channel. This is a lemma on
+the realization walk, `close_realized_actual`. A view holds actual names (D-V: the view after a
+commit is renamed by the final $\rho$), so "$\bar c$" means the same end in every view of the
+history.
+
+**Four answers.**
+- *Why necessary:* with local names, T0 admits removing the record of a live channel, and forbids
+  entries on channels that were never closed.
+- *Why this model:* it is T0's own predicate (SEL4). Local naming, D5 and K3.2 are unchanged.
+- *Why not derivable:* T0 is stated on the retained history (views and local steps), which does
+  not record $\rho$. The condition has to be stated on the local execution, and the lemma
+  connects it to the realized step.
+- *What it excludes:* only a "close" of a name the same commit allocated before the close, that
+  is, of a different channel than the one $\bar c$ belongs to. Ends transferred away are not
+  reclaimed by their former holder, as the earlier review asked. No program is required to use
+  canonical names.
+
+**Consequence: `ClosedNotHeld` on every CEM run.** With the actual-channel meaning, the theorem
+needs no canonical names. Its hypotheses are a CEM run (`RunHypotheses`) from an initial state
+with initial names (`InitialNames`, the condition of G3), and its statement is the retained history
+of any executor at any prefix of the run. The proof:
+1. the closing commit closes the actual channel $e$ (`close_realized_actual`), so $e$ is not live
+   after it;
+2. a held view owns only live ends (`HeldViewsRelated`), and views hold actual names. So a later
+   retained view holding an end of $e$ means $e$ is live in the replay of a journal that still
+   contains the close (the closing commit is retained, so a restore in between kept it);
+3. a name live after its close was allocated after it. But it was live before the close, so it is
+   initial (never allocated, `InitialNames`) or was allocated before; and the realized names of
+   every CEM commit are prescribed, so no name is allocated twice (`commit_at_most_once`,
+   `alloc_once`, CEM G3). No canonical names are needed: prescribed names are a property of every
+   CEM commit's realization, canonical names one of its local execution.
+
+The releasing Tool's theorem keeps `ClosedNotHeld` as a hypothesis on histories, and the run
+theorem discharges it on every CEM run. With §7.2, removal at or after an actual close is safe
+because the channel cannot come back in the retained history.
+
+**Affected.** `Tool.lean` (`ClosesChannel`), `Proofs/ToolRecord.lean` (only through the predicate),
+`Statements.lean` (SEL-3 items 2, 7), the witnesses' `close_not_mem_*` lemmas (they show no close,
+so they are unchanged), the releasing Tool witness (its commits allocate nothing), a new realization-walk lemma, the new run theorem
+(`closedNotHeld_run`), `spec/sel.md` T0 and the correspondence table.
 
 ### 7.7 Stages
 
@@ -532,7 +576,7 @@ new entries, not removal.
 | 8b | §7.2 T0 removal at or after the close | approval |
 | 8c | §7.3, §7.4 wording | none |
 | 8d | §7.5 witness corrections, runs adapted | 8a, 8b |
-| 8e | §7.6 `ClosedNotHeld` under canonical names | 8b |
+| 8e | §7.6 `ClosesChannel` on the actual channel; `ClosedNotHeld` on every CEM run | approval, 8b |
 
 Each stage ends with the gates, one commit and a push to `feature/bounded-history`. No release,
 merge or tag.
