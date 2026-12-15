@@ -1,6 +1,6 @@
 # Bounded history and information lifetime
 
-**Proposal, revision 6, 2026-12-15, branch `docs/tracks-b-c`, base `develop` at `5092933`.**
+**Proposal, revision 7, 2026-12-15, branch `feature/bounded-history`, base `develop` at `5092933`.**
 
 Revisions:
 - **Revisions 1–2** (`262b94c`, `ed4b82b`) proposed deleting history: record stamps, restore to a
@@ -17,6 +17,14 @@ Revisions:
   - the base summary is the existing `Summary`, and generation and issued identities stay separate
     components (§1.2);
   - the SEL revision separates three responsibilities (§2).
+
+- **Revision 7** (§6) follows the user's review of the formalization at `3a2ad60`. That review found the
+  SEL part short of revision 6 on four points:
+  - released keys accumulate;
+  - retirement is not tied to the client;
+  - closed ends are not reclaimed;
+  - no standard program uses release.
+  Release bounds are done (`e4162c2`). The other three need the decisions in §6.
 
 The user approved the direction and asked for the formalization to start. The four answers are in
 §4. Stage 1 (§5) is the first to be formalized.
@@ -246,6 +254,117 @@ Rule 3 applies: one model at a time.
 | 3 | SEL | T0 and I0 in place; T1–T3, I1, I2, SEL-3, SEL-21 again | after your (a)/(b) decision |
 | 4 | Core | the composition witness of §3 | after stage 3 |
 | R | all | gates, documents, release notes, release v0.1.2 | your "release" |
+
+## 6. Revision 7: the rest of information lifetime (SEL)
+
+State at `e4162c2`:
+- **Done.** T0 and I0 allow removal under release and retirement; SEL-3 item 6 holds and SEL-16
+  keeps one dispatch per key. Release bounds are formalized: `Tool.ReleaseBound`,
+  `UserExecutor.RetireBound`, nondecreasing under T0/I0, and a Tool's bound passes a key only after
+  a read release (`releaseBound_monotone`, `releaseBound_grounded`, `retireBound_monotone`).
+- **Core run F.** B now holds one right through all of A's steps (`b_holds_right`).
+
+Three points remain. Each changes a contract clause, so each has its four answers and, where there
+is a real choice, a decision.
+
+### 6.1 Retirement grounded in the client (I0)
+
+**The deficiency** (rule 0). Revision 6 says ingress entries are "retired by the client's
+acknowledgement". The formalization made retirement U's own policy. U may then remove a status the
+principal has not yet observed. The safety result (no second dispatch) holds either way. What is
+missing is who may end the obligation to keep the status.
+
+**A second deficiency found while checking it.** An input that dispatches nothing (a delegation, or
+an acknowledgement itself) is recorded as `Accepted` and, under the current I0, never removed. Such
+control inputs accumulate even when every dispatched entry is retired.
+
+**Proposal.**
+- I0 gains: a key becomes retired only in a commit that admits an acknowledgement covering it. That
+  input is `BoundAuthorized` for the principal, like every admitted input, and its decision is
+  $\mathsf{acknowledge}(\kappa)$ (or, with ordered keys, "every key below $n$"). It is a new field
+  `acknowledge : Key → Q` of `UserExecutor`, as `delegate` is.
+- A retired key's entry may be removed, `Accepted` included: removing an accepted input is the
+  principal's cancellation of it.
+- The acknowledgement must be visible in committed data, because an input is otherwise visible
+  only as a record entry. Two forms:
+  - **(i)** the acknowledgement is an ordinary keyed input with its own entry; it may retire its
+    own key in a later commit. Simple, but each acknowledgement leaves an entry until a later one
+    retires it.
+  - **(ii)** U keeps the last acknowledgement input in its data (a field `acknowledgement : C →
+    Option Inp`); a key newly retired at the end of a commit is covered by it, and it is new in
+    that commit. No entry per acknowledgement.
+
+**Decision (§6.1).** (i) or (ii); recommended **(ii)** with a bound: one input and one number,
+nothing accumulates.
+
+**Four answers.**
+- **Why necessary.** Without it, U alone ends the principal's ability to observe a status, and
+  control inputs are never reclaimed.
+- **Why this model.** The ingress record and its principal are SEL7.3's.
+- **Why not derived.** I0 says nothing about who retires.
+- **What it excludes.** Retirement by U alone. A deployment that wants time-based retention must
+  have the principal (or a delegate) acknowledge, or keep entries.
+
+### 6.2 Closed ends (T0)
+
+**The deficiency** (rule 0). The usual caller makes one channel per call (SEL3, key uniqueness by
+`dup`). Each such end leaves its result and its released keys behind for ever. Revision 6 says
+settled entries of a closed end may be removed; the formalization left it out.
+
+**Why it is not immediate.** A Tool may introduce an entry for a call it read in an earlier commit
+(T0 allows the read and the intent in different commits). After the end's channel is closed, a
+stale read could still introduce an entry for a key whose result was removed: a re-execution. The
+release set prevented this; after removal nothing would.
+
+**Proposal.**
+- **T0, new entries.** A new entry for $(\bar c,\kappa)$ requires that the Tool holds $\bar c$
+  in the commit's view. This is the one new restriction.
+- **T0, closing.** In a commit whose local execution closes $\bar c$'s channel (the Tool holds
+  both ends; the caller handed its end back), the `done` entries and the released keys of
+  $\bar c$ may be removed. `intent` entries stay: an unsettled responsibility follows its own
+  contract, not the end's lifetime (the user's decision on closed ends).
+- **SEL-3, new item.** After a commit that closes $\bar c$'s channel, no later commit introduces
+  an entry for $\bar c$, provided no later view of the Tool holds $\bar c$. On a CEM run that
+  proviso is a theorem: a closed name never becomes live again (G3, names never reused). The
+  history statement keeps it as a hypothesis, and a CEM lemma discharges it.
+
+**Four answers** (for the new-entry restriction).
+- **Why necessary.** Without it, removing a closed end's entries allows re-execution from a stale
+  read.
+- **Why this model.** It is a clause of the Tool record (SEL4).
+- **Why not derived.** T0 allows an entry for an end the Tool no longer holds.
+- **What it excludes.** A Tool introducing an entry for an end it has given away or closed. Every
+  current witness introduces entries only in the commit that reads the call, through an end it
+  holds.
+
+**Decision (§6.2).** Approve the restriction and the closing clause.
+
+### 6.3 Standard programs that use release (rule 8)
+
+**The deficiency.** The existing Tool and User witnesses never release (`released = False`). The
+new runs are small linked histories, not full CEM runs of a standard program.
+
+**Proposal**, no new definition:
+- **A release-honouring Tool witness.** Ordered keys; a release bound per end (`ReleaseBound`);
+  it reads `call` and release messages, removes results below the bound, refuses calls below it,
+  and reclaims an end it closes. Proved T0–T3 on every linked history, as the current witness is.
+  The current witness and every run on it stay unchanged.
+- **A User executor witness with acknowledgement** under §6.1, proved I0–I4.
+- **One CEM run**:
+  - a caller calls, receives the result and releases;
+  - a duplicate of the call is read and refused;
+  - the caller hands its end back and the Tool closes it, removing what it kept;
+  - the principal acknowledges a dispatched status, which is retired.
+
+### 6.4 Stages
+
+| Stage | Content | State |
+|---|---|---|
+| 7a | release bounds | done (`e4162c2`) |
+| 7b | §6.1 I0 with acknowledgement, SEL-16 again | after the §6.1 decision |
+| 7c | §6.2 T0 closing and new-entry restriction, SEL-3 new item, CEM lemma | after the §6.2 decision |
+| 7d | §6.3 witnesses and the CEM run | after 7b and 7c |
+| R | documents, release notes, gates; release v0.1.2 | your "release" |
 
 ## Appendix: why rolling back part of the system is not a machine feature
 
