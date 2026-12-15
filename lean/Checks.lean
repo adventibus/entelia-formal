@@ -298,6 +298,12 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Execution.Run.executable6
 #print axioms Entelia.Execution.Run.not_executable7
 #print axioms Entelia.Execution.Run.executable8
+#print axioms Entelia.Execution.summarize_append_single
+#print axioms Entelia.Execution.summarize_append
+#print axioms Entelia.Execution.commit_iff_summary
+#print axioms Entelia.Execution.emptyCommit_iff_summary
+#print axioms Entelia.Execution.executable_iff_summary
+#print axioms Entelia.Execution.restore_iff_summary
 
 /-! ## DEM proofs (`spec/distributed.md` D10) -/
 

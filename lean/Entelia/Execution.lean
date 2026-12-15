@@ -19,4 +19,6 @@ import Entelia.Execution.Proofs.Invariant
 import Entelia.Execution.Proofs.Provenance
 import Entelia.Execution.Worker
 import Entelia.Execution.Proofs.Worker
+import Entelia.Execution.Summary
+import Entelia.Execution.Proofs.Summary
 import Entelia.Execution.Run
