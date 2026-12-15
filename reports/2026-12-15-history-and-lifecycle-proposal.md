@@ -67,7 +67,9 @@ The problem has four separate parts:
   - Its premise is a contract: every kept record sees, in the restored history, the same state
     of what it reads as it saw originally.
   - It needs stable record stamps for identities.
-  - In the DEM, rights end only for the executors the restore affects.
+  - In the DEM, $\mathsf{restore}(i)$ is unchanged and $\mathsf{restore}(C)$ is added. Under
+    $\mathsf{restore}(C)$ a right is kept only when its activation's history is untouched
+    (retainable, D-SR1), not merely when its executor's context is equal.
 - **Track C:** the formal SEL catches up with T0′/T0″ and acknowledgement-based retirement (I0).
   A composition theorem then states when a session is a recovery unit: its state is owned by
   session-scoped executors, and shared services keep no session-dependent state.
