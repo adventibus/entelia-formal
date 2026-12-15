@@ -11,15 +11,16 @@
   `{b 0}`, one channel `e₀`, `e₀⁺` owned by `A` and `e₀⁻` by `B`.
   1. `A` advances to state `1`, keeping state `0` saved, and writes `sig` to `B`.
   2. `B` reads `sig` and advances to `b 1`: a change of `B` caused by talking with `A`, made by
-     `B`'s own commit.
+     `B`'s own commit. `B` keeps its right.
   3. In a new activation, `A` restores its saved state `0` by a commit, spawns a child `C` with
      that state, and hands both its ends to `C`: `e₀⁺`, so `C` continues the conversation with
      `B`, and its end of the new channel.
   4. In a fresh activation from a view with no endpoint, `A` terminates.
-  5. `B` commits again (`b 2`).
+  5. `B` commits again (`b 2`) under the right it has held throughout (`b_holds_right`).
   Along the run (`saved_state_run`): the restoration is a new commit, not a DEM restore (the
   generation is unchanged and the journal only grows); `C` starts from the saved state; `A` has
-  ended; `B`'s data changes only at `B`'s own commits, and `B` keeps `e₀⁻` throughout.
+  ended; `B`'s data changes only at `B`'s own commits, and `B` keeps `e₀⁻` and its right
+  throughout.
 -/
 
 import Entelia.CEM.Proofs.RegistrationConsistency
@@ -155,19 +156,15 @@ theorem step5 : CEMStep ℓ M0 s4 (.commit creB 1 1 0 lwB1) s5 :=
     ⟨⟨rfl, rfl, rfl⟩, execB1⟩ ⟨creB, execB1, by decide, rfl, rfl⟩ ⟨ΛB1, updR_id _, rfl⟩
     (by simp [tB1, PrescribedNames, allocatedName])
 
-def s6 : S := { s5 with right := setAt s5.right creB none }
-
-theorem step6 : CEMStep ℓ M0 s5 (.release creB 1 1) s6 :=
-  .other (DEMStep.release rfl) (fun _ _ _ _ _ h => by cases h)
 
 /-! ## 3. `A` restores its saved state by a commit, branches, and hands over its ends -/
 
 def ΛA2 : LocalView E D := observe k2 0
 def s7 : S :=
-  { s6 with right := setAt s6.right creA (some ⟨0, 2, 0, ΛA2, 2⟩),
-            issued := fun y => s6.issued y ∨ y = 2 }
+  { s5 with right := setAt s5.right creA (some ⟨0, 2, 0, ΛA2, 2⟩),
+            issued := fun y => s5.issued y ∨ y = 2 }
 
-theorem step7 : CEMStep ℓ M0 s6 (.acquire creA 0 2) s7 :=
+theorem step7 : CEMStep ℓ M0 s5 (.acquire creA 0 2) s7 :=
   .other (DEMStep.acquire (a := 0) rfl (by decide) (executable_of (cre := creA) (by decide) (by decide) rfl)
     (by rintro ((h | h) | h) <;> cases h)) (fun _ _ _ _ _ h => by cases h)
 
@@ -283,38 +280,38 @@ theorem step11 : CEMStep ℓ M0 s10 (.commit creA 0 3 0 lwA3) s11 :=
 
 /-! ## 5. `B` continues -/
 
-def ΛB2 : LocalView E D := observe k4 1
-def s12 : S :=
-  { s11 with right := setAt s11.right creB (some ⟨1, 4, 0, ΛB2, 4⟩),
-             issued := fun y => s11.issued y ∨ y = 4 }
-
-theorem step12 : CEMStep ℓ M0 s11 (.acquire creB 1 4) s12 :=
-  .other (DEMStep.acquire (a := 1) rfl (by decide) (executable_of (cre := creB) (by decide) (by decide) rfl)
-    (by rintro ((((h | h) | h) | h) | h) <;> cases h)) (fun _ _ _ _ _ h => by cases h)
-
+/-- `B` commits again under the right it has held since its first commit, with that right's
+    view: `A`'s restoration, branching and ending did not take it away. -/
 def lwB2 : List (LocalStep E D) := [.compute (mk [.b 2])]
-def ΛB3 : LocalView E D := { ΛB2 with data := mk [.b 2] }
+def ΛB3 : LocalView E D := { ΛB1 with data := mk [.b 2] }
 def tB2 : List (GlobalStep Nat E D) := [.compute 1 (mk [.b 2])]
 def k5 : EMState Nat E D := ⟨applyPath k4.M tB2, k4.J ++ [⟨k4.η, creB, tB2, none⟩], k4.η⟩
-def s13 : S := { s12 with k := k5, right := setAt s12.right creB (some ⟨1, 4, 1, ΛB3, 4⟩) }
+def s13 : S := { s11 with k := k5, right := setAt s11.right creB (some ⟨1, 1, 2, ΛB3, 1⟩) }
 
-theorem lexecB2 : LocalExecutionAtCount ℓ 0 ΛB2 lwB2 (some ΛB3) :=
+theorem lexecB2 : LocalExecutionAtCount ℓ 1 ΛB1 lwB2 (some ΛB3) :=
   ⟨⟨by simp [lwB2], trivial, rfl⟩, fun h => by simp [lwB2] at h⟩
 
 theorem execB2 : Execution ℓ k4.M 1 tB2 (applyPath k4.M tB2) :=
   ⟨by simp [tB2], ⟨⟨mk [.b 1], by decide, trivial⟩, rfl, trivial⟩, rfl⟩
 
-theorem step13 : CEMStep ℓ M0 s12 (.commit creB 1 4 0 lwB2) s13 :=
+theorem step13 : CEMStep ℓ M0 s11 (.commit creB 1 1 1 lwB2) s13 :=
   CEMStep.commit (a := 1) (ρ := id) (t := tB2) (r := some ΛB3) rfl (by decide) lexecB2
     ⟨⟨rfl, rfl⟩, execB2⟩ ⟨creB, execB2, by decide, rfl, rfl⟩ ⟨ΛB3, updR_id _, rfl⟩
     (by simp [tB2, PrescribedNames, allocatedName])
+
+/-- `B` holds one right from its first commit through all of `A`'s steps. -/
+theorem b_holds_right :
+    s5.right creB = some ⟨1, 1, 1, ΛB1, 1⟩ ∧ s7.right creB = some ⟨1, 1, 1, ΛB1, 1⟩ ∧
+    s8.right creB = some ⟨1, 1, 1, ΛB1, 1⟩ ∧ s9.right creB = some ⟨1, 1, 1, ΛB1, 1⟩ ∧
+    s10.right creB = some ⟨1, 1, 1, ΛB1, 1⟩ ∧ s11.right creB = some ⟨1, 1, 1, ΛB1, 1⟩ :=
+  ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 /-! ## The run -/
 
 theorem reachable13 : CEMReachable ℓ M0 s13 :=
   .step ⟨_, step1⟩ <| .step ⟨_, step2⟩ <| .step ⟨_, step3⟩ <| .step ⟨_, step4⟩ <|
-  .step ⟨_, step5⟩ <| .step ⟨_, step6⟩ <| .step ⟨_, step7⟩ <| .step ⟨_, step8⟩ <|
-  .step ⟨_, step9⟩ <| .step ⟨_, step10⟩ <| .step ⟨_, step11⟩ <| .step ⟨_, step12⟩ <|
+  .step ⟨_, step5⟩ <| .step ⟨_, step7⟩ <| .step ⟨_, step8⟩ <|
+  .step ⟨_, step9⟩ <| .step ⟨_, step10⟩ <| .step ⟨_, step11⟩ <|
   .step ⟨_, step13⟩ <| .refl _
 
 /-- **The composition witness.**
