@@ -293,4 +293,64 @@ theorem issued_watermark {r : Representation W Nat U E C} {s : DEMState W Nat U 
   funext x
   exact propext (hI x)
 
+/-! ## D-R6–D-R7 with D-R2: the horizon store suffices -/
+
+/-- D-R6–D-R7: a representation whose saved summaries are the horizon fold and whose issued
+    identities are the counter's represents the state, given its current summary, generation,
+    rights and arrivals: the base summary, the kept records and the counter replace the saved
+    and issued components. -/
+theorem represents_of_horizon_store {r : Representation W Nat U E C} {s : DEMState W Nat U E C} {H next : Nat}
+    (hH : HorizonAt s H) (hJ : LegalHistory ℓ M0 s.k.J) (hI : SequentialIssue s next)
+    (hcur : r.current = summarize M0 s.k.J) (hgen : r.generation = s.k.η)
+    (hsaved : r.saved = horizonSaved (summarize M0 (s.k.J.take H)) H (s.k.J.drop H))
+    (hiss : r.issued = fun x => x < next) (hright : r.right = s.right)
+    (harr : ∀ cre rt, s.right cre = some rt → ∀ p, ((identities M0 s.k.J).channel p.channel).isSome →
+      r.arrivals cre p = arrivals s.k.J rt.observedAt cre (identities M0 s.k.J).channel p) :
+    Represents M0 r s := by
+  refine ⟨hcur, hgen, fun i => ?_, hright, ?_, harr⟩
+  · rw [hsaved]; exact horizon_saved hH hJ i
+  · rw [hiss]; funext x; exact propext (hI x).symm
+
+/-- D-R6: under a horizon, the current summary is the fold of all kept records into the base. -/
+theorem horizon_current {s : DEMState W X U E C} {H : Nat} (hH : HorizonAt s H)
+    (hJ : LegalHistory ℓ M0 s.k.J) :
+    summarize M0 s.k.J = (s.k.J.drop H).foldl summaryStep (summarize M0 (s.k.J.take H)) := by
+  have hr : Restorable s s.k.J.length := (restorable_horizon hH _).2 ⟨hH.1, Nat.le_refl _⟩
+  have h := (horizon_saved hH hJ _).1 hr
+  have hlen : H + (s.k.J.drop H).length = s.k.J.length := by
+    rw [List.length_drop]; have := hH.1; omega
+  have hcond : H ≤ s.k.J.length ∧ s.k.J.length ≤ H + (s.k.J.drop H).length := ⟨hH.1, by rw [hlen]; exact Nat.le_refl _⟩
+  simp only [horizonSaved, hcond, and_self, ↓reduceIte, Option.some.injEq] at h
+  have htk : (s.k.J.drop H).take (s.k.J.length - H) = s.k.J.drop H :=
+    List.take_of_length_le (by rw [List.length_drop]; exact Nat.le_refl _)
+  rw [htk] at h
+  rw [h, List.take_of_length_le (Nat.le_refl _)]
+
+/-- **D-R2 for the horizon store.** Two reachable states of a sequential realization with one
+    horizon `H`, one base summary at `H`, the same kept records and the same counter, and the
+    same generation, rights and arrivals at held views, have one representation: so they have
+    the same transitions, with the same appended records, to states with one representation
+    (D-R2). The Store needs the base, the kept records and the counter, not every restorable
+    summary or issued identity. -/
+theorem horizon_store_sufficient (hv : Valid4 M0) {s1 s2 s1' : DEMState W Nat U E C} {l : Label W Nat U E C}
+    {r : Representation W Nat U E C} {H next : Nat}
+    (hs1 : DEMReachable ℓ M0 s1) (hs2 : DEMReachable ℓ M0 s2) (hR1 : Represents M0 r s1)
+    (hH1 : HorizonAt s1 H) (hH2 : HorizonAt s2 H) (hI1 : SequentialIssue s1 next) (hI2 : SequentialIssue s2 next)
+    (hbase : summarize M0 (s1.k.J.take H) = summarize M0 (s2.k.J.take H)) (hkept : s1.k.J.drop H = s2.k.J.drop H)
+    (hgen : s1.k.η = s2.k.η) (hright : s1.right = s2.right)
+    (harr : ∀ cre rt, s2.right cre = some rt → ∀ p, ((identities M0 s2.k.J).channel p.channel).isSome →
+      r.arrivals cre p = arrivals s2.k.J rt.observedAt cre (identities M0 s2.k.J).channel p)
+    (h : DEMStep ℓ M0 s1 l s1') :
+    ∃ (s2' : DEMState W Nat U E C) (r' : Representation W Nat U E C) (o : Option (Record U E C)),
+      DEMStep ℓ M0 s2 l s2' ∧ Represents M0 r' s1' ∧ Represents M0 r' s2' ∧
+      ((∀ i, l ≠ .restore i) → s1'.k.J = s1.k.J ++ o.toList ∧ s2'.k.J = s2.k.J ++ o.toList) := by
+  have hJ1 := (reachableFacts hv hs1).legal
+  have hJ2 := (reachableFacts hv hs2).legal
+  have hR2 : Represents M0 r s2 := by
+    refine represents_of_horizon_store hH2 hJ2 hI2 ?_ (hR1.generation.trans hgen) ?_
+      (issued_watermark hR1 hI1) (hR1.right.trans hright) harr
+    · rw [hR1.current, horizon_current hH1 hJ1, horizon_current hH2 hJ2, hbase, hkept]
+    · rw [horizon_represents hR1 hH1 hJ1, hbase, hkept]
+  exact representation_sufficient hv hs1 hs2 hR1 hR2 h
+
 end Entelia.Distributed

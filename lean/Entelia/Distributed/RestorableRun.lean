@@ -239,7 +239,8 @@ theorem bounded_history_run :
     HorizonAt s5b 2 ∧ (∀ i, Restorable s5b i ↔ i = 2 ∨ i = 3) ∧
     (∀ r : Representation Nat Nat Nat Nat MaxNat, Represents M0 r s5b →
       r.saved = horizonSaved (summarize M0 k2.J) 2 [rec5] ∧
-      ((r.saved 2).map Summary.M) = some k2.M) ∧
+      ((r.saved 2).map Summary.M) = some k2.M ∧
+      r.saved 3 = some ([rec5].foldl summaryStep (summarize M0 k2.J)) ∧ ((r.saved 3).map Summary.M) = some k3.M) ∧
     (∀ s', ¬ DEMStep ℓ M0 s5b (.restore 1) s') ∧
     HorizonAt s6b 2 ∧ s6b.k.M = k2.M ∧
     (∀ r : Representation Nat Nat Nat Nat MaxNat, Represents M0 r s6b →
@@ -262,13 +263,25 @@ theorem bounded_history_run :
   · have hsaved := horizon_represents_of_reachable valid_M0 reachable5b hR hH5
     have hJ : s5b.k.J = k3.J := rfl
     rw [hJ, htake, hdrop] at hsaved
-    refine ⟨hsaved, ?_⟩
-    rw [hsaved]
-    show (if 2 ≤ 2 ∧ 2 ≤ 2 + 1 then some ((([rec5] : List (Record Nat Nat MaxNat)).take 0).foldl
-      summaryStep (summarize M0 k2.J)) else none).map Summary.M = some k2.M
-    have hc : (2 ≤ 2 ∧ 2 ≤ 2 + 1) := by decide
-    simp only [hc, ↓reduceIte, List.take_zero, List.foldl_nil, Option.map_some]
-    exact congrArg some hk2
+    have h3 : r.saved 3 = some ([rec5].foldl summaryStep (summarize M0 k2.J)) := by
+      rw [hsaved]
+      show (if 2 ≤ 3 ∧ 3 ≤ 2 + 1 then some ((([rec5] : List (Record Nat Nat MaxNat)).take (3 - 2)).foldl
+        summaryStep (summarize M0 k2.J)) else none) = _
+      have hc : (2 ≤ 3 ∧ 3 ≤ 2 + 1) := by decide
+      simp only [hc]
+      rfl
+    have hr3 : Restorable s5b 3 := (restorable_horizon hH5 3).2 ⟨by decide, by rw [hlen5]; exact Nat.le_refl _⟩
+    have hk3 : replay M0 k3.J = k3.M := (reachableFacts valid_M0 reachable5b).replay
+    refine ⟨hsaved, ?_, h3, ?_⟩
+    · rw [hsaved]
+      show (if 2 ≤ 2 ∧ 2 ≤ 2 + 1 then some ((([rec5] : List (Record Nat Nat MaxNat)).take 0).foldl
+        summaryStep (summarize M0 k2.J)) else none).map Summary.M = some k2.M
+      have hc : (2 ≤ 2 ∧ 2 ≤ 2 + 1) := by decide
+      simp only [hc, List.take_zero, List.foldl_nil]
+      exact congrArg some hk2
+    · rw [(hR.saved 3).1 hr3]
+      show some (replay M0 (k3.J.take 3)) = some k3.M
+      rw [List.take_of_length_le (by rw [← hJ, hlen5]; exact Nat.le_refl _), hk3]
   · obtain ⟨hHi, _⟩ := horizon_restore hH5 h
     exact absurd hHi (by decide)
   · exact horizon_step hH5 restore_to_horizon fun _ hc => by cases hc

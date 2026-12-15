@@ -405,6 +405,9 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Distributed.sequentialIssue_acquire
 #print axioms Entelia.Distributed.sequentialIssue_step
 #print axioms Entelia.Distributed.issued_watermark
+#print axioms Entelia.Distributed.represents_of_horizon_store
+#print axioms Entelia.Distributed.horizon_current
+#print axioms Entelia.Distributed.horizon_store_sufficient
 #print axioms Entelia.Distributed.Run.horizon4
 #print axioms Entelia.Distributed.Run.horizon_under_held_rights
 #print axioms Entelia.Distributed.Run.sequential4
