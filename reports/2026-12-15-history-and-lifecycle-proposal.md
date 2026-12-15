@@ -1,6 +1,6 @@
 # Bounded history and information lifetime
 
-**Proposal, revision 7, 2026-12-15, branch `feature/bounded-history`, base `develop` at `5092933`.**
+**Proposal, revision 8, 2026-12-15, branch `feature/bounded-history`, base `develop` at `5092933`.**
 
 Revisions:
 - **Revisions 1–2** (`262b94c`, `ed4b82b`) proposed deleting history: record stamps, restore to a
@@ -9,7 +9,7 @@ Revisions:
   - replaced that with state restoration as a new execution;
   - added bounded history;
   - aligned with the Engine's retention design.
-- **Revision 6** (this one) follows the user's review of revision 5:
+- **Revision 6** follows the user's review of revision 5:
   - **the formal model is established on its own terms, not fitted to the Engine;**
   - the proposal is reduced to the two questions that need new results (§0);
   - everything else is cited as an application of existing results (§3);
@@ -25,6 +25,8 @@ Revisions:
   - closed ends are not reclaimed;
   - no standard program uses release.
   Release bounds are done (`e4162c2`). The other three need the decisions in §6.
+- **Revision 8** (this one) follows two reviews of `ba02de5`: contract generalizations, witness
+  corrections and the general form of `ClosedNotHeld` (§7). Nothing in it is formalized yet.
 
 The user approved the direction and asked for the formalization to start. The four answers are in
 §4. Stage 1 (§5) is the first to be formalized.
@@ -384,6 +386,156 @@ Following the review of revision 7:
   drops the closing commit drops the close from the retained history too.
 - **6.2, release bounds.** `releaseBound_monotone` now holds along commits that do not close the
   end's channel: monotone over the end's lifetime.
+
+## 7. Revision 8: generalizations after the review of `ba02de5`
+
+Two reviews of `ba02de5` judge Foundation through DEM final and ask for three kinds of change:
+contract clauses that fix a realization choice (§7.1, §7.2), wording that claims more than is
+proved (§7.3, §7.4), and witness corrections (§7.5). While working on the first review, the
+hypothesis `ClosedNotHeld` of the releasing Tool's theorem turned out to be false on some CEM runs
+(§7.6). No new abstraction, layer or model is proposed. Nothing here is formalized: each item waits
+for the user's decision.
+
+### 7.1 I0: several acknowledgements in one commit (contract, rule 2)
+
+**Problem.** I0 grounds a newly retired key in *the* acknowledgement recorded in data
+(`acknowledgement : C → Option Inp`, the last one). A commit that admits two acknowledgements
+whose key sets do not nest cannot meet it, unless the program makes up one combined
+acknowledgement. What I0 needs is only
+
+$$\mathrm{Retired}'\setminus\mathrm{Retired}\subseteq\{\kappa \mid \text{some acknowledgement admitted in the commit, authorized for the principal, acknowledges }\kappa\}.$$
+
+**Proposal.** Replace the field with a predicate `acknowledged : C → Inp → Prop`, the
+acknowledgements recorded in the data. Clause 5 of `RecordMonotone` becomes: if $\kappa$ is
+retired at the end of the commit and not in the view, some $m$ with `acknowledged d' m` and not
+`acknowledged d m` acknowledges $\kappa$ and is `BoundAuthorized` for the view's principal and
+delegations. Keeping only the last one is the witness's choice: `acknowledged d m := ack d = some m`.
+
+**Four answers.**
+- *Why necessary:* the current clause excludes correct programs that admit several
+  acknowledgements in one commit.
+- *Why this model:* it is SEL7.3's own contract; nothing below SEL changes.
+- *Why not derivable:* the contract sees only data, so the grounding must be recorded there.
+  That is why I0 keeps the acknowledgement at all; only its arity is a choice.
+- *What it excludes:* nothing the current clause admits. A program that does not clear old
+  acknowledgements keeps them, which is its own representation choice.
+
+**Affected.** `Session.lean` (field, clause 5), `IngressRecord.lean` (`retired_step`,
+`record_introduced`, SEL-16 (ii)), `Witness/UserExecutor.lean`, `Witness/AcknowledgingUser.lean`,
+`Runs/IngressRetirement.lean`, `Runs/AcknowledgedCancellation.lean`, `spec/sel.md` I0 and its
+table row, the paper's User executor paragraph.
+
+### 7.2 T0: removal at or after the close (contract, rule 2)
+
+**Problem.** T0 clauses 1 and 3 allow removing an end's settled entries and dropping its released
+keys only in the commit that closes the end's channel (`ClosesChannel cm cb`). Removing them in a
+later commit is equally safe: after the close no new entry is allowed for the end, so nothing the
+caller relies on is lost by waiting. The clause fixes the time of removal, which is a realization
+choice.
+
+**Proposal.** In clauses 1 and 3, replace "this commit closes $\bar c$'s channel" by "a commit of
+the retained history at or before this one closes $\bar c$'s channel", the form SEL-3 item 2
+already has ($\exists i\le k$). The new-entry restriction (no earlier close) is unchanged.
+
+**Four answers.**
+- *Why necessary:* the current clause excludes a Tool that closes now and reclaims later
+  (batching, a background cleanup), which is safe.
+- *Why this model:* SEL4 T0.
+- *Why not derivable:* the clause itself names the commit.
+- *What it excludes:* nothing the current clause admits. Removal is still allowed only for ends
+  whose channel was closed in the retained history, so a restore that drops the close drops the
+  permission with it.
+
+**Affected.** `Tool.lean` (clauses 1, 3), `Proofs/ToolRecord.lean` (`EndBlocked`,
+`removed_next`, `done_forward`, `entry_forward`), `Proofs/ReleaseBound.lean`
+(`releaseBound_monotone`: monotone while no close is in the retained history), the releasing
+Tool witness, `spec/sel.md` T0 text.
+
+### 7.3 Release and external effects (wording only)
+
+`spec/sel.md` SEL3 says a released key is "never executed again". What is proved is narrower and
+stays so:
+- a released key never takes a new entry (SEL-3 item 6), so no new invocation is recorded for it;
+- a recorded result is never changed, only removed (T0, SEL-3 item 2): a key has at most one result;
+- an `intent` recorded before the release may still complete: that is the end of an existing
+  invocation, not a new one.
+
+Whether an external effect is performed again is the existing external hypotheses' ($H_{\mathcal
+F_T}$, $H_{\mathrm{NR}}$), not a consequence. The SEL3 Release paragraph, the release notes and
+the paper are reworded to say exactly this. No definition changes.
+
+### 7.4 CEM K4: what is served, not which policy serves it (wording only)
+
+Three scopes are independent: which points can be restored (D13), which past states can be
+observed, and which records can be read. K4 currently ties them to the horizon and says "a point
+that is not restorable has none", which claims more than the model needs.
+
+**Proposal.** K4 states only the correctness of what the Engine API serves:
+- a record served for position $i$ is $J[i]$;
+- a state served for point $i$ is $M_i=\operatorname{Replay}(M_0,J_{\le i})$;
+- a restore is to a restorable point only (D13).
+
+Which reads are served is the implementation's. The horizon is one realization, and D-R6
+(`horizon_records`) shows what it can serve: records after $H$, and the state at every restorable
+point by folding kept records into the base. K4 also separates the resource state $M_i$ from the
+summary $\Sigma_i$ that represents it (E13). No state, transition or definition changes.
+
+### 7.5 Witness corrections
+
+- **One bound per end (releasing Tool).** A release prepends `(c̄, max(low, n))` to the bound list,
+  so the list grows with the number of releases, though only the first entry is read. Correction:
+  replace the end's entry (`setLow`), and prove that the list has at most one entry per end
+  (`(low.map Prod.fst).Nodup`), kept by every handler and transition. The contract proofs do not
+  change, because they read the bound only through `lowOf`.
+- **Close only without open intents (releasing Tool, witness choice).** The witness may close a
+  channel while an `intent` for one of its ends remains. Its completion replies through that end,
+  so the intent can never complete and stays for good. Correction: the witness closes $e$ only
+  when no end of $e$ has an `intent`. This is not proposed for T0: the general contract keeps
+  allowing a Tool to close with unsettled intents, which it must keep.
+- **Representation.** Lists read by their first entry, a queue, one transition per commit and the
+  last acknowledgement are witness choices. They stay: witnesses are concrete programs whose state
+  is encoded in messages with decidable equality, so that CEM runs check them (rule 8), and no
+  contract depends on them. Their module comments list them as choices, and the spec's witness
+  table says the contracts are stated without them.
+
+### 7.6 `ClosedNotHeld` on general runs
+
+The releasing Tool's T0–T3 theorem assumes `ClosedNotHeld`: in the retained history, no view after
+a commit that closes a channel holds an end of it. The release run checks it directly. In general
+it is **false without canonical names**. `ClosesChannel` reads the commit's local step names, and
+a local name of a spawn is any name the view does not know. The CEM realizes it under a fresh
+name, but the local `close` still names the local one. A commit can therefore spawn and close
+under a local name equal to some other live channel $e$; if an end of $e$ is later transferred to
+the Tool, a later view holds it.
+
+**Proposal.** Prove `ClosedNotHeld` for the retained history of every executor whose commits have
+canonical names (K3.2), on runs from an initial state with initial names. These are the hypotheses
+SEL-15 and SEL-21 already state. The proof:
+1. under canonical names the realization renames nothing (`rpath_id_of_canonical`), so the
+   commit's `close e` closes the actual channel $e$;
+2. a held view owns only live ends (`HeldViewsRelated`), so a later retained view that holds an
+   end of $e$ means $e$ is live again in the replay of a journal that still contains the close
+   (the closing commit is retained);
+3. a name live after its close was allocated after it, but it was live before it: it is initial
+   (never allocated) or was allocated earlier, and no name is allocated by two commits
+   (`alloc_once`, `alloc_not_live_prefix`, CEM G3).
+
+This adds a theorem, not a definition. It is the run-level counterpart of the hypothesis and
+closes the gap the first review named. If §7.2 is adopted, the theorem is unchanged: it concerns
+new entries, not removal.
+
+### 7.7 Stages
+
+| Stage | Content | Depends on |
+|---|---|---|
+| 8a | §7.1 I0 several acknowledgements | approval |
+| 8b | §7.2 T0 removal at or after the close | approval |
+| 8c | §7.3, §7.4 wording | none |
+| 8d | §7.5 witness corrections, runs adapted | 8a, 8b |
+| 8e | §7.6 `ClosedNotHeld` under canonical names | 8b |
+
+Each stage ends with the gates, one commit and a push to `feature/bounded-history`. No release,
+merge or tag.
 
 ## Appendix: why rolling back part of the system is not a machine feature
 
