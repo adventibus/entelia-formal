@@ -383,6 +383,11 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Distributed.writes_commute
 #print axioms Entelia.Distributed.realizationWalk_shift
 #print axioms Entelia.Distributed.realizeWith_after_writes
+#print axioms Entelia.Distributed.swap_channel
+#print axioms Entelia.Distributed.swap_executor
+#print axioms Entelia.Distributed.commits_commute
+#print axioms Entelia.Distributed.Run.shifted_record
+#print axioms Entelia.Distributed.Run.commits_commute_on_run
 #print axioms Entelia.Distributed.Run.nothing_restorable
 #print axioms Entelia.Distributed.Run.restore_current_refused
 #print axioms Entelia.Distributed.Run.only_new_point

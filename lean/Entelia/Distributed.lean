@@ -35,8 +35,10 @@ import Entelia.Distributed.Proofs.Locality
 import Entelia.Distributed.Proofs.Additivity
 import Entelia.Distributed.Proofs.Shift
 import Entelia.Distributed.Proofs.WriteCommutation
+import Entelia.Distributed.Proofs.CommitCommutation
 import Entelia.Distributed.Parts
 import Entelia.Distributed.DistributedExecution
 import Entelia.Distributed.Proofs.Retention
 import Entelia.Distributed.Run
+import Entelia.Distributed.CommitCommutationRun
 import Entelia.Distributed.RestorableRun

@@ -269,3 +269,43 @@ Then:
 Hypotheses on the realized paths: realizations are existential, so the condition is stated on the
 pair `(wA, wB)` chosen at `s`. In the other order, `wA` is reused unchanged, and `wB` becomes
 `shiftReads (writes of wA) wB`.
+
+## 9. Result: `commits_commute` (proved, no new definition)
+
+`lean/Entelia/Distributed/Proofs/CommitCommutation.lean`.
+
+**Hypotheses.**
+- `s` is reachable.
+- `creA ≠ creB` hold rights, with local executions `lwA` and `lwB` realized at `s` by `tA` and `tB`.
+- The footprints lie in domains `D₁` and `D₂` that share no executor, and that contain their actors
+  and the channels of their views.
+- On the channels both domains name, `tA` only writes and `tB` only reads and writes.
+
+**Conclusions.**
+1. **Applicability, same local executions.**
+   - `s →A s₁ →B s₁₂`, with B realized by `shiftReads (writes of tA) tB` from B's arrivals plus
+     A's increment.
+   - `s →B s₂ →A s₂₁`, with A realized by `tA` unchanged: A reads nothing B writes, so the shift is
+     the identity on `tA`.
+2. **Same execution effect.** `s₁₂` and `s₂₁` have the same resources, rights (including
+   `observedAt`), issued identities, forgotten points and generation.
+3. **Arrivals.** Every held right has the same arrivals at every endpoint in both histories. Each
+   is computed from its own history and its own observation cut.
+4. **Identities.** Every channel and executor identity is the same in both histories, or it is the
+   same allocation occurrence, numbered `len+1` in one history and `len+2` in the other.
+   - `swap_channel` also shows that a channel one commit allocates is untouched by the other.
+   - The histories differ, and each keeps its own saved summaries.
+
+The key lemmas are:
+- `identitiesPath_channel_reindex` / `_executor_reindex`: one record's identities at positions `i`
+  and `i'`;
+- `identitiesPath_*_untouched`: steps that never create, close or end a name keep its identity;
+- `arrivals_two_{old,mid,new}`.
+
+**Non-vacuous** (`CommitCommutationRun.lean`).
+- At the concrete run's state `s3`, right 1 writes 3 on `0⁻` and right 0 reads 5 from `0⁺`, in
+  `(ℕ, max, 0)`. That is the review's counterexample setting.
+- `commits_commute_on_run`: both orders are reachable, with equal resources and rights and
+  different journals.
+- `shifted_record`: the record the run actually commits in step 4–5 order (`t0a`, remainder 3) is
+  exactly the shift of right 0's execution at `s3` (`t0`, remainder 0).
