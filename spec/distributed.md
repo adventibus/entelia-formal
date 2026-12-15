@@ -532,3 +532,60 @@ $$\operatorname{saved}(i)=\begin{cases}\operatorname{foldl}\ \operatorname{summa
 
 **Above the DEM.** The CEM's Engine API gains $\mathsf{forget}$ (K4). The SEM, Core and SEL state their guarantees over runs and the journal, with restores taken universally; no statement requires a point to stay restorable, so their statements are unchanged and cover runs with $\mathsf{forget}$.
 
+
+## D14. Parts and distributed executions (definitions)
+
+This section defines what a party holds of a representation and when a set of transitions applied
+by several parties is a valid distributed execution. It adds no state, transition or label: every
+event is a `RepStep` (D13), and validity refers to no global run.
+
+**Items and parts.** An *item* is one of: a channel $e$ (its endpoints' owners and payloads, and
+its identity); an executor name $a$ (its data, identity and declaration); the endpoint set of $a$;
+the right of an executor identity $c$; the arrivals of the right of $c$ at the endpoints of a
+channel $e$; the issue of a right identity $x$. A *part* $P$ is a set of items.
+$r\approx_P r'$: the representations agree on every item of $P$; rights are compared up to
+position (holder, identity, number, and views that agree in the sense of D2, not the observation
+position). Two parts compose by any representation that agrees with both; no operation merges
+representations, and parts may overlap.
+
+**Positions** are kept apart from parts: the current length, the saved summaries, the observation
+position of a right, and the record index inside an allocated identity. They are fixed by the
+order of records. $\mathrm{WellPositioned}(r)$: every held right was observed, and every channel
+allocated, no later than the current length.
+
+**What a transition reads and changes**, $\pi$ and $\delta$ (for a commit, of the execution it
+records, each step at the state before it, E14):
+
+| Transition | Reads ($\pi$) | Changes ($\delta$) | Positions it reads |
+|---|---|---|---|
+| acquire$(c,w,x)$ | the names of identity $c$, their endpoint sets and the channels of their endpoints, right $c$, issue $x$ | right $c$, its arrivals, issue $x$ | — |
+| release$(c,w,x)$ | right $c$ | right $c$ | — |
+| revoke$(c)$ | — | right $c$ | — |
+| commit of $c$, execution $\varepsilon$ | the names of identity $c$, right $c$, the footprint of $\varepsilon$, the arrivals of $c$ there | right $c$, the names of identity $c$, the changes of $\varepsilon$, the endpoint sets it moves, every right's arrivals at the channels it changes | the generation; the length if $\varepsilon$ allocates |
+| forget$(i)$ | — | — | the length |
+| restore$(i)$ | everything | everything | the saved summaries (D-5) |
+
+**Valid distributed execution.** Events $\mathit{ev}_0,\dots,\mathit{ev}_{m-1}$ are numbered in
+the order they are generated; each is a transition with its record and the partial representations
+$\mathit{pre}_j$, $\mathit{post}_j$ its party holds before and after it. $\mathrm{knows}(i,j)$:
+event $j$ has received what event $i$ changed. The execution is valid from $r_0$ when:
+
+1. an event knows only earlier events, and knowledge is transitive;
+2. no event is a restore (a restore is a global point, D-5, between distributed executions);
+3. each event is a transition of its own partial representation: $\mathit{pre}_j\to\mathit{post}_j$, and $\mathit{pre}_j$ is well positioned;
+4. each item $j$ reads comes from the last event $j$ knows that changed it, or, if none, from $r_0$: $\mathit{pre}_j$ agrees there with that event's $\mathit{post}$ (or with $r_0$), and every other known event that changed it is known by that event;
+5. events that conflict on an item (one changes what the other reads or changes) know one another, in the order they were generated;
+6. an event that reads positions (an allocating commit, a forget) is ordered by knowledge with every commit and every such event, and its length is the initial length plus the number of commits it knows;
+7. every event has the initial generation.
+
+Condition 4 says that a party acts only on what it holds or has received; condition 5 that
+conflicting information is exchanged in one order; condition 6 that positions are fixed exactly
+where a transition reads them. Nothing requires the events to be legal in the order they are
+numbered, or on any global state.
+
+| Specification | Lean (`Distributed/Parts.lean`, `Distributed/DistributedExecution.lean`) |
+|---|---|
+| item, part, $\approx_P$, rights up to position | `PartItem`, `Part`, `Representation.AgreeOn`, `RightAgree` |
+| positions | `Representation.WellPositioned`, `PositionsFor` |
+| $\pi$, $\delta$ | `transitionReads`, `transitionChanges` (with `pathFootprint`, `pathChanges`, `pathOwnerChanges`, `PathAllocates`) |
+| event, valid distributed execution | `Event`, `ValidExecution` |

@@ -32,6 +32,8 @@ import Entelia.Distributed.Representation
 import Entelia.Distributed.Proofs.Representation
 import Entelia.Distributed.Proofs.ViewOrigin
 import Entelia.Distributed.Proofs.Locality
+import Entelia.Distributed.Parts
+import Entelia.Distributed.DistributedExecution
 import Entelia.Distributed.Proofs.Retention
 import Entelia.Distributed.Run
 import Entelia.Distributed.RestorableRun
