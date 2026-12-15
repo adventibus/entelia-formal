@@ -391,6 +391,15 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Distributed.horizon_represents
 #print axioms Entelia.Distributed.horizon_represents_of_reachable
 #print axioms Entelia.Distributed.horizon_records
+#print axioms Entelia.Distributed.horizon_commit
+#print axioms Entelia.Distributed.horizon_represents_commit
+#print axioms Entelia.Distributed.horizon_restore
+#print axioms Entelia.Distributed.horizon_represents_restore
+#print axioms Entelia.Distributed.horizon_base_advance
+#print axioms Entelia.Distributed.horizon_represents_advance
+#print axioms Entelia.Distributed.Run.commit_under_horizon
+#print axioms Entelia.Distributed.Run.restore_to_horizon
+#print axioms Entelia.Distributed.Run.bounded_history_run
 #print axioms Entelia.Distributed.sequentialIssue_init
 #print axioms Entelia.Distributed.sequentialIssue_fresh
 #print axioms Entelia.Distributed.sequentialIssue_acquire

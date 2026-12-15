@@ -155,6 +155,97 @@ theorem horizon_records (J : List (Record U E C)) {H a : Nat} (ha : H ≤ a) (m 
     ((J.drop H).drop (a - H)).take m = (J.drop a).take m := by
   rw [List.drop_drop, Nat.add_sub_cancel' ha]
 
+/-! ## D-R6: the horizon representation under transitions
+
+The Store's base and kept records change only as follows: a commit appends its record to the
+kept records; a restore to `i` cuts the kept records at `i`; moving the horizon folds the first
+kept records into the base and drops them. The base is otherwise unchanged. -/
+
+/-- `drop H ∘ take i = take (i - H) ∘ drop H` for `H ≤ i`, proved by induction (the library's
+    form uses choice). -/
+theorem drop_take_sub {α : Type} : ∀ (l : List α) (H i : Nat), H ≤ i →
+    (l.take i).drop H = (l.drop H).take (i - H)
+  | l, 0, i, _ => by simp
+  | [], _ + 1, _, _ => by simp
+  | _ :: _, _ + 1, 0, h => absurd h (Nat.not_succ_le_zero _)
+  | _ :: l, H + 1, i + 1, h => by
+    rw [List.take_succ_cons, List.drop_succ_cons, List.drop_succ_cons, Nat.add_sub_add_right]
+    exact drop_take_sub l H i (Nat.le_of_succ_le_succ h)
+
+/-- D-R6, commit: the journal gains one record; the base is unchanged and the kept records gain
+    that record. -/
+theorem horizon_commit {s s' : DEMState W X U E C} {cre : ExecutorIdentity U} {w : W} {x : X}
+    {n : Nat} {lw : List (LocalStep E C)} {H : Nat} (hH : HorizonAt s H)
+    (h : DEMStep ℓ M0 s (.commit cre w x n lw) s') :
+    ∃ rec, s'.k.J = s.k.J ++ [rec] ∧ s'.k.J.take H = s.k.J.take H ∧
+      s'.k.J.drop H = s.k.J.drop H ++ [rec] := by
+  have hJ : ∃ rec, s'.k.J = s.k.J ++ [rec] := by
+    cases h with
+    | commit _ _ _ _ hc _ => obtain ⟨_, _, _, hJ, _⟩ := hc; exact ⟨_, hJ⟩
+    | commitEmpty _ _ _ hce => obtain ⟨_, _, _, _, hJ, _⟩ := hce; exact ⟨_, hJ⟩
+  obtain ⟨rec, hJ⟩ := hJ
+  exact ⟨rec, hJ, by rw [hJ, List.take_append_of_le_length hH.1],
+    by rw [hJ, List.drop_append_of_le_length hH.1]⟩
+
+/-- D-R6, commit: every representation after the commit has the saved summaries of the same
+    base and the kept records extended by the commit's record. -/
+theorem horizon_represents_commit {r' : Representation W X U E C} {s s' : DEMState W X U E C}
+    {cre : ExecutorIdentity U} {w : W} {x : X} {n : Nat} {lw : List (LocalStep E C)} {H : Nat}
+    (hH : HorizonAt s H) (h : DEMStep ℓ M0 s (.commit cre w x n lw) s') (hR' : Represents M0 r' s')
+    (hJ' : LegalHistory ℓ M0 s'.k.J) :
+    ∃ rec, s'.k.J = s.k.J ++ [rec] ∧
+      r'.saved = horizonSaved (summarize M0 (s.k.J.take H)) H (s.k.J.drop H ++ [rec]) := by
+  obtain ⟨rec, hJ, ht, hd⟩ := horizon_commit hH h
+  refine ⟨rec, hJ, ?_⟩
+  rw [horizon_represents hR' (horizon_step hH h fun _ hc => by cases hc) hJ', ht, hd]
+
+/-- D-R6, restore to `i`: `i` is not below the horizon; the base is unchanged and the kept
+    records are cut at `i`. -/
+theorem horizon_restore {s s' : DEMState W X U E C} {i H : Nat} (hH : HorizonAt s H)
+    (h : DEMStep ℓ M0 s (.restore i) s') :
+    H ≤ i ∧ s'.k.J.take H = s.k.J.take H ∧ s'.k.J.drop H = (s.k.J.drop H).take (i - H) := by
+  cases h with
+  | restore hr hi0 =>
+    obtain ⟨_, rfl⟩ := hr
+    have hHi : H ≤ i := Nat.not_lt.1 fun hlt => hi0 ((hH.2 i).2 hlt)
+    refine ⟨hHi, ?_, drop_take_sub _ _ _ hHi⟩
+    show (s.k.J.take i).take H = s.k.J.take H
+    rw [List.take_take, Nat.min_eq_left hHi]
+
+/-- D-R6, restore: every representation after the restore has the saved summaries of the same
+    base and the kept records cut at `i`. -/
+theorem horizon_represents_restore {r' : Representation W X U E C} {s s' : DEMState W X U E C}
+    {i H : Nat} (hH : HorizonAt s H) (h : DEMStep ℓ M0 s (.restore i) s') (hR' : Represents M0 r' s')
+    (hJ' : LegalHistory ℓ M0 s'.k.J) :
+    r'.saved = horizonSaved (summarize M0 (s.k.J.take H)) H ((s.k.J.drop H).take (i - H)) := by
+  obtain ⟨_, ht, hd⟩ := horizon_restore hH h
+  rw [horizon_represents hR' (horizon_step hH h fun _ hc => by cases hc) hJ', ht, hd]
+
+/-- D-R6, moving the horizon by `d`: the new base is the fold of the first `d` kept records into
+    the old base, and the new kept records are the rest. -/
+theorem horizon_base_advance (J : List (Record U E C)) (hJ : LegalHistory ℓ M0 J) (H d : Nat) :
+    summarize M0 (J.take (H + d)) = ((J.drop H).take d).foldl summaryStep (summarize M0 (J.take H)) ∧
+      J.drop (H + d) = (J.drop H).drop d := by
+  have ht := take_add_drop J H d
+  have hlegal : LegalHistory ℓ M0 (J.take H ++ (J.drop H).take d) := by
+    rw [← ht]; exact legalFrom_take _ hJ
+  exact ⟨by rw [ht, summarize_append _ _ hlegal], by rw [List.drop_drop]⟩
+
+/-- D-R6, moving the horizon: after the forgets of `horizon_advance`, every representation has
+    the saved summaries of the advanced base and the remaining kept records. -/
+theorem horizon_represents_advance (hv : Valid4 M0) {s : DEMState W X U E C} {H d : Nat}
+    (hs : DEMReachable ℓ M0 s) (hH : HorizonAt s H) (hd : H + d ≤ s.k.J.length) :
+    ∃ s', (distributed ℓ M0).Steps s s' ∧ HorizonAt s' (H + d) ∧ s'.k = s.k ∧ s'.right = s.right ∧
+      ∀ r : Representation W X U E C, Represents M0 r s' →
+        r.saved = horizonSaved (((s.k.J.drop H).take d).foldl summaryStep (summarize M0 (s.k.J.take H)))
+          (H + d) ((s.k.J.drop H).drop d) := by
+  obtain ⟨s', hs', hH', hk, hr, _⟩ := horizon_advance (ℓ := ℓ) (M0 := M0) d hH hd
+  have hreach : DEMReachable ℓ M0 s' := StateMachine.Steps.trans hs hs'
+  have hJ := (reachableFacts hv hs).legal
+  obtain ⟨hb, hk'⟩ := horizon_base_advance s.k.J hJ H d
+  refine ⟨s', hs', hH', hk, hr, fun r hR => ?_⟩
+  rw [horizon_represents_of_reachable hv hreach hR hH', hk, hb, hk']
+
 /-! ## D-R7: a sequential realization of right identities -/
 
 /-- D13: the issued identities are exactly those below `next`. With `X = ℕ`, a realization that
