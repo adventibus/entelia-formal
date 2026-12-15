@@ -213,9 +213,9 @@ structure ValidSegment (ℓ : C → C → Prop) (M0 : RawState4 U E C) (s0 : DEM
       before a known commit that creates or ends it is known. -/
   identity : ∀ i j ei ej y, es[i]? = some ei → es[j]? = some ej → knows i j → ej.actor = some y →
     (∃ t ∈ ei.steps, CreatesOrEnds t y) → ∀ k ek, k < i → es[k]? = some ek → ek.IsCommit → knows k j
-  /-- A forgotten point is a position of the selected history: the commits before it are
-      known. -/
+  /-- A forgotten point is a position of the selected history: the commits whose records are
+      within it, after the initial journal, are known. -/
   point : ∀ j i, es[j]? = some (.forget i) → ∀ k ek, k < j → es[k]? = some ek → ek.IsCommit →
-    commitsBefore es k < i → knows k j
+    s0.k.J.length + commitsBefore es k < i → knows k j
 
 end Entelia.Distributed
