@@ -287,7 +287,7 @@ The DEM adds no EM restriction, no executor type, no program and no event log. T
 | D-L3 | D-V2 (`Proofs/OwnCommits`: a walk invariant), D-4 (`Proofs/Simulation`), D-T exactness (`Proofs/TerminationCondition`), D-I (`Proofs/ClosedViews`), D-T and the applicable commit (`Proofs/Transport`), the empty commit and D-W (`Proofs/EmptyCommit`), D-O (`Proofs/Observation`). |
 | D-L5 | A concrete run (`Run`), with $C=(\mathbb N,\max,0)$, which is not cancellative: two executors holding rights at once; several commits under one right; a right acquired at a position $j>0$ that sees $5$, then an arrival of $3$ that leaves the payload at $5+3=5$, so the payload does not show it, and a read of $5$ whose realization leaves the recorded arrival $3$ where the local residual is $0$; a revoked right and its stale proposal rejected; a commit that allocates under a local name that is an actual channel hidden from the executor, so that $\rho$ renames it to a fresh name and the updated view is the renamed one (D-4 at that state); a retried proposal rejected; a release; an acquire of a spawned executor whose view $\{2^-\}$ is not closed, so ending it is not a local execution under the right (`terminate_refused_open_view`), and a commit that transfers its endpoint to its parent; under the continued right no $\mathsf{term}$ is allowed (`terminate_refused_continued`); after a release, a fresh right with the closed (empty) view, where D-I holds (`closed_exact`), commits $\mathsf{term}$ and ends the right; a self-duplication and a self-transfer across a channel whose two ends are the executor's, with the new peer end and the transferred endpoint kept, in the view and actually (`self_targets`); an acquire of an executable executor, an empty commit $(3,(),\Lambda)$ after which $3$ is not executable, and an acquire of $3$ refused (`not_executable3`, `acquire_refused`); a restore that ends two held rights. |
 | D-L7 | Restorable points and the representation (D13): `Arrivals` (`arrivalsStep`, `RealizeWith`) and `Proofs/Arrivals`; `Proofs/Restorable` (D-R0, D-R1, D-R3); `Representation` and `Proofs/Representation` (D-R2: `representation_complete`, `representation_sound`, `representation_sufficient`; `represented_of_reachable`; `saved_only_current`); `Proofs/ViewOrigin` and `Proofs/Locality` (D-R2 on views: `own_commit_view_origin`, `repStep_agree`, `representationOnViews_complete`, `representationOnViews_sound`, `representationOnViews_sufficient`, `representedOnViews_of_reachable`, `representsOnViews_drop_arrivals`); the run `RestorableRun`: on the run of D-L5, the accumulated arrivals of right $0$ in every representation are the $3$ the payload does not show, and its commit is a transition of the representation (`arrivals_represented`, `commit_from_representation`); point $0$ forgotten, a restore to it refused, a second restore to $1$ accepted, opening generation $2$ (`restore_forgotten_refused`, `restored_twice`); with every earlier point forgotten, a representation keeps one saved summary (`one_saved_summary`); while two rights are held, every point up to the current one is forgotten, a restore to the current point is refused, the held right still commits, taking its arrival $3$ from any representation on views, and the new point is the only restorable one (`nothing_restorable`, `restore_current_refused`, `commit_after_forget`, `only_new_point`, `commit_from_view_representation`); `Proofs/Retention` (D-R5–D-R7); from the state with both rights held, the horizon moves to the current point $2$ by forgets with the rights unchanged, only $2$ stays restorable, and every representation derives its saved summaries from the base at $2$ with no kept record (`horizon_under_held_rights`); the issued identities $\{1,0\}$ there are the counter $2$ in every representation (`sequential4`, `issued_counter4`); with the horizon at $2$ and both rights held, the held right commits and the restorable points are $2$ and $3$; every representation keeps the base at $2$ and the commit's record, the state at $2$ rebuilt from the base is the run's state there, and the commit's record folded into the base gives the run's current state at $3$; a restore to $1$ is refused, and the restore to $2$ keeps the horizon, returns the run to that state and leaves the base with no kept record (`bounded_history_run`). |
-| D-L8 | Additivity and commutation of commits (D14): `Proofs/Additivity` (D-A1–D-A3), `Proofs/Shift` (D-A4), `Proofs/WriteCommutation` (D-A5), `Proofs/CommitCommutation` (D-A6) and the run `CommitCommutationRun`. |
+| D-L8 | Additivity and commutation of commits (D14): `Proofs/Additivity` (D-A1–D-A3), `Proofs/ShiftedRealization` (D-A4), `Proofs/CommitCommutation` (D-A6) and the run `CommitCommutationRun`. |
 | D-L6 | Axiom audit (`Checks.lean`: only `propext` and `Quot.sound`), `leanchecker`, README. |
 
 ### Lean names
@@ -554,21 +554,13 @@ So arrivals are not determined by what a party has received. They are determined
 selected history at the right's observation and at the channel's allocation; within that cut, the
 contributions of other records add in any order.
 
-**Executions under shifted payloads.** $\operatorname{shift}_\Delta(\varepsilon)$ is $\varepsilon$
-with each $\mathsf{read}(q,u,v)$ replaced by $\mathsf{read}(q,u+\Delta(q),v)$. A step *keeps*
-$\Delta$ unless it spawns, duplicates or closes a channel with an endpoint where $\Delta\neq0$.
-$M'$ is $M$ *shifted by* $\Delta$ on a domain $D$ when they have the same owners and private data
-on $D$ and every payload of $M'$ at an endpoint of $D$ is that of $M$ plus $\Delta$.
+**Realization under larger arrivals.** E14 gives the EM facts: an execution stays legal on a
+state whose payloads are larger, once its reads keep the difference as remainder (E-F6), and a
+writer commutes with an execution that only reads and writes on their shared channels (E-F7).
 
 | ID | Statement |
 |---|---|
-| D-A4 (shift) | Let $\operatorname{ExecPath}(M,a,\varepsilon)$ with every step's footprint in $D$, every step keeping $\Delta$, and $M'$ shifted by $\Delta$ on $D$. Then $\operatorname{ExecPath}(M',a,\operatorname{shift}_\Delta(\varepsilon))$, and the results are again shifted by $\Delta$ on $D$. |
-| D-A5 (writers and readers) | Let $\varepsilon_1,\varepsilon_2$ be executions of $a_1,a_2$ from $M$ with footprints in $D_1,D_2$, where $D_1$ and $D_2$ share no executor. On the channels both name, $\varepsilon_1$ only writes and $\varepsilon_2$ only reads and writes. With $\Delta(p)$ what $\varepsilon_1$ writes to $p$: $\operatorname{shift}_\Delta(\varepsilon_2)$ is an execution of $a_2$ after $\varepsilon_1$, $\varepsilon_1$ is an execution of $a_1$ after $\varepsilon_2$, and both orders reach the same state. A realization of a local execution at $M$ from arrivals $\alpha$ is, shifted, a realization after $\varepsilon_1$ from arrivals $\alpha$ plus what $\varepsilon_1$ writes to each endpoint's dual. |
-
-D-A5 extends E-F5 (disjoint footprints) to shared channels. On a shared payload a read keeps
-more as remainder after a write; the record differs, the local execution does not. E14's
-counterexample is the same pair recorded in the other order, where the read does not keep the
-write. The only steps that do not tolerate a shift need a payload to be zero or create one.
+| D-A4 (realization) | Under E-F7's conditions, a realization of a local execution at $M$ from arrivals $\alpha$ is, with its reads shifted by $\varepsilon_1$'s writes, a realization after $\varepsilon_1$ from arrivals $\alpha$ plus what $\varepsilon_1$ writes to each endpoint's dual. |
 
 **D-A6 (two commits in either order).** Let $e$ be reachable. Let $\mathrm{cre}_A\ne\mathrm{cre}_B$
 hold rights whose local executions $\lambda_A,\lambda_B$ are realized at $e$ by $\varepsilon_A$ and
@@ -576,7 +568,7 @@ $\varepsilon_B$. Let their footprints lie in $D_1$ and $D_2$, which share no exe
 actors and the channels of the views. Let $\varepsilon_A$ only write, and $\varepsilon_B$ only read
 and write, on the channels both name. Then:
 
-1. $e\to_A e_1\to_B e_{12}$, with $B$ committing $\lambda_B$ realized by $\operatorname{shift}_\Delta(\varepsilon_B)$ ($\Delta$: $\varepsilon_A$'s writes); and $e\to_B e_2\to_A e_{21}$, with $A$ committing $\lambda_A$ realized by $\varepsilon_A$. The local executions are not recomputed.
+1. $e\to_A e_1\to_B e_{12}$, with $B$ committing $\lambda_B$ realized by $\operatorname{shift}_\Delta(\varepsilon_B)$ ($\Delta$: $\varepsilon_A$'s writes, E-F6); and $e\to_B e_2\to_A e_{21}$, with $A$ committing $\lambda_A$ realized by $\varepsilon_A$. The local executions are not recomputed.
 2. $e_{12}$ and $e_{21}$ have the same resource state, rights (observation positions included), issued identities, forgotten points and generation.
 3. Every held right has the same arrivals at every endpoint in both, each computed from its own journal.
 4. Every channel and executor identity is the same in both, or the same allocation occurrence, numbered by its record's position in each journal ($\lvert J\rvert+1$ in one, $\lvert J\rvert+2$ in the other).
@@ -590,8 +582,7 @@ necessary.
 | D-A1, the increment | `arrivals_perm`, `increment` (`Proofs/Additivity`) |
 | D-A2 | `representationAppend_arrivals`, `representationAppend_arrivals_unheld`, `represented_positions` |
 | D-A3 | `repStep_length_le`, `forget_after` |
-| $\operatorname{shift}_\Delta$, keeps, shifted on $D$, D-A4 | `shiftReads`, `KeepsShift`, `ShiftedOn`, `shift_path` (`Proofs/Shift`) |
-| D-A5 | `Touches`, `IsWrite`, `ReadsOrWrites`, `writes_commute`, `realizeWith_after_writes` (`Proofs/WriteCommutation`) |
+| D-A4 | `realizationWalk_shift`, `realizeWith_after_writes` (`Proofs/ShiftedRealization`) |
 | D-A6 | `commits_commute`, `swap_channel`, `swap_executor` (`Proofs/CommitCommutation`) |
 | D-A6 on the run | `commits_commute_on_run`, `shifted_record` (`CommitCommutationRun`) |
 

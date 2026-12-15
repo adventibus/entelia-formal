@@ -642,6 +642,25 @@ legal in $M$, and the read then the write is legal; after the write $h(e^+)=8\ne
 recorded read is no longer legal. The order of steps on a shared payload is part of their
 meaning, and E-F5 gives no order to such steps.
 
+**Shared payloads.** $\operatorname{writes}(p,\varepsilon)$ is the sum of what the steps of
+$\varepsilon$ write to $p$. $\operatorname{shift}_\Delta(\varepsilon)$ is $\varepsilon$ with each
+$\mathsf{read}(q,u,v)$ replaced by $\mathsf{read}(q,u+\Delta(q),v)$. A step *keeps* $\Delta$ unless it
+spawns, duplicates or closes a channel with an endpoint where $\Delta\neq0$. $M'$ is $M$ *shifted by*
+$\Delta$ on $D$ when they have the same owners and private data on $D$ and every payload of $M'$ at
+an endpoint of $D$ is that of $M$ plus $\Delta$.
+
+| Theorem | Statement |
+|---|---|
+| E-F6 (shift) | Let $\operatorname{ExecPath}(M,a,\varepsilon)$ with every step's footprint in $D$ and every step keeping $\Delta$, and $M'$ shifted by $\Delta$ on $D$. Then $\operatorname{ExecPath}(M',a,\operatorname{shift}_\Delta(\varepsilon))$, and the results are again shifted by $\Delta$ on $D$. |
+| E-F7 (writers and readers) | Let $\varepsilon_1,\varepsilon_2$ be executions of $a_1,a_2$ from $M$ with footprints in $D_1,D_2$, which share no executor; on the channels both name, $\varepsilon_1$ only writes and $\varepsilon_2$ only reads and writes. With $\Delta(p)=\operatorname{writes}(p,\varepsilon_1)$: $\operatorname{shift}_\Delta(\varepsilon_2)$ is an execution of $a_2$ from $\operatorname{ApplyPath}(M,\varepsilon_1)$, $\varepsilon_1$ is an execution of $a_1$ from $\operatorname{ApplyPath}(M,\varepsilon_2)$, and both orders reach the same state. |
+
+E-F7 extends E-F5 to shared channels: the read keeps more as remainder after the write. In the
+counterexample above, the read recorded after the write is the shifted one,
+$\mathsf{read}(e^+,0+3,5)$, which is legal; the recorded $\mathsf{read}(e^+,0,5)$ is not. The steps that do
+not tolerate a shift need a payload to be zero or create one. The identities a record assigns
+depend on its position only through its allocation occurrences (`identitiesPath_channel_reindex`,
+`identitiesPath_executor_reindex`).
+
 | Specification | Lean (`Execution/Locality.lean`, `Execution/Proofs/Locality.lean`, `Execution/Proofs/Commutation.lean`) |
 |---|---|
 | $D$, $\approx_D$, $\phi$, $\delta$ | `Domain`, `AgreeOn`, `footprint`, `changes` |
@@ -651,3 +670,7 @@ meaning, and E-F5 gives no order to such steps.
 | E-F4 | `execution_parts` |
 | E-F5 | `executions_commute` |
 | the counterexample | `Commutation.read_write_order` |
+| writes, shift, keeps, shifted on $D$ | `writesTo`, `shiftReads`, `KeepsShift`, `ShiftedOn` (`Execution/Shift.lean`) |
+| E-F6 | `shift_path` (`Execution/Proofs/Shift.lean`) |
+| E-F7 | `Touches`, `IsWrite`, `ReadsOrWrites`, `writes_commute` (`Execution/Proofs/WriteCommutation.lean`) |
+| identities by occurrence | `identitiesPath_channel_reindex`, `identitiesPath_executor_reindex`, `identitiesPath_channel_untouched`, `identitiesPath_executor_untouched` (`Execution/Proofs/IdentityOccurrence.lean`) |

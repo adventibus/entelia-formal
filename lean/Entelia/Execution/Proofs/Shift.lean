@@ -1,48 +1,28 @@
 /-
-  Entelia DEM — Proofs: executions under shifted payloads (`spec/distributed.md` D4)
+  Entelia EM — Proofs: executions under shifted payloads (`spec/execution.md` E14, E-F6)
 
-  A fact of the EM that the DEM's arrivals rely on. Two states are *shifted by* `Δ` when they
-  have the same owners and private data and the payload of every endpoint `p` of the second is
-  that of the first plus `Δ p`. An execution legal in the first is legal in the second once each
-  of its reads keeps `Δ p` more as remainder (`shiftReads`), and the results are again shifted by
-  `Δ` (`shift_path`). The only steps that do not tolerate a shift are those that need a payload
-  to be zero or create one: closing, spawning or duplicating a channel whose endpoints are shifted
-  (`KeepsShift`).
+  Two states are *shifted by* `Δ` on a domain when they have the same owners and private data
+  there and the payload of every endpoint `p` of the second is that of the first plus `Δ p`. An
+  execution legal in the first is legal in the second once each of its reads keeps `Δ p` more as
+  remainder (`shiftReads`), and the results are again shifted by `Δ` (`shift_path`). The only
+  steps that do not tolerate a shift are those that need a payload to be zero or create one:
+  closing, spawning or duplicating a channel whose endpoints are shifted (`KeepsShift`).
 -/
 
+import Entelia.Execution.Shift
 import Entelia.Execution.Proofs.Locality
 
-namespace Entelia.Distributed
+namespace Entelia.Execution
 
-open Entelia.Foundation Entelia.Execution
+open Entelia.Foundation
 
 set_option linter.unusedSectionVars false
 
 variable {U E C : Type} [DecidableEq U] [DecidableEq E] [CommMonoid C]
 
-/-- A step with each read keeping `Δ p` more as remainder at its resource `p`. -/
-def shiftStep (Δ : Endpoint E → C) : GlobalStep U E C → GlobalStep U E C
-  | .read p u v => .read p (u + Δ p) v
-  | t => t
-
-/-- An execution with each read keeping `Δ` more as remainder. -/
-def shiftReads (Δ : Endpoint E → C) (w : List (GlobalStep U E C)) : List (GlobalStep U E C) :=
-  w.map (shiftStep Δ)
-
-/-- A step tolerates the shift `Δ`: it closes, spawns or duplicates no channel with a shifted
-    endpoint. -/
-def KeepsShift (Δ : Endpoint E → C) : GlobalStep U E C → Prop
-  | .spawn _ _ _ e _ => Δ ⟨e, .pos⟩ = 0 ∧ Δ ⟨e, .neg⟩ = 0
-  | .duplicate _ _ _ f _ => Δ ⟨f, .pos⟩ = 0 ∧ Δ ⟨f, .neg⟩ = 0
-  | .close e => Δ ⟨e, .pos⟩ = 0 ∧ Δ ⟨e, .neg⟩ = 0
-  | _ => True
-
-/-- On the domain `D`, `M'` is `M` with every payload `p` increased by `Δ p`: the same owners
-    and payloads up to `Δ` at the endpoints of its channels, the same data at its executors. -/
-structure ShiftedOn (D : Domain U E) (Δ : Endpoint E → C) (M M' : RawState4 U E C) : Prop where
-  owner : ∀ p, D.channels p.channel → ownerOf M' p = ownerOf M p
-  payload : ∀ p, D.channels p.channel → payloadOf M' p = (payloadOf M p).map (· + Δ p)
-  data : ∀ a, D.executors a → M'.2.lookup a = M.2.lookup a
+theorem writesTo_cons (q : Endpoint E) (t : GlobalStep U E C) (w : List (GlobalStep U E C)) :
+    writesTo q (t :: w) = writesTo q [t] + writesTo q w := by
+  cases t <;> simp [writesTo]
 
 /-- States that agree on `D` are shifted on `D` by zero. -/
 theorem shiftedOn_zero {D : Domain U E} {M M' : RawState4 U E C} (h : AgreeOn D M M') :
@@ -258,4 +238,4 @@ theorem shift_path {ℓ : C → C → Prop} {a : U} {D : Domain U E} {Δ : Endpo
     obtain ⟨hw', h''⟩ := shift_path h' hs' (fun t' ht' => hk t' (List.mem_cons_of_mem _ ht')) hw
     exact ⟨⟨hl', ha'.trans ha, hw'⟩, h''⟩
 
-end Entelia.Distributed
+end Entelia.Execution

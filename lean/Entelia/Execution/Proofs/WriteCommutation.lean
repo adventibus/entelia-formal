@@ -1,53 +1,24 @@
 /-
-  Entelia DEM — Proofs: a writer commutes with any execution that only reads and writes on their
-  shared channels (`spec/distributed.md` D4)
+  Entelia EM — Proofs: a writer commutes with any execution that only reads and writes on their
+  shared channels (`spec/execution.md` E14, E-F7)
 
   Two executions from one state, with footprints in the domains `D₁` and `D₂` that share no
   executor. On the channels both touch, the first only writes, and the second only reads and
   writes. Then the second is an execution after the first once each of its reads keeps the
   first's writes as remainder (`shiftReads`), the first is an execution after the second
-  unchanged, and both orders reach the same state (`writes_commute`). This is the EM fact behind
-  the DEM's arrivals: a write into an endpoint another executor reads is an increment its reads
-  carry, not an order between the two executions.
+  unchanged, and both orders reach the same state (`writes_commute`).
 -/
 
-import Entelia.Distributed.Proofs.Shift
-import Entelia.Distributed.Arrivals
-import Entelia.Distributed.Proofs.OtherCommits
+import Entelia.Execution.Proofs.Shift
 import Entelia.Execution.Proofs.Commutation
 
-namespace Entelia.Distributed
+namespace Entelia.Execution
 
-open Entelia.Foundation Entelia.Execution
+open Entelia.Foundation
 
 set_option linter.unusedSectionVars false
 
 variable {U E C : Type} [DecidableEq U] [DecidableEq E] [CommMonoid C]
-
-/-- The channels a step's footprint names; they do not depend on the state. -/
-def Touches : GlobalStep U E C → E → Prop
-  | .compute _ _, _ => False
-  | .write p _ _, c => c = p.channel
-  | .read p _ _, c => c = p.channel
-  | .spawn _ _ _ e _, c => c = e
-  | .duplicate _ _ q f _, c => c = q.channel ∨ c = f
-  | .transfer p q _, c => c = p.channel ∨ c = q.channel
-  | .close e, c => c = e
-  | .terminate _, _ => True
-
-/-- The step is a write. -/
-def IsWrite : GlobalStep U E C → Prop
-  | .write _ _ _ => True
-  | _ => False
-
-/-- The step is a read or a write. -/
-def ReadsOrWrites : GlobalStep U E C → Prop
-  | .write _ _ _ => True
-  | .read _ _ _ => True
-  | _ => False
-
-instance (t : GlobalStep U E C) (c : E) : Decidable (Touches t c) := by
-  cases t <;> unfold Touches <;> infer_instance
 
 theorem footprint_channels_iff (M : RawState4 U E C) (t : GlobalStep U E C) (c : E) :
     (footprint M t).channels c ↔ Touches t c := by
@@ -168,9 +139,6 @@ theorem owner_path_rw {ℓ : C → C → Prop} {a : U} {p : Endpoint E} :
     (owner_path_rw hw (fun t' ht' => h t' (List.mem_cons_of_mem _ ht'))).trans
       (owner_step_rw hl (h t (List.mem_cons_self ..)))
 
-/-- The domain `D` without the channels `S`. -/
-def withoutChannels (D : Domain U E) (S : E → Prop) : Domain U E :=
-  ⟨fun e => D.channels e ∧ ¬ S e, D.executors⟩
 
 /-- A path that only writes on the channels `S`, from two states that agree on `D` outside `S`
     and have the same owners on `S`: legal from both, with footprints in `D`, and the results
@@ -396,100 +364,4 @@ theorem writes_commute {ℓ : C → C → Prop} {a b : U} {D1 D2 : Domain U E}
       · exact hB'.symm.trans ((path_frame_executor hxA hsA h1).symm.trans
           ((path_frame_executor hxB hsB h2).trans (path_frame_executor hxA' hsA' h1)))
 
-/-! ## Realization under larger arrivals -/
-
-/-- Arrivals `α` increased, at each local endpoint `p`, by the shift `Δ` at the resource its
-    reads take from: the dual of `p` renamed by `ρ`. -/
-def shiftedArrivals (α : Endpoint E → C) (Δ : Endpoint E → C) (ρ : E → E) : Endpoint E → C :=
-  fun p => α p + Δ (renameEndpoint ρ p).dual
-
-theorem zeroAt_shiftedArrivals {α Δ : Endpoint E → C} {ρ : E → E} {e e' : E}
-    (h0 : Δ ⟨e', .pos⟩ = 0 ∧ Δ ⟨e', .neg⟩ = 0) :
-    zeroAt (shiftedArrivals α Δ ρ) e = shiftedArrivals (zeroAt α e) Δ (setAt ρ e e') := by
-  funext r
-  simp only [zeroAt, shiftedArrivals, renameEndpoint, setAt]
-  by_cases hr : r.channel = e
-  · obtain ⟨c, s⟩ := r
-    simp only at hr; subst hr
-    cases s
-    · simp [Endpoint.dual, Sign.flip, h0.2]
-    · simp [Endpoint.dual, Sign.flip, h0.1]
-  · simp [hr]
-
-/-- **A realization under larger arrivals.** A realization walk with arrivals `α` is one with
-    the arrivals increased by `Δ` at the resources it reads, with each read keeping `Δ` more as
-    remainder, provided the walk allocates no channel `Δ` shifts. -/
-theorem realizationWalk_shift {a : U} {Δ : Endpoint E → C} :
-    ∀ {ρ : E → E} {α : Endpoint E → C} {lw : List (LocalStep E C)} {w : List (GlobalStep U E C)} {ρn : E → E},
-      RealizationWalk a ρ α lw w ρn → (∀ t ∈ w, KeepsShift Δ t) →
-      RealizationWalk a ρ (shiftedArrivals α Δ ρ) lw (shiftReads Δ w) ρn
-  | _, _, [], [], _, h, _ => h
-  | _, _, [], _ :: _, _, h, _ => h.elim
-  | _, _, _ :: _, [], _, h, _ => by cases ‹LocalStep E C› <;> exact h.elim
-  | ρ, α, s :: lw, t :: w, ρn, h, hk => by
-    have hk' : ∀ t' ∈ w, KeepsShift Δ t' := fun t' ht' => hk t' (List.mem_cons_of_mem _ ht')
-    show RealizationWalk a ρ (shiftedArrivals α Δ ρ) (s :: lw) (shiftStep Δ t :: shiftReads Δ w) ρn
-    cases s with
-    | compute d' =>
-      obtain ⟨rfl, hw⟩ := h
-      exact ⟨rfl, realizationWalk_shift hw hk'⟩
-    | write p d v =>
-      obtain ⟨rfl, hw⟩ := h
-      exact ⟨rfl, realizationWalk_shift hw hk'⟩
-    | read p u v =>
-      obtain ⟨rfl, hw⟩ := h
-      refine ⟨?_, realizationWalk_shift hw hk'⟩
-      simp only [shiftStep, shiftedArrivals, CommMonoid.add_assoc]
-    | spawn v e σ =>
-      obtain ⟨c, e', rfl, hw⟩ := h
-      have h0 : KeepsShift Δ (GlobalStep.spawn a c v e' σ : GlobalStep U E C) := hk _ (List.mem_cons_self ..)
-      refine ⟨c, e', rfl, ?_⟩
-      rw [zeroAt_shiftedArrivals h0]
-      exact realizationWalk_shift hw hk'
-    | duplicate q f σ =>
-      obtain ⟨c, f', rfl, hw⟩ := h
-      have h0 : KeepsShift Δ (GlobalStep.duplicate a c (renameEndpoint ρ q) f' σ : GlobalStep U E C) :=
-        hk _ (List.mem_cons_self ..)
-      refine ⟨c, f', rfl, ?_⟩
-      rw [zeroAt_shiftedArrivals h0]
-      exact realizationWalk_shift hw hk'
-    | transfer p q =>
-      obtain ⟨c, rfl, hw⟩ := h
-      exact ⟨c, rfl, realizationWalk_shift hw hk'⟩
-    | close e =>
-      obtain ⟨rfl, hw⟩ := h
-      exact ⟨rfl, realizationWalk_shift hw hk'⟩
-    | terminate =>
-      obtain ⟨rfl, hw⟩ := h
-      exact ⟨rfl, realizationWalk_shift hw hk'⟩
-
-/-- **A commit after a writer.** An execution `wB` of `b` realizing the local execution `lw`
-    with arrivals `α`, and an execution `wA` of `a` that, on the channels both touch, only writes
-    (while `wB` only reads and writes there), as in `writes_commute`. After `wA`, `lw` is realized
-    with the arrivals increased by what `wA` writes to the dual of each endpoint, by `wB` with each
-    read keeping those writes as remainder; and that state is the one `wA` reaches after `wB`. -/
-theorem realizeWith_after_writes {ℓ : C → C → Prop} {a b : U} {D1 D2 : Domain U E}
-    [DecidablePred D1.channels] [DecidablePred D2.channels] [DecidablePred D1.executors] [DecidablePred D2.executors]
-    {M : RawState4 U E C} {wA wB : List (GlobalStep U E C)} {α : Endpoint E → C} {lw : List (LocalStep E C)}
-    {ρ : E → E}
-    (hxA : ExecutionPath ℓ a M wA) (hR : RealizeWith ℓ M α b lw wB ρ)
-    (hsA : ∀ (k : Nat) t, wA[k]? = some t → (footprint (applyPath M (wA.take k)) t).Subset D1)
-    (hsB : ∀ (k : Nat) t, wB[k]? = some t → (footprint (applyPath M (wB.take k)) t).Subset D2)
-    (hex : ∀ x, D1.executors x → ¬ D2.executors x)
-    (hwA : ∀ t ∈ wA, ∀ c, D1.channels c → D2.channels c → Touches t c → IsWrite t)
-    (hwB : ∀ t ∈ wB, ∀ c, D1.channels c → D2.channels c → Touches t c → ReadsOrWrites t) :
-    RealizeWith ℓ (applyPath M wA) (fun p => α p + writesTo p.dual wA) b lw
-        (shiftReads (fun p => writesTo p wA) wB) ρ ∧
-      ExecutionPath ℓ a (applyPath M wB) wA ∧
-      applyPath (applyPath M wA) (shiftReads (fun p => writesTo p wA) wB) = applyPath (applyPath M wB) wA := by
-  obtain ⟨hW, hne, hxB, -⟩ := hR
-  obtain ⟨hxB', hxA', heq⟩ := writes_commute hxA hxB hsA hsB hex hwA hwB
-  have hW' := realizationWalk_shift hW (keepsShift_writes hsA hsB hwB)
-  have hα : shiftedArrivals α (fun p => writesTo p wA) id = fun p => α p + writesTo p.dual wA := by
-    funext p; cases p; rfl
-  rw [hα] at hW'
-  refine ⟨⟨hW', ?_, hxB', rfl⟩, hxA', heq⟩
-  intro h
-  exact hne (List.map_eq_nil_iff.1 h)
-
-end Entelia.Distributed
+end Entelia.Execution
