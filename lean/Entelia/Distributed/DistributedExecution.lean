@@ -188,18 +188,13 @@ structure Compatible (s : DEMState W X U E C) (ei ej : Event W X U E C) : Prop w
   issue : ∀ x, ei.issue = some x → ej.issue ≠ some x
   channels : ∀ c, StepsTouch ei c → TouchesAt s ej c → OnlyReadsOrWrites ei c ∧ OnlyReadsOrWrites ej c
 
-/-- A valid restore-free segment from `s₀`, in the selected order `es`, with the knowledge
-    relation `knows`. -/
-structure ValidSegment (ℓ : C → C → Prop) (M0 : RawState4 U E C) (s0 : DEMState W X U E C)
+/-- The conditions between the events of a restore-free segment from `s₀`, in the selected
+    order `es`, with the knowledge relation `knows`: what each event may not know of the others. -/
+structure CoherentSegment (M0 : RawState4 U E C) (s0 : DEMState W X U E C)
     (es : List (Event W X U E C)) (knows : Nat → Nat → Bool) : Prop where
   /-- Knowledge is of earlier events, and transitive. -/
   forward : ∀ i j, knows i j → i < j
   trans : ∀ i j k, knows i j → knows j k → knows i k
-  /-- Every event is a DEM transition on its information, for its executor. -/
-  local_step : ∀ j e, es[j]? = some e →
-    DEMStep ℓ M0 (info M0 s0 es knows j) e.label (applyEvent M0 (info M0 s0 es knows j) e)
-  actor_identity : ∀ j e cre a, es[j]? = some e → e.rightOf = some cre → e.actor = some a →
-    (identities M0 (info M0 s0 es knows j).k.J).executor a = some cre
   /-- An earlier event `j` does not know is compatible with it; in particular, two events on
       the same right are related by knowledge. -/
   compatible : ∀ i j ei ej, i < j → es[i]? = some ei → es[j]? = some ej → ¬ knows i j →
@@ -217,5 +212,16 @@ structure ValidSegment (ℓ : C → C → Prop) (M0 : RawState4 U E C) (s0 : DEM
       within it, after the initial journal, are known. -/
   point : ∀ j i, es[j]? = some (.forget i) → ∀ k ek, k < j → es[k]? = some ek → ek.IsCommit →
     s0.k.J.length + commitsBefore es k < i → knows k j
+
+/-- A valid restore-free segment from `s₀`, in the selected order `es`, with the knowledge
+    relation `knows`: a coherent segment whose every event is a DEM transition on its
+    information. -/
+structure ValidSegment (ℓ : C → C → Prop) (M0 : RawState4 U E C) (s0 : DEMState W X U E C)
+    (es : List (Event W X U E C)) (knows : Nat → Nat → Bool) : Prop extends CoherentSegment M0 s0 es knows where
+  /-- Every event is a DEM transition on its information, for its executor. -/
+  local_step : ∀ j e, es[j]? = some e →
+    DEMStep ℓ M0 (info M0 s0 es knows j) e.label (applyEvent M0 (info M0 s0 es knows j) e)
+  actor_identity : ∀ j e cre a, es[j]? = some e → e.rightOf = some cre → e.actor = some a →
+    (identities M0 (info M0 s0 es knows j).k.J).executor a = some cre
 
 end Entelia.Distributed

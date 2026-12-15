@@ -46,6 +46,12 @@ def GoodRun (ℓ : C → C → Prop) (M0 : RawState4 U E C) (s0 : DEMState W X U
   ∀ m < n, ∀ e, es[m]? = some e → S m = true →
     EventStep ℓ M0 (runOn M0 s0 es S m) e ∧ AcquireAgrees (runOn M0 s0 es S m) (info M0 s0 es knows m) e
 
+/-- The event at `j` is a DEM transition on its information, for its executor. -/
+def StepOnInformation (ℓ : C → C → Prop) (M0 : RawState4 U E C) (s0 : DEMState W X U E C) (es : List (Event W X U E C))
+    (knows : Nat → Nat → Bool) (j : Nat) (e : Event W X U E C) : Prop :=
+  DEMStep ℓ M0 (info M0 s0 es knows j) e.label (applyEvent M0 (info M0 s0 es knows j) e) ∧
+    ∀ cre a, e.rightOf = some cre → e.actor = some a → (identities M0 (info M0 s0 es knows j).k.J).executor a = some cre
+
 variable {ℓ : C → C → Prop} {M0 : RawState4 U E C} {s0 : DEMState W X U E C} {es : List (Event W X U E C)}
   {knows : Nat → Nat → Bool}
 
@@ -77,7 +83,7 @@ theorem runOn_reachable (hs0 : DEMReachable ℓ M0 s0) {S : Nat → Bool} {n : N
 
 section Target
 
-variable (V : ValidSegment ℓ M0 s0 es knows)
+variable (V : CoherentSegment M0 s0 es knows)
 include V
 
 /-- The positions an event knows are closed under knowledge. -/
@@ -501,7 +507,7 @@ theorem relevant_of_owned {n : Nat} {a : U} (ha : (es[n]?).bind Event.actor = so
 
 section Steps
 
-variable (V : ValidSegment ℓ M0 s0 es knows)
+variable (V : CoherentSegment M0 s0 es knows)
 include V
 
 /-- A position no event of `S` occupies keeps the relation. -/
@@ -614,7 +620,7 @@ theorem terminate_actor_of_executionPath {ℓ : C → C → Prop} {a x : U} :
 
 section Commit
 
-variable (V : ValidSegment ℓ M0 s0 es knows)
+variable (V : CoherentSegment M0 s0 es knows)
 include V
 
 /-- **A commit the target depends on, in the two runs.** At related states, a commit of an
@@ -868,7 +874,7 @@ theorem RightRel.weaken {S : Nat → Bool} {n m : Nat} {cre : ExecutorIdentity U
 
 section Kept
 
-variable (V : ValidSegment ℓ M0 s0 es knows)
+variable (V : CoherentSegment M0 s0 es knows)
 include V
 
 /-- An event the target knows, applied in both runs, keeps the relation. -/
@@ -1071,7 +1077,7 @@ theorem viewAfterCommit_agree {ρ : E → E} {Λ1 Λ2 Λ'' : LocalView E C} (h :
 
 section Target
 
-variable (V : ValidSegment ℓ M0 s0 es knows)
+variable (V : CoherentSegment M0 s0 es knows)
 include V
 
 /-- What the events an acquire does not know write to its executor's endpoints is absorbed by
@@ -1093,11 +1099,11 @@ theorem droppedSum_absorbed {S : Nat → Bool} {n : Nat} {cre : ExecutorIdentity
     an acquire's view agreeing with its party's. -/
 theorem target_step (hv : Valid4 M0) {S : Nat → Bool} {n : Nat} {e : Event W X U E C}
     (hS : KnowledgeClosed knows S) (hSn : S n = true) (h : RunRel M0 s0 es knows S n n) (he : es[n]? = some e)
-    (hGr : DEMReachable ℓ M0 (runOn M0 s0 es S n)) (hIr : DEMReachable ℓ M0 (info M0 s0 es knows n)) :
+    (hGr : DEMReachable ℓ M0 (runOn M0 s0 es S n)) (hIr : DEMReachable ℓ M0 (info M0 s0 es knows n))
+    (hloc : StepOnInformation ℓ M0 s0 es knows n e) :
     EventStep ℓ M0 (runOn M0 s0 es S n) e ∧ AcquireAgrees (runOn M0 s0 es S n) (info M0 s0 es knows n) e := by
   have hI : EventStep ℓ M0 (info M0 s0 es knows n) e :=
-    eventStep_of_demStep (relatedInvariant_of_reachable hv hIr).1
-      (fun cre a hc ha => V.actor_identity n e cre a he hc ha) (V.local_step n e he)
+    eventStep_of_demStep (relatedInvariant_of_reachable hv hIr).1 hloc.2 hloc.1
   have hJ0 := (keepOn_keptRecords (M0 := M0) (s0 := s0) (es := es) hS hSn (Nat.le_refl n)).symm
   have hdrop0 : ∀ r ∈ keepOn ((runOn M0 s0 es S n).k.J.map eraseRecord) ((keptRecords s0 es knows S n n).map not),
       ∃ i ei, i < n ∧ S i = true ∧ knows i n = false ∧ es[i]? = some ei ∧ ∀ q, writesTo q r.steps = writesTo q ei.steps :=
@@ -1239,7 +1245,7 @@ end Target
 
 section Refinement
 
-variable (V : ValidSegment ℓ M0 s0 es knows)
+variable (V : CoherentSegment M0 s0 es knows)
 include V
 
 /-- While every knowledge-closed run is good before `n`, the run on a knowledge-closed set
@@ -1275,36 +1281,50 @@ theorem runRel_upto (hv : Valid4 M0) (hs0 : DEMReachable ℓ M0 s0) (n : Nat)
             (fun a p ha hp => (hm'.pair.owned a (by rw [he]; exact ha) p).1 hp)
 termination_by m _ => (n, m)
 
-/-- Every run on a knowledge-closed set of a valid segment is good. -/
+/-- Every run on a knowledge-closed set of a coherent segment is good before `n`, while the
+    events before `n` are transitions on their information. -/
 theorem goodRun_closed (hv : Valid4 M0) (hs0 : DEMReachable ℓ M0 s0) :
-    ∀ n, ∀ S, KnowledgeClosed knows S → GoodRun ℓ M0 s0 es knows S n
-  | 0 => fun _ _ m hm => absurd hm (Nat.not_lt_zero m)
-  | n + 1 => fun S hS m hm e he hSm => by
-    have ih := goodRun_closed hv hs0 n
+    ∀ n, (∀ j e, j < n → es[j]? = some e → StepOnInformation ℓ M0 s0 es knows j e) →
+      ∀ S, KnowledgeClosed knows S → GoodRun ℓ M0 s0 es knows S n
+  | 0 => fun _ _ _ m hm => absurd hm (Nat.not_lt_zero m)
+  | n + 1 => fun hloc S hS m hm e he hSm => by
+    have ih := goodRun_closed hv hs0 n (fun j e' hj he' => hloc j e' (by omega) he')
     rcases Nat.lt_succ_iff_lt_or_eq.1 hm with hm | rfl
     · exact ih S hS m hm e he hSm
     · have hT := knowledgeClosed_known V m
       exact target_step V hv hS hSm (runRel_upto V hv hs0 m ih S hS hSm m (Nat.le_refl m)) he
         (runOn_reachable hs0 (ih S hS) m (Nat.le_refl m))
-        (runOn_reachable hs0 (ih _ hT) m (Nat.le_refl m))
+        (runOn_reachable hs0 (ih _ hT) m (Nat.le_refl m)) (hloc m e (Nat.lt_succ_self m) he)
 
-/-- **Refinement of a valid segment (D15).** The events of a valid restore-free segment,
-    applied in the selected order from a reachable state, form a DEM run: each is the DEM
-    transition of its label, with the view its party observed (for an acquire, agreeing with
-    the one observed on its information) and its record realized from the arrivals of that run. -/
-theorem segment_refines (hv : Valid4 M0) (hs0 : DEMReachable ℓ M0 s0) :
+end Refinement
+
+/-- **Refinement of a coherent segment.** The events of a coherent restore-free segment, each
+    a transition on its information, applied in the selected order from a reachable state, form a
+    DEM run: each is the DEM transition of its label, with the view its party observed (for an
+    acquire, agreeing with the one observed on its information) and its record realized from the
+    arrivals of that run. -/
+theorem coherent_segment_refines (V : CoherentSegment M0 s0 es knows) (hv : Valid4 M0) (hs0 : DEMReachable ℓ M0 s0)
+    (hloc : ∀ j e, j < es.length → es[j]? = some e → StepOnInformation ℓ M0 s0 es knows j e) :
     (∀ m e, es[m]? = some e →
       DEMStep ℓ M0 (runOn M0 s0 es (fun _ => true) m) e.label (runOn M0 s0 es (fun _ => true) (m + 1)) ∧
         AcquireAgrees (runOn M0 s0 es (fun _ => true) m) (info M0 s0 es knows m) e) ∧
       DEMReachable ℓ M0 (runOn M0 s0 es (fun _ => true) es.length) := by
   have hall : KnowledgeClosed knows (fun _ => true) := fun _ _ _ _ => rfl
-  have hg := goodRun_closed V hv hs0 (es.length) _ hall
+  have hg := goodRun_closed V hv hs0 (es.length) hloc _ hall
   refine ⟨fun m e he => ?_, runOn_reachable hs0 hg _ (Nat.le_refl _)⟩
   have hm : m < es.length := (List.getElem?_eq_some_iff.1 he).1
   obtain ⟨hstep, hag⟩ := hg m hm e he rfl
   rw [runOn_succ_apply he rfl]
   exact ⟨eventStep_demStep hstep, hag⟩
 
-end Refinement
+/-- **Refinement of a valid segment (D15).** The events of a valid restore-free segment,
+    applied in the selected order from a reachable state, form a DEM run. -/
+theorem segment_refines (V : ValidSegment ℓ M0 s0 es knows) (hv : Valid4 M0) (hs0 : DEMReachable ℓ M0 s0) :
+    (∀ m e, es[m]? = some e →
+      DEMStep ℓ M0 (runOn M0 s0 es (fun _ => true) m) e.label (runOn M0 s0 es (fun _ => true) (m + 1)) ∧
+        AcquireAgrees (runOn M0 s0 es (fun _ => true) m) (info M0 s0 es knows m) e) ∧
+      DEMReachable ℓ M0 (runOn M0 s0 es (fun _ => true) es.length) :=
+  coherent_segment_refines V.toCoherentSegment hv hs0
+    (fun j e _ he => ⟨V.local_step j e he, fun cre a hc ha => V.actor_identity j e cre a he hc ha⟩)
 
 end Entelia.Distributed

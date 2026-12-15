@@ -62,16 +62,17 @@ theorem eventStep_demStep {s : DEMState W X U E C} {e : Event W X U E C} (h : Ev
     simpa only [applyEvent, hr, Option.map_some] using this
   | forget i => exact DEMStep.forget h
 
-/-- At a valid state, a DEM transition of an event's label to its effect, with the event's
-    executor holding the right's identity, is an event step. -/
-theorem eventStep_of_demStep {s : DEMState W X U E C} {e : Event W X U E C} (hV : ValidE ℓ M0 s.k)
+/-- At a valid state, a DEM transition of an event's label with the journal and the right of
+    the event's effect, with the event's executor holding the right's identity, is an event
+    step. -/
+theorem eventStep_of_step {s s' : DEMState W X U E C} {e : Event W X U E C} (hV : ValidE ℓ M0 s.k)
     (hid : ∀ cre a, e.rightOf = some cre → e.actor = some a → (identities M0 s.k.J).executor a = some cre)
-    (h : DEMStep ℓ M0 s e.label (applyEvent M0 s e)) : EventStep ℓ M0 s e := by
+    (h : DEMStep ℓ M0 s e.label s') (hJs : s'.k.J = (applyEvent M0 s e).k.J)
+    (hrs : ∀ cre, e.rightOf = some cre → s'.right cre = (applyEvent M0 s e).right cre) : EventStep ℓ M0 s e := by
   have hinj := hV.2.2.2.2.2.1
   cases e with
   | acquire cre w x a =>
     have ha := hid cre a rfl rfl
-    generalize hs' : applyEvent M0 s (.acquire cre w x a) = s' at h
     cases h with
     | acquire h1 h2 h3 h4 =>
       rename_i a'
@@ -79,44 +80,40 @@ theorem eventStep_of_demStep {s : DEMState W X U E C} {e : Event W X U E C} (hV 
       subst this
       exact ⟨h1, h2, h3, h4⟩
   | release cre w x =>
-    generalize hs' : applyEvent M0 s (.release cre w x) = s' at h
     cases h with
     | release h1 => exact ⟨_, _, _, h1⟩
   | revoke cre => trivial
   | commit cre w x n a lw t next =>
     have ha := hid cre a rfl rfl
-    generalize hs' : applyEvent M0 s (.commit cre w x n a lw t next) = s' at h
     cases h with
     | commit hr hid' hlx hreal hcom hnext =>
       have haa := hinj a _ cre ha hid'
       subst haa
       obtain ⟨cre', hex, hid'', hJ, _⟩ := hcom
-      have hk := congrArg DEMState.k hs'
-      have hJ' := congrArg EMState.J hk
+      have hJ' := hJs.symm
       simp only [applyEvent] at hJ'
       rw [hJ] at hJ'
       have hrec := List.append_cancel_left hJ'
       simp only [List.cons.injEq, Record.mk.injEq, and_true] at hrec
       obtain ⟨_, _, htt⟩ := hrec
-      have hright := congrFun (congrArg DEMState.right hs') cre
+      have hright := (hrs cre rfl).symm
       simp only [applyEvent, setAt_self, observedPosition_of hr] at hright
       rw [← htt] at hreal
       refine ⟨_, _, _, _, hr, ha, hlx, hreal, ?_⟩
       rw [hright]; exact hnext
     | commitEmpty hr hid' hctx hemp =>
       obtain ⟨_, _, _, _, hJ, _⟩ := hemp
-      have hJ' := congrArg EMState.J (congrArg DEMState.k hs')
+      have hJ' := hJs.symm
       simp only [applyEvent] at hJ'
       rw [hJ] at hJ'
       have hrec := List.append_cancel_left hJ'
       simp at hrec
   | commitEmpty cre w x n a V =>
     have ha := hid cre a rfl rfl
-    generalize hs' : applyEvent M0 s (.commitEmpty cre w x n a V) = s' at h
     cases h with
     | commit hr hid' hlx hreal hcom hnext =>
       obtain ⟨_, _, _, hJ, _⟩ := hcom
-      have hJ' := congrArg EMState.J (congrArg DEMState.k hs')
+      have hJ' := hJs.symm
       simp only [applyEvent] at hJ'
       rw [hJ] at hJ'
       have hrec := List.append_cancel_left hJ'
@@ -125,7 +122,7 @@ theorem eventStep_of_demStep {s : DEMState W X U E C} {e : Event W X U E C} (hV 
       have haa := hinj a _ cre ha hid'
       subst haa
       obtain ⟨_, hdom, _, _, hJ, _⟩ := hemp
-      have hJ' := congrArg EMState.J (congrArg DEMState.k hs')
+      have hJ' := hJs.symm
       simp only [applyEvent] at hJ'
       rw [hJ] at hJ'
       have hrec := List.append_cancel_left hJ'
@@ -133,8 +130,14 @@ theorem eventStep_of_demStep {s : DEMState W X U E C} {e : Event W X U E C} (hV 
       rw [← hrec.2] at hctx
       exact ⟨_, _, hr, ha, hctx, hdom⟩
   | forget i =>
-    generalize hs' : applyEvent M0 s (.forget i) = s' at h
     cases h with
     | forget h1 => exact h1
+
+/-- At a valid state, a DEM transition of an event's label to its effect, with the event's
+    executor holding the right's identity, is an event step. -/
+theorem eventStep_of_demStep {s : DEMState W X U E C} {e : Event W X U E C} (hV : ValidE ℓ M0 s.k)
+    (hid : ∀ cre a, e.rightOf = some cre → e.actor = some a → (identities M0 s.k.J).executor a = some cre)
+    (h : DEMStep ℓ M0 s e.label (applyEvent M0 s e)) : EventStep ℓ M0 s e :=
+  eventStep_of_step hV hid h rfl (fun _ _ => rfl)
 
 end Entelia.Distributed
