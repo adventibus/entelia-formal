@@ -807,6 +807,9 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.SEL.admin_authority_provenance
 #print axioms Entelia.SEL.ingress_record_correctness
 #print axioms Entelia.SEL.UserExecutor.retired_step
+#print axioms Entelia.SEL.Tool.releaseBound_monotone
+#print axioms Entelia.SEL.Tool.releaseBound_grounded
+#print axioms Entelia.SEL.UserExecutor.retireBound_monotone
 #print axioms Entelia.SEL.Runs.IngressRetirement.contract
 #print axioms Entelia.SEL.Runs.IngressRetirement.entry_retired
 #print axioms Entelia.SEL.Runs.IngressRetirement.readmission_refused

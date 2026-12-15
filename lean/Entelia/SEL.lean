@@ -64,3 +64,4 @@ import Entelia.SEL.Runs.WorkspaceScopes
 import Entelia.SEL.Runs.ToolRelease
 import Entelia.SEL.Runs.IngressRetirement
 import Entelia.SEL.Proofs.Visibility
+import Entelia.SEL.Proofs.ReleaseBound
