@@ -321,3 +321,42 @@ the conclusion).
 - `refines`: segments composed across restores. A restore knows every earlier event, so its
   information is the selected history's prefix exactly.
 - Witnesses: the CEM construction and the negative examples of §2 and §6.
+
+## 10. Implementation plan (working notes)
+
+**Observations behind the proof**
+- A commit's legality in the global run needs only:
+  - its right, up to the observation position;
+  - its actor's identity;
+  - the arrivals at its view, related by the unknown writes after the right's observation;
+  - owners on the channels it touches;
+  - payloads at the endpoints it reads, related through `ViewRelated` in both runs, since both
+    are DEM runs by the induction hypothesis;
+  - full agreement on the channels it spawns, duplicates, transfers on or closes.
+- Write steps never read a payload.
+- Unknown pairs that touch a common channel only read and write there. So owners and liveness
+  agree on every channel a known event touches. Payloads agree on channels no unknown event
+  touches.
+
+**Stages**
+- **L1 (EM).** `ShiftedAt D R Δ`: owners, liveness and data agree on `D`; payloads are shifted
+  by `Δ` at the endpoints `R` only. `shift_path_at` holds when every read is at an `R` endpoint
+  and every spawn, duplicate or close is on a channel with both endpoints in `R` and `Δ = 0`
+  there.
+- **L2 (DEM definitions).**
+  - `Event`: acquire, release, revoke, commit (actor, `lw`, local record `t`, `ρ`, updated view),
+    empty commit, forget.
+  - `rerealize`: the record from `lw` with `t`'s allocation choices and the given arrivals.
+  - `runOn`, `info`, `Knows` (Boolean, transitive, forward), `ValidSegment` (§9.3).
+- **L3 (proofs).**
+  - (a) The journal of `runOn S` is the records of `S`'s commits in order; the position of an
+    event's record.
+  - (b) Arrivals in `runOn S` equal arrivals in `runOn T`, plus the writes of `S \ T` after the
+    cut.
+  - (c) The relation between `runOn S m` and `runOn (known j) m`, for the target `j`.
+  - (d) Transfer of each kind of event.
+  - (e) Strong induction over knowledge-closed sets: `segment_refines`.
+- **L4.** Restores.
+- **L5.** Witnesses.
+- **L6.** CEM.
+- **L7.** Documents.
