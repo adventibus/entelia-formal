@@ -13,7 +13,8 @@
   their knowledge, coherent and valid segments) → EventStep, RunJournal, RunPair, RunIdentities,
   Rerealize, Frame (the locality of a DEM transition), Refinement (D15: a valid segment is a
   DEM run, by that locality along a run) → SegmentRepresentation (D15: the
-  steps of a segment decided by representations of each event's information).
+  steps of a segment decided by representations of each event's information) → SegmentRun
+  (D15, a concrete distributed segment).
 -/
 
 import Entelia.Distributed.LocalExecution
@@ -47,3 +48,4 @@ import Entelia.Distributed.DistributedExecution
 import Entelia.Distributed.Proofs.Frame
 import Entelia.Distributed.Proofs.Refinement
 import Entelia.Distributed.Proofs.SegmentRepresentation
+import Entelia.Distributed.SegmentRun

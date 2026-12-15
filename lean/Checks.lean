@@ -450,6 +450,11 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Distributed.eventStep_of_step
 #print axioms Entelia.Distributed.stepOnInformation_of_representation
 #print axioms Entelia.Distributed.segment_refines_of_representations
+#print axioms Entelia.Distributed.segment_restore
+#print axioms Entelia.Distributed.SegmentRun.valid
+#print axioms Entelia.Distributed.SegmentRun.refines
+#print axioms Entelia.Distributed.SegmentRun.unknown_arrival
+#print axioms Entelia.Distributed.SegmentRun.unabsorbed_disagrees
 #print axioms Entelia.Specialized.type_stability
 #print axioms Entelia.Specialized.typed_creation
 #print axioms Entelia.Specialized.other_executors_preserved

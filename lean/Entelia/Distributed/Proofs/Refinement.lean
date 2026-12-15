@@ -776,4 +776,14 @@ theorem segment_refines (V : ValidSegment ℓ M0 s0 es knows) (hv : Valid4 M0) (
   coherent_segment_refines V.toCoherentSegment hv hs0
     (fun j e _ he => ⟨V.local_step j e he, fun cre a hc ha => V.actor_identity j e cre a he hc ha⟩)
 
+/-- **Segments compose across restores.** A restore of the run of a valid segment reaches a
+    reachable state, from which the next segment starts: the restore clears every right, so the
+    events after it are those of a segment from the restored state. -/
+theorem segment_restore (V : ValidSegment ℓ M0 s0 es knows) (hv : Valid4 M0) (hs0 : DEMReachable ℓ M0 s0)
+    {i : Nat} {s1 : DEMState W X U E C}
+    (hr : DEMStep ℓ M0 (runOn M0 s0 es (fun _ => true) es.length) (.restore i) s1) :
+    DEMReachable ℓ M0 s1 ∧ ∀ cre, s1.right cre = none := by
+  refine ⟨steps_snoc (segment_refines V hv hs0).2 ⟨.restore i, hr⟩, fun cre => ?_⟩
+  cases hr; rfl
+
 end Entelia.Distributed

@@ -144,13 +144,6 @@ def info (M0 : RawState4 U E C) (s0 : DEMState W X U E C) (es : List (Event W X 
     (knows : Nat → Nat → Bool) (j : Nat) : DEMState W X U E C :=
   runOn M0 s0 es (fun i => knows i j) j
 
-/-- The number of commits at the positions `< n`. -/
-def commitsBefore (es : List (Event W X U E C)) : Nat → Nat
-  | 0 => 0
-  | n + 1 => commitsBefore es n + (match es[n]? with
-      | some e => if e.IsCommit then 1 else 0
-      | none => 0)
-
 /-- The channels a step names, other than by ending its actor: `terminate` changes no owner
     or payload, and what it requires of the channels, that its actor owns none, is in the
     channels its actor owns. -/
@@ -192,8 +185,8 @@ structure Compatible (s : DEMState W X U E C) (ei ej : Event W X U E C) : Prop w
     order `es`, with the knowledge relation `knows`: what each event may not know of the others. -/
 structure CoherentSegment (M0 : RawState4 U E C) (s0 : DEMState W X U E C)
     (es : List (Event W X U E C)) (knows : Nat → Nat → Bool) : Prop where
-  /-- Knowledge is of earlier events, and transitive. -/
-  forward : ∀ i j, knows i j → i < j
+  /-- Knowledge is transitive: what an event's party has received includes what the parties of
+      the events it received had received. -/
   trans : ∀ i j k, knows i j → knows j k → knows i k
   /-- An earlier event `j` does not know is compatible with it; in particular, two events on
       the same right are related by knowledge. -/
@@ -208,10 +201,6 @@ structure CoherentSegment (M0 : RawState4 U E C) (s0 : DEMState W X U E C)
       before a known commit that creates or ends it is known. -/
   identity : ∀ i j ei ej y, es[i]? = some ei → es[j]? = some ej → knows i j → ej.actor = some y →
     (∃ t ∈ ei.steps, CreatesOrEnds t y) → ∀ k ek, k < i → es[k]? = some ek → ek.IsCommit → knows k j
-  /-- A forgotten point is a position of the selected history: the commits whose records are
-      within it, after the initial journal, are known. -/
-  point : ∀ j i, es[j]? = some (.forget i) → ∀ k ek, k < j → es[k]? = some ek → ek.IsCommit →
-    s0.k.J.length + commitsBefore es k < i → knows k j
 
 /-- A valid restore-free segment from `s₀`, in the selected order `es`, with the knowledge
     relation `knows`: a coherent segment whose every event is a DEM transition on its
