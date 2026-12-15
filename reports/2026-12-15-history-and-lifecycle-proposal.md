@@ -1,13 +1,13 @@
 # Tracks B and C: state restoration, composition, resource lifetime and bounded history
 
-**Proposal, revision 4, 2026-12-15, branch `docs/tracks-b-c`, base `develop` at `5092933`.**
+**Proposal, revision 5, 2026-12-15, branch `docs/tracks-b-c`, base `develop` at `5092933`.**
 
 Revisions:
 - **Revisions 1–2** (`262b94c`, `ed4b82b`) proposed deleting history: record stamps, restore to a
   cut, retainable rights.
 - **Revision 3** (`1cf7a43`) replaced deletion with state restoration as a new execution. Per the
   user's direction, Foundation, EM and DEM stay as they are after Track A.
-- **Revision 4** (this one) answers the user's review of revision 3:
+- **Revision 4** (`72c8023`) answered the user's review of revision 3:
   - the storage target is stated under conditions, and D13 is a sufficiency theorem, not a
     minimality theorem (§1.1);
   - the watermark is a realization theorem, kept apart from the abstract DEM (§1.1);
@@ -16,7 +16,16 @@ Revisions:
   - the T0′ `intent` question is added (§3).
 
   It also adds the user's goal of **bounded historical recoverability**: a retention horizon, and
-  queries of the retained history (§1.2).
+  queries of the retained history.
+- **Revision 5** (this one) aligns with the Engine's approved retention design (entelia
+  `feature/bounded-history` at `166a2e2`, `docs/plans/journal-retention-proposal.md`, approved
+  2026-12-15 by directive F.6):
+  - **one monotone horizon**, with no individually kept points below it (§1.2);
+  - **the existing names:** `records(from, to)` and `state_at(i)` in place of the proposed
+    `history(i, j)`, and `beyond_retention` as the name of the refusal;
+  - **the horizon guard is an Engine choice**, and the formal model does not need it (§1.2);
+  - **the outcome of the proposal is absorbed into the existing documents.** Track names, T0′/T0″
+    and I0′ are proposal labels only. No new model, module or type is added (§6).
 
 This is a proposal only. `spec/` and Lean are unchanged, and nothing enters the models before
 approval (`CLAUDE.md` rule 2). v0.1.2 stays unreleased until Tracks A, B and C are complete.
@@ -50,7 +59,7 @@ remembers, exactly, the part of the past it has promised to keep.
 - **Track A.**
   - The storage target, stated under conditions.
   - Two realization theorems for the Store: the issued watermark, and the horizon representation.
-  - One proposed Engine API contract: queries of the retained history.
+  - The CEM's Engine API row says how the existing `records` and `state_at` answer under a horizon.
 - **Track B.** Core/SEL theorems for state restoration, branching and removal, built from existing
   operations.
 - **Track C.** SEL contracts and Core theorems for when information and resources may go.
@@ -95,52 +104,81 @@ keeps $\mathrm{Issued}=\{x\mid x<\mathrm{next}\}$ as one counter.
 
 ### 1.2 Bounded historical recoverability: the retention horizon
 
-**Representation.** The Store keeps:
-- a horizon $H\le N=\lvert J\rvert$;
-- the summary $\Sigma_H$;
+This aligns the formal model with the Engine's approved design (entelia
+`docs/plans/journal-retention-proposal.md` §1, §10).
+
+**The policy.** An operator sets a horizon $H$, a journal index that never decreases. The
+restorable points are
+$$R_H=\{i\mid H\le i\le\lvert J\rvert\}.$$
+In D13 terms, setting $H$ is the forgets of every $i<H$, so $F=\{f\mid f<H\}$.
+- **A restore to $i\ge H$:** D6 keeps $F\cap\{f<i\}=F$. So the horizon never moves back, and no
+  restore needs a point below it.
+- **Points below $H$:** none is kept individually. D13 itself still allows any set of forgets.
+  The horizon is one policy within it, not a restriction of it.
+- **Saved states below the horizon:** not added, until a requirement asks for them. A program that
+  needs an old state keeps it in its own data (§2).
+
+**The representation.** The Store keeps:
+- the base $\Sigma_H$, the summary at $H$;
 - the records $J_{(H,N]}$;
-- the explicitly retained earlier points: their summaries, as in D13's `saved`.
+- what D13's `Representation` keeps for execution: the current summary, the generation, the rights,
+  the issued identities and the accumulated arrivals.
 
-Then for every $i\in[H,N]$:
-$$\Sigma_i=\operatorname{Fold}(\operatorname{summaryStep},\Sigma_H,J_{(H,i]}).$$
-This follows from `summarize_append_single`, by induction on the suffix.
+Every $\Sigma_i$ for $i\in[H,N]$ is $\operatorname{Fold}(\operatorname{summaryStep},\Sigma_H,J_{(H,i]})$,
+by `summarize_append_single` and induction on the suffix. The Engine's base holds what this
+$\Sigma_H$ holds:
+- the state;
+- the last declarations;
+- the generation;
+- the index $H$;
+- `next_right`;
+- the allocation counters.
 
-**Mapping to D13.**
+**Theorem `horizon_represents`.** For every reachable DEM state with $F=\{f<H\}$, the horizon
+representation determines the D13 representation: `saved` $i$ is the fold for $i\in[H,N]$ and
+`none` below. So D-R2 applies. This is the Engine's refinement condition (its §10.1:
+$B_H=\operatorname{Replay}(M_0,J_{\le H})$ and $J_{>H}=\operatorname{drop}\,H\,J$), stated as a
+theorem. It is a realization of **this policy**, of contiguous restorable points. It is not a
+realization of D13 under arbitrary forgets.
 
-| D13 operation | In the horizon representation |
+**The horizon guard.** The Engine requires $H\le\min_r j_r$ over the live rights, where $j_r$ is the
+observation position of right $r$. It computes arrivals from the retained records, so every
+arrival a live view needs must lie above $H$.
+- The formal representation keeps accumulated arrivals (D13). So the formal model does not need
+  the guard: Track A's run already forgets points while rights are held.
+- The guard is a sound restriction of the realization. A horizon request that breaks it is refused
+  and changes nothing, like any operator request the Engine declines. The theorem is stated
+  without the guard, and the guarded case is a corollary.
+
+**Queries, under the existing names.** The Engine already offers `records(from, to)`
+(`/v1/admin/journal`) and `state_at(i)` (`docs/spec/api.md`, `engine/mod.rs`). No new query is
+proposed. The CEM's Engine API row (K4) states their contract under a horizon:
+
+| Query | Answer |
 |---|---|
-| A point in $[H,N]$ | restorable without a saved summary |
-| A point below $H$ that was not retained | forgotten |
-| Moving $H$ forward to $H'$ | the forgets of every $i<H'$ that is not retained, together with folding $\Sigma_{H'}$ |
-| A restore to $i\in[H,N]$ | $\Sigma_i$ by the fold, then $J_{(H,i]}$ is kept |
-| A restore to a retained point $i<H$ | its saved summary, then $H:=i$ and an empty suffix |
+| `records(from, to)`, $H\le$ `from` | the records $J_{(\mathrm{from},\mathrm{to}]}$, equal to the logical journal's |
+| `state_at(i)`, $i\ge H$ | $\Sigma_i$, equal to $\operatorname{summarize}(M_0,J_{\le i})$ |
+| any query, or a restore, below $H$ | `beyond_retention`; nothing changes |
 
-So the horizon is a realization of the existing D13 transitions. It adds no semantics.
+- **Correctness.** It is a corollary of `horizon_represents`.
+- **Isolation.** These are control-interface operations, like restore and forget (K4), and
+  executors never get them. Executor observation stays $(d,O,h\vert_O)$ (D-O).
+- **`beyond_retention`** is the name the Engine gives to D13's refusal of a forgotten point. It is
+  an answer the abstract machine never gives for a non-forgotten point, so it is never mistaken for
+  another answer.
 
-**Theorem `horizon_represents`.** The horizon representation satisfies `Represents` for every
-reachable DEM state whose forgotten points are exactly those below $H$ that were not retained. By
-D-R2, it is sufficient.
+**The Engine's other rows** (its §3): the receipt floor of `outcome`, input status and output
+acknowledgement.
+- They are Engine records, not model state, and they belong to the Engine's plan.
+- The formal condition they must meet is D-3: a commit under a right with $x<x_{\mathrm{floor}}$
+  is never applied. `beyond_retention` from `outcome` ends the activation, and it never causes a
+  resend (Engine §10.5).
+- Pending inputs and unsettled external obligations are never removed by retention alone.
+- The receipt floor is the Engine's form of the `issued_watermark` realization (§1.1).
 
-**Queries: an Engine API contract.** D13 promises transitions and observations, not queries of the
-past. Bounded recoverability adds two read-only queries, over the retained window only:
-
-| Query | Result | Defined for |
-|---|---|---|
-| `history(i, j)` | the records $J_{(i,j]}$ | $H\le i\le j\le N$ |
-| `state_at(i)` | $\Sigma_i$ | $i\in[H,N]$ or retained |
-
-- **Correctness.** Each result equals the value computed from the logical journal. This is a
-  corollary of `horizon_represents`.
-- **Isolation.** These queries reveal every executor's data and payloads, so they belong to the
-  Engine's control interface, as restore and forget do (CEM K4). Executors never get them.
-  Executor observation stays $(d,O,h\vert_O)$ (D-O). An executor that wants its own past keeps it
-  in its own data (§2).
-- **Restoring one executor from a past state** is not a query result applied by the Engine. It is
-  the program's own commit (§2, B1).
-
-**Not fixed by the model.** The horizon's position, retention counts, durations and byte budgets
-are deployment policy. Audit history beyond the window is also deployment policy, realized from
-the DEM run, which contains every transition, restores included.
+**Not fixed by the model.** The horizon's position, automatic policies ("keep the last N records
+or D days"), byte budgets and audit archives. These are deployment policy. Lossless archival stays
+the Engine's default.
 
 ## 2. Track B: state restoration and composition (Core, SEL)
 
@@ -202,7 +240,7 @@ hypotheses, never a requirement on Agents.
 - **At-most-once:** a retry of a key A had released before its restore is refused (B1(c)).
 - **Bounded history (§1.2):**
   - the run moves the horizon forward;
-  - `state_at` and `history` answer inside the window;
+  - `records` and `state_at` answer inside the window, and `beyond_retention` below it;
   - a global restore inside the window succeeds;
   - a global restore below the window is refused.
 
@@ -259,13 +297,13 @@ definition to the DEM.
   the horizon form.
 - **What they exclude.** Nothing in the DEM. The realizations themselves are concrete choices.
 
-**`history` and `state_at` (§1.2).** An Engine API contract of the CEM.
-- **Why necessary.** Bounded historical recoverability, the user's goal: inspect what can be
-  restored.
-- **Why this model.** The Engine API is the CEM's. The DEM has no queries.
-- **Why not derived.** No interface exposes the retained journal.
-- **What it excludes.** Executor access to these queries, for isolation. Queries outside the window
-  are refused.
+**The horizon contract of `records` and `state_at` (§1.2).** It adds no new query. It states the
+existing queries' answers in the CEM's Engine API row.
+- **Why necessary.** The Engine's approved retention changes their answers below $H$.
+- **Why this model.** The Engine API is the CEM's.
+- **Why not derived.** K4 states only DEM transitions, not these queries.
+- **What it excludes.** Executor access, for isolation. Answers below $H$, which are
+  `beyond_retention`.
 
 **B1–B4 and C-L1–C-L4.** Theorems under stated hypotheses; none adds a definition. Their hypotheses
 are program properties: the $(s,q)$ split, saved states kept in data, continued discipline,
@@ -286,12 +324,41 @@ Rule 3 applies: DEM realization first, then CEM, Core, SEL; one model at a time.
 | Stage | Model | Content | Approval |
 |---|---|---|---|
 | A+ | DEM (realization) | `issued_watermark`, `horizon_represents`; §1's tables in D13 | your go-ahead |
-| A+ API | CEM | `history`, `state_at` in the Engine API (K4); their correctness corollary | after A+ |
+| A+ API | CEM | the horizon contract of the existing `records`, `state_at` and restore in K4; forget realized as horizon advance; the correctness corollary | after A+ |
 | B-Core | Core | B1(a)(b), B2 (`stale_name_never_aliases`), B3, B4 | your go-ahead |
 | C1 | SEL | T0′ with the `intent` reading decided, T0″ if approved, I0′; T1–T3, SEL-3, SEL-21 again | your go-ahead and the `intent` decision |
 | B-SEL, C2 | SEL, Core | B1(c), B5, C-L1–C-L4 | after B-Core and C1 |
 | Integration | all | the acceptance run of §2; storage figures of the realization | after the above |
 | R | all | whole verification, documents, release v0.1.2 | your "release" |
+
+## 6. Where the result goes (no new model, module or type)
+
+The proposal's labels (Tracks, A+, B1–B5, C-L1–C-L4, T0′, T0″, I0′) are for review only. The
+normative documents describe the current system, under the existing structure and names:
+
+| Document | What it absorbs |
+|---|---|
+| `overview.md` | bounded historical recoverability in the system's purpose |
+| `foundations.md`, `execution.md`, `specialized.md` | nothing |
+| `distributed.md` | in D13: the storage conditions, the horizon as a realization policy, `issued_watermark`, `horizon_represents` |
+| `cem.md` | in K4: `records`, `state_at` and restore under a horizon; `beyond_retention`; forget realized as horizon advance |
+| `core.md` | state restoration, creation and termination results, as theorems beside C6.5 |
+| `sel.md` | **T0 and I0 revised in place**: release, the removal conditions and the `intent` reading; the Agent pattern beside SEL17 |
+
+What changes in the meaning of existing results goes into the v0.1.2 release notes. In
+particular, T0 no longer says "no entry is removed".
+
+**Lean.** Existing files and names. `Commit`, `Restore`, `Represents` and `RepStep` are not
+renamed.
+- **The realization theorems** go beside `Representation.lean` and its proofs.
+- **The Core and SEL theorems** go in `Core/` and `SEL/`, with concrete witnesses.
+- **No module** is named after a Track, a lifecycle or a horizon machine. A split for file size is
+  not a new layer.
+
+**The CEM's forget.** K4 lists forget as an Engine API transition. The Engine offers no forget of a
+single point; it offers only the horizon advance. K4 is to state this explicitly: the Engine
+realizes D13's forget only as horizon advances, a prefix of points at once, with its guard. The
+DEM transitions it realizes are then a subset of D13's, and every one it does realize is exact.
 
 ## Appendix: why historical rollback of part of the system is not a machine feature
 
