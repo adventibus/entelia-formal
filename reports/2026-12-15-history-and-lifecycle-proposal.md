@@ -255,7 +255,7 @@ a requirement asks for reordering, and none does (§7).
 
 ### 3.4 DEM: rights and arrivals under selective restore
 
-**Equal contexts are not enough to keep a right.** In $C=(\mathbb N,\max,0)$:
+- a record of A, later discarded, writes $3$ into the payload $b$ reads at $p$, after the observation;
 - a right of $b$ observes $5$ at $p$;
 - a record of A, later discarded, writes $3$ to $p$ after the observation;
 - the payload is $\max(5,3)=5$ before the restore and $5$ after it.
