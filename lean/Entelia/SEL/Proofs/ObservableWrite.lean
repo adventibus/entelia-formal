@@ -254,6 +254,7 @@ theorem viewIncomingWritten_step (hv : Valid4 M0) (h0 : ∀ p, payloadAt M0 p = 
   cases hstep with
   | other hd hne =>
     cases hd with
+    | forget => exact hI
     | @acquire cre w x a _ _ _ _ =>
       intro cre0 r hr p μ hp hc
       simp only [setAt] at hr

@@ -127,6 +127,7 @@ theorem Bootstrap.userLiveAt_step (A : Bootstrap.UserRootParams N E K C) {τ : I
   cases hst with
   | other h hne =>
     cases h with
+    | forget => assumption
     | acquire => exact hL
     | release => exact hL
     | revoke => exact hL
@@ -351,6 +352,7 @@ theorem Bootstrap.lastRecordWritesByUser_step (A : Bootstrap.UserRootParams N E 
   cases hst with
   | other h hne =>
     cases h with
+    | forget => assumption
     | acquire => exact hW
     | release => exact hW
     | revoke => exact hW

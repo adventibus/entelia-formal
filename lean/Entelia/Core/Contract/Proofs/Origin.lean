@@ -59,6 +59,7 @@ theorem originFrom_step {ℓ : C → C → Prop} {M0 : RawState4 U E C}
     rw [hsucc cre]
     unfold historyStep
     cases hl : st.label with
+    | forget => exact hc
     | commit c' w x n lw =>
       dsimp only
       by_cases he : c' = cre
@@ -88,6 +89,8 @@ theorem originFrom_step {ℓ : C → C → Prop} {M0 : RawState4 U E C}
   cases hstep with
   | other hd hne =>
     cases hd with
+    | forget =>
+      exact fun k r hk hr => hold k r hk hr (fun i hi => by cases hi)
     | acquire =>
       exact fun k r hk hr => hold k r hk hr (fun i hi => by cases hi)
     | release =>

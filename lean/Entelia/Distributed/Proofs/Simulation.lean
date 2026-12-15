@@ -77,6 +77,7 @@ theorem relatedInvariant_step (hv : Valid4 M0) {s s' : DEMState W X U E C} {l : 
       exact ⟨Nat.le_trans hobs hlen, viewRelated_commitEmpty hobs hrel hce⟩
   | @restore i k' hres =>
     exact ⟨validity_preserved hv s.k k' hV (Or.inr (Or.inr ⟨i, hres⟩)), fun _ _ hr => by simp at hr⟩
+  | forget => exact ⟨hV, hR⟩
 
 /-- Every reachable DEM state satisfies the simulation invariant. -/
 theorem relatedInvariant_of_reachable (hv : Valid4 M0) {s : DEMState W X U E C} (h : DEMReachable ℓ M0 s) :

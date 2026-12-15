@@ -223,6 +223,7 @@ theorem linkedInvariantAt_step (hv : Valid4 M0) {s s' : DEMState W X U E C} {l :
   cases hst with
   | other hd hne =>
     cases hd with
+    | forget => exact hI cre
     | acquire => exact hI cre
     | release => exact hI cre
     | revoke => exact hI cre

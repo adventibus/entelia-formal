@@ -29,6 +29,7 @@ theorem em_projection : EMProjection (W := W) (X := X) ℓ M0 := by
   | commit _ _ _ _ hc _ => exact Or.inr (Or.inl ⟨_, _, hc⟩)
   | commitEmpty _ _ _ hc => exact Or.inr (Or.inr (Or.inl ⟨_, _, hc⟩))
   | restore hr => exact Or.inr (Or.inr (Or.inr ⟨_, hr⟩))
+  | forget => exact Or.inl rfl
 
 /-- D-1, corollary. -/
 theorem projects_to_em_reachable : ProjectsToEMReachable (W := W) (X := X) ℓ M0 := by
@@ -65,6 +66,7 @@ theorem step_issued {s s' : DEMState W X U E C} {l : Label W X U E C}
   | commit => exact hy
   | commitEmpty => exact hy
   | restore => exact hy
+  | forget => exact hy
 
 theorem steps_issued {s s' : DEMState W X U E C} (h : (distributed ℓ M0).Steps s s') (y : X)
     (hy : s.issued y) : s'.issued y := by
@@ -105,6 +107,7 @@ theorem step_held {s s' : DEMState W X U E C} {l : Label W X U E C}
       exact ⟨_, hR, rfl, rfl, Nat.le_succ _⟩
     · simp only [setAt_ne _ _ hc] at hr'; exact ⟨r', hr', rfl, rfl, Nat.le_refl _⟩
   | restore => simp at hr'
+  | forget => exact ⟨r', hr', rfl, rfl, Nat.le_refl _⟩
 
 /-- The per-state invariant of rights. -/
 def RightsInvariant (s : DEMState W X U E C) : Prop :=
@@ -180,6 +183,7 @@ theorem rightsInvariant_step {s s' : DEMState W X U E C} {l : Label W X U E C}
       obtain ⟨r0', h0', he'⟩ := hold c' r' hr'
       exact huniq c c' r0 r0' h0 h0' (by rw [he, he', hrid])
   | restore => exact ⟨fun _ _ hr => by simp at hr, fun _ _ _ _ hr => by simp at hr⟩
+  | forget => exact ⟨hiss, huniq⟩
 
 theorem rightsInvariant_of_reachable {s : DEMState W X U E C} (h : DEMReachable ℓ M0 s) : RightsInvariant s := by
   unfold DEMReachable at h

@@ -817,10 +817,10 @@ theorem non_observer_not_visible : ∀ q u r, ¬ WU.service.Visible 2 (uiEnc uD1
 /-! ## 25. A restore -/
 
 def k10 : EMState Nat E D := ⟨replay M0 (k9.J.take 3), k9.J.take 3, k9.η + 1⟩
-def s25 : S := { k := k10, right := fun _ => none, issued := s24.issued }
+def s25 : S := { k := k10, right := fun _ => none, issued := s24.issued, forgotten := fun f => s24.forgotten f ∧ f < 3 }
 
 theorem step25 : CEMStep ℓ M0 s24 (.restore 3) s25 :=
-  .other (DEMStep.restore ⟨by decide, rfl⟩) (fun _ _ _ _ _ h => by cases h)
+  .other (DEMStep.restore ⟨by decide, rfl⟩ id) (fun _ _ _ _ _ h => by cases h)
 
 /-! ## 26–27. Bob's response for the dropped identity `ι₂` is ignored -/
 

@@ -117,6 +117,7 @@ theorem typeStablePrefixes_step (hv : Valid4 M0) {A : ExecutorIdentity U → Pro
   | acquire => exact hI
   | release => exact hI
   | revoke => exact hI
+  | forget => exact hI
   | restore hr =>
     obtain ⟨_, rfl⟩ := hr
     exact typeStablePrefixes_take hI _

@@ -322,7 +322,7 @@ Worker & A physical process that realizes executors' computations. Its local sta
 Execution right & A right of one worker to propose commits for one executor, from acquisition until release, revoke, a terminating commit or restore.\\
 Activation & The period during which one right is held.\\
 Execution, commit & An execution is a legal path of one executor's steps; a commit applies it atomically and appends it to the journal.\\
-Journal, restore & The journal is the sequence of commits whose replay is the state; restore truncates it to a prefix.\\
+Journal, restore & The journal is the sequence of commits whose replay is the state; restore truncates it to a prefix, which in the DEM must be a restorable point.\\
 Engine & The authority that holds the journal and the rights and decides commits; in the model, the DEM transitions.\\
 Type, program & A type is decoded from an executor's committed data and selects a program relation that a conforming worker follows.\\
 Role & A history-level contract of a program, such as Registry or Provider; not a type and not a privilege.\\
@@ -801,13 +801,15 @@ An actor that has declared rest becomes executable again when its context differ
 
 \subsection{Execution rights and activations}
 \begin{definition}[DEM state and rights; DEM D1, D6]\label{def:right}
-A DEM state is $e=(k,\operatorname{Right},\operatorname{Issued})$, with $k$ an EM state, a partial map
+A DEM state is $e=(k,\operatorname{Right},\operatorname{Issued},F)$, with $k$ an EM state, a partial map
 \[
  \operatorname{Right}(\mathrm{cre})=(w,x,n,\Lambda,j)
 \]
-from executor identities to a worker $w$, a right identity $x$, the number $n$ of commits made under the right, a local view $\Lambda$ and the journal position $j$ of acquisition, and the set of right identities ever issued. $\mathsf{acquire}$ requires a live executable executor, no held right, and $x\notin\operatorname{Issued}$; it observes the executor's context as $\Lambda$. $\mathsf{release}$ and $\mathsf{revoke}$ remove a right without changing $k$. $\mathsf{restore}$ ends all rights and does not roll back $\operatorname{Issued}$. An \emph{activation} lasts from acquisition through zero or more commits until release, revoke, a terminating commit or restore.
+from executor identities to a worker $w$, a right identity $x$, the number $n$ of commits made under the right, a local view $\Lambda$ and the journal position $j$ of acquisition, the set of right identities ever issued, and the set $F$ of forgotten journal positions. $\mathsf{acquire}$ requires a live executable executor, no held right, and $x\notin\operatorname{Issued}$; it observes the executor's context as $\Lambda$. $\mathsf{release}$ and $\mathsf{revoke}$ remove a right without changing $k$. $\mathsf{restore}(i)$ requires $i\notin F$, ends all rights and does not roll back $\operatorname{Issued}$; $\mathsf{forget}(i)$ adds a position $i\le\lvert J\rvert$ to $F$ and changes nothing else. An \emph{activation} lasts from acquisition through zero or more commits until release, revoke, a terminating commit or restore.
 \end{definition}
 A right concerns who may propose executions, not what an executor may access: endpoints stay owned by the executor. Observation happens once, at acquisition; the view is then updated by the activation's own commits only. Other executors' later arrivals are not seen under the same right, and a release followed by a new acquisition observes them. This is a deliberate boundary, not a promise of a continuously refreshed state. The complete transition table is in Appendix~\ref{app:ops}.
+
+\paragraph{The Store without the journal.} The journal is the logical history over which every theorem is stated; it need not be stored. Forward transitions read it only through a summary (the replayed state, the identities, the last declared contexts and the length) and through the arrivals of held rights, which can be accumulated record by record. The Store keeps a representation: the current summary and generation, a summary at each restorable point (a journal position not in $F$), the rights, the issued identities and the accumulated arrivals, kept only at the endpoints of held views. Its transitions read no journal, and at every reachable state they are exactly the DEM's, with the same appended records (DEM D13, D-R2, mechanized). Without $\mathsf{forget}$ every prefix stays restorable, as in the EM; with it, a realization keeps only the summaries of the points it chooses to keep. This removes the obligation to store raw history; it does not bound storage for a program whose live state grows without bound.
 
 \begin{figure}[htbp]
 \centering
@@ -1627,6 +1629,7 @@ Transport, D-T & \id{local_execution_realizable} (\id{Distributed/Proofs/Transpo
 Applicable commit, D-T at the DEM & \id{commit_applicable} (\id{Distributed/Proofs/Transport.lean}) & Mechanized\\
 At-most-once commit, D-3 & \id{at_most_once} (\id{Distributed/Proofs/Rights.lean}) & Mechanized\\
 Projection to EM, D-1 & \id{projects_to_em_reachable} (\id{Distributed/Proofs/Rights.lean}) & Mechanized\\
+Store representation, D-R2 & \id{representation_complete}, \id{representation_sound}, \id{representation_sufficient} (\id{Distributed/Proofs/Representation.lean}) & Mechanized\\
 Type stability, S-1 & \id{type_stability} (\id{Specialized/Proofs/Guarantees.lean}) & Mechanized\\
 Name freshness, G3 & \id{prescribed_names_fresh} (\id{CEM/Proofs/Freshness.lean}) & Mechanized\\
 Message provenance, G5 & \id{message_provenance} (\id{CEM/Proofs/Provenance.lean}) & Mechanized\\
@@ -1820,6 +1823,7 @@ Local view (Observe) & a worker receives only its executor's view\\
 Local-to-global realization & permitted interference forces no recomputation\\
 \id{Executable}, empty commit, no lost wakeup (D-W) & an executor with nothing to do need not be activated until its context changes\\
 Explicit committed state & no re-execution of interrupted program code\\
+Store representation, restorable points (DEM D13) & no raw history kept: summaries at the points kept restorable, and the accumulated arrivals at the endpoints of held views\\
 Registry and provider as ordinary programs & no separate engine per system function\\
 Pure agents; external work only in service executors & agent activations hold no external calls; services can be placed and scaled separately\\
 Environments as capabilities & configuration changed by committed executions\\

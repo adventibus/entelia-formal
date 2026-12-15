@@ -530,9 +530,9 @@ theorem step19 : DEMStep ℓ M0 s18 (.acquire cre1 1 6) s19 :=
     (by rintro ((((((h | h) | h) | h) | h) | h) | h) <;> cases h)
 
 def k9 : EMState Nat Nat MaxNat := ⟨replay M0 (k8.J.take 1), k8.J.take 1, 1⟩
-def s20 : S := { k := k9, right := fun _ => none, issued := s19.issued }
+def s20 : S := { k := k9, right := fun _ => none, issued := s19.issued, forgotten := fun f => s19.forgotten f ∧ f < 1 }
 
-theorem step20 : DEMStep ℓ M0 s19 (.restore 1) s20 := DEMStep.restore ⟨by decide, rfl⟩
+theorem step20 : DEMStep ℓ M0 s19 (.restore 1) s20 := DEMStep.restore ⟨by decide, rfl⟩ id
 
 /-- The run. -/
 theorem run : DEMReachable ℓ M0 s20 :=

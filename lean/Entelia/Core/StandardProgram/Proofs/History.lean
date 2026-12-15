@@ -94,6 +94,7 @@ theorem expansionAtPrefixes_step (hv : Valid4 M0) (hB : I.program τ = P.Transla
   have hV' : ValidE I.ℓ M0 s'.k := reachable_valid hv s'.k (projects_to_em_reachable (W := W) (X := X) (ℓ := I.ℓ) (M0 := M0) s' hs')
   have hHJ := expansionAt_of_prefixes hI
   cases hst with
+  | forget => assumption
   | acquire => exact hI
   | release => exact hI
   | revoke => exact hI

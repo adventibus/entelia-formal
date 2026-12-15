@@ -490,10 +490,10 @@ theorem bound_before_restore : ownerOf k9.M h1p = some 3 ∧ ownerOf k9.M h1n = 
 
 /-- A restore to the journal prefix of length `8`: `Q`'s commit is lost, every right ends. -/
 def k10 : EMState Nat E D := ⟨replay M0 (k9.J.take 8), k9.J.take 8, k9.η + 1⟩
-def s21 : S := { k := k10, right := fun _ => none, issued := s20.issued }
+def s21 : S := { k := k10, right := fun _ => none, issued := s20.issued, forgotten := fun f => s20.forgotten f ∧ f < 8 }
 
 theorem step21 : CEMStep ℓ M0 s20 (.restore 8) s21 :=
-  .other (DEMStep.restore ⟨by decide, rfl⟩) (fun _ _ _ _ _ h => by cases h)
+  .other (DEMStep.restore ⟨by decide, rfl⟩ id) (fun _ _ _ _ _ h => by cases h)
 
 /-- After the restore, `Q` exists with its initial table and still owns its entry; the
     client's `lookup(7)` is again unread on `f₅⁻`; the channel `h₁` does not exist; no right

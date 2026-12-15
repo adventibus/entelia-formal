@@ -634,10 +634,10 @@ theorem conflict_ignored : k8.M.2.lookup 1 = some (toolEnc t3) ∧ (observe k8 0
 /-! ## 22. A restore -/
 
 def k9 : EMState Nat E D := ⟨replay M0 (k8.J.take 2), k8.J.take 2, k8.η + 1⟩
-def s22 : S := { k := k9, right := fun _ => none, issued := s21.issued }
+def s22 : S := { k := k9, right := fun _ => none, issued := s21.issued, forgotten := fun f => s21.forgotten f ∧ f < 2 }
 
 theorem step22 : CEMStep ℓ M0 s21 (.restore 2) s22 :=
-  .other (DEMStep.restore ⟨by decide, rfl⟩) (fun _ _ _ _ _ h => by cases h)
+  .other (DEMStep.restore ⟨by decide, rfl⟩ id) (fun _ _ _ _ _ h => by cases h)
 
 /-- Computed: after the restore the Tool's data is again `intent(5)` only, the caller is in
     phase `1` with no result, and no right is held. -/
