@@ -131,6 +131,14 @@ Two kinds of interaction are kept apart. The **control plane** is physical: whic
 
 Worker placement is physical and changes; executors and channels persist. The External API therefore addresses an executor, not a Worker: whichever Worker holds the executor's right serves it, and a replaced Worker changes nothing the outside world addresses. An implementation may host it in a gateway rather than in the Worker process.
 
+**The retained journal (control plane).** Besides its transitions, the Engine API may serve reads of the DEM state for operators and tools, none of them an executor observation:
+- **Records.** The records of $J$ at positions $a\le i<b$ are the logical journal's. Under a horizon $H$ (DEM D-R5) they are served for $H\le a$ from the records the Store keeps after $H$ (D-R6, `horizon_records`); a request below the horizon is refused, since summaries do not determine records.
+- **State at a point.** The state at a restorable point $i$ is $\operatorname{Replay}(M_0,J_{\le i})$, its summary (E13); under a horizon, the fold of the kept records into the base summary (D-R6). A point that is not restorable has none.
+- **Restore and forget.** A restore is to a restorable point only (D13). Forget is the DEM's transition; a retention policy is a horizon, a path of forgets that never moves back (D-R5). Which policy, and who sets it, is not a model concern.
+- **Isolation.** These reads change no state and give no executor anything: an executor observes only its view (D3), and its program cannot reach the control plane. Observing committed data from outside as egress is the External API's, below.
+
+No state, transition or API operation is added: records, the state at a point, restore and forget are what the DEM already has.
+
 **Every executor is executed the same way.** No executor, including the initial ones of a configuration, is an abstraction, proxy or interface of the Engine, or has a special right, direct state access or management operation. Core's bootstrap states this for Root (`core.md` C7).
 
 **The outside world owns no endpoint.** Every endpoint is owned by an executor (M4), so an external user is never the far end of a Foundation channel. It interacts with an executor through the External API:
