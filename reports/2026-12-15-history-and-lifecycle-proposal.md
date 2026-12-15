@@ -1,6 +1,18 @@
 # Tracks B and C: independent history and logical lifecycle
 
-**Proposal, revision 1, 2026-12-15, branch `docs/tracks-b-c`, base `develop` at `5092933`.**
+**Proposal, revision 2, 2026-12-15, branch `docs/tracks-b-c`, base `develop` at `5092933`.**
+
+History:
+- Revision 1 (`262b94c`).
+- Revision 2 (this one) answers the user's review of revision 1:
+  - right retention under selective restore is derived from D-4 and the activation's history, not
+    from equal contexts (§3.4, with the counterexample);
+  - prefix restore stays as it is, and selective restore is a second transition (§3.4);
+  - the cut's read set includes facts of absence and the empty commit (§3.3);
+  - same-actor dependence is a safe default, not a claim that such records never commute (§2.4);
+  - the scope of at-most-once under restore and release is defined (§5.2);
+  - session independence is derived from the cut, as a property of the composition (§3.6);
+  - the version stays 0.1.2, as the user decided (§8).
 
 This is a proposal only. `spec/` and Lean are unchanged. It follows `CLAUDE.md` rule 2: the four
 answers come before any new definition (§6), and nothing enters the models before approval.
@@ -38,7 +50,8 @@ The problem has four separate parts:
    would change that executor's identity.
 3. In the EM, names are reused after a close. Dropping a close can make a kept allocation illegal.
    The CEM never reuses names, so there it cannot happen.
-4. All records of one executor depend on each other through its data. A shared stateful executor,
+4. M5 gives no general guarantee that two records of one executor commute, so they are treated as
+   dependent by default. A shared stateful executor,
    such as a Tool record under T0, a registry queue or a Model service, chains every session that
    uses it. Selective restore at the EM level therefore cascades through such services.
    Independent recovery of a session needs Track C's composition, not only Track B's machine.
@@ -116,15 +129,20 @@ absent there.
 ### 2.4 One executor, one sequence
 
 Every step of $a$ reads or writes $a$'s data: `write` requires $d+v$ and leaves $d$; `read` adds
-$v$. So two records of one actor never commute. Take a shared Model service that served A's call
-and then B's call:
+$v$. M5 gives no general guarantee that two records of one actor commute. Some do, for example
+computations on parts of the data that do not interact. But nothing in the model says which. So
+**the safe default is to treat records of one actor as dependent**. That is a conservative choice of
+the dependence witness (E-SR4), not a law of the model. A finer witness may be proved later, under
+its own hypotheses, without changing the cut contract.
+
+Take a shared Model service that served A's call and then B's call, with today's SEL contracts.
+Its data changes with every call (T0 entries), so its records really do depend on each other:
 - dropping A's call drops the service's later records;
 - dropping those drops B's reads of their replies.
 
-With today's SEL contracts the service's data changes with every call (T0 entries), so its records
-do depend on each other. A per-session restore of A cascades to B unless the shared service keeps
-no state that depends on A's calls after the restore point. That is a property of composition,
-Track C (§5.3), not of the machine.
+A per-session restore of A cascades to B unless the shared service keeps no state that depends on
+A's calls after the restore point. That is a property of composition, Track C (§5.3), not of the
+machine.
 
 ### 2.5 Track A under selective restore
 
@@ -137,11 +155,12 @@ Track C (§5.3), not of the machine.
 
 ### 2.6 Formal SEL behind the implementation
 
-entelia-sel `docs/spec/proposals/tool-record-release.md` (T0′, approved 2026-12-14, implemented)
+entelia-sel, on branch `chore/executor-packages`, not on its default branch:
+`docs/spec/proposals/tool-record-release.md` (T0′, approved 2026-12-14, implemented)
 lets a Tool drop entries below a caller end's release bound. `tool-record-closed.md` (T0″,
 proposed) lets it drop the settled entries of a closed caller end. Both have Lean drafts
-(`ToolRelease.lean`, `ToolClosed.lean`) that compile against v0.1.1 and that entelia-formal does
-not contain.
+(`ToolRelease.lean` at `57ddb6b`, `ToolClosed.lean` at `f196ea6`) that compile against v0.1.1 and that
+entelia-formal does not contain.
 
 ## 3. Track B design
 
@@ -188,39 +207,92 @@ $$\frac{C\subseteq\{1..\lvert J\rvert\}\qquad \operatorname{Cut}(J,C)}{(M,J,\eta
 
 $J_C$ is the subsequence of $J$ at $C$, with its stamps kept.
 
-**$\operatorname{Cut}(J,C)$, the contract.** For each kept record $j$, the part of the state that
-$j$'s steps read has the same value before $j$ in the replay of $J_C$ as before $j$ in the replay of
-$J$. That part is its footprint (B-F2) together with its actor's context. Consequences to prove:
-- **E-SR1.** $J_C$ is a legal history. Every kept record is the same execution, with the same
-  actor context before and after it, so every per-commit property above the EM (SEM conformance,
-  T0–T3, SEL-21) holds of it in the restored history.
-- **E-SR2.** Prefix restore is the case $C=\{1..i\}$: every prefix is a cut. So E6 is an instance,
-  and its theorems (E-D1, E-D2) follow.
-- **E-SR3.** E-S and E-D hold after a selective restore. Identities of kept records are unchanged
-  (from §3.2), and a discarded identity never resolves again.
-- **E-SR4, a sufficient condition.** The closure of a set of records under *dependence* is a cut.
-  Dependence is defined by footprint conflict along the replay, plus name freeing (§2.3) and
-  same-actor order. It is a witness the Engine can compute, not part of the premise (rule 5).
+**The read set of a record.** These are the facts its legality and its effect depend on, positive
+facts and facts of absence:
 
-**Not proposed.** Restore to an arbitrary event set that is not a cut, and the equivalence classes
-of histories (traces). A cut is stated on one journal. The quotient by commutation is
-needed only if a requirement asks for reordering, and none does (§7).
+| Step or record | What it reads |
+|---|---|
+| `compute` | the actor's data |
+| `write`, `read` | the actor's data; the owner of the endpoint; the payload $h(p)$ |
+| `spawn` | the parent's data; that the child name is not in $\operatorname{dom}$ and the channel name is not in $L$ (absence) |
+| `duplicate` | the owners of $q$ and $\bar q$; that the new channel name is not in $L$ (absence) |
+| `transfer` | the owners of $p$, $q$ and $\bar q$ (the target) |
+| `close` | the owners of both ends; both payloads are $0$ |
+| `terminate` | that the actor owns no endpoint: the owner of every live endpoint (absence) |
+| an empty commit | the actor's identity and its whole context (E12), which the declared context is compared with |
+| every record | its actor's identity ($\operatorname{Id}_J(a)=\mathrm{cre}$) |
+
+The read set is evaluated in the state before the record, step by step along the record.
+
+**$\operatorname{Cut}(J,C)$, the contract.** For each kept record $j$, every fact in its read set
+has the same value before $j$ in the replay of $J_C$ as before $j$ in the replay of $J$.
+Consequences to prove:
+- **E-SR1.** $J_C$ is a legal history, every kept record is the same execution, and its actor's
+  context before and after it is the same in both histories.
+- **E-SR2.** Every prefix is a cut, so the EM state of prefix restore is the case $C=\{1..i\}$.
+  E-D1 and E-D2 follow for it.
+- **E-SR3.** E-S and E-D hold after a selective restore. Identities of kept records are unchanged
+  (§3.2), and a discarded identity never resolves again.
+- **E-SR4, a sufficient condition.** The closure of a set of records under *dependence* is a cut.
+  Dependence is a conflict on read sets along the replay (one record changes a fact the other
+  reads, absence included), plus same-actor order as the safe default (§2.4). It is a witness the
+  Engine can compute, not part of the premise (rule 5).
+
+**What E-SR1 does not give.** Equal actor contexts for each kept commit preserve per-commit
+properties: SEM conformance of that commit, and T1–T3 of that commit's state change. They do not by
+themselves preserve properties stated over histories or over Worker observation:
+- SEL clauses that refer to "an earlier commit of the retained history" (T0's read of `call`);
+- the DEM's views and arrivals (§3.4);
+- Core's retained-history contracts.
+
+Each is proved separately at its own model (B4, B5, C2), never assumed from E-SR1.
+
+**Not proposed.** Restore to an arbitrary event set that is not a cut, and equivalence classes of
+histories (traces). A cut is stated on one journal. The quotient by commutation is needed only if
+a requirement asks for reordering, and none does (§7).
 
 ### 3.4 DEM: rights and arrivals under selective restore
 
-- **The affected executors** of $\mathsf{restore}(C)$: those whose context differs between the
-  states before and after. That is, those with a discarded record, or whose data, endpoints or
-  incoming payloads a discarded record changed.
-- **Rights.** Only the rights of affected executors end. Others continue, and their views stay
-  related (D-4). This needs observation positions that survive the removal of records: an
-  observation is a stamp, not a position, or the position is re-mapped to $J_C$. Which of the two
-  is decided in the DEM specification stage.
-- **D-3 and at-most-once.** These are unchanged: $\eta$ increases, and the right identities and
-  commit numbers of continuing rights are unchanged.
+**Equal contexts are not enough to keep a right.** In $C=(\mathbb N,\max,0)$:
+- a right of $b$ observes $5$ at $p$;
+- a record of A, later discarded, writes $3$ to $p$ after the observation;
+- the payload is $\max(5,3)=5$ before the restore and $5$ after it.
+
+So $b$'s context is the same in both states. But the activation's recorded arrivals were $3$
+before and are $0$ after. Its view is still related by chance, but a Store holding accumulated
+arrivals (Track A) holds $3$, which no longer belongs to any record. Context equality therefore
+cannot be the retention condition.
+
+**The retention condition is derived from D-4 and the activation's history.** A right
+$(w,x,n,\Lambda,j)$ of $\mathrm{cre}$, with executor $a$, is **retainable** under
+$\mathsf{restore}(C)$ when:
+1. $a$'s identity is $\mathrm{cre}$ in both histories, and no record of $a$ is discarded, so the
+   activation's own commits, and the $n$ they counted, are all kept;
+2. no discarded record has a read-set conflict, as in §3.3, with $a$'s data, with the ownership
+   of an endpoint of $\Lambda$, or with a payload $h(\bar p)$ for $p\in O^\Lambda$, whether before
+   or after the observation;
+3. the observation position $j$ is mapped to $J_C$, as the number of kept records among the first
+   $j$. Equivalently, the observation is a stamp.
+
+Theorem to prove: **D-SR1.** Under 1–3, $\operatorname{Rel}(\Lambda,j_C,k_C,\mathrm{cre})$ holds,
+and D4's arrivals over $J_C$ after $j_C$ equal the arrivals over $J$ after $j$. So D-4 holds for
+the retained right, and its accumulated arrivals (Track A) stay exact with no subtraction.
+Condition 2 is what excludes the counterexample above. Every right that is not retainable ends.
+
+- **D-3 and at-most-once.** A retained right keeps $x$ and $n$, and its activation's commits are
+  all kept. A proposal under $(x,n)$ was either applied in the kept history or not at all. So D-3
+  holds. To prove it, the stated condition is $\eta$ increasing and $\mathrm{Issued}$ kept.
+- **The relation to the existing restore.** The DEM keeps $\mathsf{restore}(i)$ exactly as it is:
+  every right ends, and D-5 and every theorem about it are unchanged. Selective restore is a second
+  transition, $\mathsf{restore}(C)$. At the EM level, $\mathsf{restore}(\{1..i\})$ has the same
+  effect as $\mathsf{restore}(i)$ (E-SR2). At the DEM level they differ, and the difference is
+  stated, not hidden. $\mathsf{restore}(\{1..\lvert J\rvert\})$ discards nothing: it retains every
+  right and only increments $\eta$. $\mathsf{restore}(\lvert J\rvert)$ ends every right. A
+  realization that wants the global fence uses the latter.
 - **Restorable cuts.** Track A's $F$ generalizes to the cuts the Store can still rebuild. This must
   be designed, not assumed: either restorable cuts are a subset of what saved summaries and kept
   records can rebuild, or the Store keeps per-coordinate versions. D-R2 is proved again for the
-  new restore (§2.5).
+  new transition (§2.5).
 
 ### 3.5 SEM and CEM
 
@@ -234,19 +306,27 @@ needed only if a requirement asks for reordering, and none does (§7).
 
 ### 3.6 Core and SEL: the session as a recovery unit
 
-The model does not get a Session concept. The question is when the records of a set of executors,
-the session's, after a point form the complement of a cut. Answered as a composition theorem in
-Core/SEL:
+The model does not get a Session concept. Session independence is a property of a whole
+composition, not of an executor. It is derived from the cut contract, not stated beside it.
 
-- **B-S1.** Let $S$ be the session's executors. Suppose that after point $t$:
-  - no executor outside $S$ reads a write by $S$ (all of $S$'s interaction with outside
-    executors goes through executors that are session-scoped by Track C);
-  - no shared executor changes its data as a function of $S$'s requests.
-
-  Then the set of records not of $S$ after $t$, together with all records up to $t$, is a cut. So
-  $S$ can be restored to $t$ without affecting any other session.
-- **When the hypotheses fail.** Shared stateful services break them (§2.4). B-S1 is useful only
-  with the composition of §5.3.
+- **B-S1.** Let $S$ be a set of executors, the session's, and let $D$ be the records of $S$ after
+  point $t$. If the dependence closure (E-SR4) of $D$ contains only records of $S$, then
+  $J\setminus D$ is a cut. So $S$ is restored to $t$ while every record outside $S$, and every
+  retainable right (§3.4), stays.
+- **What can carry dependence out of $S$.** The closure must be shown to stay inside $S$ along
+  each path:
+  - **messages:** an outside record reads a write of $S$;
+  - **allocation:** an outside record uses a channel or an executor that a record of $D$ created,
+    or a name that $D$ freed;
+  - **capabilities:** an endpoint transferred out of $S$, or a duplicate whose peer end is outside
+    $S$;
+  - **shared data:** a shared executor whose data, after $t$, depends on $S$'s requests (§2.4);
+  - **provisioning:** a provider's record of a child it made for $S$, and the registry's tables;
+  - **external effects:** these are not undone in any case (K4); B-S1 only says no other
+    session's are touched.
+- **One-shot invocations are not independent automatically.** C-L2 states the conditions:
+  handover complete, no end kept by the provider, no provider data depending on the invocation,
+  and the result delivered only to $S$.
 
 ## 4. Track B: what is reused from Track A
 
@@ -277,9 +357,28 @@ special case.
 - **The rule.** U's ingress record keeps an entry until the client releases its key, by a
   per-session release watermark as T0′. This matches entelia-sel F.4, decided 2026-12-15: a session
   ends "after `end` and the release of every request".
-- **I2 retries.** A released key is refused, never re-executed, so at-most-once is kept. A retry
-  after release gets "released", not the result. That is the contract's weakening, and it is
-  stated explicitly.
+- **I2 retries.** A released key is refused, never re-executed. A retry after release gets
+  "released", not the result. That is the contract's weakening, and it is stated explicitly.
+
+**The scope of at-most-once under restore.** In every restored state, prefix or cut, the caller's
+release watermark and the service's record come from one consistent history. A prefix is one
+history. In a cut, the service's read of the release depends on the caller's write of it. So for
+a key $\kappa$ the restored state is one of three:
+
+| Restored to a point | The service's record of $\kappa$ | A retry gets |
+|---|---|---|
+| after the release and the removal | removed, below the watermark | refused ("released") |
+| after the result and before the release | `done(q,r)` | the recorded $r$, no re-execution |
+| before the execution | none | a new execution |
+
+Only the last row executes again. That is exactly today's contract: "an entry dropped by a restore
+is outside the guarantee" (I0, SEL4). Its external effect, if any, is repeated, and T3 declares the
+uncertainty where an `intent` was kept. So the watermark adds no new case. At-most-once stays
+stated over the retained history, restores included, as in v0.1.1.
+
+Preventing duplicate external effects across a restore would need durable state that restores do
+not roll back, like the DEM's $\mathrm{Issued}$, but for program keys. That is not proposed: no
+requirement asks for it, and it would put program state outside the EM.
 
 ### 5.3 Session-scoped state and invocations
 
@@ -325,12 +424,13 @@ terminate), with no new kind of executor:
 - **What it excludes.** Restores whose kept records would see different inputs. Prefix restore is
   kept as a special case.
 
-**Affected executors (§3.4), the DEM.**
+**$\mathsf{restore}(C)$ and retainable rights (§3.4), the DEM.**
 - **Why necessary.** Ending every right defeats the independence requirement.
 - **Why this model.** Rights are the DEM's.
-- **Why not derived.** It needs a definition of the restore's effect on contexts.
-- **What it excludes.** It ends no right that today's DEM would keep: today's restore ends all of
-  them.
+- **Why not derived.** It needs the activation's history (its own commits, its observation, the
+  arrivals since), not only the current state (§3.4's counterexample).
+- **What it excludes.** Nothing for $\mathsf{restore}(i)$, which is unchanged. For
+  $\mathsf{restore}(C)$, every right that is not retainable ends.
 
 **T0′/T0″, I0′, C-L1–C-L4 (Track C), SEL and Core contracts.**
 - **Why necessary.** Live state grows with sessions (§1). The implementation already follows T0′.
@@ -365,15 +465,18 @@ terminate), with no new kind of executor:
 | B1 | Foundation (derived) | B-F1, B-F2, B-F3 in Lean | auxiliary footprint | on your go-ahead |
 | B2 | EM spec | stamps, $\operatorname{Cut}$, selective restore, E-SR1–E-SR4 | **EM semantics** | after B1 |
 | B3 | EM Lean, review | `stamp_eq_position`, E-SR1–E-SR4, the E-S/E-D/E-D3 re-proofs, a concrete run (a two-session interleaving, one session restored, the other's identities, data and payloads unchanged; and the §2.3 counterexample refused) | — | — |
-| B4 | DEM spec, Lean | affected executors, rights, observation under removal, restorable cuts, D-R2 again | **DEM semantics** | after B3's review |
+| B4 | DEM spec, Lean | `restore(C)` beside `restore(i)`; retainable rights and D-SR1, with the §3.4 counterexample as a run; observation under removal; restorable cuts; D-R2 again | **DEM semantics** | after B3's review |
 | B5 | SEM, CEM | preservation; CEM names make name-freeing dependence vacuous; Engine API | — | with B4 |
 | C1 | SEL | T0′ (and T0″ if approved), I0′; T1–T3, SEL-3, SEL-21 again | **SEL contracts** | can run beside B1 (independent model) |
 | C2 | Core/SEL | C-L1–C-L4, B-S1; a run with two sessions sharing a Model through invocations, one session restored | theorems | after B4 and C1 |
 | R | all | whole verification, documents, release | — | your "release" |
 
-**Version.** B2 and B4 change closed EM and DEM definitions: the record, restore and the DEM
-state. Under the usual numbering that is a minor version (0.2.0), not 0.1.2. The version and its
-label are your decision. Nothing is tagged until then.
+**Version.** 0.1.2, as the user decided, covering Tracks A, B and C. Nothing is tagged until the
+user's "release".
+
+**Order** (the user's review): Foundation commutation (B1), EM (B2–B3), DEM activation
+independence (D-SR1) and the representation re-proof (B4), SEM/CEM (B5), Core/SEL lifecycle (C1,
+C2), whole verification (R). C1's retirement contracts may run beside B1.
 
 **Risks.**
 - **Track A's sufficiency.** Re-proving it for selective restore (B4) may need more Store content
