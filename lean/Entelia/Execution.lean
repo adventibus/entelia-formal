@@ -21,4 +21,6 @@ import Entelia.Execution.Worker
 import Entelia.Execution.Proofs.Worker
 import Entelia.Execution.Summary
 import Entelia.Execution.Proofs.Summary
+import Entelia.Execution.Locality
+import Entelia.Execution.Proofs.Locality
 import Entelia.Execution.Run

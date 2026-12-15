@@ -585,3 +585,55 @@ So two EM states with the same summary and generation have the same commits, wit
 | E-Σ2 | `commit_iff_summary`, `emptyCommit_iff_summary`, `executable_iff_summary`, `basis_summary`, `summarize_after_commit` |
 | E-Σ3 | `restore_iff_summary` |
 
+
+## E14. Locality
+
+A step reads and changes a small part of the resource state. This section states which part, so
+that a party holding only that part can check and apply it. It adds no state, transition or
+restriction.
+
+**Domains and agreement.** A domain $D=(D_L,D_A)$ is a set of channel names and a set of executor
+names; it may contain names that are not live. Two states agree on $D$, $M\approx_D M'$, when every
+endpoint of a channel of $D_L$ has the same owner and the same payload in both (so the channel is
+live in both or in neither), and every executor of $D_A$ has the same private data in both (or is
+live in neither). A part of the resource state is a state up to agreement on its domain. Absence
+is information: a Spawn reads that its names are free.
+
+**Footprint and changes.** Each step $t$ has a footprint $\phi(M,t)$, the names its legality,
+actor and effect read, and changes $\delta(M,t)\subseteq\phi(M,t)$, the names it may change. Both
+are read from the state before the step:
+
+| Step | $\phi_L$ | $\phi_A$ | $\delta_L$ | $\delta_A$ |
+|---|---|---|---|---|
+| $\mathsf{comp}(a,d')$ | — | $a$ | — | $a$ |
+| $\mathsf{write}(p,d,v)$ | $p$'s channel | $o(p)$ | $p$'s channel | $o(p)$ |
+| $\mathsf{read}(q,u,v)$ | $q$'s channel | $o(\bar q)$ | $q$'s channel | $o(\bar q)$ |
+| $\mathsf{spawn}(a,c,v,e,\sigma)$ | $e$ | $a,c$ | $e$ | $c$ |
+| $\mathsf{dup}(a,c,q,f,\sigma)$ | $q$'s channel, $f$ | — | $f$ | — |
+| $\mathsf{xfer}(p,q,c)$ | $p$'s and $q$'s channels | — | $p$'s channel | — |
+| $\mathsf{redc}(e)$ | $e$ | — | $e$ | — |
+| $\mathsf{rede}(a)$ | every channel | $a$ | — | $a$ |
+
+$\mathsf{rede}(a)$ reads $O_a=\varnothing$, a statement about every channel. A realization may
+keep $O_a$ with $a$: that is information held in two places, not a change of the step.
+
+| ID | Statement |
+|---|---|
+| E-F1 (locality) | If $M\approx_D M'$ and $\phi(M,t)\subseteq D$: $\phi(M',t)=\phi(M,t)$; $\operatorname{LegalStep}(M,t)\Leftrightarrow\operatorname{LegalStep}(M',t)$; $\operatorname{act}(M,t)=\operatorname{act}(M',t)$; and if legal, $\operatorname{Apply}(M,t)\approx_D\operatorname{Apply}(M',t)$. |
+| E-F2 (frame) | A legal step changes nothing outside its changes: $\operatorname{Apply}(M,t)\approx_D M$ for every $D$ disjoint from $\delta(M,t)$. |
+| E-F3 (executions) | Let $\operatorname{ExecPath}(M,a,\varepsilon)$ with every step's footprint in $D$. For every $M'\approx_D M$, $\operatorname{ExecPath}(M',a,\varepsilon)$ and $\operatorname{ApplyPath}(M,\varepsilon)\approx_D\operatorname{ApplyPath}(M',\varepsilon)$. If every step's changes are disjoint from $D'$, then $\operatorname{ApplyPath}(M,\varepsilon)\approx_{D'}M$. |
+| E-F4 (parts) | Let $M\approx_{D_1}M_1$ and $M\approx_{D_2}M_2$ ($M$ composes the parts), and let $\varepsilon$ be an execution of $a$ from $M_1$ with every step's footprint in $D_1$ and changes disjoint from $D_2$. Then $\varepsilon$ is an execution of $a$ from $M$, and its result agrees with $\operatorname{ApplyPath}(M_1,\varepsilon)$ on $D_1$ and with $M_2$ on $D_2$. |
+
+E-F4 is the composition of parts: the part holding $D_1$ checks and applies $\varepsilon$ alone, and
+any part that $\varepsilon$ does not change is unaffected, whatever else is shared. Two parts are
+composed by any state that agrees with both; no operation merging states is needed, and parts
+may overlap (they then agree on the overlap). Where an execution changes what another part holds,
+composing them needs that part updated to agree.
+
+| Specification | Lean (`Execution/Locality.lean`, `Execution/Proofs/Locality.lean`) |
+|---|---|
+| $D$, $\approx_D$, $\phi$, $\delta$ | `Domain`, `AgreeOn`, `footprint`, `changes` |
+| E-F1 | `footprint_agree`, `legalStep_local`, `actor_local`, `apply_local` |
+| E-F2 | `apply_frame` |
+| E-F3 | `executionPath_local`, `applyPath_frame` |
+| E-F4 | `execution_parts` |
