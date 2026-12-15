@@ -528,6 +528,8 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Core.StandardProgram.history_refines
 #print axioms Entelia.Core.StandardProgram.history_preserves_invariant
 #print axioms Entelia.Core.StandardProgram.reindex_translation
+#print axioms Entelia.Core.Runs.SavedState.reachable13
+#print axioms Entelia.Core.Runs.SavedState.saved_state_run
 #print axioms Entelia.Core.Runs.ProgramRun.programs
 #print axioms Entelia.Core.Runs.ProgramRun.typed_run
 #print axioms Entelia.Core.Runs.ProgramRun.r_history
