@@ -358,6 +358,9 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Distributed.restorable_rights
 #print axioms Entelia.Distributed.nothing_forgotten_without_forget
 #print axioms Entelia.Distributed.represents_append
+#print axioms Entelia.Distributed.repStep_agree
+#print axioms Entelia.Execution.basis_summary
+#print axioms Entelia.Execution.summarize_after_commit
 #print axioms Entelia.Distributed.representation_complete
 #print axioms Entelia.Distributed.representation_sound
 #print axioms Entelia.Distributed.representation_sufficient
