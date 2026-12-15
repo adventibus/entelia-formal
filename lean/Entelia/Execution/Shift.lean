@@ -38,22 +38,19 @@ def KeepsShift (Δ : Endpoint E → C) : GlobalStep U E C → Prop
   | .close e => Δ ⟨e, .pos⟩ = 0 ∧ Δ ⟨e, .neg⟩ = 0
   | _ => True
 
-/-- On the domain `D`, `M'` is `M` with every payload `p` increased by `Δ p`: the same owners
-    and payloads up to `Δ` at the endpoints of its channels, the same data at its executors. -/
-structure ShiftedOn (D : Domain U E) (Δ : Endpoint E → C) (M M' : RawState4 U E C) : Prop where
-  owner : ∀ p, D.channels p.channel → ownerOf M' p = ownerOf M p
-  payload : ∀ p, D.channels p.channel → payloadOf M' p = (payloadOf M p).map (· + Δ p)
-  data : ∀ a, D.executors a → M'.2.lookup a = M.2.lookup a
-
 /-- On the domain `D`, `M'` is `M` with the payload of every endpoint `p` in `R` increased by
     `Δ p`: the same owners at the endpoints of its channels, the same data at its executors, and
-    payloads related at the endpoints of `R` only. `ShiftedOn` is the case where `R` is every
-    endpoint. -/
+    payloads related at the endpoints of `R` only. -/
 structure ShiftedAt (D : Domain U E) (R : Endpoint E → Prop) (Δ : Endpoint E → C) (M M' : RawState4 U E C) :
     Prop where
   owner : ∀ p, D.channels p.channel → ownerOf M' p = ownerOf M p
   payload : ∀ p, D.channels p.channel → R p → payloadOf M' p = (payloadOf M p).map (· + Δ p)
   data : ∀ a, D.executors a → M'.2.lookup a = M.2.lookup a
+
+/-- On the domain `D`, `M'` is `M` with every payload `p` increased by `Δ p`: `ShiftedAt` at
+    every endpoint. -/
+abbrev ShiftedOn (D : Domain U E) (Δ : Endpoint E → C) (M M' : RawState4 U E C) : Prop :=
+  ShiftedAt D (fun _ => True) Δ M M'
 
 /-- A step reads payloads only at the endpoints `R`: its reads are at `R`, and a close is of a
     channel with both endpoints in `R`. -/

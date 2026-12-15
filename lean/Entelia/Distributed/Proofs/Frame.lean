@@ -634,4 +634,31 @@ theorem frame_step (hv : Valid4 M0) {Ch : E → Prop} {Y : U → Prop} {Z : Endp
             exact ⟨_, viewAfterCommit_agree (hres Λ' Λ2 rfl hr2) hvac, rfl⟩
 
 
+/-- **A transition is decided by what it touches.** Two states with the same journal that agree
+    on an event's channels, executors, actor, right and issue (framed with no extra records): an
+    event that is a transition at one is a transition at the other, with an acquire observing an
+    agreeing view. What else either state holds, at other channels, executors and rights, does not
+    affect it: a party needs only that part of the state to decide its transition. -/
+theorem frame_step_same_journal (hv : Valid4 M0) {Ch : E → Prop} {Y : U → Prop}
+    {Rt : ExecutorIdentity U → Prop} {Xi : X → Prop} {G I : DEMState W X U E C} {e : Event W X U E C}
+    (h : FrameRel M0 Ch Y e.actor e.rightOf (fun _ z => z = 0) Rt Xi (List.replicate G.k.J.length true) G I)
+    (hJ : I.k.J = G.k.J)
+    (hRt : ∀ cre, e.rightOf = some cre → Rt cre) (hXi : ∀ x, e.issue = some x → Xi x)
+    (hYa : ∀ a, e.actor = some a → Y a) (hYe : ∀ y, ExecutorOf e y → Y y) (hCh : ∀ c, StepsTouch e c → Ch c)
+    (hown : ∀ a p, e.actor = some a → ownerOf G.k.M p = some a → Ch p.channel)
+    (hGr : DEMReachable ℓ M0 G) (hIr : DEMReachable ℓ M0 I) (hI : EventStep ℓ M0 I e) :
+    EventStep ℓ M0 G e ∧ AcquireAgrees G I e := by
+  have hnil : keepOn (G.k.J.map eraseRecord) ((List.replicate G.k.J.length true).map not) = [] := by
+    rw [List.map_replicate]
+    have := keepOn_replicate_false (G.k.J.map eraseRecord)
+    rwa [List.length_map] at this
+  refine frame_step hv h (List.length_replicate ..).symm ?_ hRt hXi hYa hYe hCh hown (fun _ => rfl)
+    (fun r hr => by rw [hnil] at hr; exact absurd hr (List.not_mem_nil))
+    (fun r hr => by rw [hnil] at hr; exact absurd hr (List.not_mem_nil))
+    (fun _ _ _ _ _ _ _ _ hz _ _ => by rw [hz, CommMonoid.add_zero]) hGr hIr hI
+  rw [hJ]
+  have := keepOn_replicate_true (G.k.J.map eraseRecord)
+  rw [List.length_map] at this
+  exact this.symm
+
 end Entelia.Distributed

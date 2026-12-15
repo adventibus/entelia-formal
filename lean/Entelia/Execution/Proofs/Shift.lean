@@ -27,29 +27,9 @@ theorem writesTo_cons (q : Endpoint E) (t : GlobalStep U E C) (w : List (GlobalS
 /-- States that agree on `D` are shifted on `D` by zero. -/
 theorem shiftedOn_zero {D : Domain U E} {M M' : RawState4 U E C} (h : AgreeOn D M M') :
     ShiftedOn D (fun _ => 0) M M' :=
-  ⟨fun p hp => (h.1 p hp).1.symm, fun p hp => by rw [(h.1 p hp).2]; cases payloadOf M' p <;> simp,
+  ⟨fun p hp => (h.1 p hp).1.symm, fun p hp _ => by rw [(h.1 p hp).2]; cases payloadOf M' p <;> simp,
     fun a ha => (h.2 a ha).symm⟩
 
-namespace ShiftedOn
-
-variable {D : Domain U E} {Δ : Endpoint E → C} {M M' : RawState4 U E C}
-
-theorem live_iff (h : ShiftedOn D Δ M M') {p : Endpoint E} (hD : D.channels p.channel) :
-    p.channel ∈ M'.1.L ↔ p.channel ∈ M.1.L := by
-  rw [← ownerOf_isSome, ← ownerOf_isSome (M := M), h.owner p hD]
-
-theorem owner_live (h : ShiftedOn D Δ M M') {p : Endpoint E} (hD : D.channels p.channel) (hp : p.channel ∈ M.1.L) :
-    ∃ hp' : p.channel ∈ M'.1.L, M'.1.o ⟨p, hp'⟩ = M.1.o ⟨p, hp⟩ :=
-  ownerOf_eq_some.1 (by rw [h.owner p hD, owner_of_live hp])
-
-theorem payload_live (h : ShiftedOn D Δ M M') {p : Endpoint E} (hD : D.channels p.channel) (hp : p.channel ∈ M.1.L) :
-    ∃ hp' : p.channel ∈ M'.1.L, M'.1.h ⟨p, hp'⟩ = M.1.h ⟨p, hp⟩ + Δ p :=
-  payloadOf_eq_some.1 (by rw [h.payload p hD, payload_of_live hp]; rfl)
-
-theorem mono {D' : Domain U E} (h : ShiftedOn D Δ M M') (hs : D'.Subset D) : ShiftedOn D' Δ M M' :=
-  ⟨fun p hp => h.owner p (hs.1 _ hp), fun p hp => h.payload p (hs.1 _ hp), fun a ha => h.data a (hs.2 _ ha)⟩
-
-end ShiftedOn
 
 theorem add_right_comm' (a b c : C) : a + b + c = a + c + b := by
   rw [CommMonoid.add_assoc, CommMonoid.add_comm b c, ← CommMonoid.add_assoc]
@@ -74,11 +54,10 @@ theorem payload_live (h : ShiftedAt D R Δ M M') {p : Endpoint E} (hD : D.channe
   rw [payload_of_live hp, payload_of_live hp'] at this
   exact ⟨hp', by simpa using this⟩
 
-end ShiftedAt
+theorem mono {D' : Domain U E} (h : ShiftedAt D R Δ M M') (hs : D'.Subset D) : ShiftedAt D' R Δ M M' :=
+  ⟨fun p hp => h.owner p (hs.1 _ hp), fun p hp hR => h.payload p (hs.1 _ hp) hR, fun a ha => h.data a (hs.2 _ ha)⟩
 
-theorem shiftedOn_iff {D : Domain U E} {Δ : Endpoint E → C} {M M' : RawState4 U E C} :
-    ShiftedOn D Δ M M' ↔ ShiftedAt D (fun _ => True) Δ M M' :=
-  ⟨fun h => ⟨h.owner, fun p hp _ => h.payload p hp, h.data⟩, fun h => ⟨h.owner, fun p hp => h.payload p hp trivial, h.data⟩⟩
+end ShiftedAt
 
 /-- One step under a shift at the endpoints `R` it reads, on a domain containing its footprint:
     legal, with the same actor, and its results shifted alike. -/
@@ -275,8 +254,7 @@ theorem shift_step {ℓ : C → C → Prop} {D : Domain U E} {Δ : Endpoint E �
     (hk : KeepsShift Δ t) :
     LegalStep ℓ M' (shiftStep Δ t) ∧ actor M' (shiftStep Δ t) = actor M t ∧
       ShiftedOn D Δ (apply M t) (apply M' (shiftStep Δ t)) := by
-  obtain ⟨h1, h2, h3⟩ := shift_step_at (shiftedOn_iff.1 h) hs hl hk (by cases t <;> trivial)
-  exact ⟨h1, h2, shiftedOn_iff.2 h3⟩
+  exact shift_step_at h hs hl hk (by cases t <;> trivial)
 
 /-- An execution under a shift: on a domain containing every step's footprint, with each read
     keeping `Δ` more as remainder, an execution of `a` from `M` is one from `M'`, and the results
@@ -286,7 +264,6 @@ theorem shift_path {ℓ : C → C → Prop} {a : U} {D : Domain U E} {Δ : Endpo
     (hs : ∀ (k : Nat) t, w[k]? = some t → (footprint (applyPath M (w.take k)) t).Subset D)
     (hk : ∀ t ∈ w, KeepsShift Δ t) (hw : ExecutionPath ℓ a M w) :
     ExecutionPath ℓ a M' (shiftReads Δ w) ∧ ShiftedOn D Δ (applyPath M w) (applyPath M' (shiftReads Δ w)) := by
-  obtain ⟨h1, h2⟩ := shift_path_at (shiftedOn_iff.1 h) hs hk (fun t _ => by cases t <;> trivial) hw
-  exact ⟨h1, shiftedOn_iff.2 h2⟩
+  exact shift_path_at h hs hk (fun t _ => by cases t <;> trivial) hw
 
 end Entelia.Execution

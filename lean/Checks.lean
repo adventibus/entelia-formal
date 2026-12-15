@@ -439,6 +439,7 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Distributed.rerealize_rerealize
 #print axioms Entelia.Distributed.commit_frame
 #print axioms Entelia.Distributed.frame_step
+#print axioms Entelia.Distributed.frame_step_same_journal
 #print axioms Entelia.Distributed.commit_shift
 #print axioms Entelia.Distributed.runRel_dropped
 #print axioms Entelia.Distributed.runRel_kept
@@ -455,6 +456,9 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Distributed.SegmentRun.refines
 #print axioms Entelia.Distributed.SegmentRun.unknown_arrival
 #print axioms Entelia.Distributed.SegmentRun.unabsorbed_disagrees
+#print axioms Entelia.CEM.prescribedNames_rerealize
+#print axioms Entelia.CEM.eventStep_cemStep
+#print axioms Entelia.CEM.segment_refines_cem
 #print axioms Entelia.Specialized.type_stability
 #print axioms Entelia.Specialized.typed_creation
 #print axioms Entelia.Specialized.other_executors_preserved

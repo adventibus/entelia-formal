@@ -312,7 +312,7 @@ theorem writes_commute {ℓ : C → C → Prop} {a b : U} {D1 D2 : Domain U E}
   have hkB : ∀ t ∈ wB, KeepsShift Δ t := keepsShift_writes hsA hsB hwB
   -- (1) after the first, `D₂` is shifted by its writes
   have hMA : ShiftedOn D2 Δ M (applyPath M wA) := by
-    refine ⟨fun p hp => ?_, fun p hp => ?_, fun x hx => ?_⟩
+    refine ⟨fun p hp => ?_, fun p hp _ => ?_, fun x hx => ?_⟩
     · by_cases h1 : D1.channels p.channel
       · exact owner_path_rw hxA (fun t ht htc => by
           have := hwA t ht p.channel h1 hp htc; cases t <;> first | trivial | exact absurd this id)
@@ -336,7 +336,7 @@ theorem writes_commute {ℓ : C → C → Prop} {a b : U} {D1 D2 : Domain U E}
   refine ⟨hxB', hxA', eq_of_agree (fun p => ?_) (fun x => ?_)⟩
   · by_cases h2 : D2.channels p.channel
     · -- both orders: the second's result, plus the first's writes
-      refine ⟨(hMB1.owner p h2).trans ?_, (hMB1.payload p h2).trans ?_⟩
+      refine ⟨(hMB1.owner p h2).trans ?_, (hMB1.payload p h2 trivial).trans ?_⟩
       · by_cases h1 : D1.channels p.channel
         · exact (owner_path_rw hxA' (fun t ht htc => by
             have := hwA t ht p.channel h1 h2 htc; cases t <;> first | trivial | exact absurd this id)).symm
