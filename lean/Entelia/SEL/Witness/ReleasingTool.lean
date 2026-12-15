@@ -16,10 +16,15 @@
     - complete an intent with a result of `𝓕_T` and reply `ok`;
     - repeat a recorded result; declare uncertainty about an intent;
     - remove a released result: a `done` entry with its key below the bound;
-    - close a channel `e`: the ends of `e` keep only their `intent` entries, and their bounds
+    - close a channel `e` none of whose ends has an `intent` (an intent completes by a reply
+      through its end, so the witness settles it before closing): the ends' entries and bounds
       are dropped;
   * the record is a list read by its first entry for `(c̄, κ)`; an update prepends, a removal
-    filters; the bounds are a list read by its first entry for `c̄`, `0` if none.
+    filters; the bounds are a list with at most one entry per end (`LowUnique`, kept by every
+    handler step, intake and transition), `0` for an end with none; a release replaces the
+    end's entry (`setLow`).
+  The contract theorem does not depend on these representations: it reads the record through
+  `recordOf` and the bounds through `lowOf`.
   A call queued before a close is refused afterwards because the Tool no longer holds the end.
   That is the hypothesis `ClosedNotHeld` of the contract theorem: in the history, no view after
   a commit that closes a channel holds an end of it. On a CEM run it holds for the retained
@@ -100,11 +105,11 @@ def eraseKey (p : Endpoint E) (κ : Nat) (r : List (Endpoint E × Nat × Tool.En
     List (Endpoint E × Nat × Tool.Entry Req Res) :=
   r.filter (fun y => !decide (y.1 = p ∧ y.2.1 = κ))
 
-/-- The record after closing channel `e`: an end of `e` keeps only the keys whose entry is an
-    intent. -/
+/-- The record after closing channel `e`: the ends of `e` have no entry (the witness closes `e`
+    only when none of them has an intent). -/
 def closeRecord (e : E) (r : List (Endpoint E × Nat × Tool.Entry Req Res)) :
     List (Endpoint E × Nat × Tool.Entry Req Res) :=
-  r.filter (fun y => !decide (y.1.channel = e) || isIntent (recordOf y.1 y.2.1 r))
+  r.filter (fun y => !decide (y.1.channel = e))
 
 /-- The bounds after closing channel `e`: the ends of `e` have none. -/
 def closeLow (e : E) (l : List (Endpoint E × Nat)) : List (Endpoint E × Nat) :=
@@ -116,10 +121,36 @@ theorem recordOf_eraseKey (p cb : Endpoint E) (κ k : Nat) (r : List (Endpoint E
   by_cases hc : cb = p ∧ k = κ <;> simp [hc]
 
 theorem recordOf_closeRecord (e : E) (cb : Endpoint E) (k : Nat) (r : List (Endpoint E × Nat × Tool.Entry Req Res)) :
-    recordOf cb k (closeRecord e r) =
-      if cb.channel = e ∧ isIntent (recordOf cb k r) = false then none else recordOf cb k r := by
-  rw [closeRecord, recordOf_filter (fun a b => !decide (a.channel = e) || isIntent (recordOf a b r))]
-  by_cases hc : cb.channel = e <;> cases isIntent (recordOf cb k r) <;> simp [hc]
+    recordOf cb k (closeRecord e r) = if cb.channel = e then none else recordOf cb k r := by
+  rw [closeRecord, recordOf_filter (fun a _ => !decide (a.channel = e))]
+  by_cases hc : cb.channel = e <;> simp [hc]
+
+/-- The bounds with the bound of `c̄` set to `n`: its entry replaced, every other kept. -/
+def setLow (p : Endpoint E) (n : Nat) (l : List (Endpoint E × Nat)) : List (Endpoint E × Nat) :=
+  (p, n) :: l.filter (fun y => !decide (y.1 = p))
+
+theorem lowOf_setLow (p p' : Endpoint E) (n : Nat) (l : List (Endpoint E × Nat)) :
+    lowOf p' (setLow p n l) = if p = p' then n else lowOf p' l := by
+  rw [setLow, lowOf_cons]
+  by_cases h : p = p'
+  · simp [h]
+  · rw [lowOf_filter (fun a => !decide (a = p))]
+    have h' : ¬ p' = p := fun e => h e.symm
+    simp [h, h']
+
+/-- At most one bound per end. -/
+def LowUnique (l : List (Endpoint E × Nat)) : Prop := (l.map Prod.fst).Nodup
+
+theorem lowUnique_filter (P : Endpoint E × Nat → Bool) {l : List (Endpoint E × Nat)} (h : LowUnique l) :
+    LowUnique (l.filter P) :=
+  List.Nodup.sublist ((List.filter_sublist).map Prod.fst) h
+
+theorem lowUnique_setLow (p : Endpoint E) (n : Nat) {l : List (Endpoint E × Nat)} (h : LowUnique l) :
+    LowUnique (setLow p n l) := by
+  refine List.nodup_cons.2 ⟨fun hm => ?_, lowUnique_filter _ h⟩
+  obtain ⟨y, hy, hyp⟩ := List.mem_map.1 hm
+  have := (List.mem_filter.1 hy).2
+  simp [hyp] at this
 
 theorem lowOf_closeLow (e : E) (p : Endpoint E) (l : List (Endpoint E × Nat)) :
     lowOf p (closeLow e l) = if p.channel = e then 0 else lowOf p l := by
@@ -179,7 +210,9 @@ structure ProtocolReplies : Prop where
 
 /-- The transitions (one per commit): drop the head of the queue; record it as an intent; complete
     an intent with a result of `𝓕_T` and reply; repeat a recorded result; declare uncertainty
-    about an intent; remove a released result; close a channel. -/
+    about an intent; remove a released result; close a channel none of whose ends has an intent
+    (an intent completes by a reply through its end, so the witness settles it first; T0 itself
+    allows closing with unsettled intents, which are then kept). -/
 def Transition (Λ : LocalView E C) (x : ReleasingState S E Req Res) (o : List (LocalStep E C))
     (x' : ReleasingState S E Req Res) : Prop :=
   (∃ it rest, x.queue = it :: rest ∧ o = [] ∧ x' = { x with queue := rest }) ∨
@@ -194,7 +227,8 @@ def Transition (Λ : LocalView E C) (x : ReleasingState S E Req Res) (o : List (
     o = ToolWitness.replySteps (W.enc x) p (W.uncertainMessage κ)) ∨
   (∃ p κ q r, recordOf p κ x.record = some (.done q r) ∧ κ < lowOf p x.low ∧ o = [] ∧
     x' = { x with record := eraseKey p κ x.record }) ∨
-  (∃ e, o = [.close e] ∧ x' = { x with record := closeRecord e x.record, low := closeLow e x.low })
+  (∃ e, (∀ p κ, p.channel = e → isIntent (recordOf p κ x.record) = false) ∧ o = [.close e] ∧
+    x' = { x with record := closeRecord e x.record, low := closeLow e x.low })
 
 /-- The intake handler: queue an accepted call, raise a bound on a release, or ignore. -/
 def Handler (Λ : LocalView E C) (x : ReleasingState S E Req Res) (ev : InputEvent E C Unit)
@@ -202,7 +236,7 @@ def Handler (Λ : LocalView E C) (x : ReleasingState S E Req Res) (ev : InputEve
   ∃ p μ, ev = .channel p (MessageMultiset.single μ) ∧
     (x' = x ∨
       (∃ κ q, W.protocol.call μ = some (κ, q) ∧ W.accepts Λ p q ∧ x' = { x with queue := x.queue ++ [(p, κ, q)] }) ∨
-      (∃ n, W.releaseBelow μ = some n ∧ x' = { x with low := (p, max (lowOf p x.low) n) :: x.low }))
+      (∃ n, W.releaseBelow μ = some n ∧ x' = { x with low := setLow p (max (lowOf p x.low) n) x.low }))
 
 /-- SEL4: the releasing Tool witness for type `τ` of instance `I`. -/
 def program (I : Instance E C) (τ : I.T) : StandardProgram I τ where
@@ -289,16 +323,16 @@ theorem intake_facts {Λ : LocalView E C} {x : ReleasingState S E Req Res} {wi :
       rcases List.mem_cons.1 hit with rfl | hit
       · exact ⟨0, u, μ, Λ, Nat.zero_lt_succ _, rfl, rfl, hc, hacc⟩
       · exact shift it hit
-    · have hstep : ∀ p', lowOf p' x.low ≤ lowOf p' ((p, max (lowOf p x.low) n) :: x.low) := by
+    · have hstep : ∀ p', lowOf p' x.low ≤ lowOf p' (setLow p (max (lowOf p x.low) n) x.low) := by
         intro p'
-        rw [lowOf_cons]
+        rw [lowOf_setLow]
         by_cases hpp : p = p'
         · subst hpp; simp only [↓reduceIte]; exact Nat.le_max_left _ _
         · simp only [hpp, ↓reduceIte]; exact Nat.le_refl _
       refine ⟨h1, hown, hw, h3, h4, ⟨new, hxk, shift⟩, fun p' => Nat.le_trans (hstep p') (hmono p'), ?_⟩
       intro p' κ hlt hle
-      rcases Nat.lt_or_ge κ (lowOf p' ((p, max (lowOf p x.low) n) :: x.low)) with h0 | h0
-      · rw [lowOf_cons] at h0
+      rcases Nat.lt_or_ge κ (lowOf p' (setLow p (max (lowOf p x.low) n) x.low)) with h0 | h0
+      · rw [lowOf_setLow] at h0
         by_cases hpp : p = p'
         · subst hpp
           simp only [↓reduceIte] at h0
@@ -315,7 +349,7 @@ theorem terminate_not_mem_transition {Λk : LocalView E C} {xk x' : ReleasingSta
     {o : List (LocalStep E C)} (ht : (o = [] ∧ x' = xk) ∨ W.Transition Λk xk o x') : LocalStep.terminate ∉ o := by
   rcases ht with ⟨rfl, -⟩ | ⟨_, _, -, rfl, -⟩ | ⟨_, _, _, _, -, -, -, -, rfl, -⟩ |
       ⟨_, _, _, _, _, -, -, -, rfl⟩ | ⟨_, _, _, _, -, -, rfl⟩ | ⟨_, _, _, -, -, rfl⟩ |
-      ⟨_, _, _, _, -, -, rfl, -⟩ | ⟨_, rfl, -⟩
+      ⟨_, _, _, _, -, -, rfl, -⟩ | ⟨_, -, rfl, -⟩
   · exact List.not_mem_nil
   · exact List.not_mem_nil
   · exact List.not_mem_nil
@@ -432,7 +466,7 @@ theorem grounded_transition {h : List (CommittedExecution E C)} {k : Nat} {Λk :
     (ht : (o = [] ∧ x' = xk) ∨ W.Transition Λk xk o x') : W.Grounded h k x' := by
   rcases ht with ⟨-, rfl⟩ | ⟨it, rest, hq, -, rfl⟩ | ⟨p, κ, q, rest, hq, -, -, -, -, rfl⟩ |
       ⟨p, κ, q, s', r, hr, -, rfl, -⟩ | ⟨_, _, _, _, -, rfl, -⟩ | ⟨_, _, _, -, rfl, -⟩ |
-      ⟨p, κ, q, r, -, -, -, rfl⟩ | ⟨e, -, rfl⟩
+      ⟨p, κ, q, r, -, -, -, rfl⟩ | ⟨e, -, -, rfl⟩
   · exact hg
   · exact ⟨hg.1, fun p κ q hm => hg.2 p κ q (by rw [hq]; exact List.mem_cons_of_mem _ hm)⟩
   · refine ⟨fun p' κ' e hm => ?_, fun p' κ' q' hm => hg.2 p' κ' q' (by rw [hq]; exact List.mem_cons_of_mem _ hm)⟩
@@ -541,7 +575,7 @@ theorem transition_low {Λk : LocalView E C} {xk x' : ReleasingState S E Req Res
     lowOf p x'.low = lowOf p xk.low ∨ (o = [.close p.channel] ∧ lowOf p x'.low = 0) := by
   rcases ht with ⟨-, rfl⟩ | ⟨_, _, -, -, rfl⟩ | ⟨_, _, _, _, -, -, -, -, -, rfl⟩ |
       ⟨_, _, _, _, _, -, -, rfl, -⟩ | ⟨_, _, _, _, -, rfl, -⟩ | ⟨_, _, _, -, rfl, -⟩ |
-      ⟨_, _, _, _, -, -, -, rfl⟩ | ⟨e, rfl, rfl⟩
+      ⟨_, _, _, _, -, -, -, rfl⟩ | ⟨e, -, rfl, rfl⟩
   all_goals try exact .inl rfl
   show lowOf p (closeLow e xk.low) = lowOf p xk.low ∨ ([LocalStep.close e] = [.close p.channel] ∧ lowOf p (closeLow e xk.low) = 0)
   rw [lowOf_closeLow]
@@ -564,7 +598,7 @@ theorem transition_entry {Λk : LocalView E C} {xk x' : ReleasingState S E Req R
     (o = [.close cb.channel] ∧ isIntent (recordOf cb κ xk.record) = false ∧ recordOf cb κ x'.record = none) := by
   rcases ht with ⟨-, rfl⟩ | ⟨it, rest, hq, -, rfl⟩ | ⟨p, κ0, q, rest, hq, hnone, hlow, hown, -, rfl⟩ |
       ⟨p, κ0, q, s', r, hr, hF, rfl, -⟩ | ⟨_, _, _, _, -, rfl, -⟩ | ⟨_, _, _, -, rfl, -⟩ |
-      ⟨p, κ0, q, r, hr, hlt, -, rfl⟩ | ⟨e, rfl, rfl⟩
+      ⟨p, κ0, q, r, hr, hlt, -, rfl⟩ | ⟨e, hni, rfl, rfl⟩
   · exact .inl rfl
   · exact .inl rfl
   · by_cases hc : p = cb ∧ κ0 = κ
@@ -587,10 +621,38 @@ theorem transition_entry {Λk : LocalView E C} {xk x' : ReleasingState S E Req R
     rw [recordOf_closeRecord]
     by_cases hc : cb.channel = e
     · subst hc
-      cases hi : isIntent (recordOf cb κ xk.record)
-      · exact .inr (.inr (.inr (.inr ⟨rfl, rfl, by simp [hi]⟩)))
-      · exact .inl (by simp [hi])
+      exact .inr (.inr (.inr (.inr ⟨rfl, hni cb κ rfl, by simp⟩)))
     · exact .inl (by simp [hc])
+
+/-- A handler step keeps at most one bound per end. -/
+theorem handler_lowUnique {Λ : LocalView E C} {x x' : ReleasingState S E Req Res} {ev : InputEvent E C Unit}
+    (hh : W.Handler Λ x ev x') (hu : LowUnique x.low) : LowUnique x'.low := by
+  obtain ⟨p, μ, -, rfl | ⟨_, _, -, -, rfl⟩ | ⟨n, -, rfl⟩⟩ := hh
+  · exact hu
+  · exact hu
+  · exact lowUnique_setLow p _ hu
+
+/-- An intake keeps at most one bound per end. -/
+theorem intake_lowUnique {Λ : LocalView E C} {x : ReleasingState S E Req Res} {wi : List (LocalStep E C)}
+    {Λk : LocalView E C} {xk : ReleasingState S E Req Res} {evs : List (InputEvent E C (W.program I τ).Input)}
+    (hi : (W.program I τ).Intake Λ x wi Λk xk evs) (hu : LowUnique x.low) : LowUnique xk.low := by
+  refine StandardProgram.Intake.rec
+    (motive := fun _ (x : ReleasingState S E Req Res) _ _ (xk : ReleasingState S E Req Res) _ _ =>
+      LowUnique x.low → LowUnique xk.low) ?_ ?_ ?_ hi hu
+  · intro _ _ h; exact h
+  · intro _ _ _ _ _ _ _ _ _ _ _ hh _ ih h; exact ih (handler_lowUnique hh h)
+  · intro _ _ _ _ _ _ _ _ ha _ _ _ _
+    obtain ⟨_, _, he⟩ := ha
+    cases he
+
+/-- A transition keeps at most one bound per end. -/
+theorem transition_lowUnique {Λk : LocalView E C} {xk x' : ReleasingState S E Req Res} {o : List (LocalStep E C)}
+    (ht : (o = [] ∧ x' = xk) ∨ W.Transition Λk xk o x') (hu : LowUnique xk.low) : LowUnique x'.low := by
+  rcases ht with ⟨-, rfl⟩ | ⟨_, _, -, -, rfl⟩ | ⟨_, _, _, _, -, -, -, -, -, rfl⟩ |
+      ⟨_, _, _, _, _, -, -, rfl, -⟩ | ⟨_, _, _, _, -, rfl, -⟩ | ⟨_, _, _, -, rfl, -⟩ |
+      ⟨_, _, _, _, -, -, -, rfl⟩ | ⟨e, -, -, rfl⟩
+  all_goals try exact hu
+  exact lowUnique_filter _ hu
 
 end ReleasingToolWitness
 
@@ -716,7 +778,7 @@ theorem satisfies_contract (hrep : W.ProtocolReplies) (hget : ∀ x, W.decode (W
     have hmem := hwo _ _ _ _ hs
     rcases ht with ⟨rfl, -⟩ | ⟨_, _, -, rfl, -⟩ | ⟨_, _, _, _, -, -, -, -, rfl, -⟩ |
         ⟨p, κ0, q, s', r0, hri, -, rfl, rfl⟩ | ⟨p, κ0, q, r0, hrd, rfl, rfl⟩ | ⟨p, κ0, q, hri, rfl, rfl⟩ |
-        ⟨_, _, _, _, -, -, rfl, -⟩ | ⟨e, rfl, -⟩
+        ⟨_, _, _, _, -, -, rfl, -⟩ | ⟨e, -, rfl, -⟩
     · cases hmem
     · cases hmem
     · cases hmem
@@ -773,7 +835,7 @@ theorem satisfies_contract (hrep : W.ProtocolReplies) (hget : ∀ x, W.decode (W
     have hmem := hwo _ _ _ _ hs
     rcases ht with ⟨rfl, -⟩ | ⟨_, _, -, rfl, -⟩ | ⟨_, _, _, _, -, -, -, -, rfl, -⟩ |
         ⟨p, κ0, q, s', r0, -, -, rfl, rfl⟩ | ⟨p, κ0, q, r0, -, rfl, rfl⟩ | ⟨p, κ0, q, hri, rfl, rfl⟩ |
-        ⟨_, _, _, _, -, -, rfl, -⟩ | ⟨e, rfl, -⟩
+        ⟨_, _, _, _, -, -, rfl, -⟩ | ⟨e, -, rfl, -⟩
     · cases hmem
     · cases hmem
     · cases hmem
@@ -828,13 +890,13 @@ theorem wellFormed (hget : ∀ x, W.decode (W.enc x) = some x) (hty : ∀ x, typ
   rest_agree _ _ _ _ h := h
   spawns_typed := by
     rintro Λ x o x' v e σ (⟨_, _, -, rfl, -⟩ | ⟨_, _, _, _, -, -, -, -, rfl, -⟩ | ⟨_, _, _, _, _, -, -, -, rfl⟩ |
-      ⟨_, _, _, _, -, -, rfl⟩ | ⟨_, _, _, -, -, rfl⟩ | ⟨_, _, _, _, -, -, rfl, -⟩ | ⟨_, rfl, -⟩) hs
+      ⟨_, _, _, _, -, -, rfl⟩ | ⟨_, _, _, -, -, rfl⟩ | ⟨_, _, _, _, -, -, rfl, -⟩ | ⟨_, -, rfl, -⟩) hs
     · exact absurd hs List.not_mem_nil
     · exact absurd hs List.not_mem_nil
     all_goals simp [ToolWitness.replySteps] at hs
   no_read := by
     rintro Λ x o x' p u v (⟨_, _, -, rfl, -⟩ | ⟨_, _, _, _, -, -, -, -, rfl, -⟩ | ⟨_, _, _, _, _, -, -, -, rfl⟩ |
-      ⟨_, _, _, _, -, -, rfl⟩ | ⟨_, _, _, -, -, rfl⟩ | ⟨_, _, _, _, -, -, rfl, -⟩ | ⟨_, rfl, -⟩) hs
+      ⟨_, _, _, _, -, -, rfl⟩ | ⟨_, _, _, -, -, rfl⟩ | ⟨_, _, _, _, -, -, rfl, -⟩ | ⟨_, -, rfl, -⟩) hs
     · exact absurd hs List.not_mem_nil
     · exact absurd hs List.not_mem_nil
     all_goals simp [ToolWitness.replySteps] at hs

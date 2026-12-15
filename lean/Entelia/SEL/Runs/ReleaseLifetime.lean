@@ -552,7 +552,7 @@ theorem committable_T5 : LocalExecutionAtCount ℓ 2 ΛT5 lwT5 (some ΛT6) :=
 
 theorem tool_conforms_5 : (WT.program I Ty.tool).Translation ΛT5 lwT5 :=
   ⟨t7, by rw [ΛT5_data]; exact toolDec_enc t7, Or.inr ⟨[], ΛT5, t7, [], _, t8, [.compute (toolEnc t8)], .nil _ _,
-    Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨e0, rfl, by decide⟩)))))), Or.inl ⟨rfl, by simp⟩, rfl, _,
+    Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨e0, fun _ _ _ => rfl, rfl, by decide⟩)))))), Or.inl ⟨rfl, by simp⟩, rfl, _,
     committable_T5.1⟩⟩
 
 theorem realized_T5 : Execution ℓ k6.M 1 tT5 (applyPath k6.M tT5) :=
