@@ -12,7 +12,8 @@
   * the principal, the delegations and the registry end come with the creation data and never
     change; an input is admitted against them, so it is authorized for the principal and
     delegations of the commit's view, as I0 requires;
-  * the state records the last admitted acknowledgement input; a key is retired when that input
+  * the state records the last admitted acknowledgement input (the executor's recorded
+    acknowledgements are this one, at most); a key is retired when that input
     acknowledges it. An input acknowledges keys when `ackOf` decodes it to a key test (with
     `Nat` keys and "every key below `n`", a watermark);
   * at intake:
@@ -108,7 +109,7 @@ def executor : UserExecutor E Msg K Usr Cl Q Key Inp Rcpt Act Tgt where
   delegate := W.delegate
   record d κ := (W.decode d).bind fun x => findKey κ x.record
   retired d κ := ∃ x, W.decode d = some x ∧ W.retires x.ack κ = true
-  acknowledgement d := (W.decode d).bind (·.ack)
+  acknowledged d m := ∃ x, W.decode d = some x ∧ x.ack = some m
   acknowledges := W.Acknowledges
   route d t p := ∃ x, W.decode d = some x ∧ ∃ b, (t, p, b) ∈ x.routes
   lookups d κ := (W.decode d).bind fun x => findKey κ x.lookups
@@ -552,8 +553,10 @@ theorem principal_of : W.executor.principal d = some x.principal := by
 theorem lookups_of (κ : Key) : W.executor.lookups d κ = findKey κ x.lookups := by
   simp [executor, hx]
 
-theorem acknowledgement_of : W.executor.acknowledgement d = x.ack := by
-  simp [executor, hx]
+theorem acknowledged_iff (m : Inp) : W.executor.acknowledged d m ↔ x.ack = some m := by
+  constructor
+  · rintro ⟨y, hy, hm⟩; rw [hx] at hy; cases hy; exact hm
+  · intro hm; exact ⟨x, hx, hm⟩
 
 theorem retired_iff (κ : Key) : W.executor.retired d κ ↔ W.retires x.ack κ = true := by
   constructor
@@ -640,8 +643,8 @@ theorem satisfies_contract : W.executor.Contract h where
         rcases F.ack with e | ⟨m, hm, ha⟩
         · rw [e] at h; exact absurd h hn
         · refine ⟨m, ?_, ?_, ?_, admits_bound hx ha⟩
-          · rw [acknowledgement_of hx', hack, hm]
-          · rw [acknowledgement_of hx]
+          · rw [acknowledged_iff hx', hack, hm]
+          · rw [acknowledged_iff hx]
             intro he
             rw [he, ← hm] at hn
             exact hn h

@@ -169,8 +169,8 @@ end Ingress
 /-- SEL7.3: a User executor: the external relations, the credential, decision, action and target
     of an input, its principal and delegations read from data, the decision `delegate(u, q)` of
     an input that grants `u` a delegation covering `q`, its ingress record read from data, the
-    keys it has retired (their entries may be removed, and they take no new input), the last
-    acknowledgement input it recorded and the keys an input acknowledges, the endpoint it recorded for a target (its route), its outstanding binding calls (`lookups κ =
+    keys it has retired (their entries may be removed, and they take no new input), the
+    acknowledgement inputs recorded in its data and the keys an input acknowledges, the endpoint it recorded for a target (its route), its outstanding binding calls (`lookups κ =
     some t`: the `lookup`/`resolve` call with key `κ` was made for target `t`, I3), the binding
     answers (`binding μ = some (κ, g)`: `μ` answers the call `κ` with the endpoint `g`), and the
     dispatch messages with their key and action. -/
@@ -185,7 +185,7 @@ structure UserExecutor (E Msg K Usr Cl Q Key Inp Rcpt Act Tgt : Type) where
   delegate : Usr → Q → Q
   record : MessageMultiset Msg → Key → Option (Ingress.Entry Inp Rcpt)
   retired : MessageMultiset Msg → Key → Prop
-  acknowledgement : MessageMultiset Msg → Option Inp
+  acknowledged : MessageMultiset Msg → Inp → Prop
   acknowledges : Inp → Key → Prop
   route : MessageMultiset Msg → Tgt → Endpoint E → Prop
   lookups : MessageMultiset Msg → Key → Option Tgt
@@ -213,9 +213,9 @@ def DispatchIn (cm : CommittedExecution E C) (κ : Key) (mo : MessageOccurrence 
     * a new entry is for a key not retired at the end, and its input is authorized for the
       principal of the view, with its delegations;
     * a retired key stays retired;
-    * a key newly retired at the end of the commit is acknowledged by the acknowledgement input
-      the commit records, new in that commit and authorized for the principal of the view, like
-      every admitted input. -/
+    * a key newly retired at the end of the commit is acknowledged by an acknowledgement input
+      recorded at the end and not in the view (one the commit records), authorized for the
+      principal of the view, like every admitted input. A commit may record several. -/
 def RecordMonotone (h : List (CommittedExecution E C)) : Prop :=
   ∀ cm ∈ h, ∀ Λ', commitFinalView cm = some Λ' → ∀ κ,
     (∀ m r, U.record cm.view.data κ = some (.dispatched m r) →
@@ -229,7 +229,7 @@ def RecordMonotone (h : List (CommittedExecution E C)) : Prop :=
         BoundAuthorized U.authorization U.cred U.dec u₀ (U.delegations cm.view.data) e.input) ∧
     (U.retired cm.view.data κ → U.retired Λ'.data κ) ∧
     (U.retired Λ'.data κ → ¬ U.retired cm.view.data κ →
-      ∃ m, U.acknowledgement Λ'.data = some m ∧ U.acknowledgement cm.view.data ≠ some m ∧
+      ∃ m, U.acknowledged Λ'.data m ∧ ¬ U.acknowledged cm.view.data m ∧
         U.acknowledges m κ ∧ ∃ u₀, U.principal cm.view.data = some u₀ ∧
           BoundAuthorized U.authorization U.cred U.dec u₀ (U.delegations cm.view.data) m)
 

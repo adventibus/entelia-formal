@@ -140,9 +140,9 @@ theorem contract : WU.executor.Contract h :=
 /-- Computed: the accepted request of key `1` is removed by the acknowledgement, which is
     recorded, and the key is retired; it was never dispatched. -/
 theorem request_cancelled : WU.executor.record (userEnc x1) 1 = some (.accepted (.req 1)) ∧
-    WU.executor.record (userEnc x2) 1 = none ∧ WU.executor.acknowledgement (userEnc x2) = some (.ack 2) ∧
+    WU.executor.record (userEnc x2) 1 = none ∧ WU.executor.acknowledged (userEnc x2) (.ack 2) ∧
     WU.executor.retired (userEnc x2) 1 := by
-  refine ⟨?_, ?_, ?_, x2, userDec_enc x2, by decide⟩ <;>
+  refine ⟨?_, ?_, ⟨x2, userDec_enc x2, rfl⟩, x2, userDec_enc x2, by decide⟩ <;>
     simp [AcknowledgingUserWitness.executor] <;> decide
 
 /-- Computed: `req(1)` is not admitted again: whatever the intake does with it, the record is

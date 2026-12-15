@@ -102,7 +102,7 @@ def executor : UserExecutor E Msg K Usr Cl Q Key Inp Rcpt Act Tgt where
   delegate := W.delegate
   record d κ := (W.decode d).bind fun x => findKey κ x.record
   retired _ _ := False
-  acknowledgement _ := none
+  acknowledged _ _ := False
   acknowledges _ _ := False
   route d t p := ∃ x, W.decode d = some x ∧ ∃ b, (t, p, b) ∈ x.routes
   lookups d κ := (W.decode d).bind fun x => findKey κ x.lookups

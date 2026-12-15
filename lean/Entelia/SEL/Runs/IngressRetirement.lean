@@ -34,9 +34,8 @@ def p : Endpoint Nat := ⟨0, .neg⟩
 def recOf (d : D) (_ : Unit) : Option (Ingress.Entry Unit Unit) :=
   if 0 < MessageMultiset.count UMsg.done d then some (.dispatched () ()) else none
 
-/-- The last acknowledgement recorded in data `d`: present while `d` holds a `retire` token. -/
-def ackOf (d : D) : Option Unit :=
-  if 0 < MessageMultiset.count UMsg.retire d then some () else none
+/-- The acknowledgement recorded in data `d`: present while `d` holds a `retire` token. -/
+def ackOf (d : D) (_ : Unit) : Prop := 0 < MessageMultiset.count UMsg.retire d
 
 /-- The User executor: every credential verifies and is allowed; the principal is fixed; no
     delegations; the route of the only target is every endpoint (set at creation); the key is
@@ -53,17 +52,17 @@ def U : UserExecutor Nat UMsg Unit Unit Unit Unit Unit Unit Unit Unit Unit where
   delegate _ _ := ()
   record := recOf
   retired d _ := 0 < MessageMultiset.count UMsg.retire d
-  acknowledgement := ackOf
+  acknowledged := ackOf
   acknowledges _ _ := True
   route _ _ _ := True
   lookups _ _ := none
   binding _ := none
   dispatch μ := if μ = .dispatch then some ((), ()) else none
 
-theorem ackOf_none {d : D} (hd : MessageMultiset.count UMsg.retire d = 0) : U.acknowledgement d = none := by
+theorem ackOf_none {d : D} (hd : MessageMultiset.count UMsg.retire d = 0) : ¬ U.acknowledged d () := by
   simp [U, ackOf, hd]
 
-theorem ackOf_some {d : D} (hd : MessageMultiset.count UMsg.retire d = 1) : U.acknowledgement d = some () := by
+theorem ackOf_some {d : D} (hd : MessageMultiset.count UMsg.retire d = 1) : U.acknowledged d () := by
   simp [U, ackOf, hd]
 
 theorem recOf_none {d : D} (hd : MessageMultiset.count UMsg.done d = 0) (κ : Unit) : U.record d κ = none := by
@@ -147,10 +146,9 @@ theorem contract : U.Contract h where
     · rw [final1] at hf; cases hf
       have hfin : U.record Λ2.data κ = none := recOf_none rfl κ
       refine ⟨fun _ _ _ => .inr ⟨hfin, Nat.zero_lt_one⟩, fun _ hd => ?_, fun hn => ?_, fun _ => Nat.zero_lt_one,
-        fun _ _ => ⟨(), ackOf_some (d := Λ2.data) rfl, fun he => ?_, trivial, (), rfl, (), (), rfl, trivial, .inl rfl⟩⟩
+        fun _ _ => ⟨(), ackOf_some (d := Λ2.data) rfl, ackOf_none (d := c1.view.data) rfl, trivial, (), rfl, (), (), rfl, trivial, .inl rfl⟩⟩
       · rw [show U.record c1.view.data κ = some (.dispatched () ()) from recOf_done rfl κ] at hd; cases hd
       · rw [show U.record c1.view.data κ = some (.dispatched () ()) from recOf_done rfl κ] at hn; cases hn
-      · rw [show U.acknowledgement c1.view.data = none from ackOf_none (d := c1.view.data) rfl] at he; cases he
   dispatch := by
     intro cm hm κ
     rcases mem_h hm with rfl | rfl
@@ -176,7 +174,7 @@ theorem entry_retired :
 /-- **Retirement is the principal's.** The key becomes retired in commit 1, which records a new
     acknowledgement input authorized for the principal. -/
 theorem retirement_acknowledged :
-    U.acknowledgement c1.view.data = none ∧ U.acknowledgement Λ2.data = some () ∧ U.retired Λ2.data () :=
+    ¬ U.acknowledged c1.view.data () ∧ U.acknowledged Λ2.data () ∧ U.retired Λ2.data () :=
   ⟨ackOf_none (d := c1.view.data) rfl, ackOf_some (d := Λ2.data) rfl, Nat.zero_lt_one⟩
 
 /-- **A retired key admits no new input.** Adding a commit that admits and dispatches the
