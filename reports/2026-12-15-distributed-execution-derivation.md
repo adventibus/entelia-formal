@@ -184,9 +184,9 @@ says which pairs must stay ordered, and the definitions follow from that (rule 7
    increment or set. A commit's increments on other rights' arrivals are derived from its local
    execution's writes.
 5. **`Event`** drops `record`. The record is produced by the linearization.
-6. **The logical observation position:** each right's observation is the event that observed it.
-   An event's arrivals are the sum of the increments it knows from events its observation did not
-   know.
+6. **The observation cut** (corrected after review): the numeric `observedAt` may be left out of a
+   comparison, but the relation between the observed view and the arrivals that actually happened
+   after it, in the chosen legal history, is kept. Arrivals are never determined by knowledge.
 7. **`ValidExecution`:**
    - `conflicts` uses the access kinds (§3);
    - `ordered` and `positions` are replaced by `precedes` (§4);
@@ -224,3 +224,48 @@ What C3 establishes and what it does not:
   summaries and `observedAt` carry positions, which differ between the orders. Stating this needs
   a comparison "up to position" that respects A4's cut. That comparison is a new definition, so it
   belongs to the D14 revision and needs approval first (rule 2).
+
+## 8. Comparing the two orders: existing definitions suffice
+
+Review condition: compare only the components a theorem needs, do not identify different
+histories, and check `RepresentsOnViews` and `AgreeOn` before proposing any equivalence.
+
+**Finding: no new equivalence is needed.** A commit never changes `observedAt`: `NextRight`
+keeps the right's `obs`, and only acquire sets it. Take a reachable state `s` with journal `J`,
+and the commits of A and of B in either order: `s →A s₁ →B s₁₂` and `s →B s₂ →A s₂₁`. Then
+`J₁₂ = J ++ [recA, recB']` and `J₂₁ = J ++ [recB, recA]`. Here `recA` is the same record in both
+orders, and `recB'` is `recB` with its reads shifted (`realizeWith_after_writes`).
+
+| Component | Relation between `s₁₂` and `s₂₁` | Expressed with |
+|---|---|---|
+| Resource state `k.M` | equal (`writes_commute`) | `=` |
+| Rights (holder, number, view, `observedAt`) | equal: the views are the local results and `obs` is unchanged | `=` on `DEMState.right` |
+| Issued identities, generation | equal | `=` |
+| Arrivals of each held right at its view endpoints | equal (A4's cut is kept, not replaced) | existing `arrivals J obs cre κ p`, by C1 on the suffix `[recA, recB]`, plus the fact that a channel allocated by one of the two commits gets no write from the other |
+| Allocated identities | per allocation occurrence: an identity allocated by A's step `n` is `allocated η (len+1) n` in `J₁₂` and `allocated η (len+2) n` in `J₂₁`, and likewise for B with the positions exchanged; every other identity is equal | existing `identities M0 J`, as an explicit clause; no new relation |
+| History, saved summaries, `forgotten` | not compared: each is exactly the one its own history gives | existing `Represents` / `RepresentsOnViews` of each state |
+
+At the representation level, nothing new is needed either.
+`representationOnViews_complete` / `_sound` give, for each order, a `RepStep` run whose result
+represents that order's DEM state, with that order's own history and saved summaries. The prefix
+states `J ++ [recA]` and `J ++ [recB]` are different and stay different, so restore keeps its
+meaning.
+
+**Proposed theorem (`commits_commute`, no new definition).** Assume:
+- `s` is reachable;
+- A ≠ B hold rights and have local executions `lwA`, `lwB`, realized at `s` by `wA`, `wB`;
+- `wA` and `wB` meet `writes_commute`'s condition (no shared executor; on shared channels `wA`
+  only writes, `wB` only reads and writes).
+
+Then:
+1. Applicability: both orders are DEM runs, with the same local executions `lwA` and `lwB`.
+2. The final resource states are equal.
+3. The rights and issued identities are equal, and the arrivals of every held right agree at its
+   view endpoints.
+4. The identities correspond per allocation occurrence as in the table. Each order's history and
+   saved summaries are those of its own journal; the reachability and representation theorems
+   already give this.
+
+Hypotheses on the realized paths: realizations are existential, so the condition is stated on the
+pair `(wA, wB)` chosen at `s`. In the other order, `wA` is reused unchanged, and `wB` becomes
+`shiftReads (writes of wA) wB`.
