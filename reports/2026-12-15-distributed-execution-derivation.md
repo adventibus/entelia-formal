@@ -46,42 +46,45 @@ not need that, as section 2 shows.
 
 ## 2. Arrivals: locality and composition (derived)
 
-**A1. Arrivals are a sum over a set of records.** By definition,
+**A1. Arrivals are a sum over a multiset of records.** By definition,
 
 ```
 arrivals J obs B κ p = Σ { δ_j(B, p) | j ∈ J after max(obs, allocIndex(κ p.channel)) }
 ```
 
 with the sum in the commutative monoid C. The value depends on the set of records after the
-bound, not on their order.
+bound, counted with multiplicity, not on their order.
 
-**A2. Only view endpoints matter.**
-- `RepresentsOnViews` keeps arrivals only at `rt.view.owned p`.
-- `representation_sufficient` / `Represents` → `RepresentsOnViews` show that the other endpoints
-  carry no meaning.
-- At a view endpoint the channel existed at observation (`ViewRelated`, `held_view_live`), so
-  `allocIndex ≤ obs`.
-- `WellPositioned` gives `obs ≤ len`.
+**A2. The update is a translation except at a channel the record allocates.** (Corrected after
+review: `allocIndex ≤ obs` does not hold in general. A right that spawns or duplicates keeps a view
+containing channels allocated after its observation, as `own_commit_view_origin` allows.) What
+holds:
+- `obs ≤ len` (the right was observed within the journal);
+- every channel already known has `allocIndex ≤ len`;
+- a channel the record itself allocates has `allocIndex = len + 1`.
 
-So at a view endpoint the guard of `arrivalsStep` is true, and the update is a translation:
+So the guard of `arrivalsStep`, `max(obs, allocIndex) ≤ len`, decides between two cases:
 
 ```
-arrivals' B p = arrivals B p + δ_rec(B, p)        (p ∈ view of B's right)
+arrivals' B p = arrivals B p + δ_rec(B, p)     unless rec allocates p's channel
+arrivals' B p = 0                              if rec allocates p's channel
 ```
 
 `δ_rec(B, p)` depends only on the record: its actor identity and its writes to `p.dual`. It does
-not depend on any state of B.
+not depend on any state of B. Only view endpoints carry meaning (`RepresentsOnViews`).
 
 **A3. Increments, not overwrites.** A commit's effect on another right's arrivals is the increment
 `δ_rec`. Increments commute with one another because C is commutative, and applying one reads
 nothing. Only the right's owner *reads* its arrivals: its commit realizes with `h = arrivals B p`.
 Acquire *resets* them to 0. Release and revoke drop them.
 
-**A4. The observation position is logical.** `observedAt` decides which records count, namely
-those after it. In a distributed execution this is the set of commits that B's acquire, or its
-last observing commit, did not know. Its numeric value is a position (section 4), but its meaning
-is a set: "the commits since observation". So `RightAgree` may ignore `observedAt` only if this
-set replaces it.
+**A4. The observation position is a cut of the chosen history, not of knowledge.**
+`observedAt` decides which records count: those after the observation and after the channel's
+allocation, in the legal history being considered. (Corrected after review: a commit that B's
+party does not know need not come after B's observation in that history.) So arrivals are the sum
+of the relevant writes after observation and allocation in the chosen legal history, not the sum
+of the commits B does not know. A comparison that ignores the numeric `observedAt` must keep this
+cut.
 
 **A5. Payloads at held view endpoints split.** `ViewRelated` (D4) is an invariant of reachable
 states:
@@ -117,8 +120,9 @@ So the pair is **compatible but not independent at the record level**. Two conse
 - **An event is a local execution, not a record.** It carries the label, which already contains
   the right's local execution `lw`. The record is not part of the event: a linearization
   determines it (`RealizeWith` at that point).
-- **Conflict comes from access kinds, not raw read/change.** Each item is accessed in one of three
-  ways: *read* (value), *increment* (by an amount fixed by the event), or *set* (overwrite). Then:
+- **Access kinds are sufficient conditions, not a classification of effects.** They are derived
+  from the transitions, and an effect outside them stays unclassified (and ordered). Each item may
+  be accessed in one of three ways: *read* (value), *increment* (by an amount fixed by the event), or *set* (overwrite). Then:
   - increments commute with increments;
   - an increment of `arrivals B p` commutes with B's commit, which is the theorem C3 below;
   - increment against set or read of the same item in any other way conflicts, and so does set
@@ -188,9 +192,35 @@ says which pairs must stay ordered, and the definitions follow from that (rule 7
    - `ordered` and `positions` are replaced by `precedes` (§4);
    - forget needs to know only the commit at its position;
    - `noRestore` and `generation` stay.
-8. **D7 statement:** every linearization of `knows ∪ precedes` is a legal `RepStep` run, and its
-   representation agrees, up to position, with every event's post state where that event accessed
-   it.
+8. **D7 statement** (corrected after review): it does not require each event's intermediate
+   `post` state to survive reordering. Swapping A and B changes the payload right after each
+   commit. What is preserved is the semantic effect of each execution and the actual observation
+   results. Whether every linearization must be legal is not made a condition of distributed
+   executions in general.
 
 Open point: the allocation order in 7 could be dropped only by comparing identities up to
 renumbering of record indices. That changes the EM identities (rule 3), so it is not proposed.
+
+## 7. Results of C1–C4 (proved, `lean/Entelia/Distributed/Proofs/`)
+
+No EM, DEM or CEM definition changed. All results hold for any commutative monoid.
+
+| | Theorem | File |
+|---|---|---|
+| C1 | `arrivals_perm`: arrivals are invariant under any permutation, with multiplicity, of the records after the bound | `Additivity.lean` |
+| C2 | `representationAppend_arrivals`: appending a record adds `increment rec cre p` to each held right's arrivals, or, if the record allocates `p`'s channel, sets them to 0. The bounds it assumes hold in reachable states (`represented_positions`). No right: unchanged (`representationAppend_arrivals_unheld`) | `Additivity.lean` |
+| C3 (EM) | `shift_path`: on a domain containing the footprints, an execution from `M` is one from `M` with payloads increased by `Δ`, once each read keeps `Δ` more as remainder; the results are shifted alike. Exact condition (`KeepsShift`): the execution does not close, spawn or duplicate a channel with a shifted endpoint (close needs a zero payload; a new channel starts at zero) | `Shift.lean` |
+| C3 (EM) | `writes_commute`: two executions with footprints in domains sharing no executor. On the shared channels the first only writes, and the second only reads and writes. Then the second, with its reads shifted by the first's writes, follows the first; the first, unchanged, follows the second; and both orders reach the same state | `WriteCommutation.lean` |
+| C3 (DEM) | `realizationWalk_shift`, `realizeWith_after_writes`: realizing a local execution with arrivals increased by `Δ` at the resources it reads is the same walk with its reads shifted by `Δ`. So B's commit after A's realizes B's unchanged local execution with B's arrivals plus A's writes to the duals of B's endpoints (C2's increment), and it ends in the state A reaches after B | `WriteCommutation.lean` |
+| C4 | `repStep_length_le`: without restore the length never decreases. `forget_after`: a legal forget stays legal on any representation at least as long | `Additivity.lean` |
+
+What C3 establishes and what it does not:
+- **Established.** The intermediate states differ (`read_write_order` in D2 is the unshifted
+  case). The final state is the same. The local execution is unchanged. Only the record's read
+  remainders differ, by exactly the increments C2 adds to the arrivals. This is §3's
+  "compatible but not independent at the record level", now a theorem at the EM and realization
+  level.
+- **Not yet stated.** The comparison of the two resulting *representations*. Identities, saved
+  summaries and `observedAt` carry positions, which differ between the orders. Stating this needs
+  a comparison "up to position" that respects A4's cut. That comparison is a new definition, so it
+  belongs to the D14 revision and needs approval first (rule 2).

@@ -32,6 +32,9 @@ import Entelia.Distributed.Representation
 import Entelia.Distributed.Proofs.Representation
 import Entelia.Distributed.Proofs.ViewOrigin
 import Entelia.Distributed.Proofs.Locality
+import Entelia.Distributed.Proofs.Additivity
+import Entelia.Distributed.Proofs.Shift
+import Entelia.Distributed.Proofs.WriteCommutation
 import Entelia.Distributed.Parts
 import Entelia.Distributed.DistributedExecution
 import Entelia.Distributed.Proofs.Retention
