@@ -1,10 +1,13 @@
 /-
-  Entelia DEM — Proofs: toward the refinement of a distributed execution (`spec/distributed.md` D15)
+  Entelia DEM — Proofs: refinement of a distributed execution (`spec/distributed.md` D15)
 
-  The run of the events of a knowledge-closed set, and its relation to the run of the events an
-  event knows (its information): what a run of known events determines of the run of all of
-  them, at the names, rights and records the event depends on. These are the steps of the
-  refinement of a valid segment; the refinement itself is stated where it is proved.
+  A valid segment's events, applied in the selected order, form a DEM run (`segment_refines`).
+  The proof is by induction on the position of an event, for every knowledge-closed set of
+  events at once. The run on such a set is related to the run of the events an event knows (its
+  information) on the names, rights and records the event depends on (`RunRelAt`). The relation
+  is kept through events the target does not know (`runRel_dropped`) and events it knows
+  (`runRel_kept`, `commit_shift`). It carries the target's transition over from its information
+  (`target_step`).
 -/
 
 import Entelia.Distributed.Proofs.EventStep
