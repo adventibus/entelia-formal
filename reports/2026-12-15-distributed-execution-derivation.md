@@ -1,0 +1,196 @@
+# Distributed executions: what the existing DEM already determines
+
+Answer to the review of `4ce0e1a` (D14 definitions). The review holds: D14 cannot be kept as it is.
+This report confirms the defect against the Lean text. It then derives, from the existing DEM
+(`representationAppend`, `arrivalsStep`, `arrivals`, `ViewRelated`, `RepresentsOnViews`,
+`CommitApplicable`), the three structures that `ValidExecution` has to follow:
+
+- the locality and composition of arrivals;
+- the split between conflict and semantic compatibility;
+- the split between information dependency and history order.
+
+Nothing below adds state, a transition or a label to the DEM. Section 5 lists the theorems about
+the existing DEM to prove first, and section 6 the D14 changes they lead to. Those changes are
+proposed for approval (rule 2).
+
+## 1. The defect, located
+
+`representationAppend` updates every held right `B`:
+
+```
+arrivals' B p = arrivalsStep (r.arrivals B) rtB.observedAt r.current.length B κ' rec p
+              = if max obsB (allocIndex (κ' p.channel)) ≤ len then r.arrivals B p + δ_rec(B, p) else 0
+δ_rec(B, p)   = if rec.actorIdentity = B then 0 else writesTo p.dual rec.steps
+```
+
+So A's commit computes B's new arrivals from four things:
+
+- B's old arrivals;
+- B's right (whether B holds one, and its `observedAt`);
+- the length;
+- the allocation index.
+
+D14's `transitionChanges` lists `arrivals B e` as changed, but `transitionReads` reads none of
+these four. Validity condition `sources` constrains only what an event reads. So the value of
+`arrivals B e` in A's pre-representation is arbitrary, and A's post value, `old + δ`, is arbitrary
+as well. Condition `conflicts` then orders B after A, and `sources` makes B read that arbitrary
+value.
+
+The review's instance shows the result. The monoid is (ℕ, max, 0), B has observed 5, A writes 3,
+and B reads. The DEM ends with payload 3, but `ValidExecution` also admits the end state 0. The
+fault is a read-modify-write update classified as an overwrite.
+
+The opposite fix, making every commit read every right's arrivals and position, is also wrong. It
+would order every commit with every holder of a right on the channels it changes. The DEM does
+not need that, as section 2 shows.
+
+## 2. Arrivals: locality and composition (derived)
+
+**A1. Arrivals are a sum over a set of records.** By definition,
+
+```
+arrivals J obs B κ p = Σ { δ_j(B, p) | j ∈ J after max(obs, allocIndex(κ p.channel)) }
+```
+
+with the sum in the commutative monoid C. The value depends on the set of records after the
+bound, not on their order.
+
+**A2. Only view endpoints matter.**
+- `RepresentsOnViews` keeps arrivals only at `rt.view.owned p`.
+- `representation_sufficient` / `Represents` → `RepresentsOnViews` show that the other endpoints
+  carry no meaning.
+- At a view endpoint the channel existed at observation (`ViewRelated`, `held_view_live`), so
+  `allocIndex ≤ obs`.
+- `WellPositioned` gives `obs ≤ len`.
+
+So at a view endpoint the guard of `arrivalsStep` is true, and the update is a translation:
+
+```
+arrivals' B p = arrivals B p + δ_rec(B, p)        (p ∈ view of B's right)
+```
+
+`δ_rec(B, p)` depends only on the record: its actor identity and its writes to `p.dual`. It does
+not depend on any state of B.
+
+**A3. Increments, not overwrites.** A commit's effect on another right's arrivals is the increment
+`δ_rec`. Increments commute with one another because C is commutative, and applying one reads
+nothing. Only the right's owner *reads* its arrivals: its commit realizes with `h = arrivals B p`.
+Acquire *resets* them to 0. Release and revoke drop them.
+
+**A4. The observation position is logical.** `observedAt` decides which records count, namely
+those after it. In a distributed execution this is the set of commits that B's acquire, or its
+last observing commit, did not know. Its numeric value is a position (section 4), but its meaning
+is a set: "the commits since observation". So `RightAgree` may ignore `observedAt` only if this
+set replaces it.
+
+**A5. Payloads at held view endpoints split.** `ViewRelated` (D4) is an invariant of reachable
+states:
+
+```
+payloadOf M p.dual = Λ.incoming p + arrivals J obs B κ p        (p ∈ view of B's right)
+```
+
+So the payload at a held view endpoint is not an independent item. It is the sum of the view part,
+held in B's right, and the arrival part, a sum of increments.
+- A write by another actor to `p.dual` is an increment of the arrival part.
+- A read by B's commit takes the view part and leaves the arrival part (`read(q, v, h)` with
+  `h = arrivals`).
+This is the separation the review asks for: a write's contribution against the existing arrivals,
+already present in D4.
+
+## 3. Conflict against semantic compatibility (derived)
+
+With A3–A5, consider a commit by B and a commit by A, where A only writes to duals of B's view
+endpoints.
+
+- **What each touches.** B's commit reads its right and its arrivals; it does not read A's
+  contribution. A's commit increments B's arrivals and the payload's arrival part.
+- **Why both orders are legal.** `CommitApplicable` gives B's local execution an applicable commit
+  at every reachable state where B holds the right. So B's commit is legal whether or not A's
+  increment came first.
+- **What differs.** In A;B, B's record reads `h = a + δ_A`. In B;A it reads `h = a`, and A's write
+  then adds `δ_A`. The records differ only in the read remainder. The resulting states agree, as
+  the review's instance shows: payload 3 in both orders.
+
+So the pair is **compatible but not independent at the record level**. Two consequences for D14:
+
+- **An event is a local execution, not a record.** It carries the label, which already contains
+  the right's local execution `lw`. The record is not part of the event: a linearization
+  determines it (`RealizeWith` at that point).
+- **Conflict comes from access kinds, not raw read/change.** Each item is accessed in one of three
+  ways: *read* (value), *increment* (by an amount fixed by the event), or *set* (overwrite). Then:
+  - increments commute with increments;
+  - an increment of `arrivals B p` commutes with B's commit, which is the theorem C3 below;
+  - increment against set or read of the same item in any other way conflicts, and so does set
+    against read or set.
+
+This is compatibility in D5's sense, derived from `CommitApplicable` and A3. It is not assumed.
+
+## 4. Information dependency against history order (derived)
+
+Restore is excluded, so the length only grows. Two different needs follow.
+
+- **Forget.** `forget i` requires `i ≤ length`, a lower bound. If it holds on the party's
+  representation, it holds at the event's place in every linearization that respects its
+  knowledge. Forget also sets `saved i := none`. The commit that creates position `i` sets
+  `saved i`, so that commit must come before the forget in every linearization. Forget therefore
+  needs to know the commit at position `i`, or `i ≤ r₀` length. It needs no ordering with any
+  other commit.
+- **Allocating commit.** It carries its own position in the identities it allocates. In every
+  linearization, its position equals one plus the number of commits before it. So every other
+  commit must lie on a fixed side of it in all linearizations. That is an *order*, not knowledge:
+  the allocating commit needs to know how many commits precede it, not what they changed.
+
+The fix is two relations:
+
+- `knows`: information flow. Conditions `sources` and `conflicts` use it.
+- `precedes`: the history order. It is a strict order on commits that contains `knows` between
+  commits, and it is total between an allocating commit and any other commit. Positions are
+  assigned along it.
+
+Linearizations are those of `knows ∪ precedes`. Non-allocating commits stay unordered with each
+other unless they conflict. Their positions differ between linearizations, but positions are
+compared only through `length`, `saved` and `observedAt`, and A4 and the result statement treat
+those up to position.
+
+## 5. Theorems on the existing DEM to prove first
+
+These are statements about existing definitions. They introduce nothing new.
+
+| | Statement | From |
+|---|---|---|
+| C1 | `arrivals` is invariant under any permutation of the records after the bound (with allocations at or before the bound) | `arrivals`, `arrivals_snoc` |
+| C2 | in a reachable representation, at a view endpoint of a held right, `representationAppend` adds `δ_rec` to its arrivals | `arrivalsStep`, `held_view_live`, `ViewRelated` |
+| C3 | a commit by B and a commit by A ≠ B whose only shared items are increments of B's arrivals (writes to duals of B's view endpoints) commute: both orders are `RepStep`s and the results agree on views and up to positions | C2, `CommitApplicable`, `representation_sound`, D2 (`executions_commute`) |
+| C4 | without restore the length is monotone, and `forget i` is legal after any extension | `RepStep` |
+
+C3 is the real content: the DEM-level commutation that D5 needs. If C3 fails, the counterexample
+says which pairs must stay ordered, and the definitions follow from that (rule 7).
+
+## 6. D14 changes this leads to (for approval, after C1–C4)
+
+1. **`Part := PartItem → Prop`.** The review's simplification. `Subset`, `Disjoint`, `Holds` and
+   `single` become set operations. The meaning is unchanged.
+2. **`arrivals B c` is read only by B's own commit.** Another right's commit *increments* it by an
+   amount fixed by its record. It is never set by anyone except B's acquire (reset). Agreement on
+   it is agreement of the sum over known increments.
+3. **Payloads at held view endpoints** are not separate items (A5). Their value is the view part
+   plus the arrival part.
+4. **`transitionAccess`** replaces `transitionReads`/`transitionChanges`: each item gets read,
+   increment or set. A commit's increments on other rights' arrivals are derived from its local
+   execution's writes.
+5. **`Event`** drops `record`. The record is produced by the linearization.
+6. **The logical observation position:** each right's observation is the event that observed it.
+   An event's arrivals are the sum of the increments it knows from events its observation did not
+   know.
+7. **`ValidExecution`:**
+   - `conflicts` uses the access kinds (§3);
+   - `ordered` and `positions` are replaced by `precedes` (§4);
+   - forget needs to know only the commit at its position;
+   - `noRestore` and `generation` stay.
+8. **D7 statement:** every linearization of `knows ∪ precedes` is a legal `RepStep` run, and its
+   representation agrees, up to position, with every event's post state where that event accessed
+   it.
+
+Open point: the allocation order in 7 could be dropped only by comparing identities up to
+renumbering of record indices. That changes the EM identities (rule 3), so it is not proposed.
