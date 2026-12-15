@@ -240,3 +240,84 @@ Safety only. Liveness, durability, availability and performance are stated as no
 2. Approve observation acyclicity (§2.1) and the chain of kept cuts (§2.2) as the conditions,
    given their counterexamples.
 3. Approve the EM move of §7.
+
+
+---
+
+## 9. Review of `c58251d` and the revised design
+
+The review approved §3 with corrections, observation acyclicity as a sufficient condition, kept
+cuts with a narrower scope, and the move of §7 (done in `d485fc9`). The corrections and how this
+design meets them:
+
+| Correction | Revision |
+|---|---|
+| ① acyclicity is not necessary | §2.1 stands as a counterexample to "local legality suffices". The condition used is the exact one, **observation neutrality** (9.3, condition 4). Acyclicity is only one way to obtain it (no unknown write precedes an acquire). |
+| ② items must not lose information | No item list is defined. The information of an event is a DEM state (9.2), so the last declared context, the endpoint sets and everything else that `Executable`, acquire and `terminate` read are there, derived from the journal and the resource state as in the DEM. No state component is added. |
+| ③ composition must be exact | There is no per-item merge rule. Each commit's record in a run is the DEM's own realization at that place: the realization walk from the arrivals of the run's journal at the right's observation. Its relation to the party's local record is derived (`realizationWalk_shift`, D-A4), not assumed. F1 is corrected below. |
+| ④ final state vs post-parts | The conclusion compares only what the selected history determines: the run's legality, each acquire's view, each commit's local execution and its record up to the derived shift, and the final state of the run. Intermediate post-parts are not compared. |
+| ⑤ one combined order | The premise has one order, a list of the events. Knowledge, observation neutrality, exact identities and exact points are all conditions relative to that list. A linear extension is a premise; legality in it is the conclusion. |
+
+**F1 corrected.** What is proved: under E-F7's conditions a writer and a reader commute, with
+the reader's remainder shifted (D-A6). Reads of a commit placed after concurrent writes keep
+**only the arrivals after the right's observation** as remainder. A write placed before the
+observation is in the observed payload, or is absorbed by it. In $(\mathbb N,\max,0)$, with
+payload 5, a write of 3 is absorbed, and a later read that consumes 5 leaves 0, not 3. So
+concurrent writes do not, in general, commute with reads by shifting all of them.
+
+### 9.1 Placement
+
+Everything below is DEM (`Distributed/DistributedExecution.lean`, `Distributed/Proofs/Refinement.lean`).
+The EM gains one lemma: E-F6 and E-F7 combined, an execution that reads on shifted channels and
+only writes on channels whose payloads are unrelated.
+
+### 9.2 Definitions
+
+- **Event.** A DEM label with the party's choices: for an acquire, the executor name and the view
+  the party observed; for a commit, the actor, the local execution, the renaming $\rho$ and the
+  updated view. A record is not part of an event.
+- **Selected order.** A list of events, and a Boolean relation `knows i j` on its positions with
+  `knows i j → i < j`, transitive.
+- **Run on a set.** For positions $S$, `runOn S n` applies, from $s_0$, the events at positions
+  $<n$ in $S$, in list order. Each event's effect is the DEM transition's result:
+  - an acquire's view is `observe`;
+  - a commit's record is the realization from the run's arrivals, with the event's $\rho$;
+  - the right is `NextRight`.
+
+  This is a total function. No legality is assumed.
+- **Information.** `info j := runOn (known j) j`: the run of the events $j$ knows, the semantic
+  content of what its party has received. It is not what a party stores.
+
+### 9.3 Validity of a restore-free segment from a reachable $s_0$
+
+1. **Local legality.** Each event is a DEM transition on its information. For an acquire, the
+   party's view is `observe` there.
+2. **Rights.** Two events on the same right identity are related by knowledge (§2.3).
+3. **Compatibility of unknown pairs.** For $i<j$ with $i$ not known by $j$, on the channels both
+   records touch, the steps are reads and writes only. Their executors are disjoint; they create
+   no common name; they issue different $x$.
+4. **Observation neutrality.** For an acquire $j$ and every unknown earlier $i$: $i$ changes no
+   owner or data of $j$'s executor, and the writes of the unknown events to $j$'s incoming
+   payloads are absorbed: $\Lambda.\mathrm{incoming}(p)+\sum\mathrm{writes}=\Lambda.\mathrm{incoming}(p)$.
+5. **Exact identities.** If $j$'s executor or a channel of its view was allocated by a known
+   commit $i$, every commit before $i$ is known by $j$. Published identities are never reassigned.
+6. **Exact points.** A `forget(i)` knows every commit at positions $\le i$.
+
+Kept cuts are then prefixes of one history, so they form a chain by construction (§2.2 holds in
+the conclusion).
+
+### 9.4 Theorems
+
+- `segment_refines`: for a valid segment, `runOn all` is a DEM run from $s_0$, and each event is
+  its transition there, with:
+  - acquire views equal to the party's;
+  - commit records equal to the local records with the reads shifted by the unknown writes after
+    the right's observation;
+  - each identity equal to the party's.
+
+  The proof is by strong induction for every knowledge-closed set at once. `info j` is itself a
+  DEM run, so D-4 holds in both runs, and the payloads a commit reads are related through
+  `ViewRelated`, not through a tracked state.
+- `refines`: segments composed across restores. A restore knows every earlier event, so its
+  information is the selected history's prefix exactly.
+- Witnesses: the CEM construction and the negative examples of §2 and §6.
