@@ -343,6 +343,10 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Distributed.Run.step17
 #print axioms Entelia.Distributed.Run.not_executable3
 #print axioms Entelia.Distributed.Run.acquire_refused
+#print axioms Entelia.Distributed.allocIndex_append_single
+#print axioms Entelia.Distributed.arrivals_append_single
+#print axioms Entelia.Distributed.realizationWalk_congr
+#print axioms Entelia.Distributed.realize_iff_with
 #print axioms Entelia.Specialized.type_stability
 #print axioms Entelia.Specialized.typed_creation
 #print axioms Entelia.Specialized.other_executors_preserved

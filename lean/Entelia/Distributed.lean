@@ -21,4 +21,6 @@ import Entelia.Distributed.Proofs.TerminationCondition
 import Entelia.Distributed.Proofs.ClosedViews
 import Entelia.Distributed.Proofs.Transport
 import Entelia.Distributed.Proofs.EmptyCommit
+import Entelia.Distributed.Arrivals
+import Entelia.Distributed.Proofs.Arrivals
 import Entelia.Distributed.Run
