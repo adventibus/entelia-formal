@@ -456,6 +456,8 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Distributed.SegmentRun.refines
 #print axioms Entelia.Distributed.SegmentRun.unknown_arrival
 #print axioms Entelia.Distributed.SegmentRun.unabsorbed_disagrees
+#print axioms Entelia.Distributed.SegmentRun.competing_acquires
+#print axioms Entelia.Distributed.SegmentRun.restored
 #print axioms Entelia.CEM.prescribedNames_rerealize
 #print axioms Entelia.CEM.eventStep_cemStep
 #print axioms Entelia.CEM.segment_refines_cem

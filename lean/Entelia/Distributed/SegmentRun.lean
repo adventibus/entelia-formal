@@ -14,7 +14,14 @@
 
   Without the absorption of what an acquire does not know (`CoherentSegment.neutral`), the
   conclusion fails: an acquire that has not received the write of `5` observes `0` on `0⁺`, and
-  the run's state holds `5` (`unabsorbed_disagrees`).
+  the run's state holds `5` (`unabsorbed_disagrees`). Two acquires of one right, each a transition
+  on an information without the other, are not both transitions of a run: they must be related by
+  knowledge (`competing_acquires`).
+
+  The segment's run restored to position `2` keeps the writes of party `1` and rolls back the
+  read of party `0` (`restored`): no right is held, a commit under right `0` is rejected, Worker
+  `1`'s issue is not reused, and Worker `2` replaces Worker `0` with a fresh right. The segments
+  after it start there (`segment_restore`).
 -/
 
 import Entelia.Distributed.Run
@@ -237,5 +244,52 @@ theorem unabsorbed_disagrees :
   refine ⟨rfl, by decide, fun h => ?_⟩
   have := h.incoming ⟨0, .pos⟩ (show ownerOf k1.M ⟨0, .pos⟩ = some 0 by decide)
   revert this; decide
+
+/-! ### Competition for a right -/
+
+/-- A second acquire of right `1`, by Worker `2`. -/
+def e0b : Ev := .acquire cre1 2 2 1
+
+/-- **Competing acquires must be ordered.** Each of two acquires of right `1` is a transition on
+    an information without the other (`s0`), but once one is applied, the other is no transition:
+    two events on one right must be related by knowledge (`Compatible.right`). -/
+theorem competing_acquires :
+    EventStep ℓ M0 s0 e0 ∧ EventStep ℓ M0 s0 e0b ∧ ∀ s', ¬ DEMStep ℓ M0 (applyEvent M0 s0 e0) e0b.label s' := by
+  refine ⟨⟨rfl, rfl, executable_of_no_empty_record (by decide) rfl rfl, fun h => h⟩,
+    ⟨rfl, rfl, executable_of_no_empty_record (by decide) rfl rfl, fun h => h⟩, fun s' h => ?_⟩
+  cases h with
+  | acquire hR => exact nomatch hR
+
+/-! ### Restore, stale rights and replacement -/
+
+/-- The run of the segment restored to position `2`: party `1`'s writes are kept, party `0`'s
+    read is rolled back. -/
+def kR : EMState Nat Nat MaxNat := ⟨replay M0 (k3.J.take 2), k3.J.take 2, 0 + 1⟩
+def sR : S := { k := kR, right := fun _ => none, issued := s5.issued, forgotten := fun f => s5.forgotten f ∧ f < 2 }
+
+theorem restore_step : DEMStep ℓ M0 (runOn M0 s0 es (fun _ => true) es.length) (.restore 2) sR := by
+  rw [show runOn M0 s0 es (fun _ => true) es.length = s5 from unknown_arrival.2.2.2.2]
+  exact DEMStep.restore ⟨by decide, rfl⟩ id
+
+/-- **Restore after the segment.** The restored state is reachable and holds no right; a commit
+    under right `0`, acquired before the restore, is rejected; the issue `1` of Worker `1` is not
+    reused; Worker `2` replaces Worker `0` with a fresh right. -/
+theorem restored :
+    DEMReachable ℓ M0 sR ∧ (∀ cre, sR.right cre = none) ∧
+      (∀ lw s', ¬ DEMStep ℓ M0 sR (.commit cre0 0 0 1 lw) s') ∧
+      (∀ s', ¬ DEMStep ℓ M0 sR (.acquire cre1 3 1) s') ∧
+      DEMStep ℓ M0 sR (.acquire cre0 2 2)
+        { sR with right := setAt sR.right cre0 (some ⟨2, 2, 0, observe sR.k 0, sR.k.J.length⟩),
+                  issued := fun y => sR.issued y ∨ y = 2 } := by
+  obtain ⟨hr, hn⟩ := segment_restore valid valid_M0 (.refl _) restore_step
+  refine ⟨hr, hn, fun lw s' h => ?_, fun s' h => ?_, ?_⟩
+  · cases h with
+    | commit hR => exact nomatch hR
+    | commitEmpty hR => exact nomatch hR
+  · cases h with
+    | acquire _ _ _ hx => exact hx (.inl (.inr rfl))
+  · refine DEMStep.acquire (a := 0) rfl (by decide)
+      (executable_of_no_empty_record (cre := cre0) (by decide) (by decide) (by decide)) ?_
+    rintro ((h | h) | h) <;> first | exact h | cases h
 
 end Entelia.Distributed.SegmentRun
