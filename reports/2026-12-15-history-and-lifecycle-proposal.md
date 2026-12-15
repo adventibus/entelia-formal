@@ -361,10 +361,29 @@ new runs are small linked histories, not full CEM runs of a standard program.
 | Stage | Content | State |
 |---|---|---|
 | 7a | release bounds | done (`e4162c2`) |
-| 7b | §6.1 I0 with acknowledgement, SEL-16 again | after the §6.1 decision |
-| 7c | §6.2 T0 closing and new-entry restriction, SEL-3 new item, CEM lemma | after the §6.2 decision |
+| 7b | §6.1 I0 with acknowledgement (form (ii)), cancellation, SEL-16 again | done |
+| 7c | §6.2 T0 closing and new-entry restriction, SEL-3 item 7 | done; restriction revised, §6.5 |
 | 7d | §6.3 witnesses and the CEM run | after 7b and 7c |
 | R | documents, release notes, gates; release v0.1.2 | your "release" |
+
+### 6.5 Corrections made while formalizing
+
+Following the review of revision 7:
+- **6.1.** The acknowledgement is a new input of the commit that retires (it differs from the
+  view's last acknowledgement) and is `BoundAuthorized` for the principal, like every admitted
+  input. A removed `Accepted` entry is a cancellation: a retired key is never dispatched
+  (`retired_never_dispatched`).
+- **6.2, the restriction.** Revision 7 proposed "a new entry needs $\bar c$ held in the view".
+  A retained history is linked by data only, so ownership in a view is not a fact of the history,
+  and the queueing Tool witness records calls read in earlier commits. The restriction is instead
+  "a new entry needs that no earlier commit of the retained history closed $\bar c$'s channel".
+  It is a fact of the history, it is exactly what reclaiming needs, and the witnesses meet it
+  because they close no channel.
+- **6.2, restore.** The review noted that G3 forbids reallocation, not a restore bringing a channel
+  back. With the restriction on the retained history, no CEM lemma is needed: a restore that
+  drops the closing commit drops the close from the retained history too.
+- **6.2, release bounds.** `releaseBound_monotone` now holds along commits that do not close the
+  end's channel: monotone over the end's lifetime.
 
 ## Appendix: why rolling back part of the system is not a machine feature
 

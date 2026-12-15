@@ -68,10 +68,10 @@ theorem retired_step (hc : U.Contract h) {κ : Key} :
       (U.record Λ'.data κ = none ∧ U.retired Λ'.data κ) := by
   intro cm hcm Λ' hf ⟨hn, hr⟩
   have hmon := hc.monotone cm hcm Λ' hf κ
-  refine ⟨?_, hmon.2.2.2 hr⟩
+  refine ⟨?_, hmon.2.2.2.1 hr⟩
   cases he : U.record Λ'.data κ with
   | none => rfl
-  | some e => exact ((hmon.2.2.1 hn e he).1 hr).elim
+  | some e => exact ((hmon.2.2.1 hn e he).1 (hmon.2.2.2.1 hr)).elim
 
 theorem dispatched_step (hc : U.Contract h) {κ : Key} {m : Inp} {r : Rcpt} :
     ∀ cm ∈ h, ∀ Λ', commitFinalView cm = some Λ' →
@@ -91,13 +91,31 @@ theorem accepted_step (hc : U.Contract h) {κ : Key} {m : Inp} :
   intro cm hcm Λ' hf hP
   have hmon := hc.monotone cm hcm Λ' hf κ
   rcases hP with ha | ⟨r, hd⟩ | hn
-  · rcases hmon.2.1 m ha with h1 | h1
+  · rcases hmon.2.1 m ha with h1 | ⟨r, h1, -⟩ | h1
     · exact .inl h1
-    · exact .inr (.inl h1)
+    · exact .inr (.inl ⟨r, h1⟩)
+    · exact .inr (.inr h1)
   · rcases hmon.1 m r hd with h1 | h1
     · exact .inr (.inl ⟨r, h1⟩)
     · exact .inr (.inr h1)
   · exact .inr (.inr (retired_step hc cm hcm Λ' hf hn))
+
+/-- **A retired key is never dispatched** (I0 with I1): a commit whose view has the key retired
+    writes no dispatch for it. With `retired_step`, an accepted input removed with its key retired
+    (a cancelled request) is never dispatched afterwards. -/
+theorem retired_never_dispatched (hc : U.Contract h) {cm : CommittedExecution E C} (hcm : cm ∈ h) {κ : Key}
+    (hret : U.retired cm.view.data κ) {mo : MessageOccurrence Msg} {p : Endpoint E} {a : Act} :
+    ¬ U.DispatchIn cm κ mo p a := by
+  intro hd
+  obtain ⟨m, hv, -, -, ⟨Λ', hf, r, hr⟩, -⟩ := (hc.dispatch cm hcm κ).1 mo p a hd
+  have hmon := hc.monotone cm hcm Λ' hf κ
+  have hret' := hmon.2.2.2.1 hret
+  rcases hv with hv | hv
+  · rcases hmon.2.1 m hv with h1 | ⟨r', -, hn⟩ | ⟨h1, -⟩
+    · rw [h1] at hr; cases hr
+    · exact hn hret'
+    · rw [h1] at hr; cases hr
+  · exact (hmon.2.2.1 hv _ hr).1 hret'
 
 /-- An entry at the end of commit `k` was introduced by a commit `i ≤ k` with no entry in its
     view, whose new entry has the same input. -/
@@ -125,9 +143,10 @@ theorem record_introduced (hl : Linked (some v) h) (hv : U.RecordEmpty v) (hc : 
           rcases hmon.1 m r hview with h1 | ⟨h1, -⟩ <;> rw [h1] at he <;> cases he
           rfl
         | accepted m =>
-          rcases hmon.2.1 m hview with ha | ⟨r, hd⟩
+          rcases hmon.2.1 m hview with ha | ⟨r, hd, -⟩ | ⟨hn, -⟩
           · rw [ha] at he; cases he; rfl
           · rw [hd] at he; cases he; rfl
+          · rw [hn] at he; cases he
       rcases linked_view_data hl hk with h0 | ⟨k0, c, Λ, hk0, hcc, hfc, hd⟩
       · exact absurd h0.1 (by omega)
       · cases hk0
@@ -196,7 +215,8 @@ theorem ingress_record_correctness {K Usr Cl Q Key Inp Rcpt Act Tgt : Type}
       obtain ⟨m', hv', -, -, ⟨Λj, hfj, r', hrj⟩, -⟩ := (hc.dispatch cmj (mem_of_getElem?_some hj) κ).1 moj p' a' hdj
       rcases hlater i j cmi cmj moi p a hij hi hj hdi with ⟨m, r, hmr⟩ | ⟨hn, hret⟩
       · rcases hv' with hv' | hv' <;> rw [hmr] at hv' <;> cases hv'
-      · exact ((hc.monotone cmj (mem_of_getElem?_some hj) Λj hfj κ).2.2.1 hn _ hrj).1 hret
+      · have hmj := hc.monotone cmj (mem_of_getElem?_some hj) Λj hfj κ
+        exact (hmj.2.2.1 hn _ hrj).1 (hmj.2.2.2.1 hret)
     rcases Nat.lt_trichotomy i j with hij | hij | hij
     · exact (hview i j cmi cmj moi moj p p' a a' hij hi hj hdi hdj).elim
     · subst hij

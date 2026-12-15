@@ -102,6 +102,8 @@ def executor : UserExecutor E Msg K Usr Cl Q Key Inp Rcpt Act Tgt where
   delegate := W.delegate
   record d κ := (W.decode d).bind fun x => findKey κ x.record
   retired _ _ := False
+  acknowledgement _ := none
+  acknowledges _ _ := False
   route d t p := ∃ x, W.decode d = some x ∧ ∃ b, (t, p, b) ∈ x.routes
   lookups d κ := (W.decode d).bind fun x => findKey κ x.lookups
   binding := W.binding
@@ -612,12 +614,16 @@ theorem satisfies_contract : W.executor.Contract h where
     obtain ⟨x, hx, ⟨-, hv0⟩ | ⟨wi, xk, o, x', Λ'', F, T, hw, hv', hx'⟩⟩ := commit_states hget h0 hl hB hcm
     · rw [hv0] at hv; cases hv
       rw [record_of hx]
-      exact ⟨fun _ _ h => .inl h, fun _ h => .inl h, fun hn e he => (by rw [hn] at he; cases he), fun h => h⟩
+      exact ⟨fun _ _ h => .inl h, fun _ h => .inl h, fun hn e he => (by rw [hn] at he; cases he), fun h => h,
+        fun h => h.elim⟩
     · rw [hv'] at hv; cases hv
       rw [record_of hx, record_of hx']
       obtain ⟨h1, h2, h3⟩ := record_step F (transition_record T κ)
-      exact ⟨fun m r h => .inl (h1 m r h), h2, fun hn e he => ⟨fun h => h, admits_bound hx (h3 hn e he)⟩,
-        fun h => h⟩
+      refine ⟨fun m r h => .inl (h1 m r h), fun m h => ?_, fun hn e he => ⟨fun h => h, admits_bound hx (h3 hn e he)⟩,
+        fun h => h, fun h => h.elim⟩
+      rcases h2 m h with h | ⟨r, h⟩
+      · exact .inl h
+      · exact .inr (.inl ⟨r, h, fun h => h⟩)
   dispatch := by
     intro cm hcm κ
     obtain ⟨x, hx, ⟨hne, hv0⟩ | ⟨wi, xk, o, x', Λ', F, T, hw, hv', hx'⟩⟩ := commit_states hget h0 hl hB hcm

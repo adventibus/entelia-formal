@@ -126,7 +126,7 @@ theorem contract : T.Contract h where
       have hv0 : recOf (0 : D) p κ = none := recOf_none count_done_zero p κ
       have hnr : ¬ T.FinalReleased c0 p κ := fun ⟨_, hΛ, hr⟩ => by
         cases hΛ; exact Nat.lt_irrefl 0 hr.2
-      refine ⟨fun hr => absurd hr.2 (Nat.lt_irrefl 0), fun hr => absurd hr hnr, fun _ _ hd => ?_, fun _ hi => ?_, fun _ e he => ⟨hnr, ?_⟩⟩
+      refine ⟨fun hr => absurd hr.2 (Nat.lt_irrefl 0), fun hr => absurd hr hnr, fun _ _ hd => ?_, fun _ hi => ?_, fun _ e he => ⟨fun _ _ hi => absurd hi (Nat.not_lt_zero _), fun hr => Nat.lt_irrefl 0 hr.2, hnr, ?_⟩⟩
       · change recOf 0 p κ = _ at hd; rw [hv0] at hd; cases hd
       · change recOf 0 p κ = _ at hi; rw [hv0] at hi; cases hi
       · by_cases hp : p = cb
@@ -145,7 +145,7 @@ theorem contract : T.Contract h where
         have hp : p = cb := hr.1
         subst hp
         exact .inr ⟨⟨(1, 0), .release, 0⟩, read_release, rfl, rfl⟩
-      · refine .inr ⟨hf1, ?_⟩
+      · refine .inr ⟨hf1, .inl ?_⟩
         by_cases hp : p = cb
         · subst hp; exact ⟨Λ2, rfl, rfl, Nat.zero_lt_one⟩
         · change recOf (MessageMultiset.single RMsg.done) p κ = _ at hd
@@ -182,12 +182,12 @@ theorem rerun_refused : ¬ T.Contract (h ++ [c2]) := by
       (MessageMultiset.single RMsg.release + MessageMultiset.single RMsg.done) = 1 := by
     rw [MessageMultiset.count_add, count_release_release, count_release_done]
   have hm := hc.monotone 2 c2 _ _ rfl rfl rfl cb ()
-  exact (hm.2.2.2.2 (recOf_none count_done_release cb ()) _ (recOf_done hcount ())).1
+  exact (hm.2.2.2.2 (recOf_none count_done_release cb ()) _ (recOf_done hcount ())).2.2.1
     ⟨_, rfl, rfl, by rw [hrel]; exact Nat.zero_lt_one⟩
 
 /-- SEL-3 on the run: its item 6, for the released key. -/
 theorem released_never_reintroduced :
     ∀ (j : Nat) cmj e, 1 < j → h[j]? = some cmj → ¬ T.IntroducesEntry cmj cb () e :=
-  ((tool_record_correctness T 0 h linked initial_empty contract cb ()).2.2.2.2.2.2) 1 c1 rfl entry_removed.2.2
+  ((tool_record_correctness T 0 h linked initial_empty contract cb ()).2.2.2.2.2.2.1) 1 c1 rfl entry_removed.2.2
 
 end Entelia.SEL.Runs.ToolRelease
