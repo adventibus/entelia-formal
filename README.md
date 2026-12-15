@@ -10,6 +10,7 @@ Design and formalization rules: [`DESIGN_PRINCIPLES.md`](DESIGN_PRINCIPLES.md) (
 |---|---|---|
 | **0.1.0** | released 2026-12-08 ([`docs/releases/0.1.0.md`](docs/releases/0.1.0.md)) | Foundations, EM, DEM, SEM, CEM and Entelia-Core, specified, mechanized and closed |
 | **0.1.1** | released 2026-12-10 ([`docs/releases/0.1.1.md`](docs/releases/0.1.1.md)) | adds Entelia-SEL (specification, Lean, witnesses, acceptance runs) and consolidates the documents; the lower models and Core are unchanged |
+| **0.1.2** | in preparation ([`docs/releases/0.1.2.md`](docs/releases/0.1.2.md)) | restorable points and the Store's representation: the DEM's Store keeps no journal (DEM D13, EM E13); Foundations unchanged, no upper-model statement changed |
 
 ## Documents
 
@@ -17,8 +18,8 @@ Design and formalization rules: [`DESIGN_PRINCIPLES.md`](DESIGN_PRINCIPLES.md) (
 |---|---|---|---|
 | [`spec/overview.md`](spec/overview.md) | Purpose, the models and their relations, verification state | — | current |
 | [`spec/foundations.md`](spec/foundations.md) | **Mathematical Foundations** ($\mathsf M_0$–$\mathsf M_5$): State, Executor, Concurrent, Private, Channel and Capability Channel Machines | `lean/Entelia/Foundation/` | v0.1.0, proved |
-| [`spec/execution.md`](spec/execution.md) | **EM**: atomic unit executions, journal, replay, restore, Worker semantics (E12) | `lean/Entelia/Execution/` | v0.1.0, proved except the optional E-A3 |
-| [`spec/distributed.md`](spec/distributed.md) | **DEM**: execution rights, local views, realization on the actual state, durability, preserving Executable (D12) | `lean/Entelia/Distributed/` | v0.1.0, proved |
+| [`spec/execution.md`](spec/execution.md) | **EM**: atomic unit executions, journal, replay, restore, Worker semantics (E12) | `lean/Entelia/Execution/` | v0.1.0, proved except the optional E-A3; summary E13 in 0.1.2 |
+| [`spec/distributed.md`](spec/distributed.md) | **DEM**: execution rights, local views, realization on the actual state, durability, preserving Executable (D12), restorable points and the Store's representation (D13) | `lean/Entelia/Distributed/` | v0.1.0, proved; D13 in 0.1.2 |
 | [`spec/specialized.md`](spec/specialized.md) | **SEM**: typed executors, programs, dispatch and conformance | `lean/Entelia/Specialized/` | v0.1.0, proved |
 | [`spec/cem.md`](spec/cem.md) | **CEM**: the SEM as the common execution environment: data, open types, the uniform execution contract, interfaces, initial configurations | `lean/Entelia/CEM/` | v0.1.0, proved |
 | [`spec/core.md`](spec/core.md) | **Entelia-Core**: Standard Program Model, contracts X1, X2, P, R, environments E0–E3, bootstrap, User, Root, Generic Provider and Registry witnesses, runs A–E | `lean/Entelia/Core/` | v0.1.0, closed |

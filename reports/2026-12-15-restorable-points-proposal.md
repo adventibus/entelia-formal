@@ -1,12 +1,13 @@
 # Track A: operational sufficiency and restorable points
 
-**Proposal, revision 2, 2026-12-15, `docs/retention-proposal`, base `30b7ff2` (v0.1.1).** A
-proposal only: `spec/` and Lean are unchanged. It follows `CLAUDE.md` rule 2: the four answers
-are given for every new definition (§5), and nothing is written into the models before approval.
+**Proposal, revision 3, 2026-12-15, base `30b7ff2` (v0.1.1).** Revision 2 was approved by the
+user's review as the scope of **v0.1.2** (Track A only), and implemented on
+`feature/restorable-points` (§10). It follows `CLAUDE.md` rule 2: the four answers are given for
+every new definition (§5).
 
 History:
 - Revision 1 (`95baefa`): forgotten points $F$ and $\mathsf{forget}$; summary; D-R1–D-R4.
-- Revision 2 (this one): the review of the three-track plan (A, B, C). The changes:
+- Revision 2 (`22bea61`): the review of the three-track plan (A, B, C). The changes:
   - sufficiency, not minimality;
   - D-R2 compares observable results, not only states;
   - the boundary at the current point is made explicit;
@@ -16,6 +17,12 @@ History:
   - acceptance runs A1–A4;
   - no interface is introduced for future models;
   - Tracks B and C are assessed under rule 0 (§9).
+- Revision 3 (this one): the approval review of revision 2. The version is v0.1.2, not v0.2.0;
+  D-R2 is stated as a representation transition with soundness and completeness, defined with no
+  journal-reading function; D-R4 is worded as what the representation keeps, not a bound; the
+  statements of E-B and D-3 stay unchanged; the abstract transitions still use $J$, only the
+  Store does not need it; upper-model preservation is reported only once proved. §10 records
+  what was built.
 
 ## 0. Summary
 
@@ -329,8 +336,8 @@ stage starts; they do not shape the model.
 | A3 Restorable representation | $F$, $\mathsf{forget}$, restore's premise, D7, D-R0–D-R4, runs A1–A4, K4 | **semantics** (DEM state and transition) | after A1 and A2 are proved and the boundary conditions reviewed |
 | A4 Preservation | every SEM, Core and SEL statement that mentions restore, re-checked | nothing | with A3 |
 
-Version: A3 changes D1, D6 and D7 of the closed v0.1.0 models, so the next release would be a
-minor version (v0.2.0). No version or tag changes without your instruction.
+Version: A3 changes D1, D6 and D7 of the closed v0.1.0 models. The approval review chose
+**v0.1.2** for Track A. No version or tag changes without your instruction.
 
 ## 9. Tracks B and C: assessment
 
@@ -394,3 +401,36 @@ with it, and the SEL4 T0″ proposal. Points to carry there:
   relation: a legal `spawn` with new capabilities obtained by lookup or provisioning. It is not an
   Engine sanitization of data. It is Formal only if it is an interoperability contract between
   Agents.
+
+## 10. Implementation (v0.1.2, `feature/restorable-points`)
+
+The approval review's work order, as done. Every stage passed the Lean gates of `CLAUDE.md`
+(build; `Checks.lean` reports only `propext` and `Quot.sound`; `lake env leanchecker Entelia`
+exits 0; no `sorry`, `admit` or `axiom`).
+
+| Stage | Commit | Content |
+|---|---|---|
+| 1 EM summary | `abc6428` | `Execution/Summary.lean`, `Proofs/Summary.lean`: E-Σ1 (`summarize_append`), E-Σ2 (`commit_iff_summary`, `emptyCommit_iff_summary`, `executable_iff_summary`, `basis_summary`, `summarize_after_commit`), E-Σ3 (`restore_iff_summary`). No EM definition changed. |
+| 2 Incremental arrivals | `4864b03` | `Distributed/Arrivals.lean`, `Proofs/Arrivals.lean`: `arrivalsStep` (§4.4, one record at a time), `arrivals_append_single` on live channels, `realizationWalk_congr` and `realize_iff_with` (the realization reads arrivals only at the view's endpoints). |
+| 3 Restorable points | `df3c0d1` | `DEMState.forgotten`, `Label.forget`, `DEMStep.forget`; restore requires $i\notin F$ and keeps $\{f\in F\mid f<i\}$. `Proofs/Restorable.lean`: D-R0 per transition, D-R1 (`forget_keeps`, `forget_keeps_basis`), D-R3. The `forget` case added to every proof by cases on a DEM or CEM transition. |
+| 4 Sufficient representation | `824698d` | `Representation`, `Represents`, `RepStep` (no journal in any premise or effect); `representation_complete`, `representation_sound`, `representation_sufficient` for reachable states, with the appended record as the observable result. |
+| 5 Preservation, 6 Acceptance runs | `c5dc70c` | No SEM, CEM, Core or SEL statement changed: their diffs are the `forget` case in proofs and the new field in the restore states of their runs. `RestorableRun.lean`: A2/A4 (arrivals $3$ kept exactly by every representation, payload $5+3=5$; the commit as a representation transition), A3 (restore to a forgotten point refused, a second restore accepted, generation $2$), A1 (one saved summary when earlier points are forgotten); `represented_of_reachable`, `saved_only_current`. |
+| 7 Publication | this commit | `spec/execution.md` E13; `spec/distributed.md` D0, D1, D4, D6, D7, D8, D9, D10, D12, new D13; `spec/cem.md` K4; `spec/overview.md`; `DESIGN_PRINCIPLES.md`; the paper; the glossary; `docs/releases/0.1.2.md` (draft, unreleased). |
+
+**Differences from the proposal.**
+
+- *The representation's arrivals.* `Representation.arrivals` is a total function per executor
+  identity, and `Represents` requires it to agree with D4 at every endpoint of a live channel, not
+  only at the view's endpoints. The realization reads it only at the view's endpoints
+  (`realize_iff_with`), so a Store may keep those alone; that restriction is not itself stated as
+  a theorem.
+- *Observable results.* D-R2 is proved with the appended record (its realized steps included) as
+  the observable result, for every label but restore, plus representation of the target. The
+  observed view of an acquire and the continued right are components of the representation, so
+  they agree by `Represents.right`.
+- *D-R4.* Stated structurally: `Representation` has no journal component; `saved_only_current`
+  shows the case of one saved summary. No size function is defined.
+- *A1, name reuse in A3.* The run shows one saved summary after forgetting; it does not run a
+  bounded-state executor over many commits, and name reuse after a close is exercised by the EM
+  and DEM runs already, not again with forgotten points.
+

@@ -125,6 +125,8 @@ DEM must not redefine EM operations or introduce alternative EM execution semant
 
 What a Worker does outside the model while it computes is not a DEM concern. It is not an EM transition, and EM restore does not undo it.
 
+The journal is the logical history, not the Store's content. Which past points stay restorable is a DEM decision over time (forgotten points), not an EM concept: the EM may restore any prefix, and the DEM's Store keeps what its forward transitions and its restorable points need (DEM D13).
+
 ### Specialized Executor Machine (SEM) — Specialized Executor Semantics
 
 SEM defines actual system functionality, using EM and DEM. It is designed when the work reaches that model, from the requirements established then; nothing about it is fixed in advance.

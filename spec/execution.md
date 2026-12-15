@@ -560,3 +560,28 @@ Definitions in `lean/Entelia/Execution/` (`History`, `Commit`, `Worker`); proofs
 | concrete run | `Run`: steps 7 and 8 extend the run with an empty commit of `3` and a write by `0` to `3`; `3` is executable, then not (`not_executable7`), then executable again (`executable8`) |
 
 Not formalized: the selection contract, opportunity fairness, E-F and quiescence are contracts on Workers, which are not modelled (E12.1); stating E-F as a theorem would need assumptions on abstract runs, not a Worker model. E-SP 4 (identities renumbered) is a remark, not a proved theorem; E-SP 3 proves the resource-state part.
+
+## E13. Summary
+
+The forward transitions read the journal only through folds over it. The summary names what they read. It is auxiliary: it adds no state, transition or restriction, and the EM's semantics is unchanged.
+
+$$\Sigma(M_0,J)=\bigl(\operatorname{Replay}(M_0,J),\ (\operatorname{Id}_J,\operatorname{CId}_J),\ \bar V_J,\ \lvert J\rvert\bigr),$$
+
+where $\bar V_J(a)$ is the last context declared under $a$'s current identity (E12.3), and nothing if $a$ is not live. One record $r$ extends it by one step, $\Sigma\cdot r$, which reads only $\Sigma$ and $r$: the steps of $r$ are applied, the identities are extended at index $\lvert J\rvert+1$, the declaration of $r$'s actor becomes $r$'s, and an executor whose identity changes loses its declaration.
+
+| ID | Statement |
+|---|---|
+| E-Σ1 Folds factor | For a legal $J_1J_2$, $\Sigma(M_0,J_1J_2)$ is $\Sigma(M_0,J_1)$ extended by the records of $J_2$ in order. |
+| E-Σ2 Sufficiency | If $\operatorname{Replay}(M_0,J)=M$: a commit of $(M,J,\eta)$ by $a$ with path $w$ exists exactly when $\operatorname{Exec}(M,a,w,\cdot)$ and $a$ is live in $\Sigma$, with the record $(\eta,\operatorname{Id}_J(a),w,\bot)$; the same for the empty commit; $\operatorname{Executable}$ is read from $\Sigma$; the basis is $(\eta,\lvert J\rvert)$; and the summary after a commit is $\Sigma\cdot r$. |
+| E-Σ3 Restore | The summary after $\mathsf{restore}(i)$ is $\Sigma(M_0,J_{\le i})$, with generation $\eta+1$. |
+
+So two EM states with the same summary and generation have the same commits, with the same records, to states with the same summary. The DEM uses this to keep its Store without the journal (DEM D13).
+
+| Specification | Lean (`Execution/Summary.lean`, `Execution/Proofs/Summary.lean`) |
+|---|---|
+| $\Sigma(M_0,J)$, $\Sigma\cdot r$ | `Summary`, `summarize`, `summaryStep` |
+| commit, empty commit, $\operatorname{Executable}$ on $\Sigma$ | `SummaryCommit`, `SummaryEmptyCommit`, `SummaryExecutable` |
+| E-Σ1 | `summarize_append_single`, `summarize_append` |
+| E-Σ2 | `commit_iff_summary`, `emptyCommit_iff_summary`, `executable_iff_summary`, `basis_summary`, `summarize_after_commit` |
+| E-Σ3 | `restore_iff_summary` |
+
