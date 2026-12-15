@@ -27,8 +27,9 @@
   `recordOf` and the bounds through `lowOf`.
   A call queued before a close is refused afterwards because the Tool no longer holds the end.
   That is the hypothesis `ClosedNotHeld` of the contract theorem: in the history, no view after
-  a commit that closes a channel holds an end of it. On a CEM run it holds for the retained
-  history, and the release run (`Runs/ReleaseLifetime.lean`) checks it.
+  a commit that closes a channel holds an end of it. It holds for the retained history of every
+  executor on every CEM run from initial names (`closed_not_held_run`,
+  `Proofs/ClosedEnds.lean`), and the release run (`Runs/ReleaseLifetime.lean`) computes it.
 -/
 
 import Entelia.SEL.Witness.Tool
@@ -382,6 +383,25 @@ theorem final_data {Λ Λ' : LocalView E C} {wi o : List (LocalStep E C)} {x' : 
     (hl : LocalExecution I.ℓ Λ (wi ++ o ++ [LocalStep.compute (W.enc x')]) (some Λ')) : Λ'.data = W.enc x' := by
   rw [CEM.localExecution_data hl, lpriv_append_compute]
 
+/-- An intake has only reads and Computes. -/
+theorem intake_steps {Λ : LocalView E C} {x : ReleasingState S E Req Res} {wi : List (LocalStep E C)}
+    {Λk : LocalView E C} {xk : ReleasingState S E Req Res} {evs : List (InputEvent E C (W.program I τ).Input)}
+    (hi : (W.program I τ).Intake Λ x wi Λk xk evs) :
+    ∀ s ∈ wi, (∃ p u v, s = LocalStep.read p u v) ∨ ∃ d, s = LocalStep.compute d := by
+  refine StandardProgram.Intake.rec
+    (motive := fun _ _ wi _ _ _ _ => ∀ s ∈ wi, (∃ p u v, s = LocalStep.read p u v) ∨ ∃ d, s = LocalStep.compute d)
+    ?_ ?_ ?_ hi
+  · intro _ _ s hs; exact absurd hs List.not_mem_nil
+  · intro _ _ _ p u m _ _ _ _ _ _ _ ih s hs
+    rcases List.mem_cons.1 hs with rfl | hs
+    · exact .inl ⟨p, u, m, rfl⟩
+    rcases List.mem_cons.1 hs with rfl | hs
+    · exact .inr ⟨_, rfl⟩
+    · exact ih s hs
+  · intro _ _ _ _ _ _ _ _ ha _ _ _
+    obtain ⟨_, _, he⟩ := ha
+    cases he
+
 theorem intake_no_term {Λ : LocalView E C} {x : ReleasingState S E Req Res} {wi : List (LocalStep E C)}
     {Λk : LocalView E C} {xk : ReleasingState S E Req Res} {evs : List (InputEvent E C (W.program I τ).Input)}
     (hi : (W.program I τ).Intake Λ x wi Λk xk evs) : LocalStep.terminate ∉ wi := by
@@ -537,13 +557,14 @@ theorem commit_cases (hget : ∀ x, W.decode (W.enc x) = some x) {d0 : C} {x00 :
       (∀ p, lowOf p x.low ≤ lowOf p xk.low) ∧
       (∀ p κ, κ < lowOf p xk.low → lowOf p x.low ≤ κ →
         ∃ ro, ReadOccurrence h ro p ∧ W.tool.releases ro.message κ ∧ ro.step.1 = k) ∧
-      ((o = [] ∧ x' = xk) ∨ W.Transition Λk xk o x') ∧ (∀ s ∈ o, s ∈ c.steps) ∧
+      ((o = [] ∧ x' = xk) ∨ W.Transition Λk xk o x') ∧
+      (∀ e, o = [.close e] → ∀ cb : Endpoint E, cb.channel = e → Tool.ClosesChannel c cb) ∧
       (∀ (i : Nat) cb d v, c.steps[i]? = some (LocalStep.write cb d v) → LocalStep.write cb d v ∈ o) := by
   obtain ⟨x, hx, hg⟩ := grounded_invariant hget h0 hR0 hQ0 hl hB k c hk
   by_cases hne : c.steps = []
   · refine ⟨x, c.view, x, [], x, c.view, hx, by simp [commitFinalView, hne, viewAfterSteps], hx, grounded_mono hg,
       rfl, rfl, rfl, fun _ => Nat.le_refl _, fun _ _ h1 h2 => absurd h1 (Nat.not_lt.2 h2), .inl ⟨rfl, rfl⟩,
-      fun _ h => absurd h List.not_mem_nil, fun i cb d v hs => ?_⟩
+      fun _ h => absurd h (List.cons_ne_nil _ _).symm, fun i cb d v hs => ?_⟩
     rw [hne] at hs; simp at hs
   obtain ⟨x0, wi, Λk, xk, evs, o, x', hx0, hi, ht, hw, r, hlx⟩ := commit_shape (hB c (List.mem_of_getElem? hk)) hne
   rw [hx] at hx0; injection hx0 with hx0; subst hx0
@@ -552,7 +573,7 @@ theorem commit_cases (hget : ∀ x, W.decode (W.enc x) = some x) {d0 : C} {x00 :
   have hwk : c.steps = wi ++ (o ++ [.compute (W.enc x')]) := by rw [hw, List.append_assoc]
   refine ⟨x, Λk, xk, o, x', Λ', hx, localExecutionPath_viewAfterSteps hlx.2, ?_,
     grounded_intake hk hwk (intake_facts hi) hg, hst, hrec, hown, hmono, fun p κ h1 h2 => ?_, ht,
-    fun s hs => by rw [hw]; exact List.mem_append_left _ (List.mem_append_right _ hs), fun i cb d v hs => ?_⟩
+    fun e ho cb hcb => ?_, fun i cb d v hs => ?_⟩
   · rw [final_data (hw ▸ hlx)]; exact hget x'
   · obtain ⟨i, u, μ, n, hlt, hri, hr, hn⟩ := hraise p κ h1 h2
     refine ⟨⟨(k, i), μ, 0⟩, ⟨u, MessageMultiset.single μ, ?_, ?_⟩, ⟨n, hr, hn⟩, rfl⟩
@@ -560,6 +581,12 @@ theorem commit_cases (hget : ∀ x, W.decode (W.enc x) = some x) {d0 : C} {x00 :
       rw [List.getElem?_append_left hlt]; exact hri
     · show 0 < MessageMultiset.count μ (MessageMultiset.single μ)
       rw [count_single_self]; exact Nat.one_pos
+  · subst ho hcb
+    refine ⟨wi.length, by rw [hw]; simp, fun j hj => ?_⟩
+    have hs : c.steps[j]? = wi[j]? := by rw [hw, List.append_assoc, List.getElem?_append_left hj]
+    rw [hs]
+    rcases intake_steps hi (wi[j]'hj) (List.getElem_mem hj) with ⟨p, u, v, he⟩ | ⟨d, he⟩ <;>
+      rw [List.getElem?_eq_getElem hj, he] <;> exact ⟨fun _ _ h => by simp at h, fun _ _ h => by simp at h⟩
   · have hmem : LocalStep.write cb d v ∈ c.steps := List.mem_of_getElem? hs
     rw [hw] at hmem
     rcases List.mem_append.1 hmem with hmem | hmem
@@ -664,7 +691,7 @@ namespace ReleasingToolWitness
 variable {W : ReleasingToolWitness E Msg S Req Res} {I : Instance E (MessageMultiset Msg)} {τ : I.T}
 
 /-- After a commit of the history closes a channel, no later commit's view holds an end of it.
-    On a CEM run, a closed channel's ends are no longer live; this states it for the history. -/
+    It holds on every CEM run from initial names (`closed_not_held_run`). -/
 def ClosedNotHeld (h : List (CommittedExecution E C)) : Prop :=
   ∀ (i j : Nat) ci cj (p : Endpoint E), i < j → h[i]? = some ci → h[j]? = some cj →
     Tool.ClosesChannel ci p → ¬ cj.view.owned p
@@ -714,8 +741,7 @@ theorem satisfies_contract (hrep : W.ProtocolReplies) (hget : ∀ x, W.decode (W
       commit_cases hget h0 hR0 hQ0 hl hB hk
     rw [tool_viewState hx] at hv; cases hv
     rw [tool_finalState hv' hx'] at hf; cases hf
-    have hcl' : o = [.close cb.channel] → Tool.ClosesChannel cm cb :=
-      fun h1 => ho _ (by rw [h1]; exact List.mem_singleton_self _)
+    have hcl' : o = [.close cb.channel] → Tool.ClosesChannel cm cb := fun h1 => ho _ h1 cb rfl
     have hFR := finalReleased_iff hv' hx' cb κ
     have hR := released_iff hx cb κ
     have e0 : recordOf cb κ x.record = recordOf cb κ xk.record := by rw [hrec]

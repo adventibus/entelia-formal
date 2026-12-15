@@ -106,9 +106,20 @@ def StatesDecode (h : List (CommittedExecution E C)) : Prop :=
 def FinalReleased (cm : CommittedExecution E C) (cb : Endpoint E) (κ : Key) : Prop :=
   ∃ Λ, commitFinalView cm = some Λ ∧ T.released Λ.data cb κ
 
-/-- The commit closes the channel of `c̄`: one of its local steps is `close` of that channel. -/
+/-- The commit closes the channel of `c̄`: one of its local steps is `close` of that channel's
+    name, and no earlier step of the commit allocates that name (`spawn` or `duplicate`). Up to
+    its allocation in the commit, a local name is the actual channel's name (DEM D5: the
+    realization renames a local name only from its allocation on), so the commit closes `c̄`'s
+    actual channel (`close_realized_actual`). -/
 def ClosesChannel (cm : CommittedExecution E C) (cb : Endpoint E) : Prop :=
-  LocalStep.close cb.channel ∈ cm.steps
+  ∃ (i : Nat), cm.steps[i]? = some (LocalStep.close cb.channel) ∧
+    ∀ (j : Nat), j < i → (∀ v σ, cm.steps[j]? ≠ some (LocalStep.spawn v cb.channel σ)) ∧
+      ∀ q σ, cm.steps[j]? ≠ some (LocalStep.duplicate q cb.channel σ)
+
+theorem ClosesChannel.mem {cm : CommittedExecution E C} {cb : Endpoint E} (h : ClosesChannel cm cb) :
+    LocalStep.close cb.channel ∈ cm.steps :=
+  let ⟨_, hi, _⟩ := h
+  List.mem_of_getElem? hi
 
 /-- `c̄`'s channel is closed by commit `k` of the history or by an earlier one. -/
 def ClosedBy (h : List (CommittedExecution E C)) (k : Nat) (cb : Endpoint E) : Prop :=

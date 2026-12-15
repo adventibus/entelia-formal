@@ -585,13 +585,13 @@ so they are unchanged), the releasing Tool witness (its commits allocate nothing
 
 ### 7.7 Stages
 
-| Stage | Content | Depends on |
-|---|---|---|
-| 8a | §7.1 I0 several acknowledgements | approval |
-| 8b | §7.2 T0 removal at or after the close | approval |
-| 8c | §7.3, §7.4 wording | none |
-| 8d | §7.5 witness corrections, runs adapted | 8a, 8b |
-| 8e | §7.6 `ClosesChannel` on the actual channel; `ClosedNotHeld` on every CEM run | approval, 8b |
+| Stage | Content | Depends on | Status |
+|---|---|---|---|
+| 8a | §7.1 I0 several acknowledgements | approval | done, `83634e8` |
+| 8b | §7.2 T0 removal at or after the close | approval | done, `f4e81d6` |
+| 8c | §7.3, §7.4 wording | none | done, `f6293b1` |
+| 8d | §7.5 witness corrections, runs adapted | 8a, 8b | done, `9cbb9b3` |
+| 8e | §7.6 `ClosesChannel` on the actual channel; `ClosedNotHeld` on every CEM run | approval, 8b | done (`closed_not_held_run`, `Proofs/ClosedEnds.lean`) |
 
 Each stage ends with the gates, one commit and a push to `feature/bounded-history`. No release,
 merge or tag.

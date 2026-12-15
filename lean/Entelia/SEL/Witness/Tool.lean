@@ -496,7 +496,7 @@ theorem contract_of_summaries (hrep : W.ProtocolReplies) {h : List (CommittedExe
     · rw [hv] at hn; cases hn
   monotone := by
     refine Tool.recordMonotone_of_unreleased _ (fun _ _ _ h => h) h
-      (fun _ ci cb hi hcl => hnc ci (List.mem_of_getElem? hi) cb.channel hcl) ?_
+      (fun _ ci cb hi hcl => hnc ci (List.mem_of_getElem? hi) cb.channel hcl.mem) ?_
     intro k cm st st' hk hv hf cb κ
     obtain ⟨x, hx, hc⟩ := hsum k cm hk
     rw [tool_viewState hx] at hv; cases hv

@@ -821,6 +821,11 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.SEL.Witness.ReleasingToolWitness.releaseBound
 #print axioms Entelia.SEL.Witness.ReleasingToolWitness.satisfies_contract
 #print axioms Entelia.SEL.Witness.ReleasingToolWitness.wellFormed
+#print axioms Entelia.SEL.Tool.ClosesChannel.mem
+#print axioms Entelia.SEL.close_realized_actual
+#print axioms Entelia.SEL.allocated_once_step
+#print axioms Entelia.SEL.allocated_once_run
+#print axioms Entelia.SEL.closed_not_held_run
 #print axioms Entelia.SEL.Witness.lowOf_setLow
 #print axioms Entelia.SEL.Witness.lowUnique_setLow
 #print axioms Entelia.SEL.Witness.ReleasingToolWitness.handler_lowUnique

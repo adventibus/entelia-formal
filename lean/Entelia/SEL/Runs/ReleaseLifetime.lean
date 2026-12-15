@@ -608,7 +608,7 @@ theorem closedNotHeld : ReleasingToolWitness.ClosedNotHeld (retainedHistory creT
   rcases i with _ | _ | _ | _ | i
   all_goals simp only [List.getElem?_cons_zero, List.getElem?_cons_succ, Option.some.injEq] at hi
   all_goals first | omega | skip
-  all_goals subst hi; simp [Tool.ClosesChannel, lwT1, lwT2, lwT3, lwT4] at hc
+  all_goals subst hi; have hm := hc.mem; simp [lwT1, lwT2, lwT3, lwT4] at hm
 
 /-- **SEL4 T0–T3 on the run**: the releasing Tool satisfies its contract on its retained history
     at the end of the run, through the release, the refusal and the close
