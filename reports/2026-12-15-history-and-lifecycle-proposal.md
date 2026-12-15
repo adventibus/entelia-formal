@@ -363,7 +363,7 @@ new runs are small linked histories, not full CEM runs of a standard program.
 | 7a | release bounds | done (`e4162c2`) |
 | 7b | §6.1 I0 with acknowledgement (form (ii)), cancellation, SEL-16 again | done |
 | 7c | §6.2 T0 closing and new-entry restriction, SEL-3 item 7 | done; restriction revised, §6.5 |
-| 7d | §6.3 witnesses and the CEM run | after 7b and 7c |
+| 7d | §6.3 witnesses and the CEM run | done: `Witness/ReleasingTool.lean`, `Witness/AcknowledgingUser.lean`, `Runs/ReleaseLifetime.lean`, `Runs/AcknowledgedCancellation.lean` |
 | R | documents, release notes, gates; release v0.1.2 | your "release" |
 
 ### 6.5 Corrections made while formalizing
