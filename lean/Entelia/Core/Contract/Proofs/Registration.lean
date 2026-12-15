@@ -106,6 +106,7 @@ theorem historyBelow_step {M0 : RawState4 U E C} {creR : ExecutorIdentity U}
   cases hst with
   | other hd hne =>
     cases hd with
+    | forget => assumption
     | acquire => exact hI
     | release => exact hI
     | revoke => exact hI
@@ -158,6 +159,7 @@ theorem rInv_step_created {M0 : RawState4 U E C} (hv : Valid4 M0) {Reg : C → E
   cases hst with
   | other h hne =>
     cases h with
+    | forget => exact ⟨hP, hW⟩
     | @acquire cre w x a hnone ha hex _ =>
       refine ⟨hP, fun r hr q hq => ?_⟩
       dsimp only at hr

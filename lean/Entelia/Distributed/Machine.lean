@@ -1,7 +1,8 @@
 /-
   Entelia DEM — DEM state and transitions (`spec/distributed.md` D1, D6, D7)
 
-  The DEM state is the Store's content; every transition is one atomic change of it.
+  The DEM state is represented by the Store (D7, D13); every transition is one atomic change
+  of that representation.
   `W` is the set of Workers and `X` the set of right identities.
 -/
 
@@ -19,11 +20,13 @@ structure Right (W X E C : Type) where
   view : LocalView E C
   observedAt : Nat
 
-/-- D1: `e = (k, Right, Issued)`. -/
+/-- D1: `e = (k, Right, Issued, F)`. `forgotten` is `F`, the journal positions that are no
+    longer restorable (D13). -/
 structure DEMState (W X U E C : Type) where
   k : EMState U E C
   right : ExecutorIdentity U → Option (Right W X E C)
   issued : X → Prop
+  forgotten : Nat → Prop
 
 /-- D6: transition labels. -/
 inductive Label (W X U E C : Type) where
@@ -32,6 +35,7 @@ inductive Label (W X U E C : Type) where
   | revoke (cre : ExecutorIdentity U)
   | commit (cre : ExecutorIdentity U) (w : W) (x : X) (n : Nat) (lw : List (LocalStep E C))
   | restore (i : Nat)
+  | forget (i : Nat)
 
 variable {W X U E C : Type} [DecidableEq U] [DecidableEq E] [CommMonoid C]
 
@@ -84,7 +88,12 @@ inductive DEMStep (ℓ : C → C → Prop) (M0 : RawState4 U E C) :
         { s with k := k', right := setAt s.right cre (some ⟨w, x, n + 1, Λ, obs⟩) }
   | restore {s : DEMState W X U E C} {i : Nat} {k' : EMState U E C} :
       Restore M0 s.k i k' →
-      DEMStep ℓ M0 s (.restore i) { k := k', right := fun _ => none, issued := s.issued }
+      ¬ s.forgotten i →
+      DEMStep ℓ M0 s (.restore i)
+        { k := k', right := fun _ => none, issued := s.issued, forgotten := fun f => s.forgotten f ∧ f < i }
+  | forget {s : DEMState W X U E C} {i : Nat} :
+      i ≤ s.k.J.length →
+      DEMStep ℓ M0 s (.forget i) { s with forgotten := fun f => s.forgotten f ∨ f = i }
 
 /-- D6: `→_D`. -/
 def AnyDEMStep (ℓ : C → C → Prop) (M0 : RawState4 U E C) (s s' : DEMState W X U E C) : Prop :=
@@ -94,9 +103,9 @@ def AnyDEMStep (ℓ : C → C → Prop) (M0 : RawState4 U E C) (s s' : DEMState 
 def distributed (ℓ : C → C → Prop) (M0 : RawState4 U E C) : StateMachine (DEMState W X U E C) where
   δ := AnyDEMStep ℓ M0
 
-/-- D6: `e₀ = (k₀, ⊥, ∅)`. -/
+/-- D6: `e₀ = (k₀, ⊥, ∅, ∅)`. -/
 def distributedInit (M0 : RawState4 U E C) : DEMState W X U E C :=
-  ⟨init M0, fun _ => none, fun _ => False⟩
+  ⟨init M0, fun _ => none, fun _ => False, fun _ => False⟩
 
 /-- D6: `Reach_D(e)`. -/
 def DEMReachable (ℓ : C → C → Prop) (M0 : RawState4 U E C) (s : DEMState W X U E C) : Prop :=

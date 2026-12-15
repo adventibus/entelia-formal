@@ -42,6 +42,7 @@ theorem journal_cases {s s' : DEMState W X U E C} {l : Label W X U E C} (h : CEM
   cases h with
   | other hd hne =>
     cases hd with
+    | forget => exact .inr (.inr rfl)
     | acquire => exact .inr (.inr rfl)
     | release => exact .inr (.inr rfl)
     | revoke => exact .inr (.inr rfl)
@@ -78,6 +79,7 @@ theorem mem_historyStep {cre : ExecutorIdentity U} {j : Nat} {h : List (Committe
     (c.traceIndex = j ∧ c.journalPosition = st.pre.k.J.length ∧ ∃ w x n lw, st.label = .commit cre w x n lw) := by
   unfold historyStep at hc
   cases hlab : st.label with
+  | forget => simp only [hlab] at hc; exact Or.inl ⟨hc, fun i hi => by cases hi⟩
   | commit c' w x n lw =>
     simp only [hlab] at hc
     by_cases he : c' = cre

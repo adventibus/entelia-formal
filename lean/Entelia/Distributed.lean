@@ -23,4 +23,5 @@ import Entelia.Distributed.Proofs.Transport
 import Entelia.Distributed.Proofs.EmptyCommit
 import Entelia.Distributed.Arrivals
 import Entelia.Distributed.Proofs.Arrivals
+import Entelia.Distributed.Proofs.Restorable
 import Entelia.Distributed.Run

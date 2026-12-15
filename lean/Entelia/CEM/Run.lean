@@ -1260,10 +1260,10 @@ theorem step37 : CEMStep ℓ M0 s36 (.revoke creR) s37 :=
 
 /-- A restore to the journal prefix of length `9`, after both provisioning commits. -/
 def k18 : EMState Nat E D := ⟨replay M0 (k17.J.take 9), k17.J.take 9, k17.η + 1⟩
-def s38 : S := { k := k18, right := fun _ => none, issued := s37.issued }
+def s38 : S := { k := k18, right := fun _ => none, issued := s37.issued, forgotten := fun f => s37.forgotten f ∧ f < 9 }
 
 theorem step38 : CEMStep ℓ M0 s37 (.restore 9) s38 :=
-  .other (DEMStep.restore ⟨by decide, rfl⟩) (fun _ _ _ _ _ h => by cases h)
+  .other (DEMStep.restore ⟨by decide, rfl⟩ id) (fun _ _ _ _ _ h => by cases h)
 
 /-- After the restore, executors, channels and registry agree: the registry has the entry
     for `P`, whose endpoint Root owns; `P`, `a` and `b` are live with their data; the later

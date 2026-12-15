@@ -279,6 +279,7 @@ theorem writesFrom_step {ℓ : C → C → Prop} {M0 : RawState4 U E C}
   cases hstep with
   | other hd hne =>
     cases hd with
+    | forget => exact writesFrom_mono hI
     | acquire => exact writesFrom_mono hI
     | release => exact writesFrom_mono hI
     | revoke => exact writesFrom_mono hI
@@ -335,6 +336,7 @@ theorem journal_step {ℓ : C → C → Prop} {M0 : RawState4 U E C} {s s' : DEM
   cases h with
   | other hd hne =>
     cases hd with
+    | forget => exact .inr (.inr rfl)
     | acquire => exact .inr (.inr rfl)
     | release => exact .inr (.inr rfl)
     | revoke => exact .inr (.inr rfl)

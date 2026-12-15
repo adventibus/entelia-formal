@@ -154,6 +154,7 @@ theorem finiteViewsInvariant_step {s s' : DEMState W X U E C} {l : Label W X U E
       exact hI c ⟨w, x, n, Λ, obs⟩ hown
     · simp only [setAt_ne _ _ hc] at hr; exact hI c r hr
   | restore => intro c r hr; simp at hr
+  | forget => exact hI
 
 theorem finiteViewsInvariant_of_reachable {s : DEMState W X U E C} (h : DEMReachable ℓ M0 s) : FiniteViewsInvariant s := by
   unfold DEMReachable at h

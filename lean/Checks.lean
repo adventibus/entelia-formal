@@ -347,6 +347,16 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Distributed.arrivals_append_single
 #print axioms Entelia.Distributed.realizationWalk_congr
 #print axioms Entelia.Distributed.realize_iff_with
+#print axioms Entelia.Distributed.forget_keeps
+#print axioms Entelia.Distributed.forget_keeps_basis
+#print axioms Entelia.Distributed.forgottenWithin_of_reachable
+#print axioms Entelia.Distributed.restorable_init
+#print axioms Entelia.Distributed.restorable_commit
+#print axioms Entelia.Distributed.restorable_forget
+#print axioms Entelia.Distributed.restorable_restore
+#print axioms Entelia.Distributed.restore_restorable
+#print axioms Entelia.Distributed.restorable_rights
+#print axioms Entelia.Distributed.nothing_forgotten_without_forget
 #print axioms Entelia.Specialized.type_stability
 #print axioms Entelia.Specialized.typed_creation
 #print axioms Entelia.Specialized.other_executors_preserved
