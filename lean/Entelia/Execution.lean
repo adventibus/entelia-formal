@@ -23,4 +23,5 @@ import Entelia.Execution.Summary
 import Entelia.Execution.Proofs.Summary
 import Entelia.Execution.Locality
 import Entelia.Execution.Proofs.Locality
+import Entelia.Execution.Proofs.Commutation
 import Entelia.Execution.Run

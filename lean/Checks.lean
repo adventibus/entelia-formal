@@ -831,6 +831,8 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Execution.executionPath_local
 #print axioms Entelia.Execution.applyPath_frame
 #print axioms Entelia.Execution.execution_parts
+#print axioms Entelia.Execution.executions_commute
+#print axioms Entelia.Execution.Commutation.read_write_order
 #print axioms Entelia.SEL.close_realized_actual
 #print axioms Entelia.SEL.allocated_once_step
 #print axioms Entelia.SEL.allocated_once_run

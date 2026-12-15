@@ -630,10 +630,24 @@ composed by any state that agrees with both; no operation merging states is need
 may overlap (they then agree on the overlap). Where an execution changes what another part holds,
 composing them needs that part updated to agree.
 
-| Specification | Lean (`Execution/Locality.lean`, `Execution/Proofs/Locality.lean`) |
+| Theorem | Statement |
+|---|---|
+| E-F5 (commutation) | Let $\varepsilon_1$, $\varepsilon_2$ be executions of $a_1$, $a_2$ from $M$, each with every step's footprint in $D_1$, $D_2$ respectively, $D_1$ and $D_2$ disjoint. Then $\varepsilon_2$ is an execution of $a_2$ from $\operatorname{ApplyPath}(M,\varepsilon_1)$, $\varepsilon_1$ is an execution of $a_1$ from $\operatorname{ApplyPath}(M,\varepsilon_2)$, and both orders reach the same state. |
+
+Disjoint footprints are sufficient, not necessary, for commutation. Overlapping footprints need
+not commute: on one channel $e$ with $C=\mathbb{N}$ under addition, let $0$ own $e^+$ and $1$ own
+$e^-$, with $h(e^+)=5$ and $d_0=5$. The write $\mathrm{write}(e^+,2,3)$ of $0$ and the read
+$\mathrm{read}(e^+,0,5)$ of $1$, which records the remainder $0$ and the value $5$, are each
+legal in $M$, and the read then the write is legal; after the write $h(e^+)=8\neq 0+5$, so the
+recorded read is no longer legal. The order of steps on a shared payload is part of their
+meaning, and E-F5 gives no order to such steps.
+
+| Specification | Lean (`Execution/Locality.lean`, `Execution/Proofs/Locality.lean`, `Execution/Proofs/Commutation.lean`) |
 |---|---|
 | $D$, $\approx_D$, $\phi$, $\delta$ | `Domain`, `AgreeOn`, `footprint`, `changes` |
 | E-F1 | `footprint_agree`, `legalStep_local`, `actor_local`, `apply_local` |
 | E-F2 | `apply_frame` |
 | E-F3 | `executionPath_local`, `applyPath_frame` |
 | E-F4 | `execution_parts` |
+| E-F5 | `executions_commute` |
+| the counterexample | `Commutation.read_write_order` |
