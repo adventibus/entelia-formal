@@ -437,6 +437,8 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Distributed.pairRel_kept_path
 #print axioms Entelia.Distributed.pairRel_dropped_path
 #print axioms Entelia.Distributed.rerealize_rerealize
+#print axioms Entelia.Distributed.commit_frame
+#print axioms Entelia.Distributed.frame_step
 #print axioms Entelia.Distributed.commit_shift
 #print axioms Entelia.Distributed.runRel_dropped
 #print axioms Entelia.Distributed.runRel_kept

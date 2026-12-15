@@ -11,7 +11,8 @@
   the horizon policy, the horizon representation, sequential right identities) → Run (D-L5, a concrete run) → RestorableRun (restorable points and the
   representation, bounded history, on that run) → DistributedExecution (D15: events of parties,
   their knowledge, coherent and valid segments) → EventStep, RunJournal, RunPair, RunIdentities,
-  Rerealize, Refinement (D15: a valid segment is a DEM run) → SegmentRepresentation (D15: the
+  Rerealize, Frame (the locality of a DEM transition), Refinement (D15: a valid segment is a
+  DEM run, by that locality along a run) → SegmentRepresentation (D15: the
   steps of a segment decided by representations of each event's information).
 -/
 
@@ -43,5 +44,6 @@ import Entelia.Distributed.Run
 import Entelia.Distributed.CommitCommutationRun
 import Entelia.Distributed.RestorableRun
 import Entelia.Distributed.DistributedExecution
+import Entelia.Distributed.Proofs.Frame
 import Entelia.Distributed.Proofs.Refinement
 import Entelia.Distributed.Proofs.SegmentRepresentation
