@@ -110,10 +110,14 @@ def FinalReleased (cm : CommittedExecution E C) (cb : Endpoint E) (κ : Key) : P
 def ClosesChannel (cm : CommittedExecution E C) (cb : Endpoint E) : Prop :=
   LocalStep.close cb.channel ∈ cm.steps
 
+/-- `c̄`'s channel is closed by commit `k` of the history or by an earlier one. -/
+def ClosedBy (h : List (CommittedExecution E C)) (k : Nat) (cb : Endpoint E) : Prop :=
+  ∃ (i : Nat), ∃ ci, i ≤ k ∧ h[i]? = some ci ∧ ClosesChannel ci cb
+
 /-- SEL4 T0: the record. The released keys of `c̄` only grow while its channel is open, and `κ`
     becomes released only in a commit that reads a release of `κ` through `c̄`. A `done` entry
-    is kept unchanged, or removed once its key is released or in a commit that closes `c̄`'s
-    channel, which may also drop the released keys of `c̄`; an `intent(q)` is kept or becomes
+    is kept unchanged, or removed once its key is released or once `c̄`'s channel is closed (by
+    this commit or an earlier one of the history), which may also drop the released keys of `c̄`; an `intent(q)` is kept or becomes
     `done(q, r)` for the same `q`, and is never removed; a new entry for `(c̄, κ)` with request
     `q` needs that no earlier commit of the history closed `c̄`'s channel, `κ` unreleased in the
     view and at the end, and a read of `call(κ, q)` through `c̄` in that commit or an earlier one
@@ -121,12 +125,12 @@ def ClosesChannel (cm : CommittedExecution E C) (cb : Endpoint E) : Prop :=
 def RecordMonotone (h : List (CommittedExecution E C)) : Prop :=
   ∀ (k : Nat) cm st st', h[k]? = some cm → T.viewState cm = some st → T.finalState cm = some st' →
     ∀ cb κ,
-      (T.released cm.view.data cb κ → T.FinalReleased cm cb κ ∨ ClosesChannel cm cb) ∧
+      (T.released cm.view.data cb κ → T.FinalReleased cm cb κ ∨ ClosedBy h k cb) ∧
       (T.FinalReleased cm cb κ → T.released cm.view.data cb κ ∨
         ∃ ro, ReadOccurrence h ro cb ∧ T.releases ro.message κ ∧ ro.step.1 = k) ∧
       (∀ q r, st.record cb κ = some (.done q r) →
         st'.record cb κ = some (.done q r) ∨
-          (st'.record cb κ = none ∧ (T.FinalReleased cm cb κ ∨ ClosesChannel cm cb))) ∧
+          (st'.record cb κ = none ∧ (T.FinalReleased cm cb κ ∨ ClosedBy h k cb))) ∧
       (∀ q, st.record cb κ = some (.intent q) →
         st'.record cb κ = some (.intent q) ∨ ∃ r, st'.record cb κ = some (.done q r)) ∧
       (st.record cb κ = none → ∀ e, st'.record cb κ = some e →

@@ -124,7 +124,7 @@ theorem endBlocked_of_blocked (hc : T.Contract h) {k : Nat} {c : CommittedExecut
   rcases hb with hr | ⟨i, ci, hik, hi, hcl⟩
   · rcases (hc.monotone k c st st' hk hv hf cb κ).1 hr with h1 | h1
     · exact .inl h1
-    · exact .inr ⟨k, c, Nat.le_refl _, hk, h1⟩
+    · exact .inr h1
   · exact .inr ⟨i, ci, Nat.le_of_lt hik, hi, hcl⟩
 
 /-- A key blocked at the end of commit `p`, with no entry there, has no entry at the end of
@@ -166,7 +166,7 @@ theorem done_forward (hl : Linked (some v) h) (hc : T.Contract h) {cb : Endpoint
     · rcases hm.2.2.1 q r hd with h1 | ⟨h1, h2 | h2⟩
       · exact .inl h1
       · exact .inr ⟨h1, .inl h2⟩
-      · exact .inr ⟨h1, .inr ⟨i + n + 1, cj, Nat.le_refl _, hj', h2⟩⟩
+      · exact .inr ⟨h1, .inr h2⟩
     · exact .inr (removed_next hl hc hp hj' hv hfj hn hb)
 
 /-- An entry at the end of commit `i` is (some entry) at the end of every later commit, unless
@@ -199,7 +199,7 @@ theorem entry_forward (hl : Linked (some v) h) (hc : T.Contract h) {cb : Endpoin
         rcases hm.2.2.1 q r he' with h1 | ⟨h1, h2 | h2⟩
         · exact .inl ⟨_, h1⟩
         · exact .inr ⟨h1, .inl h2⟩
-        · exact .inr ⟨h1, .inr ⟨i + n + 1, cj, Nat.le_refl _, hj', h2⟩⟩
+        · exact .inr ⟨h1, .inr h2⟩
     · exact .inr (removed_next hl hc hp hj' hv hfj hn hb)
 
 /-- An `intent(q)` at the end of commit `i` stays at the end of every later commit when no

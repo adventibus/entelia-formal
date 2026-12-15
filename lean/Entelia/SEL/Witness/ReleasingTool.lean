@@ -665,7 +665,7 @@ theorem satisfies_contract (hrep : W.ProtocolReplies) (hget : ∀ x, W.decode (W
     · have h2 := Nat.lt_of_lt_of_le (hR.1 hr) (hmono cb)
       rcases transition_low ht cb with he | ⟨hoc, -⟩
       · exact .inl (hFR.2 (by rw [he]; exact h2))
-      · exact .inr (hcl' hoc)
+      · exact .inr ⟨k, cm, Nat.le_refl _, hk, hcl' hoc⟩
     · rcases Nat.lt_or_ge κ (lowOf cb x.low) with h3 | h3
       · exact .inl (hR.2 h3)
       · exact .inr (hraise cb κ (hxk (hFR.1 hfr)) h3)
@@ -678,7 +678,7 @@ theorem satisfies_contract (hrep : W.ProtocolReplies) (hget : ∀ x, W.decode (W
       · rw [hd] at hn; cases hn
       · rw [hd] at hi; cases hi
       · exact .inr ⟨hnone, .inl (hFR.2 (by rw [hlow]; exact hlt))⟩
-      · exact .inr ⟨hnone, .inr (hcl' hoc)⟩
+      · exact .inr ⟨hnone, .inr ⟨k, cm, Nat.le_refl _, hk, hcl' hoc⟩⟩
     · change recordOf cb κ x.record = _ at hi
       change recordOf cb κ x'.record = _ ∨ ∃ r, recordOf cb κ x'.record = _
       rw [e0] at hi

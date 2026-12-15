@@ -36,12 +36,12 @@ variable {S Req Res : Type} {T : Tool E Msg S Nat Req Res}
 def ReleaseBound (T : Tool E Msg S Nat Req Res) (low : C → Endpoint E → Nat) : Prop :=
   ∀ d cb κ, T.released d cb κ ↔ κ < low d cb
 
-/-- Under T0, a release bound never decreases along a commit that does not close the end's
-    channel: it is monotone over the end's lifetime. -/
+/-- Under T0, a release bound never decreases along a commit by which the end's channel is not
+    closed (by it or an earlier commit): it is monotone over the end's lifetime. -/
 theorem releaseBound_monotone {low : C → Endpoint E → Nat} (hb : T.ReleaseBound low)
     {h : List (CommittedExecution E C)} (hc : T.Contract h) {k : Nat} {cm : CommittedExecution E C}
     (hk : h[k]? = some cm) {Λ' : LocalView E C} (hf : commitFinalView cm = some Λ') (cb : Endpoint E)
-    (hopen : ¬ ClosesChannel cm cb) :
+    (hopen : ¬ ClosedBy h k cb) :
     low cm.view.data cb ≤ low Λ'.data cb := by
   obtain ⟨⟨st, hv⟩, hdec⟩ := hc.decode cm (mem_of_getElem?_some hk)
   obtain ⟨st', hst'⟩ := hdec Λ' hf
