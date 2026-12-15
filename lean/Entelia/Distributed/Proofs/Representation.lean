@@ -324,4 +324,30 @@ theorem executable_dem_iff_representation {r : Representation W X U E C} {s : DE
     (Executable M0 s.k a ∧ s.right cre = none) ↔ (SummaryExecutable r.current a ∧ r.right cre = none) := by
   rw [executable_iff_summary hM, hR.current, hR.right]
 
+/-- D13: every reachable state is represented. -/
+theorem represented_of_reachable (hv : Valid4 M0) {s : DEMState W X U E C} (hs : DEMReachable ℓ M0 s) :
+    ∃ r : Representation W X U E C, Represents M0 r s := by
+  suffices h : ∀ s1 s2 : DEMState W X U E C, (distributed ℓ M0).Steps s1 s2 → DEMReachable ℓ M0 s1 →
+      (∃ r : Representation W X U E C, Represents M0 r s1) → ∃ r : Representation W X U E C, Represents M0 r s2 from
+    h _ _ hs (.refl _) ⟨_, represents_init⟩
+  intro s1 s2 hst
+  induction hst with
+  | refl => exact fun _ h => h
+  | step hst _ ih =>
+    intro hr1 ⟨r1, hR1⟩
+    obtain ⟨l, hst⟩ := hst
+    obtain ⟨_, r2, _, hR2, _⟩ := representation_complete hv hr1 hR1 hst
+    exact ih (StateMachine.Steps.trans hr1 (.single ⟨l, hst⟩)) ⟨r2, hR2⟩
+
+/-- D-R4: when every point below the current one is forgotten, the representation keeps
+    one saved summary, the current one. -/
+theorem saved_only_current {r : Representation W X U E C} {s : DEMState W X U E C} (hR : Represents M0 r s)
+    (hF : ∀ i, i < s.k.J.length → s.forgotten i) (hn : ¬ s.forgotten s.k.J.length) (i : Nat) :
+    r.saved i = if i = s.k.J.length then some (summarize M0 s.k.J) else none := by
+  split
+  · next h => subst h; rw [(hR.saved _).1 ⟨Nat.le_refl _, hn⟩, List.take_length]
+  · next h =>
+    refine (hR.saved i).2 fun ⟨hi, hni⟩ => hni (hF i ?_)
+    omega
+
 end Entelia.Distributed
