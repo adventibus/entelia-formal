@@ -291,7 +291,7 @@ The DEM adds no EM restriction, no executor type, no program and no event log. T
 
 ### Lean names
 
-Each statement is a proposition in `Distributed/Statements.lean` and a theorem of the same name in snake case:
+Each statement is a proposition in `Distributed/Statements.lean` and a theorem of the same name in snake case, except the results of D13 (D-R0–D-R3), which are stated directly as theorems, without a separate proposition:
 
 | Label | Proposition | Theorem |
 |---|---|---|
@@ -336,7 +336,7 @@ The DEM checked against its purpose: the safe realization of EM executions under
 
 | Check | Result |
 |---|---|
-| The Lean statements are the specification's | D-O, D-1 and its corollary, D-2, D-3, D-4, D-5, D-V1, D-V2, D-T, D-T exactness and D-T at the DEM in `Distributed/Statements.lean` state the results of D4, D5 and D8 with the same hypotheses: $\operatorname{Valid}_E(k)$, $j\le\lvert J\rvert$ and $a=\operatorname{Live}(k,\mathrm{cre})$ where the statement concerns one EM state, a valid $M_0$ where it concerns reachable states, and infinite $U$ and $E$ for D-T and the applicable commit. D-T exactness is stated with fewer hypotheses than D-T: it needs neither $j\le\lvert J\rvert$ nor freshness. |
+| The Lean statements are the specification's | D-O, D-1 and its corollary, D-2, D-3, D-4, D-5, D-V1, D-V2, D-T, D-T exactness and D-T at the DEM in `Distributed/Statements.lean` state the results of D4, D5 and D8 with the same hypotheses: $\operatorname{Valid}_E(k)$, $j\le\lvert J\rvert$ and $a=\operatorname{Live}(k,\mathrm{cre})$ where the statement concerns one EM state, a valid $M_0$ where it concerns reachable states, and infinite $U$ and $E$ for D-T and the applicable commit. D-T exactness is stated with fewer hypotheses than D-T: it needs neither $j\le\lvert J\rvert$ nor freshness. The D13 results (D-R0–D-R3, D-R2 on views) are theorems with their hypotheses in their statements (`Valid4 M0`, reachability, representation), listed in D10. |
 | The required theorems are proved | All of them (`Distributed/Proofs/`). Axioms: `propext` and `Quot.sound` only; `leanchecker` accepts the library; no `sorry`, `admit` or `axiom`. |
 | D-T gives an applicable commit, not only an EM execution | D-T builds the realization, the commit and, when the activation continues, the updated view; D-T at the DEM turns it into an applicable $\mathsf{commit}$ transition at every reachable state, using D-4. The renaming $\rho$ and its left inverse are needed only on the channels known along the walk, and are proof witnesses, not state. |
 | The guarantees hold under the intended assumptions only | Exclusive rights, at most once and restore need nothing. The simulation needs a valid $M_0$. Transport needs fresh names. $C$ is an arbitrary commutative monoid: the run uses the non-cancellative $(\mathbb N,\max,0)$. |
@@ -509,7 +509,7 @@ Every reachable state is represented (`represented_of_reachable`), from the repr
 
 **D-R3 (full history is an instance).** Along transitions other than $\mathsf{forget}$, no point is forgotten: the runs without $\mathsf{forget}$ are the DEM's runs with $F=\varnothing$ throughout, where every journal prefix is restorable.
 
-**D-R4 (what the Store keeps).** $\operatorname{Rep}$ has no component that keeps the journal: its size depends on the current summary, the summaries at restorable points, the rights, the accumulated arrivals at the endpoints of held views, the issued identities and $R$. It does not grow with the number of records as such; the numbers $\eta$ and $\lvert J\rvert$ grow logarithmically in size. When every point below the current one is forgotten, $\operatorname{Rep}$ keeps one saved summary (`saved_only_current`). It does not bound storage for a program whose live state grows without bound, or for a deployment that keeps an unbounded number of restorable points; $\mathrm{Issued}$ is an abstract set, which a realization that issues right identities in order represents as a counter.
+**What the Store keeps (D-R4, a remark).** $\operatorname{Rep}$ has no component that keeps the journal: its size depends on the current summary, the summaries at restorable points, the rights, the accumulated arrivals at the endpoints of held views, the issued identities and $R$. No component is indexed by records, but the numbers $\eta$ and $\lvert J\rvert$ grow logarithmically in size; this is not stated as a theorem. When every point below the current one is forgotten and the current one is not, $\operatorname{Rep}$ keeps one saved summary (`saved_only_current`); with the current one forgotten too, it keeps none. It does not bound storage for a program whose live state grows without bound, or for a deployment that keeps an unbounded number of restorable points; $\mathrm{Issued}$ is an abstract set, which a realization that issues right identities in order represents as a counter.
 
 **Above the DEM.** The CEM's Engine API gains $\mathsf{forget}$ (K4). The SEM, Core and SEL state their guarantees over runs and the journal, with restores taken universally; no statement requires a point to stay restorable, so their statements are unchanged and cover runs with $\mathsf{forget}$.
 

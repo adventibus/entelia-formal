@@ -16,8 +16,9 @@ open Entelia.Foundation Entelia.Execution
 variable {U E C : Type} [DecidableEq U] [DecidableEq E] [CommMonoid C]
 
 /-- D13: the accumulated arrivals `A` of a right of identity `cre` observed at `obs`, after the
-    record `r` numbered `len + 1`, with the channel identities `κ'` after it. An endpoint whose
-    channel was allocated after the observation and no earlier than `r` has none. -/
+    record `r` numbered `len + 1`, with the channel identities `κ'` after it. The record's
+    writes are added unless it is the right's own; an endpoint of a channel `r` allocates has
+    none. -/
 def arrivalsStep (A : Endpoint E → C) (obs len : Nat) (cre : ExecutorIdentity U)
     (κ' : E → Option (ChannelIdentity E)) (r : Record U E C) : Endpoint E → C :=
   fun p => if max obs (allocIndex (κ' p.channel)) ≤ len then
