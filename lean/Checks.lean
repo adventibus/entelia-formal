@@ -429,6 +429,14 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Distributed.Run.issued_counter4
 #print axioms Entelia.Distributed.Run.one_saved_summary
 #print axioms Entelia.Distributed.Run.represented22
+#print axioms Entelia.Distributed.eventStep_demStep
+#print axioms Entelia.Distributed.eventStep_of_demStep
+#print axioms Entelia.Distributed.runOn_reachable
+#print axioms Entelia.Distributed.runRel_zero
+#print axioms Entelia.Distributed.arrivals_split
+#print axioms Entelia.Distributed.pairRel_kept_path
+#print axioms Entelia.Distributed.pairRel_dropped_path
+#print axioms Entelia.Distributed.rerealize_rerealize
 #print axioms Entelia.Specialized.type_stability
 #print axioms Entelia.Specialized.typed_creation
 #print axioms Entelia.Specialized.other_executors_preserved

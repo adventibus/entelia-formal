@@ -9,7 +9,10 @@
   Representation (D13: the Store's representation; D-R2 completeness, soundness and
   sufficiency) → ViewOrigin, Locality (D-R2 on views: arrivals only at held views) → Retention (D-R5–D-R7:
   the horizon policy, the horizon representation, sequential right identities) → Run (D-L5, a concrete run) → RestorableRun (restorable points and the
-  representation, bounded history, on that run).
+  representation, bounded history, on that run) → DistributedExecution (D15: events of parties,
+  their knowledge and valid segments) → EventStep, RunJournal, RunPair, RunIdentities, Rerealize,
+  Refinement (D15: the run of a knowledge-closed set of events and its relation to an event's
+  information).
 -/
 
 import Entelia.Distributed.LocalExecution
@@ -39,3 +42,5 @@ import Entelia.Distributed.Proofs.Retention
 import Entelia.Distributed.Run
 import Entelia.Distributed.CommitCommutationRun
 import Entelia.Distributed.RestorableRun
+import Entelia.Distributed.DistributedExecution
+import Entelia.Distributed.Proofs.Refinement
