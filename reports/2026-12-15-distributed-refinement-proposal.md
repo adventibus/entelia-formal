@@ -360,3 +360,31 @@ the conclusion).
 - **L5.** Witnesses.
 - **L6.** CEM.
 - **L7.** Documents.
+
+**Invariant of the proof** (target event `n`)
+- Setting:
+  - `S` is a knowledge-closed set with `S n`; `T := knows · n`. `T` is closed by transitivity, and
+    `T ⊆ S` below `n`.
+  - `G m := runOn S m` and `I m := runOn T m`.
+  - Every event of `S \ T` is unknown to every later event of `T` (transitivity), so `Compatible`
+    applies to these pairs too.
+- `Rel_n(m)` has seven components:
+  - **R1, journals.** There is a mask `L`: `I.J` is `keepOn G.J L` up to read remainders
+    (`eraseRecord`). The dropped records come from events of `S \ T`.
+  - **R2, rights.** Rights of identities that no dropped event acts on are equal, except the
+    observation position, which corresponds through `countTrue (L.take ·)`.
+  - **R3, issued.** Equal on identities not issued by dropped events.
+  - **R4, owners.** Equal on the relevant channels: those the steps of later `T`-commits touch,
+    and `TouchesAt (info n) e_n`. Relevance only shrinks as `m` grows.
+  - **R5, payloads.** Equal on relevant channels that no dropped record touches.
+  - **R6, data.** Equal on the executors of later `T`-events and of `n`.
+  - **R7, acquire target.** The endpoints owned by `a_n` are the same in both runs. The incoming
+    payloads differ by a sum of unknown writes, which the per-event absorption condition makes
+    invisible. (Per-event absorption is sufficient, not exact; see ①.)
+- **One commit-transfer lemma** serves both every known commit `k < n` and the target:
+  - `ShiftedAt D_k R_k Δ_k` holds between `I k` and `G k`, where `D_k` is `k`'s channels and
+    executors, `R_k` its read endpoints plus the channels no dropped record touches, and
+    `Δ_k` the dropped writes after `k`'s cut.
+  - The payloads at the read endpoints come from `ViewRelated` in both runs, which are DEM runs
+    by the induction hypothesis.
+  - The record of `G` is the shift of the record of `I` (`rerealize`, `realizationWalk_shift`).
