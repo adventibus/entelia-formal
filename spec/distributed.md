@@ -19,7 +19,7 @@ In the EM an execution is computed from, and applied to, one state. In a running
 - Restorable points: the points the Store can still restore to, and a transition that forgets one (D13).
 - Durability: the Store's content is a representation of the DEM state that keeps no journal (D7, D13).
 
-**Central result.** A simulation between an activation's local execution and the changing authoritative EM state (D-T, D-4).
+**Central result.** A simulation between an activation's local execution and the changing authoritative EM state (D-T, D-4). Derived from the transitions, with nothing added: commits commute when they interact only by writes and reads (D14), a transition depends only on its frame, and parties acting on partial information realize one DEM run (D15).
 
 **Not in the DEM.** Executor types, programs, providers, protocols, scheduling policy, leases, heartbeats, timeouts, and anything a Worker does outside the model while it computes.
 
