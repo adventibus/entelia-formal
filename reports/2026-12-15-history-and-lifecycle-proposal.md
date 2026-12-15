@@ -1,6 +1,6 @@
 # Bounded history and information lifetime
 
-**Proposal, revision 11, 2026-12-15, branch `feature/bounded-history`, base `develop` at `5092933`.**
+**Proposal, revision 12, 2026-12-15, branch `feature/bounded-history`, base `develop` at `5092933`.**
 
 Revisions:
 - **Revisions 1–2** (`262b94c`, `ed4b82b`) proposed deleting history: record stamps, restore to a
@@ -35,7 +35,16 @@ Revisions:
   distributed realization of one CEM, by several realizing parties as well as several Workers. It
   starts from decomposing states and transitions, not from commuting executions. Disjointness is
   only a sufficient condition. The central result is a refinement that a serial realization does
-  not trivially satisfy. Nothing in §8 is formalized.
+  not trivially satisfy.
+- **Revision 12** (this one) follows the review of `c89ab4b`, which agreed with revision 11 and
+  asked for four amendments:
+  - R1 keeps the transitions' nondeterminism;
+  - R2 separates the frame property from changes to shared information;
+  - R3's EM and DEM parts go to their own models;
+  - R5 derives the existence of one order instead of assuming it, and separates the meaning of
+    `observedAt` from storing it.
+
+  Nothing in §8 is formalized.
 
 The user approved the direction and asked for the formalization to start. The four answers are in
 §4. Stage 1 (§5) is the first to be formalized.
@@ -672,9 +681,13 @@ Each is stated over the existing definitions. New definitions are proof-level or
 notions (§8.6).
 
 - **R1 Locality.** For each transition label $t$, a restriction $\pi_t(S)$ of the DEM state,
-  derived from the semantics rather than added to it: if $\pi_t(S)=\pi_t(S')$, then $t$ is legal
-  at $S$ iff at $S'$, with the same effect on $\pi_t$ and the rest unchanged. The restriction
-  includes every condition of legality, not only touched resources. For example:
+  derived from the semantics rather than added to it. The statement is a **correspondence of
+  transitions, not a function**: the DEM allows several legal outcomes of one label (the
+  realization's choices of new executor names and of the target of a dup or transfer, the
+  `NextRight` and `Commit` outcomes). If $\pi_t(S)=\pi_t(S')$, then for every $S\xrightarrow{t}T$
+  there is $S'\xrightarrow{t}T'$ with $T$ and $T'$ agreeing on what $t$ changes, and each equal to
+  its source elsewhere; and conversely. No outcome is made unique. The restriction includes every
+  condition of legality, not only touched resources. For example:
   - `terminate` reads the absence of owned endpoints;
   - `acquire` reads `right cre`, `Executable` (the actor's context against its last empty commit),
     freshness of $x$, the actor's data, owned endpoints and payloads, and the journal length it
@@ -685,16 +698,30 @@ notions (§8.6).
   so R5 can say which transitions need it. Proof by cases on `DEMStep`, with the EM part built on
   `LegalStep`, `ExecutionPath`, `applyPath` and context sufficiency.
 - **R2 Composition.** Partial DEM states and a partial composition $S_1\oplus S_2$, defined only
-  when they agree where they overlap and no resource or right is claimed twice. A frame property:
-  if $S_1\xrightarrow{t}S_1'$ and $\pi_t$ lies in $S_1$, then $S_1\oplus S_2\xrightarrow{t}S_1'\oplus S_2$
-  for every compatible $S_2$. This covers acquire, release, revoke, commit and forget; restore is
-  global by D-5.
-- **R3 Compatibility.** A relation `Compatible` on pairs of candidates (labels with their local
-  executions), such that both orders are legal and lead to DEM states equal up to the order of
-  their records and identities. It is proved for:
-  - disjoint footprints (the sufficient case);
-  - shared payloads accessed through arrivals (§8.3);
-  - acquires of different executors with distinct right identities.
+  when they agree where they overlap and no resource or right is claimed twice. Overlap (shared
+  or replicated information) is allowed, so two cases are kept apart:
+  - **Frame property.** If $S_1\xrightarrow{t}S_1'$, $\pi_t$ lies in $S_1$, and $t$ changes nothing
+    that $S_2$ also holds, then $S_1\oplus S_2\xrightarrow{t}S_1'\oplus S_2$ for every compatible
+    $S_2$. This covers acquire, release, revoke, commit and forget, when their changes are in
+    $S_1$'s exclusive part.
+  - **Changes to shared information.** If $t$ changes information that $S_2$ also holds,
+    composition after the step needs $S_2$ updated to agree (some $S_2'$ with $S_1'\oplus S_2'$
+    defined, and equal to the composed step's result). Such a step is a point of coordination, and
+    R5 counts it as one.
+
+  Where information is placed or replicated stays free; the theorem only says what must agree.
+  Restore is global by D-5.
+- **R3 Compatibility.** Two results, in their own models:
+  - **EM: fixed executions.** Two fixed global step paths with disjoint footprints are legal in
+    both orders, with the same resource state. This is the EM's commutation theorem; a write and a
+    read on one payload fall outside it (§8.3).
+  - **DEM: re-realized candidates.** A relation `Compatible` on pairs of DEM candidates (labels
+    with their local executions): both orders are legal, with each candidate re-realized in its
+    order (arrivals, fresh names), and lead to DEM states equal up to the order of their records
+    and identities. It is proved for:
+    - disjoint footprints, through the EM theorem;
+    - shared payloads accessed through arrivals (§8.3);
+    - acquires of different executors with distinct right identities.
 
   Disjoint ⇒ Compatible, and not conversely. The counterexamples are order-dependent pairs: a
   transfer and a dup of one channel, two acquires of one executor, and a restore against
@@ -711,9 +738,27 @@ notions (§8.6).
   exclusive per executor. A right's end (release, revoke, a restore) leaves no commit through it.
   Issuance from disjoint regions $P\times\mathbb N$ is fresh without a global counter, as long as
   no region is reused.
-- **R5 Refinement.** A valid distributed execution is one in which the parts apply locally legal
-  transitions, synchronize only where R1 says positional information is needed, and fix an order
-  of records there. Every valid distributed execution is explained by **one** legal CEM run with:
+- **R5 Refinement.** Local legality of each part's transitions does not by itself give a global
+  legal order, so validity must not assume one. A **valid distributed execution** is defined
+  without reference to a global run:
+  - each part applies transitions legal on its partial state;
+  - each part acts only on information it holds or has received;
+  - shared information changes as in R2;
+  - positions are fixed where R1 says they are needed.
+
+  From it, a **dependency relation** on its events is defined:
+  - successive events of one right;
+  - an event and the events whose effects it observed (a view, its arrivals, a received change);
+  - competition for one executor's right (an acquire after the release, revoke or restore that
+    ended the previous right);
+  - pairs that are not `Compatible` on overlapping information, in the order their parts
+    exchanged it;
+  - the order already fixed for served positions and identities.
+
+  **The central proof** shows that this relation is acyclic, because each event depends only on
+  events already known to its part, so the knowledge order is well-founded. It then shows that
+  every linearization of it is a legal CEM run, and that all of them agree up to reordering
+  `Compatible` pairs. Every valid distributed execution is explained by **one** legal CEM run with:
   - the same right exclusivity;
   - the same observations (every view served is the view of that run at a commit boundary);
   - the same commit answers;
@@ -730,17 +775,25 @@ notions (§8.6).
   Channel names do not need the order (K3.1). An identity or position already served is never
   changed.
 
+  **`observedAt` keeps its meaning.** In the semantics it is the journal position at which the
+  right's view was observed, and the right's arrivals are the writes after it. Whether a
+  realization *stores* the number is a separate question: with the right's arrivals kept (D13), it
+  need not. But the refinement must show that the observation is a **consistent cut**: the
+  observed effects are closed under dependency. A linearization then puts exactly the observed
+  commits before the acquire, or, where R1 allows, places an unobserved commit after it when the
+  commit's effects do not touch the view. That defines `observedAt` in the constructed run.
+
 ### 8.5 Stages
 
 | Stage | Model | Content |
 |---|---|---|
 | D1 | EM | decomposition and composition of resource states; EM locality and frame property (R1, R2 for the EM) |
-| D2 | EM | compatibility of executions: disjoint footprints, shared payloads re-realized; counterexamples (R3, EM part) |
+| D2 | EM | commutation of fixed executions with disjoint footprints; counterexample of a recorded read and a write on one payload (R3, EM part) |
 | D3 | DEM | locality of every DEM transition, with positional information separated (R1) |
 | D4 | DEM | partial DEM states, composition, frame property for acquire, release, revoke, commit, forget (R2) |
-| D5 | DEM | compatibility of DEM candidates, including acquires and arrivals (R3) |
+| D5 | DEM | compatibility of re-realized DEM candidates: disjoint, shared payloads through arrivals, acquires; order-dependent counterexamples (R3, DEM part) |
 | D6 | DEM | distributed representation: resources, rights, arrivals, issuance regions (R4) |
-| D7 | DEM | refinement: a valid distributed execution has one legal DEM run; observation, persistence boundary and restore preserved; what needs the order (R5) |
+| D7 | DEM | refinement: validity without a global run; the dependency relation, its acyclicity, and every linearization a legal DEM run; observations as consistent cuts and `observedAt` of the constructed run; persistence boundary and restore preserved; what needs the order (R5) |
 | D8 | CEM | prescribed names under distributed realization; G3 for every fixed order; R5 for the CEM |
 | D9 | runs | witnesses (rule 8): two parts committing independently and composed; a cross-part interaction through a shared payload; competition for one executor's right; a Worker and a part replaced; a restore |
 
