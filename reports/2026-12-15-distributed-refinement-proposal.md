@@ -1,0 +1,242 @@
+# Distributed realization of the DEM: proposal (for approval)
+
+Status: proposal. Nothing here is committed to `spec/` or `lean/` until approved.
+
+**Already done, verified and pushed** on `feature/distributed-realization`:
+- `44178ea`: `commits_commute` and its concrete run.
+- `0db8404`: spec D14 now states D-A1–D-A6. The rejected definitions of `4ce0e1a` (`Parts.lean`,
+  `DistributedExecution.lean`) are removed.
+
+Gates, each run separately:
+- build: 192 jobs;
+- axioms: 946 reports, only `propext` and `Quot.sound`;
+- gaps: none;
+- `leanchecker`: exit 0.
+
+This document proposes the rest of the finalization directive (§5–§9). It also reports two
+obstructions found while deriving it (§2).
+
+---
+
+## 1. Findings derived from the existing DEM (no new definition)
+
+**F1. Reads inside commits tolerate concurrent writes.** This follows from D-A4 and D-A5.
+- A commit's realization reads its payloads through the right's arrivals.
+- A write by another commit, placed anywhere after the right's observation, becomes an arrival.
+- The realized read then keeps it as remainder: the record is shifted, and the local execution is
+  unchanged.
+- So reads and writes of different commits never need an order between them.
+- The steps that do need an order are ownership changes, allocation and close on a shared channel
+  (`KeepsShift`).
+
+**F2. Observations do not tolerate concurrent writes.**
+- D6's acquire sets the right's view to $\operatorname{Observe}(k)$, the exact current state, and
+  starts the arrivals at 0.
+- A write placed before the acquire must therefore be in the view.
+- A write placed after it is an arrival.
+- So an acquire that does not know a commit changing its view must come **before** that commit in
+  the selected history. This is an ordering requirement that does not come from knowledge.
+
+**F3. Positions belong to the selected history, not to parties.**
+- An acquire's observation position is the length of the selected history at its place in it.
+- An allocation's identity is `allocated η i n`, where `i` is its record's position.
+- A party needs neither number:
+  - arrivals are additive, so the cut is the history's (D-A1, D-A2);
+  - D-A6 clause 4 shows that identities correspond per allocation occurrence.
+- A distributed event therefore refers to an identity it allocated by **occurrence**: the event
+  and the step index. The selected history then maps each occurrence to its identity.
+- In the CEM the actual names are already position-free: they are $(x,n,i)$ (K3.1).
+
+**F4. Restorable points are cuts of the selected history.**
+- Each commit makes its prefix restorable; `forget` removes points, and has no other effect.
+- Prefixes that no party keeps are forgotten in the witness run by inserting `forget` transitions.
+  This is legal (D-R1) and is exactly the retention semantics.
+- A point that *is* kept must be a prefix of the selected history (§2.2).
+
+## 2. Obstructions (counterexamples)
+
+### 2.1 Observation cycle: local legality does not imply global legality
+
+Setup:
+- Executors $a$ and $b$.
+- Commit $X_1$ (by $c$) writes into $a$'s incoming payload; commit $X_2$ (by $d$) writes into $b$'s.
+- Acquire $Q_1$ of $a$ knows $X_2$ but not $X_1$.
+- Acquire $Q_2$ of $b$ knows $X_1$ but not $X_2$.
+- Knowledge is a strict partial order, and every event is legal on what it knows.
+
+Each of the four events is legal on its own part. Yet no DEM run has these events with these
+views:
+- $Q_1$'s view lacks $X_1$, so by F2, $Q_1 \prec X_1$;
+- $Q_1$ knows $X_2$, so $X_2 \prec Q_1$;
+- symmetrically, $Q_2 \prec X_2$ and $X_1 \prec Q_2$;
+- together this is a cycle: $Q_1\prec X_1\prec Q_2\prec X_2\prec Q_1$.
+
+This is the write-skew pattern. Any refinement theorem needs the condition below; the example
+shows the condition is necessary, not only sufficient.
+
+> **Observation acyclicity.** The relation "knows", together with "$Q\to X$ for an acquire $Q$
+> and a commit $X$ that changes $Q$'s view and is unknown to $Q$", is acyclic.
+
+### 2.2 Kept points must form a chain
+
+Two parties keep the cuts $\{A\}$ and $\{B\}$ of concurrent commits $A$ and $B$. No linear
+history has both cuts as prefixes. So the cuts kept as restorable points must form a chain under
+inclusion, and each must be closed under knowledge. This is the only place where the history
+order of commits that do not conflict is constrained.
+
+### 2.3 Competition for one right
+
+- Two acquires of the same identity that do not know each other cannot both be in a legal run: the
+  second needs the right to be free.
+- A commit concurrent with a revoke of its own right is likewise ordered by the right item.
+- Conflicts on a right are ordinary conflicts (§3.3), not a new mechanism.
+
+## 3. Proposed definitions (D14, distributed executions), with the four answers
+
+All of these sit in the DEM, beside D13's representation. They add no state, transition, label
+or model.
+
+### 3.1 Items of a representation
+
+Items are the coordinates of D13's `Representation`, read as a function. The items are:
+- the owner and payload of an endpoint;
+- the data and liveness of an executor;
+- the right of an identity;
+- the arrivals of a held right at one endpoint of its view;
+- the issue of a right identity $x$;
+- the saved summary at a restorable point.
+
+The current length, the generation and the identities are positions (F3), not items.
+
+Following the review's suggestion, a part is `Part := Item → Prop` (as in E14's `Domain`). Two
+representations agree on a part when they agree on each of its items. There is no fixed partition
+and no merge operation: parts compose by any representation agreeing with both, and they may
+overlap.
+
+### 3.2 Effects on items: overwrite, additive, shift-tolerant read
+
+These are lemmas about the existing transitions, not new semantics (corrections ② and F1). For
+each transition and item, the effect is one of:
+- **additive**: a write to a payload, an increment to arrivals (D-A2), an issue added to `Issued`;
+- **shift-tolerant read**: a read in a commit's realization (D-A4);
+- **overwrite**: everything else, including every acquire, release, revoke, ownership change,
+  allocation, close, restore and the right of a commit.
+
+The classification is a sufficient condition. Two effects that the table calls conflicting may
+still commute in a given state; nothing is restricted by it.
+
+### 3.3 Distributed execution
+
+`DistributedExecution`: a finite set of events with a strict partial order **knows**. Each event
+has:
+- a DEM label, with commits carrying the local execution and the locally realized record;
+- its pre-part and post-part: values on the items it reads or changes;
+- identities it allocates, referred to by occurrence.
+
+It is **valid** from a representation $r_0$ of a reachable state when:
+1. **Local legality.** Each event is the representation's transition on its pre-part. For a
+   commit this means the realization from the arrivals held in the pre-part.
+2. **Information.** On each item it reads, the pre-part's value equals the value of the last
+   known overwrite (or $r_0$), plus the additive contributions of known events that this
+   overwrite does not know.
+   - This fixes the rule of the rejected D14, which took the last writer's value and so lost
+     read-modify-write.
+3. **Conflicts.** Two events with conflicting effects on an item (§3.2) are ordered by knowledge,
+   and the later one reads the earlier one's result.
+4. **Observation acyclicity** (§2.1).
+5. **Kept points.** The kept cuts form a chain of knowledge-closed sets (§2.2).
+6. **Restore.** A restore knows every event before it and is known by every event after it. Each
+   restore-free segment is valid from the restored representation.
+7. **Issue.** Two acquires that do not know each other issue different $x$.
+
+Nothing requires parties to know the whole state, a global count, or the order of unrelated
+commits.
+
+### 3.4 Four answers
+
+**Why necessary.**
+- The directive asks for a theorem whose premise is a set of events with partial information,
+  not a run (§6).
+- D13 and D-A1–D-A6 speak about runs and pairs of commits. No existing definition describes many
+  events, partial knowledge and partial states together.
+
+**Why in the DEM.**
+- Items, arrivals, rights and the representation are the DEM's.
+- Locality of steps stays in the EM (E14).
+- Rule 3 and §3 of the directive both place this in the DEM. The CEM only instantiates it (§5).
+
+**Why it cannot be derived.**
+- `DEMReachable` and `RepStep` are single-sequence relations.
+- `AgreeOn`/`RepresentsOnViews` compare two representations, not many partial ones.
+- Knowledge and the conditions of §3.3 relate events to each other, which no current definition
+  does.
+
+**What it excludes.**
+- It excludes executions with:
+  - an observation cycle (§2.1);
+  - unordered conflicting overwrites (§2.3);
+  - kept cuts that are not a chain (§2.2);
+  - restores that are not global points;
+  - unordered acquires of the same issue $x$.
+- Each exclusion has a counterexample showing the DEM itself refuses it.
+- It does not exclude any monoid, any program, overlapping parts, any assignment of events to
+  parties, or the replacement of parties.
+  - Replacing a party is a new party whose events know the old party's events.
+  - Replacing a Worker is revoke, then acquire with a new $x$.
+
+## 4. Theorems proposed
+
+| Name | Statement |
+|---|---|
+| `commits_commute_shared` | D-A6 with shared reads and writes on both sides: each record shifted by the other's writes when it comes second. This checks whether D-A6's asymmetric hypothesis is only a convenience (rule 7). |
+| `effects_commute` | Two valid unordered events with non-conflicting effects commute up to shifts. |
+| `segment_refines` | A valid restore-free segment from $r_0$ admits a DEM run (with `forget` inserted for unkept points) that is an order of its events. The run has:<ul><li>each commit's record equal to its local record shifted by the writes of earlier events it does not know;</li><li>each acquire's view equal to its local view;</li><li>each occurrence mapped to its identity;</li><li>the final representation agreeing with every event's post-part on its items.</li></ul>No global run is assumed. |
+| `segment_refines_all` | The same holds for every order extending knowledge and observation constraints, under the same hypotheses (the stronger form, stated separately). |
+| `refines` | Composition across restores. |
+| `observation_cycle_refused` | §2.1: no DEM run contains that cycle's events with those views. |
+| `kept_cuts_chain` | §2.2: kept points of a run form a chain. |
+| storage | Each event uses only its pre-part, a part of a `RepresentsOnViews` representation. Knowledge relations are proof witnesses: no party keeps the history or every past dependency. Released rights' arrivals are dropped (D-R2 on views). |
+
+## 5. CEM (directive §8)
+
+`segment_refines` is lifted to CEM runs with prescribed names (K3.1). Occurrences map to the
+prescribed names $(x,n,i)$, which are position-free, so CEM parties never need positions.
+
+The construction witness is an execution with two managing parties, each holding a part of the
+representation. It covers:
+- independent acquires and commits;
+- a shared channel with arrivals;
+- competition for one identity;
+- the replacement of a Worker and of a managing party;
+- a stale commit;
+- a kept chain of points with a global restore.
+
+Safety only. Liveness, durability, availability and performance are stated as not proved.
+
+## 6. Witnesses (directive §9)
+
+- **Positive:** the CEM run of §5.
+- **Negative:**
+  - the observation cycle (§2.1);
+  - incomparable kept cuts (§2.2);
+  - concurrent acquires of one identity;
+  - E14's read/write order counterexample (a shared payload where the order is meaningful);
+  - a concurrent close against a write (`KeepsShift` fails).
+
+## 7. Cleanup (directive §10)
+
+- Move `writesTo`, `shiftReads`, `KeepsShift`, `ShiftedOn`, D-A4 and D-A5 to the EM (`Execution/`,
+  spec E14 as E-F6/E-F7). These are facts about executions; §3 of the directive places locality
+  there.
+  - This is a mechanical move: no statement changes.
+  - It moves a definition downward. It is listed here for approval (rule 1): the reason is
+    placement, not to make a proof easier.
+- Afterwards: glossary, paper, correspondence tables, release notes.
+
+## 8. Decisions requested
+
+1. Approve the definitions of §3 (items as `Item → Prop` parts, effects as lemmas,
+   `DistributedExecution` with conditions 1–7), or correct them.
+2. Approve observation acyclicity (§2.1) and the chain of kept cuts (§2.2) as the conditions,
+   given their counterexamples.
+3. Approve the EM move of §7.
