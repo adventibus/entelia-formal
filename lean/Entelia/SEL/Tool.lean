@@ -9,10 +9,11 @@
 
   The contract, on every commit of the Tool's retained history, with view state `(s, rec)`
   and final state `(s', rec')`:
-  * T0 (`RecordMonotone`): the released keys of each service end only grow, and a key becomes
-    released only in a commit that reads a release of it through `c̄`; a `done` entry is kept,
-    or removed once its key is released; an `intent` is kept or completed, never removed; a
-    new entry needs an unreleased key and a read of `call(κ, q)` through `c̄` in that commit or
+  * T0 (`RecordMonotone`): while a service end's channel is open its released keys only grow,
+    and a key becomes released only in a commit that reads a release of it through `c̄`; a
+    `done` entry is kept, or removed once its key is released or the end's channel is closed;
+    an `intent` is kept or completed, never removed; a new entry needs a channel no earlier
+    commit closed, an unreleased key and a read of `call(κ, q)` through `c̄` in that commit or
     an earlier one;
   * T1 (`RepliesGrounded`): keyed grounding of every service end with `RS_T`: the final record
     of the replying commit has `done(q, r)` for `(c̄, κ)`;
@@ -21,8 +22,8 @@
     `intent(q)`;
   * T3 (`UncertainJustified`): `reply(κ, uncertain)` through `c̄` only if the view's record has
     `intent(q)` for `(c̄, κ)`.
-  The released keys are read from the data by a second decoder (`released`); a Tool that never
-  releases has none, and then T0 keeps every entry.
+  The released keys are read from the data by a second decoder (`released`); a Tool that honours
+  no release has none, and T0 then keeps every entry of an end whose channel is open.
   The states exist (`StatesDecode`): every commit's view data decodes to a Tool state, and so
   does its final data unless the commit ends the executor; T0–T3 are stated on these states.
 

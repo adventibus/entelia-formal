@@ -2,7 +2,8 @@
   Entelia-SEL — Proofs: release bounds (`spec/sel.md` SEL3, SEL4 T0, SEL7.3 I0)
 
   The released keys of a Tool's end and the retired keys of a User executor are abstract sets
-  (`Tool.released`, `UserExecutor.retired`), which only grow. With ordered keys (`ℕ`), a
+  (`Tool.released`, `UserExecutor.retired`), which only grow (a Tool's while the end's channel
+  is open). With ordered keys (`ℕ`), a
   realization may keep each as one bound: a key is released exactly when it is below the bound
   of its end (`Tool.ReleaseBound`), and retired exactly when it is below the executor's bound
   (`UserExecutor.RetireBound`). T0 and I0 then make the bound nondecreasing: a Tool's along every

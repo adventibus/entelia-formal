@@ -172,7 +172,7 @@ The DEM gives what the done commit needs: a commit under a held right is applica
 - **Why necessary.** The established requirement (overview §1.2, Tool) is the relation between a tool's external effects and its logical execution under Worker failure and restore; callers can rely on it only as a contract with stated hypotheses. A long-lived Tool's record grows with every key; the release lets it remove settled results its callers no longer need without executing their keys again.
 - **Why SEL.** Tool-specific (`core.md` C3.7).
 - **Why not derived.** Core gives atomic commits and replayed state, not a record discipline tying an external call to committed state.
-- **What it excludes.** An effect log or external-world model; retries, timeouts, compensation; removing an $\mathsf{intent}$, or a result whose key is not released (either voids SEL-3 for the key); Model, MCP and human interaction as standard types (they are Tool instances, SEL18). Workspace services and Sandboxes are Tools with the additional contracts of SEL11 and SEL12, not types.
+- **What it excludes.** An effect log or external-world model; retries, timeouts, compensation; removing an $\mathsf{intent}$, or a result whose key is not released and whose end is not closed (either voids SEL-3 for the key); Model, MCP and human interaction as standard types (they are Tool instances, SEL18). Workspace services and Sandboxes are Tools with the additional contracts of SEL11 and SEL12, not types.
 
 ## SEL5. The standard environment
 
@@ -633,7 +633,7 @@ A response whose $\iota$ is not in the record, for example one introduced in a c
 | $\mathcal F_{UI}(s,\mathsf{ask}(q,A,\mathit{Obs}),s',r)$ | $s'$ records $\mathsf{Resolved}(u,r)$ for $\iota$ with $u\in A$, and $s$ records $\iota$ as Pending. The response read in that commit, admitted by $\operatorname{BoundAuthorized}$ (direct) or read through a recorded delegation end (delegated), is what $s'$ records |
 | $H_{\mathrm{NR}}$ (one invocation, in the introducing activation) | **vacuous:** the Worker starts no external operation. The prompt is committed data exposed through the External API, and the response is a later committed input. As with narrowing (SEL11), an open intent may be completed by any later activation |
 | T3 (`uncertain`) | never needed. The service may leave the entry pending |
-| T0, T1 | unchanged: the resolution is kept, and replies repeat it |
+| T0, T1 | unchanged: the recorded resolution is kept until its key is released or its end closed, and replies repeat it; the identity and its resolved status are kept regardless |
 
 A commit may admit the response and introduce the result together. $\mathcal F_{UI}$ relates the view state and the final state, and the admission check belongs to the ingress clause. No new execution-right rule is used.
 
@@ -1114,7 +1114,7 @@ The external and Worker hypotheses ($H_{\mathcal F_T}$, $H_{\mathrm{NR}}$, $H_{\
 | SEL2 $\operatorname{Auth}$, $\operatorname{Allow}$; $\operatorname{Authorized}$ | `ExternalAuthorization` (`auth`, `allow`); `Authorized`; `not_authorized_of_invalid` |
 | SEL3 call classes; release; $\operatorname{Acc}$, $\operatorname{RS}$; $\operatorname{KeyedGrounded}$ | `Call.Protocol` (`call`, `reply`), `Call.Outcome`; `Call.Release`; `Call.AcceptancePolicy`, `Call.ResultRelation`; `KeyedGrounded` |
 | SEL4 effect classes, record, state, released keys, closed ends | `Tool.EffectClass`, `Tool.Entry`, `Tool.State`, `Tool` (`releases`, `released`), `Tool.FinalReleased`, `Tool.ClosesChannel`, `Tool.ClosedBy`; on every CEM run a closed channel's ends are held in no later retained view (`closed_not_held_run`); witnesses close no channel (`close_not_mem_translation`) |
-| SEL4 T0–T3 | `Tool.RecordMonotone` (`recordMonotone_of_unreleased` for a Tool that honours no release), `Tool.RepliesGrounded` (with `Tool.RecordedResult` $=\operatorname{RS}_T$), `Tool.ResultIntroduced`, `Tool.UncertainJustified`; `Tool.Contract` (with `Tool.StatesDecode`) |
+| SEL4 T0–T3 | `Tool.RecordMonotone` (`recordMonotone_of_unreleased` for a Tool that honours no release and closes no channel), `Tool.RepliesGrounded` (with `Tool.RecordedResult` $=\operatorname{RS}_T$), `Tool.ResultIntroduced`, `Tool.UncertainJustified`; `Tool.Contract` (with `Tool.StatesDecode`) |
 | SEL5.1 parent, $\operatorname{EnvKept}$ | `RegistryRefAt`, `ParentAt` (Core's `reg`), `EnvKept` |
 | SEL5.2 the standard registry and its contract | `StandardRegistry` (Core `Registry.Role` plus SEL parameters), `StandardRegistry.Contract` |
 | SEL5.2 `grantAdmin`, admin ends registry-side, effect obligation for $\mathit{Mgmt}$; `members` | `GrantsAdmin`, `AdminAdded`; `MembersResult` |
@@ -1209,7 +1209,7 @@ Observation is a read of committed data through the External API (CEM K4), not a
 5. The Workspace's credential relation is `credentialFor : Cred → Scope → Prop` for its one resource $w$.
 6. D1 applies to the listing class only: ok-replies whose result is a listing (`listingProtocol`). Where one program has both the registry and the describing role, the two tables are one (`TableAgrees`).
 7. `InitialScopes` (including decoding of the initial scope record), `InitTyped` (for admitted configurations only) and `RegistryTyped` state, as conditions on parameters, the text on initial scopes, typed initial states and the registry's type.
-8. SEL-3 and SEL-6 are stated over every history linked from creation data (`Linked`), which every retained history is (`retained_linked`), and need no canonical-names hypothesis: T0 and W0 keep entries, and linkage makes the setting commit unique. Canonical names are needed only to read a key or a scoped name as one channel in a run (SEL-6's channel-allocation statement, CEM G3).
+8. SEL-3 and SEL-6 are stated over every history linked from creation data (`Linked`), which every retained history is (`retained_linked`), and need no canonical-names hypothesis: W0 keeps entries and T0 lets no removed one be introduced again, and linkage makes the setting commit unique. Canonical names are needed only to read a key or a scoped name as one channel in a run (SEL-6's channel-allocation statement, CEM G3).
 9. SEL-4 and SEL-10.1 are stated over a run at a trace index with `RunHypotheses` and `CanonicalNamesAll`; "acquired after the write" is a journal position below the right's `observedAt`; their hypotheses and conclusions are stated on the journal (`WritesAt`). They take acceptance and result relations per replier, so a reply end may change owner.
 10. SEL-6 items 1 and 5 use narrowing links tied to the parent's narrowing result (`Workspace.NarrowsIn`); chains are `ReflTransGen` of `Workspace.Narrows`.
 11. Occurrences are Core's `MessageOccurrence` (with the copy index), so non-branching keeps multiplicity. SEL-13 (d) and SEL-18 (b) assume the reader itself wrote no such message through the other end; the proof then gives a strictly earlier commit of another executor (`read_written_earlier`).
