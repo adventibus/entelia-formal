@@ -1,8 +1,8 @@
 # Lifecycle and observation in the SEL contracts
 
-**Status:** proposal, not approved. No definition, statement or specification text has been changed.
-The two `.lean` files beside this report are drafts outside the build; both check against v0.1.2
-(`lake env lean <file>` from `lean/`) with only `propext` and `Quot.sound`.
+**Status:** approved 2026-12-16 for implementation on a feature branch, with conditions; what was
+built, and where it differs from this proposal, is in [`audit.md`](audit.md). This text is the proposal as
+approved; its two drafts are in Git (4d0ed90) and are superseded by `Comparison.lean`.
 
 **Scope.** Every retention clause of SEL (SEL3–SEL15) was read. Foundations, EM, DEM, SEM, CEM and
 Core need no change.
