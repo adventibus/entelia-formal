@@ -4,6 +4,10 @@ The mathematical specification of Entelia, mechanized in **Lean 4 (`v4.35.0`)** 
 
 Design and formalization rules: [`DESIGN_PRINCIPLES.md`](DESIGN_PRINCIPLES.md) (each model adds only what its own semantics needs; contracts before mechanisms; composition before kinds; proofs follow the specification). Agent rules: [`CLAUDE.md`](CLAUDE.md).
 
+## Status
+
+**0.1.2 is complete and frozen as the reference specification of the first production system.** The Foundations, EM, DEM, SEM, CEM and Core change only for a demonstrated mathematical deficiency, explicitly approved. Problems of an implementation are solved in the implementation.
+
 ## Versions
 
 | Version | State | Content |
