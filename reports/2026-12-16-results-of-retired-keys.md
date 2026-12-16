@@ -16,7 +16,7 @@ entry is of no use: `Visible` requires the entry.
 
 **The four answers.**
 1. *Why it is necessary.* Without it, no User executor that uses I0's retirement to drop results has
-   the guarantee that a visible result came from its dispatch.
+   the guarantee that a visible new result came from its dispatch.
 2. *Why it belongs to this model.* The predicate is SEL7.3's own, over `TaskResults` and
    `UserExecutor.retired`, both defined there. No lower model mentions task results.
 3. *Why it cannot be derived.* The old first clause contradicts the removal, so nothing derives it.
@@ -24,7 +24,7 @@ entry is of no use: `Visible` requires the entry.
    retired key, not a new result, and a late or duplicate reply could record one, with another value.
 4. *What it excludes.* Removing a result whose key is not retired; changing a recorded result; and
    recording a result for a retired key. It adds no definition, and excludes no User executor that
-   keeps all its results and records none for a retired key.
+   satisfied the old statement and records no result for a retired key.
 
 **Evidence.** `UserExecutorWitness.results_grounded` is proved under the new statement (it retires no
 key). `Runs/ResultRetirement.lean` is a history in which a result is recorded, then removed with its

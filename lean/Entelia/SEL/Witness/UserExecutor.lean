@@ -1012,8 +1012,8 @@ variable (hget : ∀ x, W.decode (W.enc x) = some x) {d0 : MessageMultiset Msg} 
 include hget h0 hS0 hl hB
 
 /-- **SEL7.3 task results for the witness**: on every linked history of its
-    commits from data that decode with no dispatch sent, recorded results are kept, and a new
-    result is a reply for its key read through the endpoint of the original dispatch for that
+    commits from data that decode with no dispatch sent, a recorded result is kept or removed
+    with its key retired (this witness retires no key), and a new result is a reply for its key read through the endpoint of the original dispatch for that
     key, written in an earlier commit. -/
 theorem results_grounded : W.executor.ResultsGrounded W.taskResults h := by
   intro k cm hk Λ' hv κ r
