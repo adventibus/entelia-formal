@@ -649,15 +649,15 @@ $u$ does not monopolize external interaction. A guarantee about a program that i
 
 The guarantees of the bootstrap programs; C8.2 and C8.3 extend them. Guarantees about Session, protected services, Agent and Tool are `sel.md` SEL20.
 
-| | Guarantee | Assumptions | Basis |
-|---|---|---|---|
-| C-1 | Bootstrap: $M_0$ valid; $u$, $r$ executable | — | `cem.md` K8 |
-| C-2 | Admin-only configuration | $H_{\mathrm{admin}}$; $u$, $r$ conform | C11.1, G5 |
-| C-3 | Root ownership consistency, partial function; discovery (no unconditional service binding: R-6 is conditional) | Root conforms; services keep their ends | C11.2 |
-| C-4 | Provisioning: typed child, handed to the requester | provider conforms | C11.3, `provision_connects_child`, S-2 |
-| C-5 | Initial capabilities $O'_b$; creation endpoints with no conformance | provider conforms | C11.3.1 |
-| C-6 | Lifecycle: independent, ended only by itself | — | `cem.md` K7 |
-| C-7 | Recovery: invariants kept by restore | as above | `cem.md` K8, S-1 |
+| Label | Guarantee | Assumptions | Basis | Lean |
+|---|---|---|---|---|
+| C-1 | Bootstrap: $M_0$ valid; $u$, $r$ executable | — | `cem.md` K8 | `CEM.Run.valid_M0`, `CEM.Run.executable_init` |
+| C-2 | Admin-only configuration | $H_{\mathrm{admin}}$; $u$, $r$ conform | C11.1, G5 | `root_admin_only_configuration`, `request_provenance` |
+| C-3 | Root ownership consistency, partial function; discovery (no unconditional service binding: R-6 is conditional) | Root conforms; services keep their ends | C11.2 | `root_ownership_consistency`, `root_names_unique`, `root_discovery` |
+| C-4 | Provisioning: typed child, handed to the requester | provider conforms | C11.3, `provision_connects_child`, S-2 | `provision_connects_child`, `typed_creation_in` |
+| C-5 | Initial capabilities $O'_b$; creation endpoints with no conformance | provider conforms | C11.3.1 | `provisioning_correctness`, `Provider.childHeld_owner` |
+| C-6 | Lifecycle: independent, ended only by itself | — | `cem.md` K7 | `closed_observed_view_exact`, `other_executors_preserved` |
+| C-7 | Recovery: invariants kept by restore | as above | `cem.md` K8, S-1 | `registry_entries_owned`, `type_stability_in` |
 
 ### C8.2 Guarantees of Core
 

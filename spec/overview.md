@@ -136,7 +136,9 @@ Statements and sections are labelled by model: E-… and E0–E12 for the EM, D-
 | Core API specification | In `entelia` (§1.1), not part of this formal specification |
 | Entelia-SEL specification, Lean, witnesses, acceptance runs | Done ([`sel.md`](sel.md) SEL20–SEL22) |
 
-Every Lean change keeps the gates of `CLAUDE.md`: a clean build, no `sorry`, `admit` or `axiom`, `#print axioms` limited to `propext` and `Quot.sound`, and `leanchecker`.
+Every Lean change keeps the gates of `CLAUDE.md`: a clean build, no `sorry`, `admit` or `axiom`, `#print axioms` limited to `propext` and `Quot.sound`, and `leanchecker`. `audit/coverage.py` checks that every Lean name in the label tables of the specifications is a constant of the library with the approved statement.
+
+`lean/Vectors.lean` generates execution vectors for the conformance tests of implementations: CEM runs as data, each transition computed by a function proved sound (`lean/Entelia/Reference/`). It is a reference, not a definition: the semantics is the specification's relations.
 
 ## 5. Scope
 

@@ -1,33 +1,32 @@
 /-
   Entelia-SEL — User Interaction service (`spec/sel.md` SEL10; definitions only)
 
-  A User Interaction executor is a Tool (T0–T3) of the non-repeatable class whose record entry
-  for a call is `intent(ask(…))` while the question is pending and `done(ask(…), r)` once
-  resolved. The human decision is an input the service accepts, not an external invocation
-  its Worker performs, so `H_NR` is vacuous for it (as for narrowing, SEL11) and an open intent may
-  be completed by any later activation.
+  A User Interaction executor is a Tool (T0–T3) of the non-repeatable class. The Tool record is
+  the only state of a question: `intent(q)` while it is pending, `done(q, r)` once it is
+  resolved, and no entry once T0 lets the result go. The human decision is an input the service
+  accepts, not an external invocation its Worker performs, so `H_NR` is vacuous for it (as for
+  narrowing, SEL11) and an open intent may be completed by any later activation.
 
-  * Request identity: a channel name `ι` allocated in the commit that introduces the intent
-    (`IdentityAllocated`), kept (`IdentityKept`), and distinct for distinct calls
-    (`IdentityInjective`); read as one name of the run under CanonicalNames (CEM G3), a
-    hypothesis of the theorems that use it.
-  * `𝓕_UI` (`ResolvesPending`) and, tied to the exact record entry, `ResultFromIdentity`: a
-    commit introduces `done(q, r)` for `(c̄, κ)` only with the state change that turns the
-    identity recorded **for `(c̄, κ)`** from pending into `resolved(u, r)`, `u` an allowed
-    responder.
-  * `StatusFromRecord`, the other direction: an identity gets a status only as pending with
-    its call's new intent, and a pending identity is resolved only together with its call's
-    `intent(q)` becoming `done(q, r)`.
-  * `ResponseAdmitted`: a resolution of `ι` with `(u, r)` is admitted directly (a stored input
-    that submitted `(ι, r)` and whose credential verifies to `u`, allowed the response) or
-    delegated (a response message `(ι, u, r)` read through a recorded delegation end; its
-    grounding in the User executor's authorized input is `DelegatedResponseGrounding`, with
-    `UserExecutor.ResponsesAuthorized`).
+  A call's entry comes with two facts, its request identity and, once resolved, its responder:
 
-  SEL-18: (a), (c) from SEL-3 (one introducing commit per key, results kept, per retained
-  history) with `ResultFromIdentity` and `IdentityInjective`; (b) direct from
-  `ResponseAdmitted`, delegated from `DelegatedResponseGrounding`. Observation through the External API (`Obs`) is an interface
-  condition with no definition here.
+  * `IdentityAllocated`: a new intent has an identity `ι`, the name of a channel allocated in the
+    same commit;
+  * `IdentityInjective`: distinct recorded calls have distinct identities;
+  * `KeptWithEntry`: the identity does not change while the entry is recorded, and the responder
+    does not change while the result is. How long the entry is recorded is T0's alone;
+  * `ResponseAdmitted`: a commit introduces `done(q, r)` for a call only by a response to the
+    call's identity, from a principal the question allows, admitted directly (a stored input
+    that submitted `(ι, r)` and whose credential verifies to that principal, allowed the
+    response) or delegated (a response message `(ι, u, r)` read through a recorded delegation
+    end).
+
+  A question is data of the call; who may answer and who may observe it are read from it
+  (`mayRespond`, `mayObserve`). They are the asker's restriction. A question that restricts
+  nobody is read as allowing everybody, and the authorization of the response still applies.
+
+  SEL-18 is `InteractionCorrectness` (over the whole retained history, also after an entry was
+  removed) and `DelegatedResponseGrounding` (who admitted a delegated response, when, and for
+  whom).
 -/
 
 import Entelia.SEL.Registry
@@ -43,30 +42,18 @@ variable {E Msg : Type} [DecidableEq E] [DecidableEq Msg]
 
 local notation "C" => MessageMultiset Msg
 
-namespace UserInteraction
-
-/-- SEL10: a question with its allowed responders `A` and observers `Obs`. -/
-structure Ask (Qn Usr : Type) where
-  question : Qn
-  responders : List Usr
-  observers : List Usr
-
-/-- SEL10: the status of a request identity. -/
-inductive Status (Usr Ans : Type) where
-  | pending
-  | resolved (u : Usr) (r : Ans)
-
-end UserInteraction
-
-/-- SEL10: a User Interaction service: its Tool, the request identity of a call and the status of
-    an identity read from its state, the stored direct-response input of an identity and the
-    response `(ι, r)` an input submits, the external relations and the response decision, the delegation ends read from data, and the
-    delegated response messages `(ι, u, r)`. -/
+/-- SEL10: a User Interaction service: its Tool, whose requests are the questions; who may answer
+    and who may observe a question; the request identity, the responder and the stored
+    direct-response input of a call, read from the Tool state; the response `(ι, r)` an input
+    submits; the external relations and the response decision; the delegation ends read from data
+    and the delegated response messages `(ι, u, r)`. -/
 structure UserInteractionService (E Msg S Key Qn Usr Ans Inp K Cl Q : Type) where
-  tool : Tool E Msg S Key (UserInteraction.Ask Qn Usr) Ans
+  tool : Tool E Msg S Key Qn Ans
+  mayRespond : Qn → Usr → Prop
+  mayObserve : Qn → Usr → Prop
   identity : S → Endpoint E → Key → Option E
-  status : S → E → Option (UserInteraction.Status Usr Ans)
-  evidence : S → E → Option Inp
+  responder : S → Endpoint E → Key → Option Usr
+  evidence : S → Endpoint E → Key → Option Inp
   responseOf : Inp → Option (E × Ans)
   authorization : ExternalAuthorization K Usr Cl Q
   cred : Inp → K
@@ -74,108 +61,98 @@ structure UserInteractionService (E Msg S Key Qn Usr Ans Inp K Cl Q : Type) wher
   delegationEnd : MessageMultiset Msg → Endpoint E → Prop
   response : Msg → Option (E × Usr × Ans)
 
+/-- A commit allocates the channel `ι` by a dup or spawn step. -/
+def CommittedExecution.Allocates (cm : CommittedExecution E C) (ι : E) : Prop :=
+  ∃ (j : Nat), (∃ p σ, cm.steps[j]? = some (LocalStep.duplicate p ι σ)) ∨
+    ∃ v σ, cm.steps[j]? = some (LocalStep.spawn v ι σ)
+
 namespace UserInteractionService
 
 variable {S Key Qn Usr Ans Inp K Cl Q : Type} (UI : UserInteractionService E Msg S Key Qn Usr Ans Inp K Cl Q)
 
-/-- SEL10 `𝓕_UI(s, ask(q, A, Obs), s', r)`: some identity is pending in `s` and resolved in `s'`
-    as `resolved(u, r)` with `u ∈ A`. -/
-def ResolvesPending (s : S) (q : UserInteraction.Ask Qn Usr) (s' : S) (r : Ans) : Prop :=
-  ∃ ι u, UI.status s ι = some .pending ∧ UI.status s' ι = some (.resolved u r) ∧ u ∈ q.responders
-
-/-- SEL10: the Tool's external semantics is `𝓕_UI`, and its class is non-repeatable (T2 then
-    requires the intent before the result). -/
-def ToolFits : Prop :=
-  (∀ s q s' r, UI.tool.F s q s' r → UI.ResolvesPending s q s' r) ∧ UI.tool.effectClass = .nonRepeatable
-
 /-- SEL10, request identity: a commit that introduces `intent(q)` for `(c̄, κ)` records an identity
-    `ι` for `(c̄, κ)`, allocates the channel `ι` in a spawn or dup step, and has `ι` pending at its
-    end and unknown in its view. -/
+    for `(c̄, κ)` and allocates the channel of that name. -/
 def IdentityAllocated (h : List (CommittedExecution E C)) : Prop :=
   ∀ cm ∈ h, ∀ st st', UI.tool.viewState cm = some st → UI.tool.finalState cm = some st' →
     ∀ cb κ q, st.record cb κ = none → st'.record cb κ = some (.intent q) →
-      ∃ ι, UI.identity st'.state cb κ = some ι ∧ UI.status st.state ι = none ∧
-        UI.status st'.state ι = some .pending ∧
-        ∃ (j : Nat), (∃ p σ, cm.steps[j]? = some (LocalStep.duplicate p ι σ)) ∨
-          ∃ v σ, cm.steps[j]? = some (LocalStep.spawn v ι σ)
+      ∃ ι, UI.identity st'.state cb κ = some ι ∧ CommittedExecution.Allocates cm ι
 
-/-- SEL10: distinct calls have distinct identities, at the end of every commit. -/
+/-- SEL10: distinct recorded calls have distinct identities, at the end of every commit. -/
 def IdentityInjective (h : List (CommittedExecution E C)) : Prop :=
   ∀ cm ∈ h, ∀ st', UI.tool.finalState cm = some st' → ∀ cb κ cb' κ' ι,
+    st'.record cb κ ≠ none → st'.record cb' κ' ≠ none →
     UI.identity st'.state cb κ = some ι → UI.identity st'.state cb' κ' = some ι → cb = cb' ∧ κ = κ'
 
-/-- SEL10, the result and the call's identity: a commit that introduces `done(q, r)` for `(c̄, κ)`
-    (not `done` in its view) turns the identity recorded for `(c̄, κ)` in its view from pending
-    into `resolved(u, r)` with `u ∈ A`. -/
-def ResultFromIdentity (h : List (CommittedExecution E C)) : Prop :=
-  ∀ cm ∈ h, ∀ st st', UI.tool.viewState cm = some st → UI.tool.finalState cm = some st' →
-    ∀ cb κ q r, st'.record cb κ = some (.done q r) → (∀ q' r', st.record cb κ ≠ some (.done q' r')) →
-      ∃ ι u, UI.identity st.state cb κ = some ι ∧ UI.status st.state ι = some .pending ∧
-        UI.status st'.state ι = some (.resolved u r) ∧ u ∈ q.responders
+/-- SEL10: while a call's entry is recorded, in the view and at the end of a commit, its identity
+    is the same; and while its result is, so is its responder. -/
+def KeptWithEntry (h : List (CommittedExecution E C)) : Prop :=
+  ∀ cm ∈ h, ∀ st st', UI.tool.viewState cm = some st → UI.tool.finalState cm = some st' → ∀ cb κ,
+    st'.record cb κ ≠ none →
+      (st.record cb κ ≠ none → UI.identity st'.state cb κ = UI.identity st.state cb κ) ∧
+      ∀ q r, st.record cb κ = some (.done q r) → UI.responder st'.state cb κ = UI.responder st.state cb κ
 
-/-- SEL10: a recorded identity is kept by every commit that does not end the executor (it is the
-    same in the pending and resolved statuses). -/
-def IdentityKept (h : List (CommittedExecution E C)) : Prop :=
-  ∀ cm ∈ h, ∀ st st', UI.tool.viewState cm = some st → UI.tool.finalState cm = some st' →
-    ∀ cb κ ι, UI.identity st.state cb κ = some ι → UI.identity st'.state cb κ = some ι
+/-- SEL10: a response `(ι, u, r)` to the call `(c̄, κ)` is admitted by a commit with final Tool
+    state `s'`: directly, by the stored input of the call, which submitted `(ι, r)` with a
+    credential verifying to `u`, allowed the response to `ι`; or delegated, by a response message
+    `(ι, u, r)` read through a delegation end of the view. -/
+def Admits (cm : CommittedExecution E C) (s' : S) (cb : Endpoint E) (κ : Key) (ι : E) (u : Usr) (r : Ans) : Prop :=
+  (∃ m c, UI.evidence s' cb κ = some m ∧ UI.responseOf m = some (ι, r) ∧
+      UI.authorization.auth (UI.cred m) = some (u, c) ∧ UI.authorization.allow u c (UI.respond ι)) ∨
+    ∃ p μ, UI.delegationEnd cm.view.data p ∧ ReadsMessage cm p μ ∧ UI.response μ = some (ι, u, r)
 
-/-- SEL10, responses: a commit that turns `ι` from pending into `resolved(u, r)` admits the
-    response directly (the stored input for `ι` submitted `(ι, r)` and has a credential
-    verifying to `u`, allowed the response to `ι`) or delegated (it reads, through a delegation
-    end of its view, a response message `(ι, u, r)`). A resolved identity is never changed. -/
+/-- SEL10, responses: a commit that introduces `done(q, r)` for `(c̄, κ)` (not `done` in its view)
+    has the call's identity `ι` in its view, records a responder `u` the question allows, and
+    admits the response `(ι, u, r)`. -/
 def ResponseAdmitted (h : List (CommittedExecution E C)) : Prop :=
   ∀ cm ∈ h, ∀ st st', UI.tool.viewState cm = some st → UI.tool.finalState cm = some st' →
-    ∀ ι,
-      (∀ u r, UI.status st.state ι = some (.resolved u r) → UI.status st'.state ι = some (.resolved u r)) ∧
-      ∀ u r, UI.status st.state ι = some .pending → UI.status st'.state ι = some (.resolved u r) →
-        (∃ m c, UI.evidence st'.state ι = some m ∧ UI.responseOf m = some (ι, r) ∧
-            UI.authorization.auth (UI.cred m) = some (u, c) ∧ UI.authorization.allow u c (UI.respond ι)) ∨
-          ∃ p μ, UI.delegationEnd cm.view.data p ∧ ReadsMessage cm p μ ∧ UI.response μ = some (ι, u, r)
-
-/-- SEL10, the status and the Tool record in the other direction: a commit
-    * gives an identity a status only by making it pending, for a call `(c̄, κ)` with no record
-      entry in its view, `intent(q)` at its end and that identity recorded for it;
-    * resolves a pending identity `ι` with `(u, r)` only for the call `(c̄, κ)` it is recorded
-      for in the view, whose entry `intent(q)` in the view becomes `done(q, r)`, `u ∈ A`.
-    So no identity appears resolved without its pending question, and no resolution is
-    detached from its call's record. -/
-def StatusFromRecord (h : List (CommittedExecution E C)) : Prop :=
-  ∀ cm ∈ h, ∀ st st', UI.tool.viewState cm = some st → UI.tool.finalState cm = some st' → ∀ ι,
-    (∀ s', UI.status st.state ι = none → UI.status st'.state ι = some s' →
-      s' = .pending ∧ ∃ cb κ q, st.record cb κ = none ∧ st'.record cb κ = some (.intent q) ∧
-        UI.identity st'.state cb κ = some ι) ∧
-    ∀ u r, UI.status st.state ι = some .pending → UI.status st'.state ι = some (.resolved u r) →
-      ∃ cb κ q, UI.identity st.state cb κ = some ι ∧ st.record cb κ = some (.intent q) ∧
-        st'.record cb κ = some (.done q r) ∧ u ∈ q.responders
+    ∀ cb κ q r, st'.record cb κ = some (.done q r) → (∀ q' r', st.record cb κ ≠ some (.done q' r')) →
+      ∃ ι u, UI.identity st.state cb κ = some ι ∧ UI.responder st'.state cb κ = some u ∧
+        UI.mayRespond q u ∧ UI.Admits cm st'.state cb κ ι u r
 
 /-- SEL10: the User Interaction contract on a retained history: the Tool contract T0–T3 (kept
-    unchanged), and the identity, result, status and response clauses. -/
+    unchanged) for a non-repeatable Tool, so a result needs the intent before it (T2), and the
+    identity and response clauses. -/
 structure Contract (h : List (CommittedExecution E C)) : Prop where
   tool : UI.tool.Contract h
+  nonRepeatable : UI.tool.effectClass = .nonRepeatable
   allocated : UI.IdentityAllocated h
   injective : UI.IdentityInjective h
-  result : UI.ResultFromIdentity h
-  status : UI.StatusFromRecord h
-  kept : UI.IdentityKept h
+  kept : UI.KeptWithEntry h
   admitted : UI.ResponseAdmitted h
 
+/-! ## What a commit records -/
+
+/-- A commit ends with the call `(c̄, κ)` recorded under the identity `ι`. -/
+def RecordedAs (cm : CommittedExecution E C) (cb : Endpoint E) (κ : Key) (ι : E) : Prop :=
+  ∃ st', UI.tool.finalState cm = some st' ∧ st'.record cb κ ≠ none ∧ UI.identity st'.state cb κ = some ι
+
+/-! ## Observation -/
 
 /-- SEL10 observation: what an observer may see of a request identity `ι`:
     its question while pending, or its resolution. -/
 inductive Observation (E Qn Usr Ans : Type) where
-  | pending (ι : E) (q : UserInteraction.Ask Qn Usr)
-  | resolved (ι : E) (q : UserInteraction.Ask Qn Usr) (u : Usr) (r : Ans)
+  | pending (ι : E) (q : Qn)
+  | resolved (ι : E) (q : Qn) (u : Usr) (r : Ans)
+
+/-- The question of an item. -/
+def Observation.question {E Qn Usr Ans : Type} : Observation E Qn Usr Ans → Qn
+  | .pending _ q => q
+  | .resolved _ q _ _ => q
+
+/-- Committed data `d` record an item: the identity `ι` of a call `(c̄, κ)` whose entry is
+    `intent(q)`, or `done(q, r)` with responder `u`. -/
+def Records (d : C) : Observation E Qn Usr Ans → Prop
+  | .pending ι q => ∃ st cb κ, UI.tool.decode d = some st ∧ UI.identity st.state cb κ = some ι ∧
+      st.record cb κ = some (.intent q)
+  | .resolved ι q u r => ∃ st cb κ, UI.tool.decode d = some st ∧ UI.identity st.state cb κ = some ι ∧
+      st.record cb κ = some (.done q r) ∧ UI.responder st.state cb κ = some u
 
 /-- SEL10 `Obs`, as an interface relation `Visible(u, d, item)`: an item is visible to an
-    authenticated principal `u` in committed data `d` only if it is recorded there (the identity
-    `ι` of a call `(c̄, κ)` whose entry is `intent(q)` with `ι` pending, or `done(q, r)` with `ι`
-    resolved by `u'` with `r`) and `u ∈ Obs` of that call's question. Authentication stays with
-    `Auth`; reading committed data through the External API is not a commit (CEM K4). -/
-def Visible (u : Usr) (d : C) : Observation E Qn Usr Ans → Prop
-  | .pending ι q => ∃ st cb κ, UI.tool.decode d = some st ∧ UI.identity st.state cb κ = some ι ∧
-      st.record cb κ = some (.intent q) ∧ UI.status st.state ι = some .pending ∧ u ∈ q.observers
-  | .resolved ι q u' r => ∃ st cb κ, UI.tool.decode d = some st ∧ UI.identity st.state cb κ = some ι ∧
-      st.record cb κ = some (.done q r) ∧ UI.status st.state ι = some (.resolved u' r) ∧ u ∈ q.observers
+    authenticated principal `u` in committed data `d` only if it is recorded there and its
+    question lets `u` observe it. Authentication stays with `Auth`; reading committed data
+    through the External API is not a commit (CEM K4). -/
+def Visible (u : Usr) (d : C) (item : Observation E Qn Usr Ans) : Prop :=
+  UI.Records d item ∧ UI.mayObserve item.question u
 
 end UserInteractionService
 

@@ -6,6 +6,9 @@
   the channel of `c̄` (`Tool.ClosesChannel`) holds `c̄`. No canonical names are needed: prescribed
   names are a property of every CEM commit's realization.
 
+  `closed_not_allocated`: with canonical names, no later retained commit allocates a channel that an
+  earlier one closed.
+
   * `close_realized_actual` (DEM D5): a `close` of a local name that no earlier step of the
     commit allocates is realized as the close of the same name;
   * `allocated_once_run` (CEM G3): no name is allocated at two positions of the steps of the
@@ -20,6 +23,7 @@
 
 import Entelia.SEL.Proofs.CapabilityFlow
 import Entelia.SEL.Proofs.RunOrder
+import Entelia.SEL.UserInteraction
 import Entelia.SEL.Witness.ReleasingTool
 
 namespace Entelia.SEL
@@ -335,6 +339,59 @@ theorem closed_not_held_run (hrun : RunHypotheses ℓ M0 tr) (hN : InitialNames 
     have hlen : (A ++ tg.take k).length = A.length + k := by simp; omega
     have := allocated_once_run hrun cj.traceIndex htj' k2 k1 t2 t1 _ ht2 ht1 ha2 ha1
     omega
+
+/-- On a run with canonical names, no retained commit allocates the channel of an end that an earlier
+    retained commit of the same executor closed. -/
+theorem closed_not_allocated (hrun : RunHypotheses ℓ M0 tr) (hN : InitialNames M0) (hcan : CanonicalNamesAll tr)
+    {cre : ExecutorIdentity U} {t : Nat} (ht : t ≤ tr.length) {i k : Nat} {ci ck : CommittedExecution E C}
+    (hik : i < k) (hi : (retainedHistory cre (tr.take t))[i]? = some ci) (hk : (retainedHistory cre (tr.take t))[k]? = some ck)
+    {p : Endpoint E} (hcl : Tool.ClosesChannel ci p) (ha : CommittedExecution.Allocates ck p.channel) : False := by
+  have hci : ci ∈ retainedHistory cre (tr.take t) := List.mem_of_getElem? hi
+  have hck : ck ∈ retainedHistory cre (tr.take t) := List.mem_of_getElem? hk
+  have hjp := pairwise_getElem? (retained_journal_order hrun t ht cre) hi hk hik
+  have hti : ci.traceIndex < ck.traceIndex := retained_trace_order hrun ht hck hci hjp
+  -- the allocated name is `(x, n, ·)` of the right of `ck`
+  obtain ⟨⟨st', w', x', n', r', hst', hl', -, -⟩, htk⟩ := retained_commitsAt t hck
+  obtain ⟨m, sl, hm, he⟩ : ∃ (m : Nat), ∃ sl, ck.steps[m]? = some sl ∧ localAllocatedName sl = some p.channel := by
+    obtain ⟨m, ⟨_, _, h⟩ | ⟨_, _, h⟩⟩ := ha <;> exact ⟨m, _, h, rfl⟩
+  obtain ⟨r, hr, rfl, rfl, hname⟩ := alloc_step_name hrun hcan hst' hl' hm he
+  -- the record of `ci` is in the journal at `ck`
+  have htk' : ck.traceIndex ≤ tr.length := Nat.le_of_lt (Nat.lt_of_lt_of_le htk ht)
+  have hci' : ci ∈ retainedHistory cre (tr.take ck.traceIndex) :=
+    retained_between (t - ck.traceIndex) ck.traceIndex
+      (by rw [Nat.add_sub_cancel' (Nat.le_of_lt htk)]; exact hci) hti
+  obtain ⟨-, -, htake⟩ := retained_prefix hrun cre ck.traceIndex htk' ci hci'
+  obtain ⟨⟨st, w, x, n, r0, hst, hl, -, -⟩, -⟩ := retained_commitsAt t hci
+  obtain ⟨hpre, hpost, hstep⟩ := coreRun_at hrun.1 hst
+  rw [hl] at hstep
+  obtain ⟨c, hc, hno⟩ := hcl
+  have hne : ci.steps ≠ [] := fun h0 => by rw [h0] at hc; simp at hc
+  obtain ⟨obs, Λ, a, α, tg, ρ, -, -, hwalk, -, hcom⟩ := cemStep_commit_realization hstep hne
+  have hclose : tg[c]? = some (GlobalStep.close p.channel) := close_realized_actual hwalk hc hno
+  obtain ⟨cre', ⟨-, hpath, -⟩, -, hJ, -⟩ := hcom
+  obtain ⟨hlive, -⟩ := executionPath_legal_at hpath hclose
+  have hin : ∀ rec ∈ st.pre.k.J ++ [(⟨st.pre.k.η, cre', tg, none⟩ : Record U E C)],
+      rec ∈ (stateAt M0 tr ck.traceIndex).k.J := by
+    intro rec hrec
+    rw [← hJ, hpost, ← htake] at hrec
+    exact List.mem_of_mem_take hrec
+  have hold : ∀ rec ∈ (stateAt M0 tr ck.traceIndex).k.J, ∀ s ∈ rec.steps, allocatedName s ≠ some p.channel := by
+    intro rec hrec s hs hse
+    obtain ⟨y, m', i', hy, -, hlt⟩ := freshnessInvariant_of_reachable (coreRun_reachable hrun.1 ck.traceIndex) rec hrec s hs _ hse
+    rw [hname] at hy; cases hy
+    exact Nat.lt_irrefl _ (hlt cre r hr rfl)
+  have hVi : replay M0 st.pre.k.J = st.pre.k.M := by
+    rw [hpre]
+    exact (reachable_valid (ℓ := ℓ) (M0 := M0) hrun.2.1 _
+      (projects_to_em_reachable (W := W) (X := X) (ℓ := ℓ) (M0 := M0) _
+        (coreRun_reachable_distributed hrun.1 ci.traceIndex))).2.2.1
+  rcases mem_L_applyPath _ _ _ hlive with h1 | ⟨s, hs, hse⟩
+  · rw [← hVi] at h1
+    rcases mem_L_replay M0 _ _ h1 with h0 | ⟨rec, hrec, s, hs, hse⟩
+    · obtain ⟨e0, he0⟩ := hN _ h0
+      rw [hname] at he0; cases he0
+    · exact hold rec (hin rec (List.mem_append_left _ hrec)) s hs hse
+  · exact hold _ (hin _ (List.mem_append_right _ List.mem_cons_self)) s (List.mem_of_mem_take hs) hse
 
 end Run
 
