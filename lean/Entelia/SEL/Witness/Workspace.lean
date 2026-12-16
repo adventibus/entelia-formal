@@ -17,7 +17,8 @@
     - `narrow(σ')` with `scope(c̄) = σ`, `σ' ⊑ σ`: dup across `c̄` allocating `⟨f, sg⟩` (the
       service's new end; the owner of `c` receives `⟨f, sg.flip⟩`), record `scope(⟨f, sg⟩) = σ'`
       and reply `narrowed(⟨f, sg.flip⟩)`; the name `f` is new to the scope record;
-    repeat a recorded result; declare uncertainty about an intent. An end with no recorded scope
+    repeat a recorded result; declare uncertainty about an intent. It reads no release and closes
+    no channel, so every entry and scope is kept (reclamation: `Runs/ScopeRelease.lean`). An end with no recorded scope
     gets no result (fail-closed). The initial scope record comes with the creation data
     (`InitialScopes` under configured provisioning).
 -/
@@ -79,6 +80,8 @@ def service : Workspace E Msg S Key Op Scope Out Cred where
   scopeRecord d := (W.decode d).map (fun x p => findKey p x.scopes)
   protocol := W.protocol
   accepts := W.accepts
+  releases _ _ := False
+  released _ _ _ := False
 
 /-- The Tool part of the witness, for its record semantics and T0–T3: `𝓕_W`, the Tool state read
     from the witness state. Its encoding is not used. -/
@@ -551,21 +554,24 @@ theorem satisfies_contract (hrep : W.toolView.ProtocolReplies) : W.service.Contr
       rw [hv] at hv'; cases hv'
       exact ⟨_, by show Option.map _ (W.decode _) = _; rw [hx']; rfl⟩
   kept := by
-    intro c hc sc sc' hs hs'
-    obtain ⟨k, hk⟩ := List.mem_iff_getElem?.1 hc
+    intro k c sc sc' hk hs hs'
+    have hnc : ∀ (i : Nat) ci (e : Endpoint E), h[i]? = some ci → ¬ Tool.ClosesChannel ci e := fun i ci e hi hcl =>
+      close_not_mem_translation (hB ci (List.mem_of_getElem? hi))
+        (fun Λk xk o x' ht => close_not_mem_transition (W := W) (Λk := Λk) (xk := xk) (o := o) (x' := x') (.inr ht))
+        e.channel hcl.mem
     obtain ⟨x, hx, -, hcf⟩ := invariant hget h0 hR0 hQ0 hl hB k c hk
     rw [(view_states hx).2] at hs; cases hs
     by_cases hne : c.steps = []
     · have hv0 : commitFinalView c = some c.view := by simp [commitFinalView, hne, viewAfterSteps]
       rw [(final_states hv0 hx).2] at hs'; cases hs'
-      exact ⟨fun _ _ h => h, fun e σ h1 h2 => by rw [h1] at h2; cases h2⟩
+      exact ⟨fun _ _ h => .inl h, fun e σ h1 h2 => by rw [h1] at h2; cases h2⟩
     obtain ⟨wi, Λk, xk, o, x', Λ', ⟨-, -, -, -, hrec, hsc, -⟩, -, ht, hw, hv', hx'⟩ := (hcf hne).facts
     rw [(final_states hv' hx').2] at hs'; cases hs'
     rcases transition_scopes ht with heq | ⟨p, κ, σ', σ, f, sg, hr, -, -, hfr, hsc', hd, ho⟩
     · rw [heq, hsc]
-      exact ⟨fun _ _ h => h, fun e σ h1 h2 => by rw [h1] at h2; cases h2⟩
+      exact ⟨fun _ _ h => .inl h, fun e σ h1 h2 => by rw [h1] at h2; cases h2⟩
     rw [hsc', hsc]
-    refine ⟨fun e σ0 he => ?_, fun e σ0 h1 h2 => ?_⟩
+    refine ⟨fun e σ0 he => .inl ?_, fun e σ0 h1 h2 => ⟨fun i ci _ hi => hnc i ci e hi, ?_⟩⟩
     · show findKey e ((⟨f, sg⟩, σ') :: x.scopes) = some σ0
       have hne' : (⟨f, sg⟩ : Endpoint E) ≠ e := by
         rintro rfl

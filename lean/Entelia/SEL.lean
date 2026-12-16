@@ -31,6 +31,8 @@ import Entelia.SEL.Proofs.RunOrder
 import Entelia.SEL.Proofs.Grounding
 import Entelia.SEL.Proofs.Delivery
 import Entelia.SEL.Proofs.CapabilityFlow
+import Entelia.SEL.Proofs.Observation
+import Entelia.SEL.Proofs.InteractionCorrectness
 import Entelia.SEL.Witness.Tool
 import Entelia.SEL.Witness.UserInteraction
 import Entelia.SEL.Witness.UserExecutor
@@ -68,6 +70,8 @@ import Entelia.SEL.Runs.ToolRelease
 import Entelia.SEL.Runs.IngressRetirement
 import Entelia.SEL.Runs.ResultRetirement
 import Entelia.SEL.Runs.ReleaseLifetime
+import Entelia.SEL.Runs.InteractionRelease
+import Entelia.SEL.Runs.ScopeRelease
 import Entelia.SEL.Runs.AcknowledgedCancellation
 import Entelia.SEL.Proofs.Visibility
 import Entelia.SEL.Proofs.ReleaseBound
