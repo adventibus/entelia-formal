@@ -75,6 +75,8 @@ import Entelia.SEL.Runs.ResultRetirement
 import Entelia.SEL.Runs.ReleaseLifetime
 import Entelia.SEL.Runs.InteractionRelease
 import Entelia.SEL.Runs.ScopeRelease
+import Entelia.SEL.Runs.InteractionLifetime
+import Entelia.SEL.Runs.WorkspaceLifetime
 import Entelia.SEL.Runs.AcknowledgedCancellation
 import Entelia.SEL.Proofs.Visibility
 import Entelia.SEL.Proofs.ReleaseBound

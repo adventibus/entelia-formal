@@ -1473,7 +1473,7 @@ Model, native Tool, Sandbox, MCP adapter & model inference, tool functions, comm
 
 \paragraph{Auth Service and credentials.} The Auth Service is a Generic Tool whose external function is an identity provider, a policy engine or a credential manager. Its answers are evidence of relations for exactly the arguments of the call, not proofs of a peer's identity: a consumer authenticates the credential carried in the request it serves and authorizes the user returned. Credentials in committed data, message payloads included, are opaque references or tokens whose appearance there the deployment accepts ($H_{\mathrm{cred}}$); long-lived secrets stay outside the journal. Acquiring a credential for an external resource may go through a pending external authorization flow, completed outside the model, after which the reference is used in calls to other services such as an MCP adapter.
 
-\paragraph{User Interaction.} When an agent needs a person, it calls a User Interaction service, a Generic Tool whose result is a human decision. The decision is an input the service accepts, not an invocation its worker performs, so the request may stay pending across activations with no worker alive, and $H_{\mathrm{NR}}$ is vacuous. Each request has an identity derived from an allocated channel name, which CEM's name freshness makes unique even across restores. A response resolves a pending request only if it comes from an authorized responder, directly or through a recorded delegation. The Tool record is the only state of a request, so a released result is removed with its identity and responder, while a pending request is never removed. Over the whole retained history, removed entries included, a request is resolved at most once, and a delegated response is traced to the commit in which a User executor admitted an authorized input (SEL-18). An outcome is shown only to observers the question admits; one that another executor shows, from a message it read, was made by the service in an earlier commit, though the service may no longer record it.
+\paragraph{User Interaction.} When an agent needs a person, it calls a User Interaction service, a Generic Tool whose result is a human decision. The decision is an input the service accepts, not an invocation its worker performs, so the request may stay pending across activations with no worker alive, and $H_{\mathrm{NR}}$ is vacuous. Each request has an identity derived from an allocated channel name, which CEM's name freshness makes unique even across restores. A response resolves a pending request only if it comes from an authorized responder, directly or through a recorded delegation. The Tool record is the only state of a request, so a released result is removed with its identity and responder, while a running service never removes a pending request. A request nobody answers is settled by an authorized answer that means withdrawal, or ends with the service, which a new one replaces; neither needs a further operation. Over the whole retained history, removed entries included, a request is resolved at most once, and a delegated response is traced to the commit in which a User executor admitted an authorized input (SEL-18). An outcome is shown only to observers the question admits; one that another executor shows, from a message it read, was made by the service in an earlier commit, though the service may no longer record it.
 
 \subsection{Workspace and capabilities}\label{sec:sel-workspace}
 Endpoints alone give all-or-nothing access to a service. A Workspace service exposes an external resource $w$ through Tool calls and keeps a scope record from its own ends to scopes in a preorder $(\mathrm{Scope},\sqsubseteq)$, compatible with the relation $\operatorname{within}(o,\sigma)$ that says an operation lies in a scope. Scoped access is created only by the service: an initial scope on the end handed to the requester by configured provisioning, and \emph{narrowing}, a Tool call answered by a dup across the caller's end that allocates a new service end with a scope $\sigma'\sqsubseteq\mathit{scope}(\bar c)$ and gives its complement to the caller. A narrowed end moves to another executor only by transfer, so a scope follows the capability. Operations are performed only within the scope of the end they were read through, and an \emph{attachment credential} for direct access by a Sandbox is issued only for a scope below it. The service is \emph{fail-closed}: an end with no recorded scope, for example one created by a registry lookup or a provisioning grant (both dups), gets no result, no narrowing and no credential. Scopes are not inherited by dup, because any holder of an endpoint may dup across it. What an attached Sandbox can actually reach is a hypothesis on its runtime ($H_K$, $H_S$) and on the resource ($H_W$).
@@ -1536,9 +1536,9 @@ Under CEM's initial-name condition, if every end of every protected channel is o
 Standard registry & Core contract R and the standard registry contract jointly; listing sound and complete; create, register, unregister, lookup, resolve, list, members, admin grants, member records, migration & \id{StandardRegistry*.lean}\\
 Configured provider & Core contract P; the configured provisioning obligation & \id{ConfiguredProvider.lean}\\
 Generic Tool and instances & T0--T3 from commit summaries; Auth answer soundness; description soundness (Model, native Tool, MCP adapter, Sandbox) & \id{Tool.lean}, \id{ToolInstances.lean}\\
-Workspace service & T0--T3 and W0--W3, narrowing by dup across the caller's end & \id{Workspace.lean}\\
+Workspace service & T0--T3 and W0--W3, narrowing by dup across the caller's end; a second witness also closes a narrowed channel and drops its scope & \id{Workspace.lean}, \id{ReclaimingWorkspace.lean}\\
 User executor & ingress record I0--I4, authorized responses, task results grounded in the original dispatch & \id{UserExecutor.lean}\\
-User Interaction & the whole User Interaction contract & \id{UserInteraction.lean}\\
+User Interaction & the whole User Interaction contract; a second witness also removes released results, tells every observer, closes its channels and ends & \id{UserInteraction.lean}, \id{ReclaimingInteraction.lean}\\
 Agent & A1--A3, environment acceptance, purity (no external input type) & \id{Agent.lean}\\
 \bottomrule
 \end{tabularx}
@@ -1561,6 +1561,7 @@ RegistryCreate & a standard registry's create spawns a typed child, registers it
 CredentialFlow & a credential acquired from the Auth Service through a pending flow and used for an MCP call; another resource refused\\
 WorkspaceScopes & narrowing, transfer of the narrowed end, reads within and outside scope, an attachment credential, a narrowing not below refused; SEL-6 applied\\
 InteractionRelease, ScopeRelease & a delegated response, its outcome told to the User executor, and the released entry removed with its identity; SEL-18 and its observed resolutions applied after the removal; a narrowed scope removed once its channel is closed, SEL-6 applied after the removal\\
+InteractionLifetime, WorkspaceLifetime & typed programs over whole lives: a question answered and removed, one withdrawn by an authorized operator, one abandoned with its service and asked of a new one; a narrowed access used, closed and removed\\
 Recovery, Confinement & a Tool commit failing after its external call; keyed retry; restore and declared uncertainty; SEL-21 applied, and a transfer outside $H$ falsifying its hypothesis exactly where it occurs\\
 ToolRelease, IngressRetirement, ReleaseLifetime, AcknowledgedCancellation, ResultRetirement & a released Tool result removed and a duplicate call of the released key refused; the caller's end handed to the Tool, the channel closed and its ends' record and release bound dropped, with T0--T3 on the Tool's retained history; an accepted request cancelled and a dispatched entry removed by the principal's acknowledgement, the retired key not admitted again; a task result removed with its retired key and not recorded again from a duplicate reply\\
 \bottomrule
@@ -1681,7 +1682,7 @@ Durable storage, worker conformance, external effects; correctness of external f
 \end{longtable}
 
 \subsection{Realization witnesses}
-Realization evidence is representative, not exhaustive. Besides the Foundation, EM, DEM, SEM and CEM runs, Core has a program run, a bootstrap run and five composition runs (Table~\ref{tab:runs}), and SEL has seventeen runs covering its acceptance criteria and its interface realizations (Table~\ref{tab:sel-runs}). They show that the hypotheses can be satisfied together, not that any future implementation is correct. A general contract does not oblige its witness to implement everything the contract permits; the specification records each witness's scope.
+Realization evidence is representative, not exhaustive. Besides the Foundation, EM, DEM, SEM and CEM runs, Core has a program run, a bootstrap run and five composition runs (Table~\ref{tab:runs}), and SEL has runs covering its acceptance criteria and its interface realizations (Table~\ref{tab:sel-runs}). They show that the hypotheses can be satisfied together, not that any future implementation is correct. A general contract does not oblige its witness to implement everything the contract permits; the specification records each witness's scope.
 
 \begin{table}[htbp]
 \centering\small
@@ -1701,7 +1702,7 @@ E: External Provisioning & External creation, return of endpoints, fresh-activat
 \end{table}
 
 \subsection{Reproducibility}
-The four verification checks are a successful build (207 jobs), an axiom audit in which every one of the 990 reports of \texttt{lean/Checks.lean} shows only \id{propext} and \id{Quot.sound}, successful kernel checking of the whole library with \id{leanchecker}, and no \id{sorry}, \id{admit} or \id{axiom} in the library. Appendix~\ref{app:repro} gives the commands to reproduce them from the tagged source. They establish that the stated theorems are proved in Lean from the stated definitions; they are not a measure of the adequacy of the definitions, and not a validation of the model against its purpose.
+The verification checks are a successful build (218 jobs), an axiom audit in which every one of the 1065 reports of \texttt{lean/Checks.lean} shows only \id{propext} and \id{Quot.sound}, a coverage check that every Lean name in the specifications' label tables is a declaration of the library with the approved statement and that no declaration of the library depends on another axiom, successful kernel checking of the whole library with \id{leanchecker}, and no \id{sorry}, \id{admit} or \id{axiom} in the library. Appendix~\ref{app:repro} gives the commands to reproduce them from the tagged source. They establish that the stated theorems are proved in Lean from the stated definitions; they are not a measure of the adequacy of the definitions, and not a validation of the model against its purpose.
 
 \section{Guarantees, assumptions and limitations}\label{sec:guarantees}
 Table~\ref{tab:guarantees} collects in one place what the model guarantees and under what assumptions; the model sections mention only the limits specific to them. Its statements are of three kinds:
@@ -2007,7 +2008,7 @@ cd entelia-formal
 git checkout v0.1.2
 \end{verbatim}
 \item The toolchain is pinned in \texttt{lean/lean-toolchain} (\id{leanprover/lean4:v4.35.0}); \texttt{elan} installs it on first use. The library has no external dependencies.
-\item Run all four checks with the project's script, which prints \texttt{GATES PASS} on success:
+\item Run all checks with the project's script, which prints \texttt{GATES PASS} on success:
 \begin{verbatim}
 reports/naming/audit/gates.sh
 \end{verbatim}
@@ -2018,8 +2019,9 @@ lake env lean Checks.lean           # 2. axioms: only propext, Quot.sound
 grep -rnwE 'sorry|admit' Entelia Checks.lean
 grep -rnE '^\s*axiom\s' Entelia     # 3. no gaps: no output
 lake env leanchecker Entelia        # 4. kernel check: exit status 0
+python3 ../audit/coverage.py        # 5. coverage: exit status 0
 \end{verbatim}
-Expected: the build and the kernel check exit with status 0; every \texttt{\#print axioms} report in \texttt{Checks.lean} names only \texttt{propext} and \texttt{Quot.sound} (or no axiom); the two searches print nothing.
+Expected: the build, the kernel check and the coverage check exit with status 0; every \texttt{\#print axioms} report in \texttt{Checks.lean} names only \texttt{propext} and \texttt{Quot.sound} (or no axiom); the two searches print nothing.
 \end{enumerate}
 
 \section{Reading the formal artifact}\label{app:reading}
