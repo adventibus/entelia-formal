@@ -34,6 +34,9 @@ import Entelia.SEL.Proofs.CapabilityFlow
 import Entelia.SEL.Witness.Tool
 import Entelia.SEL.Witness.UserInteraction
 import Entelia.SEL.Witness.UserExecutor
+import Entelia.SEL.Witness.ReleasingTool
+import Entelia.SEL.Proofs.ClosedEnds
+import Entelia.SEL.Witness.AcknowledgingUser
 import Entelia.SEL.Witness.SessionProvider
 import Entelia.SEL.Witness.StandardRegistry
 import Entelia.SEL.Witness.StandardRegistryCore
@@ -61,4 +64,10 @@ import Entelia.SEL.Runs.EnvironmentsAdmin
 import Entelia.SEL.Runs.RegistryCreate
 import Entelia.SEL.Runs.CredentialFlow
 import Entelia.SEL.Runs.WorkspaceScopes
+import Entelia.SEL.Runs.ToolRelease
+import Entelia.SEL.Runs.IngressRetirement
+import Entelia.SEL.Runs.ResultRetirement
+import Entelia.SEL.Runs.ReleaseLifetime
+import Entelia.SEL.Runs.AcknowledgedCancellation
 import Entelia.SEL.Proofs.Visibility
+import Entelia.SEL.Proofs.ReleaseBound

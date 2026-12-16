@@ -94,13 +94,18 @@ variable {S Key Req Res : Type}
     `v` with an empty record and satisfies T0–T3, for every end `c̄` and key `κ`:
     1. at most one commit introduces an entry for `(c̄, κ)`, and at most one introduces a result;
     2. from the commit `h_d` introducing `done(q, r)`, every commit that does not end the Tool
-       has `done(q, r)` at its end;
+       has `done(q, r)` at its end, unless `κ` is released for `c̄` at its end or `c̄`'s channel
+       was closed by it or an earlier commit;
     3. every ok-reply `reply(κ, ok(r'))` through `c̄` is in or after a commit introducing
        `done(q, r')` (with item 1: one result, so all replies agree);
     4. for the non-repeatable class, the commit introducing `done(q, r)` is preceded by one
        introducing `intent(q)`, with the same `q`;
     5. if the last commit does not end the Tool, its final record has `intent(q)` for `(c̄, κ)`
-       iff some commit introduced `intent(q)` and none introduced a result.
+       iff some commit introduced `intent(q)` and none introduced a result;
+    6. once `κ` is released for `c̄` at the end of a commit, no later commit introduces an entry
+       for `(c̄, κ)`: a released key takes no new invocation, even after `c̄`'s channel is closed and its
+       released keys are dropped;
+    7. once a commit closes `c̄`'s channel, no later commit introduces an entry for `c̄`.
     For empty `h` the statement is vacuous. -/
 def ToolRecordCorrectness (T : Tool E Msg S Key Req Res) : Prop :=
   ∀ (v : C) (h : List (CommittedExecution E C)), Linked (some v) h →
@@ -112,7 +117,8 @@ def ToolRecordCorrectness (T : Tool E Msg S Key Req Res) : Prop :=
         T.IntroducesResult cmi cb κ qi ri → T.IntroducesResult cmj cb κ qj rj → i = j) ∧
       (∀ (d : Nat), ∀ cmd q r, h[d]? = some cmd → T.IntroducesResult cmd cb κ q r →
         ∀ (k : Nat), ∀ cm st', d ≤ k → h[k]? = some cm → T.finalState cm = some st' →
-          st'.record cb κ = some (.done q r)) ∧
+          st'.record cb κ = some (.done q r) ∨ T.FinalReleased cm cb κ ∨
+            ∃ (i : Nat), ∃ ci, i ≤ k ∧ h[i]? = some ci ∧ Tool.ClosesChannel ci cb) ∧
       (∀ mo r', WriteOccurrence h mo cb → T.protocol.reply mo.message = some (κ, .ok r') →
         ∃ (d : Nat), ∃ cmd q, h[d]? = some cmd ∧ T.IntroducesResult cmd cb κ q r' ∧ d ≤ mo.step.1) ∧
       (T.effectClass = .nonRepeatable → ∀ (d : Nat), ∀ cmd q r, h[d]? = some cmd →
@@ -121,7 +127,11 @@ def ToolRecordCorrectness (T : Tool E Msg S Key Req Res) : Prop :=
       (∀ cm st', h.getLast? = some cm → T.finalState cm = some st' → ∀ q,
         (st'.record cb κ = some (.intent q) ↔
           (∃ (i : Nat), ∃ cmi, h[i]? = some cmi ∧ T.IntroducesEntry cmi cb κ (.intent q)) ∧
-          ∀ (i : Nat), ∀ cmi q' r, h[i]? = some cmi → ¬ T.IntroducesResult cmi cb κ q' r))
+          ∀ (i : Nat), ∀ cmi q' r, h[i]? = some cmi → ¬ T.IntroducesResult cmi cb κ q' r)) ∧
+      (∀ (k : Nat) ck, h[k]? = some ck → T.FinalReleased ck cb κ →
+        ∀ (j : Nat) cmj e, k < j → h[j]? = some cmj → ¬ T.IntroducesEntry cmj cb κ e) ∧
+      (∀ (k : Nat) ck, h[k]? = some ck → Tool.ClosesChannel ck cb →
+        ∀ (j : Nat) cmj e, k < j → h[j]? = some cmj → ¬ T.IntroducesEntry cmj cb κ e)
 
 /-! ## SEL-6 Scope attenuation -/
 

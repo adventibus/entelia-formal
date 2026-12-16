@@ -120,6 +120,7 @@ theorem closedViewInvariant_step (hv : Valid4 M0) {s s' : DEMState W X U E C} {l
       exact hC c w' x' Λc obsc b hr hcl hb p hp
   | @restore i k' hres =>
     intro c w' x' Λ obs b hr; simp at hr
+  | forget => exact hC
 
 /-- D-I (closed observed views are exact). -/
 theorem closed_observed_view_exact : ClosedObservedViewExact (W := W) (X := X) ℓ M0 := by

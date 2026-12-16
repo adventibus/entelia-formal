@@ -54,8 +54,10 @@ def AdminAuthorityProvenance {N K Key Req : Type} (R : StandardRegistry N K E Ms
 
 /-- SEL-16 (keyed ingress). For a User executor whose retained history `h` is linked from
     creation data `v` with an empty ingress record and satisfies I0–I2, for every key `κ`:
-    (i) after a commit ending with `accepted(m)`, every later commit ends with `accepted(m)` or
-        `dispatched(m, ·)`; after one ending with `dispatched(m, r)`, every later one keeps it;
+    (i) after a commit ending with `accepted(m)`, every later commit ends with `accepted(m)`,
+        `dispatched(m, ·)`, or no entry with `κ` retired; after one ending with
+        `dispatched(m, r)`, every later one keeps it or ends with no entry and `κ` retired: an
+        accepted input is never dropped unretired;
     (ii) at most one dispatch message occurrence for `κ` in the whole history (one logical
          dispatch, not only one commit);
     (iii) the dispatch is for an input `m` authorized for the principal of the view of the
@@ -69,11 +71,12 @@ def IngressRecordCorrectness {K Usr Cl Q Key Inp Rcpt Act Tgt : Type}
       (∀ (i : Nat), ∀ cmi Λi m, h[i]? = some cmi → commitFinalView cmi = some Λi →
         U.record Λi.data κ = some (.accepted m) →
         ∀ (k : Nat), ∀ cm Λ', i ≤ k → h[k]? = some cm → commitFinalView cm = some Λ' →
-          U.record Λ'.data κ = some (.accepted m) ∨ ∃ r, U.record Λ'.data κ = some (.dispatched m r)) ∧
+          U.record Λ'.data κ = some (.accepted m) ∨ (∃ r, U.record Λ'.data κ = some (.dispatched m r)) ∨
+            (U.record Λ'.data κ = none ∧ U.retired Λ'.data κ)) ∧
       (∀ (i : Nat), ∀ cmi Λi m r, h[i]? = some cmi → commitFinalView cmi = some Λi →
         U.record Λi.data κ = some (.dispatched m r) →
         ∀ (k : Nat), ∀ cm Λ', i ≤ k → h[k]? = some cm → commitFinalView cm = some Λ' →
-          U.record Λ'.data κ = some (.dispatched m r)) ∧
+          U.record Λ'.data κ = some (.dispatched m r) ∨ (U.record Λ'.data κ = none ∧ U.retired Λ'.data κ)) ∧
       (∀ (i j : Nat), ∀ cmi cmj moi moj p p' a a', h[i]? = some cmi → h[j]? = some cmj →
         U.DispatchIn cmi κ moi p a → U.DispatchIn cmj κ moj p' a' → i = j ∧ moi = moj) ∧
       (∀ (j : Nat), ∀ cmj mo p a, h[j]? = some cmj → U.DispatchIn cmj κ mo p a →

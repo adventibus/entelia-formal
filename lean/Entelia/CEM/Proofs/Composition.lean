@@ -384,6 +384,7 @@ theorem owner_kept_step {s s' : DEMState W X U E C} {l : Label W X U E C}
     (hp : ownerOf s.k.M p = some c) :
     ownerOf s'.k.M p = some c ∧ (identities M0 s'.k.J).executor c = some crc := by
   cases h.toDEMStep with
+  | forget => exact ⟨hp, hc⟩
   | acquire => exact ⟨hp, hc⟩
   | release => exact ⟨hp, hc⟩
   | revoke => exact ⟨hp, hc⟩

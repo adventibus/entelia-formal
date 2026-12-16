@@ -206,6 +206,17 @@ theorem terminate_not_mem_transition {Λk : LocalView E C} {xk x' : WorkspaceSta
   · exact List.not_mem_nil
   all_goals simp [ToolWitness.replySteps]
 
+/-- No transition closes a channel. -/
+theorem close_not_mem_transition {Λk : LocalView E C} {xk x' : WorkspaceState S E Key Op Scope Out Cred}
+    {o : List (LocalStep E C)} (ht : (o = [] ∧ x' = xk) ∨ W.Transition Λk xk o x') (e : E) : LocalStep.close e ∉ o := by
+  rcases ht with ⟨rfl, -⟩ | ⟨_, _, -, rfl, -⟩ | ⟨_, _, _, _, -, -, rfl, -⟩ |
+      ⟨_, _, _, _, _, _, -, -, -, -, -, rfl⟩ | ⟨_, _, _, _, _, _, -, -, -, -, -, -, rfl⟩ |
+      ⟨_, _, _, _, _, _, -, -, -, -, -, rfl⟩ | ⟨_, _, _, _, -, -, rfl⟩ | ⟨_, _, _, -, -, rfl⟩
+  · exact List.not_mem_nil
+  · exact List.not_mem_nil
+  · exact List.not_mem_nil
+  all_goals simp [ToolWitness.replySteps]
+
 /-- A non-empty commit: the intake from the decoded state, no transition or one, then the final
     Compute of the new state. -/
 theorem commit_shape {Λ : LocalView E C} {w : List (LocalStep E C)} (hB : (W.program I τ).Translation Λ w)
@@ -526,6 +537,7 @@ theorem introduced_facts {k : Nat} {c : CommittedExecution E C} (hk : h[k]? = so
     state with an empty record and queue. -/
 theorem satisfies_contract (hrep : W.toolView.ProtocolReplies) : W.service.Contract h where
   tool := ToolWitness.contract_of_summaries hrep (summary hget h0 hR0 hQ0 hl hB)
+    (fun c hc => close_not_mem_translation (hB c hc) (fun Λk xk o x' ht => close_not_mem_transition (W := W) (Λk := Λk) (xk := xk) (o := o) (x' := x') (.inr ht)))
   scopesDecode := by
     intro c hc
     obtain ⟨k, hk⟩ := List.mem_iff_getElem?.1 hc

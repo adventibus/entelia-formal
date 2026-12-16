@@ -13,9 +13,6 @@ set_option linter.unusedSectionVars false
 variable {U E C : Type} [DecidableEq U] [DecidableEq E] [CommMonoid C]
 variable {ℓ : C → C → Prop} {M0 : RawState4 U E C}
 
-theorem writesTo_cons (q : Endpoint E) (t : GlobalStep U E C) (w : List (GlobalStep U E C)) :
-    writesTo q (t :: w) = writesTo q [t] + writesTo q w := by
-  cases t <;> simp [writesTo]
 
 theorem foldr_add_snoc (xs : List C) (y : C) :
     (xs ++ [y]).foldr (· + ·) 0 = xs.foldr (· + ·) 0 + y := by

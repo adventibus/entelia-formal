@@ -40,6 +40,7 @@ theorem freshnessInvariant_step {s s' : DEMState W X U (ChannelName E0 X) C} {l 
   cases h with
   | other h hne =>
     cases h with
+    | forget => assumption
     | @acquire cre w x a _ _ _ hx =>
       intro j hj t ht e he
       obtain ⟨y, m, i, rfl, hy, hr⟩ := hI j hj t ht e he
@@ -171,6 +172,7 @@ theorem newly_live_name_cases {s s' : DEMState W X U (ChannelName E0 X) C} {l : 
   cases h with
   | other h hne =>
     cases h with
+    | forget => exact absurd he' he
     | acquire => exact absurd he' he
     | release => exact absurd he' he
     | revoke => exact absurd he' he

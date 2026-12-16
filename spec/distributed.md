@@ -16,21 +16,23 @@ In the EM an execution is computed from, and applied to, one state. In a running
 - Activations, each with a local view observed once, and the journal position of that observation.
 - Local executions on the local view, and their realization on the actual EM state.
 - The commit rule.
-- Durability: the DEM state is the Store's content.
+- Restorable points: the points the Store can still restore to, and a transition that forgets one (D13).
+- Durability: the Store's content is a representation of the DEM state that keeps no journal (D7, D13).
 
-**Central result.** A simulation between an activation's local execution and the changing authoritative EM state (D-T, D-4).
+**Central result.** A simulation between an activation's local execution and the changing authoritative EM state (D-T, D-4). Derived from the transitions, with nothing added: commits commute when they interact only by writes and reads (D14), a transition depends only on its frame, and parties acting on partial information realize one DEM run (D15).
 
 **Not in the DEM.** Executor types, programs, providers, protocols, scheduling policy, leases, heartbeats, timeouts, and anything a Worker does outside the model while it computes.
 
 ## D1. DEM state
 
-$$e=(k,\ \mathrm{Right},\ \mathrm{Issued}).$$
+$$e=(k,\ \mathrm{Right},\ \mathrm{Issued},\ F).$$
 
 | Component | Meaning |
 |---|---|
 | $k$ | the authoritative EM state |
 | $\mathrm{Right}:\mathit{Cre}\rightharpoonup\mathcal W\times X\times\mathbb N\times\mathit{View}\times\mathbb N$ | at most one right per executor |
 | $\mathrm{Issued}\subseteq X$ | right identities issued so far |
+| $F\subseteq\{0,\dots,\lvert J\rvert\}$ | the forgotten points: journal positions to which no restore is possible (D13) |
 
 The key $\mathrm{cre}\in\mathit{Cre}$ is an executor identity (E4.1). $\mathrm{Right}(\mathrm{cre})=(w,x,n,\Lambda,j)$ means (Lean `Right`, fields `holder`, `id`, `count`, `view`, `observedAt`):
 
@@ -42,7 +44,7 @@ The key $\mathrm{cre}\in\mathit{Cre}$ is an executor identity (E4.1). $\mathrm{R
 $\mathcal W$ (Workers) and $X$ (right identities) are sets; $X$ is infinite.
 
 - **Not endpoint ownership.** Ownership (EM) says what an executor may access. A right (DEM) says who may propose its executions. A holder can do nothing the executor itself could not.
-- **Not EM state.** Rights are never journaled or replayed, and no EM premise reads them.
+- **Not EM state.** Rights and forgotten points are never journaled or replayed, and no EM premise reads them.
 - **Why $j$.** The arrivals at a known endpoint since observation are determined by the journal (D4), but only from the observation onwards. The journal does not record acquires, and $n$ only locates the activation's own commits. Arrivals between an acquire and the first commit lie between the executor's previous record and its next one, with nothing marking the boundary. So $j$ cannot be derived, and it is the only state added for arrivals.
 
 ## D2. Local view
@@ -111,7 +113,7 @@ The Worker checks it from its right and its view. It is needed because $\mathsf 
 
 $$\operatorname{Arr}_J(j,\mathrm{cre},p)=\sum_{\substack{i>\max(j,\ i_J(p))\\ \mathrm{cre}_{j_i}\ne\mathrm{cre}}}\ \ \sum_{\mathsf{write}(\bar p,d,v)\in\varepsilon_{j_i}} v,$$
 
-where $i_J(p)$ is the record index of $\operatorname{CId}_J(p.\mathrm{chan})=\mathrm{at}(g,i,n)$, and $0$ for a genesis channel. It is the total that other executors wrote to $h(\bar p)$ in records after the observation and after the allocation of $p$'s channel. It is derived from the journal, and nothing accumulates it.
+where $i_J(p)$ is the record index of $\operatorname{CId}_J(p.\mathrm{chan})=\mathrm{at}(g,i,n)$, and $0$ for a genesis channel. It is the total that other executors wrote to $h(\bar p)$ in records after the observation and after the allocation of $p$'s channel. It is derived from the journal. The Store's representation holds the same values accumulated, record by record (D13).
 
 - **Own writes excluded.** Records of $\mathrm{cre}$ are the activation's own: rights are exclusive, so after $j$ every record of $\mathrm{cre}$ is a commit of this activation.
 - **Allocation lifetime.** While $p\in O^\Lambda$, $p$ is $a$'s, so no other executor can close its channel (E-E1), and in every later record the name denotes that channel. Before the allocation the name may have denoted another channel, which is why counting starts after $i_J(p)$.
@@ -198,7 +200,8 @@ A local step $\hat t$ corresponds to a global step $t$ of actor $a$, with $\rho 
 | $\mathsf{revoke}(\mathrm{cre})$ | — | $\mathrm{Right}(\mathrm{cre}):=\bot$ |
 | $\mathsf{commit}(\mathrm{cre},w,x,n,\hat w)$ | see below | $k\xrightarrow{a,w}_E k'$; the right advances, or ends with the executor |
 | $\mathsf{commit}(\mathrm{cre},w,x,n,())$, the empty commit (D12) | $\mathrm{Right}(\mathrm{cre})=(w,x,n,\Lambda,j)$; $\operatorname{Live}(k,\mathrm{cre})=a$; $V$ is $\Lambda$ restricted to its endpoints, $\operatorname{Rep}(\Lambda,V)$ | the EM empty commit $(a,(),V)$; $\mathrm{Right}(\mathrm{cre}):=(w,x,n+1,\Lambda,j)$ |
-| $\mathsf{restore}(i)$ | $i\le\lvert J\rvert$ | $k\xrightarrow{\mathsf{restore}(i)}_E k'$; every right ends |
+| $\mathsf{restore}(i)$ | $i\le\lvert J\rvert$; $i\notin F$ | $k\xrightarrow{\mathsf{restore}(i)}_E k'$; every right ends; $F:=\{f\in F\mid f<i\}$ |
+| $\mathsf{forget}(i)$ | $i\le\lvert J\rvert$ | $F:=F\cup\{i\}$ |
 
 **Commit.** The premises are:
 
@@ -213,21 +216,23 @@ $$\mathrm{Right}(\mathrm{cre}):=\begin{cases}\bot&\text{if }\Lambda'=\bot,\\(w,x
 
 Commit and release are separate transitions: a Worker that is done commits and then releases. No guarantee depends on the two being one step. A terminating commit ends the right, because the executor is gone.
 
-Otherwise nothing changes.
+Otherwise nothing changes. Every transition but restore and forget keeps $F$; forget changes nothing else. After a restore to $i$, the positions above $i$ are those of the next generation's records, so no forgotten point above $i$ is kept.
 
 An **activation** is $\mathsf{acquire};\mathsf{commit}_1;\cdots;\mathsf{commit}_n$, ended by a release, a terminating commit, a revoke or a restore, with $n\ge0$. Its observation position $j$ does not change. A restore ends it, so no observation position outlives a restore. Workers of different executors compute concurrently. Concurrency lies between commits, never inside one.
 
-$$e_0=(k_0,\ \bot,\ \varnothing),\qquad \operatorname{Reach}_D(e)\iff e_0\to_D^{*}e.$$
+$$e_0=(k_0,\ \bot,\ \varnothing,\ \varnothing),\qquad \operatorname{Reach}_D(e)\iff e_0\to_D^{*}e.$$
 
 ## D7. Durability
 
-The DEM state $e$ is the Store's content, and every transition of D6 is one atomic change of it. Nothing else is state:
+Every transition of D6 is one atomic, durable change of the Store's content. The Store's content is a representation of the DEM state $e$ (D13): the summary of the current journal, the generation, a summary at each restorable point, the rights, the issued identities, and the accumulated arrivals of each held right at the endpoints of its view. Nothing else is state:
 
-- the DEM's memory and a Worker's memory are not part of $e$, so losing either changes nothing;
+- the DEM's memory and a Worker's memory are not part of it, so losing either changes nothing;
 - a Worker that fails keeps its right until it is released or revoked;
-- restart continues from $e$.
+- restart continues from the Store's content.
 
-A concrete Store must make each transition atomic and durable. How it does so is not specified. This is a contract on the Store: the model proves nothing about physical storage or failure recovery beyond it.
+The journal $J$ stays the logical history: the EM's and every later model's theorems are stated over it, and the abstract transitions of D6 are stated on it. It is not Store content: the transitions on the representation read no journal, and they are exactly the transitions of D6 (D-R2). A Store may keep records as well, for inspection or audit, or to build a summary from; that is its own matter. With no forgotten point, every journal prefix is restorable, and the Store must be able to rebuild the summary of each.
+
+A concrete Store must make each transition atomic and durable. How it does so, and how it holds the summaries (checkpoints, records, shared structure), is not specified. This is a contract on the Store: the model proves nothing about physical storage or failure recovery beyond it.
 
 ## D8. Guarantees
 
@@ -240,6 +245,7 @@ The required results answer three questions: is execution exclusive, is local co
 | D-3 At most once | Along any run from a reachable state, a commit under right $x$ with number $n$ is applied at most once. A retried proposal after a lost reply is rejected. |
 | D-4 Simulation | For a valid $M_0$, in every reachable state, every held right $(w,x,n,\Lambda,j)$ has $j\le\lvert J\rvert$ and $\operatorname{Rel}(\Lambda,j,k,\mathrm{cre})$. |
 | D-5 Restore | A restore ends every right, and no right held before it is held after it. A corollary of the restore rule and D-2. |
+| D-R0–D-R3, D-R5–D-R7 | Restorable points and the Store's representation (D13): a restore only to a restorable point; forget changes no EM state; the representation's transitions are exactly the DEM's; full history is the instance without forget; a horizon is a policy of forgets kept by every other transition; under it, a base summary and the kept records give every saved summary, and the kept records are the journal's; sequential right identities are one counter; the base, the kept records and the counter suffice for D-R2. |
 | D-V1, D-V2 | As in D4 and D5: other executors' commits leave the view unchanged and keep $\operatorname{Rel}$; the activation's own commits keep $\operatorname{Rel}$ for the updated view, with the exact recorded arrivals. |
 | D-O Observation | As in D2: views that agree on $(d,O^\Lambda,h^\Lambda|_{O^\Lambda})$ admit the same local executions, with agreeing results. |
 | D-T, D-T exactness | As in D5: a locally legal execution meeting $\operatorname{TermCond}$ is realizable, and a realizable one meets it; a commit applies it, with an updated view if the activation continues. |
@@ -267,8 +273,10 @@ D-4 follows from the Acquire case, D-V1 and D-V2.
 | $\rho$, $\alpha$, correspondence, $\operatorname{Realize}$, $\operatorname{Upd}$, $\operatorname{TermCond}$ | applying a local execution to the actual state | relations and witnesses, not state |
 | Channel identities of known channels | the start of arrivals (D4) | derived: $\operatorname{CId}_J$ of the current journal (D2) |
 | $\mathrm{Issued}$ | fresh right identities | DEM state |
+| $F$, $\mathsf{forget}$ | a Store that does not keep the history of every journal prefix (D13) | DEM state, a set of positions; not derivable: which points stay restorable is a decision over time |
+| Summary $\Sigma$, accumulated arrivals $\mathcal A$, the representation | the Store's content without the journal (D-R2) | derived: values the EM and D4 already determine |
 
-The DEM adds no EM restriction, no executor type, no program, no arrival buffer and no event log. It does not interpret data, and it assumes no cancellativity of $C$.
+The DEM adds no EM restriction, no executor type, no program and no event log. The accumulated arrivals of a held right are a representation of D4's $\operatorname{Arr}$, not a buffer: they hold the same values. It does not interpret data, and it assumes no cancellativity of $C$.
 
 ## D10. Lean formalization
 
@@ -278,11 +286,14 @@ The DEM adds no EM restriction, no executor type, no program, no arrival buffer 
 | D-L2 | D-1, D-2, D-3, D-5 (`Proofs/Rights`), D-V1 and the Acquire case (`Proofs/OtherCommits`). |
 | D-L3 | D-V2 (`Proofs/OwnCommits`: a walk invariant), D-4 (`Proofs/Simulation`), D-T exactness (`Proofs/TerminationCondition`), D-I (`Proofs/ClosedViews`), D-T and the applicable commit (`Proofs/Transport`), the empty commit and D-W (`Proofs/EmptyCommit`), D-O (`Proofs/Observation`). |
 | D-L5 | A concrete run (`Run`), with $C=(\mathbb N,\max,0)$, which is not cancellative: two executors holding rights at once; several commits under one right; a right acquired at a position $j>0$ that sees $5$, then an arrival of $3$ that leaves the payload at $5+3=5$, so the payload does not show it, and a read of $5$ whose realization leaves the recorded arrival $3$ where the local residual is $0$; a revoked right and its stale proposal rejected; a commit that allocates under a local name that is an actual channel hidden from the executor, so that $\rho$ renames it to a fresh name and the updated view is the renamed one (D-4 at that state); a retried proposal rejected; a release; an acquire of a spawned executor whose view $\{2^-\}$ is not closed, so ending it is not a local execution under the right (`terminate_refused_open_view`), and a commit that transfers its endpoint to its parent; under the continued right no $\mathsf{term}$ is allowed (`terminate_refused_continued`); after a release, a fresh right with the closed (empty) view, where D-I holds (`closed_exact`), commits $\mathsf{term}$ and ends the right; a self-duplication and a self-transfer across a channel whose two ends are the executor's, with the new peer end and the transferred endpoint kept, in the view and actually (`self_targets`); an acquire of an executable executor, an empty commit $(3,(),\Lambda)$ after which $3$ is not executable, and an acquire of $3$ refused (`not_executable3`, `acquire_refused`); a restore that ends two held rights. |
+| D-L7 | Restorable points and the representation (D13): `Arrivals` (`arrivalsStep`, `RealizeWith`) and `Proofs/Arrivals`; `Proofs/Restorable` (D-R0, D-R1, D-R3); `Representation` and `Proofs/Representation` (D-R2: `representation_complete`, `representation_sound`, `representation_sufficient`; `represented_of_reachable`; `saved_only_current`); `Proofs/ViewOrigin` and `Proofs/Locality` (D-R2 on views: `own_commit_view_origin`, `repStep_agree`, `representationOnViews_complete`, `representationOnViews_sound`, `representationOnViews_sufficient`, `representedOnViews_of_reachable`, `representsOnViews_drop_arrivals`); the run `RestorableRun`: on the run of D-L5, the accumulated arrivals of right $0$ in every representation are the $3$ the payload does not show, and its commit is a transition of the representation (`arrivals_represented`, `commit_from_representation`); point $0$ forgotten, a restore to it refused, a second restore to $1$ accepted, opening generation $2$ (`restore_forgotten_refused`, `restored_twice`); with every earlier point forgotten, a representation keeps one saved summary (`one_saved_summary`); while two rights are held, every point up to the current one is forgotten, a restore to the current point is refused, the held right still commits, taking its arrival $3$ from any representation on views, and the new point is the only restorable one (`nothing_restorable`, `restore_current_refused`, `commit_after_forget`, `only_new_point`, `commit_from_view_representation`); `Proofs/Retention` (D-R5–D-R7); from the state with both rights held, the horizon moves to the current point $2$ by forgets with the rights unchanged, only $2$ stays restorable, and every representation derives its saved summaries from the base at $2$ with no kept record (`horizon_under_held_rights`); the issued identities $\{1,0\}$ there are the counter $2$ in every representation (`sequential4`, `issued_counter4`); with the horizon at $2$ and both rights held, the held right commits and the restorable points are $2$ and $3$; every representation keeps the base at $2$ and the commit's record, the state at $2$ rebuilt from the base is the run's state there, and the commit's record folded into the base gives the run's current state at $3$; a restore to $1$ is refused, and the restore to $2$ keeps the horizon, returns the run to that state and leaves the base with no kept record (`bounded_history_run`). |
+| D-L8 | Additivity and commutation of commits (D14): `Proofs/Additivity` (D-A1–D-A3), `Proofs/ShiftedRealization` (D-A4), `Proofs/CommitCommutation` (D-A6) and the run `CommitCommutationRun`. |
+| D-L9 | Locality of transitions and distributed executions (D15): `Proofs/Frame` (D-F1–D-F3), `DistributedExecution` (events, `runOn`, `info`, `Compatible`, `CoherentSegment`, `ValidSegment`), `Proofs/EventStep`, `Proofs/Refinement` (D-S1, D-S3), `Proofs/SegmentRepresentation` (D-S2) and the run `SegmentRun`. |
 | D-L6 | Axiom audit (`Checks.lean`: only `propext` and `Quot.sound`), `leanchecker`, README. |
 
 ### Lean names
 
-Each statement is a proposition in `Distributed/Statements.lean` and a theorem of the same name in snake case:
+Each statement is a proposition in `Distributed/Statements.lean` and a theorem of the same name in snake case, except the results of D13 (D-R0–D-R3, D-R5–D-R7), which are stated directly as theorems, without a separate proposition:
 
 | Label | Proposition | Theorem |
 |---|---|---|
@@ -301,6 +312,14 @@ Each statement is a proposition in `Distributed/Statements.lean` and a theorem o
 | D-3 | `AtMostOnce` | `at_most_once` |
 | D-4 | `HeldViewsRelated` | `held_views_related` |
 | D-5 | `RestoreEndsRights` | `restore_ends_rights` |
+| D-R0 | — | `restorable_init`, `restorable_commit`, `restorable_forget`, `restorable_restore`, `restorable_rights`, `restore_restorable` |
+| D-R1 | — | `forget_keeps`, `forget_keeps_basis` |
+| D-R2 | — | `representation_complete`, `representation_sound`, `representation_sufficient` |
+| D-R2 on views | — | `representationOnViews_complete`, `representationOnViews_sound`, `representationOnViews_sufficient`, `own_commit_view_origin` |
+| D-R3 | — | `nothing_forgotten_without_forget` |
+| D-R5 | — | `restorable_horizon`, `horizon_init`, `horizon_step`, `horizon_advance` |
+| D-R6 | — | `horizon_saved`, `horizon_represents`, `horizon_represents_of_reachable`, `horizon_commit`, `horizon_represents_commit`, `horizon_restore`, `horizon_represents_restore`, `horizon_base_advance`, `horizon_represents_advance`, `horizon_records` |
+| D-R7 | — | `sequentialIssue_init`, `sequentialIssue_fresh`, `sequentialIssue_acquire`, `sequentialIssue_step`, `issued_watermark`; with D-R2: `horizon_current`, `represents_of_horizon_store`, `horizon_store_sufficient` |
 
 | Notation | Lean |
 |---|---|
@@ -312,6 +331,9 @@ Each statement is a proposition in `Distributed/Statements.lean` and a theorem o
 | $\operatorname{TermCond}$ | `TerminationCondition` |
 | $\operatorname{Rep}(\Lambda,V)$ | `LocalView.AsContext` |
 | $e$, the transitions, $\to_D$, $\operatorname{Reach}_D$ | `DEMState`, `DEMStep`, `AnyDEMStep`, `DEMReachable` |
+| $F$, $R$, $\mathsf{forget}$ | `DEMState.forgotten`, `Restorable`, `Label.forget`, `DEMStep.forget` |
+| $\mathcal A$, $\operatorname{Rep}$, the representation's transitions | `arrivalsStep`, `Representation`, `Represents`, `RepStep` |
+| representation on views, agreement on views | `RepresentsOnViews`, `Representation.AgreeOnViews` |
 
 ## D11. Verification against the purpose
 
@@ -319,13 +341,13 @@ The DEM checked against its purpose: the safe realization of EM executions under
 
 | Check | Result |
 |---|---|
-| The Lean statements are the specification's | D-O, D-1 and its corollary, D-2, D-3, D-4, D-5, D-V1, D-V2, D-T, D-T exactness and D-T at the DEM in `Distributed/Statements.lean` state the results of D4, D5 and D8 with the same hypotheses: $\operatorname{Valid}_E(k)$, $j\le\lvert J\rvert$ and $a=\operatorname{Live}(k,\mathrm{cre})$ where the statement concerns one EM state, a valid $M_0$ where it concerns reachable states, and infinite $U$ and $E$ for D-T and the applicable commit. D-T exactness is stated with fewer hypotheses than D-T: it needs neither $j\le\lvert J\rvert$ nor freshness. |
+| The Lean statements are the specification's | D-O, D-1 and its corollary, D-2, D-3, D-4, D-5, D-V1, D-V2, D-T, D-T exactness and D-T at the DEM in `Distributed/Statements.lean` state the results of D4, D5 and D8 with the same hypotheses: $\operatorname{Valid}_E(k)$, $j\le\lvert J\rvert$ and $a=\operatorname{Live}(k,\mathrm{cre})$ where the statement concerns one EM state, a valid $M_0$ where it concerns reachable states, and infinite $U$ and $E$ for D-T and the applicable commit. D-T exactness is stated with fewer hypotheses than D-T: it needs neither $j\le\lvert J\rvert$ nor freshness. The D13 results (D-R0–D-R3, D-R2 on views, D-R5–D-R7) are theorems with their hypotheses in their statements (`Valid4 M0`, reachability, representation), listed in D10. |
 | The required theorems are proved | All of them (`Distributed/Proofs/`). Axioms: `propext` and `Quot.sound` only; `leanchecker` accepts the library; no `sorry`, `admit` or `axiom`. |
 | D-T gives an applicable commit, not only an EM execution | D-T builds the realization, the commit and, when the activation continues, the updated view; D-T at the DEM turns it into an applicable $\mathsf{commit}$ transition at every reachable state, using D-4. The renaming $\rho$ and its left inverse are needed only on the channels known along the walk, and are proof witnesses, not state. |
 | The guarantees hold under the intended assumptions only | Exclusive rights, at most once and restore need nothing. The simulation needs a valid $M_0$. Transport needs fresh names. $C$ is an arbitrary commutative monoid: the run uses the non-cancellative $(\mathbb N,\max,0)$. |
 | The Worker observes only its own part | Its input is $(d,O^\Lambda,h^\Lambda|_{O^\Lambda})$; the total payload function is a representation. D-O proves that local execution depends on nothing else. No normalization, state or access control is added. |
 | No unnecessary definition, state or mode | The view has no channel-identity snapshot, since identities come from $\operatorname{CId}_J$ of the current journal; it is not normalized outside its endpoints, since $h^\Lambda$ is total and meaningful only on $O^\Lambda$, and neither observation nor local computation reads it elsewhere; a commit has no release flag, since commit and release are separate transitions and $\mathsf{term}$ ends the right by itself. Each definition is listed in D9 with what needs it. |
-| The run exercises the semantics | `Distributed/Run.lean`, as listed in D10: two concurrent rights; an arrival that the payload does not show, kept exactly in a non-cancellative monoid; an allocation under a name taken by a hidden actual channel, renamed by $\rho$, with the renamed view kept related (D-4 at that state); a stale and a retried proposal rejected; a release; a spawned executor acquired and terminated, ending its right; a restore ending two held rights. |
+| The run exercises the semantics | `Distributed/Run.lean`, as listed in D10: two concurrent rights; an arrival that the payload does not show, kept exactly in a non-cancellative monoid; an allocation under a name taken by a hidden actual channel, renamed by $\rho$, with the renamed view kept related (D-4 at that state); a stale and a retried proposal rejected; a release; a spawned executor acquired and terminated, ending its right; a restore ending two held rights. `Distributed/RestorableRun.lean`: arrivals kept exactly by the representation, a commit realized from them, a restore to a forgotten point refused, a second restore, one saved summary, and commits under a held right after every point, the current one included, is forgotten. |
 
 ## D12. Preserving Executable
 
@@ -334,8 +356,8 @@ The DEM preserves $\operatorname{Executable}$ and adds only its existing right:
 $$\operatorname{Executable}_{\mathrm{DEM}}(e)=\{a\in\operatorname{Executable}_{\mathrm{EM}}(k_e)\mid \operatorname{Right}_e(a)=\bot\}.$$
 
 - **What can be delegated.** These are the executors to which the DEM can delegate a new activation now. An executor in $\operatorname{Executable}_{\mathrm{EM}}(k_e)$ that holds a right is still to be executed, but it is already delegated, and its Worker continues.
-- **No new state.** $\operatorname{Executable}_{\mathrm{EM}}$ is read from the journal, so it survives the loss of DEM or Worker local state: rights are lost, executability is not.
-- **Quiescence.** $\operatorname{Executable}_{\mathrm{DEM}}(e)=\varnothing$ with no right held is the same as $\operatorname{Executable}_{\mathrm{EM}}(k_e)=\varnothing$ with no right held. It is a stop at the level of transitions: no acquire is possible, and no commit is possible without a right. Only a restore can follow. External input reaches the machine only through executors that never declare $()$, so a system with live external boundaries is never stopped.
+- **No new state.** $\operatorname{Executable}_{\mathrm{EM}}$ is read from the journal, or equally from its summary (E13), so it survives the loss of DEM or Worker local state: rights are lost, executability is not.
+- **Quiescence.** $\operatorname{Executable}_{\mathrm{DEM}}(e)=\varnothing$ with no right held is the same as $\operatorname{Executable}_{\mathrm{EM}}(k_e)=\varnothing$ with no right held. It is a stop at the level of transitions: no acquire is possible, and no commit is possible without a right. What can follow is a revoke or a forget, which change no EM state (D-R1), or a restore to a restorable point (D13). External input reaches the machine only through executors that never declare $()$, so a system with live external boundaries is never stopped.
 
 **Realization on an earlier view.** A Worker computes on a view observed earlier. Changes by others since observation, such as arrivals and endpoints, stay outside the view, and a commit is realized on the later actual state with them kept exactly (D-T, D-4). Other executors' commits never force a Worker to restart.
 
@@ -374,7 +396,7 @@ A commit under a held right is never checked against $\operatorname{Executable}$
 | an illegal execution is not applied | commit requires the realization of a locally legal execution (D-T) |
 | atomic application | a DEM commit projects to one EM commit (D-1) |
 | no silent removal from $\operatorname{Executable}$ | release and revoke are not boundaries; an empty commit declares on its view, and any difference from the actual context counts (D-W) |
-| resumption from the committed state | the journal is the authority; a new activation observes it, and rights are DEM metadata |
+| resumption from the committed state | the committed state is the authority; a new activation observes it, and rights are DEM metadata; the Store's representation determines it without the journal (D-R2) |
 | at most once (basis $(\eta,\lvert J\rvert)$) | a commit under right $x$ with number $n$ is applied at most once (D-3); the realized commit is an EM commit at the current basis |
 
 **Results.**
@@ -441,4 +463,251 @@ Why it suffices: at $n=0$ the view is the observation at $j$, so $O^\Lambda=O_a(
 *Consequence for E12.* With self-targets, $a$'s own commit can give $a$ an endpoint its view lacks (the second column above). A position-based $\operatorname{Executable}$ would miss it, and residuals in a non-cancellative monoid give a second counterexample, independent of self-targets (E12.3). E12.3 records the processed context in the empty record, which handles both: the endpoint is in the actual context and not in $\Lambda$, so $a$ stays executable, and a fresh right observes it.
 
 *Why the Foundation.* Inside $\mathsf M_5$ alone, a restriction $a\ne b$ would cause no problem: the view is exact, and the premise is checkable from it. The deficiency appears against the core principle: it would make the meaning of $\mathsf{dup}$ and $\mathsf{xfer}$ depend on whether $\bar q$ is $a$'s, which a stale view cannot show.
+
+## D13. Restorable points and the Store's representation
+
+**Problem.** With $e$ as the Store's content, the Store must keep every record ever committed, empty commits included, because a restore may go to any $i\le\lvert J\rvert$: to apply it, the Store must determine $\operatorname{Replay}(M_0,J_{\le i})$ for every $i$, which in general is all of $J$. So storage grows with the number of commits even when the live state is bounded. Forward transitions do not need $J$: they read it only through its summary (E13) and D4's arrivals.
+
+**Restorable points.** The restorable points of $e$ are $R=\{0,\dots,\lvert J\rvert\}\setminus F$ (Lean `Restorable`). $\mathsf{restore}(i)$ requires $i\in R$; $\mathsf{forget}(i)$ removes $i$ from $R$. Which points to forget is not a model concern, as who may restore is not: a window of recent points, save points, a horizon below which every point is forgotten. The current point $\lvert J\rvert$ is restorable like any other: restoring to it increments $\eta$ and ends every right, and once it is forgotten that restore is refused. The current state itself is always kept: it is the execution state, not a restorable point.
+
+**D-R0 (restorable points).** In every reachable state $F\subseteq\{0,\dots,\lvert J\rvert\}$, and $R$ evolves as follows; so $F$ and $R$ determine each other, and a Store may keep $R$.
+
+| | $R$ after |
+|---|---|
+| initial | $\{0\}$ |
+| commit, empty commit ($N=\lvert J\rvert$ before it) | $R\cup\{N+1\}$ |
+| $\mathsf{forget}(i)$ | $R\setminus\{i\}$ |
+| $\mathsf{restore}(i)$, enabled only for $i\in R$ | $R\cap\{0,\dots,i\}$ |
+| acquire, release, revoke | $R$ |
+
+**D-R1 (forget is an EM stutter).** $\mathsf{forget}$ leaves $k$, $\mathrm{Right}$ and $\mathrm{Issued}$ unchanged, so it keeps the basis $(\eta,\lvert J\rvert)$. D-1 holds with it, and so do E-S, E-D, D-2–D-5, D-V, D-T and D-4, whose statements are unchanged; the basis results E-B and D-3 are about commits and restores, and are unchanged.
+
+**The representation.** $\operatorname{Rep}=(\Sigma,\eta,\mathrm{Saved},\mathrm{Right},\mathrm{Issued},\mathcal A)$ (Lean `Representation`):
+
+- $\Sigma$, the summary of the current journal (E13), and the generation $\eta$;
+- $\mathrm{Saved}(i)$, the summary of $J_{\le i}$ for $i\in R$, and nothing for $i\notin R$;
+- the rights and issued identities of $e$;
+- $\mathcal A(\mathrm{cre},p)$, the accumulated arrivals of the right held for $\mathrm{cre}$ at $p$: D4's $\operatorname{Arr}(J,j,\mathrm{cre},\operatorname{CId}_J,p)$ at every endpoint of a live channel (`Represents`), or only at the endpoints $p\in O^\Lambda$ of the right's view $\Lambda$, with nothing kept for an executor identity that holds no right (`RepresentsOnViews`).
+
+$\operatorname{Rep}$ represents $e$ (Lean `Represents`) when each component is the one $e$ determines. Its transitions (Lean `RepStep`) are those of D6 read on it, with no journal:
+
+| Transition | On the representation |
+|---|---|
+| acquire | the premises of D6 with $\operatorname{Live}$ and $\operatorname{Executable}$ read from $\Sigma$ (E13); the right observes $\Sigma$'s state at $\Sigma$'s length; $\mathcal A(\mathrm{cre},\cdot):=0$ |
+| commit | the premises of D6 with the realization read from $\mathcal A(\mathrm{cre},\cdot)$ instead of the journal, and the commit from $\Sigma$; the record is appended to $\Sigma$ by one step, $\mathrm{Saved}$ gains the new point, and each held right's $\mathcal A$ is extended by the new record $r$: $\mathcal A(p):=\mathcal A(p)+\operatorname{writesTo}(\bar p,r)$, with nothing added for the right's own record, when $\max(j,\operatorname{alloc}(p))\le\lvert J\rvert$, and $0$ otherwise, that is at a channel $r$ allocates |
+| empty commit | as commit, with the empty record |
+| release, revoke | the right ends |
+| restore$(i)$ | requires $\mathrm{Saved}(i)$; $\Sigma:=\mathrm{Saved}(i)$, $\eta:=\eta+1$, $\mathrm{Saved}$ kept up to $i$, every right ends |
+| forget$(i)$ | $\mathrm{Saved}(i):=$ nothing |
+
+The monoid is arbitrary and commutative, possibly not cancellative: $\mathcal A$ is only ever extended by $+$. The realization reads $\mathcal A$ only at the endpoints of the right's view (`realizationWalk_congr`). Forgetting changes no right: a held right commits after any forget, the current point's included (D-R1), and its new point is restorable (D-R0).
+
+**D-R2 (the representation realizes the DEM).** Let $M_0$ be valid, $e$ reachable and $\operatorname{Rep}$ represent $e$.
+
+- *Completeness.* If $e\xrightarrow{l}e'$, then $\operatorname{Rep}\xrightarrow{l/o}\operatorname{Rep}'$ with $\operatorname{Rep}'$ representing $e'$, and, for every label but restore, $J'=J$ followed by $o$: the appended record, with its realized steps.
+- *Soundness.* If $\operatorname{Rep}\xrightarrow{l/o}\operatorname{Rep}'$, then $e\xrightarrow{l}e'$ with $\operatorname{Rep}'$ representing $e'$ and the same appended record.
+- *Sufficiency.* Two reachable states represented by one $\operatorname{Rep}$ have the same transitions, with the same appended records, to states represented by one $\operatorname{Rep}'$.
+
+Every reachable state is represented (`represented_of_reachable`), from the representation of $e_0$. This is sufficiency, not minimality: $\operatorname{Rep}$ is not claimed to be the smallest representation.
+
+**D-R2 on views (arrival locality).** The three statements hold as well for representations on views (`representationOnViews_complete`, `representationOnViews_sound`, `representationOnViews_sufficient`), and every reachable state has one. So a Store tracks $\sum_{\mathrm{cre}}\lvert O^{\Lambda_{\mathrm{cre}}}\rvert$ arrival coordinates, one per endpoint of each held view, not one per right and channel, and drops a right's arrivals when the right ends (`representsOnViews_drop_arrivals`). The step that makes this possible: after an activation's own commit, every endpoint of the updated view is an endpoint of the view before it, or of a channel the commit allocated, which has no arrivals (`own_commit_view_origin`). Representations that agree on held views take the same transitions to representations that agree on held views (`repStep_agree`).
+
+**D-R3 (full history is an instance).** Along transitions other than $\mathsf{forget}$, no point is forgotten: the runs without $\mathsf{forget}$ are the DEM's runs with $F=\varnothing$ throughout, where every journal prefix is restorable.
+
+**What the Store keeps (D-R4, a remark).** $\operatorname{Rep}$ has no component that keeps the journal: its size depends on the current summary, the summaries at restorable points, the rights, the accumulated arrivals at the endpoints of held views, the issued identities and $R$. No component is indexed by records, but the numbers $\eta$ and $\lvert J\rvert$ grow logarithmically in size; this is not stated as a theorem. When every point below the current one is forgotten and the current one is not, $\operatorname{Rep}$ keeps one saved summary (`saved_only_current`); with the current one forgotten too, it keeps none. It does not bound storage for a program whose live state grows without bound, or for a deployment that keeps an unbounded number of restorable points; $\mathrm{Issued}$ is an abstract set, which a sequential realization keeps as a counter (D-R7).
+
+**D-R5 (the horizon policy).** A state has the **horizon** $H$ when $H\le\lvert J\rvert$ and $F=\{f\mid f<H\}$ (Lean `HorizonAt`): a policy within D13, not a state or a transition; D13 itself allows any set of forgets. Under it the restorable points are $\{H,\dots,\lvert J\rvert\}$ (`restorable_horizon`), and $H\le\lvert J\rvert$ keeps the current point restorable. The initial state has the horizon $0$ (`horizon_init`). Every transition other than $\mathsf{forget}$ keeps the horizon (`horizon_step`): a restore is enabled only at $i\notin F$, so $i\ge H$, and then $F\cap\{f<i\}=F$; the horizon never moves back. Moving it from $H$ to $H'\le\lvert J\rvert$ is a path of $\mathsf{forget}$ transitions, which changes neither the EM state, nor the rights, nor the issued identities (`horizon_advance`).
+
+**D-R6 (the horizon representation).** Under a horizon $H$, a Store may keep, in place of the saved summaries, the **base** $\Sigma(M_0,J_{\le H})$ and the **kept records** $\operatorname{drop}H\,J$, beside the other components of $\operatorname{Rep}$ (the current summary, $\eta$, the rights, the issued identities, the accumulated arrivals). The base is a summary (E13); $\eta$ and $\mathrm{Issued}$ are not part of it, and a restore does not take $\mathrm{Issued}$ back (D6). The saved summary at $i$ is the fold of the kept records from the base,
+$$\operatorname{saved}(i)=\begin{cases}\operatorname{foldl}\ \operatorname{summaryStep}\ \Sigma(M_0,J_{\le H})\ (\operatorname{drop}H\,J)_{<i-H} & H\le i\le\lvert J\rvert\\ \text{none} & \text{otherwise}\end{cases}$$
+(Lean `horizonSaved`), by E-Σ1 (`summarize_append`) on $J_{\le i}=J_{\le H}\cdot(\operatorname{drop}H\,J)_{<i-H}$ (`horizon_saved`). Every representation of a state with a legal journal and the horizon $H$ has exactly these saved summaries (`horizon_represents`, and `horizon_represents_of_reachable` for reachable states), so D-R2 holds for a Store that keeps the base and the kept records. This is a realization of the horizon policy, of contiguous restorable points, not of D13 under arbitrary forgets.
+
+*Under transitions.* The base and the kept records change only as follows. A commit appends its record to the kept records and leaves the base (`horizon_commit`, `horizon_represents_commit`). A restore to $i$, which is not below $H$, leaves the base and cuts the kept records to their first $i-H$ (`horizon_restore`, `horizon_represents_restore`). Moving the horizon by $d$ folds the first $d$ kept records into the base and keeps the rest (`horizon_base_advance`, `horizon_represents_advance`). Acquire, release and revoke change neither. So a Store that keeps only the base and the kept records follows every transition, and D-R6 holds after it.
+
+*Records.* D-R2 is sufficiency for transitions and observations; it does not make records recoverable. Different records can leave the same summary: with $(0,0)\in\ell$, records with the steps $[\mathsf{compute}(a,0)]$ and $[\mathsf{compute}(a,0),\mathsf{compute}(a,0)]$ give the same state, identities, declarations and length. Reading records therefore needs the records themselves: the kept records read from a position $a\ge H$ are the journal's records from $a$ (`horizon_records`).
+
+**D-R7 (sequential right identities).** With $X=\mathbb N$, a realization that issues $x=\mathrm{next}$ at every acquire keeps $\mathrm{Issued}=\{x\mid x<\mathrm{next}\}$ (Lean `SequentialIssue`): it holds initially with $\mathrm{next}=0$ (`sequentialIssue_init`); $\mathrm{next}$ is fresh (`sequentialIssue_fresh`); an acquire of $\mathrm{next}$ advances it by one (`sequentialIssue_acquire`); every other transition, restore included, keeps it (`sequentialIssue_step`). A representation of such a state keeps $\mathrm{Issued}$ as that counter (`issued_watermark`). The abstract DEM still issues any fresh $x$; this is a statement about that realization.
+
+*With D-R2.* Under a horizon, the current summary is the fold of all kept records into the base (`horizon_current`). So the base, the kept records and the counter, with $\eta$, the rights and the accumulated arrivals at held views, determine a representation (`represents_of_horizon_store`): two reachable states of a sequential realization with one horizon, one base, the same kept records and the same counter, and the same $\eta$, rights and arrivals, have one representation, and so the same transitions, with the same appended records, to states with one representation (`horizon_store_sufficient`, D-R2). The Store needs these components, not every restorable summary or issued identity.
+
+*Storage.* With the horizon representation and sequential identities, the Store's size depends on the current summary, the base summary, the kept records $\operatorname{drop}H\,J$, the held rights with their views and accumulated arrivals, and counters of logarithmic size. The base is the state at $H$, not the current one: it can be larger than the live state, for instance when executors that existed at $H$ have since terminated; moving the horizon replaces it. The size is bounded when these are; D13 states sufficiency, not minimality, and no physical bound is proved.
+
+**Above the DEM.** The CEM's Engine API gains $\mathsf{forget}$ (K4). The SEM, Core and SEL state their guarantees over runs and the journal, with restores taken universally; no statement requires a point to stay restorable, so their statements are unchanged and cover runs with $\mathsf{forget}$.
+
+
+## D14. Additivity and commutation of commits
+
+This section states what the DEM already determines about commits that a realization applies without
+a single serial order. It adds no state, transition, label or restriction: every statement is a
+theorem about the existing definitions.
+
+**Arrivals are additive.** $\operatorname{Arr}(J,j,\mathrm{cre},\kappa,p)$ is the sum, over the
+records of $J$ after $\max(j,\operatorname{alloc}(\kappa(p)))$, of the record's *increment*: what it
+writes to $\bar p$, or $0$ for the right's own record.
+
+| ID | Statement |
+|---|---|
+| D-A1 (order) | Arrivals depend on the records counted, not their order: if the records of $J_1$ and $J_2$ after $\max(j,\operatorname{alloc}(\kappa(p)))$ are a permutation of each other (with multiplicity), the arrivals are equal. |
+| D-A2 (extension) | Let $\operatorname{Rep}$ have every held right observed, and every channel allocated, no later than its length (D13's representation of a reachable state has, `represented_positions`). After appending a record $r$, the arrivals of each held right at $p$ are either the previous arrivals plus the increment of $r$, or $0$, and $0$ only at a channel $r$ allocates, which then has the identity of $r$'s position. A right observed after a channel's allocation is still extended. |
+| D-A3 (positions) | Without restore, a transition never shortens the history; a $\mathsf{forget}(i)$ enabled on a representation is enabled on every representation at least as long. |
+
+So arrivals are not determined by what a party has received. They are determined by the cut of the
+selected history at the right's observation and at the channel's allocation; within that cut, the
+contributions of other records add in any order.
+
+**Realization under larger arrivals.** E14 gives the EM facts: an execution stays legal on a
+state whose payloads are larger, once its reads keep the difference as remainder (E-F6), and a
+writer commutes with an execution that only reads and writes on their shared channels (E-F7).
+
+| ID | Statement |
+|---|---|
+| D-A4 (realization) | Under E-F7's conditions, a realization of a local execution at $M$ from arrivals $\alpha$ is, with its reads shifted by $\varepsilon_1$'s writes, a realization after $\varepsilon_1$ from arrivals $\alpha$ plus what $\varepsilon_1$ writes to each endpoint's dual. |
+
+**D-A6 (two commits in either order).** Let $e$ be reachable. Let $\mathrm{cre}_A\ne\mathrm{cre}_B$
+hold rights whose local executions $\lambda_A,\lambda_B$ are realized at $e$ by $\varepsilon_A$ and
+$\varepsilon_B$. Let their footprints lie in $D_1$ and $D_2$, which share no executor and contain the
+actors and the channels of the views. Let $\varepsilon_A$ only write, and $\varepsilon_B$ only read
+and write, on the channels both name. Then:
+
+1. $e\to_A e_1\to_B e_{12}$, with $B$ committing $\lambda_B$ realized by $\operatorname{shift}_\Delta(\varepsilon_B)$ ($\Delta$: $\varepsilon_A$'s writes, E-F6); and $e\to_B e_2\to_A e_{21}$, with $A$ committing $\lambda_A$ realized by $\varepsilon_A$. The local executions are not recomputed.
+2. $e_{12}$ and $e_{21}$ have the same resource state, rights (observation positions included), issued identities, forgotten points and generation.
+3. Every held right has the same arrivals at every endpoint in both, each computed from its own journal.
+4. Every channel and executor identity is the same in both, or the same allocation occurrence, numbered by its record's position in each journal ($\lvert J\rvert+1$ in one, $\lvert J\rvert+2$ in the other).
+
+The two journals differ, and so do their intermediate states and saved summaries; each is exact
+for its own history. D-A6 does not identify the two histories. Its conditions are sufficient, not
+necessary.
+
+| Specification | Lean |
+|---|---|
+| D-A1, the increment | `arrivals_perm`, `increment` (`Proofs/Additivity`) |
+| D-A2 | `representationAppend_arrivals`, `representationAppend_arrivals_unheld`, `represented_positions` |
+| D-A3 | `repStep_length_le`, `forget_after` |
+| D-A4 | `realizationWalk_shift`, `realizeWith_after_writes` (`Proofs/ShiftedRealization`) |
+| D-A6 | `commits_commute`, `swap_channel`, `swap_executor` (`Proofs/CommitCommutation`) |
+| D-A6 on the run | `commits_commute_on_run`, `shifted_record` (`CommitCommutationRun`) |
+
+On the run of D-L5, at the state where both rights are held, right $1$ writes $3$ on $0^-$ and
+right $0$ reads $5$ from $0^+$, in $(\mathbb N,\max,0)$. Both orders are reachable, with equal
+resources and rights and different journals. The record the run commits for right $0$ (remainder
+$3$) is exactly the shift of its realization before the write (remainder $0$).
+
+## D15. Locality of transitions and distributed executions
+
+This section states what a DEM transition depends on, and derives from it that parties acting
+on partial information realize one DEM run. It adds no state, transition, label or restriction:
+the objects below are notation for statements about the existing transitions, and every result is
+a theorem about them.
+
+### Locality of a transition
+
+A transition depends on a part of the state, its **frame**. Two DEM states $G$ and $I$ are
+*framed* on channels $\mathit{Ch}$, executors $Y$, an actor $a_0$, a right $c_0$, rights $R_t$
+and issues $X_i$ (Lean `FrameRel`) when $I$'s journal keeps some records of $G$'s (a mask $b$, up
+to read remainders) and:
+
+- every right in $R_t$ is the same in both (holder, identity, count, agreeing views), with
+  observation positions related by $b$;
+- every issue in $X_i$ is issued in both or in neither;
+- the raw states are related on $\mathit{Ch}$ and $Y$ (`PairRel`): the same owners and data, the
+  actor's endpoints the same, and payloads of $G$ larger by sums $Z$ of what $G$'s extra records
+  wrote;
+- the channels of $\mathit{Ch}$ and the actor have the same identities, and the right has the
+  same last declaration.
+
+| Transition | What it depends on |
+|---|---|
+| $\mathsf{acquire}(\mathrm{cre},w,x)$ for $a$ | the right $\mathrm{cre}$ (held or not), $a$'s identity, $\operatorname{Executable}(a)$ (its data, the endpoints it owns and their payloads, its last declaration), whether $x$ is issued |
+| $\mathsf{release}$ | the right |
+| $\mathsf{revoke}$ | nothing |
+| a commit under $\mathrm{cre}$ by $a$ | the right (view, count, observation), $a$'s identity, the owners and payloads of the channels its steps name and of $a$'s endpoints, the executors its steps create or end, the identities of those channels and the records after the observation that write to $a$'s endpoints (its arrivals) |
+| the empty commit | the right, $a$'s identity, $a$ live |
+| $\mathsf{forget}(i)$ | the length of the journal |
+| $\mathsf{restore}(i)$ | the whole journal, every right and $F$ |
+
+| ID | Statement |
+|---|---|
+| D-F1 (a commit at framed states) | Let $G,I$ be reachable and framed on a commit's channels and executors, its actor's endpoints and its right, where no extra record of $G$ allocates or closes a channel the commit names otherwise than by reading and writing. If the commit is a transition at $I$, its record at $G$ is its record at $I$ with each read keeping $\Delta$ more as remainder, $\Delta$ the extra arrivals; it is a realization from $G$'s arrivals, an execution at $G$, and keeps the frame. |
+| D-F2 (locality) | Let $G,I$ be reachable and framed on what an event depends on. If an acquire's extra arrivals are absorbed by the payloads it observes at $I$, an event that is a transition at $I$ is one at $G$, and an acquire observes at $G$ a view agreeing with the one at $I$. |
+| D-F3 (spatial sufficiency) | Two reachable states with one journal that agree on what an event depends on decide it alike: a party needs only that part of the state. |
+
+What may differ without affecting the transition: every right, issue, channel and executor outside
+the frame, and records the transition's party has not received, as long as their writes at the
+frame are pending arrivals the commit's reads keep as remainder. What requires an order: two
+events on one right (right exclusivity), on one issue, on one executor, a creation or end of a
+channel or executor the other depends on, a read or a close against a write on one channel
+(E14), an acquire whose observation does not absorb a write, a commit before the creation of an
+executor another event acts for (identities are positions), and a restore, which clears every
+right.
+
+### Distributed executions
+
+A distributed execution is a list of **events** in one selected order, with a relation
+$\mathrm{knows}(i,j)$: the party of event $j$ has received event $i$. An event is a transition
+label with its party's choices: the executor it acts for and, for a commit, the record its party
+realized (for its allocation choices) and the view after it. Neither the order nor
+$\mathrm{knows}$ is DEM state.
+
+$\operatorname{run}_S(n)$ applies the events at positions $<n$ selected by $S$, from $e_0$: an
+acquire observes the run's state, a commit is realized from the run's arrivals with its party's
+allocation choices (`runOn`). The **information** of event $j$ is $\operatorname{run}$ of the
+events it knows (`info`).
+
+A segment without restore is **coherent** (`CoherentSegment`) when knowledge is transitive and,
+for $i<j$ with $\neg\mathrm{knows}(i,j)$:
+
+| Condition | Meaning | Status |
+|---|---|---|
+| right | $e_i,e_j$ act on different rights | required by this formulation: one right is one sequence of transitions (D-1) |
+| issue | different issued identities | required by this formulation |
+| executors | no executor acted for, created or ended by both | sufficient; two actions under one identity are already excluded by the right |
+| channels | on a channel both depend on, both only read and write | from E14: a read or close does not commute with a write |
+| neutral | an acquire's observed payloads absorb what $e_i$ writes to them | sufficient for D-S1; without it, the acquire's view need not agree with the run (`unabsorbed_disagrees`) |
+| identity | every commit before a known creation of $e_j$'s executor is known | required by this formulation: identities are journal positions |
+
+It is **valid** (`ValidSegment`) when, besides, every event is a DEM transition on its
+information, for the executor it names.
+
+| ID | Statement |
+|---|---|
+| D-S1 (refinement) | The events of a valid segment from a reachable state, in the selected order, form a DEM run: each is the DEM transition of its label; an acquire's view agrees with the one on its information; a commit's record is realized from the arrivals of the run. Its proof is D-F2 applied along the run, to the run of every knowledge-closed set of events. |
+| D-S2 (from representations) | A party need not replay its information: the $\operatorname{RepStep}$ of a representation of it on views (D13), with the event's records, right and identity, is its transition there; a coherent segment of such steps refines. The representation is of the party's whole information; that information split among parties, each holding a part, is not covered. |
+| D-S3 (restores) | A restore of a segment's run reaches a reachable state with no right held; the next segment starts there. |
+
+The conditions are sufficient, not necessary. "Required by this formulation" means that the
+theorems as stated need the condition, given rights as single sequences and identities as journal
+positions; it is not a proof that every formulation of distributed executions needs it.
+
+A $\mathsf{forget}(i)$ event legal on its information is legal in the run, whose journal is at
+least as long. Its point $i$ is a position of the run's journal: when commits the party has not
+received come before position $i$ in the selected order, the prefix $J_{\le i}$ of the run is not
+the prefix the party saw. D-S1 makes the forget a DEM transition of the run; it does not say that
+the forgotten history is the one the party meant.
+
+In the CEM, a segment whose non-empty commits choose
+their right's allocation names refines to a CEM run (`spec/cem.md` K8).
+
+| Specification | Lean |
+|---|---|
+| frame | `FrameRel`, `RightRel`, `PairRel` |
+| D-F1 | `commit_frame` (`Proofs/Frame`) |
+| D-F2 | `frame_step` |
+| D-F3 | `frame_step_same_journal` |
+| events, run, information | `Event`, `applyEvent`, `runOn`, `info` (`DistributedExecution`) |
+| coherent, valid segment | `Compatible`, `CoherentSegment`, `ValidSegment`, `StepOnInformation` |
+| D-S1 | `coherent_segment_refines`, `segment_refines`, `target_step`, `runRel_upto`, `goodRun_closed` (`Proofs/Refinement`) |
+| D-S2 | `stepOnInformation_of_representation`, `segment_refines_of_representations` (`Proofs/SegmentRepresentation`) |
+| D-S3 | `segment_restore` |
+
+On the run of D-L5, as two parties (`SegmentRun`): Worker $1$ acquires right $1$ and writes $5$ on
+$0^-$; Worker $0$ acquires right $0$ having received both; Worker $1$ writes $3$ without having
+received that acquire; Worker $0$ reads $5$ from $0^+$ without having received that write. Each
+event is a transition on its information and the segment is valid (`valid`); in the run, Worker
+$0$'s read keeps the remainder $3$, the arrival it never received, where on its information it
+keeps $0$ (`refines`, `unknown_arrival`). An acquire that has not received the write of $5$
+observes $0$ where the run holds $5$ (`unabsorbed_disagrees`). Two acquires of one right, each a
+transition on an information without the other, are not both transitions of the run
+(`competing_acquires`). The run restored to position $2$ keeps Worker $1$'s writes and rolls back
+Worker $0$'s read: no right is held, a commit under right $0$ is rejected, Worker $1$'s issue is
+not reused, and Worker $2$ acquires right $0$ afresh (`restored`).
 

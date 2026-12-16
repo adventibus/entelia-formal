@@ -19,4 +19,13 @@ import Entelia.Execution.Proofs.Invariant
 import Entelia.Execution.Proofs.Provenance
 import Entelia.Execution.Worker
 import Entelia.Execution.Proofs.Worker
+import Entelia.Execution.Summary
+import Entelia.Execution.Proofs.Summary
+import Entelia.Execution.Locality
+import Entelia.Execution.Proofs.Locality
+import Entelia.Execution.Proofs.Commutation
+import Entelia.Execution.Shift
+import Entelia.Execution.Proofs.Shift
+import Entelia.Execution.Proofs.WriteCommutation
+import Entelia.Execution.Proofs.IdentityOccurrence
 import Entelia.Execution.Run

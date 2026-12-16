@@ -12,18 +12,18 @@
 \usepackage{amsthm}
 \hypersetup{colorlinks=true,linkcolor=blue!45!black,citecolor=blue!45!black,urlcolor=blue!45!black,pdftitle={Entelia: A Formal Model for Safe Distributed Execution, System Composition and Standard Executors}}
 \usepackage{fancyhdr}
-\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small Entelia}\fancyhead[R]{\small Technical report / Formal Specification v0.1.1}\fancyfoot[C]{\thepage}\setlength{\headheight}{14pt}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small Entelia}\fancyhead[R]{\small Technical report / Formal Specification v0.1.2}\fancyfoot[C]{\thepage}\setlength{\headheight}{14pt}
 \setlength{\parskip}{4pt}\setlength{\parindent}{1em}
 \setlist[itemize]{nosep,leftmargin=1.5em}\setlist[enumerate]{nosep,leftmargin=1.6em}
 \newcommand{\M}{\mathsf M}
 \newcommand{\EM}{\mathsf{EM}}\newcommand{\DEM}{\mathsf{DEM}}\newcommand{\SEM}{\mathsf{SEM}}\newcommand{\CEM}{\mathsf{CEM}}
 \newcommand{\op}[1]{\mathsf{#1}}
 \newcommand{\id}[1]{\texttt{\detokenize{#1}}}
-% Source links are pinned to the v0.1.1 release tag.
-\newcommand{\reltag}{v0.1.1}
-\newcommand{\repo}{https://github.com/adventibus/entelia-formal/blob/v0.1.1/}
+% Source links are pinned to the v0.1.2 release tag.
+\newcommand{\reltag}{v0.1.2}
+\newcommand{\repo}{https://github.com/adventibus/entelia-formal/blob/v0.1.2/}
 \newcommand{\src}[2]{\href{\repo#1}{#2}}
-\newcommand{\dirsrc}[2]{\href{https://github.com/adventibus/entelia-formal/tree/v0.1.1/#1}{#2}}
+\newcommand{\dirsrc}[2]{\href{https://github.com/adventibus/entelia-formal/tree/v0.1.2/#1}{#2}}
 \definecolor{stateblue}{HTML}{E8F0F7}
 \definecolor{resourcegreen}{HTML}{E5F2EA}
 \definecolor{historygold}{HTML}{F7ECD6}
@@ -54,7 +54,7 @@
 \newcommand{\status}[1]{\textsf{\small[#1]}}
 \title{\textbf{Entelia: A Formal Model for Safe Distributed Execution, System Composition and Standard Executors}\\[5pt]\large From abstract state transitions to a standard executor library}
 \author{The Entelia project\\\small\url{https://github.com/adventibus/entelia-formal}}
-\date{Technical report, December 10, 2026\\\small Entelia Formal Specification version 0.1.1}
+\date{Technical report, December 16, 2026\\\small Entelia Formal Specification version 0.1.2}
 \begin{document}
 \maketitle
 \begin{abstract}
@@ -63,7 +63,7 @@ Entelia is a formally specified computational model and execution contract, inte
 \noindent\textbf{Keywords:} distributed execution, capability channels, operational semantics, refinement, program composition, formal verification, recovery, durable execution, agent systems, interoperability.
 
 \clearpage
-\noindent\textbf{Reference artifact.} Entelia Formal Specification v0.1.1 (December 10, 2026), source tag \href{https://github.com/adventibus/entelia-formal/tree/v0.1.1}{\texttt{v0.1.1}} (Appendix~\ref{app:repro}). The source specifications and Lean developments are normative. This report is an explanatory synthesis: it introduces no definition, theorem or hypothesis of its own, and every result it states is cited with its specification label and Lean declaration.
+\noindent\textbf{Reference artifact.} Entelia Formal Specification v0.1.2 (December 16, 2026), source tag \href{https://github.com/adventibus/entelia-formal/tree/v0.1.2}{\texttt{v0.1.2}} (Appendix~\ref{app:repro}). The source specifications and Lean developments are normative. This report is an explanatory synthesis: it introduces no definition, theorem or hypothesis of its own, and every result it states is cited with its specification label and Lean declaration.
 
 {\setlength{\parskip}{0pt}\small\tableofcontents}
 \clearpage
@@ -74,12 +74,12 @@ Entelia is a formally specified computational model and execution contract, inte
 \begin{quote}
 Entelia is a formally specified computational model and execution contract for composing independently defined, stateful programs in a distributed environment.
 \end{quote}
-Three things carry the name and must be kept apart (Table~\ref{tab:three}). The \emph{model} is mathematics: computation, resources, authority and execution. The \emph{execution contract} is the part of the model that a physical system must meet in order to claim the model's guarantees. A \emph{realization} is a concrete implementation of that contract. Version 0.1.1, the subject of this report, consists of the model and the contract, specified in prose and mechanized in Lean~4. It is not a distributed system, and no result in this report is a statement about the behaviour of an implementation.
+Three things carry the name and must be kept apart (Table~\ref{tab:three}). The \emph{model} is mathematics: computation, resources, authority and execution. The \emph{execution contract} is the part of the model that a physical system must meet in order to claim the model's guarantees. A \emph{realization} is a concrete implementation of that contract. Version 0.1.2, the subject of this report, consists of the model and the contract, specified in prose and mechanized in Lean~4. It is not a distributed system, and no result in this report is a statement about the behaviour of an implementation.
 
 \begin{table}[htbp]
 \centering\small
 \begin{tabularx}{\linewidth}{@{}l Y Y@{}}
-\toprule & Meaning & In v0.1.1 \\\midrule
+\toprule & Meaning & In v0.1.2 \\\midrule
 Entelia model & Mathematical machines for computation, resources, authority and execution, from $\M_0$ to Entelia-Core, and the standard programs and interoperability contracts of Entelia-SEL. & Specified and mechanized (Sections~\ref{sec:foundation}--\ref{sec:sel}).\\
 Execution contract & What workers and the execution environment must satisfy: atomic durable commits, exclusive and revocable execution rights, rejection of stale proposals, conformance of workers to programs, and the external implementation assumptions. & Stated as the transitions and hypotheses of DEM, CEM and Core; guarantees are conditional on it.\\
 Realization & An engine, workers and SDKs that implement the contract. & Developed separately; outside this report's results.\\
@@ -123,7 +123,7 @@ In short, the Entelia project aims at a lightweight, language-independent durabl
 \begin{table}[htbp]
 \centering\small
 \begin{tabularx}{\linewidth}{@{}l Y Y@{}}
-\toprule Goal & Meaning & Basis in v0.1.1 \\\midrule
+\toprule Goal & Meaning & Basis in v0.1.2 \\\midrule
 General-purpose & Workflows, services and agents expressed in one computational model & Model: arbitrary program relations (SEM), Standard Program Model\\
 Durable & Committed state survives the failure of workers and processes & Model: state is the replay of committed executions (EM); physical durability is a realization obligation\\
 Reliable & Safety, durability, recoverability, liveness and resource-bounded operation (Table~\ref{tab:reliability}) & Model: safety (Level~1, Levels~2 and~3 under hypotheses) and the logical part of recovery; the rest is a realization obligation\\
@@ -177,7 +177,7 @@ Interoperation of independently developed services and users & SEL & Standard pr
 For the scenario above the answers are, in order: $A$'s state is its last committed state, and no intermediate state of an execution is an EM state (Section~\ref{sec:em}); the failed worker's right is revoked, a commit must match its right identity and count, and each pair is applied at most once (Theorem~\ref{thm:dem-safety}); the replacement observes $B$'s message and $C$'s endpoint at its acquisition, and, while the earlier right is still held, an admissible local execution computed on its view remains applicable, because the arrivals are kept (Theorems~\ref{thm:dt} and~\ref{thm:applicable}); a revoked right cannot commit at all; identities are derived from allocation history and generation (Theorem~\ref{thm:em}); structural properties hold for every program, program properties under conformance (Section~\ref{sec:levels}); connections arise only through spawn, duplicate and transfer, organized by registry and provider programs (Theorem~\ref{thm:composition}); and the agreement of question~7 is a standard contract: keyed calls and a recorded tool result tie a reply to its call (Theorems~\ref{thm:toolrecord} and~\ref{thm:callcorr}), a User executor binds every input to its principal (Theorem~\ref{thm:ingress}), and a workspace scope bounds what a holder of a narrowed end may do (Theorem~\ref{thm:scope}).
 
 \subsection{Technical contributions}\label{sec:contrib}
-Entelia's technical content, as specified and mechanized in v0.1.1, consists of six connected elements:
+Entelia's technical content, as specified and mechanized in v0.1.2, consists of six connected elements:
 \begin{enumerate}
 \item \textbf{Local capability-based computation.} Computation and changes of connectivity are restricted to what an executor's own endpoints allow (Section~\ref{sec:foundation}).
 \item \textbf{Atomic and replayable execution.} Several primitive steps form one atomic execution; state is the replay of a journal, restore is a prefix of it, and identities survive name reuse (Section~\ref{sec:em}).
@@ -322,7 +322,7 @@ Worker & A physical process that realizes executors' computations. Its local sta
 Execution right & A right of one worker to propose commits for one executor, from acquisition until release, revoke, a terminating commit or restore.\\
 Activation & The period during which one right is held.\\
 Execution, commit & An execution is a legal path of one executor's steps; a commit applies it atomically and appends it to the journal.\\
-Journal, restore & The journal is the sequence of commits whose replay is the state; restore truncates it to a prefix.\\
+Journal, restore & The journal is the sequence of commits whose replay is the state; restore truncates it to a prefix, which in the DEM must be a restorable point.\\
 Engine & The authority that holds the journal and the rights and decides commits; in the model, the DEM transitions.\\
 Type, program & A type is decoded from an executor's committed data and selects a program relation that a conforming worker follows.\\
 Role & A history-level contract of a program, such as Registry or Provider; not a type and not a privilege.\\
@@ -801,13 +801,15 @@ An actor that has declared rest becomes executable again when its context differ
 
 \subsection{Execution rights and activations}
 \begin{definition}[DEM state and rights; DEM D1, D6]\label{def:right}
-A DEM state is $e=(k,\operatorname{Right},\operatorname{Issued})$, with $k$ an EM state, a partial map
+A DEM state is $e=(k,\operatorname{Right},\operatorname{Issued},F)$, with $k$ an EM state, a partial map
 \[
  \operatorname{Right}(\mathrm{cre})=(w,x,n,\Lambda,j)
 \]
-from executor identities to a worker $w$, a right identity $x$, the number $n$ of commits made under the right, a local view $\Lambda$ and the journal position $j$ of acquisition, and the set of right identities ever issued. $\mathsf{acquire}$ requires a live executable executor, no held right, and $x\notin\operatorname{Issued}$; it observes the executor's context as $\Lambda$. $\mathsf{release}$ and $\mathsf{revoke}$ remove a right without changing $k$. $\mathsf{restore}$ ends all rights and does not roll back $\operatorname{Issued}$. An \emph{activation} lasts from acquisition through zero or more commits until release, revoke, a terminating commit or restore.
+from executor identities to a worker $w$, a right identity $x$, the number $n$ of commits made under the right, a local view $\Lambda$ and the journal position $j$ of acquisition, the set of right identities ever issued, and the set $F$ of forgotten journal positions. $\mathsf{acquire}$ requires a live executable executor, no held right, and $x\notin\operatorname{Issued}$; it observes the executor's context as $\Lambda$. $\mathsf{release}$ and $\mathsf{revoke}$ remove a right without changing $k$. $\mathsf{restore}(i)$ requires $i\notin F$, keeps only the forgotten points below $i$, ends all rights and does not roll back $\operatorname{Issued}$; $\mathsf{forget}(i)$ adds a position $i\le\lvert J\rvert$ to $F$ and changes nothing else. An \emph{activation} lasts from acquisition through zero or more commits until release, revoke, a terminating commit or restore.
 \end{definition}
 A right concerns who may propose executions, not what an executor may access: endpoints stay owned by the executor. Observation happens once, at acquisition; the view is then updated by the activation's own commits only. Other executors' later arrivals are not seen under the same right, and a release followed by a new acquisition observes them. This is a deliberate boundary, not a promise of a continuously refreshed state. The complete transition table is in Appendix~\ref{app:ops}.
+
+\paragraph{The Store without the journal.} The journal is the logical history over which every theorem is stated; it need not be stored. Forward transitions read it only through a summary (the replayed state, the identities, the last declared contexts and the length) and through the arrivals of held rights, which can be accumulated record by record. The Store keeps a representation: the current summary and generation, a summary at each restorable point (a journal position not in $F$), the rights, the issued identities and the accumulated arrivals, kept only at the endpoints of held views. Its transitions read no journal, and at every reachable state they are exactly the DEM's, with the same appended records (DEM D13, D-R2, mechanized). Without $\mathsf{forget}$ every prefix stays restorable, as in the EM; with it, a realization keeps only the summaries of the points it chooses to keep. Under a horizon $H$, the policy in which exactly the points below $H$ are forgotten, the Store keeps a base summary at $H$ and the records after it: every restorable summary is their fold, commits, restores and moves of the horizon keep that form, the kept records are the journal's, and with right identities issued in order the issued identities are one counter; these components suffice for D-R2 (D-R5--D-R7, mechanized). This removes the obligation to store raw history; it does not bound storage for a program whose live state grows without bound, and the base is the state at $H$, which may exceed the live state.
 
 \begin{figure}[htbp]
 \centering
@@ -954,6 +956,20 @@ For a valid $M_{\mathrm{init}}$:
 \end{enumerate}
 \status{Mechanized}
 \end{theorem}
+
+\subsection{Locality and distributed execution}\label{sec:dem-locality}
+A DEM transition depends on a part of the state, its frame: for a commit, its right, its actor's identity, the owners and payloads of the channels its steps name and of the actor's endpoints, the executors it creates or ends, and the records after its observation that write to the actor's endpoints; for an acquire, the right, the actor's identity, executability and the issue. Two states framed alike decide the transition alike, even when one has records the other lacks, as long as their writes at the frame are arrivals the commit's reads keep as remainder (DEM D14, D15). Arrivals add in any order; two commits whose footprints share only channels the first writes and the second reads and writes commit in either order with the same resources and rights (D-A6).
+
+\begin{theorem}[Locality and refinement; DEM D-F2, D-S1, D-S2]\label{thm:dem-locality}
+\leanref{\id{frame_step}, \id{frame_step_same_journal}, \id{segment_refines}, \id{segment_refines_of_representations}, \id{segment_refines_cem}}
+\begin{enumerate}
+\item If an event is a transition at a reachable state and another reachable state agrees with it on the event's frame up to pending arrivals, the event is a transition there, its reads keeping the extra arrivals as remainder.
+\item Let events be applied by parties that have each received some earlier events, transitively, each event a transition on what its party received. If two events a party has not related by knowledge act on different rights, issues and executors, only read and write on the channels both depend on, an acquire's observation absorbs what it did not receive, and identities are known up to the creations it depends on, then the events, in one selected order, form a DEM run.
+\item A party need not replay what it received: a step of a representation of all it received, on views, decides the event (information split among parties is not covered). A forget legal on a party's information is legal in the run, but its point is a position of the run's journal, whose prefix need not be the one the party saw. In the CEM, the run is a CEM run when every commit chooses its right's allocation names.
+\end{enumerate}
+\status{Mechanized}
+\end{theorem}
+These conditions are sufficient, not necessary; parties, knowledge and the selected order are notation for the theorem, not machine state. On the run of the concrete DEM run, a party commits a read without having received another's write; on its information the read keeps remainder $0$, in the run it keeps $3$, the arrival it never received.
 
 \subsection{Termination}
 An apparently empty observed endpoint set need not be empty actually, if an endpoint arrived after acquisition. Termination is therefore admitted only from a fresh activation ($n=0$) with a closed view, where Lemma~\ref{lem:di} makes the view exact; the converse direction of Theorem~\ref{thm:dt} shows that no condition checkable by the worker could accept every termination that is actually safe. Returning endpoints, draining and closing channels, and reacquiring for termination is a composition of existing operations, not a lifecycle mechanism.
@@ -1437,7 +1453,7 @@ Model, native Tool, Sandbox, MCP adapter & model inference, tool functions, comm
 \subsection{Common service interfaces}\label{sec:sel-interfaces}
 \paragraph{Keyed calls.} Core's answer interpretation $\operatorname{ans}$ is stateless and its outcome carries endpoints; payloads are unordered multisets. A caller that must know which of its calls a reply answers needs a shared association. SEL fixes one pair of message classes, $\mathsf{call}(\kappa,q)$ through the caller's end $c$ and $\mathsf{reply}(\kappa,\mathit{out})$ through the service's end $\bar c$ with $\mathit{out}\in\{\mathsf{ok}(r),\mathsf{uncertain}\}$, where $\kappa$ is the caller's key. The service side satisfies \emph{keyed grounding} for an acceptance policy $\operatorname{Acc}$ and a result relation $\operatorname{RS}$: every ok-reply with key $\kappa$ written through $\bar c$ rests on a read of a $\mathsf{call}(\kappa,q)$ through $\bar c$ in the same or an earlier commit of the service's retained history, accepted by $\operatorname{Acc}$ on the view at that read, with $\operatorname{RS}(\kappa,q,r,\cdot)$ for the committed execution that writes the reply. The caller side has one discipline, a statement about the journal rather than about intentions: every call with key $\kappa$ written through $c$ carries the same request $q$. Never reusing a key on a channel is a sufficient way to ensure it; one channel per call, by $\mathsf{dup}$, is the special case of a single key. Neither side is obliged to answer; ordering, sessions and schemas are not part of the protocol.
 
-\paragraph{One tool contract.} SEL's standard services backed by an external function --- a library, an HTTP API, a shell, an MCP server, a model, a sandbox, a person --- are instances of one \emph{Generic Tool} contract, with an external relation $\mathcal F_T\subseteq S_T\times Q_T\times S_T\times R_T$ and one effect class (read-only, idempotent, deduplicated or non-repeatable) that states its assumption $H_{\mathcal F_T}$. The Tool keeps a record from (end, key) to $\mathsf{intent}(q)$ or $\mathsf{done}(q,r)$, and every commit satisfies four clauses: the record is monotone (T0); ok-replies are keyed-grounded in the recorded result (T1); a result is introduced only once, by a state change in $\mathcal F_T$ and, for non-repeatable functions, only after a recorded intent (T2); and $\mathsf{uncertain}$ is answered only while an intent is open (T3). For non-repeatable functions a worker hypothesis $H_{\mathrm{NR}}$ fixes when a worker may call out: only in the activation whose commit introduced the intent, at most once. The engine's at-most-once commit then gives at most one external invocation per introduced intent while that commit is retained. Model, native Tool, Sandbox, Workspace, Auth Service, User Interaction and the MCP adapter are instances of this one contract with different $\mathcal F_T$; none is a new type of execution. The Generic Tool is the common contract of SEL's standard services, not a restriction on executors in general: any executor may use external functions under Core's general form $\mathcal B_\tau[\mathcal F]$, and the Tool contract matters only for a program that claims SEL's Tool guarantees.
+\paragraph{One tool contract.} SEL's standard services backed by an external function --- a library, an HTTP API, a shell, an MCP server, a model, a sandbox, a person --- are instances of one \emph{Generic Tool} contract, with an external relation $\mathcal F_T\subseteq S_T\times Q_T\times S_T\times R_T$ and one effect class (read-only, idempotent, deduplicated or non-repeatable) that states its assumption $H_{\mathcal F_T}$. The Tool keeps a record from (end, key) to $\mathsf{intent}(q)$ or $\mathsf{done}(q,r)$, and every commit satisfies four clauses: entries are kept, except that a result whose key the caller has released, or of an end whose channel the Tool has closed, may be removed, while an intent is never removed, a released key takes no new entry, and an end takes none once its channel has been closed (T0); ok-replies are keyed-grounded in the recorded result (T1); a result is introduced only once, by a state change in $\mathcal F_T$ and, for non-repeatable functions, only after a recorded intent (T2); and $\mathsf{uncertain}$ is answered only while an intent is open (T3). For non-repeatable functions a worker hypothesis $H_{\mathrm{NR}}$ fixes when a worker may call out: only in the activation whose commit introduced the intent, at most once. The engine's at-most-once commit then gives at most one external invocation per introduced intent while that commit is retained. Model, native Tool, Sandbox, Workspace, Auth Service, User Interaction and the MCP adapter are instances of this one contract with different $\mathcal F_T$; none is a new type of execution. The Generic Tool is the common contract of SEL's standard services, not a restriction on executors in general: any executor may use external functions under Core's general form $\mathcal B_\tau[\mathcal F]$, and the Tool contract matters only for a program that claims SEL's Tool guarantees.
 
 \paragraph{Operation descriptions.} A registry entry may carry a description declaring operations $o$ with an input contract $\mathrm{In}_o$ and a result contract $\mathrm{Out}_o$. A Tool is \emph{description-sound} when every call it accepts is of a declared operation with a satisfying input and every ok-result satisfies the operation's result contract. Together with call correspondence this gives callers a typed view of an external service without a service-specific contract: an MCP adapter is the Generic Tool whose declared operations are the server's advertised tools, under the hypothesis $H_{\mathrm{MCP}}$ that its answers are the server's results. This is how SEL removes the repetition of service-specific contracts: a new service brings a description and an external relation and reuses the generic contracts and their proofs, with no service-specific execution contract and no new general theorem; it must still satisfy the interface conditions that apply to it (T0--T3 for its effect class, description soundness, and the hypotheses on its external implementation).
 
@@ -1474,8 +1490,10 @@ SEL's guarantees are Level~3 results (Section~\ref{sec:levels}): they hold for s
 
 \begin{theorem}[Tool record; SEL-3]\label{thm:toolrecord}
 \leanref{\id{tool_record_correctness}, statement \id{ToolRecordCorrectness}}
-For a Tool whose commits satisfy T0--T3 from an empty record, in every retained history and for every end and key: at most one commit introduces an entry and at most one introduces a result; the result is stable afterwards; every ok-reply comes at or after the result and carries it; for non-repeatable functions an intent with the same request precedes it; and an open intent with no result identifies exactly the uncertain keys. The statement holds after restores, since a retained history is extended only by later commits. \status{Mechanized}
+For a Tool whose commits satisfy T0--T3 from an empty record, in every retained history and for every end and key: at most one commit introduces an entry and at most one introduces a result; the result is stable afterwards; every ok-reply comes at or after the result and carries it; for non-repeatable functions an intent with the same request precedes it; an open intent with no result identifies exactly the uncertain keys; a released key takes no new entry (no new invocation is recorded; external effects remain the external hypotheses'), and a closed end takes no new entry. The result is stable unless its key is released or the end's channel is closed. The statement holds after restores, since a retained history is extended only by later commits. \status{Mechanized}
 \end{theorem}
+
+A commit closes an end's channel when it closes that name and has not allocated it earlier in the commit; its realized close is then of the actual channel, whatever local names the program uses. On every CEM run from initial names, no retained view after such a close holds an end of the closed channel, without canonical names: the name was live before the close, and no name is allocated twice in the journal (G3).
 
 \begin{theorem}[Call correspondence; SEL-4]\label{thm:callcorr}
 \leanref{\id{call_correspondence}, statement \id{CallCorrespondence}}
@@ -1496,7 +1514,7 @@ If a commit of executor $a$ under a right acquired at $\alpha$ reads a message t
 
 \begin{theorem}[Principal-bound ingress and authorized observation; SEL-2, SEL-16]\label{thm:ingress}
 \leanref{\id{ingress_record_correctness}, \id{visible_status_authorized}, \id{visible_result_authorized}}
-For a User executor meeting its contract, every committed external input is principal-bound authorized; per key, the ingress record is monotone, at most one commit dispatches, and that dispatch is grounded in an earlier or simultaneous acceptance of the same request; and every status or result visible through the External API concerns an input authorized for the executor's principal and is visible only to that principal or an observer the policy admits. \status{Mechanized: SEL-16 and authorized observation; principal-bound ingress (SEL-2 for $U$) derived from the contract}
+For a User executor meeting its contract, every committed external input is principal-bound authorized; per key, an accepted input is dropped and a dispatched entry removed only once the principal's acknowledgement retires the key, a retired key is never dispatched, at most one commit dispatches, and that dispatch is grounded in an earlier or simultaneous acceptance of the same request; and every status or result visible through the External API concerns an input authorized for the executor's principal and is visible only to that principal or an observer the policy admits. \status{Mechanized: SEL-16 and authorized observation; principal-bound ingress (SEL-2 for $U$) derived from the contract}
 \end{theorem}
 
 \begin{theorem}[Registry structure; SEL-11 (a), (b), SEL-12, SEL-13, SEL-14]\label{thm:stdregistry}
@@ -1543,6 +1561,7 @@ RegistryCreate & a standard registry's create spawns a typed child, registers it
 CredentialFlow & a credential acquired from the Auth Service through a pending flow and used for an MCP call; another resource refused\\
 WorkspaceScopes & narrowing, transfer of the narrowed end, reads within and outside scope, an attachment credential, a narrowing not below refused; SEL-6 applied\\
 Recovery, Confinement & a Tool commit failing after its external call; keyed retry; restore and declared uncertainty; SEL-21 applied, and a transfer outside $H$ falsifying its hypothesis exactly where it occurs\\
+ToolRelease, IngressRetirement, ReleaseLifetime, AcknowledgedCancellation, ResultRetirement & a released Tool result removed and a duplicate call of the released key refused; the caller's end handed to the Tool, the channel closed and its ends' record and release bound dropped, with T0--T3 on the Tool's retained history; an accepted request cancelled and a dispatched entry removed by the principal's acknowledgement, the retired key not admitted again; a task result removed with its retired key and not recorded again from a duplicate reply\\
 \bottomrule
 \end{tabularx}
 \caption{SEL's realization runs (acceptance criteria S5-A--S5-H of the specification and the interface realization runs).}
@@ -1627,6 +1646,11 @@ Transport, D-T & \id{local_execution_realizable} (\id{Distributed/Proofs/Transpo
 Applicable commit, D-T at the DEM & \id{commit_applicable} (\id{Distributed/Proofs/Transport.lean}) & Mechanized\\
 At-most-once commit, D-3 & \id{at_most_once} (\id{Distributed/Proofs/Rights.lean}) & Mechanized\\
 Projection to EM, D-1 & \id{projects_to_em_reachable} (\id{Distributed/Proofs/Rights.lean}) & Mechanized\\
+Store representation, D-R2 & \id{representation_complete}, \id{representation_sound}, \id{representation_sufficient} (\id{Distributed/Proofs/Representation.lean}) & Mechanized\\
+Bounded history, D-R5--D-R7 & \id{horizon_represents}, \id{horizon_records}, \id{issued_watermark}, \id{horizon_store_sufficient} (\id{Distributed/Proofs/Retention.lean}) & Mechanized\\
+Commutation of commits, D-A6 & \id{commits_commute} (\id{Distributed/Proofs/CommitCommutation.lean}) & Mechanized\\
+Locality of transitions, D-F1--D-F3 & \id{commit_frame}, \id{frame_step}, \id{frame_step_same_journal} (\id{Distributed/Proofs/Frame.lean}) & Mechanized\\
+Distributed refinement, D-S1--D-S3 & \id{segment_refines}, \id{segment_refines_of_representations}, \id{segment_restore} (\id{Distributed/Proofs/Refinement.lean}), \id{segment_refines_cem} (\id{CEM/Proofs/Segment.lean}) & Mechanized\\
 Type stability, S-1 & \id{type_stability} (\id{Specialized/Proofs/Guarantees.lean}) & Mechanized\\
 Name freshness, G3 & \id{prescribed_names_fresh} (\id{CEM/Proofs/Freshness.lean}) & Mechanized\\
 Message provenance, G5 & \id{message_provenance} (\id{CEM/Proofs/Provenance.lean}) & Mechanized\\
@@ -1675,7 +1699,7 @@ E: External Provisioning & External creation, return of endpoints, fresh-activat
 \end{table}
 
 \subsection{Reproducibility}
-The four verification checks are a successful build (164 jobs), an axiom audit in which every one of the 790 reports of \texttt{lean/Checks.lean} shows only \id{propext} and \id{Quot.sound}, successful kernel checking of the whole library with \id{leanchecker}, and no \id{sorry}, \id{admit} or \id{axiom} in the library. Appendix~\ref{app:repro} gives the commands to reproduce them from the tagged source. They establish that the stated theorems are proved in Lean from the stated definitions; they are not a measure of the adequacy of the definitions, and not a validation of the model against its purpose.
+The four verification checks are a successful build (207 jobs), an axiom audit in which every one of the 990 reports of \texttt{lean/Checks.lean} shows only \id{propext} and \id{Quot.sound}, successful kernel checking of the whole library with \id{leanchecker}, and no \id{sorry}, \id{admit} or \id{axiom} in the library. Appendix~\ref{app:repro} gives the commands to reproduce them from the tagged source. They establish that the stated theorems are proved in Lean from the stated definitions; they are not a measure of the adequacy of the definitions, and not a validation of the model against its purpose.
 
 \section{Guarantees, assumptions and limitations}\label{sec:guarantees}
 Table~\ref{tab:guarantees} collects in one place what the model guarantees and under what assumptions; the model sections mention only the limits specific to them. Its statements are of three kinds:
@@ -1820,6 +1844,7 @@ Local view (Observe) & a worker receives only its executor's view\\
 Local-to-global realization & permitted interference forces no recomputation\\
 \id{Executable}, empty commit, no lost wakeup (D-W) & an executor with nothing to do need not be activated until its context changes\\
 Explicit committed state & no re-execution of interrupted program code\\
+Store representation, restorable points (DEM D13) & no raw history kept: summaries at the points kept restorable, and the accumulated arrivals at the endpoints of held views; under a horizon, a base summary and the records after it\\
 Registry and provider as ordinary programs & no separate engine per system function\\
 Pure agents; external work only in service executors & agent activations hold no external calls; services can be placed and scaled separately\\
 Environments as capabilities & configuration changed by committed executions\\
@@ -1838,7 +1863,7 @@ The scope of restore matters as much. Journal and restore are defined for the wh
 \section{Conclusion}\label{sec:conclusion}
 Entelia gives a mathematical construction for distributed execution of arbitrary programs and for their composition into systems, with structural safety for every legal run and program and composition guarantees under stated conformance and composition hypotheses. Each model answers one part of the problem of Section~\ref{sec:problem}: the Foundations fix resource and authority structure; EM makes executions atomic and history replayable; DEM preserves that semantics under independent workers and asynchronous change, by realizing executions computed on earlier views; SEM separates program meaning from structural legality; CEM fixes the concrete execution and messaging contract; and Core expresses system management as ordinary programs. The Standard Program Model connects event-driven state machines to this contract without a new execution model per domain. The Standard Executor Library then fixes, as ordinary programs and contracts, what independently developed sessions, agents, tools and services must agree on: one call protocol and one tool contract for every external function, standard registries, principal-bound user ingress, authorization and user interaction as services, scoped workspaces, under the external hypotheses it states.
 
-What v0.1.1 establishes is that the rules by which applications execute, communicate, obtain capabilities, compose, recover and interoperate are explicit, reusable and mechanically checked, with their hypotheses stated, from the resource machines to the standard library a developer builds on. It is the baseline for application systems, and it fixes the responsibilities that any realization must meet: the engine's execution contract, and the external hypotheses of SEL's services.
+What v0.1.2 establishes is that the rules by which applications execute, communicate, obtain capabilities, compose, recover and interoperate are explicit, reusable and mechanically checked, with their hypotheses stated, from the resource machines to the standard library a developer builds on. It is the baseline for application systems, and it fixes the responsibilities that any realization must meet: the engine's execution contract, and the external hypotheses of SEL's services.
 
 The purpose behind it is a small and dependable execution machine that can be used where ample resources and stable infrastructure cannot be assumed. AI agents are an important application of that machine; dynamic composition of agent systems uses its composition ability, and SEL gives them standard interfaces that keep developer and user experience consistent and authorized; the formal model defines what correct execution means. The next step is a realization, a lightweight engine with a language-independent worker protocol, together with the evidence that it meets the contract.
 
@@ -1977,7 +2002,7 @@ The following reproduces the four verification checks from the tagged source. It
 \begin{verbatim}
 git clone https://github.com/adventibus/entelia-formal.git
 cd entelia-formal
-git checkout v0.1.1
+git checkout v0.1.2
 \end{verbatim}
 \item The toolchain is pinned in \texttt{lean/lean-toolchain} (\id{leanprover/lean4:v4.35.0}); \texttt{elan} installs it on first use. The library has no external dependencies.
 \item Run all four checks with the project's script, which prints \texttt{GATES PASS} on success:
@@ -2000,8 +2025,8 @@ Expected: the build and the kernel check exit with status 0; every \texttt{\#pri
 \toprule Topic & Pinned source entry points \\\midrule
 Design and overview & \src{DESIGN_PRINCIPLES.md}{Design principles}, \src{spec/overview.md}{overview} \\
 Foundations & \src{spec/foundations.md}{Definitions and theorems 0--7}; \dirsrc{lean/Entelia/Foundation}{Foundation modules} \\
-EM & \src{spec/execution.md}{E0--E12}; \dirsrc{lean/Entelia/Execution}{Execution modules} \\
-DEM & \src{spec/distributed.md}{D0--D12}; \dirsrc{lean/Entelia/Distributed}{Distributed modules} \\
+EM & \src{spec/execution.md}{E0--E14}; \dirsrc{lean/Entelia/Execution}{Execution modules} \\
+DEM & \src{spec/distributed.md}{D0--D15}; \dirsrc{lean/Entelia/Distributed}{Distributed modules} \\
 SEM & \src{spec/specialized.md}{S0--S10}; \dirsrc{lean/Entelia/Specialized}{Specialized modules} \\
 CEM & \src{spec/cem.md}{K0--K11}; \dirsrc{lean/Entelia/CEM}{CEM modules} \\
 Core & \src{spec/core.md}{C0--C12}; \dirsrc{lean/Entelia/Core/Contract}{Contracts}, \dirsrc{lean/Entelia/Core/Witness}{witnesses}, \dirsrc{lean/Entelia/Core/Bootstrap}{bootstrap} \\
@@ -2014,16 +2039,16 @@ Verification & \src{lean/Checks.lean}{Axiom checks}; \src{reports/naming/audit/g
 
 \clearpage\begin{thebibliography}{99}\raggedright
 \item[] \textbf{Entelia specification sources}
-\bibitem{overview} Entelia Formal Specification. \emph{Overview}, version 0.1.1, December 10, 2026. \src{spec/overview.md}{Pinned source}.
-\bibitem{principles} Entelia Formal Specification. \emph{Architectural and Formalization Principles}, version 0.1.1. \src{DESIGN_PRINCIPLES.md}{Pinned source}.
-\bibitem{foundations} Entelia Formal Specification. \emph{Mathematical Foundations ($\M_0$--$\M_5$)}, version 0.1.1. \src{spec/foundations.md}{Pinned source}.
-\bibitem{em} Entelia Formal Specification. \emph{Execution Machine}, version 0.1.1. \src{spec/execution.md}{Pinned source}.
-\bibitem{dem} Entelia Formal Specification. \emph{Distributed Execution Machine}, version 0.1.1. \src{spec/distributed.md}{Pinned source}.
-\bibitem{sem} Entelia Formal Specification. \emph{Specialized Executor Machine}, version 0.1.1. \src{spec/specialized.md}{Pinned source}.
-\bibitem{cem} Entelia Formal Specification. \emph{Concrete Executor Machine}, version 0.1.1. \src{spec/cem.md}{Pinned source}.
-\bibitem{core} Entelia Formal Specification. \emph{Entelia-Core}, version 0.1.1. \src{spec/core.md}{Pinned source}.
-\bibitem{sel} Entelia Formal Specification. \emph{Entelia-SEL (Standard Executor Library)}, version 0.1.1. \src{spec/sel.md}{Pinned source}.
-\bibitem{example} Entelia Formal Specification. \emph{Entelia Example System (design goals)}, design document, version 0.1.1. \src{spec/example-system.md}{Pinned source}.
+\bibitem{overview} Entelia Formal Specification. \emph{Overview}, version 0.1.2, December 16, 2026. \src{spec/overview.md}{Pinned source}.
+\bibitem{principles} Entelia Formal Specification. \emph{Architectural and Formalization Principles}, version 0.1.2. \src{DESIGN_PRINCIPLES.md}{Pinned source}.
+\bibitem{foundations} Entelia Formal Specification. \emph{Mathematical Foundations ($\M_0$--$\M_5$)}, version 0.1.2. \src{spec/foundations.md}{Pinned source}.
+\bibitem{em} Entelia Formal Specification. \emph{Execution Machine}, version 0.1.2. \src{spec/execution.md}{Pinned source}.
+\bibitem{dem} Entelia Formal Specification. \emph{Distributed Execution Machine}, version 0.1.2. \src{spec/distributed.md}{Pinned source}.
+\bibitem{sem} Entelia Formal Specification. \emph{Specialized Executor Machine}, version 0.1.2. \src{spec/specialized.md}{Pinned source}.
+\bibitem{cem} Entelia Formal Specification. \emph{Concrete Executor Machine}, version 0.1.2. \src{spec/cem.md}{Pinned source}.
+\bibitem{core} Entelia Formal Specification. \emph{Entelia-Core}, version 0.1.2. \src{spec/core.md}{Pinned source}.
+\bibitem{sel} Entelia Formal Specification. \emph{Entelia-SEL (Standard Executor Library)}, version 0.1.2. \src{spec/sel.md}{Pinned source}.
+\bibitem{example} Entelia Formal Specification. \emph{Entelia Example System (design goals)}, design document, version 0.1.2. \src{spec/example-system.md}{Pinned source}.
 \item[] \textbf{Related work}
 \bibitem{agha} G. Agha. \emph{Actors: A Model of Concurrent Computation in Distributed Systems}. MIT Press, 1986. \href{https://doi.org/10.7551/mitpress/1086.001.0001}{DOI}.
 \bibitem{dennis} J. B. Dennis and E. C. Van Horn. Programming semantics for multiprogrammed computations. \emph{Communications of the ACM}, 9(3):143--155, 1966. \href{https://doi.org/10.1145/365230.365252}{DOI}.

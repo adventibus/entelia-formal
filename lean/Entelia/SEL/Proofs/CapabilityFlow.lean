@@ -131,6 +131,7 @@ theorem cemStep_journal {s s' : DEMState W X U E C} {l : Label W X U E C} (h : C
   cases h with
   | other h hne =>
     cases h with
+    | forget => exact Or.inl rfl
     | acquire => exact Or.inl rfl
     | release => exact Or.inl rfl
     | revoke => exact Or.inl rfl

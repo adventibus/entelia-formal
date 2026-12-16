@@ -1,6 +1,6 @@
 # Entelia — Overview
 
-**Formal specification v0.1.1: Foundations, EM, DEM, SEM, CEM, Entelia-Core and Entelia-SEL.** · Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
+**Formal specification v0.1.2: Foundations, EM, DEM, SEM, CEM, Entelia-Core and Entelia-SEL.** · Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
 
 ## 1. Purpose and the mathematical models
 
@@ -108,8 +108,9 @@ The relations differ in kind. Only the Foundations are a chain of one-step refin
 | $\mathsf M_{i+1}\to\mathsf M_i$, $i<5$ | one-step refinement | An embedding $\iota$ with $s\to_{i+1}t\Rightarrow\iota(s)\to_i\iota(t)$ (Definition 0.3); composed into $\mathsf M_5\preceq\mathsf M_0$. | yes (`Foundation/Hierarchy.lean`) |
 | EM $\to\mathsf M_5$, commit | finite execution path | The projection $\pi(M,J,\eta)=M$ maps one commit to a finite legal $\mathsf M_5$ path of one executor: $k\to_E^{\mathrm{commit}}k'\Rightarrow\pi(k)\to_5^{*}\pi(k')$ (E-A2). Intermediate states of the path are not EM states. | yes |
 | EM $\to\mathsf M_5$, restore | restoration | A restore is not a forward execution. It yields $\operatorname{Replay}(M_0,J[{:}i])$, the state committed at that journal boundary, with a legal prefix and $\operatorname{Valid}_E$ (E-D1, E-D2). | yes |
-| DEM $\to$ EM, transitions | stuttering projection | The projection $e\mapsto k_e$ maps every DEM transition to no change (acquire, release, revoke), an EM commit, an EM empty commit or an EM restore (D-1); every reachable DEM state has a reachable EM state (D-1 corollary). | yes |
+| DEM $\to$ EM, transitions | stuttering projection | The projection $e\mapsto k_e$ maps every DEM transition to no change (acquire, release, revoke, forget), an EM commit, an EM empty commit or an EM restore (D-1); every reachable DEM state has a reachable EM state (D-1 corollary). | yes |
 | DEM $\to$ EM, realization | realization | A local execution built on an activation's view is realized as an EM commit on the actual, later state, with the arrivals since observation kept exactly (D-T, D-T exactness, D-I, D-T at the DEM); every local execution under a held right is committable. Every held right stays related to the actual state (D-4, from D-V1 and D-V2). | yes |
+| DEM, Store | representation | The Store's representation (summaries at restorable points, rights, issued identities, accumulated arrivals; no journal) has exactly the DEM's transitions, with the same appended records, at every reachable state (D-R2). Under a horizon, a base summary, the records after it and a counter of issued identities suffice (D-R5–D-R7). | yes |
 | CEM $\to$ SEM | instantiation | The CEM fixes $\mathcal I_{\mathrm{CEM}}$ (types open) and its execution contract; every SEM result holds for it. | yes (`CEM/`): G2–G6 |
 | Core $\to$ CEM | composition | Core's programs are SEM programs on the CEM (P-1); its bootstrap is a CEM initial configuration; its theorems use the CEM's as lemmas. | yes (`Core/`) |
 | SEL $\to$ Core | ordinary programs | SEL's programs are Standard Programs or SEM programs on the CEM, composed under Core's contracts; SEL changes no Core definition or theorem. | yes (`SEL/`): SEL-3, SEL-4, SEL-6, SEL-10 item 1, SEL-11–SEL-16, SEL-18, SEL-21 in Lean (some in part), the others derived (`sel.md` SEL20, SEL21.2) |
@@ -131,7 +132,7 @@ Statements and sections are labelled by model: E-… and E0–E12 for the EM, D-
 | DEM: preserving Executable | Done ([`distributed.md`](distributed.md) D12): self-targets in the Foundation (Rules 4.12, 5.5, 5.6), D-I, every `LocalExecutionAtCount` under a held right committable, acquire requires `Executable`, the empty commit under every held right, D-W |
 | SEM specification, Lean, concrete run | Done: specialization and conformance ([`specialized.md`](specialized.md) S8, S10) |
 | CEM specification, Lean, concrete run | Done ([`cem.md`](cem.md) K10, K11) |
-| Entelia-Core specification and Lean | Done ([`core.md`](core.md)): System Model (C0–C8), Programming Model (C9), Interfaces (C10), witnesses and formalization (C11, C12); contracts, witnesses and realization runs A–E formalized (C12.3) |
+| Entelia-Core specification and Lean | Done ([`core.md`](core.md)): System Model (C0–C8), Programming Model (C9), Interfaces (C10), witnesses and formalization (C11, C12); contracts, witnesses and realization runs A–F formalized (C12.3) |
 | Core API specification | In `entelia` (§1.1), not part of this formal specification |
 | Entelia-SEL specification, Lean, witnesses, acceptance runs | Done ([`sel.md`](sel.md) SEL20–SEL22) |
 

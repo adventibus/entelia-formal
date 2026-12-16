@@ -1623,7 +1623,7 @@ theorem user_creation (t : Nat) (d : D) (hd : creationData M0 (stateAt M0 tr t).
   subst hd'
   exact ueDec_enc u0
 
-/-- SEL7.3 on the run for `U`: I0–I4 (`UserExecutor.Contract`: monotone record, dispatch from
+/-- SEL7.3 on the run for `U`: I0–I4 (`UserExecutor.Contract`: record retention, dispatch from
     acceptance, stable principal, delegations granted, routes from bindings) and the delegated
     responses, on its retained histories at every prefix of the run
     (`UserExecutorWitness.satisfies_contract_throughout`). -/
@@ -1634,7 +1634,7 @@ theorem user_satisfies_contract_throughout :
     (fun t _ d hd => ⟨u0, user_creation t d hd⟩) user_translations
 
 /-- SEL7.3 task results on the run for `U` (`UserExecutorWitness.results_grounded`): a recorded
-    result is kept, and a new one is a reply for its key read through the endpoint of the
+    result is kept or removed with its key retired, and a new one is a reply for its key read through the endpoint of the
     original dispatch for that key, written in an earlier commit. -/
 theorem user_results_grounded_throughout :
     SatisfiedThroughout (fun h => WU.executor.ResultsGrounded WU.taskResults h) creU tr := by

@@ -10,6 +10,7 @@ Design and formalization rules: [`DESIGN_PRINCIPLES.md`](DESIGN_PRINCIPLES.md) (
 |---|---|---|
 | **0.1.0** | released 2026-12-08 ([`docs/releases/0.1.0.md`](docs/releases/0.1.0.md)) | Foundations, EM, DEM, SEM, CEM and Entelia-Core, specified, mechanized and closed |
 | **0.1.1** | released 2026-12-10 ([`docs/releases/0.1.1.md`](docs/releases/0.1.1.md)) | adds Entelia-SEL (specification, Lean, witnesses, acceptance runs) and consolidates the documents; the lower models and Core are unchanged |
+| **0.1.2** | released 2026-12-16 ([`docs/releases/0.1.2.md`](docs/releases/0.1.2.md)) | restorable points and the Store's representation: the DEM's Store keeps no journal (DEM D13, EM E13, E14); commutation, locality and distributed executions (DEM D14, D15, CEM K8); SEL: key release, closed ends and key retirement, which revise Tool T0, User executor I0, SEL-3 and SEL-16. Foundations and every SEM, CEM and Core statement unchanged |
 
 ## Documents
 
@@ -17,12 +18,12 @@ Design and formalization rules: [`DESIGN_PRINCIPLES.md`](DESIGN_PRINCIPLES.md) (
 |---|---|---|---|
 | [`spec/overview.md`](spec/overview.md) | Purpose, the models and their relations, verification state | — | current |
 | [`spec/foundations.md`](spec/foundations.md) | **Mathematical Foundations** ($\mathsf M_0$–$\mathsf M_5$): State, Executor, Concurrent, Private, Channel and Capability Channel Machines | `lean/Entelia/Foundation/` | v0.1.0, proved |
-| [`spec/execution.md`](spec/execution.md) | **EM**: atomic unit executions, journal, replay, restore, Worker semantics (E12) | `lean/Entelia/Execution/` | v0.1.0, proved except the optional E-A3 |
-| [`spec/distributed.md`](spec/distributed.md) | **DEM**: execution rights, local views, realization on the actual state, durability, preserving Executable (D12) | `lean/Entelia/Distributed/` | v0.1.0, proved |
+| [`spec/execution.md`](spec/execution.md) | **EM**: atomic unit executions, journal, replay, restore, Worker semantics (E12) | `lean/Entelia/Execution/` | v0.1.0, proved except the optional E-A3; summaries E13 and E14 in 0.1.2 |
+| [`spec/distributed.md`](spec/distributed.md) | **DEM**: execution rights, local views, realization on the actual state, durability, preserving Executable (D12), restorable points and the Store's representation (D13), commutation of commits (D14), locality and distributed executions (D15) | `lean/Entelia/Distributed/` | v0.1.0, proved; D13–D15 in 0.1.2 |
 | [`spec/specialized.md`](spec/specialized.md) | **SEM**: typed executors, programs, dispatch and conformance | `lean/Entelia/Specialized/` | v0.1.0, proved |
-| [`spec/cem.md`](spec/cem.md) | **CEM**: the SEM as the common execution environment: data, open types, the uniform execution contract, interfaces, initial configurations | `lean/Entelia/CEM/` | v0.1.0, proved |
-| [`spec/core.md`](spec/core.md) | **Entelia-Core**: Standard Program Model, contracts X1, X2, P, R, environments E0–E3, bootstrap, User, Root, Generic Provider and Registry witnesses, runs A–E | `lean/Entelia/Core/` | v0.1.0, closed |
-| [`spec/sel.md`](spec/sel.md) | **Entelia-SEL**: authorization, calls, Tool, standard environment, configured provisioning, Session and User executor, discovery, Auth Service, User Interaction, Workspace, Sandbox, Agent, external functionality, confinement; runs S5-A–S5-H | `lean/Entelia/SEL/` | v0.1.1, complete |
+| [`spec/cem.md`](spec/cem.md) | **CEM**: the SEM as the common execution environment: data, open types, the uniform execution contract, interfaces, initial configurations | `lean/Entelia/CEM/` | v0.1.0, proved; K8 in 0.1.2 |
+| [`spec/core.md`](spec/core.md) | **Entelia-Core**: Standard Program Model, contracts X1, X2, P, R, environments E0–E3, bootstrap, User, Root, Generic Provider and Registry witnesses, runs A–F | `lean/Entelia/Core/` | v0.1.0, closed; run F in 0.1.2 |
+| [`spec/sel.md`](spec/sel.md) | **Entelia-SEL**: authorization, calls, Tool, standard environment, configured provisioning, Session and User executor, discovery, Auth Service, User Interaction, Workspace, Sandbox, Agent, external functionality, confinement; runs S5-A–S5-H | `lean/Entelia/SEL/` | v0.1.1, complete; release, closed ends and retirement in 0.1.2 |
 | [`spec/example-system.md`](spec/example-system.md) | Design goals of the target application; not a formal model | — | design document |
 | [`DESIGN_PRINCIPLES.md`](DESIGN_PRINCIPLES.md) | Design and formalization principles | — | current |
 | [`reports/`](reports/) | Development records: proposals, reviews, audits, the rationale for the current EM and DEM ([`reports/2026-12-05-redesign-rationale.md`](reports/2026-12-05-redesign-rationale.md)), the development history ([`reports/development-history.md`](reports/development-history.md)), the naming glossary ([`reports/naming/proposal.md`](reports/naming/proposal.md) §2) | — | records |

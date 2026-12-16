@@ -101,6 +101,9 @@ def executor : UserExecutor E Msg K Usr Cl Q Key Inp Rcpt Act Tgt where
   delegations d u q := ∃ x, W.decode d = some x ∧ (u, q) ∈ x.delegations
   delegate := W.delegate
   record d κ := (W.decode d).bind fun x => findKey κ x.record
+  retired _ _ := False
+  acknowledged _ _ := False
+  acknowledges _ _ := False
   route d t p := ∃ x, W.decode d = some x ∧ ∃ b, (t, p, b) ∈ x.routes
   lookups d κ := (W.decode d).bind fun x => findKey κ x.lookups
   binding := W.binding
@@ -611,11 +614,16 @@ theorem satisfies_contract : W.executor.Contract h where
     obtain ⟨x, hx, ⟨-, hv0⟩ | ⟨wi, xk, o, x', Λ'', F, T, hw, hv', hx'⟩⟩ := commit_states hget h0 hl hB hcm
     · rw [hv0] at hv; cases hv
       rw [record_of hx]
-      exact ⟨fun _ _ h => h, fun _ h => .inl h, fun hn e he => by rw [hn] at he; cases he⟩
+      exact ⟨fun _ _ h => .inl h, fun _ h => .inl h, fun hn e he => (by rw [hn] at he; cases he), fun h => h,
+        fun h => h.elim⟩
     · rw [hv'] at hv; cases hv
       rw [record_of hx, record_of hx']
       obtain ⟨h1, h2, h3⟩ := record_step F (transition_record T κ)
-      exact ⟨h1, h2, fun hn e he => admits_bound hx (h3 hn e he)⟩
+      refine ⟨fun m r h => .inl (h1 m r h), fun m h => ?_, fun hn e he => ⟨fun h => h, admits_bound hx (h3 hn e he)⟩,
+        fun h => h, fun h => h.elim⟩
+      rcases h2 m h with h | ⟨r, h⟩
+      · exact .inl h
+      · exact .inr (.inl ⟨r, h, fun h => h⟩)
   dispatch := by
     intro cm hcm κ
     obtain ⟨x, hx, ⟨hne, hv0⟩ | ⟨wi, xk, o, x', Λ', F, T, hw, hv', hx'⟩⟩ := commit_states hget h0 hl hB hcm
@@ -1004,8 +1012,8 @@ variable (hget : ∀ x, W.decode (W.enc x) = some x) {d0 : MessageMultiset Msg} 
 include hget h0 hS0 hl hB
 
 /-- **SEL7.3 task results for the witness**: on every linked history of its
-    commits from data that decode with no dispatch sent, recorded results are kept, and a new
-    result is a reply for its key read through the endpoint of the original dispatch for that
+    commits from data that decode with no dispatch sent, a recorded result is kept or removed
+    with its key retired (this witness retires no key), and a new result is a reply for its key read through the endpoint of the original dispatch for that
     key, written in an earlier commit. -/
 theorem results_grounded : W.executor.ResultsGrounded W.taskResults h := by
   intro k cm hk Λ' hv κ r
@@ -1015,7 +1023,7 @@ theorem results_grounded : W.executor.ResultsGrounded W.taskResults h := by
   by_cases hne : cm.steps = []
   · have hv0 : commitFinalView cm = some cm.view := by simp [commitFinalView, hne, viewAfterSteps]
     rw [hv0] at hv; cases hv
-    exact ⟨fun h => h, fun h1 h2 => absurd h1 h2⟩
+    exact ⟨.inl, fun h1 h2 => absurd h1 h2⟩
   obtain ⟨x0, wi, Λk, xk, evs, o, x', hx0, hi, ht, hw, r0, hlx⟩ := commit_shape (hB cm (List.mem_of_getElem? hk)) hne
   rw [hx] at hx0; injection hx0 with hx0; subst hx0
   have F := intake_facts hi
@@ -1040,7 +1048,7 @@ theorem results_grounded : W.executor.ResultsGrounded W.taskResults h := by
     · exact h'
     · rfl
   rw [hres _ _ hx, hres _ _ hx', hres']
-  refine ⟨hkept κ r, fun h1 h2 => ?_⟩
+  refine ⟨fun h => .inl (hkept κ r h), fun h1 h2 => ⟨fun hr => hr.elim, ?_⟩⟩
   rcases hnew κ r h1 with h | ⟨p, μ, u, hsnt, hrep, hrd⟩
   · exact absurd h h2
   obtain ⟨i, hi'⟩ := List.mem_iff_getElem?.1 hrd

@@ -183,6 +183,7 @@ theorem registrationInvariant_step (hv : Valid4 M0) {Reg : C → Endpoint E → 
   cases hst with
   | other h hne =>
     cases h with
+    | forget => exact ⟨hP, hW⟩
     | @acquire cre w x a hnone ha hex _ =>
       refine ⟨hP, fun r hr q hq => ?_⟩
       dsimp only at hr
