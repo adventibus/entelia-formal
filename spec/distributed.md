@@ -658,12 +658,12 @@ for $i<j$ with $\neg\mathrm{knows}(i,j)$:
 
 | Condition | Meaning | Status |
 |---|---|---|
-| right | $e_i,e_j$ act on different rights | exact: one right is one sequence of transitions (D-1) |
-| issue | different issued identities | exact |
+| right | $e_i,e_j$ act on different rights | required by this formulation: one right is one sequence of transitions (D-1) |
+| issue | different issued identities | required by this formulation |
 | executors | no executor acted for, created or ended by both | sufficient; two actions under one identity are already excluded by the right |
 | channels | on a channel both depend on, both only read and write | from E14: a read or close does not commute with a write |
 | neutral | an acquire's observed payloads absorb what $e_i$ writes to them | sufficient for D-S1; without it, the acquire's view need not agree with the run (`unabsorbed_disagrees`) |
-| identity | every commit before a known creation of $e_j$'s executor is known | exact: identities are journal positions |
+| identity | every commit before a known creation of $e_j$'s executor is known | required by this formulation: identities are journal positions |
 
 It is **valid** (`ValidSegment`) when, besides, every event is a DEM transition on its
 information, for the executor it names.
@@ -671,10 +671,20 @@ information, for the executor it names.
 | ID | Statement |
 |---|---|
 | D-S1 (refinement) | The events of a valid segment from a reachable state, in the selected order, form a DEM run: each is the DEM transition of its label; an acquire's view agrees with the one on its information; a commit's record is realized from the arrivals of the run. Its proof is D-F2 applied along the run, to the run of every knowledge-closed set of events. |
-| D-S2 (from representations) | A party need not replay its information: the $\operatorname{RepStep}$ of a representation of it on views (D13), with the event's records, right and identity, is its transition there; a coherent segment of such steps refines. |
+| D-S2 (from representations) | A party need not replay its information: the $\operatorname{RepStep}$ of a representation of it on views (D13), with the event's records, right and identity, is its transition there; a coherent segment of such steps refines. The representation is of the party's whole information; that information split among parties, each holding a part, is not covered. |
 | D-S3 (restores) | A restore of a segment's run reaches a reachable state with no right held; the next segment starts there. |
 
-The conditions are sufficient, not necessary. In the CEM, a segment whose non-empty commits choose
+The conditions are sufficient, not necessary. "Required by this formulation" means that the
+theorems as stated need the condition, given rights as single sequences and identities as journal
+positions; it is not a proof that every formulation of distributed executions needs it.
+
+A $\mathsf{forget}(i)$ event legal on its information is legal in the run, whose journal is at
+least as long. Its point $i$ is a position of the run's journal: when commits the party has not
+received come before position $i$ in the selected order, the prefix $J_{\le i}$ of the run is not
+the prefix the party saw. D-S1 makes the forget a DEM transition of the run; it does not say that
+the forgotten history is the one the party meant.
+
+In the CEM, a segment whose non-empty commits choose
 their right's allocation names refines to a CEM run (`spec/cem.md` K8).
 
 | Specification | Lean |

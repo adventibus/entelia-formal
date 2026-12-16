@@ -965,7 +965,7 @@ A DEM transition depends on a part of the state, its frame: for a commit, its ri
 \begin{enumerate}
 \item If an event is a transition at a reachable state and another reachable state agrees with it on the event's frame up to pending arrivals, the event is a transition there, its reads keeping the extra arrivals as remainder.
 \item Let events be applied by parties that have each received some earlier events, transitively, each event a transition on what its party received. If two events a party has not related by knowledge act on different rights, issues and executors, only read and write on the channels both depend on, an acquire's observation absorbs what it did not receive, and identities are known up to the creations it depends on, then the events, in one selected order, form a DEM run.
-\item A party need not replay what it received: a step of a representation of it on views decides the event. In the CEM, the run is a CEM run when every commit chooses its right's allocation names.
+\item A party need not replay what it received: a step of a representation of all it received, on views, decides the event (information split among parties is not covered). A forget legal on a party's information is legal in the run, but its point is a position of the run's journal, whose prefix need not be the one the party saw. In the CEM, the run is a CEM run when every commit chooses its right's allocation names.
 \end{enumerate}
 \status{Mechanized}
 \end{theorem}
