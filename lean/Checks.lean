@@ -274,6 +274,10 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Execution.replay_correct
 #print axioms Entelia.Execution.restore_correct
 #print axioms Entelia.Execution.identity_safety
+#print axioms Entelia.Execution.identitiesPath_channel_untouched
+#print axioms Entelia.Execution.identitiesPath_channel_reindex
+#print axioms Entelia.Execution.identitiesPath_executor_untouched
+#print axioms Entelia.Execution.identitiesPath_executor_reindex
 #print axioms Entelia.Execution.restriction_reachable
 
 -- E-L5: concrete run
@@ -376,6 +380,7 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Distributed.representsOnViews_drop_arrivals
 #print axioms Entelia.Distributed.arrivals_perm
 #print axioms Entelia.Distributed.representationAppend_arrivals
+#print axioms Entelia.Distributed.representationAppend_arrivals_unheld
 #print axioms Entelia.Distributed.represented_positions
 #print axioms Entelia.Distributed.repStep_length_le
 #print axioms Entelia.Distributed.forget_after
@@ -423,6 +428,7 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Distributed.represents_of_horizon_store
 #print axioms Entelia.Distributed.horizon_current
 #print axioms Entelia.Distributed.horizon_store_sufficient
+#print axioms Entelia.Distributed.Run.commit_after_forget
 #print axioms Entelia.Distributed.Run.horizon4
 #print axioms Entelia.Distributed.Run.horizon_under_held_rights
 #print axioms Entelia.Distributed.Run.sequential4
@@ -865,6 +871,11 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.SEL.Runs.IngressRetirement.entry_retired
 #print axioms Entelia.SEL.Runs.IngressRetirement.readmission_refused
 #print axioms Entelia.SEL.Runs.IngressRetirement.retired_after_dispatch
+#print axioms Entelia.SEL.Runs.ResultRetirement.contract
+#print axioms Entelia.SEL.Runs.ResultRetirement.results_grounded
+#print axioms Entelia.SEL.Runs.ResultRetirement.result_retired
+#print axioms Entelia.SEL.Runs.ResultRetirement.visible_grounded
+#print axioms Entelia.SEL.Runs.ResultRetirement.late_result_refused
 #print axioms Entelia.SEL.Witness.ReleasingToolWitness.releaseBound
 #print axioms Entelia.SEL.Witness.ReleasingToolWitness.satisfies_contract
 #print axioms Entelia.SEL.Witness.ReleasingToolWitness.wellFormed

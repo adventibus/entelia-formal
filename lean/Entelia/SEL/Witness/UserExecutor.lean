@@ -1023,7 +1023,7 @@ theorem results_grounded : W.executor.ResultsGrounded W.taskResults h := by
   by_cases hne : cm.steps = []
   · have hv0 : commitFinalView cm = some cm.view := by simp [commitFinalView, hne, viewAfterSteps]
     rw [hv0] at hv; cases hv
-    exact ⟨fun h => h, fun h1 h2 => absurd h1 h2⟩
+    exact ⟨.inl, fun h1 h2 => absurd h1 h2⟩
   obtain ⟨x0, wi, Λk, xk, evs, o, x', hx0, hi, ht, hw, r0, hlx⟩ := commit_shape (hB cm (List.mem_of_getElem? hk)) hne
   rw [hx] at hx0; injection hx0 with hx0; subst hx0
   have F := intake_facts hi
@@ -1048,7 +1048,7 @@ theorem results_grounded : W.executor.ResultsGrounded W.taskResults h := by
     · exact h'
     · rfl
   rw [hres _ _ hx, hres _ _ hx', hres']
-  refine ⟨hkept κ r, fun h1 h2 => ?_⟩
+  refine ⟨fun h => .inl (hkept κ r h), fun h1 h2 => ⟨fun hr => hr.elim, ?_⟩⟩
   rcases hnew κ r h1 with h | ⟨p, μ, u, hsnt, hrep, hrd⟩
   · exact absurd h h2
   obtain ⟨i, hi'⟩ := List.mem_iff_getElem?.1 hrd

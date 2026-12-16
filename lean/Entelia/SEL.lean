@@ -66,6 +66,7 @@ import Entelia.SEL.Runs.CredentialFlow
 import Entelia.SEL.Runs.WorkspaceScopes
 import Entelia.SEL.Runs.ToolRelease
 import Entelia.SEL.Runs.IngressRetirement
+import Entelia.SEL.Runs.ResultRetirement
 import Entelia.SEL.Runs.ReleaseLifetime
 import Entelia.SEL.Runs.AcknowledgedCancellation
 import Entelia.SEL.Proofs.Visibility

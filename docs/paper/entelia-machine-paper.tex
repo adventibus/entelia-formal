@@ -1561,7 +1561,7 @@ RegistryCreate & a standard registry's create spawns a typed child, registers it
 CredentialFlow & a credential acquired from the Auth Service through a pending flow and used for an MCP call; another resource refused\\
 WorkspaceScopes & narrowing, transfer of the narrowed end, reads within and outside scope, an attachment credential, a narrowing not below refused; SEL-6 applied\\
 Recovery, Confinement & a Tool commit failing after its external call; keyed retry; restore and declared uncertainty; SEL-21 applied, and a transfer outside $H$ falsifying its hypothesis exactly where it occurs\\
-ToolRelease, IngressRetirement, ReleaseLifetime, AcknowledgedCancellation & a released Tool result removed and a duplicate call of the released key refused; the caller's end handed to the Tool, the channel closed and its ends' record and release bound dropped, with T0--T3 on the Tool's retained history; an accepted request cancelled and a dispatched entry removed by the principal's acknowledgement, the retired key not admitted again\\
+ToolRelease, IngressRetirement, ReleaseLifetime, AcknowledgedCancellation, ResultRetirement & a released Tool result removed and a duplicate call of the released key refused; the caller's end handed to the Tool, the channel closed and its ends' record and release bound dropped, with T0--T3 on the Tool's retained history; an accepted request cancelled and a dispatched entry removed by the principal's acknowledgement, the retired key not admitted again; a task result removed with its retired key and not recorded again from a duplicate reply\\
 \bottomrule
 \end{tabularx}
 \caption{SEL's realization runs (acceptance criteria S5-A--S5-H of the specification and the interface realization runs).}

@@ -293,15 +293,17 @@ structure TaskResults (Msg Key Res : Type) where
   result : MessageMultiset Msg → Key → Option Res
   reply : Msg → Option (Key × Res)
 
-/-- SEL7.3: recorded task results are kept, and a result new at the end of
-    commit `k` is grounded in a reply for its key read in that commit through the endpoint a
+/-- SEL7.3: a recorded task result is kept, or removed with its key retired at the end of the
+    commit, as its record entry is (I0); and a result new at the end of commit `k` is for a key
+    not retired there and is grounded in a reply for its key read in that commit through the endpoint a
     dispatch for that key was written through in an earlier commit: the original dispatch, not
     the route recorded now (routes may have changed since). -/
 def ResultsGrounded {Res : Type} (R : TaskResults Msg Key Res) (h : List (CommittedExecution E C)) : Prop :=
   ∀ (k : Nat) cm, h[k]? = some cm → ∀ Λ', commitFinalView cm = some Λ' → ∀ κ r,
-    (R.result cm.view.data κ = some r → R.result Λ'.data κ = some r) ∧
+    (R.result cm.view.data κ = some r →
+      R.result Λ'.data κ = some r ∨ (R.result Λ'.data κ = none ∧ U.retired Λ'.data κ)) ∧
     (R.result Λ'.data κ = some r → R.result cm.view.data κ ≠ some r →
-      ∃ p μ, ReadsMessage cm p μ ∧ R.reply μ = some (κ, r) ∧
+      ¬ U.retired Λ'.data κ ∧ ∃ p μ, ReadsMessage cm p μ ∧ R.reply μ = some (κ, r) ∧
         ∃ j < k, ∃ cm' mo a, h[j]? = some cm' ∧ U.DispatchIn cm' κ mo p a)
 
 /-- What an observer may see of a User executor: the status of a key (its ingress record entry)
@@ -332,7 +334,7 @@ theorem visible_result_grounded {Res : Type} {R : TaskResults Msg Key Res} {poli
     (hvis : U.Visible R policy u Λ'.data (.result κ r)) (hnew : R.result cm.view.data κ ≠ some r) :
     ∃ p μ, ReadsMessage cm p μ ∧ R.reply μ = some (κ, r) ∧
       ∃ j < k, ∃ cm' mo a, h[j]? = some cm' ∧ U.DispatchIn cm' κ mo p a :=
-  (hR k cm hk Λ' hv κ r).2 hvis.1 hnew
+  ((hR k cm hk Λ' hv κ r).2 hvis.1 hnew).2
 
 /-- SEL10, delegated responses: the User executor writes a User Interaction response `(ι, u, r)`
     (`response`) only for an input `m` of its record, in the view or at the end of the commit,

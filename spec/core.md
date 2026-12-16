@@ -742,7 +742,7 @@ A general way of writing an executor program as the developer's intended state m
 
 $$\mathsf P=(S,D,\operatorname{Init},T,H)\ \xrightarrow{\ \text{translation}\ }\ (S_\tau,\operatorname{Init}_\tau,\mathcal B_\tau).$$
 
-It is not an executor type, not a new execution model and not mandatory. Its method is that of the Entelia agent model (`entelia` branch `0.0.2-dev`, `formal/lean/Entelia/Model/Agent.lean`: `Program`, `Commit`, `Handle`, `state_follows_graph`, `Phi_restores`), without that model's execution machinery (C9.6).
+It is not an executor type, not a new execution model and not mandatory. Its method is that of the Entelia agent model (repository `entelia-archive`, branch `0.0.2-dev`, `formal/lean/Entelia/Model/Agent.lean`: `Program`, `Commit`, `Handle`, `state_follows_graph`, `Phi_restores`), without that model's execution machinery (C9.6).
 
 *C9.1 Requirement.* A developer specifies a business state machine. Messages arrive asynchronously, from other executors or from outside through the Worker: requests, results, interrupts, additional input. The developer needs these guarantees, and CEM alone does not state them for a program:
 - graph conformance: every committed change of the business state follows the intended graph or an explicitly permitted handler edge;
