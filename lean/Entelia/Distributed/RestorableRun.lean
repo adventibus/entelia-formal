@@ -15,11 +15,19 @@
     every point up to the current one is forgotten. The held right still commits, its arrival
     taken from a representation on views; the new point is the only restorable one, and a
     restore to the forgotten current point is refused.
+  - Bounded history. From the state with both rights held, the horizon is moved to the current
+    point `2` by forgets, with the rights unchanged: only `2` is restorable, and every
+    representation derives its saved summaries from the base at `2` and no kept record. The
+    issued identities `{0, 1}` are the sequential counter `2`. With the horizon at `2`, the held
+    right commits; the Store keeps the base and the commit's record, from which the state at
+    `2` is rebuilt; a restore below the horizon is refused, and the restore to `2` returns the
+    run to that state with the base and no kept record.
 -/
 
 import Entelia.Distributed.Run
 import Entelia.Distributed.Proofs.Representation
 import Entelia.Distributed.Proofs.Locality
+import Entelia.Distributed.Proofs.Retention
 
 namespace Entelia.Distributed.Run
 
@@ -143,5 +151,146 @@ theorem commit_from_view_representation (r : Representation Nat Nat Nat Nat MaxN
   · rw [hR.arrivals cre0 _ rfl ⟨0, .pos⟩ (by decide : ownerOf k1.M ⟨0, .pos⟩ = some 0)]; exact arrivals_journal
   · obtain ⟨o, r', hst, hR', _⟩ := representationOnViews_complete valid_M0 reachable4c hR commit_after_forget
     exact ⟨o, r', hst, hR'⟩
+
+/-! ### Bounded history -/
+
+/-- Nothing is forgotten in the state with both rights held: the horizon is `0`. -/
+theorem horizon4 : HorizonAt s4 0 :=
+  ⟨Nat.zero_le _, fun _ => ⟨fun h => (h : False).elim, fun h => absurd h (Nat.not_lt_zero _)⟩⟩
+
+/-- The horizon moves to the current point `2` by forgets, with both rights held and unchanged:
+    only `2` stays restorable, the state is reachable, and every representation of it derives
+    its saved summaries from the base at `2`, keeping no record. -/
+theorem horizon_under_held_rights :
+    ∃ s', (distributed ℓ M0).Steps s4 s' ∧ HorizonAt s' 2 ∧ s'.right = s4.right ∧
+      (∀ i, Restorable s' i ↔ i = 2) ∧ DEMReachable ℓ M0 s' ∧
+      ∀ r : Representation Nat Nat Nat Nat MaxNat, Represents M0 r s' →
+        r.saved = horizonSaved (summarize M0 k2.J) 2 [] := by
+  obtain ⟨s', hs', hH, hk, hr, _⟩ := horizon_advance (ℓ := ℓ) (M0 := M0) 2 horizon4 (by decide)
+  have hreach : DEMReachable ℓ M0 s' := StateMachine.Steps.trans reachable4 hs'
+  have hlen : s'.k.J.length = 2 := by rw [hk]; decide
+  refine ⟨s', hs', hH, hr, fun i => ?_, hreach, fun r hR => ?_⟩
+  · rw [restorable_horizon hH, hlen]
+    exact ⟨fun h => Nat.le_antisymm h.2 h.1, fun h => ⟨Nat.le_of_eq h.symm, Nat.le_of_eq h⟩⟩
+  · rw [horizon_represents_of_reachable valid_M0 hreach hR hH, hk]
+    rfl
+
+/-- The issued identities of the state, `{1, 0}`, are the sequential counter `2`; every
+    representation keeps them as that counter. -/
+theorem sequential4 : SequentialIssue s4 2 := fun x => by
+  show ((False ∨ x = 1) ∨ x = 0) ↔ x < 2
+  constructor
+  · rintro ((h | h) | h) <;> first | exact h.elim | omega
+  · intro h; omega
+
+theorem issued_counter4 (r : Representation Nat Nat Nat Nat MaxNat) (hR : Represents M0 r s4) :
+    r.issued = fun x => x < 2 :=
+  issued_watermark hR sequential4
+
+/-! ### Bounded history: advance, commit, reconstruction, restore -/
+
+/-- After forgetting `0` and `1`, with both rights held, the horizon is the current point `2`. -/
+theorem horizon4b : HorizonAt s4b 2 := by
+  refine ⟨by decide, fun f => ?_⟩
+  show ((False ∨ f = 0) ∨ f = 1) ↔ f < 2
+  constructor
+  · rintro ((h | h) | h) <;> first | exact h.elim | omega
+  · intro h; omega
+
+theorem reachable4b : DEMReachable ℓ M0 s4b :=
+  StateMachine.Steps.trans reachable4 (.step ⟨_, forget0⟩ <| .single ⟨_, forget1⟩)
+
+def s5b : S := { s5 with forgotten := s4b.forgotten }
+
+/-- The held right commits under the horizon, with the commit of the full history. -/
+theorem commit_under_horizon : DEMStep ℓ M0 s4b (.commit cre0 0 0 0 lw0a) s5b :=
+  DEMStep.commit (a := 0) (ρ := id) (t := t0a) (r := some Λ0') rfl (by decide) ⟨localExecution0a, fun h => by simp [lw0a] at h⟩
+    ⟨⟨by
+        show GlobalStep.read ⟨0, .neg⟩ 3 5 =
+          GlobalStep.read ⟨0, .neg⟩ (0 + arrivals k2.J 1 cre0 (identities M0 k2.J).channel ⟨0, .pos⟩) 5
+        rw [arrival_hidden.2.2.2]; rfl, rfl, rfl⟩, exec0a⟩
+    ⟨cre0, exec0a, by decide, rfl, rfl⟩ ⟨Λ0', viewAfterCommit_id _, rfl⟩
+
+theorem reachable5b : DEMReachable ℓ M0 s5b :=
+  StateMachine.Steps.trans reachable4b (.single ⟨_, commit_under_horizon⟩)
+
+/-- The restore to the horizon point `2`, after the commit. -/
+def k3r : EMState Nat Nat MaxNat := ⟨replay M0 (k3.J.take 2), k3.J.take 2, k3.η + 1⟩
+def s6b : S := { k := k3r, right := fun _ => none, issued := s5b.issued,
+                 forgotten := fun f => s5b.forgotten f ∧ f < 2 }
+
+theorem restore_to_horizon : DEMStep ℓ M0 s5b (.restore 2) s6b :=
+  DEMStep.restore ⟨by decide, rfl⟩ fun h => by
+    rcases (show ((False ∨ 2 = 0) ∨ 2 = 1) from h) with (h | h) | h
+    · exact h.elim
+    · exact absurd h (by decide)
+    · exact absurd h (by decide)
+
+/-- The record of the commit under the horizon. -/
+def rec5 : Record Nat Nat MaxNat := ⟨0, cre0, t0a, none⟩
+
+/-- Bounded history on the run. With the horizon at `2` and both rights held:
+    - the held right commits, the horizon stays, and the restorable points are `2` and `3`;
+    - every representation then keeps the base at `2` and one kept record, the commit's;
+    - the state at the horizon point, rebuilt from that base, is the state the run had there;
+    - a restore below the horizon is refused, and the restore to `2` keeps the horizon, the
+      base and no kept record, and returns the run to that state. -/
+theorem bounded_history_run :
+    HorizonAt s5b 2 ∧ (∀ i, Restorable s5b i ↔ i = 2 ∨ i = 3) ∧
+    (∀ r : Representation Nat Nat Nat Nat MaxNat, Represents M0 r s5b →
+      r.saved = horizonSaved (summarize M0 k2.J) 2 [rec5] ∧
+      ((r.saved 2).map Summary.M) = some k2.M ∧
+      r.saved 3 = some ([rec5].foldl summaryStep (summarize M0 k2.J)) ∧ ((r.saved 3).map Summary.M) = some k3.M) ∧
+    (∀ s', ¬ DEMStep ℓ M0 s5b (.restore 1) s') ∧
+    HorizonAt s6b 2 ∧ s6b.k.M = k2.M ∧
+    (∀ r : Representation Nat Nat Nat Nat MaxNat, Represents M0 r s6b →
+      r.saved = horizonSaved (summarize M0 k2.J) 2 []) := by
+  have hH5 : HorizonAt s5b 2 := horizon_step horizon4b commit_under_horizon fun _ hc => by cases hc
+  have hlen5 : s5b.k.J.length = 3 := by decide
+  have hk2 : replay M0 k2.J = k2.M := (reachableFacts valid_M0 reachable4).replay
+  have htake : k3.J.take 2 = k2.J := List.take_append_of_le_length (by decide)
+  have hdrop : k3.J.drop 2 = [rec5] := by
+    show (k2.J ++ [rec5]).drop 2 = _
+    rw [List.drop_append_of_le_length (by decide)]; rfl
+  refine ⟨hH5, fun i => ?_, fun r hR => ?_, fun s' h => ?_, ?_, ?_, fun r hR => ?_⟩
+  · rw [restorable_horizon hH5, hlen5]
+    constructor
+    · rintro ⟨h1, h2⟩
+      rcases Nat.lt_or_ge i 3 with h | h
+      · exact Or.inl (by omega)
+      · exact Or.inr (by omega)
+    · rintro (rfl | rfl) <;> exact ⟨by decide, by decide⟩
+  · have hsaved := horizon_represents_of_reachable valid_M0 reachable5b hR hH5
+    have hJ : s5b.k.J = k3.J := rfl
+    rw [hJ, htake, hdrop] at hsaved
+    have h3 : r.saved 3 = some ([rec5].foldl summaryStep (summarize M0 k2.J)) := by
+      rw [hsaved]
+      show (if 2 ≤ 3 ∧ 3 ≤ 2 + 1 then some ((([rec5] : List (Record Nat Nat MaxNat)).take (3 - 2)).foldl
+        summaryStep (summarize M0 k2.J)) else none) = _
+      have hc : (2 ≤ 3 ∧ 3 ≤ 2 + 1) := by decide
+      simp only [hc]
+      rfl
+    have hr3 : Restorable s5b 3 := (restorable_horizon hH5 3).2 ⟨by decide, by rw [hlen5]; exact Nat.le_refl _⟩
+    have hk3 : replay M0 k3.J = k3.M := (reachableFacts valid_M0 reachable5b).replay
+    refine ⟨hsaved, ?_, h3, ?_⟩
+    · rw [hsaved]
+      show (if 2 ≤ 2 ∧ 2 ≤ 2 + 1 then some ((([rec5] : List (Record Nat Nat MaxNat)).take 0).foldl
+        summaryStep (summarize M0 k2.J)) else none).map Summary.M = some k2.M
+      have hc : (2 ≤ 2 ∧ 2 ≤ 2 + 1) := by decide
+      simp only [hc, List.take_zero, List.foldl_nil]
+      exact congrArg some hk2
+    · rw [(hR.saved 3).1 hr3]
+      show some (replay M0 (k3.J.take 3)) = some k3.M
+      rw [List.take_of_length_le (by rw [← hJ, hlen5]; exact Nat.le_refl _), hk3]
+  · obtain ⟨hHi, _⟩ := horizon_restore hH5 h
+    exact absurd hHi (by decide)
+  · exact horizon_step hH5 restore_to_horizon fun _ hc => by cases hc
+  · show replay M0 (k3.J.take 2) = k2.M
+    rw [htake, hk2]
+  · have hreach : DEMReachable ℓ M0 s6b :=
+      StateMachine.Steps.trans reachable5b (.single ⟨_, restore_to_horizon⟩)
+    rw [horizon_represents_restore hH5 restore_to_horizon hR (reachableFacts valid_M0 hreach).legal]
+    show horizonSaved (summarize M0 (k3.J.take 2)) 2 ((k3.J.drop 2).take (2 - 2)) = _
+    rw [htake]; rfl
 
 end Entelia.Distributed.Run

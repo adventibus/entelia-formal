@@ -37,6 +37,30 @@ variable {E Msg S Key Req Res : Type} [DecidableEq E] [DecidableEq Msg] [Decidab
 
 local notation "C" => MessageMultiset Msg
 
+/-- A standard program's translation closes no channel when its transitions close none: the
+    intake only reads and computes, and the final fragment only computes. -/
+theorem close_not_mem_translation {I : Instance E C} {τ : I.T} {P : StandardProgram I τ} {Λ : LocalView E C}
+    {w : List (LocalStep E C)} (hB : P.Translation Λ w)
+    (hT : ∀ Λk xk o x', P.T Λk xk o x' → ∀ e, LocalStep.close e ∉ o) (e : E) : LocalStep.close e ∉ w := by
+  obtain ⟨x0, -, ⟨rfl, -⟩ | ⟨wi, Λk, xk, evs, o, x', f, hi, ht, hf, rfl, -⟩⟩ := hB
+  · exact List.not_mem_nil
+  · have hwi : LocalStep.close e ∉ wi := by
+      refine StandardProgram.Intake.rec (motive := fun _ _ wi _ _ _ _ => LocalStep.close e ∉ wi) ?_ ?_ ?_ hi
+      · intro _ _; exact List.not_mem_nil
+      · intro _ _ _ _ _ _ _ _ _ _ _ _ _ ih
+        simp only [List.mem_cons, reduceCtorEq, false_or]; exact ih
+      · intro _ _ _ _ _ _ _ _ _ _ _ ih
+        simp only [List.mem_cons, reduceCtorEq, false_or]; exact ih
+    have ho : LocalStep.close e ∉ o := by
+      rcases ht with ⟨rfl, -, -⟩ | ht
+      · exact List.not_mem_nil
+      · exact hT _ _ _ _ ht e
+    have hf' : LocalStep.close e ∉ f := by
+      rcases hf with ⟨rfl, -⟩ | ⟨rfl, -⟩
+      · simp
+      · exact List.not_mem_nil
+    simp only [List.mem_append, not_or]; exact ⟨⟨hwi, ho⟩, hf'⟩
+
 /-- The state of the Tool witness: the Tool state `s`, the record as a list, and the queue of
     accepted calls. -/
 structure ToolState (S E Key Req Res : Type) where
@@ -116,7 +140,8 @@ def toState (x : ToolState S E Key Req Res) : Tool.State S E Key Req Res :=
 
 /-- The Tool the witness implements: its state is read from data by the witness's decoder. -/
 def tool : Tool E Msg S Key Req Res :=
-  ⟨W.F, W.effectClass, fun d => (W.decode d).map toState, W.protocol, W.accepts⟩
+  ⟨W.F, W.effectClass, fun d => (W.decode d).map toState, W.protocol, W.accepts, fun _ _ => False,
+    fun _ _ _ => False⟩
 
 /-- The protocol's reply messages decode as such. -/
 structure ProtocolReplies : Prop where
@@ -231,6 +256,23 @@ theorem terminate_not_mem_transition {Λk : LocalView E C} {xk x' : ToolState S 
   · simp [replySteps]
   · simp [replySteps]
   · simp [replySteps]
+
+/-- No transition closes a channel. -/
+theorem close_not_mem_transition {Λk : LocalView E C} {xk x' : ToolState S E Key Req Res} {o : List (LocalStep E C)}
+    (ht : (o = [] ∧ x' = xk) ∨ W.Transition Λk xk o x') (e : E) : LocalStep.close e ∉ o := by
+  rcases ht with ⟨rfl, -⟩ | ⟨_, _, -, rfl, -⟩ | ⟨_, _, _, _, -, -, rfl, -⟩ |
+      ⟨_, _, _, _, _, -, -, -, rfl⟩ | ⟨_, _, _, _, -, -, rfl⟩ | ⟨_, _, _, -, -, rfl⟩
+  · exact List.not_mem_nil
+  · exact List.not_mem_nil
+  · exact List.not_mem_nil
+  · simp [replySteps]
+  · simp [replySteps]
+  · simp [replySteps]
+
+/-- No commit of the witness closes a channel. -/
+theorem close_not_mem_commit {Λ : LocalView E C} {w : List (LocalStep E C)} (hB : (W.program I τ).Translation Λ w)
+    (e : E) : LocalStep.close e ∉ w :=
+  close_not_mem_translation hB (fun Λk xk o x' ht => close_not_mem_transition (W := W) (Λk := Λk) (xk := xk) (o := o) (x' := x') (.inr ht)) e
 
 /-- The shape of a non-empty commit of the witness: an intake from the decoded state, then no
     transition or one, then the final Compute of the new state. -/
@@ -442,7 +484,8 @@ def Summary (W : ToolWitness E Msg S Key Req Res) (h : List (CommittedExecution 
 
 /-- **T0–T3 from commit summaries.** -/
 theorem contract_of_summaries (hrep : W.ProtocolReplies) {h : List (CommittedExecution E C)}
-    (hsum : ∀ k c, h[k]? = some c → W.Summary h k c) : W.tool.Contract h where
+    (hsum : ∀ k c, h[k]? = some c → W.Summary h k c)
+    (hnc : ∀ c ∈ h, ∀ e, LocalStep.close e ∉ c.steps) : W.tool.Contract h where
   decode := by
     intro cm hcm
     obtain ⟨k, hk⟩ := List.mem_iff_getElem?.1 hcm
@@ -452,6 +495,8 @@ theorem contract_of_summaries (hrep : W.ProtocolReplies) {h : List (CommittedExe
     · rw [hv] at hv'; cases hv'; exact ⟨toState x', by simp [tool, hx']⟩
     · rw [hv] at hn; cases hn
   monotone := by
+    refine Tool.recordMonotone_of_unreleased _ (fun _ _ _ h => h) h
+      (fun _ ci cb hi hcl => hnc ci (List.mem_of_getElem? hi) cb.channel hcl.mem) ?_
     intro k cm st st' hk hv hf cb κ
     obtain ⟨x, hx, hc⟩ := hsum k cm hk
     rw [tool_viewState hx] at hv; cases hv
@@ -632,7 +677,7 @@ theorem satisfies_contract (hrep : W.ProtocolReplies) (hget : ∀ x, W.decode (W
     {x00 : ToolState S E Key Req Res} (h0 : W.decode d0 = some x00) (hR0 : x00.record = []) (hQ0 : x00.queue = [])
     {h : List (CommittedExecution E C)} (hl : Linked (some d0) h)
     (hB : ∀ c ∈ h, (W.program I τ).Translation c.view c.steps) : W.tool.Contract h :=
-  contract_of_summaries hrep (summary hget h0 hR0 hQ0 hl hB)
+  contract_of_summaries hrep (summary hget h0 hR0 hQ0 hl hB) (fun c hc => close_not_mem_commit (hB c hc))
 
 end ToolWitness
 

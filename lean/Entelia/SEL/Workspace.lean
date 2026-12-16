@@ -113,6 +113,8 @@ def tool : Tool E Msg S Key (Request Op Scope) (Result E Out Cred) where
   decode := W.decode
   protocol := W.protocol
   accepts := W.accepts
+  releases := fun _ _ => False
+  released := fun _ _ _ => False
 
 /-- The scope record of a commit's view. -/
 def viewScopes (cm : CommittedExecution E C) : Option (Endpoint E → Option Scope) := W.scopeRecord cm.view.data

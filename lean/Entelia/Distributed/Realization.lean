@@ -9,6 +9,7 @@
 -/
 
 import Entelia.Distributed.LocalExecution
+import Entelia.Execution.Shift
 
 namespace Entelia.Distributed
 
@@ -16,11 +17,6 @@ open Entelia.Foundation Entelia.Execution
 
 variable {U E C : Type} [DecidableEq U] [DecidableEq E] [CommMonoid C]
 
-/-- The values written to resource `q` by the steps of an execution. -/
-def writesTo (q : Endpoint E) : List (GlobalStep U E C) → C
-  | [] => 0
-  | .write q' _ v :: w => (if q' = q then v else 0) + writesTo q w
-  | _ :: w => writesTo q w
 
 /-- The record index of an allocation, `0` for genesis or unknown. -/
 def allocIndex : Option (ChannelIdentity E) → Nat

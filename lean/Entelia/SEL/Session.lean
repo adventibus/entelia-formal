@@ -169,7 +169,8 @@ end Ingress
 /-- SEL7.3: a User executor: the external relations, the credential, decision, action and target
     of an input, its principal and delegations read from data, the decision `delegate(u, q)` of
     an input that grants `u` a delegation covering `q`, its ingress record read from data, the
-    endpoint it recorded for a target (its route), its outstanding binding calls (`lookups κ =
+    keys it has retired (their entries may be removed, and they take no new input), the
+    acknowledgement inputs recorded in its data and the keys an input acknowledges, the endpoint it recorded for a target (its route), its outstanding binding calls (`lookups κ =
     some t`: the `lookup`/`resolve` call with key `κ` was made for target `t`, I3), the binding
     answers (`binding μ = some (κ, g)`: `μ` answers the call `κ` with the endpoint `g`), and the
     dispatch messages with their key and action. -/
@@ -183,6 +184,9 @@ structure UserExecutor (E Msg K Usr Cl Q Key Inp Rcpt Act Tgt : Type) where
   delegations : MessageMultiset Msg → Usr → Q → Prop
   delegate : Usr → Q → Q
   record : MessageMultiset Msg → Key → Option (Ingress.Entry Inp Rcpt)
+  retired : MessageMultiset Msg → Key → Prop
+  acknowledged : MessageMultiset Msg → Inp → Prop
+  acknowledges : Inp → Key → Prop
   route : MessageMultiset Msg → Tgt → Endpoint E → Prop
   lookups : MessageMultiset Msg → Key → Option Tgt
   binding : Msg → Option (Key × Endpoint E)
@@ -200,17 +204,34 @@ def RecordEmpty (d : C) : Prop := ∀ κ, U.record d κ = none
 def DispatchIn (cm : CommittedExecution E C) (κ : Key) (mo : MessageOccurrence Msg) (p : Endpoint E) (a : Act) : Prop :=
   WriteIn cm mo p ∧ U.dispatch mo.message = some (κ, a)
 
-/-- SEL7.3 I0 (monotone record, admitted inputs): in every commit that does not end the executor,
-    a `dispatched` entry is kept; an `accepted(m)` entry is kept or becomes `dispatched(m, ·)`;
-    and a new entry's input is authorized for the principal of the view, with its delegations. -/
+/-- SEL7.3 I0 (record retention, admitted inputs, acknowledged retirement): in every commit
+    that does not end the executor,
+    * a `dispatched` entry is kept, or removed with its key retired at the end of the commit;
+    * an `accepted(m)` entry is kept, becomes `dispatched(m, ·)` with its key not retired at the
+      end, or is removed with its key retired (the principal cancelled it): a retired key is
+      never dispatched;
+    * a new entry is for a key not retired at the end, and its input is authorized for the
+      principal of the view, with its delegations;
+    * a retired key stays retired;
+    * a key newly retired at the end of the commit is acknowledged by an acknowledgement input
+      recorded at the end and not in the view (one the commit records), authorized for the
+      principal of the view, like every admitted input. A commit may record several. -/
 def RecordMonotone (h : List (CommittedExecution E C)) : Prop :=
   ∀ cm ∈ h, ∀ Λ', commitFinalView cm = some Λ' → ∀ κ,
-    (∀ m r, U.record cm.view.data κ = some (.dispatched m r) → U.record Λ'.data κ = some (.dispatched m r)) ∧
+    (∀ m r, U.record cm.view.data κ = some (.dispatched m r) →
+      U.record Λ'.data κ = some (.dispatched m r) ∨ (U.record Λ'.data κ = none ∧ U.retired Λ'.data κ)) ∧
     (∀ m, U.record cm.view.data κ = some (.accepted m) →
-      U.record Λ'.data κ = some (.accepted m) ∨ ∃ r, U.record Λ'.data κ = some (.dispatched m r)) ∧
+      U.record Λ'.data κ = some (.accepted m) ∨
+      (∃ r, U.record Λ'.data κ = some (.dispatched m r) ∧ ¬ U.retired Λ'.data κ) ∨
+      (U.record Λ'.data κ = none ∧ U.retired Λ'.data κ)) ∧
     (U.record cm.view.data κ = none → ∀ e, U.record Λ'.data κ = some e →
-      ∃ u₀, U.principal cm.view.data = some u₀ ∧
-        BoundAuthorized U.authorization U.cred U.dec u₀ (U.delegations cm.view.data) e.input)
+      ¬ U.retired Λ'.data κ ∧ ∃ u₀, U.principal cm.view.data = some u₀ ∧
+        BoundAuthorized U.authorization U.cred U.dec u₀ (U.delegations cm.view.data) e.input) ∧
+    (U.retired cm.view.data κ → U.retired Λ'.data κ) ∧
+    (U.retired Λ'.data κ → ¬ U.retired cm.view.data κ →
+      ∃ m, U.acknowledged Λ'.data m ∧ ¬ U.acknowledged cm.view.data m ∧
+        U.acknowledges m κ ∧ ∃ u₀, U.principal cm.view.data = some u₀ ∧
+          BoundAuthorized U.authorization U.cred U.dec u₀ (U.delegations cm.view.data) m)
 
 /-- SEL7.3 I1–I2 (dispatch from acceptance, effect correspondence):
     * a dispatch occurrence for `κ` in a commit is for the input `m` that the view has accepted
@@ -272,15 +293,17 @@ structure TaskResults (Msg Key Res : Type) where
   result : MessageMultiset Msg → Key → Option Res
   reply : Msg → Option (Key × Res)
 
-/-- SEL7.3: recorded task results are kept, and a result new at the end of
-    commit `k` is grounded in a reply for its key read in that commit through the endpoint a
+/-- SEL7.3: a recorded task result is kept, or removed with its key retired at the end of the
+    commit, as its record entry is (I0); and a result new at the end of commit `k` is for a key
+    not retired there and is grounded in a reply for its key read in that commit through the endpoint a
     dispatch for that key was written through in an earlier commit: the original dispatch, not
     the route recorded now (routes may have changed since). -/
 def ResultsGrounded {Res : Type} (R : TaskResults Msg Key Res) (h : List (CommittedExecution E C)) : Prop :=
   ∀ (k : Nat) cm, h[k]? = some cm → ∀ Λ', commitFinalView cm = some Λ' → ∀ κ r,
-    (R.result cm.view.data κ = some r → R.result Λ'.data κ = some r) ∧
+    (R.result cm.view.data κ = some r →
+      R.result Λ'.data κ = some r ∨ (R.result Λ'.data κ = none ∧ U.retired Λ'.data κ)) ∧
     (R.result Λ'.data κ = some r → R.result cm.view.data κ ≠ some r →
-      ∃ p μ, ReadsMessage cm p μ ∧ R.reply μ = some (κ, r) ∧
+      ¬ U.retired Λ'.data κ ∧ ∃ p μ, ReadsMessage cm p μ ∧ R.reply μ = some (κ, r) ∧
         ∃ j < k, ∃ cm' mo a, h[j]? = some cm' ∧ U.DispatchIn cm' κ mo p a)
 
 /-- What an observer may see of a User executor: the status of a key (its ingress record entry)
@@ -311,7 +334,7 @@ theorem visible_result_grounded {Res : Type} {R : TaskResults Msg Key Res} {poli
     (hvis : U.Visible R policy u Λ'.data (.result κ r)) (hnew : R.result cm.view.data κ ≠ some r) :
     ∃ p μ, ReadsMessage cm p μ ∧ R.reply μ = some (κ, r) ∧
       ∃ j < k, ∃ cm' mo a, h[j]? = some cm' ∧ U.DispatchIn cm' κ mo p a :=
-  (hR k cm hk Λ' hv κ r).2 hvis.1 hnew
+  ((hR k cm hk Λ' hv κ r).2 hvis.1 hnew).2
 
 /-- SEL10, delegated responses: the User executor writes a User Interaction response `(ι, u, r)`
     (`response`) only for an input `m` of its record, in the view or at the end of the commit,

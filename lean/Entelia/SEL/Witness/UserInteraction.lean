@@ -477,6 +477,17 @@ theorem terminate_not_mem_transition {Λk : LocalView E C} {xk x' : InteractionS
   · simp [ToolWitness.replySteps]
   · simp [ToolWitness.replySteps]
 
+/-- No transition closes a channel. -/
+theorem close_not_mem_transition {Λk : LocalView E C} {xk x' : InteractionState E Key Qn Usr Ans Inp}
+    {o : List (LocalStep E C)} (ht : (o = [] ∧ x' = xk) ∨ W.Transition Λk xk o x') (e : E) : LocalStep.close e ∉ o := by
+  rcases ht with ⟨rfl, -⟩ | ⟨_, _, -, rfl, -⟩ | ⟨_, _, _, _, _, _, _, -, -, -, -, -, -, rfl, -⟩ |
+      ⟨_, _, _, _, -, -, rfl⟩ | ⟨_, _, _, -, -, rfl⟩
+  · exact List.not_mem_nil
+  · exact List.not_mem_nil
+  · simp
+  · simp [ToolWitness.replySteps]
+  · simp [ToolWitness.replySteps]
+
 /-- The shape of a non-empty commit of the witness. -/
 theorem commit_shape {Λ : LocalView E C} {w : List (LocalStep E C)} (hB : (W.program I τ).Translation Λ w)
     (hne : w ≠ []) :
@@ -879,6 +890,7 @@ theorem view_state {cm : CommittedExecution E C} {x : InteractionState E Key Qn 
     record, and admitted responses. -/
 theorem satisfies_contract (hrep : W.toolWitness.ProtocolReplies) : W.service.Contract h where
   tool := ToolWitness.contract_of_summaries hrep (summary hget h0 hR0 hQ0 hI0 hl hB)
+    (fun c hc => close_not_mem_translation (hB c hc) (fun Λk xk o x' ht => close_not_mem_transition (W := W) (Λk := Λk) (xk := xk) (o := o) (x' := x') (.inr ht)))
   allocated := by
     intro cm hcm st st' hv hf cb κ q hn hi
     obtain ⟨k, hk⟩ := List.mem_iff_getElem?.1 hcm

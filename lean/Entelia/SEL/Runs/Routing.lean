@@ -1623,7 +1623,7 @@ theorem user_creation (t : Nat) (d : D) (hd : creationData M0 (stateAt M0 tr t).
   subst hd'
   exact ueDec_enc u0
 
-/-- SEL7.3 on the run for `U`: I0–I4 (`UserExecutor.Contract`: monotone record, dispatch from
+/-- SEL7.3 on the run for `U`: I0–I4 (`UserExecutor.Contract`: record retention, dispatch from
     acceptance, stable principal, delegations granted, routes from bindings) and the delegated
     responses, on its retained histories at every prefix of the run
     (`UserExecutorWitness.satisfies_contract_throughout`). -/

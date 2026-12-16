@@ -585,3 +585,93 @@ So two EM states with the same summary and generation have the same commits, wit
 | E-Σ2 | `commit_iff_summary`, `emptyCommit_iff_summary`, `executable_iff_summary`, `basis_summary`, `summarize_after_commit` |
 | E-Σ3 | `restore_iff_summary` |
 
+
+## E14. Locality
+
+A step reads and changes a small part of the resource state. This section states which part, so
+that a party holding only that part can check and apply it. It adds no state, transition or
+restriction.
+
+**Domains and agreement.** A domain $D=(D_L,D_A)$ is a set of channel names and a set of executor
+names; it may contain names that are not live. Two states agree on $D$, $M\approx_D M'$, when every
+endpoint of a channel of $D_L$ has the same owner and the same payload in both (so the channel is
+live in both or in neither), and every executor of $D_A$ has the same private data in both (or is
+live in neither). A part of the resource state is a state up to agreement on its domain. Absence
+is information: a Spawn reads that its names are free.
+
+**Footprint and changes.** Each step $t$ has a footprint $\phi(M,t)$, the names its legality,
+actor and effect read, and changes $\delta(M,t)\subseteq\phi(M,t)$, the names it may change. Both
+are read from the state before the step:
+
+| Step | $\phi_L$ | $\phi_A$ | $\delta_L$ | $\delta_A$ |
+|---|---|---|---|---|
+| $\mathsf{comp}(a,d')$ | — | $a$ | — | $a$ |
+| $\mathsf{write}(p,d,v)$ | $p$'s channel | $o(p)$ | $p$'s channel | $o(p)$ |
+| $\mathsf{read}(q,u,v)$ | $q$'s channel | $o(\bar q)$ | $q$'s channel | $o(\bar q)$ |
+| $\mathsf{spawn}(a,c,v,e,\sigma)$ | $e$ | $a,c$ | $e$ | $c$ |
+| $\mathsf{dup}(a,c,q,f,\sigma)$ | $q$'s channel, $f$ | — | $f$ | — |
+| $\mathsf{xfer}(p,q,c)$ | $p$'s and $q$'s channels | — | $p$'s channel | — |
+| $\mathsf{redc}(e)$ | $e$ | — | $e$ | — |
+| $\mathsf{rede}(a)$ | every channel | $a$ | — | $a$ |
+
+$\mathsf{rede}(a)$ reads $O_a=\varnothing$, a statement about every channel. A realization may
+keep $O_a$ with $a$: that is information held in two places, not a change of the step.
+
+| ID | Statement |
+|---|---|
+| E-F1 (locality) | If $M\approx_D M'$ and $\phi(M,t)\subseteq D$: $\phi(M',t)=\phi(M,t)$; $\operatorname{LegalStep}(M,t)\Leftrightarrow\operatorname{LegalStep}(M',t)$; $\operatorname{act}(M,t)=\operatorname{act}(M',t)$; and if legal, $\operatorname{Apply}(M,t)\approx_D\operatorname{Apply}(M',t)$. |
+| E-F2 (frame) | A legal step changes nothing outside its changes: $\operatorname{Apply}(M,t)\approx_D M$ for every $D$ disjoint from $\delta(M,t)$. |
+| E-F3 (executions) | Let $\operatorname{ExecPath}(M,a,\varepsilon)$ with every step's footprint in $D$. For every $M'\approx_D M$, $\operatorname{ExecPath}(M',a,\varepsilon)$ and $\operatorname{ApplyPath}(M,\varepsilon)\approx_D\operatorname{ApplyPath}(M',\varepsilon)$. If every step's changes are disjoint from $D'$, then $\operatorname{ApplyPath}(M,\varepsilon)\approx_{D'}M$. |
+| E-F4 (parts) | Let $M\approx_{D_1}M_1$ and $M\approx_{D_2}M_2$ ($M$ composes the parts), and let $\varepsilon$ be an execution of $a$ from $M_1$ with every step's footprint in $D_1$ and changes disjoint from $D_2$. Then $\varepsilon$ is an execution of $a$ from $M$, and its result agrees with $\operatorname{ApplyPath}(M_1,\varepsilon)$ on $D_1$ and with $M_2$ on $D_2$. |
+
+E-F4 is the composition of parts: the part holding $D_1$ checks and applies $\varepsilon$ alone, and
+any part that $\varepsilon$ does not change is unaffected, whatever else is shared. Two parts are
+composed by any state that agrees with both; no operation merging states is needed, and parts
+may overlap (they then agree on the overlap). Where an execution changes what another part holds,
+composing them needs that part updated to agree.
+
+| Theorem | Statement |
+|---|---|
+| E-F5 (commutation) | Let $\varepsilon_1$, $\varepsilon_2$ be executions of $a_1$, $a_2$ from $M$, each with every step's footprint in $D_1$, $D_2$ respectively, $D_1$ and $D_2$ disjoint. Then $\varepsilon_2$ is an execution of $a_2$ from $\operatorname{ApplyPath}(M,\varepsilon_1)$, $\varepsilon_1$ is an execution of $a_1$ from $\operatorname{ApplyPath}(M,\varepsilon_2)$, and both orders reach the same state. |
+
+Disjoint footprints are sufficient, not necessary, for commutation. Overlapping footprints need
+not commute: on one channel $e$ with $C=\mathbb{N}$ under addition, let $0$ own $e^+$ and $1$ own
+$e^-$, with $h(e^+)=5$ and $d_0=5$. The write $\mathrm{write}(e^+,2,3)$ of $0$ and the read
+$\mathrm{read}(e^+,0,5)$ of $1$, which records the remainder $0$ and the value $5$, are each
+legal in $M$, and the read then the write is legal; after the write $h(e^+)=8\neq 0+5$, so the
+recorded read is no longer legal. The order of steps on a shared payload is part of their
+meaning, and E-F5 gives no order to such steps.
+
+**Shared payloads.** $\operatorname{writes}(p,\varepsilon)$ is the sum of what the steps of
+$\varepsilon$ write to $p$. $\operatorname{shift}_\Delta(\varepsilon)$ is $\varepsilon$ with each
+$\mathsf{read}(q,u,v)$ replaced by $\mathsf{read}(q,u+\Delta(q),v)$. A step *keeps* $\Delta$ unless it
+spawns, duplicates or closes a channel with an endpoint where $\Delta\neq0$. $M'$ is $M$ *shifted by*
+$\Delta$ on $D$ when they have the same owners and private data on $D$ and every payload of $M'$ at
+an endpoint of $D$ is that of $M$ plus $\Delta$.
+
+| Theorem | Statement |
+|---|---|
+| E-F6 (shift) | Let $\operatorname{ExecPath}(M,a,\varepsilon)$ with every step's footprint in $D$ and every step keeping $\Delta$, and $M'$ shifted by $\Delta$ on $D$. Then $\operatorname{ExecPath}(M',a,\operatorname{shift}_\Delta(\varepsilon))$, and the results are again shifted by $\Delta$ on $D$. |
+| E-F6 at the endpoints read | E-F6 holds with payloads related only at a set $R$ of endpoints, when every read of $\varepsilon$ is at $R$ and every close is of a channel with both endpoints in $R$; payloads elsewhere, which $\varepsilon$ only writes, may be unrelated. E-F6 is the case where $R$ is every endpoint. |
+| E-F7 (writers and readers) | Let $\varepsilon_1,\varepsilon_2$ be executions of $a_1,a_2$ from $M$ with footprints in $D_1,D_2$, which share no executor; on the channels both name, $\varepsilon_1$ only writes and $\varepsilon_2$ only reads and writes. With $\Delta(p)=\operatorname{writes}(p,\varepsilon_1)$: $\operatorname{shift}_\Delta(\varepsilon_2)$ is an execution of $a_2$ from $\operatorname{ApplyPath}(M,\varepsilon_1)$, $\varepsilon_1$ is an execution of $a_1$ from $\operatorname{ApplyPath}(M,\varepsilon_2)$, and both orders reach the same state. |
+
+E-F7 extends E-F5 to shared channels: the read keeps more as remainder after the write. In the
+counterexample above, the read recorded after the write is the shifted one,
+$\mathsf{read}(e^+,0+3,5)$, which is legal; the recorded $\mathsf{read}(e^+,0,5)$ is not. The steps that do
+not tolerate a shift need a payload to be zero or create one. The identities a record assigns
+depend on its position only through its allocation occurrences (`identitiesPath_channel_reindex`,
+`identitiesPath_executor_reindex`).
+
+| Specification | Lean (`Execution/Locality.lean`, `Execution/Proofs/Locality.lean`, `Execution/Proofs/Commutation.lean`) |
+|---|---|
+| $D$, $\approx_D$, $\phi$, $\delta$ | `Domain`, `AgreeOn`, `footprint`, `changes` |
+| E-F1 | `footprint_agree`, `legalStep_local`, `actor_local`, `apply_local` |
+| E-F2 | `apply_frame` |
+| E-F3 | `executionPath_local`, `applyPath_frame` |
+| E-F4 | `execution_parts` |
+| E-F5 | `executions_commute` |
+| the counterexample | `Commutation.read_write_order` |
+| writes, shift, keeps, shifted on $D$ | `writesTo`, `shiftReads`, `KeepsShift`, `ShiftedOn` (`Execution/Shift.lean`) |
+| E-F6 | `shift_path`, `shift_path_at`, `ShiftedAt`, `ReadsAt` (`Execution/Proofs/Shift.lean`) |
+| E-F7 | `Touches`, `IsWrite`, `ReadsOrWrites`, `writes_commute` (`Execution/Proofs/WriteCommutation.lean`) |
+| identities by occurrence | `identitiesPath_channel_reindex`, `identitiesPath_executor_reindex`, `identitiesPath_channel_untouched`, `identitiesPath_executor_untouched` (`Execution/Proofs/IdentityOccurrence.lean`) |

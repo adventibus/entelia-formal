@@ -131,6 +131,15 @@ Two kinds of interaction are kept apart. The **control plane** is physical: whic
 
 Worker placement is physical and changes; executors and channels persist. The External API therefore addresses an executor, not a Worker: whichever Worker holds the executor's right serves it, and a replaced Worker changes nothing the outside world addresses. An implementation may host it in a gateway rather than in the Worker process.
 
+**The journal on the control plane.** Besides its transitions, the Engine API may serve reads of the DEM state for operators and tools, none of them an executor observation. K4 states only what a served read means. Which reads are served is the implementation's choice. Three scopes are independent and need not coincide: the points that can be restored, the past states that can be observed, and the records that can be read.
+- **Records.** A record served for position $i$ is $J[i]$, the logical journal's.
+- **State at a point.** A state served for point $i$ is the resource state $M_i=\operatorname{Replay}(M_0,J_{\le i})$ (E-I). It is not to be confused with a summary $\Sigma_i$ (E13), which is one way to store it: a representation keeps summaries and records, and serves $M_i$ from them.
+- **Restore and forget.** A restore is to a restorable point only (D13); a restore to a forgotten point is refused and changes nothing. Forget is the DEM's transition. Which points are forgotten, and who decides, is not a model concern.
+- **What a horizon can serve** (a realization, not a requirement). Under a horizon $H$ (DEM D-R5), the records after $H$ are kept and served exactly (D-R6, `horizon_records`), and the state at every restorable point is the fold of the kept records into the base summary (D-R6). Records below $H$ are not determined by summaries, so an implementation that keeps only the horizon representation cannot serve them; one that keeps more may.
+- **Isolation.** These reads change no state and give no executor anything: an executor observes only its view (D3), and its program cannot reach the control plane. Observing committed data from outside as egress is the External API's, below.
+
+No state, transition or API operation is added: records, the state at a point, restore and forget are what the DEM already has.
+
 **Every executor is executed the same way.** No executor, including the initial ones of a configuration, is an abstraction, proxy or interface of the Engine, or has a special right, direct state access or management operation. Core's bootstrap states this for Root (`core.md` C7).
 
 **The outside world owns no endpoint.** Every endpoint is owned by an executor (M4), so an external user is never the far end of a Foundation channel. It interacts with an executor through the External API:
@@ -197,6 +206,8 @@ Create, connect, register and hand over in one commit are one atomic step: the D
 | G5 | Message provenance, over the history the current journal replays: in every state, $h(p)$ is the multiset of message occurrences written to $p$ minus those read from $p$; so every occurrence read was written to $p$ by the owner of $p$ at that time and had not been read before. Occurrences, not values: the same value may be written several times. After a restore, an occurrence read in an abandoned branch of the physical execution may be read again; the statement is about the replayed history, not the physical one | CEM run; $C_{\mathrm{CEM}}$ free; $h=0$ in $M_0$ |
 | G6 | SEM S-1–S-3 for a conforming set $A$, with the program clauses assumed only where the proof uses them (in the SEM Lean, S-1 uses only `typeKept` and `childrenTyped`): clause 3 for the types of $A$, and for every commit that creates an executor of $A$ (whoever its creator is), that the spawn allocating it is a typed initial state (clause 4 for that spawn only) | CEM run conforming for $A$ |
 
+**Distributed segments.** A valid segment (`distributed.md` D15) from a CEM-reachable state, whose every non-empty commit chooses the allocation names of its right (K3.1), is a CEM run: each event is the CEM transition of its label (`segment_refines_cem`). The run realizes a commit from its party's record by recomputing read remainders only, which keeps every allocated name (`prescribedNames_rerealize`). The CEM's naming contract is the only coordination requirement the lift adds; it is a condition on each commit's own choices, not between parties.
+
 **Composition guarantees.** These are proved for the concrete witness programs of K9; Core uses them as lemmas for its normative programs (`core.md` C11.1–C11.3). Each names its conforming set $A$, and whether it assumes $\operatorname{CanonicalNames}$ for $A$:
 
 | Guarantee | Statement |
@@ -255,6 +266,7 @@ These are ordinary types of $\mathcal T$, given as examples and **witnesses of t
 | G6 | S-1–S-3 for a conforming set, with clause hypotheses only where used | `type_stability_in`, `typed_creation_in`, `others_preserved_in`; for any DEM run `type_stability_of_kept_types` |
 | K2.3 | the decoder | `cemInstance`, `cemInstance_dec_single`, `cemInstance_dec_iff` |
 | K3.1, K3.2 | allocation names; canonical names | `ChannelName` (`initial`, `allocated`), `PrescribedNames`, `CEMStep`, `CEMReachable`; `CanonicalNames`, `rpath_id_of_canonical` |
+| K8 distributed segments | a valid segment whose commits choose their right's names is a CEM run | `segment_refines_cem`, `eventStep_cemStep`, `prescribedNames_rerealize` (`CEM/Proofs/Segment`) |
 | K8 composition | registration consistency, discovery, provisioning and access of the witness programs | `registry_entries_owned`, `registry_program_entries_owned`, `lookup_connects_requester`, `provision_connects_child`, `provisioned_child_reaches_registry`, `owner_kept_step`, `owner_kept_along_segment` |
 | K-L4 | the concrete run | `Entelia.CEM.Run` |
 
