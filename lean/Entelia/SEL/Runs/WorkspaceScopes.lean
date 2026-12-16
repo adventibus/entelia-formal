@@ -971,7 +971,7 @@ theorem workspace_programs :
 theorem workspace_contract_nil : WW.service.Contract [] where
   tool := ToolWitness.contract_nil _
   scopesDecode := fun _ h => absurd h List.not_mem_nil
-  kept := fun _ h => absurd h List.not_mem_nil
+  kept := fun k _ _ _ h => by simp at h
   narrowing := fun k _ hk => by simp at hk
   operations := fun _ h => absurd h List.not_mem_nil
   attachment := fun _ h => absurd h List.not_mem_nil

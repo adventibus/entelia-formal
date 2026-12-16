@@ -12,8 +12,10 @@
   result, `(s, narrow(σ'), s, ē)` for every endpoint `ē`; attachment issues a credential by
   `Fissue`. Contract W, on committed results (each clause speaks of the commit that introduces
   a `done` result, T2's notion; later commits repeating a recorded reply need nothing more):
-  * W0 (`ScopeRecordKept`): entries are kept; a new entry is set only for the service's new end
-    of a dup across one of its ends in that commit, the dup introducing a narrowing result;
+  * W0 (`ScopeRecordKept`): an entry is kept unchanged, or removed once its end's channel is
+    closed (T0's `ClosedBy`); a new entry is set only for an end whose channel no earlier commit
+    closed, the service's new end of a dup across one of its ends in that commit, the dup
+    introducing a narrowing result;
   * W1 (`NarrowingIntroduced`): a narrowing result `done(narrow(σ'), ē)` for `(c̄, κ)` is
     introduced exactly in a commit that dups across `c̄`, allocating `e` for the service and
     `ē` for the owner of `c`, and records `scope(e) = σ'`, with `scope(c̄)` defined in its view
@@ -79,7 +81,7 @@ end Workspace
 /-- SEL11: a Workspace service: its scopes, its operations `Fop`, credential issuance
     `Fissue` with the scope a credential is for (`credentialFor`), its effect class (one per
     Tool, SEL4), the decoders of its Tool state and of its scope record, the call protocol and
-    its acceptance policy. -/
+    its acceptance policy, the release messages it reads and the decoder of its released keys. -/
 structure Workspace (E Msg S Key Op Scope Out Cred : Type) where
   scopes : Workspace.Scopes Scope Op
   Fop : S → Op → S → Out → Prop
@@ -90,6 +92,8 @@ structure Workspace (E Msg S Key Op Scope Out Cred : Type) where
   scopeRecord : MessageMultiset Msg → Option (Endpoint E → Option Scope)
   protocol : Call.Protocol Msg Key (Workspace.Request Op Scope) (Workspace.Result E Out Cred)
   accepts : Call.AcceptancePolicy E Msg (Workspace.Request Op Scope)
+  releases : Call.Release Msg Key
+  released : MessageMultiset Msg → Endpoint E → Key → Prop
 
 namespace Workspace
 
@@ -113,8 +117,8 @@ def tool : Tool E Msg S Key (Request Op Scope) (Result E Out Cred) where
   decode := W.decode
   protocol := W.protocol
   accepts := W.accepts
-  releases := fun _ _ => False
-  released := fun _ _ _ => False
+  releases := W.releases
+  released := W.released
 
 /-- The scope record of a commit's view. -/
 def viewScopes (cm : CommittedExecution E C) : Option (Endpoint E → Option Scope) := W.scopeRecord cm.view.data
@@ -145,13 +149,17 @@ def Introduces (cm : CommittedExecution E C) (cb : Endpoint E) (κ : Key) (q : R
 def InitialScopes (v : C) (ends : List (Endpoint E)) : Prop :=
   ∃ sc, W.scopeRecord v = some sc ∧ ∀ e σ, sc e = some σ → e ∈ ends
 
-/-- SEL11 W0: scope entries are kept; a new entry `scope(e) = σ` is set only for the service's
-    new end `e = ⟨f, sg⟩` of a dup across one of its ends `c̄` in that commit, the commit
-    introducing the narrowing result `done(narrow(σ), ⟨f, sg.flip⟩)` for some `(c̄, κ)`. -/
+/-- SEL11 W0: in commit `k`, a scope entry is kept unchanged, or removed once its end's channel is
+    closed, by this commit or an earlier one (as T0 for a result: nothing can arrive through a
+    closed end). A new entry `scope(e) = σ` is set only for an end whose channel no earlier commit
+    closed, the service's new end `e = ⟨f, sg⟩` of a dup across one of its ends `c̄` in that
+    commit, the commit introducing the narrowing result `done(narrow(σ), ⟨f, sg.flip⟩)` for some
+    `(c̄, κ)`. -/
 def ScopeRecordKept (h : List (CommittedExecution E C)) : Prop :=
-  ∀ cm ∈ h, ∀ sc sc', W.viewScopes cm = some sc → W.finalScopes cm = some sc' →
-    (∀ e σ, sc e = some σ → sc' e = some σ) ∧
+  ∀ (k : Nat) cm sc sc', h[k]? = some cm → W.viewScopes cm = some sc → W.finalScopes cm = some sc' →
+    (∀ e σ, sc e = some σ → sc' e = some σ ∨ (sc' e = none ∧ Tool.ClosedBy h k e)) ∧
     ∀ e σ, sc e = none → sc' e = some σ →
+      (∀ (i : Nat) ci, i < k → h[i]? = some ci → ¬ Tool.ClosesChannel ci e) ∧
       ∃ (j : Nat), ∃ cb f sg κ, cm.steps[j]? = some (LocalStep.duplicate cb f sg) ∧ e = ⟨f, sg⟩ ∧
         W.Introduces cm cb κ (.narrow σ) (.narrowed ⟨f, sg.flip⟩)
 

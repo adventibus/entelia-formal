@@ -9,8 +9,9 @@
   narrowing result (`narrows_le`), hence along every chain (`chain_le`). The invariant
   `Origin` (every entry is initial or set by a narrowing link in an earlier commit, and is
   reached from an initial entry by a chain) holds of every view and every final record, by W0
-  and W1 (`origin_final`, `origin_view`). W0's keeping of entries gives "set once"; W2 and W3
-  give items 3–4; scope compatibility gives item 5. Canonical names are not used.
+  and W1 (`origin_final`, `origin_view`). "Set once" holds although an entry may be removed: an
+  entry lasts until its end's channel is closed, and none is set for a channel closed earlier
+  (W0, `scope_forward`); W2 and W3 give items 3–4; scope compatibility gives item 5. Canonical names are not used.
 -/
 
 import Entelia.SEL.Proofs.ToolRecord
@@ -108,19 +109,19 @@ theorem origin_final (hc : W.Contract h) {sc0 : Endpoint E → Option Scope} {k 
     {sc sc' : Endpoint E → Option Scope} (hv : W.viewScopes cm = some sc) (hf : W.finalScopes cm = some sc')
     (ho : W.Origin h sc0 sc k) : W.Origin h sc0 sc' (k + 1) := by
   have hm := mem_of_getElem?_some hk
-  have hW0 := hc.kept cm hm sc sc' hv hf
+  have hW0 := hc.kept k cm sc sc' hk hv hf
   intro e σ he
   cases hold : sc e with
   | some σ'' =>
-    have := hW0.1 e σ'' hold
-    rw [he] at this; cases this
+    have h1 : sc' e = some σ'' := (hW0.1 e σ'' hold).resolve_right (fun h => by rw [he] at h; cases h.1)
+    rw [he] at h1; cases h1
     obtain ⟨h1, h2⟩ := ho e σ hold
     refine ⟨?_, h2⟩
     rcases h1 with h1 | ⟨i, cmi, hi, hi', hrest⟩
     · exact Or.inl h1
     · exact Or.inr ⟨i, cmi, Nat.lt_succ_of_lt hi, hi', hrest⟩
   | none =>
-    obtain ⟨j, cb, f, sg, κ, hj, rfl, hint⟩ := hW0.2 e σ hold he
+    obtain ⟨-, j, cb, f, sg, κ, hj, rfl, hint⟩ := hW0.2 e σ hold he
     obtain ⟨⟨_, _, _, _, _, sc1, _, σp, hsc1, _, _, hσp, hle⟩, _⟩ := hc.narrowing k cm hk _ _ _ _ hint
     rw [hv] at hsc1; cases hsc1
     have hlink : W.NarrowsIn cm (cb, σp) (⟨f, sg⟩, σ) :=
@@ -146,25 +147,33 @@ theorem origin_view (hl : Linked (some v) h) (hc : W.Contract h) {sc0 : Endpoint
     have hfp : W.finalScopes cp = some sc := by rw [W.finalScopes_eq_viewScopes hl hp hk]; exact hv
     exact origin_final hc hp hvp hfp (ih cp scp hp hvp)
 
-/-- A scope entry at the end of commit `i` is at the end of every later commit (W0). -/
+/-- A scope entry at the end of commit `i` is at the end of every later commit, or its end's channel
+    is closed by then and it is not recorded again (W0). -/
 theorem scope_forward (hl : Linked (some v) h) (hc : W.Contract h) {e : Endpoint E} {σ : Scope}
     {i : Nat} {ci : CommittedExecution E (MessageMultiset Msg)} {sci : Endpoint E → Option Scope}
     (hi : h[i]? = some ci) (hfi : W.finalScopes ci = some sci) (hei : sci e = some σ) :
-    ∀ (n : Nat) cj scj, h[i + n]? = some cj → W.finalScopes cj = some scj → scj e = some σ := by
+    ∀ (n : Nat) cj scj, h[i + n]? = some cj → W.finalScopes cj = some scj →
+      scj e = some σ ∨ (scj e = none ∧ Tool.ClosedBy h (i + n) e) := by
   intro n
   induction n with
   | zero =>
     intro cj scj hj hfj
     rw [Nat.add_zero, hi] at hj; cases hj
     rw [hfi] at hfj; cases hfj
-    exact hei
+    exact .inl hei
   | succ n ih =>
     intro cj scj hj hfj
     have hj' : h[i + n + 1]? = some cj := hj
     obtain ⟨cp, hp⟩ := getElem?_of_le hj' (Nat.le_succ (i + n))
     obtain ⟨scv, hv⟩ := (hc.scopesDecode cj (mem_of_getElem?_some hj')).1
     have hfp : W.finalScopes cp = some scv := by rw [W.finalScopes_eq_viewScopes hl hp hj']; exact hv
-    exact (hc.kept cj (mem_of_getElem?_some hj') scv scj hv hfj).1 e σ (ih cp scv hp hfp)
+    have hW0 := hc.kept _ cj scv scj hj' hv hfj
+    rcases ih cp scv hp hfp with h1 | ⟨h1, a, ca, ha, hca, hcl⟩
+    · exact hW0.1 e σ h1
+    · refine .inr ⟨?_, a, ca, Nat.le_succ_of_le ha, hca, hcl⟩
+      cases hs : scj e with
+      | none => rfl
+      | some σ' => exact ((hW0.2 e σ' h1 hs).1 a ca (Nat.lt_succ_of_le ha) hca hcl).elim
 
 end Workspace
 
@@ -179,12 +188,13 @@ theorem scope_attenuation (W : Workspace E Msg S Key Op Scope Out Cred) : ScopeA
   · -- a scope entry is set by at most one commit
     have key : ∀ (i j : Nat), ∀ cmi cmj e σi σj, i < j → h[i]? = some cmi → h[j]? = some cmj →
         W.SetsScope cmi e σi → W.SetsScope cmj e σj → False := by
-      intro i j cmi cmj e σi σj hij hi hj ⟨_, sci', _, hfi, _, hei⟩ ⟨scj, _, hvj, _, hej, _⟩
+      intro i j cmi cmj e σi σj hij hi hj ⟨_, sci', _, hfi, _, hei⟩ ⟨scj, scj', hvj, hfj, hej, hej'⟩
       obtain ⟨n, rfl⟩ : ∃ n, j = i + n + 1 := ⟨j - i - 1, by omega⟩
       obtain ⟨cp, hp⟩ := getElem?_of_le hj (Nat.le_succ (i + n))
       have hfp : W.finalScopes cp = some scj := by rw [W.finalScopes_eq_viewScopes hl hp hj]; exact hvj
-      have := Workspace.scope_forward hl hc hi hfi hei n cp scj hp hfp
-      rw [hej] at this; cases this
+      rcases Workspace.scope_forward hl hc hi hfi hei n cp scj hp hfp with h1 | ⟨-, a, ca, ha, hca, hcl⟩
+      · rw [hej] at h1; cases h1
+      · exact ((hc.kept _ cmj scj scj' hj hvj hfj).2 e σj hej hej').1 a ca (Nat.lt_succ_of_le ha) hca hcl
     intro i j cmi cmj e σi σj hi hj hsi hsj
     rcases Nat.lt_trichotomy i j with hij | hij | hij
     · exact (key i j cmi cmj e σi σj hij hi hj hsi hsj).elim
