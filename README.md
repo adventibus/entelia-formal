@@ -10,7 +10,7 @@ Design and formalization rules: [`DESIGN_PRINCIPLES.md`](DESIGN_PRINCIPLES.md) (
 |---|---|---|
 | **0.1.0** | released 2026-12-08 ([`docs/releases/0.1.0.md`](docs/releases/0.1.0.md)) | Foundations, EM, DEM, SEM, CEM and Entelia-Core, specified, mechanized and closed |
 | **0.1.1** | released 2026-12-10 ([`docs/releases/0.1.1.md`](docs/releases/0.1.1.md)) | adds Entelia-SEL (specification, Lean, witnesses, acceptance runs) and consolidates the documents; the lower models and Core are unchanged |
-| **0.1.2** | in preparation ([`docs/releases/0.1.2.md`](docs/releases/0.1.2.md)) | restorable points and the Store's representation: the DEM's Store keeps no journal (DEM D13, EM E13, E14); commutation, locality and distributed executions (DEM D14, D15, CEM K8); SEL: key release, closed ends and key retirement, which revise Tool T0, User executor I0, SEL-3 and SEL-16. Foundations and every SEM, CEM and Core statement unchanged |
+| **0.1.2** | released 2026-12-16 ([`docs/releases/0.1.2.md`](docs/releases/0.1.2.md)) | restorable points and the Store's representation: the DEM's Store keeps no journal (DEM D13, EM E13, E14); commutation, locality and distributed executions (DEM D14, D15, CEM K8); SEL: key release, closed ends and key retirement, which revise Tool T0, User executor I0, SEL-3 and SEL-16. Foundations and every SEM, CEM and Core statement unchanged |
 
 ## Documents
 

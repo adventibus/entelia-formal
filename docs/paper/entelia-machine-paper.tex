@@ -12,18 +12,18 @@
 \usepackage{amsthm}
 \hypersetup{colorlinks=true,linkcolor=blue!45!black,citecolor=blue!45!black,urlcolor=blue!45!black,pdftitle={Entelia: A Formal Model for Safe Distributed Execution, System Composition and Standard Executors}}
 \usepackage{fancyhdr}
-\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small Entelia}\fancyhead[R]{\small Technical report / Formal Specification v0.1.1}\fancyfoot[C]{\thepage}\setlength{\headheight}{14pt}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small Entelia}\fancyhead[R]{\small Technical report / Formal Specification v0.1.2}\fancyfoot[C]{\thepage}\setlength{\headheight}{14pt}
 \setlength{\parskip}{4pt}\setlength{\parindent}{1em}
 \setlist[itemize]{nosep,leftmargin=1.5em}\setlist[enumerate]{nosep,leftmargin=1.6em}
 \newcommand{\M}{\mathsf M}
 \newcommand{\EM}{\mathsf{EM}}\newcommand{\DEM}{\mathsf{DEM}}\newcommand{\SEM}{\mathsf{SEM}}\newcommand{\CEM}{\mathsf{CEM}}
 \newcommand{\op}[1]{\mathsf{#1}}
 \newcommand{\id}[1]{\texttt{\detokenize{#1}}}
-% Source links are pinned to the v0.1.1 release tag.
-\newcommand{\reltag}{v0.1.1}
-\newcommand{\repo}{https://github.com/adventibus/entelia-formal/blob/v0.1.1/}
+% Source links are pinned to the v0.1.2 release tag.
+\newcommand{\reltag}{v0.1.2}
+\newcommand{\repo}{https://github.com/adventibus/entelia-formal/blob/v0.1.2/}
 \newcommand{\src}[2]{\href{\repo#1}{#2}}
-\newcommand{\dirsrc}[2]{\href{https://github.com/adventibus/entelia-formal/tree/v0.1.1/#1}{#2}}
+\newcommand{\dirsrc}[2]{\href{https://github.com/adventibus/entelia-formal/tree/v0.1.2/#1}{#2}}
 \definecolor{stateblue}{HTML}{E8F0F7}
 \definecolor{resourcegreen}{HTML}{E5F2EA}
 \definecolor{historygold}{HTML}{F7ECD6}
@@ -54,7 +54,7 @@
 \newcommand{\status}[1]{\textsf{\small[#1]}}
 \title{\textbf{Entelia: A Formal Model for Safe Distributed Execution, System Composition and Standard Executors}\\[5pt]\large From abstract state transitions to a standard executor library}
 \author{The Entelia project\\\small\url{https://github.com/adventibus/entelia-formal}}
-\date{Technical report, December 10, 2026\\\small Entelia Formal Specification version 0.1.1}
+\date{Technical report, December 16, 2026\\\small Entelia Formal Specification version 0.1.2}
 \begin{document}
 \maketitle
 \begin{abstract}
@@ -63,7 +63,7 @@ Entelia is a formally specified computational model and execution contract, inte
 \noindent\textbf{Keywords:} distributed execution, capability channels, operational semantics, refinement, program composition, formal verification, recovery, durable execution, agent systems, interoperability.
 
 \clearpage
-\noindent\textbf{Reference artifact.} Entelia Formal Specification v0.1.1 (December 10, 2026), source tag \href{https://github.com/adventibus/entelia-formal/tree/v0.1.1}{\texttt{v0.1.1}} (Appendix~\ref{app:repro}). The source specifications and Lean developments are normative. This report is an explanatory synthesis: it introduces no definition, theorem or hypothesis of its own, and every result it states is cited with its specification label and Lean declaration.
+\noindent\textbf{Reference artifact.} Entelia Formal Specification v0.1.2 (December 16, 2026), source tag \href{https://github.com/adventibus/entelia-formal/tree/v0.1.2}{\texttt{v0.1.2}} (Appendix~\ref{app:repro}). The source specifications and Lean developments are normative. This report is an explanatory synthesis: it introduces no definition, theorem or hypothesis of its own, and every result it states is cited with its specification label and Lean declaration.
 
 {\setlength{\parskip}{0pt}\small\tableofcontents}
 \clearpage
@@ -74,12 +74,12 @@ Entelia is a formally specified computational model and execution contract, inte
 \begin{quote}
 Entelia is a formally specified computational model and execution contract for composing independently defined, stateful programs in a distributed environment.
 \end{quote}
-Three things carry the name and must be kept apart (Table~\ref{tab:three}). The \emph{model} is mathematics: computation, resources, authority and execution. The \emph{execution contract} is the part of the model that a physical system must meet in order to claim the model's guarantees. A \emph{realization} is a concrete implementation of that contract. Version 0.1.1, the subject of this report, consists of the model and the contract, specified in prose and mechanized in Lean~4. It is not a distributed system, and no result in this report is a statement about the behaviour of an implementation.
+Three things carry the name and must be kept apart (Table~\ref{tab:three}). The \emph{model} is mathematics: computation, resources, authority and execution. The \emph{execution contract} is the part of the model that a physical system must meet in order to claim the model's guarantees. A \emph{realization} is a concrete implementation of that contract. Version 0.1.2, the subject of this report, consists of the model and the contract, specified in prose and mechanized in Lean~4. It is not a distributed system, and no result in this report is a statement about the behaviour of an implementation.
 
 \begin{table}[htbp]
 \centering\small
 \begin{tabularx}{\linewidth}{@{}l Y Y@{}}
-\toprule & Meaning & In v0.1.1 \\\midrule
+\toprule & Meaning & In v0.1.2 \\\midrule
 Entelia model & Mathematical machines for computation, resources, authority and execution, from $\M_0$ to Entelia-Core, and the standard programs and interoperability contracts of Entelia-SEL. & Specified and mechanized (Sections~\ref{sec:foundation}--\ref{sec:sel}).\\
 Execution contract & What workers and the execution environment must satisfy: atomic durable commits, exclusive and revocable execution rights, rejection of stale proposals, conformance of workers to programs, and the external implementation assumptions. & Stated as the transitions and hypotheses of DEM, CEM and Core; guarantees are conditional on it.\\
 Realization & An engine, workers and SDKs that implement the contract. & Developed separately; outside this report's results.\\
@@ -123,7 +123,7 @@ In short, the Entelia project aims at a lightweight, language-independent durabl
 \begin{table}[htbp]
 \centering\small
 \begin{tabularx}{\linewidth}{@{}l Y Y@{}}
-\toprule Goal & Meaning & Basis in v0.1.1 \\\midrule
+\toprule Goal & Meaning & Basis in v0.1.2 \\\midrule
 General-purpose & Workflows, services and agents expressed in one computational model & Model: arbitrary program relations (SEM), Standard Program Model\\
 Durable & Committed state survives the failure of workers and processes & Model: state is the replay of committed executions (EM); physical durability is a realization obligation\\
 Reliable & Safety, durability, recoverability, liveness and resource-bounded operation (Table~\ref{tab:reliability}) & Model: safety (Level~1, Levels~2 and~3 under hypotheses) and the logical part of recovery; the rest is a realization obligation\\
@@ -177,7 +177,7 @@ Interoperation of independently developed services and users & SEL & Standard pr
 For the scenario above the answers are, in order: $A$'s state is its last committed state, and no intermediate state of an execution is an EM state (Section~\ref{sec:em}); the failed worker's right is revoked, a commit must match its right identity and count, and each pair is applied at most once (Theorem~\ref{thm:dem-safety}); the replacement observes $B$'s message and $C$'s endpoint at its acquisition, and, while the earlier right is still held, an admissible local execution computed on its view remains applicable, because the arrivals are kept (Theorems~\ref{thm:dt} and~\ref{thm:applicable}); a revoked right cannot commit at all; identities are derived from allocation history and generation (Theorem~\ref{thm:em}); structural properties hold for every program, program properties under conformance (Section~\ref{sec:levels}); connections arise only through spawn, duplicate and transfer, organized by registry and provider programs (Theorem~\ref{thm:composition}); and the agreement of question~7 is a standard contract: keyed calls and a recorded tool result tie a reply to its call (Theorems~\ref{thm:toolrecord} and~\ref{thm:callcorr}), a User executor binds every input to its principal (Theorem~\ref{thm:ingress}), and a workspace scope bounds what a holder of a narrowed end may do (Theorem~\ref{thm:scope}).
 
 \subsection{Technical contributions}\label{sec:contrib}
-Entelia's technical content, as specified and mechanized in v0.1.1, consists of six connected elements:
+Entelia's technical content, as specified and mechanized in v0.1.2, consists of six connected elements:
 \begin{enumerate}
 \item \textbf{Local capability-based computation.} Computation and changes of connectivity are restricted to what an executor's own endpoints allow (Section~\ref{sec:foundation}).
 \item \textbf{Atomic and replayable execution.} Several primitive steps form one atomic execution; state is the replay of a journal, restore is a prefix of it, and identities survive name reuse (Section~\ref{sec:em}).
@@ -1699,7 +1699,7 @@ E: External Provisioning & External creation, return of endpoints, fresh-activat
 \end{table}
 
 \subsection{Reproducibility}
-The four verification checks are a successful build (187 jobs), an axiom audit in which every one of the 932 reports of \texttt{lean/Checks.lean} shows only \id{propext} and \id{Quot.sound}, successful kernel checking of the whole library with \id{leanchecker}, and no \id{sorry}, \id{admit} or \id{axiom} in the library. Appendix~\ref{app:repro} gives the commands to reproduce them from the tagged source. They establish that the stated theorems are proved in Lean from the stated definitions; they are not a measure of the adequacy of the definitions, and not a validation of the model against its purpose.
+The four verification checks are a successful build (207 jobs), an axiom audit in which every one of the 990 reports of \texttt{lean/Checks.lean} shows only \id{propext} and \id{Quot.sound}, successful kernel checking of the whole library with \id{leanchecker}, and no \id{sorry}, \id{admit} or \id{axiom} in the library. Appendix~\ref{app:repro} gives the commands to reproduce them from the tagged source. They establish that the stated theorems are proved in Lean from the stated definitions; they are not a measure of the adequacy of the definitions, and not a validation of the model against its purpose.
 
 \section{Guarantees, assumptions and limitations}\label{sec:guarantees}
 Table~\ref{tab:guarantees} collects in one place what the model guarantees and under what assumptions; the model sections mention only the limits specific to them. Its statements are of three kinds:
@@ -1863,7 +1863,7 @@ The scope of restore matters as much. Journal and restore are defined for the wh
 \section{Conclusion}\label{sec:conclusion}
 Entelia gives a mathematical construction for distributed execution of arbitrary programs and for their composition into systems, with structural safety for every legal run and program and composition guarantees under stated conformance and composition hypotheses. Each model answers one part of the problem of Section~\ref{sec:problem}: the Foundations fix resource and authority structure; EM makes executions atomic and history replayable; DEM preserves that semantics under independent workers and asynchronous change, by realizing executions computed on earlier views; SEM separates program meaning from structural legality; CEM fixes the concrete execution and messaging contract; and Core expresses system management as ordinary programs. The Standard Program Model connects event-driven state machines to this contract without a new execution model per domain. The Standard Executor Library then fixes, as ordinary programs and contracts, what independently developed sessions, agents, tools and services must agree on: one call protocol and one tool contract for every external function, standard registries, principal-bound user ingress, authorization and user interaction as services, scoped workspaces, under the external hypotheses it states.
 
-What v0.1.1 establishes is that the rules by which applications execute, communicate, obtain capabilities, compose, recover and interoperate are explicit, reusable and mechanically checked, with their hypotheses stated, from the resource machines to the standard library a developer builds on. It is the baseline for application systems, and it fixes the responsibilities that any realization must meet: the engine's execution contract, and the external hypotheses of SEL's services.
+What v0.1.2 establishes is that the rules by which applications execute, communicate, obtain capabilities, compose, recover and interoperate are explicit, reusable and mechanically checked, with their hypotheses stated, from the resource machines to the standard library a developer builds on. It is the baseline for application systems, and it fixes the responsibilities that any realization must meet: the engine's execution contract, and the external hypotheses of SEL's services.
 
 The purpose behind it is a small and dependable execution machine that can be used where ample resources and stable infrastructure cannot be assumed. AI agents are an important application of that machine; dynamic composition of agent systems uses its composition ability, and SEL gives them standard interfaces that keep developer and user experience consistent and authorized; the formal model defines what correct execution means. The next step is a realization, a lightweight engine with a language-independent worker protocol, together with the evidence that it meets the contract.
 
@@ -2002,7 +2002,7 @@ The following reproduces the four verification checks from the tagged source. It
 \begin{verbatim}
 git clone https://github.com/adventibus/entelia-formal.git
 cd entelia-formal
-git checkout v0.1.1
+git checkout v0.1.2
 \end{verbatim}
 \item The toolchain is pinned in \texttt{lean/lean-toolchain} (\id{leanprover/lean4:v4.35.0}); \texttt{elan} installs it on first use. The library has no external dependencies.
 \item Run all four checks with the project's script, which prints \texttt{GATES PASS} on success:
@@ -2025,8 +2025,8 @@ Expected: the build and the kernel check exit with status 0; every \texttt{\#pri
 \toprule Topic & Pinned source entry points \\\midrule
 Design and overview & \src{DESIGN_PRINCIPLES.md}{Design principles}, \src{spec/overview.md}{overview} \\
 Foundations & \src{spec/foundations.md}{Definitions and theorems 0--7}; \dirsrc{lean/Entelia/Foundation}{Foundation modules} \\
-EM & \src{spec/execution.md}{E0--E12}; \dirsrc{lean/Entelia/Execution}{Execution modules} \\
-DEM & \src{spec/distributed.md}{D0--D12}; \dirsrc{lean/Entelia/Distributed}{Distributed modules} \\
+EM & \src{spec/execution.md}{E0--E14}; \dirsrc{lean/Entelia/Execution}{Execution modules} \\
+DEM & \src{spec/distributed.md}{D0--D15}; \dirsrc{lean/Entelia/Distributed}{Distributed modules} \\
 SEM & \src{spec/specialized.md}{S0--S10}; \dirsrc{lean/Entelia/Specialized}{Specialized modules} \\
 CEM & \src{spec/cem.md}{K0--K11}; \dirsrc{lean/Entelia/CEM}{CEM modules} \\
 Core & \src{spec/core.md}{C0--C12}; \dirsrc{lean/Entelia/Core/Contract}{Contracts}, \dirsrc{lean/Entelia/Core/Witness}{witnesses}, \dirsrc{lean/Entelia/Core/Bootstrap}{bootstrap} \\
@@ -2039,16 +2039,16 @@ Verification & \src{lean/Checks.lean}{Axiom checks}; \src{reports/naming/audit/g
 
 \clearpage\begin{thebibliography}{99}\raggedright
 \item[] \textbf{Entelia specification sources}
-\bibitem{overview} Entelia Formal Specification. \emph{Overview}, version 0.1.1, December 10, 2026. \src{spec/overview.md}{Pinned source}.
-\bibitem{principles} Entelia Formal Specification. \emph{Architectural and Formalization Principles}, version 0.1.1. \src{DESIGN_PRINCIPLES.md}{Pinned source}.
-\bibitem{foundations} Entelia Formal Specification. \emph{Mathematical Foundations ($\M_0$--$\M_5$)}, version 0.1.1. \src{spec/foundations.md}{Pinned source}.
-\bibitem{em} Entelia Formal Specification. \emph{Execution Machine}, version 0.1.1. \src{spec/execution.md}{Pinned source}.
-\bibitem{dem} Entelia Formal Specification. \emph{Distributed Execution Machine}, version 0.1.1. \src{spec/distributed.md}{Pinned source}.
-\bibitem{sem} Entelia Formal Specification. \emph{Specialized Executor Machine}, version 0.1.1. \src{spec/specialized.md}{Pinned source}.
-\bibitem{cem} Entelia Formal Specification. \emph{Concrete Executor Machine}, version 0.1.1. \src{spec/cem.md}{Pinned source}.
-\bibitem{core} Entelia Formal Specification. \emph{Entelia-Core}, version 0.1.1. \src{spec/core.md}{Pinned source}.
-\bibitem{sel} Entelia Formal Specification. \emph{Entelia-SEL (Standard Executor Library)}, version 0.1.1. \src{spec/sel.md}{Pinned source}.
-\bibitem{example} Entelia Formal Specification. \emph{Entelia Example System (design goals)}, design document, version 0.1.1. \src{spec/example-system.md}{Pinned source}.
+\bibitem{overview} Entelia Formal Specification. \emph{Overview}, version 0.1.2, December 16, 2026. \src{spec/overview.md}{Pinned source}.
+\bibitem{principles} Entelia Formal Specification. \emph{Architectural and Formalization Principles}, version 0.1.2. \src{DESIGN_PRINCIPLES.md}{Pinned source}.
+\bibitem{foundations} Entelia Formal Specification. \emph{Mathematical Foundations ($\M_0$--$\M_5$)}, version 0.1.2. \src{spec/foundations.md}{Pinned source}.
+\bibitem{em} Entelia Formal Specification. \emph{Execution Machine}, version 0.1.2. \src{spec/execution.md}{Pinned source}.
+\bibitem{dem} Entelia Formal Specification. \emph{Distributed Execution Machine}, version 0.1.2. \src{spec/distributed.md}{Pinned source}.
+\bibitem{sem} Entelia Formal Specification. \emph{Specialized Executor Machine}, version 0.1.2. \src{spec/specialized.md}{Pinned source}.
+\bibitem{cem} Entelia Formal Specification. \emph{Concrete Executor Machine}, version 0.1.2. \src{spec/cem.md}{Pinned source}.
+\bibitem{core} Entelia Formal Specification. \emph{Entelia-Core}, version 0.1.2. \src{spec/core.md}{Pinned source}.
+\bibitem{sel} Entelia Formal Specification. \emph{Entelia-SEL (Standard Executor Library)}, version 0.1.2. \src{spec/sel.md}{Pinned source}.
+\bibitem{example} Entelia Formal Specification. \emph{Entelia Example System (design goals)}, design document, version 0.1.2. \src{spec/example-system.md}{Pinned source}.
 \item[] \textbf{Related work}
 \bibitem{agha} G. Agha. \emph{Actors: A Model of Concurrent Computation in Distributed Systems}. MIT Press, 1986. \href{https://doi.org/10.7551/mitpress/1086.001.0001}{DOI}.
 \bibitem{dennis} J. B. Dennis and E. C. Van Horn. Programming semantics for multiprogrammed computations. \emph{Communications of the ACM}, 9(3):143--155, 1966. \href{https://doi.org/10.1145/365230.365252}{DOI}.
