@@ -32,8 +32,8 @@
      unchanged;
   25. a restore to the journal prefix of length `3`: the allocation of `ι₂` and both resolutions
      are lost;
-  26–27. `ui` takes in bob's external response for `ι₂` and ignores it: `ι₂` has no status, so
-     no resolution is possible.
+  26–27. `ui` takes in bob's external response for `ι₂` and ignores it: `ι₂` is no call's
+     identity, so no resolution is possible.
 
   Computed on the run: `allocated_pending`, `wrong_responder_refused`, `direct_resolved`,
   `delegated_resolved`, `duplicate_receipt`, `observer_visible`, `non_observer_not_visible`,
@@ -50,8 +50,6 @@ namespace Entelia.SEL.Runs.UserInteraction
 open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Specialized
 open Entelia.CEM Entelia.Core Entelia.SEL Entelia.SEL.Witness
 
-deriving instance DecidableEq for Entelia.SEL.UserInteraction.Ask
-deriving instance DecidableEq for Entelia.SEL.UserInteraction.Status
 deriving instance DecidableEq for Entelia.SEL.Tool.Entry
 deriving instance DecidableEq for Entelia.SEL.Witness.ToolState
 deriving instance DecidableEq for Entelia.SEL.Witness.InteractionCore
@@ -73,8 +71,14 @@ structure ClState where
   k : Nat
   deriving DecidableEq
 
-abbrev AskN := UserInteraction.Ask Nat Nat
-abbrev UIS := InteractionState E Nat Nat Nat Nat ExtInput
+/-- A question of this run: its text, with the lists of those who may answer and observe it. -/
+structure AskN where
+  question : Nat
+  responders : List Nat
+  observers : List Nat
+  deriving DecidableEq
+
+abbrev UIS := InteractionState E Nat AskN Nat Nat ExtInput
 
 /-- Messages: the two states, calls, replies and delegated responses. -/
 inductive Msg where
@@ -167,11 +171,13 @@ def auth : Nat → Option (Nat × Unit)
 /-- The User Interaction service: every call accepted, delegated responses `resp(ι, u, r)`,
     external responses `(ι, r)` with their credential, every authenticated principal allowed
     to respond. -/
-def WU : UserInteractionWitness E Msg Nat Nat Nat Nat ExtInput Nat Unit E where
+def WU : UserInteractionWitness E Msg Nat AskN Nat Nat ExtInput Nat Unit E where
   protocol := protocol
   accepts _ _ _ := True
   okMessage := .ok
   uncertainMessage := .uncertain
+  mayRespond q u := u ∈ q.responders
+  mayObserve q u := u ∈ q.observers
   response
     | .resp ι u r => some (ι, u, r)
     | _ => none
@@ -332,8 +338,8 @@ def uA1 : UIS := { u0 with queue := u0.queue ++ [(e0n, 1, ask1)] }
 def uA2 : UIS := UserInteractionWitness.allocate uA1 e0n 1 ask1 ι1 []
 def uB1 : UIS := { uA2 with queue := uA2.queue ++ [(e0n, 2, ask2)] }
 def uB2 : UIS := UserInteractionWitness.allocate uB1 e0n 2 ask2 ι2 []
-def uC1 : UIS := UserInteractionWitness.resolve uB2 e0n 1 ask1 ι1 1 42 ((ι1, inA) :: uB2.state.directResponses)
-def uD1 : UIS := UserInteractionWitness.resolve uC1 e0n 2 ask2 ι2 2 7 uC1.state.directResponses
+def uC1 : UIS := UserInteractionWitness.resolve uB2 e0n 1 ask1 1 42 (((e0n, 1), inA) :: uB2.state.directResponses)
+def uD1 : UIS := UserInteractionWitness.resolve uC1 e0n 2 ask2 2 7 uC1.state.directResponses
 
 /-! ## 1–3. The caller writes `call(1, ask₁)` -/
 
@@ -406,7 +412,7 @@ theorem committable_A : LocalExecutionAtCount ℓ 0 ΛU0 lwA (some ΛU1) := by
 theorem interaction_conforms_A : (WU.program I Ty.ui).Translation ΛU0 lwA := by
   refine ⟨u0, by rw [ΛU0_data]; exact uiDec_enc u0, Or.inr ⟨lwA.take 2, lrun ΛU0 (lwA.take 2), uA1,
     [.channel e0n (sg call1)], [.duplicate e0n ι1 .pos], uA2, [.compute (uiEnc uA2)], ?_,
-    Or.inr (Or.inr (Or.inl ⟨e0n, 1, ask1, [], ι1, e0n, .pos, rfl, rfl, rfl, rfl, by decide,
+    Or.inr (Or.inr (Or.inl ⟨e0n, 1, ask1, [], ι1, e0n, .pos, rfl, rfl, by decide,
       (by decide : ownerOf k1.M e0n = some 1), rfl, rfl⟩)),
     Or.inl ⟨rfl, by simp⟩, rfl, _, committable_A.1⟩⟩
   exact StandardProgram.Intake.channel (P := WU.program I Ty.ui) (x1 := uA1) (.inl ⟨e0n, call1, rfl⟩)
@@ -427,8 +433,8 @@ theorem step5 : CEMStep ℓ M0 s4 (.commit creU 1 1 0 lwA) s5 :=
 /-- Computed: `ι₁` is allocated for the call `(e₀⁻, 1)` and pending, with the entry `intent(ask₁)`. -/
 theorem allocated_pending : k2.M.2.lookup 1 = some (uiEnc uA2) ∧
     findKey (e0n, 1) uA2.state.requestIdentities = some ι1 ∧
-    findKey ι1 uA2.state.statuses = some .pending ∧ recordOf e0n 1 uA2.record = some (.intent ask1) :=
-  ⟨by decide, rfl, rfl, rfl⟩
+    recordOf e0n 1 uA2.record = some (.intent ask1) :=
+  ⟨by decide, rfl, rfl⟩
 
 def s6 : S := { s5 with right := setAt s5.right creU none }
 
@@ -508,7 +514,7 @@ theorem committable_B : LocalExecutionAtCount ℓ 0 ΛU2 lwB (some ΛU3) := by
 theorem interaction_conforms_B : (WU.program I Ty.ui).Translation ΛU2 lwB := by
   refine ⟨uA2, by rw [ΛU2_data]; exact uiDec_enc uA2, Or.inr ⟨lwB.take 3, lrun ΛU2 (lwB.take 3), uB1,
     [.external inB1, .channel e0n (sg call2)], [.duplicate e0n ι2 .pos], uB2, [.compute (uiEnc uB2)], ?_,
-    Or.inr (Or.inr (Or.inl ⟨e0n, 2, ask2, [], ι2, e0n, .pos, rfl, rfl, rfl, rfl, by decide,
+    Or.inr (Or.inr (Or.inl ⟨e0n, 2, ask2, [], ι2, e0n, .pos, rfl, rfl, by decide,
       (by decide : ownerOf k3.M e0n = some 1), rfl, rfl⟩)),
     Or.inl ⟨rfl, by simp⟩, rfl, _, committable_B.1⟩⟩
   refine StandardProgram.Intake.external (P := WU.program I Ty.ui) (x1 := uA2) (.inr ⟨inB1, rfl⟩)
@@ -533,11 +539,11 @@ theorem step11 : CEMStep ℓ M0 s10 (.commit creU 1 3 0 lwB) s11 :=
     (`Resolvable` fails for every call and question); after the activation that took in
     bob's input, `ι₁` is still pending with the entry `intent(ask₁)`, across activations. -/
 theorem wrong_responder_refused :
-    (∀ cb κ q, ¬ UserInteractionWitness.Resolvable uA2 ι1 2 cb κ q) ∧
-    k4.M.2.lookup 1 = some (uiEnc uB2) ∧ findKey ι1 uB2.state.statuses = some .pending ∧
-    recordOf e0n 1 uB2.record = some (.intent ask1) := by
-  refine ⟨?_, by decide, rfl, rfl⟩
-  rintro cb κ q ⟨hid, -, hrec, hu⟩
+    (∀ cb κ q, ¬ WU.Resolvable uA2 ι1 2 cb κ q) ∧
+    k4.M.2.lookup 1 = some (uiEnc uB2) ∧ recordOf e0n 1 uB2.record = some (.intent ask1) := by
+  refine ⟨?_, by decide, rfl⟩
+  rintro cb κ q ⟨hid, hrec, hu⟩
+  change 2 ∈ q.responders at hu
   have hm := findKey_mem hid
   simp only [uA2, UserInteractionWitness.allocate, uA1, u0, List.mem_cons, List.not_mem_nil, or_false,
     Prod.mk.injEq] at hm
@@ -627,7 +633,7 @@ theorem interaction_conforms_C : (WU.program I Ty.ui).Translation ΛU4 lwC := by
     Or.inl ⟨rfl, by simp [ToolWitness.replySteps]⟩, rfl, _, committable_C.1⟩⟩
   exact StandardProgram.Intake.external (P := WU.program I Ty.ui) (x1 := uC1) (.inr ⟨inA, rfl⟩)
     (.inr ⟨inA, rfl, .inr ⟨ι1, 1, 42, (), e0n, 1, ask1, rfl, rfl, trivial,
-      ⟨rfl, rfl, rfl, by decide⟩, rfl⟩⟩) (.nil _ _)
+      ⟨rfl, rfl, (by decide : 1 ∈ ask1.responders)⟩, rfl⟩⟩) (.nil _ _)
 
 theorem realized_C : Execution ℓ k5.M 1 tCm (applyPath k5.M tCm) :=
   ⟨by simp [tCm], ⟨⟨uiEnc uB2, by decide, trivial⟩, rfl, ⟨uiEnc uC1, by decide, trivial⟩, rfl,
@@ -638,11 +644,11 @@ theorem step17 : CEMStep ℓ M0 s16 (.commit creU 1 5 0 lwC) s17 :=
     ⟨⟨rfl, rfl, rfl, rfl, rfl⟩, realized_C⟩ ⟨creU, realized_C, by decide, rfl, rfl⟩ ⟨ΛU5, viewAfterCommit_id _, rfl⟩
     (by simp [tCm, PrescribedNames, allocatedName])
 
-/-- Computed: alice's authorized response resolves `ι₁` with `(alice, 42)`, the entry becomes
-    `done(ask₁, 42)`, the response is stored as the evidence of `ι₁`, and `ok(1, 42)` reaches
+/-- Computed: alice's authorized response resolves `ι₁`: the entry becomes `done(ask₁, 42)`
+    with responder alice, the response is stored for the call, and `ok(1, 42)` reaches
     the caller. -/
-theorem direct_resolved : findKey ι1 uC1.state.statuses = some (.resolved 1 42) ∧
-    recordOf e0n 1 uC1.record = some (.done ask1 42) ∧ findKey ι1 uC1.state.directResponses = some inA ∧
+theorem direct_resolved : findKey (e0n, 1) uC1.state.responders = some 1 ∧
+    recordOf e0n 1 uC1.record = some (.done ask1 42) ∧ findKey (e0n, 1) uC1.state.directResponses = some inA ∧
     (observe k6 0).incoming e0p = sg ok142 :=
   ⟨rfl, rfl, rfl, by decide⟩
 
@@ -669,7 +675,7 @@ theorem interaction_conforms_D : (WU.program I Ty.ui).Translation ΛU5 lwD := by
     Or.inl ⟨rfl, by simp [ToolWitness.replySteps]⟩, rfl, _, committable_D.1⟩⟩
   exact StandardProgram.Intake.channel (P := WU.program I Ty.ui) (x1 := uD1) (.inl ⟨e1n, resp27, rfl⟩)
     (.inl ⟨e1n, resp27, rfl, .inr (.inr ⟨ι2, 2, 7, e0n, 2, ask2, by decide, rfl,
-      ⟨rfl, rfl, rfl, by decide⟩, rfl⟩)⟩) (.nil _ _)
+      ⟨rfl, rfl, (by decide : 2 ∈ ask2.responders)⟩, rfl⟩)⟩) (.nil _ _)
 
 theorem realized_D : Execution ℓ k6.M 1 tDm (applyPath k6.M tDm) :=
   ⟨by simp [tDm], ⟨⟨by decide, by decide, uiEnc uC1, by decide⟩, by decide,
@@ -685,7 +691,7 @@ theorem step18 : CEMStep ℓ M0 s17 (.commit creU 1 5 1 lwD) s18 :=
     with `(bob, 7)` and completes the entry `done(ask₂, 7)`; `ok(2, 7)` follows `ok(1, 42)` to
     the caller. -/
 theorem delegated_resolved : e1n ∈ uC1.state.delegationEnds ∧
-    findKey ι2 uD1.state.statuses = some (.resolved 2 7) ∧ recordOf e0n 2 uD1.record = some (.done ask2 7) ∧
+    findKey (e0n, 2) uD1.state.responders = some 2 ∧ recordOf e0n 2 uD1.record = some (.done ask2 7) ∧
     (observe k7 0).incoming e0p = sg ok142 + sg ok27 :=
   ⟨by decide, rfl, rfl, by decide⟩
 
@@ -790,11 +796,12 @@ theorem duplicate_receipt : (observe k9 0).incoming e0p = sg ok142 + sg ok27 + s
     committed data; bob, who is not, may see no resolution of `ι₁`, for any question,
     principal and answer. -/
 theorem observer_visible : WU.service.Visible 1 (uiEnc uD1) (.resolved ι1 ask1 1 42) :=
-  ⟨ToolWitness.toState uD1, e0n, 1, by show (uiDec (uiEnc uD1)).map ToolWitness.toState = _; rw [uiDec_enc]; rfl,
-    rfl, rfl, rfl, by decide⟩
+  ⟨⟨ToolWitness.toState uD1, e0n, 1, by show (uiDec (uiEnc uD1)).map ToolWitness.toState = _; rw [uiDec_enc]; rfl,
+    rfl, rfl, rfl⟩, (by decide : 1 ∈ ask1.observers)⟩
 
 theorem non_observer_not_visible : ∀ q u r, ¬ WU.service.Visible 2 (uiEnc uD1) (.resolved ι1 q u r) := by
-  rintro q u r ⟨st, cb, κ, hd, hid, hrec, -, hobs⟩
+  rintro q u r ⟨⟨st, cb, κ, hd, hid, hrec, -⟩, hobs⟩
+  change 2 ∈ q.observers at hobs
   have hdec : WU.service.tool.decode (uiEnc uD1) = some (ToolWitness.toState uD1) := by
     show (uiDec (uiEnc uD1)).map ToolWitness.toState = _; rw [uiDec_enc]; rfl
   rw [hdec] at hd
@@ -859,14 +866,18 @@ theorem step27 : CEMStep ℓ M0 s26 (.commit creU 1 8 0 lwF) s27 :=
     (by simp [tF, PrescribedNames, allocatedName])
 
 /-- Computed: after the restore the service's data is again the state with `ι₁` pending and
-    no `ι₂`: `ι₂` has no status and no call, so no response for it can be admitted (it is
+    no `ι₂`: `ι₂` is no call's identity, so no response for it can be admitted (it is
     ignored), and the resolution of `ι₁` is lost with the commits after the prefix. -/
-theorem restored_not_pending : k10.M.2.lookup 1 = some (uiEnc uA2) ∧ findKey ι2 uA2.state.statuses = none ∧
-    (∀ u cb κ q, ¬ UserInteractionWitness.Resolvable uA2 ι2 u cb κ q) ∧
-    findKey ι1 uA2.state.statuses = some .pending ∧ k11.M.2.lookup 1 = some (uiEnc uA2) := by
-  refine ⟨by decide, rfl, ?_, rfl, by decide⟩
-  rintro u cb κ q ⟨-, hs, -, -⟩
-  exact absurd hs (by decide)
+theorem restored_not_pending : k10.M.2.lookup 1 = some (uiEnc uA2) ∧
+    (∀ u cb κ q, ¬ WU.Resolvable uA2 ι2 u cb κ q) ∧
+    recordOf e0n 1 uA2.record = some (.intent ask1) ∧ k11.M.2.lookup 1 = some (uiEnc uA2) := by
+  refine ⟨by decide, ?_, rfl, by decide⟩
+  rintro u cb κ q ⟨hid, -, -⟩
+  have hm := findKey_mem hid
+  have hl : uA2.state.requestIdentities = [((e0n, 1), ι1)] := rfl
+  rw [hl] at hm
+  simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hm
+  exact absurd hm.2 (by decide)
 
 /-! ## The run conforms: a typed CEM run (S-1), restore included -/
 
@@ -986,7 +997,7 @@ theorem runHypotheses : RunHypotheses ℓ M0 tr := ⟨coreRun, valid_M0, payload
 /-! ## The User Interaction contract on the run (an application of the general theorem) -/
 
 /-- **SEL10 on the run**: the service satisfies the User Interaction contract (T0–T3 and the
-    identity, result, status and response clauses) on its retained history at every prefix of
+    identity and response clauses) on its retained history at every prefix of
     the run, across the restore (`UserInteractionWitness.satisfies_contract_throughout`). -/
 theorem interaction_satisfies_contract_throughout :
     SatisfiedThroughout (fun h => WU.service.Contract h) creU tr := by

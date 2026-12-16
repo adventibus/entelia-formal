@@ -3,30 +3,31 @@
 
   A Standard Program (Core C9) built on the Tool record of `Witness/Tool.lean` that satisfies
   the User Interaction contract: T0–T3 (from commit summaries, `contract_of_summaries`, with no
-  second copy of the record semantics) and the identity, result, status and response clauses
-  of SEL10, for any acceptance policy, response decoders and external authorization.
+  second copy of the record semantics) and the identity and response clauses of SEL10, for any
+  acceptance policy, question reading, response decoders and external authorization.
 
   Choices of this witness, not SEL requirements:
-  * the Tool state `s` holds the identities of calls, the statuses of identities, the stored
-    direct responses and the delegation ends, as lists read by their first entry for a key;
-    the delegation ends never change (they come with the creation data);
-  * one message per read step; at intake a call `call(κ, ask)` accepted by `Acc` on the view
+  * the Tool state `s` holds the identity, the responder and the stored direct response of each
+    call, and the delegation ends, as lists read by their first entry for a key; whether a
+    question is pending or resolved is read from the Tool record alone; the delegation ends
+    never change (they come with the creation data);
+  * one message per read step; at intake a call `call(κ, q)` accepted by `Acc` on the view
     at that read is queued, as in the Tool witness;
   * a response is taken in at intake, in the commit that reads it: a delegated response
     `(ι, u, r)` read through a delegation end, or an external input that submits `(ι, r)` with
-    a credential verifying to `u`, allowed the response to `ι`; it is admitted only for a
-    pending `ι` recorded for a call `(c̄, κ)` whose entry is `intent(ask)` with `u ∈ A`, and it
-    resolves `ι` and makes the entry `done(ask, r)` together (an inadmissible input is
-    ignored). A delegated response must be read in the commit that resolves (SEL10), so
-    resolution cannot wait for a later transition;
-  * one transition per commit: drop the head of the queue; record the head as `intent(ask)`
+    a credential verifying to `u`, allowed the response to `ι`; it is admitted only for an `ι`
+    recorded for a call `(c̄, κ)` whose entry is `intent(q)` with `u` allowed by `q`, and it
+    makes the entry `done(q, r)` and records `u` together (an inadmissible input is ignored). A
+    delegated response must be read in the commit that resolves (SEL10), so resolution cannot
+    wait for a later transition;
+  * one transition per commit: drop the head of the queue; record the head as `intent(q)`
     and allocate its identity `ι` in the same commit by a `duplicate` step of an owned end
     (`ι` new to the state); repeat a recorded result; declare uncertainty about an intent.
     There is no completion by `𝓕_T` at execution: every result comes from an admitted
     response. A pending question therefore stays open across activations (`H_NR` is vacuous
-    for this Tool: the human decision is an input, not an invocation).
-  Observation through the External API (`Obs`) is an interface condition of SEL10 with no
-  definition in the contract; this witness does not implement it.
+    for this Tool: the human decision is an input, not an invocation);
+  * no call is ever released and no channel closed, so every entry is kept. Reclamation is shown
+    by `Runs/InteractionRelease.lean`.
 -/
 
 import Entelia.SEL.Witness.Tool
@@ -45,27 +46,29 @@ variable {E Msg Key Qn Usr Ans Inp K Cl Q : Type} [DecidableEq E] [DecidableEq M
 
 local notation "C" => MessageMultiset Msg
 
-/-- The Tool state `s` of the User Interaction witness: the identity of each call, the status
-    of each identity, the stored direct response of each identity, and the delegation ends. -/
-structure InteractionCore (E Key Usr Ans Inp : Type) where
+/-- The Tool state `s` of the User Interaction witness: the identity, the responder and the stored
+    direct response of each call, and the delegation ends. -/
+structure InteractionCore (E Key Usr Inp : Type) where
   requestIdentities : List ((Endpoint E × Key) × E)
-  statuses : List (E × UserInteraction.Status Usr Ans)
-  directResponses : List (E × Inp)
+  responders : List ((Endpoint E × Key) × Usr)
+  directResponses : List ((Endpoint E × Key) × Inp)
   delegationEnds : List (Endpoint E)
 
 /-- The state of the witness: the Tool record and queue over the core. -/
 abbrev InteractionState (E Key Qn Usr Ans Inp : Type) :=
-  ToolState (InteractionCore E Key Usr Ans Inp) E Key (UserInteraction.Ask Qn Usr) Ans
+  ToolState (InteractionCore E Key Usr Inp) E Key Qn Ans
 
 /-- The parameters of the User Interaction witness: the call protocol and its reply messages,
-    the acceptance policy, the delegated response messages, the response an external input
+    the acceptance policy, who may answer and observe a question, the delegated response messages, the response an external input
     submits, the external authorization with the credential of an input and the response
     decision, and the encoding of the state. -/
 structure UserInteractionWitness (E Msg Key Qn Usr Ans Inp K Cl Q : Type) where
-  protocol : Call.Protocol Msg Key (UserInteraction.Ask Qn Usr) Ans
-  accepts : Call.AcceptancePolicy E Msg (UserInteraction.Ask Qn Usr)
+  protocol : Call.Protocol Msg Key Qn Ans
+  accepts : Call.AcceptancePolicy E Msg Qn
   okMessage : Key → Ans → Msg
   uncertainMessage : Key → Msg
+  mayRespond : Qn → Usr → Prop
+  mayObserve : Qn → Usr → Prop
   response : Msg → Option (E × Usr × Ans)
   responseOf : Inp → Option (E × Ans)
   authorization : ExternalAuthorization K Usr Cl Q
@@ -78,22 +81,20 @@ namespace UserInteractionWitness
 
 variable (W : UserInteractionWitness E Msg Key Qn Usr Ans Inp K Cl Q)
 
-/-- SEL10 `𝓕_UI` on the core: some identity is pending before and `resolved(u, r)` after, `u ∈ A`. -/
-def resolvesPending (s : InteractionCore E Key Usr Ans Inp) (q : UserInteraction.Ask Qn Usr)
-    (s' : InteractionCore E Key Usr Ans Inp) (r : Ans) : Prop :=
-  ∃ ι u, findKey ι s.statuses = some .pending ∧ findKey ι s'.statuses = some (.resolved u r) ∧ u ∈ q.responders
-
 /-- The Tool part of the witness (`Witness.ToolWitness`, for its record semantics and T0–T3):
-    external semantics `𝓕_UI`, the non-repeatable class. -/
-def toolWitness : ToolWitness E Msg (InteractionCore E Key Usr Ans Inp) Key (UserInteraction.Ask Qn Usr) Ans :=
-  ⟨resolvesPending, .nonRepeatable, W.protocol, W.accepts, W.okMessage, W.uncertainMessage, W.enc, W.decode⟩
+    every answer is in the external semantics (which one is admitted is SEL10's response
+    clause), the non-repeatable class. -/
+def toolWitness : ToolWitness E Msg (InteractionCore E Key Usr Inp) Key Qn Ans :=
+  ⟨fun _ _ _ _ => True, .nonRepeatable, W.protocol, W.accepts, W.okMessage, W.uncertainMessage, W.enc, W.decode⟩
 
 /-- The User Interaction service the witness implements (SEL10). -/
-def service : UserInteractionService E Msg (InteractionCore E Key Usr Ans Inp) Key Qn Usr Ans Inp K Cl Q where
+def service : UserInteractionService E Msg (InteractionCore E Key Usr Inp) Key Qn Usr Ans Inp K Cl Q where
   tool := W.toolWitness.tool
+  mayRespond := W.mayRespond
+  mayObserve := W.mayObserve
   identity s cb κ := findKey (cb, κ) s.requestIdentities
-  status s ι := findKey ι s.statuses
-  evidence s ι := findKey ι s.directResponses
+  responder s cb κ := findKey (cb, κ) s.responders
+  evidence s cb κ := findKey (cb, κ) s.directResponses
   responseOf := W.responseOf
   authorization := W.authorization
   cred := W.cred
@@ -102,40 +103,39 @@ def service : UserInteractionService E Msg (InteractionCore E Key Usr Ans Inp) K
   response := W.response
 
 /-- A response `(ι, u, r)` can be admitted in state `x` for the call `(c̄, κ)`: `ι` is that call's
-    identity and pending, the call's entry is `intent(q)`, and `u ∈ A`. -/
+    identity, the call's entry is `intent(q)`, and `q` lets `u` answer. -/
 def Resolvable (x : InteractionState E Key Qn Usr Ans Inp) (ι : E) (u : Usr) (cb : Endpoint E) (κ : Key)
-    (q : UserInteraction.Ask Qn Usr) : Prop :=
-  findKey (cb, κ) x.state.requestIdentities = some ι ∧ findKey ι x.state.statuses = some .pending ∧
-    recordOf cb κ x.record = some (.intent q) ∧ u ∈ q.responders
+    (q : Qn) : Prop :=
+  findKey (cb, κ) x.state.requestIdentities = some ι ∧ recordOf cb κ x.record = some (.intent q) ∧ W.mayRespond q u
 
-/-- Resolve `ι` with `(u, r)` and complete the entry of `(c̄, κ)`; `ev` is the new list of stored
-    direct responses. -/
-def resolve (x : InteractionState E Key Qn Usr Ans Inp) (cb : Endpoint E) (κ : Key) (q : UserInteraction.Ask Qn Usr)
-    (ι : E) (u : Usr) (r : Ans) (ev : List (E × Inp)) : InteractionState E Key Qn Usr Ans Inp :=
+/-- Complete the entry of `(c̄, κ)` with `r`, answered by `u`; `ev` is the new list of stored direct
+    responses. -/
+def resolve (x : InteractionState E Key Qn Usr Ans Inp) (cb : Endpoint E) (κ : Key) (q : Qn)
+    (u : Usr) (r : Ans) (ev : List ((Endpoint E × Key) × Inp)) : InteractionState E Key Qn Usr Ans Inp :=
   { x with record := (cb, κ, .done q r) :: x.record,
-           state := { x.state with statuses := (ι, .resolved u r) :: x.state.statuses, directResponses := ev } }
+           state := { x.state with responders := ((cb, κ), u) :: x.state.responders, directResponses := ev } }
 
-/-- Record the call `(p, κ, q)` as an intent with the new identity `ι`, pending. -/
-def allocate (x : InteractionState E Key Qn Usr Ans Inp) (p : Endpoint E) (κ : Key) (q : UserInteraction.Ask Qn Usr)
-    (ι : E) (rest : List (Endpoint E × Key × UserInteraction.Ask Qn Usr)) : InteractionState E Key Qn Usr Ans Inp :=
+/-- Record the call `(p, κ, q)` as an intent with the new identity `ι`. -/
+def allocate (x : InteractionState E Key Qn Usr Ans Inp) (p : Endpoint E) (κ : Key) (q : Qn)
+    (ι : E) (rest : List (Endpoint E × Key × Qn)) : InteractionState E Key Qn Usr Ans Inp :=
   { x with queue := rest, record := (p, κ, .intent q) :: x.record,
-           state := { x.state with requestIdentities := ((p, κ), ι) :: x.state.requestIdentities, statuses := (ι, .pending) :: x.state.statuses } }
+           state := { x.state with requestIdentities := ((p, κ), ι) :: x.state.requestIdentities } }
 
 /-- The intake handlers: a call is queued (or ignored); a delegated response read through a
-    delegation end, or an authorized external response, resolves its pending identity and
-    completes its call's entry (or is ignored). -/
+    delegation end, or an authorized external response, completes the entry of the call
+    recorded under its identity (or is ignored). -/
 def Handler (Λ : LocalView E C) (x : InteractionState E Key Qn Usr Ans Inp) (e : InputEvent E C Inp)
     (x' : InteractionState E Key Qn Usr Ans Inp) : Prop :=
   (∃ p μ, e = .channel p (MessageMultiset.single μ) ∧
     (x' = x ∨
      (∃ κ q, W.protocol.call μ = some (κ, q) ∧ W.accepts Λ p q ∧ x' = { x with queue := x.queue ++ [(p, κ, q)] }) ∨
-     (∃ ι u r cb κ q, p ∈ x.state.delegationEnds ∧ W.response μ = some (ι, u, r) ∧ Resolvable x ι u cb κ q ∧
-        x' = resolve x cb κ q ι u r x.state.directResponses))) ∨
+     (∃ ι u r cb κ q, p ∈ x.state.delegationEnds ∧ W.response μ = some (ι, u, r) ∧ W.Resolvable x ι u cb κ q ∧
+        x' = resolve x cb κ q u r x.state.directResponses))) ∨
   (∃ m, e = .external m ∧
     (x' = x ∨
      ∃ ι u r c cb κ q, W.responseOf m = some (ι, r) ∧ W.authorization.auth (W.cred m) = some (u, c) ∧
-       W.authorization.allow u c (W.respond ι) ∧ Resolvable x ι u cb κ q ∧
-       x' = resolve x cb κ q ι u r ((ι, m) :: x.state.directResponses)))
+       W.authorization.allow u c (W.respond ι) ∧ W.Resolvable x ι u cb κ q ∧
+       x' = resolve x cb κ q u r (((cb, κ), m) :: x.state.directResponses)))
 
 /-- The transitions (one per commit): drop the head of the queue; record it as an intent with
     a new identity allocated by a `duplicate` of an owned end; repeat a recorded result;
@@ -144,7 +144,7 @@ def Transition (Λ : LocalView E C) (x : InteractionState E Key Qn Usr Ans Inp) 
     (x' : InteractionState E Key Qn Usr Ans Inp) : Prop :=
   (∃ it rest, x.queue = it :: rest ∧ o = [] ∧ x' = { x with queue := rest }) ∨
   (∃ p κ q rest ι p0 σ, x.queue = (p, κ, q) :: rest ∧ recordOf p κ x.record = none ∧
-    findKey (p, κ) x.state.requestIdentities = none ∧ findKey ι x.state.statuses = none ∧ (∀ e ∈ x.state.requestIdentities, e.2 ≠ ι) ∧
+    (∀ e ∈ x.state.requestIdentities, e.2 ≠ ι) ∧
     Λ.owned p0 ∧ o = [.duplicate p0 ι σ] ∧ x' = allocate x p κ q ι rest) ∨
   (∃ p κ q r, recordOf p κ x.record = some (.done q r) ∧ x' = x ∧
     o = ToolWitness.replySteps (W.enc x) p (W.okMessage κ r)) ∨
@@ -175,28 +175,35 @@ namespace UserInteractionWitness
 
 variable {W : UserInteractionWitness E Msg Key Qn Usr Ans Inp K Cl Q} {I : Instance E (MessageMultiset Msg)} {τ : I.T}
 
-/-- A resolution of `ι` with `(u, r)` is admitted in an intake `wi` from state `x` to `xk`: the
-    stored direct response of `ι` at `xk` submitted `(ι, r)` with a credential verifying to `u`,
-    allowed the response to `ι`; or `wi` reads a response `(ι, u, r)` through a delegation end
-    of `x`. -/
+/-- A response `(ι, u, r)` to the call `(c̄, κ)` is admitted in an intake `wi` from state `x` to
+    `xk`: the stored direct response of the call at `xk` submitted `(ι, r)` with a credential
+    verifying to `u`, allowed the response to `ι`; or `wi` reads a response `(ι, u, r)` through a
+    delegation end of `x`. -/
 def Admitted (W : UserInteractionWitness E Msg Key Qn Usr Ans Inp K Cl Q) (x : InteractionState E Key Qn Usr Ans Inp)
-    (wi : List (LocalStep E C)) (xk : InteractionState E Key Qn Usr Ans Inp) (ι : E) (u : Usr) (r : Ans) : Prop :=
-  (∃ m c, findKey ι xk.state.directResponses = some m ∧ W.responseOf m = some (ι, r) ∧
+    (wi : List (LocalStep E C)) (xk : InteractionState E Key Qn Usr Ans Inp) (cb : Endpoint E) (κ : Key)
+    (ι : E) (u : Usr) (r : Ans) : Prop :=
+  (∃ m c, findKey (cb, κ) xk.state.directResponses = some m ∧ W.responseOf m = some (ι, r) ∧
      W.authorization.auth (W.cred m) = some (u, c) ∧ W.authorization.allow u c (W.respond ι)) ∨
   ∃ p μ u0, p ∈ x.state.delegationEnds ∧ LocalStep.read p u0 (MessageMultiset.single μ) ∈ wi ∧ W.response μ = some (ι, u, r)
 
-/-- `ι` is pending at `x` and `resolved(u, r)` at `xk`, together with the call it is recorded
-    for at `x`, whose entry `intent(q)` becomes `done(q, r)`, `u ∈ A`. -/
-def Resolved (x xk : InteractionState E Key Qn Usr Ans Inp) (ι : E) (u : Usr) (r : Ans) : Prop :=
-  findKey ι x.state.statuses = some .pending ∧ findKey ι xk.state.statuses = some (.resolved u r) ∧
-  ∃ cb κ q, findKey (cb, κ) x.state.requestIdentities = some ι ∧ recordOf cb κ x.record = some (.intent q) ∧
-    recordOf cb κ xk.record = some (.done q r) ∧ u ∈ q.responders
+/-- The entry of `(c̄, κ)`, with its responder and stored response, is the same at `x` and `xk`. -/
+def SameEntry (x xk : InteractionState E Key Qn Usr Ans Inp) (cb : Endpoint E) (κ : Key) : Prop :=
+  recordOf cb κ xk.record = recordOf cb κ x.record ∧
+  findKey (cb, κ) xk.state.responders = findKey (cb, κ) x.state.responders ∧
+  findKey (cb, κ) xk.state.directResponses = findKey (cb, κ) x.state.directResponses
+
+/-- The entry of `(c̄, κ)` turns from `intent(q)` at `x` into `done(q, r)` at `xk`, by a response to
+    the call's identity from a responder `q` allows, admitted in `wi`. -/
+def Answered (W : UserInteractionWitness E Msg Key Qn Usr Ans Inp K Cl Q) (x : InteractionState E Key Qn Usr Ans Inp)
+    (wi : List (LocalStep E C)) (xk : InteractionState E Key Qn Usr Ans Inp) (cb : Endpoint E) (κ : Key) : Prop :=
+  ∃ q r ι u, recordOf cb κ x.record = some (.intent q) ∧ recordOf cb κ xk.record = some (.done q r) ∧
+    findKey (cb, κ) x.state.requestIdentities = some ι ∧ findKey (cb, κ) xk.state.responders = some u ∧
+    W.mayRespond q u ∧ W.Admitted x wi xk cb κ ι u r
 
 /-- What an intake does: it writes nothing and does not end the executor; it keeps the
     identities and the delegation ends; it appends to the queue calls read and accepted in
-    it; an entry changes only from `intent(q)` to `done(q, r)` with its identity resolved;
-    a status and a stored response change only by an admitted resolution; every entry of
-    the record at its end was there or completes an intent that was. -/
+    it; an entry, with its responder and stored response, changes only by an admitted answer;
+    every entry of the record at its end was there or completes an intent that was. -/
 structure IntakeFacts (W : UserInteractionWitness E Msg Key Qn Usr Ans Inp K Cl Q) (Λ : LocalView E C)
     (x : InteractionState E Key Qn Usr Ans Inp) (wi : List (LocalStep E C)) (xk : InteractionState E Key Qn Usr Ans Inp) :
     Prop where
@@ -207,12 +214,7 @@ structure IntakeFacts (W : UserInteractionWitness E Msg Key Qn Usr Ans Inp K Cl 
   queue : ∃ new, xk.queue = x.queue ++ new ∧ ∀ it ∈ new, ∃ (i : Nat), ∃ u μ Λr, i < wi.length ∧
     wi[i]? = some (.read it.1 u (MessageMultiset.single μ)) ∧ viewAfterSteps Λ (wi.take i) = some Λr ∧
     W.protocol.call μ = some (it.2.1, it.2.2) ∧ W.accepts Λr it.1 it.2.2
-  entry : ∀ cb κ, recordOf cb κ xk.record = recordOf cb κ x.record ∨
-    ∃ q r ι u, recordOf cb κ x.record = some (.intent q) ∧ recordOf cb κ xk.record = some (.done q r) ∧
-      findKey (cb, κ) x.state.requestIdentities = some ι ∧ findKey ι x.state.statuses = some .pending ∧
-      findKey ι xk.state.statuses = some (.resolved u r) ∧ u ∈ q.responders
-  status : ∀ ι, (findKey ι xk.state.statuses = findKey ι x.state.statuses ∧ findKey ι xk.state.directResponses = findKey ι x.state.directResponses) ∨
-    ∃ u r, Resolved x xk ι u r ∧ W.Admitted x wi xk ι u r
+  entry : ∀ cb κ, SameEntry x xk cb κ ∨ W.Answered x wi xk cb κ
   members : ∀ e ∈ xk.record, e ∈ x.record ∨ ∃ cb κ q r, e = (cb, κ, .done q r) ∧ (cb, κ, .intent q) ∈ x.record
 
 /-- The facts of the empty intake. -/
@@ -222,13 +224,12 @@ theorem facts_nil (Λ : LocalView E C) (x : InteractionState E Key Qn Usr Ans In
   requestIdentities := rfl
   delegationEnds := rfl
   queue := ⟨[], (List.append_nil _).symm, fun _ h => absurd h List.not_mem_nil⟩
-  entry _ _ := .inl rfl
-  status _ := .inl ⟨rfl, rfl⟩
+  entry _ _ := .inl ⟨rfl, rfl, rfl⟩
   members _ h := .inl h
 
 /-- A handler that keeps the record and the core and appends `add` to the queue. -/
 theorem facts_simple {Λ Λ1 : LocalView E C} {x x1 xk : InteractionState E Key Qn Usr Ans Inp}
-    {pre w : List (LocalStep E C)} {add : List (Endpoint E × Key × UserInteraction.Ask Qn Usr)}
+    {pre w : List (LocalStep E C)} {add : List (Endpoint E × Key × Qn)}
     (hrec : x1.record = x.record) (hst : x1.state = x.state) (hq : x1.queue = x.queue ++ add)
     (hpw : ∀ p d v, LocalStep.write p d v ∉ pre) (hpt : LocalStep.terminate ∉ pre)
     (hview : ∀ i, viewAfterSteps Λ ((pre ++ w).take (pre.length + i)) = viewAfterSteps Λ1 (w.take i))
@@ -255,14 +256,9 @@ theorem facts_simple {Λ Λ1 : LocalView E C} {x x1 xk : InteractionState E Key 
       refine ⟨pre.length + i, u, μ, Λr, by simp only [List.length_append]; omega, ?_, by rw [hview]; exact hv, hc, ha⟩
       rw [List.getElem?_append_right (Nat.le_add_right _ _), Nat.add_sub_cancel_left]; exact hi
   entry cb κ := by
-    have := F.entry cb κ
-    rw [hrec, hst] at this
-    exact this
-  status ι := by
-    rcases F.status ι with ⟨h1, h2⟩ | ⟨u, r, ⟨hp, hres, cb, κ, q, hid, hi, hd, hu⟩, hadm⟩
-    · exact .inl ⟨by rw [h1, hst], by rw [h2, hst]⟩
-    · refine .inr ⟨u, r, ⟨by rw [← hst]; exact hp, hres, cb, κ, q, by rw [← hst]; exact hid,
-        by rw [← hrec]; exact hi, hd, hu⟩, ?_⟩
+    rcases F.entry cb κ with ⟨h1, h2, h3⟩ | ⟨q, r, ι, u, hi, hd, hid, hres, hu, hadm⟩
+    · exact .inl ⟨by rw [h1, hrec], by rw [h2, hst], by rw [h3, hst]⟩
+    · refine .inr ⟨q, r, ι, u, by rw [← hrec]; exact hi, hd, by rw [← hst]; exact hid, hres, hu, ?_⟩
       rcases hadm with h | ⟨p, μ, u0, hp', hm, hr⟩
       · exact .inl h
       · exact .inr ⟨p, μ, u0, by rw [← hst]; exact hp', List.mem_append_right _ hm, hr⟩
@@ -271,49 +267,27 @@ theorem facts_simple {Λ Λ1 : LocalView E C} {x x1 xk : InteractionState E Key 
     · exact .inl (hrec ▸ h)
     · exact .inr ⟨cb, κ, q, r, rfl, hrec ▸ h⟩
 
-theorem resolve_record (x : InteractionState E Key Qn Usr Ans Inp) (cb : Endpoint E) (κ : Key) (q : UserInteraction.Ask Qn Usr)
-    (ι : E) (u : Usr) (r : Ans) (ev : List (E × Inp)) (cb' : Endpoint E) (κ' : Key) :
-    recordOf cb' κ' (resolve x cb κ q ι u r ev).record =
+theorem resolve_record (x : InteractionState E Key Qn Usr Ans Inp) (cb : Endpoint E) (κ : Key) (q : Qn)
+    (u : Usr) (r : Ans) (ev : List ((Endpoint E × Key) × Inp)) (cb' : Endpoint E) (κ' : Key) :
+    recordOf cb' κ' (resolve x cb κ q u r ev).record =
       if cb = cb' ∧ κ = κ' then some (.done q r) else recordOf cb' κ' x.record := by
   simp only [resolve, recordOf]
 
-/-- A handler that resolves `ι0` with `(u0, r0)` for the call `(cb0, κ0)`. -/
+/-- A handler that answers the call `(cb0, κ0)`, recorded under `ι0`, with `(u0, r0)`. -/
 theorem facts_resolve {Λ Λ1 : LocalView E C} {x xk : InteractionState E Key Qn Usr Ans Inp}
-    {pre w : List (LocalStep E C)} {cb0 : Endpoint E} {κ0 : Key} {q0 : UserInteraction.Ask Qn Usr} {ι0 : E}
-    {u0 : Usr} {r0 : Ans} {ev : List (E × Inp)}
-    (hres : Resolvable x ι0 u0 cb0 κ0 q0) (hev : ∀ ι, ι ≠ ι0 → findKey ι ev = findKey ι x.state.directResponses)
+    {pre w : List (LocalStep E C)} {cb0 : Endpoint E} {κ0 : Key} {q0 : Qn} {ι0 : E}
+    {u0 : Usr} {r0 : Ans} {ev : List ((Endpoint E × Key) × Inp)}
+    (hres : W.Resolvable x ι0 u0 cb0 κ0 q0)
+    (hev : ∀ a, a ≠ (cb0, κ0) → findKey a ev = findKey a x.state.directResponses)
     (hpw : ∀ p d v, LocalStep.write p d v ∉ pre) (hpt : LocalStep.terminate ∉ pre)
     (hview : ∀ i, viewAfterSteps Λ ((pre ++ w).take (pre.length + i)) = viewAfterSteps Λ1 (w.take i))
-    (hadm : ∀ xk' : InteractionState E Key Qn Usr Ans Inp, findKey ι0 xk'.state.directResponses = findKey ι0 ev →
-      W.Admitted x (pre ++ w) xk' ι0 u0 r0)
-    (F : W.IntakeFacts Λ1 (resolve x cb0 κ0 q0 ι0 u0 r0 ev) w xk) : W.IntakeFacts Λ x (pre ++ w) xk := by
-  obtain ⟨hid0, hp0, hi0, hu0⟩ := hres
-  have hst1 : findKey ι0 (resolve x cb0 κ0 q0 ι0 u0 r0 ev).state.statuses = some (.resolved u0 r0) :=
-    findKey_cons_self _ _ _
-  have hstne : ∀ ι, ι ≠ ι0 → findKey ι (resolve x cb0 κ0 q0 ι0 u0 r0 ev).state.statuses = findKey ι x.state.statuses :=
-    fun ι h => findKey_cons_ne _ _ (Ne.symm h)
-  have hrec1 : ∀ cb κ, ¬ (cb0 = cb ∧ κ0 = κ) →
-      recordOf cb κ (resolve x cb0 κ0 q0 ι0 u0 r0 ev).record = recordOf cb κ x.record := by
-    intro cb κ h; rw [resolve_record, if_neg h]
-  have hrec0 : recordOf cb0 κ0 (resolve x cb0 κ0 q0 ι0 u0 r0 ev).record = some (.done q0 r0) := by
+    (hadm : ∀ xk' : InteractionState E Key Qn Usr Ans Inp,
+      findKey (cb0, κ0) xk'.state.directResponses = findKey (cb0, κ0) ev → W.Admitted x (pre ++ w) xk' cb0 κ0 ι0 u0 r0)
+    (F : W.IntakeFacts Λ1 (resolve x cb0 κ0 q0 u0 r0 ev) w xk) : W.IntakeFacts Λ x (pre ++ w) xk := by
+  obtain ⟨hid0, hi0, hu0⟩ := hres
+  have hrec0 : recordOf cb0 κ0 (resolve x cb0 κ0 q0 u0 r0 ev).record = some (.done q0 r0) := by
     rw [resolve_record, if_pos ⟨rfl, rfl⟩]
-  -- the status of ι0 at the end of the intake
-  have hk0 : findKey ι0 xk.state.statuses = some (.resolved u0 r0) ∧ findKey ι0 xk.state.directResponses = findKey ι0 ev := by
-    rcases F.status ι0 with ⟨h1, h2⟩ | ⟨u, r, ⟨hp, -⟩, -⟩
-    · exact ⟨by rw [h1]; exact hst1, h2⟩
-    · rw [hst1] at hp; cases hp
-  have hd0 : recordOf cb0 κ0 xk.record = some (.done q0 r0) := by
-    rcases F.entry cb0 κ0 with h | ⟨q, r, -, -, hi, -⟩
-    · rw [h]; exact hrec0
-    · rw [hrec0] at hi; cases hi
-  -- an identity resolved in the rest of the intake is not ι0
-  have hne_of_pending : ∀ ι, findKey ι (resolve x cb0 κ0 q0 ι0 u0 r0 ev).state.statuses = some .pending → ι ≠ ι0 := by
-    rintro ι hp rfl; rw [hst1] at hp; cases hp
-  -- an entry that is an intent after the resolution is not the resolved call's
-  have hkey_of_intent : ∀ cb κ q, recordOf cb κ (resolve x cb0 κ0 q0 ι0 u0 r0 ev).record = some (.intent q) →
-      ¬ (cb0 = cb ∧ κ0 = κ) := by
-    rintro cb κ q hi ⟨rfl, rfl⟩; rw [hrec0] at hi; cases hi
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro p d v hm
     rcases List.mem_append.1 hm with hm | hm
     · exact hpw p d v hm
@@ -332,19 +306,15 @@ theorem facts_resolve {Λ Λ1 : LocalView E C} {x xk : InteractionState E Key Qn
   · intro cb κ
     by_cases hk : cb0 = cb ∧ κ0 = κ
     · obtain ⟨rfl, rfl⟩ := hk
-      exact .inr ⟨q0, r0, ι0, u0, hi0, hd0, hid0, hp0, hk0.1, hu0⟩
-    · rcases F.entry cb κ with h | ⟨q, r, ι, u, hi, hd, hid, hp, hres, hu⟩
-      · exact .inl (h.trans (hrec1 cb κ hk))
-      · exact .inr ⟨q, r, ι, u, by rw [← hrec1 cb κ hk]; exact hi, hd, hid, by
-          rw [← hstne ι (hne_of_pending ι hp)]; exact hp, hres, hu⟩
-  · intro ι
-    by_cases hι : ι = ι0
-    · subst hι
-      exact .inr ⟨u0, r0, ⟨hp0, hk0.1, cb0, κ0, q0, hid0, hi0, hd0, hu0⟩, hadm xk hk0.2⟩
-    · rcases F.status ι with ⟨h1, h2⟩ | ⟨u, r, ⟨hp, hres, cb, κ, q, hid, hi, hd, hu⟩, hadm'⟩
-      · exact .inl ⟨by rw [h1]; exact hstne ι hι, by rw [h2]; exact hev ι hι⟩
-      · refine .inr ⟨u, r, ⟨by rw [← hstne ι hι]; exact hp, hres, cb, κ, q, hid,
-          by rw [← hrec1 cb κ (hkey_of_intent cb κ q hi)]; exact hi, hd, hu⟩, ?_⟩
+      rcases F.entry cb0 κ0 with ⟨h1, h2, h3⟩ | ⟨_, _, _, _, hi, -⟩
+      · exact .inr ⟨q0, r0, ι0, u0, hi0, h1.trans hrec0, hid0, h2.trans (findKey_cons_self _ _ _), hu0, hadm xk h3⟩
+      · rw [hrec0] at hi; cases hi
+    · have hne : (cb, κ) ≠ (cb0, κ0) := fun he => hk (by cases he; exact ⟨rfl, rfl⟩)
+      have hr1 : recordOf cb κ (resolve x cb0 κ0 q0 u0 r0 ev).record = recordOf cb κ x.record := by
+        rw [resolve_record, if_neg hk]
+      rcases F.entry cb κ with ⟨h1, h2, h3⟩ | ⟨q, r, ι, u, hi, hd, hid, hres, hu, hadm'⟩
+      · exact .inl ⟨h1.trans hr1, h2.trans (findKey_cons_ne _ _ (Ne.symm hne)), h3.trans (hev _ hne)⟩
+      · refine .inr ⟨q, r, ι, u, by rw [← hr1]; exact hi, hd, hid, hres, hu, ?_⟩
         rcases hadm' with h | ⟨p, μ, u1, hp', hm, hr⟩
         · exact .inl h
         · exact .inr ⟨p, μ, u1, hp', List.mem_append_right _ hm, hr⟩
@@ -422,21 +392,16 @@ namespace UserInteractionWitness
 variable {W : UserInteractionWitness E Msg Key Qn Usr Ans Inp K Cl Q} {I : Instance E (MessageMultiset Msg)} {τ : I.T}
 
 theorem allocate_record (x : InteractionState E Key Qn Usr Ans Inp) (p : Endpoint E) (κ : Key)
-    (q : UserInteraction.Ask Qn Usr) (ι : E) (rest : List (Endpoint E × Key × UserInteraction.Ask Qn Usr))
+    (q : Qn) (ι : E) (rest : List (Endpoint E × Key × Qn))
     (cb : Endpoint E) (κ' : Key) :
     recordOf cb κ' (allocate x p κ q ι rest).record =
       if p = cb ∧ κ = κ' then some (.intent q) else recordOf cb κ' x.record := by
   simp only [allocate, recordOf]
 
 theorem allocate_requestIdentities (x : InteractionState E Key Qn Usr Ans Inp) (p : Endpoint E) (κ : Key)
-    (q : UserInteraction.Ask Qn Usr) (ι : E) (rest : List (Endpoint E × Key × UserInteraction.Ask Qn Usr))
+    (q : Qn) (ι : E) (rest : List (Endpoint E × Key × Qn))
     (a : Endpoint E × Key) :
     findKey a (allocate x p κ q ι rest).state.requestIdentities = if (p, κ) = a then some ι else findKey a x.state.requestIdentities := by
-  simp only [allocate, findKey]
-
-theorem allocate_statuses (x : InteractionState E Key Qn Usr Ans Inp) (p : Endpoint E) (κ : Key)
-    (q : UserInteraction.Ask Qn Usr) (ι : E) (rest : List (Endpoint E × Key × UserInteraction.Ask Qn Usr)) (ι' : E) :
-    findKey ι' (allocate x p κ q ι rest).state.statuses = if ι = ι' then some .pending else findKey ι' x.state.statuses := by
   simp only [allocate, findKey]
 
 /-- What a transition (or none) does: it keeps the record and the core, keeps only calls of
@@ -449,17 +414,17 @@ def TransitionFacts (W : UserInteractionWitness E Msg Key Qn Usr Ans Inp K Cl Q)
       (∃ q r, recordOf cb κ xk.record = some (.done q r) ∧ v = MessageMultiset.single (W.okMessage κ r)) ∨
       (∃ q, recordOf cb κ xk.record = some (.intent q) ∧ v = MessageMultiset.single (W.uncertainMessage κ))) ∨
   (∃ p κ q rest ι p0 σ, xk.queue = (p, κ, q) :: rest ∧ recordOf p κ xk.record = none ∧
-    findKey (p, κ) xk.state.requestIdentities = none ∧ findKey ι xk.state.statuses = none ∧ (∀ e ∈ xk.state.requestIdentities, e.2 ≠ ι) ∧
+    (∀ e ∈ xk.state.requestIdentities, e.2 ≠ ι) ∧
     o = [.duplicate p0 ι σ] ∧ x' = allocate xk p κ q ι rest)
 
 theorem transitionFacts {Λk : LocalView E C} {xk x' : InteractionState E Key Qn Usr Ans Inp} {o : List (LocalStep E C)}
     (ht : (o = [] ∧ x' = xk) ∨ W.Transition Λk xk o x') : W.TransitionFacts xk o x' := by
-  rcases ht with ⟨rfl, rfl⟩ | ⟨it, rest, hq, rfl, rfl⟩ | ⟨p, κ, q, rest, ι, p0, σ, hq, hr, hid, hs, hfr, -, rfl, rfl⟩ |
+  rcases ht with ⟨rfl, rfl⟩ | ⟨it, rest, hq, rfl, rfl⟩ | ⟨p, κ, q, rest, ι, p0, σ, hq, hr, hfr, -, rfl, rfl⟩ |
       ⟨p, κ, q, r, hr, rfl, rfl⟩ | ⟨p, κ, q, hr, rfl, rfl⟩
   · exact .inl ⟨rfl, rfl, fun _ h => h, fun _ _ _ h => absurd h List.not_mem_nil⟩
   · exact .inl ⟨rfl, rfl, fun i h => by rw [hq]; exact List.mem_cons_of_mem _ h,
       fun _ _ _ h => absurd h List.not_mem_nil⟩
-  · exact .inr ⟨p, κ, q, rest, ι, p0, σ, hq, hr, hid, hs, hfr, rfl, rfl⟩
+  · exact .inr ⟨p, κ, q, rest, ι, p0, σ, hq, hr, hfr, rfl, rfl⟩
   · refine .inl ⟨rfl, rfl, fun _ h => h, fun cb d v hm => ?_⟩
     obtain ⟨rfl, rfl⟩ := ToolWitness.mem_replySteps_write hm
     exact ⟨κ, .inl ⟨q, r, hr, rfl⟩⟩
@@ -469,7 +434,7 @@ theorem transitionFacts {Λk : LocalView E C} {xk x' : InteractionState E Key Qn
 
 theorem terminate_not_mem_transition {Λk : LocalView E C} {xk x' : InteractionState E Key Qn Usr Ans Inp}
     {o : List (LocalStep E C)} (ht : (o = [] ∧ x' = xk) ∨ W.Transition Λk xk o x') : LocalStep.terminate ∉ o := by
-  rcases ht with ⟨rfl, -⟩ | ⟨_, _, -, rfl, -⟩ | ⟨_, _, _, _, _, _, _, -, -, -, -, -, -, rfl, -⟩ |
+  rcases ht with ⟨rfl, -⟩ | ⟨_, _, -, rfl, -⟩ | ⟨_, _, _, _, _, _, _, -, -, -, -, rfl, -⟩ |
       ⟨_, _, _, _, -, -, rfl⟩ | ⟨_, _, _, -, -, rfl⟩
   · exact List.not_mem_nil
   · exact List.not_mem_nil
@@ -480,7 +445,7 @@ theorem terminate_not_mem_transition {Λk : LocalView E C} {xk x' : InteractionS
 /-- No transition closes a channel. -/
 theorem close_not_mem_transition {Λk : LocalView E C} {xk x' : InteractionState E Key Qn Usr Ans Inp}
     {o : List (LocalStep E C)} (ht : (o = [] ∧ x' = xk) ∨ W.Transition Λk xk o x') (e : E) : LocalStep.close e ∉ o := by
-  rcases ht with ⟨rfl, -⟩ | ⟨_, _, -, rfl, -⟩ | ⟨_, _, _, _, _, _, _, -, -, -, -, -, -, rfl, -⟩ |
+  rcases ht with ⟨rfl, -⟩ | ⟨_, _, -, rfl, -⟩ | ⟨_, _, _, _, _, _, _, -, -, -, -, rfl, -⟩ |
       ⟨_, _, _, _, -, -, rfl⟩ | ⟨_, _, _, -, -, rfl⟩
   · exact List.not_mem_nil
   · exact List.not_mem_nil
@@ -540,7 +505,7 @@ theorem invariant_intake {h : List (CommittedExecution E C)} {k : Nat} {c : Comm
         rw [take_append_of_le (Nat.le_of_lt hlt)]; exact hv
 
 theorem requestIdentitiesInjective_allocate {xk : InteractionState E Key Qn Usr Ans Inp} {p : Endpoint E} {κ : Key}
-    {q : UserInteraction.Ask Qn Usr} {ι : E} {rest : List (Endpoint E × Key × UserInteraction.Ask Qn Usr)}
+    {q : Qn} {ι : E} {rest : List (Endpoint E × Key × Qn)}
     (hinj : RequestIdentitiesInjective xk) (hfr : ∀ e ∈ xk.state.requestIdentities, e.2 ≠ ι) : RequestIdentitiesInjective (allocate xk p κ q ι rest) := by
   intro a b ι' ha hb
   rw [allocate_requestIdentities] at ha hb
@@ -558,7 +523,7 @@ theorem requestIdentitiesInjective_allocate {xk : InteractionState E Key Qn Usr 
 theorem invariant_transition {h : List (CommittedExecution E C)} {k : Nat} {xk x' : InteractionState E Key Qn Usr Ans Inp}
     {o : List (LocalStep E C)} (T : W.TransitionFacts xk o x') (hinv : W.Invariant h k xk) : W.Invariant h k x' := by
   obtain ⟨hg, hinj⟩ := hinv
-  rcases T with ⟨hrec, hst, hq, -⟩ | ⟨p, κ, q, rest, ι, p0, σ, hq, -, -, -, hfr, -, rfl⟩
+  rcases T with ⟨hrec, hst, hq, -⟩ | ⟨p, κ, q, rest, ι, p0, σ, hq, -, hfr, -, rfl⟩
   · refine ⟨⟨fun p κ e hm => hg.1 p κ e (hrec ▸ hm), fun p κ q hm => hg.2 p κ q (hq _ hm)⟩, ?_⟩
     intro a b ι ha hb
     rw [hst] at ha hb
@@ -651,51 +616,34 @@ section OneCommit
 variable {Λ : LocalView E (MessageMultiset Msg)} {x xk x' : InteractionState E Key Qn Usr Ans Inp}
   {wi o : List (LocalStep E (MessageMultiset Msg))}
 
-theorem status_none_of_intake (F : W.IntakeFacts Λ x wi xk) {ι : E} (h : findKey ι xk.state.statuses = none) :
-    findKey ι x.state.statuses = none := by
-  rcases F.status ι with ⟨h1, -⟩ | ⟨u, r, ⟨-, hres, -⟩, -⟩
-  · rw [← h1]; exact h
-  · rw [hres] at h; cases h
-
 theorem record_none_of_intake (F : W.IntakeFacts Λ x wi xk) {cb : Endpoint E} {κ : Key}
     (h : recordOf cb κ xk.record = none) : recordOf cb κ x.record = none := by
-  rcases F.entry cb κ with he | ⟨q, r, _, _, _, hd, _⟩
+  rcases F.entry cb κ with ⟨he, -⟩ | ⟨_, _, _, _, _, hd, _⟩
   · rw [← he]; exact h
   · rw [hd] at h; cases h
 
-/-- The transition and one entry: unchanged, or a new intent with a new pending identity
-    allocated by a `duplicate` of the transition. -/
+/-- The transition and one entry: unchanged with its identity, or a new intent with a new
+    identity allocated by a `duplicate` of the transition. -/
 theorem transition_record (T : W.TransitionFacts xk o x') (cb : Endpoint E) (κ : Key) :
-    recordOf cb κ x'.record = recordOf cb κ xk.record ∨
+    (recordOf cb κ x'.record = recordOf cb κ xk.record ∧
+      findKey (cb, κ) x'.state.requestIdentities = findKey (cb, κ) xk.state.requestIdentities) ∨
     (recordOf cb κ xk.record = none ∧ ∃ q ι, recordOf cb κ x'.record = some (.intent q) ∧
-      findKey (cb, κ) x'.state.requestIdentities = some ι ∧ findKey ι xk.state.statuses = none ∧
-      findKey ι x'.state.statuses = some .pending ∧ ∃ p σ, LocalStep.duplicate p ι σ ∈ o) := by
-  rcases T with ⟨hrec, -, -, -⟩ | ⟨p, κ0, q0, rest, ι0, p0, σ, -, hr0, -, hs0, -, rfl, rfl⟩
-  · exact .inl (by rw [hrec])
+      findKey (cb, κ) x'.state.requestIdentities = some ι ∧ ∃ p σ, LocalStep.duplicate p ι σ ∈ o) := by
+  rcases T with ⟨hrec, hst, -, -⟩ | ⟨p, κ0, q0, rest, ι0, p0, σ, -, hr0, -, rfl, rfl⟩
+  · exact .inl ⟨by rw [hrec], by rw [hst]⟩
   · by_cases hk : p = cb ∧ κ0 = κ
     · obtain ⟨rfl, rfl⟩ := hk
       exact .inr ⟨hr0, q0, ι0, by rw [allocate_record, if_pos ⟨rfl, rfl⟩], by rw [allocate_requestIdentities, if_pos rfl],
-        hs0, by rw [allocate_statuses, if_pos rfl], p0, σ, List.mem_singleton_self _⟩
-    · exact .inl (by rw [allocate_record, if_neg hk])
+        p0, σ, List.mem_singleton_self _⟩
+    · have hne : (p, κ0) ≠ (cb, κ) := fun he => hk (by cases he; exact ⟨rfl, rfl⟩)
+      exact .inl ⟨by rw [allocate_record, if_neg hk], by rw [allocate_requestIdentities, if_neg hne]⟩
 
-theorem transition_statuses (T : W.TransitionFacts xk o x') {ι : E} (h : findKey ι xk.state.statuses ≠ none) :
-    findKey ι x'.state.statuses = findKey ι xk.state.statuses := by
-  rcases T with ⟨-, hst, -, -⟩ | ⟨p, κ0, q0, rest, ι0, p0, σ, -, -, -, hs0, -, -, rfl⟩
-  · rw [hst]
-  · have hne : ι0 ≠ ι := by rintro rfl; exact h hs0
-    rw [allocate_statuses, if_neg hne]
-
-theorem transition_requestIdentities (T : W.TransitionFacts xk o x') {a : Endpoint E × Key} {ι : E}
-    (h : findKey a xk.state.requestIdentities = some ι) : findKey a x'.state.requestIdentities = some ι := by
-  rcases T with ⟨-, hst, -, -⟩ | ⟨p, κ0, q0, rest, ι0, p0, σ, -, -, hid0, -, -, -, rfl⟩
-  · rw [hst]; exact h
-  · have hne : (p, κ0) ≠ a := by rintro rfl; rw [hid0] at h; cases h
-    rw [allocate_requestIdentities, if_neg hne]; exact h
-
-theorem transition_directResponses (T : W.TransitionFacts xk o x') : x'.state.directResponses = xk.state.directResponses := by
-  rcases T with ⟨-, hst, -, -⟩ | ⟨p, κ0, q0, rest, ι0, p0, σ, -, -, -, -, -, -, rfl⟩
-  · rw [hst]
-  · rfl
+/-- A transition keeps the responders and the stored responses. -/
+theorem transition_responses (T : W.TransitionFacts xk o x') :
+    x'.state.responders = xk.state.responders ∧ x'.state.directResponses = xk.state.directResponses := by
+  rcases T with ⟨-, hst, -, -⟩ | ⟨_, _, _, _, _, _, _, -, -, -, -, rfl⟩
+  · rw [hst]; exact ⟨rfl, rfl⟩
+  · exact ⟨rfl, rfl⟩
 
 /-- The summary of a commit (for T0–T3 through `contract_of_summaries`). -/
 theorem step_summary {h : List (CommittedExecution E C)} {k : Nat} (F : W.IntakeFacts Λ x wi xk)
@@ -703,108 +651,66 @@ theorem step_summary {h : List (CommittedExecution E C)} {k : Nat} (F : W.Intake
     (∀ cb κ, W.toolWitness.EntryChange h k x x' cb κ) ∧
     ∀ cb d v, LocalStep.write cb d v ∈ o → W.toolWitness.ReplyWrite h k x x' cb v := by
   refine ⟨fun cb κ => ?_, fun cb d v hm => ?_⟩
-  · rcases transition_record T cb κ with e1 | ⟨hn, q, ι, hi', -, -, -, -⟩
-    · rcases F.entry cb κ with he | ⟨q, r, ι, u, hi, hd, -, hp, hres, hu⟩
+  · rcases transition_record T cb κ with ⟨e1, -⟩ | ⟨hn, q, ι, hi', -, -⟩
+    · rcases F.entry cb κ with ⟨he, -⟩ | ⟨q, r, ι, u, hi, hd, -⟩
       · exact .inl (e1.trans he)
-      · refine .inr (.inr ⟨q, r, hi, ⟨ι, u, hp, ?_, hu⟩, e1.trans hd⟩)
-        rw [transition_statuses T (by rw [hres]; exact Option.some_ne_none _)]; exact hres
-    · rcases T with ⟨hrec, -, -, -⟩ | ⟨p, κ0, q0, rest, ι0, p0, σ, hq, -, -, -, -, -, rfl⟩
+      · exact .inr (.inr ⟨q, r, hi, trivial, e1.trans hd⟩)
+    · rcases T with ⟨hrec, -, -, -⟩ | ⟨p, κ0, q0, rest, ι0, p0, σ, hq, -, -, -, rfl⟩
       · rw [hrec, hn] at hi'; cases hi'
       · by_cases hk : p = cb ∧ κ0 = κ
         · obtain ⟨rfl, rfl⟩ := hk
           refine .inr (.inl ⟨record_none_of_intake F hn, q0, by rw [allocate_record, if_pos ⟨rfl, rfl⟩], ?_⟩)
           exact hik.1.2 p κ0 q0 (by rw [hq]; exact List.mem_cons_self)
         · rw [allocate_record, if_neg hk, hn] at hi'; cases hi'
-  · rcases T with ⟨hrec, -, -, hw⟩ | ⟨p, κ0, q0, rest, ι0, p0, σ, -, -, -, -, -, ho, -⟩
+  · rcases T with ⟨hrec, -, -, hw⟩ | ⟨p, κ0, q0, rest, ι0, p0, σ, -, -, -, ho, -⟩
     · obtain ⟨κ, ⟨q, r, hd, rfl⟩ | ⟨q, hi, rfl⟩⟩ := hw cb d v hm
       · exact ⟨κ, .inl ⟨q, r, by rw [hrec]; exact hd, hik.1.1 cb κ (.done q r) (recordOf_mem hd), rfl⟩⟩
       · refine ⟨κ, .inr ⟨q, ?_, rfl⟩⟩
-        rcases F.entry cb κ with he | ⟨_, _, _, _, _, hd, _⟩
+        rcases F.entry cb κ with ⟨he, -⟩ | ⟨_, _, _, _, _, hd, _⟩
         · rw [← he]; exact hi
         · rw [hi] at hd; cases hd
     · rw [ho] at hm; simp at hm
 
 /-- SEL10 identity allocation, for one commit. -/
 theorem step_allocated (F : W.IntakeFacts Λ x wi xk) (T : W.TransitionFacts xk o x') {cb : Endpoint E} {κ : Key}
-    {q : UserInteraction.Ask Qn Usr} (hn : recordOf cb κ x.record = none)
-    (hi : recordOf cb κ x'.record = some (.intent q)) :
-    ∃ ι, findKey (cb, κ) x'.state.requestIdentities = some ι ∧ findKey ι x.state.statuses = none ∧
-      findKey ι x'.state.statuses = some .pending ∧ ∃ p σ, LocalStep.duplicate p ι σ ∈ o := by
-  rcases transition_record T cb κ with e1 | ⟨-, q', ι, -, hid, hs, hs', hdup⟩
-  · rcases F.entry cb κ with he | ⟨_, _, _, _, _, hd, _⟩
+    {q : Qn} (hn : recordOf cb κ x.record = none) (hi : recordOf cb κ x'.record = some (.intent q)) :
+    ∃ ι, findKey (cb, κ) x'.state.requestIdentities = some ι ∧ ∃ p σ, LocalStep.duplicate p ι σ ∈ o := by
+  rcases transition_record T cb κ with ⟨e1, -⟩ | ⟨-, q', ι, -, hid, hdup⟩
+  · rcases F.entry cb κ with ⟨he, -⟩ | ⟨_, _, _, _, _, hd, _⟩
     · rw [e1, he, hn] at hi; cases hi
     · rw [e1, hd] at hi; cases hi
-  · exact ⟨ι, hid, status_none_of_intake F hs, hs', hdup⟩
+  · exact ⟨ι, hid, hdup⟩
 
-/-- SEL10 result from identity, for one commit. -/
-theorem step_result (F : W.IntakeFacts Λ x wi xk) (T : W.TransitionFacts xk o x') {cb : Endpoint E} {κ : Key}
-    {q : UserInteraction.Ask Qn Usr} {r : Ans} (hd' : recordOf cb κ x'.record = some (.done q r))
-    (hnd : ∀ q' r', recordOf cb κ x.record ≠ some (.done q' r')) :
-    ∃ ι u, findKey (cb, κ) x.state.requestIdentities = some ι ∧ findKey ι x.state.statuses = some .pending ∧
-      findKey ι x'.state.statuses = some (.resolved u r) ∧ u ∈ q.responders := by
-  rcases transition_record T cb κ with e1 | ⟨-, q', ι, hi', -⟩
-  · rcases F.entry cb κ with he | ⟨q1, r1, ι, u, hi, hd, hid, hp, hres, hu⟩
-    · rw [e1, he] at hd'; exact absurd hd' (hnd q r)
-    · rw [e1, hd] at hd'; cases hd'
-      refine ⟨ι, u, hid, hp, ?_, hu⟩
-      rw [transition_statuses T (by rw [hres]; exact Option.some_ne_none _)]; exact hres
-  · rw [hi'] at hd'; cases hd'
-
-/-- SEL10 status from record, for one commit. -/
-theorem step_status (F : W.IntakeFacts Λ x wi xk) (T : W.TransitionFacts xk o x') (ι : E) :
-    (∀ s', findKey ι x.state.statuses = none → findKey ι x'.state.statuses = some s' →
-      s' = .pending ∧ ∃ cb κ q, recordOf cb κ x.record = none ∧ recordOf cb κ x'.record = some (.intent q) ∧
-        findKey (cb, κ) x'.state.requestIdentities = some ι) ∧
-    ∀ u r, findKey ι x.state.statuses = some .pending → findKey ι x'.state.statuses = some (.resolved u r) →
-      ∃ cb κ q, findKey (cb, κ) x.state.requestIdentities = some ι ∧ recordOf cb κ x.record = some (.intent q) ∧
-        recordOf cb κ x'.record = some (.done q r) ∧ u ∈ q.responders := by
-  refine ⟨fun s' hn hs' => ?_, fun u r hp hs' => ?_⟩
-  · have hk : findKey ι xk.state.statuses = none := by
-      rcases F.status ι with ⟨h1, -⟩ | ⟨u, r, ⟨hp, -⟩, -⟩
-      · rw [h1]; exact hn
-      · rw [hn] at hp; cases hp
-    rcases T with ⟨-, hst, -, -⟩ | ⟨p, κ0, q0, rest, ι0, p0, σ, -, hr0, -, -, -, -, rfl⟩
-    · rw [hst, hk] at hs'; cases hs'
-    · by_cases he : ι0 = ι
-      · subst he
-        rw [allocate_statuses, if_pos rfl] at hs'
-        cases hs'
-        exact ⟨rfl, p, κ0, q0, record_none_of_intake F hr0, by rw [allocate_record, if_pos ⟨rfl, rfl⟩],
-          by rw [allocate_requestIdentities, if_pos rfl]⟩
-      · rw [allocate_statuses, if_neg he, hk] at hs'; cases hs'
-  · rcases F.status ι with ⟨h1, -⟩ | ⟨u', r', ⟨-, hres, cb, κ, q, hid, hi, hd, hu⟩, -⟩
-    · rw [transition_statuses T (by rw [h1, hp]; exact Option.some_ne_none _), h1, hp] at hs'; cases hs'
-    · rw [transition_statuses T (by rw [hres]; exact Option.some_ne_none _), hres] at hs'
-      cases hs'
-      refine ⟨cb, κ, q, hid, hi, ?_, hu⟩
-      rcases transition_record T cb κ with e1 | ⟨hn, -⟩
-      · rw [e1]; exact hd
-      · rw [hd] at hn; cases hn
-
-/-- SEL10 identity kept, for one commit. -/
-theorem step_kept (F : W.IntakeFacts Λ x wi xk) (T : W.TransitionFacts xk o x') {a : Endpoint E × Key} {ι : E}
-    (h : findKey a x.state.requestIdentities = some ι) : findKey a x'.state.requestIdentities = some ι :=
-  transition_requestIdentities T (by rw [F.requestIdentities]; exact h)
+/-- SEL10 identity and responder kept with the entry, for one commit. -/
+theorem step_kept (F : W.IntakeFacts Λ x wi xk) (T : W.TransitionFacts xk o x') (cb : Endpoint E) (κ : Key) :
+    (recordOf cb κ x.record ≠ none →
+      findKey (cb, κ) x'.state.requestIdentities = findKey (cb, κ) x.state.requestIdentities) ∧
+    ∀ q r, recordOf cb κ x.record = some (.done q r) →
+      findKey (cb, κ) x'.state.responders = findKey (cb, κ) x.state.responders := by
+  refine ⟨fun hne => ?_, fun q r hd => ?_⟩
+  · rcases transition_record T cb κ with ⟨-, e2⟩ | ⟨hn, -⟩
+    · rw [e2, F.requestIdentities]
+    · exact absurd (record_none_of_intake F hn) hne
+  · rcases F.entry cb κ with ⟨-, he, -⟩ | ⟨_, _, _, _, hi, -⟩
+    · rw [(transition_responses T).1, he]
+    · rw [hd] at hi; cases hi
 
 /-- SEL10 response admission, for one commit. -/
-theorem step_admitted (F : W.IntakeFacts Λ x wi xk) (T : W.TransitionFacts xk o x') (ι : E) :
-    (∀ u r, findKey ι x.state.statuses = some (.resolved u r) → findKey ι x'.state.statuses = some (.resolved u r)) ∧
-    ∀ u r, findKey ι x.state.statuses = some .pending → findKey ι x'.state.statuses = some (.resolved u r) →
-      (∃ m c, findKey ι x'.state.directResponses = some m ∧ W.responseOf m = some (ι, r) ∧
-          W.authorization.auth (W.cred m) = some (u, c) ∧ W.authorization.allow u c (W.respond ι)) ∨
-        ∃ p μ u0, p ∈ x.state.delegationEnds ∧ LocalStep.read p u0 (MessageMultiset.single μ) ∈ wi ∧
-          W.response μ = some (ι, u, r) := by
-  refine ⟨fun u r hres => ?_, fun u r hp hs' => ?_⟩
-  · rcases F.status ι with ⟨h1, -⟩ | ⟨u', r', ⟨hp, -⟩, -⟩
-    · rw [transition_statuses T (by rw [h1, hres]; exact Option.some_ne_none _), h1, hres]
-    · rw [hres] at hp; cases hp
-  · rcases F.status ι with ⟨h1, -⟩ | ⟨u', r', ⟨-, hres, -⟩, hadm⟩
-    · rw [transition_statuses T (by rw [h1, hp]; exact Option.some_ne_none _), h1, hp] at hs'; cases hs'
-    · rw [transition_statuses T (by rw [hres]; exact Option.some_ne_none _), hres] at hs'
-      cases hs'
+theorem step_admitted (F : W.IntakeFacts Λ x wi xk) (T : W.TransitionFacts xk o x') {cb : Endpoint E} {κ : Key}
+    {q : Qn} {r : Ans} (hd' : recordOf cb κ x'.record = some (.done q r))
+    (hnd : ∀ q' r', recordOf cb κ x.record ≠ some (.done q' r')) :
+    ∃ ι u, findKey (cb, κ) x.state.requestIdentities = some ι ∧ findKey (cb, κ) x'.state.responders = some u ∧
+      W.mayRespond q u ∧ W.Admitted x wi x' cb κ ι u r := by
+  obtain ⟨hR, hD⟩ := transition_responses T
+  rcases transition_record T cb κ with ⟨e1, -⟩ | ⟨-, q', ι, hi', -⟩
+  · rcases F.entry cb κ with ⟨he, -⟩ | ⟨q1, r1, ι, u, -, hd, hid, hres, hu, hadm⟩
+    · rw [e1, he] at hd'; exact absurd hd' (hnd q r)
+    · rw [e1, hd] at hd'; cases hd'
+      refine ⟨ι, u, hid, by rw [hR]; exact hres, hu, ?_⟩
       rcases hadm with ⟨m, c, hm, h2⟩ | h
-      · exact .inl ⟨m, c, by rw [transition_directResponses T]; exact hm, h2⟩
+      · exact .inl ⟨m, c, by rw [hD]; exact hm, h2⟩
       · exact .inr h
+  · rw [hi'] at hd'; cases hd'
 
 end OneCommit
 
@@ -815,10 +721,6 @@ end UserInteractionWitness
 namespace UserInteractionWitness
 
 variable {W : UserInteractionWitness E Msg Key Qn Usr Ans Inp K Cl Q} {I : Instance E (MessageMultiset Msg)} {τ : I.T}
-
-/-- SEL10 `ToolFits` holds by construction. -/
-theorem service_toolFits : W.service.ToolFits :=
-  ⟨fun _ _ _ _ h => h, rfl⟩
 
 section History
 
@@ -861,7 +763,7 @@ theorem summary : ∀ k c, h[k]? = some c → W.toolWitness.Summary h k c := by
 /-- A commit with a final Tool state: its view and final states, and an empty commit or an
     intake and a transition. -/
 theorem final_states {k : Nat} {cm : CommittedExecution E C} (hk : h[k]? = some cm)
-    {st' : Tool.State (InteractionCore E Key Usr Ans Inp) E Key (UserInteraction.Ask Qn Usr) Ans}
+    {st' : Tool.State (InteractionCore E Key Usr Inp) E Key Qn Ans}
     (hf : W.service.tool.finalState cm = some st') :
     ∃ x x', W.decode cm.view.data = some x ∧ st' = ToolWitness.toState x' ∧ RequestIdentitiesInjective x' ∧
       ((x = x' ∧ cm.steps = []) ∨
@@ -878,7 +780,7 @@ theorem final_states {k : Nat} {cm : CommittedExecution E C} (hk : h[k]? = some 
 
 theorem view_state {cm : CommittedExecution E C} {x : InteractionState E Key Qn Usr Ans Inp}
     (hx : W.decode cm.view.data = some x)
-    {st : Tool.State (InteractionCore E Key Usr Ans Inp) E Key (UserInteraction.Ask Qn Usr) Ans}
+    {st : Tool.State (InteractionCore E Key Usr Inp) E Key Qn Ans}
     (hv : W.service.tool.viewState cm = some st) : st = ToolWitness.toState x := by
   change W.toolWitness.tool.viewState cm = some st at hv
   rw [ToolWitness.tool_viewState (W := W.toolWitness) hx] at hv
@@ -886,11 +788,12 @@ theorem view_state {cm : CommittedExecution E C} {x : InteractionState E Key Qn 
 
 /-- **SEL10 (the User Interaction contract) for the witness**, on a linked history of its
     commits from a state with an empty record, queue and identity list: T0–T3, identity
-    allocation, injective and kept identities, results from identities, statuses from the
-    record, and admitted responses. -/
+    allocation, injective identities, identities and responders kept with the entry, and
+    admitted responses. -/
 theorem satisfies_contract (hrep : W.toolWitness.ProtocolReplies) : W.service.Contract h where
   tool := ToolWitness.contract_of_summaries hrep (summary hget h0 hR0 hQ0 hI0 hl hB)
     (fun c hc => close_not_mem_translation (hB c hc) (fun Λk xk o x' ht => close_not_mem_transition (W := W) (Λk := Λk) (xk := xk) (o := o) (x' := x') (.inr ht)))
+  nonRepeatable := rfl
   allocated := by
     intro cm hcm st st' hv hf cb κ q hn hi
     obtain ⟨k, hk⟩ := List.mem_iff_getElem?.1 hcm
@@ -900,61 +803,36 @@ theorem satisfies_contract (hrep : W.toolWitness.ProtocolReplies) : W.service.Co
       change recordOf cb κ x.record = some (.intent q) at hi
       rw [hn] at hi; cases hi
     · cases view_state hget h0 hR0 hQ0 hI0 hl hB hx hv
-      obtain ⟨ι, hid, hs, hs', p, σ, hdup⟩ := step_allocated F T hn hi
+      obtain ⟨ι, hid, p, σ, hdup⟩ := step_allocated F T hn hi
       have hmem : LocalStep.duplicate p ι σ ∈ cm.steps := by rw [hw]; simp [hdup]
       obtain ⟨j, hj⟩ := List.mem_iff_getElem?.1 hmem
-      exact ⟨ι, hid, hs, hs', j, .inl ⟨p, σ, hj⟩⟩
+      exact ⟨ι, hid, j, .inl ⟨p, σ, hj⟩⟩
   injective := by
-    intro cm hcm st' hf cb κ cb' κ' ι h1 h2
+    intro cm hcm st' hf cb κ cb' κ' ι _ _ h1 h2
     obtain ⟨k, hk⟩ := List.mem_iff_getElem?.1 hcm
     obtain ⟨x, x', -, rfl, hinj, -⟩ := final_states hget h0 hR0 hQ0 hI0 hl hB hk hf
     have := hinj (cb, κ) (cb', κ') ι h1 h2
     injection this with h3 h4
     exact ⟨h3, h4⟩
-  result := by
+  kept := by
+    intro cm hcm st st' hv hf cb κ _
+    obtain ⟨k, hk⟩ := List.mem_iff_getElem?.1 hcm
+    obtain ⟨x, x', hx, rfl, -, ⟨rfl, -⟩ | ⟨wi, xk, o, F, T, hw⟩⟩ := final_states hget h0 hR0 hQ0 hI0 hl hB hk hf
+    · cases view_state hget h0 hR0 hQ0 hI0 hl hB hx hv
+      exact ⟨fun _ => rfl, fun _ _ _ => rfl⟩
+    · cases view_state hget h0 hR0 hQ0 hI0 hl hB hx hv
+      exact step_kept F T cb κ
+  admitted := by
     intro cm hcm st st' hv hf cb κ q r hd hnd
     obtain ⟨k, hk⟩ := List.mem_iff_getElem?.1 hcm
     obtain ⟨x, x', hx, rfl, -, ⟨rfl, -⟩ | ⟨wi, xk, o, F, T, hw⟩⟩ := final_states hget h0 hR0 hQ0 hI0 hl hB hk hf
     · cases view_state hget h0 hR0 hQ0 hI0 hl hB hx hv
       exact absurd hd (hnd q r)
     · cases view_state hget h0 hR0 hQ0 hI0 hl hB hx hv
-      exact step_result F T hd hnd
-  status := by
-    intro cm hcm st st' hv hf ι
-    obtain ⟨k, hk⟩ := List.mem_iff_getElem?.1 hcm
-    obtain ⟨x, x', hx, rfl, -, ⟨rfl, -⟩ | ⟨wi, xk, o, F, T, hw⟩⟩ := final_states hget h0 hR0 hQ0 hI0 hl hB hk hf
-    · cases view_state hget h0 hR0 hQ0 hI0 hl hB hx hv
-      refine ⟨fun s' hn hs => ?_, fun u r hp hs => ?_⟩
-      · change findKey ι x.state.statuses = none at hn
-        change findKey ι x.state.statuses = some s' at hs
-        rw [hn] at hs; cases hs
-      · change findKey ι x.state.statuses = some .pending at hp
-        change findKey ι x.state.statuses = some (.resolved u r) at hs
-        rw [hp] at hs; cases hs
-    · cases view_state hget h0 hR0 hQ0 hI0 hl hB hx hv
-      exact step_status F T ι
-  kept := by
-    intro cm hcm st st' hv hf cb κ ι hid
-    obtain ⟨k, hk⟩ := List.mem_iff_getElem?.1 hcm
-    obtain ⟨x, x', hx, rfl, -, ⟨rfl, -⟩ | ⟨wi, xk, o, F, T, hw⟩⟩ := final_states hget h0 hR0 hQ0 hI0 hl hB hk hf
-    · cases view_state hget h0 hR0 hQ0 hI0 hl hB hx hv
-      exact hid
-    · cases view_state hget h0 hR0 hQ0 hI0 hl hB hx hv
-      exact step_kept F T hid
-  admitted := by
-    intro cm hcm st st' hv hf ι
-    obtain ⟨k, hk⟩ := List.mem_iff_getElem?.1 hcm
-    obtain ⟨x, x', hx, rfl, -, ⟨rfl, -⟩ | ⟨wi, xk, o, F, T, hw⟩⟩ := final_states hget h0 hR0 hQ0 hI0 hl hB hk hf
-    · cases view_state hget h0 hR0 hQ0 hI0 hl hB hx hv
-      refine ⟨fun u r hres => hres, fun u r hp hs => ?_⟩
-      change findKey ι x.state.statuses = some .pending at hp
-      change findKey ι x.state.statuses = some (.resolved u r) at hs
-      rw [hp] at hs; cases hs
-    · cases view_state hget h0 hR0 hQ0 hI0 hl hB hx hv
-      obtain ⟨h1, h2⟩ := step_admitted F T ι
-      refine ⟨h1, fun u r hp hs => ?_⟩
-      rcases h2 u r hp hs with hd | ⟨p, μ, u0, hp', hm, hr⟩
-      · exact .inl hd
+      obtain ⟨ι, u, hid, hres, hu, hadm⟩ := step_admitted F T hd hnd
+      refine ⟨ι, u, hid, hres, hu, ?_⟩
+      rcases hadm with h | ⟨p, μ, u0, hp', hm, hr⟩
+      · exact .inl h
       · have hmem : LocalStep.read p u0 (MessageMultiset.single μ) ∈ cm.steps := by
           rw [hw]; exact List.mem_append_left _ (List.mem_append_left _ hm)
         obtain ⟨j, hj⟩ := List.mem_iff_getElem?.1 hmem
@@ -981,20 +859,20 @@ theorem wellFormed (hget : ∀ x, W.decode (W.enc x) = some x) (hty : ∀ x, typ
     · exact .inl ⟨p, μ, he, .inr (.inr h)⟩
     · exact .inr h
   t_agree := by
-    rintro Λ1 Λ2 hA x o x' (h | ⟨p, κ, q, rest, ι, p0, σ, hq, hr, hid, hs, hfr, ho, hos, hx⟩ | h | h)
+    rintro Λ1 Λ2 hA x o x' (h | ⟨p, κ, q, rest, ι, p0, σ, hq, hr, hfr, ho, hos, hx⟩ | h | h)
     · exact .inl h
-    · exact .inr (.inl ⟨p, κ, q, rest, ι, p0, σ, hq, hr, hid, hs, hfr, (hA.owned p0).1 ho, hos, hx⟩)
+    · exact .inr (.inl ⟨p, κ, q, rest, ι, p0, σ, hq, hr, hfr, (hA.owned p0).1 ho, hos, hx⟩)
     · exact .inr (.inr (.inl h))
     · exact .inr (.inr (.inr h))
   rest_agree _ _ _ _ h := h
   spawns_typed := by
-    rintro Λ x o x' v e σ (⟨_, _, -, rfl, -⟩ | ⟨_, _, _, _, _, _, _, -, -, -, -, -, -, rfl, -⟩ |
+    rintro Λ x o x' v e σ (⟨_, _, -, rfl, -⟩ | ⟨_, _, _, _, _, _, _, -, -, -, -, rfl, -⟩ |
       ⟨_, _, _, _, -, -, rfl⟩ | ⟨_, _, _, -, -, rfl⟩) hs
     · exact absurd hs List.not_mem_nil
     · simp at hs
     all_goals simp [ToolWitness.replySteps] at hs
   no_read := by
-    rintro Λ x o x' p u v (⟨_, _, -, rfl, -⟩ | ⟨_, _, _, _, _, _, _, -, -, -, -, -, -, rfl, -⟩ |
+    rintro Λ x o x' p u v (⟨_, _, -, rfl, -⟩ | ⟨_, _, _, _, _, _, _, -, -, -, -, rfl, -⟩ |
       ⟨_, _, _, _, -, -, rfl⟩ | ⟨_, _, _, -, -, rfl⟩) hs
     · exact absurd hs List.not_mem_nil
     · simp at hs
@@ -1003,10 +881,9 @@ theorem wellFormed (hget : ∀ x, W.decode (W.enc x) = some x) (hty : ∀ x, typ
 /-- The empty history satisfies the User Interaction contract. -/
 theorem contract_nil : W.service.Contract [] where
   tool := ToolWitness.contract_nil _
+  nonRepeatable := rfl
   allocated _ h := absurd h List.not_mem_nil
   injective _ h := absurd h List.not_mem_nil
-  result _ h := absurd h List.not_mem_nil
-  status _ h := absurd h List.not_mem_nil
   kept _ h := absurd h List.not_mem_nil
   admitted _ h := absurd h List.not_mem_nil
 

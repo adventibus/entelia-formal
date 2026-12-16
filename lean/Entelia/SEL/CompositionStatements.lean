@@ -8,8 +8,10 @@
   * SEL-14 `AdminAuthorityProvenance`, SEL-16 `IngressRecordCorrectness`: over a retained history linked
     from creation data (`Linked`, as `retained_linked` gives every retained history).
   * SEL-12 `MemberRecordGrounding`, SEL-13 `MigrationTransfer` and `AttachGrounding`, SEL-15
-    `ConditionalDelivery`, SEL-18 (b) delegated `DelegatedResponseGrounding`, SEL-21
+    `ConditionalDelivery`, SEL-18 `InteractionCorrectness` ((a), (b) at the service, (c)),
+    `DelegatedResponseGrounding` and `DelegatedResponseAuthorized` ((b) delegated), SEL-21
     `CapabilityFlow`: over a CEM run.
+  * `ObservedFactHeld`: what an executor records from messages it read held where it was written.
 
   Parent and environment use Core's endpoint-based environment relation: `RegistryRefAt` reads
   RegistryRef from the executor's data in a state, `ParentAt` is the structural relation
@@ -20,14 +22,14 @@
   Derived results get no proposition here (SEL20): SEL-1, SEL-2 (from the Session Provider's and
   User executor's contracts with Core's V-1/V-2), SEL-11 (SEL-4 with the upstream registry as
   replier and `ResolveResult` as its result relation, with `ForwardRule` for the forwards; the
-  derivation is recorded in SEL20), SEL-17 and SEL-20 (SEL-4), SEL-18 (a), (c) and
-  direct (b) (SEL-3 with the User Interaction clauses), SEL-19 (external input is
+  derivation is recorded in SEL20), SEL-17 and SEL-20 (SEL-4), SEL-19 (external input is
   nondeterminism, SEM S6, and is not visible in a committed execution: purity and `H_pure` are
   hypotheses). SEL-A is optional and not stated.
 -/
 
 import Entelia.SEL.Session
 import Entelia.SEL.Statements
+import Entelia.SEL.UserInteraction
 
 namespace Entelia.SEL
 
@@ -85,6 +87,38 @@ def IngressRecordCorrectness {K Usr Cl Q Key Inp Rcpt Act Tgt : Type}
             U.record cmi.view.data κ = none ∧ U.record Λi.data κ = some e ∧ e.input = m ∧
             ∃ u₀, U.principal cmi.view.data = some u₀ ∧
               BoundAuthorized U.authorization U.cred U.dec u₀ (U.delegations cmi.view.data) m)
+
+namespace UserInteractionService
+
+variable {S Key Qn Usr Ans Inp K Cl Q : Type} (UI : UserInteractionService E Msg S Key Qn Usr Ans Inp K Cl Q)
+
+/-- A commit asks `q` under `ι`: it introduces the call's intent, recorded under `ι`, and
+    allocates `ι`. -/
+def Asks (cm : CommittedExecution E C) (cb : Endpoint E) (κ : Key) (ι : E) (q : Qn) : Prop :=
+  UI.tool.IntroducesEntry cm cb κ (.intent q) ∧ UI.RecordedAs cm cb κ ι ∧ CommittedExecution.Allocates cm ι
+
+/-- A commit resolves `ι` with `(u, r)`: it introduces the result of the call recorded under `ι`,
+    with responder `u`. -/
+def Resolves (cm : CommittedExecution E C) (cb : Endpoint E) (κ : Key) (ι : E) (q : Qn) (u : Usr) (r : Ans) : Prop :=
+  UI.tool.IntroducesResult cm cb κ q r ∧ UI.RecordedAs cm cb κ ι ∧
+    ∃ st', UI.tool.finalState cm = some st' ∧ UI.responder st'.state cb κ = some u
+
+end UserInteractionService
+
+/-! ### Observation through another executor -/
+
+/-- The writer's side of an observation: a message that tells `f` to a reader of `p`
+    (`announce p μ = some f`) is written through `p̄` only in a commit where `f` holds. -/
+def Announced {F : Type} (announce : Endpoint E → Msg → Option F) (Holds : CommittedExecution E C → F → Prop)
+    (h : List (CommittedExecution E C)) : Prop :=
+  ∀ cm ∈ h, ∀ p μ f, announce p μ = some f → WritesMessage cm p.dual μ → Holds cm f
+
+/-- The reader's side of an observation: a fact in the data at the end of a commit was in its view
+    or is told by a message that commit reads. -/
+def Observed {F : Type} (announce : Endpoint E → Msg → Option F) (record : C → F → Prop)
+    (h : List (CommittedExecution E C)) : Prop :=
+  ∀ cm ∈ h, ∀ Λ', commitFinalView cm = some Λ' → ∀ f, record Λ'.data f →
+    record cm.view.data f ∨ ∃ p μ, ReadsMessage cm p μ ∧ announce p μ = some f
 
 end History
 
@@ -209,6 +243,102 @@ def DelegatedResponseGrounding {K Usr Cl Q Key Inp Rcpt Act Tgt Ans : Type} (ℓ
           ∃ Λ', commitFinalView cms = some Λ' ∧ Ux.record Λ'.data κ = some e) ∧
         responseOf e.input = some (ι, r) ∧ Ux.dec e.input = respond ι ∧
         ∃ c, Ux.authorization.auth (Ux.cred e.input) = some (u, c) ∧ Ux.authorization.allow u c (respond ι)
+
+/-- SEL-18 (b): who admitted a delegated response `(ι, u, r)` that `creI` read in commit `cm` as the
+    message `μ` through `p`, when, and for whom. A User executor `creU`, other than the reader,
+    * has a commit `cms`, strictly before the read, that wrote `μ` through `p̄`, and owned `p̄`
+      there: an executor that owns `p̄` at that commit, as a session's User executor does while
+      it keeps the end it was given, is `creU`;
+    * has an admission commit `cma`, at or before `cms`, that recorded an input under a key not
+      recorded in its view;
+    * that input submitted `(ι, r)`, decides `respond ι` and has a credential verifying to `u`,
+      allowed that decision, and `u` is the principal `u₀` of the creation data of `creU` or
+      held, in the view of `cma`, a delegation for `respond ι`. -/
+def ResponseProvenance {K Usr Cl Q Key Inp Rcpt Act Tgt Ans : Type} (M0 : RawState4 U E C)
+    (Ux : UserExecutor E Msg K Usr Cl Q Key Inp Rcpt Act Tgt) (responseOf : Inp → Option (E × Ans)) (respond : E → Q)
+    (tr : List (TraceStep W X U E C)) (j : Nat) (creI : ExecutorIdentity U) (cm : CommittedExecution E C)
+    (p : Endpoint E) (μ : Msg) (ι : E) (u : Usr) (r : Ans) : Prop :=
+  ∃ creU, creU ≠ creI ∧ ∃ cms ∈ retainedHistory creU (tr.take j), cms.traceIndex < cm.traceIndex ∧
+    WritesMessage cms p.dual μ ∧
+    (∀ creO, OwnerIs M0 (stateAt M0 tr cms.traceIndex) creO p.dual → creO = creU) ∧
+    ∃ cma ∈ retainedHistory creU (tr.take j), cma.traceIndex ≤ cms.traceIndex ∧
+      ∃ κ e Λa, Ux.record cma.view.data κ = none ∧ commitFinalView cma = some Λa ∧ Ux.record Λa.data κ = some e ∧
+        responseOf e.input = some (ι, r) ∧ Ux.dec e.input = respond ι ∧
+        (∃ c, Ux.authorization.auth (Ux.cred e.input) = some (u, c) ∧ Ux.authorization.allow u c (respond ι)) ∧
+        ∃ v u₀, Linked (some v) (retainedHistory creU (tr.take j)) ∧ Ux.principal v = some u₀ ∧
+          (u = u₀ ∨ Ux.delegations cma.view.data u (respond ι))
+
+/-- Every executor with a retained commit at `j` that writes a response message is a User
+    executor: its retained history satisfies `ResponsesAuthorized` and I0–I4, and is linked
+    from creation data with an empty record. -/
+def RespondersConform {K Usr Cl Q Key Inp Rcpt Act Tgt Ans : Type}
+    (Ux : UserExecutor E Msg K Usr Cl Q Key Inp Rcpt Act Tgt) (response : Msg → Option (E × Usr × Ans))
+    (responseOf : Inp → Option (E × Ans)) (respond : E → Q) (tr : List (TraceStep W X U E C)) (j : Nat) : Prop :=
+  ∀ creS, ∀ cms ∈ retainedHistory creS (tr.take j), ∀ p' μ' ι' u' r', response μ' = some (ι', u', r') →
+    WritesMessage cms p' μ' →
+      Ux.ResponsesAuthorized response responseOf respond (retainedHistory creS (tr.take j)) ∧
+      Ux.Contract (retainedHistory creS (tr.take j)) ∧
+      ∃ v, Linked (some v) (retainedHistory creS (tr.take j)) ∧ Ux.RecordEmpty v
+
+/-- SEL-18 (b), delegated responses, authorization: under the hypotheses of
+    `DelegatedResponseGrounding`, with the writers of response messages User executors
+    (`RespondersConform`), a response message read has `ResponseProvenance`. -/
+def DelegatedResponseAuthorized {K Usr Cl Q Key Inp Rcpt Act Tgt Ans : Type} (ℓ : C → C → Prop) (M0 : RawState4 U E C)
+    (Ux : UserExecutor E Msg K Usr Cl Q Key Inp Rcpt Act Tgt) (response : Msg → Option (E × Usr × Ans))
+    (responseOf : Inp → Option (E × Ans)) (respond : E → Q) : Prop :=
+  ∀ (tr : List (TraceStep W X U E C)) (j : Nat) (creI : ExecutorIdentity U) (cm : CommittedExecution E C)
+    (p : Endpoint E) (μ : Msg) (ι : E) (u : Usr) (r : Ans),
+    RunHypotheses ℓ M0 tr → CanonicalNamesAll tr → j ≤ tr.length →
+    cm ∈ retainedHistory creI (tr.take j) → response μ = some (ι, u, r) → ReadsMessage cm p μ →
+    RespondersConform Ux response responseOf respond tr j →
+    (∀ cm' ∈ retainedHistory creI (tr.take j), ¬ WritesMessage cm' p.dual μ) →
+    ResponseProvenance M0 Ux responseOf respond tr j creI cm p μ ι u r
+
+/-- SEL-18 (a), (b) at the service, (c), over the whole retained history of a User Interaction
+    service at trace index `t`, from creation data with an empty record. For a commit `h_d` that
+    resolves `ι` for `(c̄, κ)` with `(u, r)`:
+    (a) an earlier commit asked the same question under `ι` and allocated `ι`;
+    (b) the question lets `u` answer, and the commit admits the response `(ι, u, r)`;
+    (c) `h_d` is the only commit that resolves `ι`, or the call `(c̄, κ)`, and it does so once.
+    Nothing is assumed about what is still recorded: (c) holds after T0 removed the entry with
+    its identity, so a removed identity is never asked or resolved again. -/
+def InteractionCorrectness {S Key Qn Usr Ans Inp K Cl Q : Type} (ℓ : C → C → Prop) (M0 : RawState4 U E C)
+    (UI : UserInteractionService E Msg S Key Qn Usr Ans Inp K Cl Q) : Prop :=
+  ∀ (tr : List (TraceStep W X U E C)) (t : Nat) (cre : ExecutorIdentity U) (v : C),
+    RunHypotheses ℓ M0 tr → CanonicalNamesAll tr → t ≤ tr.length →
+    Linked (some v) (retainedHistory cre (tr.take t)) →
+    (∃ st0, UI.tool.decode v = some st0 ∧ Tool.RecordEmpty st0) → UI.Contract (retainedHistory cre (tr.take t)) →
+    ∀ (d : Nat) cd cb κ ι q u r, (retainedHistory cre (tr.take t))[d]? = some cd → UI.Resolves cd cb κ ι q u r →
+      (∃ (i : Nat), ∃ ci, i < d ∧ (retainedHistory cre (tr.take t))[i]? = some ci ∧ UI.Asks ci cb κ ι q) ∧
+      (UI.mayRespond q u ∧ ∃ st', UI.tool.finalState cd = some st' ∧ UI.Admits cd st'.state cb κ ι u r) ∧
+      ∀ (d' : Nat) cd' cb' κ' ι' q' u' r', (retainedHistory cre (tr.take t))[d']? = some cd' →
+        UI.Resolves cd' cb' κ' ι' q' u' r' → (ι' = ι ∨ (cb' = cb ∧ κ' = κ)) →
+        d' = d ∧ cb' = cb ∧ κ' = κ ∧ ι' = ι ∧ q' = q ∧ u' = u ∧ r' = r
+
+/-- Observation through another executor. Let a retained history of the observer `cre` at trace
+    index `t` be linked from data with no recorded fact, record facts only as told (`Observed`),
+    and contain no write of a telling message by the observer itself; let every executor write
+    telling messages only where what they tell holds (`Announced`). Then a fact `f` in the
+    observer's data at the end of a commit `h_k` was told by a message `μ` that some commit
+    `cmr` of the observer, at or before `h_k`, read through `p`, and that a strictly earlier
+    commit `cw` of another executor `creW`, where `f` held, wrote through `p̄`.
+
+    This is about the history: `f` held at `cw`. It says neither that `f` still holds nor that
+    `creW` still records it, and it stays true when `creW` removes it. -/
+def ObservedFactHeld {F : Type} (ℓ : C → C → Prop) (M0 : RawState4 U E C) (announce : Endpoint E → Msg → Option F)
+    (record : C → F → Prop) (Holds : CommittedExecution E C → F → Prop) : Prop :=
+  ∀ (tr : List (TraceStep W X U E C)) (t : Nat) (cre : ExecutorIdentity U) (v : C),
+    RunHypotheses ℓ M0 tr → CanonicalNamesAll tr → t ≤ tr.length →
+    Linked (some v) (retainedHistory cre (tr.take t)) → (∀ f, ¬ record v f) →
+    Observed announce record (retainedHistory cre (tr.take t)) →
+    (∀ cm ∈ retainedHistory cre (tr.take t), ∀ p μ f, announce p μ = some f → ¬ WritesMessage cm p.dual μ) →
+    (∀ creW, Announced announce Holds (retainedHistory creW (tr.take t))) →
+    ∀ (k : Nat) cm Λ' f, (retainedHistory cre (tr.take t))[k]? = some cm → commitFinalView cm = some Λ' →
+      record Λ'.data f →
+      ∃ (i : Nat), ∃ cmr p μ, i ≤ k ∧ (retainedHistory cre (tr.take t))[i]? = some cmr ∧ ReadsMessage cmr p μ ∧
+        announce p μ = some f ∧
+        ∃ creW, creW ≠ cre ∧ ∃ cw ∈ retainedHistory creW (tr.take t), cw.traceIndex < cmr.traceIndex ∧
+          WritesMessage cw p.dual μ ∧ Holds cw f
 
 /-- SEL-15 (delivery, conditional on a read). A commit at `j` writes `μ` through `p`; `b` owns
     `p̄` from `j` to `j₂`; a commit at `j₂ > j` reads a payload containing `μ` through `p̄`. Then
