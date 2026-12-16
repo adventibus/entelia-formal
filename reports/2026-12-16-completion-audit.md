@@ -3,6 +3,17 @@
 Branch `feature/completion-0.1.2`, against the preliminary release of 0.1.2 (tag `v0.1.2`, commit
 `a2ff65c`) and `develop` at `a3ee737`.
 
+## Release
+
+| | Final | Superseded |
+|---|---|---|
+| Commit | `1912d7b5092e3b8f1e1406d00a2583b0ee87205e` | `a2ff65cb28ded744e371e69137746aaa362ce4da` |
+| Tag object of `v0.1.2` | `e0d3e3a800ae4044b23573fad2a21e4f7fe90814` | `587b4ba277a34641a07c9b1e58b3bb786438e290` |
+| Tree | `5e96379e9a4043cb78db028c791bd77aafc61ab8` | `05c3e257cf54d042c79d91bf5637cc832384f60e` |
+| Paper PDF, SHA-256 | `e4e8271441a3c9f5debcaf3c4bf3bdcda6bcf0c0ebf5d1f3762d2b3c07ef9d3b` | `521332ccbdcfa79cdfd28890c36b3d620a3885d85a41883a019c42e3a0021ba4` |
+
+The final tree is that of the audited revision `72d5bdf`. All gates passed on a fresh clone of the tag.
+
 ## 1. Scope
 
 No definition, transition, contract or theorem statement was added to or changed in a model. The Lean
