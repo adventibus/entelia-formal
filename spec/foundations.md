@@ -345,3 +345,24 @@ For these compatible instances every arrow is a one-step refinement, not merely 
 - Capability authority governs only structural ownership and local channel manipulation. Registries, providers, types, application authorization, traces, restore and recovery belong to later models.
 
 The proofs above are mathematical rule arguments; they are mechanized in `lean/Entelia/Foundation/`.
+
+### Lean names
+
+| Label | Lean |
+|---|---|
+| 0.3 refinement and invariants | `Refines.trans`, `Refines.pullback_invariant`, `SimulatesStar.pullback_invariant`, `m0_invariant_to_m5` |
+| Theorem 1.4 | `m1_realizes_m0`, `m1_refines_m0` |
+| Theorem 2.8 | `m2_realizes_m1`, `m2_refines_m1` |
+| Lemma 2.9 | `step2_frame_and_lifecycle`, `step2_equivariant` |
+| Theorem 3.3 | `m3_realizes_m2`, `m3_refines_m2` |
+| Corollary 3.4 | `private_data_isolation`, `private_execution_independence`, `private_allocation_independence` |
+| 4.1–4.4 validity, ownership, access | `step4_preserves_valid`, `m4_linear_ownership`, `m4_unique_live_owner`, `m4_paired_channel_endpoints`, `payloadDecomposition`, `readable_inter_writable_eq_self`, `write_uniform_in_outgoing_buffer`, `read_requires_complementary_ownership` |
+| Theorem 4.17 | `m4_refines_m3` |
+| Theorem 5.8 | `m5_refines_m4`, `step5_preserves_valid` |
+| Theorem 5.9 | `m5_linear_ownership`, `m5_paired_channel_endpoints` |
+| Theorem 5.10 | `m5_private_isolation`, `context_sufficiency` |
+| Theorem 5.11 | `structural_locality_new_channel`, `structural_locality_transfer` |
+| Theorem 5.12 | `component_isolation`, `component_isolation_steps` |
+| Corollary 5.13 | `derived_connection` |
+| Corollary 5.14 | `empty_state5_unique`, `empty_terminal` |
+| 6 the refinement chain | `m5_refines_m3`, `m5_refines_m2`, `m5_refines_m1`, `m5_refines_m0`, `simulation_inherits_m5_inductive`, `simulation_inherits_m5_invariant`, `simulation_inherits_component_isolation` |

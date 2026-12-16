@@ -10,7 +10,7 @@ Design and formalization rules: [`DESIGN_PRINCIPLES.md`](DESIGN_PRINCIPLES.md) (
 |---|---|---|
 | **0.1.0** | released 2026-12-08 ([`docs/releases/0.1.0.md`](docs/releases/0.1.0.md)) | Foundations, EM, DEM, SEM, CEM and Entelia-Core, specified, mechanized and closed |
 | **0.1.1** | released 2026-12-10 ([`docs/releases/0.1.1.md`](docs/releases/0.1.1.md)) | adds Entelia-SEL (specification, Lean, witnesses, acceptance runs) and consolidates the documents; the lower models and Core are unchanged |
-| **0.1.2** | released 2026-12-16 ([`docs/releases/0.1.2.md`](docs/releases/0.1.2.md)) | restorable points and the Store's representation: the DEM's Store keeps no journal (DEM D13, EM E13, E14); commutation, locality and distributed executions (DEM D14, D15, CEM K8); SEL: key release, closed ends and key retirement, which revise Tool T0, User executor I0, SEL-3 and SEL-16. Foundations and every SEM, CEM and Core statement unchanged |
+| **0.1.2** | released 2026-12-16 ([`docs/releases/0.1.2.md`](docs/releases/0.1.2.md)) | restorable points and the Store's representation: the DEM's Store keeps no journal (DEM D13, EM E13, E14); commutation, locality and distributed executions (DEM D14, D15, CEM K8); SEL: key release, closed ends and key retirement, which revise Tool T0, User executor I0, SEL-3 and SEL-16; the User Interaction and Workspace contracts over the whole life of a question and a scope, and observed resolutions. Foundations and every SEM, CEM and Core statement unchanged |
 
 ## Documents
 
@@ -54,11 +54,12 @@ and organizes all theorems into **Validity Preservation**, **Refinement**, and *
 | [`CEM/`](lean/Entelia/CEM/) | CEM (`spec/cem.md`) | Allocation names from rights and canonical names (`ChannelNames`), CEM runs `CEMStep` (`Machine`), the instance with the free payload monoid (`Instance`); G2 `prescribed_name_realizability`, G3 `prescribed_names_fresh`/`allocationOccurrence_unique`, G4 `name_preservation`, G5 `message_provenance`, G6 `type_stability_in`–`others_preserved_in`; witness registry and provider programs with `registry_program_entries_owned`, `lookup_connects_requester`, `provision_connects_child`, `provisioned_child_reaches_registry` (`WitnessPrograms`, `Proofs/`); a concrete typed run (`Run`) |
 | [`Core/`](lean/Entelia/Core/) | Entelia-Core (`spec/core.md`) | The Standard Program Model and its translation (`StandardProgram`), P-1 and P-2/P-6 over a run's history (`StandardProgram/Proofs/Translation`, `StandardProgram/Proofs/History`); User and Root as Standard Programs (`Bootstrap`, `Bootstrap/Proofs/User`, `Bootstrap/Proofs/Root`, `Bootstrap/Proofs/RootRun`); the User–Root composition (`Bootstrap/Proofs/UserRoot`); concrete runs (`Runs/ProgramRun`, `Runs/BootstrapRun`); contract definitions and the C8.4 theorems (`Contract/`, `Contract/Proofs/`); the Generic Provider and Generic Registry witnesses with conformance (`Witness/`); realization runs A–E (`Runs/`: `Provisioning`, `RuntimeRegistry`, `Composition`, `CombinedRoles`, `ExternalProvisioning`) |
 | [`SEL/`](lean/Entelia/SEL/) | Entelia-SEL (`spec/sel.md`) | Definitions and statements (`Authorization`, `Call`, `Tool`, `Registry`, `Session`, `Discovery`, `Provisioning`, `Workspace`, `Auth`, `UserInteraction`, `Operations`, `Agent`, `Statements`, `CompositionStatements`); proofs (`Proofs/`); witnesses with their contracts (`Witness/`); acceptance runs S5-A–S5-H (`Runs/`); correspondence in `spec/sel.md` SEL21 |
+| [`Reference/`](lean/Entelia/Reference/), [`Vectors.lean`](lean/Vectors.lean) | Reference, not semantics | CEM transitions as an executable function, proved sound (`next_sound`, `refuses_sound`, `run_sound`); a deterministic generator of execution vectors for conformance tests: `lake env lean --run Vectors.lean <directory> <first seed> <count> <commands per run>` |
 | [`Checks.lean`](lean/Checks.lean) | Verification & Axiom Audit | End-to-end concrete execution witnesses firing all rules (`initSeed →₅* emptyState5`, derived connection, projection to $\mathsf M_0$) and exhaustive `#print axioms` audit |
 
 ## Build & Replay Audit
 
-The four gates of `CLAUDE.md` (build, axioms, `leanchecker`, no gaps) run together with
+The gates (build, axioms, `leanchecker` and no gaps, as in `CLAUDE.md`; the coverage of the specification; the comparison with the former SEL contracts; the vector generator) run together with
 
 ```bash
 reports/naming/audit/gates.sh   # exits non-zero if any gate fails
@@ -73,5 +74,7 @@ lake build                     # Compiles Entelia library and Checks suite (0 so
 lake env leanchecker Entelia   # Replays every Entelia proof in the standalone kernel checker
 lake env leanchecker Checks    # Replays concrete witnesses & checks in standalone kernel checker
 ```
+
+`audit/coverage.py` compares the label tables of `spec/` with the library and with the approved list `audit/required.tsv`, which has a fingerprint of every statement; `--update` approves a change. `audit/mutations.py` tests that it detects removed, renamed and changed statements, gaps and axioms.
 
 All proofs are constructive: `#print axioms` across every theorem depends at most on Lean's built-in `[propext, Quot.sound]` (no `sorryAx`, no user-declared `axiom`s, and not even `Classical.choice`).
