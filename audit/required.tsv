@@ -78,9 +78,9 @@ core	Formalization of the contracts	Environment correctness (environment deliver
 core	Formalization of the contracts	Environment correctness (environment delivery, retention and observed ownership)	Entelia.Core.persistent_access_of_retention	theorem	11396440514162462666
 core	Formalization of the contracts	Environment inheritance, recursive composition	Entelia.Core.composition_unit	theorem	16370760282735711147
 core	Formalization of the contracts	External provisioning	Entelia.Core.Witness.GenericProvider.external_provisioning_effect	theorem	6752997091156237855
-core	Formalization of the contracts	Interaction contracts policy-conforming answers, the stop contract	Entelia.Core.AnswersGrounded	def	4560121764116477619
-core	Formalization of the contracts	Interaction contracts policy-conforming answers, the stop contract	Entelia.Core.StopReserved	def	7024703065101764932
-core	Formalization of the contracts	Interaction contracts policy-conforming answers, the stop contract	Entelia.Core.release_step	theorem	8989099812197396314
+core	Formalization of the contracts	Interaction contracts: policy-conforming answers, the stop contract	Entelia.Core.AnswersGrounded	def	4560121764116477619
+core	Formalization of the contracts	Interaction contracts: policy-conforming answers, the stop contract	Entelia.Core.StopReserved	def	7024703065101764932
+core	Formalization of the contracts	Interaction contracts: policy-conforming answers, the stop contract	Entelia.Core.release_step	theorem	8989099812197396314
 core	Formalization of the contracts	Lifecycle independence, creation independence	Entelia.Core.Runs.ExternalProvisioning.ended	theorem	14686823858723402774
 core	Formalization of the contracts	Lifecycle independence, creation independence	Entelia.Core.Runs.ExternalProvisioning.provisioned2	theorem	2752783712106649850
 core	Formalization of the contracts	Lifecycle independence, creation independence	Entelia.Distributed.closed_observed_view_exact	theorem	14205996845984815363
@@ -106,6 +106,8 @@ core	Formalization of the contracts	Provisioned child, initial capabilities of a
 core	Formalization of the contracts	Provisioned child, initial capabilities of a child	Entelia.Core.Witness.GenericProvider.satisfies_contract	theorem	13068194447848374404
 core	Formalization of the contracts	Provisioned child, initial capabilities of a child	Entelia.Core.Witness.GenericProvider.satisfies_contract_throughout	theorem	4503852843427870395
 core	Formalization of the contracts	Provisioned child, initial capabilities of a child	Entelia.Core.provisioning_correctness	theorem	11416509336279414716
+core	Formalization of the contracts	Realizability of local executions	Entelia.CEM.prescribed_name_realizability	theorem	9249605047153913099
+core	Formalization of the contracts	Realizability of local executions	Entelia.Distributed.commit_applicable	theorem	8955892018328218962
 core	Formalization of the contracts	Recovery	Entelia.CEM.type_stability_in	theorem	8935432071138260072
 core	Formalization of the contracts	Registry and provider roles in one executor	Entelia.Core.Registry.provider_of_registry	theorem	15797647791354442652
 core	Formalization of the contracts	Registry and provider roles in one executor	Entelia.Core.Runs.CombinedRoles.roles_together	theorem	16803582031027947166
@@ -117,8 +119,6 @@ core	Formalization of the contracts	Registry ownership consistency	Entelia.Core.
 core	Formalization of the contracts	Registry retention, provider retention	Entelia.Core.Witness.GenericRegistry.providerPart_steps_keep_owned	theorem	12493499417121014221
 core	Formalization of the contracts	Registry retention, provider retention	Entelia.Core.Witness.GenericRegistry.transition_keeps_owned	theorem	6546524841462990857
 core	Formalization of the contracts	Registry retention, provider retention	Entelia.Core.Witness.grantSteps_keep_owned	theorem	9409522944315318850
-core	Formalization of the contracts	Result introduction realizability	Entelia.CEM.prescribed_name_realizability	theorem	9249605047153913099
-core	Formalization of the contracts	Result introduction realizability	Entelia.Distributed.commit_applicable	theorem	8955892018328218962
 core	Formalization of the contracts	Standard Program Model	Entelia.Core.StandardProgram	inductive	690285439181757068
 core	Formalization of the contracts	Standard Program Model	Entelia.Core.StandardProgram.Intake	inductive	14133209108313680478
 core	Formalization of the contracts	Standard Program Model	Entelia.Core.StandardProgram.Translation	def	750325118859685666
@@ -380,14 +380,14 @@ execution	Locality	writes, shift, keeps, shifted on $D$	Entelia.Execution.writes
 execution	Summary	$\Sigma(M_0,J)$, $\Sigma\cdot r$	Entelia.Execution.Summary	inductive	1354743245584405633
 execution	Summary	$\Sigma(M_0,J)$, $\Sigma\cdot r$	Entelia.Execution.summarize	def	14918547853101846396
 execution	Summary	$\Sigma(M_0,J)$, $\Sigma\cdot r$	Entelia.Execution.summaryStep	def	14762118203506170181
-execution	Summary	Basis from a summary	Entelia.Execution.basis_summary	theorem	5830205861367285971
-execution	Summary	Basis from a summary	Entelia.Execution.commit_iff_summary	theorem	290588505420803030
-execution	Summary	Basis from a summary	Entelia.Execution.emptyCommit_iff_summary	theorem	13172891040492756635
-execution	Summary	Basis from a summary	Entelia.Execution.executable_iff_summary	theorem	10806349948058155572
-execution	Summary	Basis from a summary	Entelia.Execution.summarize_after_commit	theorem	5310956867849061244
 execution	Summary	Extension of a summary	Entelia.Execution.summarize_append	theorem	1084738777603040818
 execution	Summary	Extension of a summary	Entelia.Execution.summarize_append_single	theorem	16881103780431783745
 execution	Summary	Restore from a summary	Entelia.Execution.restore_iff_summary	theorem	10804565310076064814
+execution	Summary	Sufficiency of a summary	Entelia.Execution.basis_summary	theorem	5830205861367285971
+execution	Summary	Sufficiency of a summary	Entelia.Execution.commit_iff_summary	theorem	290588505420803030
+execution	Summary	Sufficiency of a summary	Entelia.Execution.emptyCommit_iff_summary	theorem	13172891040492756635
+execution	Summary	Sufficiency of a summary	Entelia.Execution.executable_iff_summary	theorem	10806349948058155572
+execution	Summary	Sufficiency of a summary	Entelia.Execution.summarize_after_commit	theorem	5310956867849061244
 execution	Summary	commit, empty commit, $\operatorname{Executable}$ on $\Sigma$	Entelia.Execution.SummaryCommit	def	17597185863444957755
 execution	Summary	commit, empty commit, $\operatorname{Executable}$ on $\Sigma$	Entelia.Execution.SummaryEmptyCommit	def	8159720915536820729
 execution	Summary	commit, empty commit, $\operatorname{Executable}$ on $\Sigma$	Entelia.Execution.SummaryExecutable	def	1553411509121499521
@@ -446,21 +446,21 @@ sel	Correspondence	Authorized Session provisioning	Entelia.Core.provisioning_cor
 sel	Correspondence	Authorized Session provisioning	Entelia.SEL.SessionProvider.ProvisioningEffect	def	16623769744748784220
 sel	Correspondence	Authorized answers	Entelia.Core.answer_accepted	theorem	15856804843727211322
 sel	Correspondence	Authorized answers	Entelia.SEL.KeyedGrounded	def	9413809918482977374
-sel	Correspondence	Authorized observation (authorized observation)	Entelia.SEL.UserExecutor.visible_result_authorized	theorem	7794820400029531081
-sel	Correspondence	Authorized observation (authorized observation)	Entelia.SEL.UserExecutor.visible_status_authorized	theorem	9005652609435186518
+sel	Correspondence	Authorized observation	Entelia.SEL.UserExecutor.visible_result_authorized	theorem	7794820400029531081
+sel	Correspondence	Authorized observation	Entelia.SEL.UserExecutor.visible_status_authorized	theorem	9005652609435186518
 sel	Correspondence	Call correspondence	Entelia.SEL.CallCorrespondence	def	7823765036974629144
 sel	Correspondence	Call correspondence	Entelia.SEL.call_correspondence	theorem	11648728937000786147
 sel	Correspondence	Conditional capability flow	Entelia.SEL.CapabilityFlow	def	10971716202614590768
 sel	Correspondence	Conditional capability flow	Entelia.SEL.capability_flow	theorem	8406443579581011820
 sel	Correspondence	Conditional delivery	Entelia.SEL.ConditionalDelivery	def	10778943922336126649
 sel	Correspondence	Conditional delivery	Entelia.SEL.conditional_delivery	theorem	5435829208845025768
-sel	Correspondence	Configured provisioning $\operatorname{Prov}_{\mathrm{cfg}}$ with $N$, role, Ini	Entelia.SEL.ConfiguredProvider	inductive	2978666759261567168
-sel	Correspondence	Configured provisioning $\operatorname{Prov}_{\mathrm{cfg}}$ with $N$, role, Ini	Entelia.SEL.ConfiguredProvider.InitLinked	def	5795714832898602815
-sel	Correspondence	Configured provisioning $\operatorname{Prov}_{\mathrm{cfg}}$ with $N$, role, Ini	Entelia.SEL.ConfiguredProvider.InitTyped	def	15601751372734349970
-sel	Correspondence	Configured provisioning $\operatorname{Prov}_{\mathrm{cfg}}$ with $N$, role, Ini	Entelia.SEL.ConfiguredProvider.ProvisioningEffect	def	3669483148822320941
-sel	Correspondence	Configured provisioning $\operatorname{Prov}_{\mathrm{cfg}}$ with $N$, role, Ini	Entelia.SEL.ConfiguredProvider.prov	def	851158716764053613
-sel	Correspondence	Configured provisioning $\operatorname{Prov}_{\mathrm{cfg}}$ with $N$, role, Ini	Entelia.SEL.ConfiguredProvider.role	def	8409235524325973639
-sel	Correspondence	Confinement protected channels and permitted holders	Entelia.SEL.CapabilityFlow	def	10971716202614590768
+sel	Correspondence	Configured provisioning: $\operatorname{Prov}_{\mathrm{cfg}}$ with $N$, role, In	Entelia.SEL.ConfiguredProvider	inductive	2978666759261567168
+sel	Correspondence	Configured provisioning: $\operatorname{Prov}_{\mathrm{cfg}}$ with $N$, role, In	Entelia.SEL.ConfiguredProvider.InitLinked	def	5795714832898602815
+sel	Correspondence	Configured provisioning: $\operatorname{Prov}_{\mathrm{cfg}}$ with $N$, role, In	Entelia.SEL.ConfiguredProvider.InitTyped	def	15601751372734349970
+sel	Correspondence	Configured provisioning: $\operatorname{Prov}_{\mathrm{cfg}}$ with $N$, role, In	Entelia.SEL.ConfiguredProvider.ProvisioningEffect	def	3669483148822320941
+sel	Correspondence	Configured provisioning: $\operatorname{Prov}_{\mathrm{cfg}}$ with $N$, role, In	Entelia.SEL.ConfiguredProvider.prov	def	851158716764053613
+sel	Correspondence	Configured provisioning: $\operatorname{Prov}_{\mathrm{cfg}}$ with $N$, role, In	Entelia.SEL.ConfiguredProvider.role	def	8409235524325973639
+sel	Correspondence	Confinement: protected channels and permitted holders	Entelia.SEL.CapabilityFlow	def	10971716202614590768
 sel	Correspondence	Correctness of configured provisioning	Entelia.Core.child_counterparts	theorem	7718282074213925405
 sel	Correspondence	Correctness of configured provisioning	Entelia.Core.environment_delivery_correctness	theorem	15217065039414678851
 sel	Correspondence	Correctness of configured provisioning	Entelia.Core.persistent_access_of_retention	theorem	11396440514162462666
@@ -468,89 +468,89 @@ sel	Correspondence	Correctness of configured provisioning	Entelia.Core.provision
 sel	Correspondence	Correctness of configured provisioning	Entelia.SEL.ConfiguredProvider.InitLinked	def	5795714832898602815
 sel	Correspondence	Description soundness	Entelia.SEL.Operations.Sound	def	3873098981214513457
 sel	Correspondence	Description soundness	Entelia.SEL.Witness.ToolWitness.described_sound	theorem	17057056671442561828
-sel	Correspondence	Discovery by descriptions and listing describing registry, $\mathrm{Desc}_\bot$,	Entelia.SEL.Describing	inductive	3258010636302424359
-sel	Correspondence	Discovery by descriptions and listing describing registry, $\mathrm{Desc}_\bot$,	Entelia.SEL.Describing.description	def	16157367204829067983
-sel	Correspondence	Discovery by descriptions and listing describing registry, $\mathrm{Desc}_\bot$,	Entelia.SEL.Describing.empty_listing_of_no_entry	theorem	8593716208569072482
-sel	Correspondence	Discovery by descriptions and listing describing registry, $\mathrm{Desc}_\bot$,	Entelia.SEL.Describing.listRequest	def	3470233298614977723
-sel	Correspondence	Discovery by descriptions and listing describing registry, $\mathrm{Desc}_\bot$,	Entelia.SEL.Describing.listing	def	549398019198473876
-sel	Correspondence	Discovery by descriptions and listing describing registry, $\mathrm{Desc}_\bot$,	Entelia.SEL.Describing.selects	def	11585988237428267187
-sel	Correspondence	Discovery by descriptions and listing describing registry, $\mathrm{Desc}_\bot$,	Entelia.SEL.Witness.ReclaimingInteractionWitness.Answers.entry	theorem	16056617859878421897
-sel	Correspondence	Discovery by descriptions and listing describing registry, $\mathrm{Desc}_\bot$,	Entelia.SEL.Witness.ReleasingToolWitness.HandlerEffect.entry	theorem	15097097299993388774
-sel	Correspondence	Discovery by descriptions and listing describing registry, $\mathrm{Desc}_\bot$,	Entelia.SEL.Witness.ReleasingToolWitness.IntakeEffect.entry	theorem	16065878311803109097
-sel	Correspondence	Discovery by descriptions and listing describing registry, $\mathrm{Desc}_\bot$,	Entelia.SEL.Witness.ReleasingToolWitness.TransitionEffect.entry	theorem	9469398327081134625
-sel	Correspondence	Discovery by descriptions and listing describing registry, $\mathrm{Desc}_\bot$,	Entelia.SEL.Witness.StandardRegistryWitness.listing	def	3599361259296255170
-sel	Correspondence	Discovery by descriptions and listing describing registry, $\mathrm{Desc}_\bot$,	Entelia.SEL.Witness.UserInteractionWitness.IntakeFacts.entry	theorem	18429880114982563535
-sel	Correspondence	Discovery by descriptions and listing listing contract the listing contract, $\o	Entelia.SEL.Describing.Complete	def	17845952502510753830
-sel	Correspondence	Discovery by descriptions and listing listing contract the listing contract, $\o	Entelia.SEL.Describing.ListingContract	def	15160020895625491557
-sel	Correspondence	Discovery by descriptions and listing listing contract the listing contract, $\o	Entelia.SEL.Describing.ListingResult	def	14095291354258103563
-sel	Correspondence	Discovery by descriptions and listing listing contract the listing contract, $\o	Entelia.SEL.Describing.Sound	def	16540962497392944562
-sel	Correspondence	Discovery by descriptions and listing listing contract the listing contract, $\o	Entelia.SEL.Describing.TableAgrees	def	8089496979505362965
-sel	Correspondence	Discovery by descriptions and listing listing contract the listing contract, $\o	Entelia.SEL.Describing.listingProtocol	def	13677865656239796798
-sel	Correspondence	External authorization $\operatorname{Auth}$, $\operatorname{Allow}$	Entelia.SEL.Authorized	def	1489047124577631249
-sel	Correspondence	External authorization $\operatorname{Auth}$, $\operatorname{Allow}$	Entelia.SEL.ExternalAuthorization	inductive	16865498952397178960
-sel	Correspondence	External authorization $\operatorname{Auth}$, $\operatorname{Allow}$	Entelia.SEL.ExternalAuthorization.auth	def	11366738324897490274
-sel	Correspondence	External authorization $\operatorname{Auth}$, $\operatorname{Allow}$	Entelia.SEL.Runs.CredentialFlow.Msg.auth	ctor	11391858185061638271
-sel	Correspondence	External authorization $\operatorname{Auth}$, $\operatorname{Allow}$	Entelia.SEL.Runs.CredentialFlow.Ty.auth	ctor	14329469600742542815
-sel	Correspondence	External authorization $\operatorname{Auth}$, $\operatorname{Allow}$	Entelia.SEL.Runs.Routing.auth	def	8654525615407592707
-sel	Correspondence	External authorization $\operatorname{Auth}$, $\operatorname{Allow}$	Entelia.SEL.Runs.UserInteraction.auth	def	216035061133426786
-sel	Correspondence	External authorization $\operatorname{Auth}$, $\operatorname{Allow}$	Entelia.SEL.Witness.StandardRegistryWitness.Observable.allow	theorem	14365813489836103647
-sel	Correspondence	External authorization $\operatorname{Auth}$, $\operatorname{Allow}$	Entelia.SEL.not_authorized_of_invalid	theorem	2233461715698007771
-sel	Correspondence	External functionality operation descriptions, description soundness (i)–(ii)	Entelia.SEL.Operations	inductive	16329858170079780808
-sel	Correspondence	External functionality operation descriptions, description soundness (i)–(ii)	Entelia.SEL.Operations.Sound	def	3873098981214513457
-sel	Correspondence	Hierarchical resolution resolve as an the call protocol call, results, Pv2	Entelia.SEL.Agent.protocol	def	3982186033252426847
-sel	Correspondence	Hierarchical resolution resolve as an the call protocol call, results, Pv2	Entelia.SEL.Resolution	inductive	14809760697839674721
-sel	Correspondence	Hierarchical resolution resolve as an the call protocol call, results, Pv2	Entelia.SEL.Runs.Agentic.protocol	def	3032815265138614308
-sel	Correspondence	Hierarchical resolution resolve as an the call protocol call, results, Pv2	Entelia.SEL.Runs.Environments.protocol	def	2444011071052351224
-sel	Correspondence	Hierarchical resolution resolve as an the call protocol call, results, Pv2	Entelia.SEL.Runs.EnvironmentsAdmin.protocol	def	1379366726129336911
-sel	Correspondence	Hierarchical resolution resolve as an the call protocol call, results, Pv2	Entelia.SEL.Runs.ExternalAuthorization.protocol	def	19749129492279568
-sel	Correspondence	Hierarchical resolution resolve as an the call protocol call, results, Pv2	Entelia.SEL.Runs.Forwarding.protocol	def	15758831921057097377
-sel	Correspondence	Hierarchical resolution resolve as an the call protocol call, results, Pv2	Entelia.SEL.Runs.Migration.protocol	def	6468165198517191703
-sel	Correspondence	Hierarchical resolution resolve as an the call protocol call, results, Pv2	Entelia.SEL.Runs.Recovery.protocol	def	2904460077535223725
-sel	Correspondence	Hierarchical resolution resolve as an the call protocol call, results, Pv2	Entelia.SEL.Runs.RegistryCreate.protocol	def	591185332758146773
-sel	Correspondence	Hierarchical resolution resolve as an the call protocol call, results, Pv2	Entelia.SEL.Runs.ReleaseLifetime.protocol	def	17382809186356557193
-sel	Correspondence	Hierarchical resolution resolve as an the call protocol call, results, Pv2	Entelia.SEL.Runs.Resolution.protocol	def	17527774996548025370
-sel	Correspondence	Hierarchical resolution resolve as an the call protocol call, results, Pv2	Entelia.SEL.Runs.Routing.protocol	def	6224643550529286000
-sel	Correspondence	Hierarchical resolution resolve as an the call protocol call, results, Pv2	Entelia.SEL.Runs.UserInteraction.protocol	def	7802425735508332435
-sel	Correspondence	Hierarchical resolution resolve as an the call protocol call, results, Pv2	Entelia.SEL.StandardRegistry.Contract.resolve	theorem	4025890690017137362
-sel	Correspondence	Hierarchical resolution resolve as an the call protocol call, results, Pv2	Entelia.SEL.StandardRegistry.ResolveGrounded	def	9735765278411523191
-sel	Correspondence	Hierarchical resolution resolve as an the call protocol call, results, Pv2	Entelia.SEL.StandardRegistry.ResolveResult	def	8975620534193511561
-sel	Correspondence	Hierarchical resolution resolve as an the call protocol call, results, Pv2	Entelia.SEL.StandardRegistry.protocol	def	7228790823200033880
-sel	Correspondence	Hierarchical resolution resolve as an the call protocol call, results, Pv2	Entelia.SEL.StandardRegistry.resolveAccepts	def	17665573718410999254
-sel	Correspondence	Hierarchical resolution resolve as an the call protocol call, results, Pv2	Entelia.SEL.Tool.protocol	def	18113321799014047222
-sel	Correspondence	Hierarchical resolution resolve as an the call protocol call, results, Pv2	Entelia.SEL.Witness.AgentWitness.protocol	def	15029837608768048451
-sel	Correspondence	Hierarchical resolution resolve as an the call protocol call, results, Pv2	Entelia.SEL.Witness.ReclaimingInteractionWitness.protocol	def	16474984765831220348
-sel	Correspondence	Hierarchical resolution resolve as an the call protocol call, results, Pv2	Entelia.SEL.Witness.ReclaimingWorkspaceWitness.protocol	def	16676531199834995395
-sel	Correspondence	Hierarchical resolution resolve as an the call protocol call, results, Pv2	Entelia.SEL.Witness.ReleasingToolWitness.protocol	def	220543100504559717
-sel	Correspondence	Hierarchical resolution resolve as an the call protocol call, results, Pv2	Entelia.SEL.Witness.StandardRegistryWitness.Observable.resolve	theorem	62925643993236368
-sel	Correspondence	Hierarchical resolution resolve as an the call protocol call, results, Pv2	Entelia.SEL.Witness.StandardRegistryWitness.protocol	def	11406338296373343082
-sel	Correspondence	Hierarchical resolution resolve as an the call protocol call, results, Pv2	Entelia.SEL.Witness.StandardRegistryWitness.resolveAccepts	def	6610986724983974266
-sel	Correspondence	Hierarchical resolution resolve as an the call protocol call, results, Pv2	Entelia.SEL.Witness.ToolWitness.protocol	def	7027717417438157309
-sel	Correspondence	Hierarchical resolution resolve as an the call protocol call, results, Pv2	Entelia.SEL.Witness.UserInteractionWitness.protocol	def	2558457391929678015
-sel	Correspondence	Hierarchical resolution resolve as an the call protocol call, results, Pv2	Entelia.SEL.Witness.WorkspaceWitness.protocol	def	1072927773936078726
-sel	Correspondence	Hierarchical resolution resolve as an the call protocol call, results, Pv2	Entelia.SEL.Workspace.protocol	def	7966370815266369372
-sel	Correspondence	Hierarchical resolution step 2: non-branching over message occurrences, fresh ke	Entelia.Core.MessageOccurrence	inductive	9806869494684986509
-sel	Correspondence	Hierarchical resolution step 2: non-branching over message occurrences, fresh ke	Entelia.SEL.ReadIn	def	18381264312092350785
-sel	Correspondence	Hierarchical resolution step 2: non-branching over message occurrences, fresh ke	Entelia.SEL.StandardRegistry.ForwardEmpty	def	16342520553807617545
-sel	Correspondence	Hierarchical resolution step 2: non-branching over message occurrences, fresh ke	Entelia.SEL.StandardRegistry.ForwardKeysFresh	def	9396319913814238979
-sel	Correspondence	Hierarchical resolution step 2: non-branching over message occurrences, fresh ke	Entelia.SEL.StandardRegistry.ForwardRecordIn	def	6138786398568680747
-sel	Correspondence	Hierarchical resolution step 2: non-branching over message occurrences, fresh ke	Entelia.SEL.StandardRegistry.ForwardRule	def	14679832926166643489
-sel	Correspondence	Hierarchical resolution step 2: non-branching over message occurrences, fresh ke	Entelia.SEL.StandardRegistry.ForwardRuleIn	def	728029057731481280
-sel	Correspondence	Hierarchical resolution step 2: non-branching over message occurrences, fresh ke	Entelia.SEL.StandardRegistry.ForwardWrite	def	10128928522868527365
-sel	Correspondence	Hierarchical resolution step 2: non-branching over message occurrences, fresh ke	Entelia.SEL.StandardRegistry.ResolveRead	def	18196992573873623679
-sel	Correspondence	Hierarchical resolution step 2: non-branching over message occurrences, fresh ke	Entelia.SEL.WriteIn	def	16461163605106162323
+sel	Correspondence	Discovery by descriptions and listing: describing registry, $\mathrm{Desc}_\bot$	Entelia.SEL.Describing	inductive	3258010636302424359
+sel	Correspondence	Discovery by descriptions and listing: describing registry, $\mathrm{Desc}_\bot$	Entelia.SEL.Describing.description	def	16157367204829067983
+sel	Correspondence	Discovery by descriptions and listing: describing registry, $\mathrm{Desc}_\bot$	Entelia.SEL.Describing.empty_listing_of_no_entry	theorem	8593716208569072482
+sel	Correspondence	Discovery by descriptions and listing: describing registry, $\mathrm{Desc}_\bot$	Entelia.SEL.Describing.listRequest	def	3470233298614977723
+sel	Correspondence	Discovery by descriptions and listing: describing registry, $\mathrm{Desc}_\bot$	Entelia.SEL.Describing.listing	def	549398019198473876
+sel	Correspondence	Discovery by descriptions and listing: describing registry, $\mathrm{Desc}_\bot$	Entelia.SEL.Describing.selects	def	11585988237428267187
+sel	Correspondence	Discovery by descriptions and listing: describing registry, $\mathrm{Desc}_\bot$	Entelia.SEL.Witness.ReclaimingInteractionWitness.Answers.entry	theorem	16056617859878421897
+sel	Correspondence	Discovery by descriptions and listing: describing registry, $\mathrm{Desc}_\bot$	Entelia.SEL.Witness.ReleasingToolWitness.HandlerEffect.entry	theorem	15097097299993388774
+sel	Correspondence	Discovery by descriptions and listing: describing registry, $\mathrm{Desc}_\bot$	Entelia.SEL.Witness.ReleasingToolWitness.IntakeEffect.entry	theorem	16065878311803109097
+sel	Correspondence	Discovery by descriptions and listing: describing registry, $\mathrm{Desc}_\bot$	Entelia.SEL.Witness.ReleasingToolWitness.TransitionEffect.entry	theorem	9469398327081134625
+sel	Correspondence	Discovery by descriptions and listing: describing registry, $\mathrm{Desc}_\bot$	Entelia.SEL.Witness.StandardRegistryWitness.listing	def	3599361259296255170
+sel	Correspondence	Discovery by descriptions and listing: describing registry, $\mathrm{Desc}_\bot$	Entelia.SEL.Witness.UserInteractionWitness.IntakeFacts.entry	theorem	18429880114982563535
+sel	Correspondence	Discovery by descriptions and listing: the listing contract, $\operatorname{RS}_	Entelia.SEL.Describing.Complete	def	17845952502510753830
+sel	Correspondence	Discovery by descriptions and listing: the listing contract, $\operatorname{RS}_	Entelia.SEL.Describing.ListingContract	def	15160020895625491557
+sel	Correspondence	Discovery by descriptions and listing: the listing contract, $\operatorname{RS}_	Entelia.SEL.Describing.ListingResult	def	14095291354258103563
+sel	Correspondence	Discovery by descriptions and listing: the listing contract, $\operatorname{RS}_	Entelia.SEL.Describing.Sound	def	16540962497392944562
+sel	Correspondence	Discovery by descriptions and listing: the listing contract, $\operatorname{RS}_	Entelia.SEL.Describing.TableAgrees	def	8089496979505362965
+sel	Correspondence	Discovery by descriptions and listing: the listing contract, $\operatorname{RS}_	Entelia.SEL.Describing.listingProtocol	def	13677865656239796798
+sel	Correspondence	External authorization: $\operatorname{Auth}$, $\operatorname{Allow}$	Entelia.SEL.Authorized	def	1489047124577631249
+sel	Correspondence	External authorization: $\operatorname{Auth}$, $\operatorname{Allow}$	Entelia.SEL.ExternalAuthorization	inductive	16865498952397178960
+sel	Correspondence	External authorization: $\operatorname{Auth}$, $\operatorname{Allow}$	Entelia.SEL.ExternalAuthorization.auth	def	11366738324897490274
+sel	Correspondence	External authorization: $\operatorname{Auth}$, $\operatorname{Allow}$	Entelia.SEL.Runs.CredentialFlow.Msg.auth	ctor	11391858185061638271
+sel	Correspondence	External authorization: $\operatorname{Auth}$, $\operatorname{Allow}$	Entelia.SEL.Runs.CredentialFlow.Ty.auth	ctor	14329469600742542815
+sel	Correspondence	External authorization: $\operatorname{Auth}$, $\operatorname{Allow}$	Entelia.SEL.Runs.Routing.auth	def	8654525615407592707
+sel	Correspondence	External authorization: $\operatorname{Auth}$, $\operatorname{Allow}$	Entelia.SEL.Runs.UserInteraction.auth	def	216035061133426786
+sel	Correspondence	External authorization: $\operatorname{Auth}$, $\operatorname{Allow}$	Entelia.SEL.Witness.StandardRegistryWitness.Observable.allow	theorem	14365813489836103647
+sel	Correspondence	External authorization: $\operatorname{Auth}$, $\operatorname{Allow}$	Entelia.SEL.not_authorized_of_invalid	theorem	2233461715698007771
+sel	Correspondence	External functionality: operation descriptions, description soundness (i)–(ii)	Entelia.SEL.Operations	inductive	16329858170079780808
+sel	Correspondence	External functionality: operation descriptions, description soundness (i)–(ii)	Entelia.SEL.Operations.Sound	def	3873098981214513457
+sel	Correspondence	Hierarchical resolution, step 2: non-branching over message occurrences, fresh k	Entelia.Core.MessageOccurrence	inductive	9806869494684986509
+sel	Correspondence	Hierarchical resolution, step 2: non-branching over message occurrences, fresh k	Entelia.SEL.ReadIn	def	18381264312092350785
+sel	Correspondence	Hierarchical resolution, step 2: non-branching over message occurrences, fresh k	Entelia.SEL.StandardRegistry.ForwardEmpty	def	16342520553807617545
+sel	Correspondence	Hierarchical resolution, step 2: non-branching over message occurrences, fresh k	Entelia.SEL.StandardRegistry.ForwardKeysFresh	def	9396319913814238979
+sel	Correspondence	Hierarchical resolution, step 2: non-branching over message occurrences, fresh k	Entelia.SEL.StandardRegistry.ForwardRecordIn	def	6138786398568680747
+sel	Correspondence	Hierarchical resolution, step 2: non-branching over message occurrences, fresh k	Entelia.SEL.StandardRegistry.ForwardRule	def	14679832926166643489
+sel	Correspondence	Hierarchical resolution, step 2: non-branching over message occurrences, fresh k	Entelia.SEL.StandardRegistry.ForwardRuleIn	def	728029057731481280
+sel	Correspondence	Hierarchical resolution, step 2: non-branching over message occurrences, fresh k	Entelia.SEL.StandardRegistry.ForwardWrite	def	10128928522868527365
+sel	Correspondence	Hierarchical resolution, step 2: non-branching over message occurrences, fresh k	Entelia.SEL.StandardRegistry.ResolveRead	def	18196992573873623679
+sel	Correspondence	Hierarchical resolution, step 2: non-branching over message occurrences, fresh k	Entelia.SEL.WriteIn	def	16461163605106162323
+sel	Correspondence	Hierarchical resolution: resolve as a call of the call protocol, results, upstre	Entelia.SEL.Agent.protocol	def	3982186033252426847
+sel	Correspondence	Hierarchical resolution: resolve as a call of the call protocol, results, upstre	Entelia.SEL.Resolution	inductive	14809760697839674721
+sel	Correspondence	Hierarchical resolution: resolve as a call of the call protocol, results, upstre	Entelia.SEL.Runs.Agentic.protocol	def	3032815265138614308
+sel	Correspondence	Hierarchical resolution: resolve as a call of the call protocol, results, upstre	Entelia.SEL.Runs.Environments.protocol	def	2444011071052351224
+sel	Correspondence	Hierarchical resolution: resolve as a call of the call protocol, results, upstre	Entelia.SEL.Runs.EnvironmentsAdmin.protocol	def	1379366726129336911
+sel	Correspondence	Hierarchical resolution: resolve as a call of the call protocol, results, upstre	Entelia.SEL.Runs.ExternalAuthorization.protocol	def	19749129492279568
+sel	Correspondence	Hierarchical resolution: resolve as a call of the call protocol, results, upstre	Entelia.SEL.Runs.Forwarding.protocol	def	15758831921057097377
+sel	Correspondence	Hierarchical resolution: resolve as a call of the call protocol, results, upstre	Entelia.SEL.Runs.Migration.protocol	def	6468165198517191703
+sel	Correspondence	Hierarchical resolution: resolve as a call of the call protocol, results, upstre	Entelia.SEL.Runs.Recovery.protocol	def	2904460077535223725
+sel	Correspondence	Hierarchical resolution: resolve as a call of the call protocol, results, upstre	Entelia.SEL.Runs.RegistryCreate.protocol	def	591185332758146773
+sel	Correspondence	Hierarchical resolution: resolve as a call of the call protocol, results, upstre	Entelia.SEL.Runs.ReleaseLifetime.protocol	def	17382809186356557193
+sel	Correspondence	Hierarchical resolution: resolve as a call of the call protocol, results, upstre	Entelia.SEL.Runs.Resolution.protocol	def	17527774996548025370
+sel	Correspondence	Hierarchical resolution: resolve as a call of the call protocol, results, upstre	Entelia.SEL.Runs.Routing.protocol	def	6224643550529286000
+sel	Correspondence	Hierarchical resolution: resolve as a call of the call protocol, results, upstre	Entelia.SEL.Runs.UserInteraction.protocol	def	7802425735508332435
+sel	Correspondence	Hierarchical resolution: resolve as a call of the call protocol, results, upstre	Entelia.SEL.StandardRegistry.Contract.resolve	theorem	4025890690017137362
+sel	Correspondence	Hierarchical resolution: resolve as a call of the call protocol, results, upstre	Entelia.SEL.StandardRegistry.ResolveGrounded	def	9735765278411523191
+sel	Correspondence	Hierarchical resolution: resolve as a call of the call protocol, results, upstre	Entelia.SEL.StandardRegistry.ResolveResult	def	8975620534193511561
+sel	Correspondence	Hierarchical resolution: resolve as a call of the call protocol, results, upstre	Entelia.SEL.StandardRegistry.protocol	def	7228790823200033880
+sel	Correspondence	Hierarchical resolution: resolve as a call of the call protocol, results, upstre	Entelia.SEL.StandardRegistry.resolveAccepts	def	17665573718410999254
+sel	Correspondence	Hierarchical resolution: resolve as a call of the call protocol, results, upstre	Entelia.SEL.Tool.protocol	def	18113321799014047222
+sel	Correspondence	Hierarchical resolution: resolve as a call of the call protocol, results, upstre	Entelia.SEL.Witness.AgentWitness.protocol	def	15029837608768048451
+sel	Correspondence	Hierarchical resolution: resolve as a call of the call protocol, results, upstre	Entelia.SEL.Witness.ReclaimingInteractionWitness.protocol	def	16474984765831220348
+sel	Correspondence	Hierarchical resolution: resolve as a call of the call protocol, results, upstre	Entelia.SEL.Witness.ReclaimingWorkspaceWitness.protocol	def	16676531199834995395
+sel	Correspondence	Hierarchical resolution: resolve as a call of the call protocol, results, upstre	Entelia.SEL.Witness.ReleasingToolWitness.protocol	def	220543100504559717
+sel	Correspondence	Hierarchical resolution: resolve as a call of the call protocol, results, upstre	Entelia.SEL.Witness.StandardRegistryWitness.Observable.resolve	theorem	62925643993236368
+sel	Correspondence	Hierarchical resolution: resolve as a call of the call protocol, results, upstre	Entelia.SEL.Witness.StandardRegistryWitness.protocol	def	11406338296373343082
+sel	Correspondence	Hierarchical resolution: resolve as a call of the call protocol, results, upstre	Entelia.SEL.Witness.StandardRegistryWitness.resolveAccepts	def	6610986724983974266
+sel	Correspondence	Hierarchical resolution: resolve as a call of the call protocol, results, upstre	Entelia.SEL.Witness.ToolWitness.protocol	def	7027717417438157309
+sel	Correspondence	Hierarchical resolution: resolve as a call of the call protocol, results, upstre	Entelia.SEL.Witness.UserInteractionWitness.protocol	def	2558457391929678015
+sel	Correspondence	Hierarchical resolution: resolve as a call of the call protocol, results, upstre	Entelia.SEL.Witness.WorkspaceWitness.protocol	def	1072927773936078726
+sel	Correspondence	Hierarchical resolution: resolve as a call of the call protocol, results, upstre	Entelia.SEL.Workspace.protocol	def	7966370815266369372
 sel	Correspondence	Ingress record correctness	Entelia.SEL.IngressRecordCorrectness	def	13663750373896882083
 sel	Correspondence	Ingress record correctness	Entelia.SEL.ingress_record_correctness	theorem	6753356635659930341
 sel	Correspondence	Listing correctness	Entelia.SEL.Describing.TableAgrees	def	8089496979505362965
-sel	Correspondence	Member migration offer, consent, Detach + Transfer, moved	Entelia.SEL.StandardRegistry.ConsentRule	def	14473022424485071640
-sel	Correspondence	Member migration offer, consent, Detach + Transfer, moved	Entelia.SEL.StandardRegistry.Contract.moved	theorem	6473715967654277012
-sel	Correspondence	Member migration offer, consent, Detach + Transfer, moved	Entelia.SEL.StandardRegistry.DetachTransfer	def	15367736756719438489
-sel	Correspondence	Member migration offer, consent, Detach + Transfer, moved	Entelia.SEL.StandardRegistry.MovedInDetach	def	321788693736103103
-sel	Correspondence	Member migration offer, consent, Detach + Transfer, moved	Entelia.SEL.StandardRegistry.OfferRule	def	10542562083286864181
-sel	Correspondence	Member migration offer, consent, Detach + Transfer, moved	Entelia.SEL.StandardRegistry.described	def	17850319105946386979
-sel	Correspondence	Member migration offer, consent, Detach + Transfer, moved	Entelia.SEL.StandardRegistry.pendingFrom	def	18287046768433308785
-sel	Correspondence	Member migration offer, consent, Detach + Transfer, moved	Entelia.SEL.StandardRegistry.registryMember	def	16308415891227827201
-sel	Correspondence	Member migration offer, consent, Detach + Transfer, moved	Entelia.SEL.Witness.StandardRegistryWitness.CoreAnswers.moved	theorem	17886202064379152635
-sel	Correspondence	Member migration offer, consent, Detach + Transfer, moved	Entelia.SEL.Witness.ToolWitness.described	def	11863278708778202898
+sel	Correspondence	Member migration: offer, consent, Detach + Transfer, moved	Entelia.SEL.StandardRegistry.ConsentRule	def	14473022424485071640
+sel	Correspondence	Member migration: offer, consent, Detach + Transfer, moved	Entelia.SEL.StandardRegistry.Contract.moved	theorem	6473715967654277012
+sel	Correspondence	Member migration: offer, consent, Detach + Transfer, moved	Entelia.SEL.StandardRegistry.DetachTransfer	def	15367736756719438489
+sel	Correspondence	Member migration: offer, consent, Detach + Transfer, moved	Entelia.SEL.StandardRegistry.MovedInDetach	def	321788693736103103
+sel	Correspondence	Member migration: offer, consent, Detach + Transfer, moved	Entelia.SEL.StandardRegistry.OfferRule	def	10542562083286864181
+sel	Correspondence	Member migration: offer, consent, Detach + Transfer, moved	Entelia.SEL.StandardRegistry.described	def	17850319105946386979
+sel	Correspondence	Member migration: offer, consent, Detach + Transfer, moved	Entelia.SEL.StandardRegistry.pendingFrom	def	18287046768433308785
+sel	Correspondence	Member migration: offer, consent, Detach + Transfer, moved	Entelia.SEL.StandardRegistry.registryMember	def	16308415891227827201
+sel	Correspondence	Member migration: offer, consent, Detach + Transfer, moved	Entelia.SEL.Witness.StandardRegistryWitness.CoreAnswers.moved	theorem	17886202064379152635
+sel	Correspondence	Member migration: offer, consent, Detach + Transfer, moved	Entelia.SEL.Witness.ToolWitness.described	def	11863278708778202898
 sel	Correspondence	Member record soundness	Entelia.SEL.MemberRecordGrounding	def	763003032444024423
 sel	Correspondence	Member record soundness	Entelia.SEL.member_record_grounding	theorem	8436803065634513385
 sel	Correspondence	Migration correctness	Entelia.SEL.AttachGrounding	def	1253374821561844762
@@ -558,25 +558,25 @@ sel	Correspondence	Migration correctness	Entelia.SEL.MigrationTransfer	def	17072
 sel	Correspondence	Migration correctness	Entelia.SEL.StandardRegistry.DetachTransfer	def	15367736756719438489
 sel	Correspondence	Migration correctness	Entelia.SEL.attach_grounding	theorem	4760262491890375359
 sel	Correspondence	Migration correctness	Entelia.SEL.migration_transfer	theorem	16636675684725213000
-sel	Correspondence	Parent and membership parent, $\operatorname{EnvKept}$	Entelia.SEL.EnvKept	def	3028904878107932456
-sel	Correspondence	Parent and membership parent, $\operatorname{EnvKept}$	Entelia.SEL.ParentAt	def	1325116069204457773
-sel	Correspondence	Parent and membership parent, $\operatorname{EnvKept}$	Entelia.SEL.RegistryRefAt	def	2735117084402143633
-sel	Correspondence	Parent and membership parent, $\operatorname{EnvKept}$	Entelia.SEL.Runs.AgenticResources.Msg.reg	ctor	17071428701291543114
-sel	Correspondence	Parent and membership parent, $\operatorname{EnvKept}$	Entelia.SEL.Runs.AgenticResources.Ty.reg	ctor	9884222076044306473
-sel	Correspondence	Parent and membership parent, $\operatorname{EnvKept}$	Entelia.SEL.Runs.Environments.Msg.reg	ctor	2501988272964066007
-sel	Correspondence	Parent and membership parent, $\operatorname{EnvKept}$	Entelia.SEL.Runs.Environments.Ty.reg	ctor	15786751250263661772
-sel	Correspondence	Parent and membership parent, $\operatorname{EnvKept}$	Entelia.SEL.Runs.EnvironmentsAdmin.Msg.reg	ctor	10239460691735259834
-sel	Correspondence	Parent and membership parent, $\operatorname{EnvKept}$	Entelia.SEL.Runs.EnvironmentsAdmin.Ty.reg	ctor	15586309838405110861
-sel	Correspondence	Parent and membership parent, $\operatorname{EnvKept}$	Entelia.SEL.Runs.Forwarding.Msg.reg	ctor	9005166347913807110
-sel	Correspondence	Parent and membership parent, $\operatorname{EnvKept}$	Entelia.SEL.Runs.Forwarding.Ty.reg	ctor	17055794616953257102
-sel	Correspondence	Parent and membership parent, $\operatorname{EnvKept}$	Entelia.SEL.Runs.Migration.Msg.reg	ctor	2588583547769869908
-sel	Correspondence	Parent and membership parent, $\operatorname{EnvKept}$	Entelia.SEL.Runs.Migration.Ty.reg	ctor	6052492271122630407
-sel	Correspondence	Parent and membership parent, $\operatorname{EnvKept}$	Entelia.SEL.Runs.RegistryCreate.Msg.reg	ctor	4660075387693660889
-sel	Correspondence	Parent and membership parent, $\operatorname{EnvKept}$	Entelia.SEL.Runs.RegistryCreate.Ty.reg	ctor	15260002974109630732
-sel	Correspondence	Parent and membership parent, $\operatorname{EnvKept}$	Entelia.SEL.Runs.Resolution.Msg.reg	ctor	5478476493481669640
-sel	Correspondence	Parent and membership parent, $\operatorname{EnvKept}$	Entelia.SEL.Runs.Resolution.Ty.reg	ctor	1754515705552898531
-sel	Correspondence	Parent and membership parent, $\operatorname{EnvKept}$	Entelia.SEL.Runs.Routing.Msg.reg	ctor	11291353940412913742
-sel	Correspondence	Parent and membership parent, $\operatorname{EnvKept}$	Entelia.SEL.Runs.Routing.Ty.reg	ctor	13438463548483997475
+sel	Correspondence	Parent and membership: parent, $\operatorname{EnvKept}$	Entelia.SEL.EnvKept	def	3028904878107932456
+sel	Correspondence	Parent and membership: parent, $\operatorname{EnvKept}$	Entelia.SEL.ParentAt	def	1325116069204457773
+sel	Correspondence	Parent and membership: parent, $\operatorname{EnvKept}$	Entelia.SEL.RegistryRefAt	def	2735117084402143633
+sel	Correspondence	Parent and membership: parent, $\operatorname{EnvKept}$	Entelia.SEL.Runs.AgenticResources.Msg.reg	ctor	17071428701291543114
+sel	Correspondence	Parent and membership: parent, $\operatorname{EnvKept}$	Entelia.SEL.Runs.AgenticResources.Ty.reg	ctor	9884222076044306473
+sel	Correspondence	Parent and membership: parent, $\operatorname{EnvKept}$	Entelia.SEL.Runs.Environments.Msg.reg	ctor	2501988272964066007
+sel	Correspondence	Parent and membership: parent, $\operatorname{EnvKept}$	Entelia.SEL.Runs.Environments.Ty.reg	ctor	15786751250263661772
+sel	Correspondence	Parent and membership: parent, $\operatorname{EnvKept}$	Entelia.SEL.Runs.EnvironmentsAdmin.Msg.reg	ctor	10239460691735259834
+sel	Correspondence	Parent and membership: parent, $\operatorname{EnvKept}$	Entelia.SEL.Runs.EnvironmentsAdmin.Ty.reg	ctor	15586309838405110861
+sel	Correspondence	Parent and membership: parent, $\operatorname{EnvKept}$	Entelia.SEL.Runs.Forwarding.Msg.reg	ctor	9005166347913807110
+sel	Correspondence	Parent and membership: parent, $\operatorname{EnvKept}$	Entelia.SEL.Runs.Forwarding.Ty.reg	ctor	17055794616953257102
+sel	Correspondence	Parent and membership: parent, $\operatorname{EnvKept}$	Entelia.SEL.Runs.Migration.Msg.reg	ctor	2588583547769869908
+sel	Correspondence	Parent and membership: parent, $\operatorname{EnvKept}$	Entelia.SEL.Runs.Migration.Ty.reg	ctor	6052492271122630407
+sel	Correspondence	Parent and membership: parent, $\operatorname{EnvKept}$	Entelia.SEL.Runs.RegistryCreate.Msg.reg	ctor	4660075387693660889
+sel	Correspondence	Parent and membership: parent, $\operatorname{EnvKept}$	Entelia.SEL.Runs.RegistryCreate.Ty.reg	ctor	15260002974109630732
+sel	Correspondence	Parent and membership: parent, $\operatorname{EnvKept}$	Entelia.SEL.Runs.Resolution.Msg.reg	ctor	5478476493481669640
+sel	Correspondence	Parent and membership: parent, $\operatorname{EnvKept}$	Entelia.SEL.Runs.Resolution.Ty.reg	ctor	1754515705552898531
+sel	Correspondence	Parent and membership: parent, $\operatorname{EnvKept}$	Entelia.SEL.Runs.Routing.Msg.reg	ctor	11291353940412913742
+sel	Correspondence	Parent and membership: parent, $\operatorname{EnvKept}$	Entelia.SEL.Runs.Routing.Ty.reg	ctor	13438463548483997475
 sel	Correspondence	Resolution correctness	Entelia.SEL.StandardRegistry.forward_copies	theorem	17993511700402107301
 sel	Correspondence	Resolution correctness	Entelia.SEL.StandardRegistry.forward_nonbranching	theorem	16016185931183906325
 sel	Correspondence	Resolution correctness	Entelia.SEL.StandardRegistry.forwarding_chain_bounded	theorem	3360198793389656363
@@ -591,10 +591,10 @@ sel	Correspondence	Response correctness	Entelia.SEL.delegated_response_grounding
 sel	Correspondence	Response correctness	Entelia.SEL.identity_unique	theorem	6860000450431807560
 sel	Correspondence	Response correctness	Entelia.SEL.interaction_correctness	theorem	16119561523232662399
 sel	Correspondence	Response correctness	Entelia.SEL.resolution_authorized	theorem	7307453760579323785
-sel	Correspondence	Resumption from committed state item 1 Interaction boundary	Entelia.SEL.CallReplyBoundary	def	4089372835194077272
-sel	Correspondence	Resumption from committed state item 1 Interaction boundary	Entelia.SEL.ObservableWrite	def	3252879840163648313
-sel	Correspondence	Resumption from committed state item 1 Interaction boundary	Entelia.SEL.call_reply_boundary	theorem	631051070622791338
-sel	Correspondence	Resumption from committed state item 1 Interaction boundary	Entelia.SEL.observable_write	theorem	15496269014124705573
+sel	Correspondence	Resumption from committed state, item 1, interaction boundary	Entelia.SEL.CallReplyBoundary	def	4089372835194077272
+sel	Correspondence	Resumption from committed state, item 1, interaction boundary	Entelia.SEL.ObservableWrite	def	3252879840163648313
+sel	Correspondence	Resumption from committed state, item 1, interaction boundary	Entelia.SEL.call_reply_boundary	theorem	631051070622791338
+sel	Correspondence	Resumption from committed state, item 1, interaction boundary	Entelia.SEL.observable_write	theorem	15496269014124705573
 sel	Correspondence	Scope attenuation	Entelia.Core.ReflTransGen	inductive	15889842198829115266
 sel	Correspondence	Scope attenuation	Entelia.SEL.ScopeAttenuation	def	5112482537255325265
 sel	Correspondence	Scope attenuation	Entelia.SEL.Workspace.Narrows	def	6429427426002902767
@@ -604,176 +604,176 @@ sel	Correspondence	Scope attenuation	Entelia.SEL.scope_attenuation	theorem	47172
 sel	Correspondence	Session readiness (the Session Provider)	Entelia.SEL.principal_constant	theorem	196464545505290090
 sel	Correspondence	Session readiness (the Session Provider)	Entelia.SEL.session_handover	theorem	11484230626721055674
 sel	Correspondence	Session readiness (the Session Provider)	Entelia.SEL.session_ready	theorem	6465973232359174067
-sel	Correspondence	The Auth Service Auth requests, results, relations	Entelia.SEL.Auth.AuthRelation	def	10435930727745807283
-sel	Correspondence	The Auth Service Auth requests, results, relations	Entelia.SEL.Auth.Entitled	def	17356211960022156573
-sel	Correspondence	The Auth Service Auth requests, results, relations	Entelia.SEL.Auth.Relations	inductive	17726686687381560463
-sel	Correspondence	The Auth Service Auth requests, results, relations	Entelia.SEL.Auth.Relations.flowFor	def	5408411492567641615
-sel	Correspondence	The Auth Service Auth requests, results, relations	Entelia.SEL.Auth.Request	inductive	10070147352911440563
-sel	Correspondence	The Auth Service Auth requests, results, relations	Entelia.SEL.Auth.Result	inductive	10066621652998760144
-sel	Correspondence	The Auth Service Auth requests, results, relations	Entelia.SEL.Auth.Sound	def	8034707478027187187
-sel	Correspondence	The Auth Service Auth requests, results, relations	Entelia.SEL.Witness.ReleasingToolWitness.Implements.completed	theorem	11809843364608591552
-sel	Correspondence	The Session Provider Session Provider: $A(u,c,\Lambda)$, $\operatorname{Prov}_{\	Entelia.SEL.SessionProvider	inductive	2957018586211263046
-sel	Correspondence	The Session Provider Session Provider: $A(u,c,\Lambda)$, $\operatorname{Prov}_{\	Entelia.SEL.SessionProvider.AdminInitial	def	5588442942502735004
-sel	Correspondence	The Session Provider Session Provider: $A(u,c,\Lambda)$, $\operatorname{Prov}_{\	Entelia.SEL.SessionProvider.AllowedName	def	98835246333312024
-sel	Correspondence	The Session Provider Session Provider: $A(u,c,\Lambda)$, $\operatorname{Prov}_{\	Entelia.SEL.SessionProvider.ProvisioningEffect	def	16623769744748784220
-sel	Correspondence	The Session Provider Session Provider: $A(u,c,\Lambda)$, $\operatorname{Prov}_{\	Entelia.SEL.SessionProvider.RegistryTyped	def	6625784532229284946
-sel	Correspondence	The Session Provider Session Provider: $A(u,c,\Lambda)$, $\operatorname{Prov}_{\	Entelia.SEL.SessionProvider.TableGranted	def	15003820947193410318
-sel	Correspondence	The Session Provider Session Provider: $A(u,c,\Lambda)$, $\operatorname{Prov}_{\	Entelia.SEL.SessionProvider.descriptions	def	505728663138793814
-sel	Correspondence	The Session Provider Session Provider: $A(u,c,\Lambda)$, $\operatorname{Prov}_{\	Entelia.SEL.SessionProvider.prov	def	14075540714860977087
-sel	Correspondence	The Session Provider Session Provider: $A(u,c,\Lambda)$, $\operatorname{Prov}_{\	Entelia.SEL.SessionProvider.role	def	7196021428018866037
-sel	Correspondence	The Session Provider Session Provider: $A(u,c,\Lambda)$, $\operatorname{Prov}_{\	Entelia.SEL.SessionProvider.sessionDescriptions	def	11887538630552367769
-sel	Correspondence	The Tool contract effect classes, record, state, released keys, closed ends	Entelia.SEL.Runs.InteractionLifetime.released	def	5979860449295842696
-sel	Correspondence	The Tool contract effect classes, record, state, released keys, closed ends	Entelia.SEL.Runs.WorkspaceLifetime.released	def	558379085229740990
-sel	Correspondence	The Tool contract effect classes, record, state, released keys, closed ends	Entelia.SEL.Tool	inductive	548097838689558526
-sel	Correspondence	The Tool contract effect classes, record, state, released keys, closed ends	Entelia.SEL.Tool.ClosedBy	def	5641959813623838607
-sel	Correspondence	The Tool contract effect classes, record, state, released keys, closed ends	Entelia.SEL.Tool.ClosesChannel	def	15067598661232119671
-sel	Correspondence	The Tool contract effect classes, record, state, released keys, closed ends	Entelia.SEL.Tool.EffectClass	inductive	17663219209810434513
-sel	Correspondence	The Tool contract effect classes, record, state, released keys, closed ends	Entelia.SEL.Tool.Entry	inductive	691669574175136452
-sel	Correspondence	The Tool contract effect classes, record, state, released keys, closed ends	Entelia.SEL.Tool.FinalReleased	def	8854665089304915692
-sel	Correspondence	The Tool contract effect classes, record, state, released keys, closed ends	Entelia.SEL.Tool.State	inductive	11568235179727029049
-sel	Correspondence	The Tool contract effect classes, record, state, released keys, closed ends	Entelia.SEL.Tool.released	def	17078657779246673868
-sel	Correspondence	The Tool contract effect classes, record, state, released keys, closed ends	Entelia.SEL.Tool.releases	def	2824745687685651729
-sel	Correspondence	The Tool contract effect classes, record, state, released keys, closed ends	Entelia.SEL.Witness.close_not_mem_translation	theorem	12291655407166819033
-sel	Correspondence	The Tool contract effect classes, record, state, released keys, closed ends	Entelia.SEL.Workspace.released	def	7571827650581027427
-sel	Correspondence	The Tool contract effect classes, record, state, released keys, closed ends	Entelia.SEL.Workspace.releases	def	4746807187973247817
-sel	Correspondence	The Tool contract effect classes, record, state, released keys, closed ends	Entelia.SEL.closed_not_held_run	theorem	14575358909316107664
-sel	Correspondence	The User Executor contract egress	Entelia.SEL.Runs.InteractionLifetime.Item	def	15789911514832604335
-sel	Correspondence	The User Executor contract egress	Entelia.SEL.UserExecutor.Item	inductive	15884373356681890656
-sel	Correspondence	The User Executor contract egress	Entelia.SEL.UserExecutor.ResultsGrounded	def	5326116737720445433
-sel	Correspondence	The User Executor contract egress	Entelia.SEL.UserExecutor.TaskResults	inductive	2606206286402521536
-sel	Correspondence	The User Executor contract egress	Entelia.SEL.UserExecutor.Visible	def	8872445159667851766
-sel	Correspondence	The User Executor contract egress	Entelia.SEL.UserInteractionService.Visible	def	5018587038681258051
-sel	Correspondence	The User Executor contract ingress record the User Executor contract, effect cor	Entelia.SEL.Ingress.Entry	inductive	2182015708829139419
-sel	Correspondence	The User Executor contract ingress record the User Executor contract, effect cor	Entelia.SEL.Runs.ResultRetirement.retired	theorem	15208293924155369576
-sel	Correspondence	The User Executor contract ingress record the User Executor contract, effect cor	Entelia.SEL.Runs.Routing.ExtInput.action	def	10218517850091791992
-sel	Correspondence	The User Executor contract ingress record the User Executor contract, effect cor	Entelia.SEL.Runs.Routing.ExtInput.target	def	5702719719248001681
-sel	Correspondence	The User Executor contract ingress record the User Executor contract, effect cor	Entelia.SEL.Runs.Routing.Nm.target	ctor	8951572999570945143
-sel	Correspondence	The User Executor contract ingress record the User Executor contract, effect cor	Entelia.SEL.Tool.RecordMonotone	def	16063483937371003652
-sel	Correspondence	The User Executor contract ingress record the User Executor contract, effect cor	Entelia.SEL.UserExecutor	inductive	8246738324215138088
-sel	Correspondence	The User Executor contract ingress record the User Executor contract, effect cor	Entelia.SEL.UserExecutor.Contract	inductive	9024424011563960475
-sel	Correspondence	The User Executor contract ingress record the User Executor contract, effect cor	Entelia.SEL.UserExecutor.Contract.dispatch	theorem	12641856158988597708
-sel	Correspondence	The User Executor contract ingress record the User Executor contract, effect cor	Entelia.SEL.UserExecutor.DelegationsGranted	def	9660168147781435271
-sel	Correspondence	The User Executor contract ingress record the User Executor contract, effect cor	Entelia.SEL.UserExecutor.DispatchFromAcceptance	def	4241209293569666603
-sel	Correspondence	The User Executor contract ingress record the User Executor contract, effect cor	Entelia.SEL.UserExecutor.DispatchIn	def	11188051781378488608
-sel	Correspondence	The User Executor contract ingress record the User Executor contract, effect cor	Entelia.SEL.UserExecutor.PrincipalStable	def	15949085653492708542
-sel	Correspondence	The User Executor contract ingress record the User Executor contract, effect cor	Entelia.SEL.UserExecutor.RecordMonotone	def	7708795333360389369
-sel	Correspondence	The User Executor contract ingress record the User Executor contract, effect cor	Entelia.SEL.UserExecutor.ResponsesAuthorized	def	12016302006159433299
-sel	Correspondence	The User Executor contract ingress record the User Executor contract, effect cor	Entelia.SEL.UserExecutor.RoutesFromBindings	def	12192562572145750750
-sel	Correspondence	The User Executor contract ingress record the User Executor contract, effect cor	Entelia.SEL.UserExecutor.acknowledged	def	12649751572173527977
-sel	Correspondence	The User Executor contract ingress record the User Executor contract, effect cor	Entelia.SEL.UserExecutor.acknowledges	def	11628781407618839198
-sel	Correspondence	The User Executor contract ingress record the User Executor contract, effect cor	Entelia.SEL.UserExecutor.action	def	4053696988808333865
-sel	Correspondence	The User Executor contract ingress record the User Executor contract, effect cor	Entelia.SEL.UserExecutor.retired_never_dispatched	theorem	17698931492322288532
-sel	Correspondence	The User Executor contract ingress record the User Executor contract, effect cor	Entelia.SEL.UserExecutor.route	def	13029529001524110206
-sel	Correspondence	The User Executor contract ingress record the User Executor contract, effect cor	Entelia.SEL.UserExecutor.target	def	13968433708439797596
-sel	Correspondence	The User Executor contract ingress record the User Executor contract, effect cor	Entelia.SEL.Witness.AcknowledgingUserWitness.action	def	10707720710888819199
-sel	Correspondence	The User Executor contract ingress record the User Executor contract, effect cor	Entelia.SEL.Witness.AcknowledgingUserWitness.target	def	4975187859373653733
-sel	Correspondence	The User Executor contract ingress record the User Executor contract, effect cor	Entelia.SEL.Witness.UserExecutorWitness.action	def	6125917432059291305
-sel	Correspondence	The User Executor contract ingress record the User Executor contract, effect cor	Entelia.SEL.Witness.UserExecutorWitness.target	def	167607746137364815
-sel	Correspondence	The User Executor contract principal binding	Entelia.SEL.BoundAuthorized	def	16150190694758083361
-sel	Correspondence	The User Executor contract principal binding	Entelia.SEL.authorized_of_boundAuthorized	theorem	9911236809754752205
-sel	Correspondence	The User Interaction contract Observation through another executor	Entelia.SEL.ObservedFactHeld	def	15463268582198678959
-sel	Correspondence	The User Interaction contract Observation through another executor	Entelia.SEL.observed_fact_held	theorem	63160289907552119
-sel	Correspondence	The User Interaction contract Observation through another executor	Entelia.SEL.observed_resolution	theorem	10327596679420990232
-sel	Correspondence	The User Interaction contract Observation through another executor	Entelia.SEL.observed_resolutions_agree	theorem	1504425152531564032
-sel	Correspondence	The User Interaction contract Observation through another executor	Entelia.SEL.observed_visible	theorem	13352825745220908696
-sel	Correspondence	The User Interaction contract User Interaction as a Tool	Entelia.SEL.Agent.Contract	inductive	12131368887578764892
-sel	Correspondence	The User Interaction contract User Interaction as a Tool	Entelia.SEL.Announced	def	7115907102241537871
-sel	Correspondence	The User Interaction contract User Interaction as a Tool	Entelia.SEL.Auth.Result.identity	ctor	9645553866430960750
-sel	Correspondence	The User Interaction contract User Interaction as a Tool	Entelia.SEL.Observed	def	11688756563094892186
-sel	Correspondence	The User Interaction contract User Interaction as a Tool	Entelia.SEL.Runs.InteractionLifetime.Submission.identity	def	8040699969586917790
-sel	Correspondence	The User Interaction contract User Interaction as a Tool	Entelia.SEL.StandardRegistry.Contract	inductive	2418028571552551114
-sel	Correspondence	The User Interaction contract User Interaction as a Tool	Entelia.SEL.Tool.Contract	inductive	6954950125979703415
-sel	Correspondence	The User Interaction contract User Interaction as a Tool	Entelia.SEL.UserExecutor.Contract	inductive	9024424011563960475
-sel	Correspondence	The User Interaction contract User Interaction as a Tool	Entelia.SEL.UserExecutor.Visible	def	8872445159667851766
-sel	Correspondence	The User Interaction contract User Interaction as a Tool	Entelia.SEL.UserInteractionService	inductive	10398305147924624389
-sel	Correspondence	The User Interaction contract User Interaction as a Tool	Entelia.SEL.UserInteractionService.Admits	def	4574760479779242987
-sel	Correspondence	The User Interaction contract User Interaction as a Tool	Entelia.SEL.UserInteractionService.Contract	inductive	6882230792577181702
-sel	Correspondence	The User Interaction contract User Interaction as a Tool	Entelia.SEL.UserInteractionService.IdentityAllocated	def	16544762819618058130
-sel	Correspondence	The User Interaction contract User Interaction as a Tool	Entelia.SEL.UserInteractionService.IdentityInjective	def	17852879125194137142
-sel	Correspondence	The User Interaction contract User Interaction as a Tool	Entelia.SEL.UserInteractionService.KeptWithEntry	def	6460946099678600233
-sel	Correspondence	The User Interaction contract User Interaction as a Tool	Entelia.SEL.UserInteractionService.Observation	inductive	12084163145730207197
-sel	Correspondence	The User Interaction contract User Interaction as a Tool	Entelia.SEL.UserInteractionService.Records	def	2816071333781380710
-sel	Correspondence	The User Interaction contract User Interaction as a Tool	Entelia.SEL.UserInteractionService.ResponseAdmitted	def	15217970820415157853
-sel	Correspondence	The User Interaction contract User Interaction as a Tool	Entelia.SEL.UserInteractionService.Visible	def	5018587038681258051
-sel	Correspondence	The User Interaction contract User Interaction as a Tool	Entelia.SEL.UserInteractionService.identity	def	9148692815431053909
-sel	Correspondence	The User Interaction contract User Interaction as a Tool	Entelia.SEL.UserInteractionService.mayObserve	def	6752524511225276423
-sel	Correspondence	The User Interaction contract User Interaction as a Tool	Entelia.SEL.UserInteractionService.mayRespond	def	17006247154277029270
-sel	Correspondence	The User Interaction contract User Interaction as a Tool	Entelia.SEL.UserInteractionService.responder	def	17186138526410414427
-sel	Correspondence	The User Interaction contract User Interaction as a Tool	Entelia.SEL.UserInteractionService.responseOf	def	4245350660329121857
-sel	Correspondence	The User Interaction contract User Interaction as a Tool	Entelia.SEL.Witness.AcknowledgingUserWitness.Admits	def	4377511783563969616
-sel	Correspondence	The User Interaction contract User Interaction as a Tool	Entelia.SEL.Witness.ReclaimingInteractionWitness.mayObserve	def	14221621913503803801
-sel	Correspondence	The User Interaction contract User Interaction as a Tool	Entelia.SEL.Witness.ReclaimingInteractionWitness.mayRespond	def	1081537979170386091
-sel	Correspondence	The User Interaction contract User Interaction as a Tool	Entelia.SEL.Witness.ReclaimingInteractionWitness.responseOf	def	650308147510081740
-sel	Correspondence	The User Interaction contract User Interaction as a Tool	Entelia.SEL.Witness.UserExecutorWitness.Admits	def	11638648452987402608
-sel	Correspondence	The User Interaction contract User Interaction as a Tool	Entelia.SEL.Witness.UserExecutorWitness.responseOf	def	11994428166185912257
-sel	Correspondence	The User Interaction contract User Interaction as a Tool	Entelia.SEL.Witness.UserInteractionWitness.mayObserve	def	9821695690947811388
-sel	Correspondence	The User Interaction contract User Interaction as a Tool	Entelia.SEL.Witness.UserInteractionWitness.mayRespond	def	4599369289903650537
-sel	Correspondence	The User Interaction contract User Interaction as a Tool	Entelia.SEL.Witness.UserInteractionWitness.responseOf	def	14978841365746788670
-sel	Correspondence	The User Interaction contract User Interaction as a Tool	Entelia.SEL.Workspace.Contract	inductive	15906361034753219973
-sel	Correspondence	The Workspace contract introduction of a result (result introduction's notion)	Entelia.SEL.Workspace.AttachmentWithinScope	def	4559834073659634906
-sel	Correspondence	The Workspace contract introduction of a result (result introduction's notion)	Entelia.SEL.Workspace.Contract	inductive	15906361034753219973
-sel	Correspondence	The Workspace contract introduction of a result (result introduction's notion)	Entelia.SEL.Workspace.Introduces	def	2009360441031701024
-sel	Correspondence	The Workspace contract introduction of a result (result introduction's notion)	Entelia.SEL.Workspace.NarrowingIntroduced	def	9716918996369662418
-sel	Correspondence	The Workspace contract introduction of a result (result introduction's notion)	Entelia.SEL.Workspace.OperationsWithinScope	def	11403747514942162094
-sel	Correspondence	The Workspace contract introduction of a result (result introduction's notion)	Entelia.SEL.Workspace.ScopeRecordKept	def	3738624994742259896
-sel	Correspondence	The Workspace contract requests, results, $\mathcal F_W$ (narrowing a pure resul	Entelia.SEL.Workspace.F	def	15629277744422723464
-sel	Correspondence	The Workspace contract requests, results, $\mathcal F_W$ (narrowing a pure resul	Entelia.SEL.Workspace.F_narrow	theorem	7706958924789125670
-sel	Correspondence	The Workspace contract requests, results, $\mathcal F_W$ (narrowing a pure resul	Entelia.SEL.Workspace.Request	inductive	4997805129500547527
-sel	Correspondence	The Workspace contract requests, results, $\mathcal F_W$ (narrowing a pure resul	Entelia.SEL.Workspace.Result	inductive	16226278115674571632
-sel	Correspondence	The Workspace contract scopes, $\operatorname{within}$, scope compatibility	Entelia.SEL.Workspace.Scopes	inductive	14459144950383655556
-sel	Correspondence	The Workspace contract scopes, $\operatorname{within}$, scope compatibility	Entelia.SEL.Workspace.Scopes.Compatible	def	3506269484831535319
-sel	Correspondence	The Workspace contract scopes, $\operatorname{within}$, scope compatibility	Entelia.SEL.Workspace.Scopes.within_of_le	theorem	12905918743790143761
-sel	Correspondence	The Workspace contract service, scope record, as a Tool	Entelia.SEL.Workspace	inductive	13168039398999726340
-sel	Correspondence	The Workspace contract service, scope record, as a Tool	Entelia.SEL.Workspace.InitialScopes	def	15294318616568542091
-sel	Correspondence	The Workspace contract service, scope record, as a Tool	Entelia.SEL.Workspace.ScopesDecode	def	1735845860510143246
-sel	Correspondence	The Workspace contract service, scope record, as a Tool	Entelia.SEL.Workspace.finalScopes	def	8088547158422789020
-sel	Correspondence	The Workspace contract service, scope record, as a Tool	Entelia.SEL.Workspace.tool	def	16262925571746476374
-sel	Correspondence	The Workspace contract service, scope record, as a Tool	Entelia.SEL.Workspace.viewScopes	def	13486823231676901672
-sel	Correspondence	The call protocol call classes	Entelia.SEL.Call.AcceptancePolicy	def	8285570083046260803
-sel	Correspondence	The call protocol call classes	Entelia.SEL.Call.Outcome	inductive	12911745039791703864
-sel	Correspondence	The call protocol call classes	Entelia.SEL.Call.Protocol	inductive	1506006437535375497
-sel	Correspondence	The call protocol call classes	Entelia.SEL.Call.Release	def	4517568707517509927
-sel	Correspondence	The call protocol call classes	Entelia.SEL.Call.ResultRelation	def	1636719713851817879
-sel	Correspondence	The call protocol call classes	Entelia.SEL.KeyedGrounded	def	9413809918482977374
-sel	Correspondence	The call protocol call classes	Entelia.SEL.Witness.ReclaimingInteractionWitness.Announces.reply	theorem	14774678443043460178
-sel	Correspondence	The call protocol call classes	Entelia.SEL.Witness.StandardRegistryWitness.CoreAnswers.call	theorem	9475444269958176512
-sel	Correspondence	The call protocol call classes	Entelia.SEL.Witness.StandardRegistryWitness.CoreAnswers.reply	theorem	14260575075738409802
-sel	Correspondence	The member record member record	Entelia.SEL.StandardRegistry.Attaches	def	5663253397313332556
-sel	Correspondence	The member record member record	Entelia.SEL.StandardRegistry.MemberNotices	def	2627994533122215436
-sel	Correspondence	The member record member record	Entelia.SEL.StandardRegistry.MemberRecord	def	8152731153808639660
-sel	Correspondence	The standard registry grantAdmin, admin ends registry-side, effect obligation fo	Entelia.SEL.StandardRegistry.AdminAdded	def	9555572306372672047
-sel	Correspondence	The standard registry grantAdmin, admin ends registry-side, effect obligation fo	Entelia.SEL.StandardRegistry.Contract.members	theorem	8443360501976293157
-sel	Correspondence	The standard registry grantAdmin, admin ends registry-side, effect obligation fo	Entelia.SEL.StandardRegistry.GrantsAdmin	def	17458270241280446418
-sel	Correspondence	The standard registry grantAdmin, admin ends registry-side, effect obligation fo	Entelia.SEL.StandardRegistry.Management.grantAdmin	ctor	3134710298107835222
-sel	Correspondence	The standard registry grantAdmin, admin ends registry-side, effect obligation fo	Entelia.SEL.StandardRegistry.MembersResult	def	8310014771816727196
-sel	Correspondence	The standard registry grantAdmin, admin ends registry-side, effect obligation fo	Entelia.SEL.Witness.ReleasingToolWitness.HandlerEffect.members	theorem	1304181556598964163
-sel	Correspondence	The standard registry grantAdmin, admin ends registry-side, effect obligation fo	Entelia.SEL.Witness.ReleasingToolWitness.IntakeEffect.members	theorem	3420075453696626208
-sel	Correspondence	The standard registry grantAdmin, admin ends registry-side, effect obligation fo	Entelia.SEL.Witness.ReleasingToolWitness.TransitionEffect.members	theorem	9676539813148570849
-sel	Correspondence	The standard registry grantAdmin, admin ends registry-side, effect obligation fo	Entelia.SEL.Witness.StandardRegistryWitness.CoreAnswers.members	theorem	11881898373126803525
-sel	Correspondence	The standard registry grantAdmin, admin ends registry-side, effect obligation fo	Entelia.SEL.Witness.StandardRegistryWitness.IntakeFacts.members	theorem	9016119501510789447
-sel	Correspondence	The standard registry grantAdmin, admin ends registry-side, effect obligation fo	Entelia.SEL.Witness.UserInteractionWitness.IntakeFacts.members	theorem	16162148816341109919
-sel	Correspondence	The standard registry the standard registry and its contract	Entelia.Core.Registry.Role	inductive	11304300508230592127
-sel	Correspondence	The standard registry the standard registry and its contract	Entelia.SEL.StandardRegistry	inductive	11844621245956846396
-sel	Correspondence	The standard registry the standard registry and its contract	Entelia.SEL.StandardRegistry.Contract	inductive	2418028571552551114
+sel	Correspondence	The Agent contract	Entelia.SEL.Agent	inductive	5272030627144794734
+sel	Correspondence	The Agent contract	Entelia.SEL.Agent.AdvanceOrStutter	def	13384454610854760294
+sel	Correspondence	The Agent contract	Entelia.SEL.Agent.Advancing	def	6495404639590928606
+sel	Correspondence	The Agent contract	Entelia.SEL.Agent.Contract	inductive	12131368887578764892
+sel	Correspondence	The Agent contract	Entelia.SEL.Agent.Stuttering	def	7526881294753336525
+sel	Correspondence	The Agent contract	Entelia.SEL.Agent.TaskRepliesGrounded	def	12788674349838957101
+sel	Correspondence	The Agent contract	Entelia.SEL.Agent.TaskReply	def	1330540847728530225
+sel	Correspondence	The Auth Service: requests, results, relations	Entelia.SEL.Auth.AuthRelation	def	10435930727745807283
+sel	Correspondence	The Auth Service: requests, results, relations	Entelia.SEL.Auth.Entitled	def	17356211960022156573
+sel	Correspondence	The Auth Service: requests, results, relations	Entelia.SEL.Auth.Relations	inductive	17726686687381560463
+sel	Correspondence	The Auth Service: requests, results, relations	Entelia.SEL.Auth.Relations.flowFor	def	5408411492567641615
+sel	Correspondence	The Auth Service: requests, results, relations	Entelia.SEL.Auth.Request	inductive	10070147352911440563
+sel	Correspondence	The Auth Service: requests, results, relations	Entelia.SEL.Auth.Result	inductive	10066621652998760144
+sel	Correspondence	The Auth Service: requests, results, relations	Entelia.SEL.Auth.Sound	def	8034707478027187187
+sel	Correspondence	The Auth Service: requests, results, relations	Entelia.SEL.Witness.ReleasingToolWitness.Implements.completed	theorem	11809843364608591552
+sel	Correspondence	The Session Provider: $A(u,c,\Lambda)$, $\operatorname{Prov}_{\mathrm{Session}}$	Entelia.SEL.SessionProvider	inductive	2957018586211263046
+sel	Correspondence	The Session Provider: $A(u,c,\Lambda)$, $\operatorname{Prov}_{\mathrm{Session}}$	Entelia.SEL.SessionProvider.AdminInitial	def	5588442942502735004
+sel	Correspondence	The Session Provider: $A(u,c,\Lambda)$, $\operatorname{Prov}_{\mathrm{Session}}$	Entelia.SEL.SessionProvider.AllowedName	def	98835246333312024
+sel	Correspondence	The Session Provider: $A(u,c,\Lambda)$, $\operatorname{Prov}_{\mathrm{Session}}$	Entelia.SEL.SessionProvider.ProvisioningEffect	def	16623769744748784220
+sel	Correspondence	The Session Provider: $A(u,c,\Lambda)$, $\operatorname{Prov}_{\mathrm{Session}}$	Entelia.SEL.SessionProvider.RegistryTyped	def	6625784532229284946
+sel	Correspondence	The Session Provider: $A(u,c,\Lambda)$, $\operatorname{Prov}_{\mathrm{Session}}$	Entelia.SEL.SessionProvider.TableGranted	def	15003820947193410318
+sel	Correspondence	The Session Provider: $A(u,c,\Lambda)$, $\operatorname{Prov}_{\mathrm{Session}}$	Entelia.SEL.SessionProvider.descriptions	def	505728663138793814
+sel	Correspondence	The Session Provider: $A(u,c,\Lambda)$, $\operatorname{Prov}_{\mathrm{Session}}$	Entelia.SEL.SessionProvider.prov	def	14075540714860977087
+sel	Correspondence	The Session Provider: $A(u,c,\Lambda)$, $\operatorname{Prov}_{\mathrm{Session}}$	Entelia.SEL.SessionProvider.role	def	7196021428018866037
+sel	Correspondence	The Session Provider: $A(u,c,\Lambda)$, $\operatorname{Prov}_{\mathrm{Session}}$	Entelia.SEL.SessionProvider.sessionDescriptions	def	11887538630552367769
+sel	Correspondence	The Tool contract: effect classes, record, state, released keys, closed ends	Entelia.SEL.Runs.InteractionLifetime.released	def	5979860449295842696
+sel	Correspondence	The Tool contract: effect classes, record, state, released keys, closed ends	Entelia.SEL.Runs.WorkspaceLifetime.released	def	558379085229740990
+sel	Correspondence	The Tool contract: effect classes, record, state, released keys, closed ends	Entelia.SEL.Tool	inductive	548097838689558526
+sel	Correspondence	The Tool contract: effect classes, record, state, released keys, closed ends	Entelia.SEL.Tool.ClosedBy	def	5641959813623838607
+sel	Correspondence	The Tool contract: effect classes, record, state, released keys, closed ends	Entelia.SEL.Tool.ClosesChannel	def	15067598661232119671
+sel	Correspondence	The Tool contract: effect classes, record, state, released keys, closed ends	Entelia.SEL.Tool.EffectClass	inductive	17663219209810434513
+sel	Correspondence	The Tool contract: effect classes, record, state, released keys, closed ends	Entelia.SEL.Tool.Entry	inductive	691669574175136452
+sel	Correspondence	The Tool contract: effect classes, record, state, released keys, closed ends	Entelia.SEL.Tool.FinalReleased	def	8854665089304915692
+sel	Correspondence	The Tool contract: effect classes, record, state, released keys, closed ends	Entelia.SEL.Tool.State	inductive	11568235179727029049
+sel	Correspondence	The Tool contract: effect classes, record, state, released keys, closed ends	Entelia.SEL.Tool.released	def	17078657779246673868
+sel	Correspondence	The Tool contract: effect classes, record, state, released keys, closed ends	Entelia.SEL.Tool.releases	def	2824745687685651729
+sel	Correspondence	The Tool contract: effect classes, record, state, released keys, closed ends	Entelia.SEL.Witness.close_not_mem_translation	theorem	12291655407166819033
+sel	Correspondence	The Tool contract: effect classes, record, state, released keys, closed ends	Entelia.SEL.Workspace.released	def	7571827650581027427
+sel	Correspondence	The Tool contract: effect classes, record, state, released keys, closed ends	Entelia.SEL.Workspace.releases	def	4746807187973247817
+sel	Correspondence	The Tool contract: effect classes, record, state, released keys, closed ends	Entelia.SEL.closed_not_held_run	theorem	14575358909316107664
+sel	Correspondence	The Tool contract: the four clauses	Entelia.SEL.Tool.Contract	inductive	6954950125979703415
+sel	Correspondence	The Tool contract: the four clauses	Entelia.SEL.Tool.RecordMonotone	def	16063483937371003652
+sel	Correspondence	The Tool contract: the four clauses	Entelia.SEL.Tool.RecordedResult	def	202952726424657820
+sel	Correspondence	The Tool contract: the four clauses	Entelia.SEL.Tool.RepliesGrounded	def	14495175133441185254
+sel	Correspondence	The Tool contract: the four clauses	Entelia.SEL.Tool.ResultIntroduced	def	7555479858364819702
+sel	Correspondence	The Tool contract: the four clauses	Entelia.SEL.Tool.StatesDecode	def	11405872919483861789
+sel	Correspondence	The Tool contract: the four clauses	Entelia.SEL.Tool.UncertainJustified	def	5321803718640767827
+sel	Correspondence	The Tool contract: the four clauses	Entelia.SEL.Tool.recordMonotone_of_unreleased	theorem	18385618770167325358
+sel	Correspondence	The User Executor contract: egress	Entelia.SEL.Runs.InteractionLifetime.Item	def	15789911514832604335
+sel	Correspondence	The User Executor contract: egress	Entelia.SEL.UserExecutor.Item	inductive	15884373356681890656
+sel	Correspondence	The User Executor contract: egress	Entelia.SEL.UserExecutor.ResultsGrounded	def	5326116737720445433
+sel	Correspondence	The User Executor contract: egress	Entelia.SEL.UserExecutor.TaskResults	inductive	2606206286402521536
+sel	Correspondence	The User Executor contract: egress	Entelia.SEL.UserExecutor.Visible	def	8872445159667851766
+sel	Correspondence	The User Executor contract: egress	Entelia.SEL.UserInteractionService.Visible	def	5018587038681258051
+sel	Correspondence	The User Executor contract: ingress record and its clauses, effect correspondenc	Entelia.SEL.Ingress.Entry	inductive	2182015708829139419
+sel	Correspondence	The User Executor contract: ingress record and its clauses, effect correspondenc	Entelia.SEL.Runs.ResultRetirement.retired	theorem	15208293924155369576
+sel	Correspondence	The User Executor contract: ingress record and its clauses, effect correspondenc	Entelia.SEL.Runs.Routing.ExtInput.action	def	10218517850091791992
+sel	Correspondence	The User Executor contract: ingress record and its clauses, effect correspondenc	Entelia.SEL.Runs.Routing.ExtInput.target	def	5702719719248001681
+sel	Correspondence	The User Executor contract: ingress record and its clauses, effect correspondenc	Entelia.SEL.Runs.Routing.Nm.target	ctor	8951572999570945143
+sel	Correspondence	The User Executor contract: ingress record and its clauses, effect correspondenc	Entelia.SEL.Tool.RecordMonotone	def	16063483937371003652
+sel	Correspondence	The User Executor contract: ingress record and its clauses, effect correspondenc	Entelia.SEL.UserExecutor	inductive	8246738324215138088
+sel	Correspondence	The User Executor contract: ingress record and its clauses, effect correspondenc	Entelia.SEL.UserExecutor.Contract	inductive	9024424011563960475
+sel	Correspondence	The User Executor contract: ingress record and its clauses, effect correspondenc	Entelia.SEL.UserExecutor.Contract.dispatch	theorem	12641856158988597708
+sel	Correspondence	The User Executor contract: ingress record and its clauses, effect correspondenc	Entelia.SEL.UserExecutor.DelegationsGranted	def	9660168147781435271
+sel	Correspondence	The User Executor contract: ingress record and its clauses, effect correspondenc	Entelia.SEL.UserExecutor.DispatchFromAcceptance	def	4241209293569666603
+sel	Correspondence	The User Executor contract: ingress record and its clauses, effect correspondenc	Entelia.SEL.UserExecutor.DispatchIn	def	11188051781378488608
+sel	Correspondence	The User Executor contract: ingress record and its clauses, effect correspondenc	Entelia.SEL.UserExecutor.PrincipalStable	def	15949085653492708542
+sel	Correspondence	The User Executor contract: ingress record and its clauses, effect correspondenc	Entelia.SEL.UserExecutor.RecordMonotone	def	7708795333360389369
+sel	Correspondence	The User Executor contract: ingress record and its clauses, effect correspondenc	Entelia.SEL.UserExecutor.ResponsesAuthorized	def	12016302006159433299
+sel	Correspondence	The User Executor contract: ingress record and its clauses, effect correspondenc	Entelia.SEL.UserExecutor.RoutesFromBindings	def	12192562572145750750
+sel	Correspondence	The User Executor contract: ingress record and its clauses, effect correspondenc	Entelia.SEL.UserExecutor.acknowledged	def	12649751572173527977
+sel	Correspondence	The User Executor contract: ingress record and its clauses, effect correspondenc	Entelia.SEL.UserExecutor.acknowledges	def	11628781407618839198
+sel	Correspondence	The User Executor contract: ingress record and its clauses, effect correspondenc	Entelia.SEL.UserExecutor.action	def	4053696988808333865
+sel	Correspondence	The User Executor contract: ingress record and its clauses, effect correspondenc	Entelia.SEL.UserExecutor.retired_never_dispatched	theorem	17698931492322288532
+sel	Correspondence	The User Executor contract: ingress record and its clauses, effect correspondenc	Entelia.SEL.UserExecutor.route	def	13029529001524110206
+sel	Correspondence	The User Executor contract: ingress record and its clauses, effect correspondenc	Entelia.SEL.UserExecutor.target	def	13968433708439797596
+sel	Correspondence	The User Executor contract: ingress record and its clauses, effect correspondenc	Entelia.SEL.Witness.AcknowledgingUserWitness.action	def	10707720710888819199
+sel	Correspondence	The User Executor contract: ingress record and its clauses, effect correspondenc	Entelia.SEL.Witness.AcknowledgingUserWitness.target	def	4975187859373653733
+sel	Correspondence	The User Executor contract: ingress record and its clauses, effect correspondenc	Entelia.SEL.Witness.UserExecutorWitness.action	def	6125917432059291305
+sel	Correspondence	The User Executor contract: ingress record and its clauses, effect correspondenc	Entelia.SEL.Witness.UserExecutorWitness.target	def	167607746137364815
+sel	Correspondence	The User Executor contract: principal binding	Entelia.SEL.BoundAuthorized	def	16150190694758083361
+sel	Correspondence	The User Executor contract: principal binding	Entelia.SEL.authorized_of_boundAuthorized	theorem	9911236809754752205
+sel	Correspondence	The User Interaction contract: observation through another executor	Entelia.SEL.ObservedFactHeld	def	15463268582198678959
+sel	Correspondence	The User Interaction contract: observation through another executor	Entelia.SEL.observed_fact_held	theorem	63160289907552119
+sel	Correspondence	The User Interaction contract: observation through another executor	Entelia.SEL.observed_resolution	theorem	10327596679420990232
+sel	Correspondence	The User Interaction contract: observation through another executor	Entelia.SEL.observed_resolutions_agree	theorem	1504425152531564032
+sel	Correspondence	The User Interaction contract: observation through another executor	Entelia.SEL.observed_visible	theorem	13352825745220908696
+sel	Correspondence	The User Interaction contract: the service as a Tool	Entelia.SEL.Agent.Contract	inductive	12131368887578764892
+sel	Correspondence	The User Interaction contract: the service as a Tool	Entelia.SEL.Announced	def	7115907102241537871
+sel	Correspondence	The User Interaction contract: the service as a Tool	Entelia.SEL.Auth.Result.identity	ctor	9645553866430960750
+sel	Correspondence	The User Interaction contract: the service as a Tool	Entelia.SEL.Observed	def	11688756563094892186
+sel	Correspondence	The User Interaction contract: the service as a Tool	Entelia.SEL.Runs.InteractionLifetime.Submission.identity	def	8040699969586917790
+sel	Correspondence	The User Interaction contract: the service as a Tool	Entelia.SEL.StandardRegistry.Contract	inductive	2418028571552551114
+sel	Correspondence	The User Interaction contract: the service as a Tool	Entelia.SEL.Tool.Contract	inductive	6954950125979703415
+sel	Correspondence	The User Interaction contract: the service as a Tool	Entelia.SEL.UserExecutor.Contract	inductive	9024424011563960475
+sel	Correspondence	The User Interaction contract: the service as a Tool	Entelia.SEL.UserExecutor.Visible	def	8872445159667851766
+sel	Correspondence	The User Interaction contract: the service as a Tool	Entelia.SEL.UserInteractionService	inductive	10398305147924624389
+sel	Correspondence	The User Interaction contract: the service as a Tool	Entelia.SEL.UserInteractionService.Admits	def	4574760479779242987
+sel	Correspondence	The User Interaction contract: the service as a Tool	Entelia.SEL.UserInteractionService.Contract	inductive	6882230792577181702
+sel	Correspondence	The User Interaction contract: the service as a Tool	Entelia.SEL.UserInteractionService.IdentityAllocated	def	16544762819618058130
+sel	Correspondence	The User Interaction contract: the service as a Tool	Entelia.SEL.UserInteractionService.IdentityInjective	def	17852879125194137142
+sel	Correspondence	The User Interaction contract: the service as a Tool	Entelia.SEL.UserInteractionService.KeptWithEntry	def	6460946099678600233
+sel	Correspondence	The User Interaction contract: the service as a Tool	Entelia.SEL.UserInteractionService.Observation	inductive	12084163145730207197
+sel	Correspondence	The User Interaction contract: the service as a Tool	Entelia.SEL.UserInteractionService.Records	def	2816071333781380710
+sel	Correspondence	The User Interaction contract: the service as a Tool	Entelia.SEL.UserInteractionService.ResponseAdmitted	def	15217970820415157853
+sel	Correspondence	The User Interaction contract: the service as a Tool	Entelia.SEL.UserInteractionService.Visible	def	5018587038681258051
+sel	Correspondence	The User Interaction contract: the service as a Tool	Entelia.SEL.UserInteractionService.identity	def	9148692815431053909
+sel	Correspondence	The User Interaction contract: the service as a Tool	Entelia.SEL.UserInteractionService.mayObserve	def	6752524511225276423
+sel	Correspondence	The User Interaction contract: the service as a Tool	Entelia.SEL.UserInteractionService.mayRespond	def	17006247154277029270
+sel	Correspondence	The User Interaction contract: the service as a Tool	Entelia.SEL.UserInteractionService.responder	def	17186138526410414427
+sel	Correspondence	The User Interaction contract: the service as a Tool	Entelia.SEL.UserInteractionService.responseOf	def	4245350660329121857
+sel	Correspondence	The User Interaction contract: the service as a Tool	Entelia.SEL.Witness.AcknowledgingUserWitness.Admits	def	4377511783563969616
+sel	Correspondence	The User Interaction contract: the service as a Tool	Entelia.SEL.Witness.ReclaimingInteractionWitness.mayObserve	def	14221621913503803801
+sel	Correspondence	The User Interaction contract: the service as a Tool	Entelia.SEL.Witness.ReclaimingInteractionWitness.mayRespond	def	1081537979170386091
+sel	Correspondence	The User Interaction contract: the service as a Tool	Entelia.SEL.Witness.ReclaimingInteractionWitness.responseOf	def	650308147510081740
+sel	Correspondence	The User Interaction contract: the service as a Tool	Entelia.SEL.Witness.UserExecutorWitness.Admits	def	11638648452987402608
+sel	Correspondence	The User Interaction contract: the service as a Tool	Entelia.SEL.Witness.UserExecutorWitness.responseOf	def	11994428166185912257
+sel	Correspondence	The User Interaction contract: the service as a Tool	Entelia.SEL.Witness.UserInteractionWitness.mayObserve	def	9821695690947811388
+sel	Correspondence	The User Interaction contract: the service as a Tool	Entelia.SEL.Witness.UserInteractionWitness.mayRespond	def	4599369289903650537
+sel	Correspondence	The User Interaction contract: the service as a Tool	Entelia.SEL.Witness.UserInteractionWitness.responseOf	def	14978841365746788670
+sel	Correspondence	The User Interaction contract: the service as a Tool	Entelia.SEL.Workspace.Contract	inductive	15906361034753219973
+sel	Correspondence	The Workspace contract: introduction of a result (the notion of result introduct	Entelia.SEL.Workspace.AttachmentWithinScope	def	4559834073659634906
+sel	Correspondence	The Workspace contract: introduction of a result (the notion of result introduct	Entelia.SEL.Workspace.Contract	inductive	15906361034753219973
+sel	Correspondence	The Workspace contract: introduction of a result (the notion of result introduct	Entelia.SEL.Workspace.Introduces	def	2009360441031701024
+sel	Correspondence	The Workspace contract: introduction of a result (the notion of result introduct	Entelia.SEL.Workspace.NarrowingIntroduced	def	9716918996369662418
+sel	Correspondence	The Workspace contract: introduction of a result (the notion of result introduct	Entelia.SEL.Workspace.OperationsWithinScope	def	11403747514942162094
+sel	Correspondence	The Workspace contract: introduction of a result (the notion of result introduct	Entelia.SEL.Workspace.ScopeRecordKept	def	3738624994742259896
+sel	Correspondence	The Workspace contract: requests, results, $\mathcal F_W$ (narrowing a pure resu	Entelia.SEL.Workspace.F	def	15629277744422723464
+sel	Correspondence	The Workspace contract: requests, results, $\mathcal F_W$ (narrowing a pure resu	Entelia.SEL.Workspace.F_narrow	theorem	7706958924789125670
+sel	Correspondence	The Workspace contract: requests, results, $\mathcal F_W$ (narrowing a pure resu	Entelia.SEL.Workspace.Request	inductive	4997805129500547527
+sel	Correspondence	The Workspace contract: requests, results, $\mathcal F_W$ (narrowing a pure resu	Entelia.SEL.Workspace.Result	inductive	16226278115674571632
+sel	Correspondence	The Workspace contract: scopes, $\operatorname{within}$, scope compatibility	Entelia.SEL.Workspace.Scopes	inductive	14459144950383655556
+sel	Correspondence	The Workspace contract: scopes, $\operatorname{within}$, scope compatibility	Entelia.SEL.Workspace.Scopes.Compatible	def	3506269484831535319
+sel	Correspondence	The Workspace contract: scopes, $\operatorname{within}$, scope compatibility	Entelia.SEL.Workspace.Scopes.within_of_le	theorem	12905918743790143761
+sel	Correspondence	The Workspace contract: service, scope record, as a Tool	Entelia.SEL.Workspace	inductive	13168039398999726340
+sel	Correspondence	The Workspace contract: service, scope record, as a Tool	Entelia.SEL.Workspace.InitialScopes	def	15294318616568542091
+sel	Correspondence	The Workspace contract: service, scope record, as a Tool	Entelia.SEL.Workspace.ScopesDecode	def	1735845860510143246
+sel	Correspondence	The Workspace contract: service, scope record, as a Tool	Entelia.SEL.Workspace.finalScopes	def	8088547158422789020
+sel	Correspondence	The Workspace contract: service, scope record, as a Tool	Entelia.SEL.Workspace.tool	def	16262925571746476374
+sel	Correspondence	The Workspace contract: service, scope record, as a Tool	Entelia.SEL.Workspace.viewScopes	def	13486823231676901672
+sel	Correspondence	The call protocol: call classes	Entelia.SEL.Call.AcceptancePolicy	def	8285570083046260803
+sel	Correspondence	The call protocol: call classes	Entelia.SEL.Call.Outcome	inductive	12911745039791703864
+sel	Correspondence	The call protocol: call classes	Entelia.SEL.Call.Protocol	inductive	1506006437535375497
+sel	Correspondence	The call protocol: call classes	Entelia.SEL.Call.Release	def	4517568707517509927
+sel	Correspondence	The call protocol: call classes	Entelia.SEL.Call.ResultRelation	def	1636719713851817879
+sel	Correspondence	The call protocol: call classes	Entelia.SEL.KeyedGrounded	def	9413809918482977374
+sel	Correspondence	The call protocol: call classes	Entelia.SEL.Witness.ReclaimingInteractionWitness.Announces.reply	theorem	14774678443043460178
+sel	Correspondence	The call protocol: call classes	Entelia.SEL.Witness.StandardRegistryWitness.CoreAnswers.call	theorem	9475444269958176512
+sel	Correspondence	The call protocol: call classes	Entelia.SEL.Witness.StandardRegistryWitness.CoreAnswers.reply	theorem	14260575075738409802
+sel	Correspondence	The member record	Entelia.SEL.StandardRegistry.Attaches	def	5663253397313332556
+sel	Correspondence	The member record	Entelia.SEL.StandardRegistry.MemberNotices	def	2627994533122215436
+sel	Correspondence	The member record	Entelia.SEL.StandardRegistry.MemberRecord	def	8152731153808639660
+sel	Correspondence	The standard registry: grantAdmin, admin ends registry-side, effect obligation f	Entelia.SEL.StandardRegistry.AdminAdded	def	9555572306372672047
+sel	Correspondence	The standard registry: grantAdmin, admin ends registry-side, effect obligation f	Entelia.SEL.StandardRegistry.Contract.members	theorem	8443360501976293157
+sel	Correspondence	The standard registry: grantAdmin, admin ends registry-side, effect obligation f	Entelia.SEL.StandardRegistry.GrantsAdmin	def	17458270241280446418
+sel	Correspondence	The standard registry: grantAdmin, admin ends registry-side, effect obligation f	Entelia.SEL.StandardRegistry.Management.grantAdmin	ctor	3134710298107835222
+sel	Correspondence	The standard registry: grantAdmin, admin ends registry-side, effect obligation f	Entelia.SEL.StandardRegistry.MembersResult	def	8310014771816727196
+sel	Correspondence	The standard registry: grantAdmin, admin ends registry-side, effect obligation f	Entelia.SEL.Witness.ReleasingToolWitness.HandlerEffect.members	theorem	1304181556598964163
+sel	Correspondence	The standard registry: grantAdmin, admin ends registry-side, effect obligation f	Entelia.SEL.Witness.ReleasingToolWitness.IntakeEffect.members	theorem	3420075453696626208
+sel	Correspondence	The standard registry: grantAdmin, admin ends registry-side, effect obligation f	Entelia.SEL.Witness.ReleasingToolWitness.TransitionEffect.members	theorem	9676539813148570849
+sel	Correspondence	The standard registry: grantAdmin, admin ends registry-side, effect obligation f	Entelia.SEL.Witness.StandardRegistryWitness.CoreAnswers.members	theorem	11881898373126803525
+sel	Correspondence	The standard registry: grantAdmin, admin ends registry-side, effect obligation f	Entelia.SEL.Witness.StandardRegistryWitness.IntakeFacts.members	theorem	9016119501510789447
+sel	Correspondence	The standard registry: grantAdmin, admin ends registry-side, effect obligation f	Entelia.SEL.Witness.UserInteractionWitness.IntakeFacts.members	theorem	16162148816341109919
+sel	Correspondence	The standard registry: the program and its contract	Entelia.Core.Registry.Role	inductive	11304300508230592127
+sel	Correspondence	The standard registry: the program and its contract	Entelia.SEL.StandardRegistry	inductive	11844621245956846396
+sel	Correspondence	The standard registry: the program and its contract	Entelia.SEL.StandardRegistry.Contract	inductive	2418028571552551114
 sel	Correspondence	Tool record correctness	Entelia.SEL.Tool.IntroducesEntry	def	1948760074439512104
 sel	Correspondence	Tool record correctness	Entelia.SEL.Tool.IntroducesResult	def	6337034248015566037
 sel	Correspondence	Tool record correctness	Entelia.SEL.ToolRecordCorrectness	def	6131273196100078235
 sel	Correspondence	Tool record correctness	Entelia.SEL.tool_record_correctness	theorem	17271870332292916724
-sel	Correspondence	the Agent contract	Entelia.SEL.Agent	inductive	5272030627144794734
-sel	Correspondence	the Agent contract	Entelia.SEL.Agent.AdvanceOrStutter	def	13384454610854760294
-sel	Correspondence	the Agent contract	Entelia.SEL.Agent.Advancing	def	6495404639590928606
-sel	Correspondence	the Agent contract	Entelia.SEL.Agent.Contract	inductive	12131368887578764892
-sel	Correspondence	the Agent contract	Entelia.SEL.Agent.Stuttering	def	7526881294753336525
-sel	Correspondence	the Agent contract	Entelia.SEL.Agent.TaskRepliesGrounded	def	12788674349838957101
-sel	Correspondence	the Agent contract	Entelia.SEL.Agent.TaskReply	def	1330540847728530225
-sel	Correspondence	the Tool contract	Entelia.SEL.Tool.Contract	inductive	6954950125979703415
-sel	Correspondence	the Tool contract	Entelia.SEL.Tool.RecordMonotone	def	16063483937371003652
-sel	Correspondence	the Tool contract	Entelia.SEL.Tool.RecordedResult	def	202952726424657820
-sel	Correspondence	the Tool contract	Entelia.SEL.Tool.RepliesGrounded	def	14495175133441185254
-sel	Correspondence	the Tool contract	Entelia.SEL.Tool.ResultIntroduced	def	7555479858364819702
-sel	Correspondence	the Tool contract	Entelia.SEL.Tool.StatesDecode	def	11405872919483861789
-sel	Correspondence	the Tool contract	Entelia.SEL.Tool.UncertainJustified	def	5321803718640767827
-sel	Correspondence	the Tool contract	Entelia.SEL.Tool.recordMonotone_of_unreleased	theorem	18385618770167325358
 sel	Runs	The User Interaction runs	Entelia.SEL.Runs.InteractionLifetime.abandoned_contract	theorem	16564751858780852104
 sel	Runs	The User Interaction runs	Entelia.SEL.Runs.InteractionLifetime.abandoned_ended	theorem	17421643575495629482
 sel	Runs	The User Interaction runs	Entelia.SEL.Runs.InteractionLifetime.lifetime_announced	theorem	16296694759175141189
