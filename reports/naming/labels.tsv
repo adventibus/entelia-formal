@@ -1,0 +1,366 @@
+label	kind	name or heading	where	uses
+E0	section	Purpose	execution	555
+E1	section	Foundation interface	execution	44
+E2	section	Execution	execution	39
+E2.1	section	What follows without further rules	execution	1
+E2.2	section	One actor	execution	1
+E2.3	section	Granularity	execution	1
+E2.4	section	Common patterns as executions	execution	1
+E3	section	EM state and commit	execution	93
+E4	section	Identities	execution	4
+E4.1	section	Allocation identities	execution	4
+E4.2	section	Identity	execution	7
+E5	section	Replay and history legality	execution	8
+E6	section	Restore	execution	8
+E7	section	Invariant	execution	4
+E8	section	Theorems	execution	13
+E9	section	Sufficiency and minimality	execution	1
+E10	section	Lean formalization	execution	3
+E11	section	Verification against the purpose	execution	3
+E12	section	Worker semantics	execution	39
+E12.1	section	The Worker is not a definition	execution	4
+E12.2	section	The lifecycle is the existing commit	execution	3
+E12.3	section	Executable	execution	31
+E12.4	section	Robustness against the Worker	execution	6
+E12.5	section	Results	execution	4
+E12.6	section	Lean	execution	5
+E13	section	Summary	execution	18
+E14	section	Locality	execution	16
+D0	section	Purpose	distributed	39
+D1	section	DEM state	distributed	121
+D2	section	Local view	distributed	110
+D3	section	Local execution	distributed	34
+D4	section	View relation	distributed	32
+D5	section	Realization	distributed	26
+D6	section	DEM transitions	distributed	25
+D7	section	Durability	distributed	12
+D8	section	Guarantees	distributed	5
+D9	section	Sufficiency and minimality	distributed	2
+D10	section	Lean formalization	distributed	7
+D11	section	Verification against the purpose	distributed	2
+D12	section	Preserving Executable	distributed	29
+D13	section	Restorable points and the Store's representation	distributed	61
+D14	section	Additivity and commutation of commits	distributed	7
+D15	section	Locality of transitions and distributed executions	distributed	23
+S0	section	Purpose and scope	specialized	11
+S1	section	What the lower models already decide	specialized	12
+S2	section	Typed executors	specialized	23
+S3	section	Conformance	specialized	35
+S4	section	Guarantees of the common model	specialized	3
+S5	section	Programs of a particular system	specialized	69
+S6	section	External input and boundaries	specialized	27
+S7	section	Not in SEM	specialized	1
+S8	section	Lean formalization	specialized	3
+S9	section	Notes	specialized	2
+S10	section	Scope summary	specialized	4
+K0	section	Purpose	cem	5
+K1	section	What the lower models already decide	cem	3
+K2	section	The instance	cem	8
+K3	section	The execution contract	cem	3
+K4	section	Interfaces (derived)	cem	53
+K5	section	Initial configuration	cem	9
+K6	section	Composition (derived)	cem	13
+K7	section	Lifecycle (derived)	cem	36
+K8	section	Guarantees	cem	20
+K9	section	Concrete programs	cem	39
+K10	section	Lean formalization	cem	5
+K11	section	Design choices	cem	6
+C0	section	Purpose and scope	core	38
+C1	section	What CEM already decides	core	14
+C2	section	Method and principles	core	20
+C2.1	section	Method	core	5
+C2.3	section	The contracts against the top-level principles	core	1
+C3	section	Common executor contracts (C3.1–C3.3 derived)	core	31
+C3.4	section	X1 Policy-conforming answers	core	15
+C3.5	section	X2 Stop	core	9
+C3.6	section	X3 Resources (derived; no common contract)	core	9
+C3.7	section	External implementation contracts	core	15
+C4	section	Provider	core	11
+C4.1	section	Generic Provider	core	28
+C4.2	section	Provider contract P	core	66
+C5	section	Registry	core	4
+C5.1	section	Generic Registry	core	36
+C5.2	section	Registry contract R	core	39
+C6	section	Environments, composition and decomposition	core	7
+C6.0	section	Roles, environments and four independent relations (derived)	core	8
+C6.1	section	Initial environment: the standard provisioning contract	core	49
+C6.2	section	X4 Environment statements (derived; exact hypotheses)	core	25
+C6.3	section	Fixed point: a registry using itself (derived)	core	2
+C6.4	section	The composition unit (derived)	core	32
+C6.5	section	Derived system properties	core	5
+C6.6	section	Why delegation is after handover, not through the provider	core	2
+C7	section	Bootstrap: the actual system's initial configuration	core	27
+C8	section	Guarantees	core	6
+C8.1	section	Guarantees C-1–C-7	core	2
+C8.2	section	Guarantees of Core	core	4
+C8.3	section	Guarantee map of the contracts	core	2
+C8.4	section	Theorem structure	core	7
+C9	section	Standard Program Model	core	84
+C10	section	Interfaces	core	3
+C11	section	Witness programs	core	5
+C11.1	section	User: a program for the bootstrap's external entry executor $u$	core	42
+C11.2	section	Root: the program of the bootstrap run	core	46
+C11.3	section	Generic Provider: the provisioning program	core	15
+C12	section	Formalization and verification	core	9
+C12.1	section	Formalization of the Standard Program Model, User and Root	core	8
+C12.3	section	Formalization of the contracts	core	20
+C12.4	section	Four answers	core	1
+C12.5	section	Not included (design rule 0)	core	3
+C12.7	section	Restrictions that remain, with their justification	core	2
+SEL0	section	Purpose, scope and boundary	sel	10
+SEL1	section	Interfaces	sel	5
+SEL2	section	External authorization	sel	22
+SEL3	section	The call protocol and keyed grounding	sel	39
+SEL4	section	Tool	sel	61
+SEL5	section	The standard environment	sel	6
+SEL5.1	section	Parent and membership are Core's environment relation	sel	9
+SEL5.2	section	The standard registry program	sel	41
+SEL5.3	section	Hierarchical resolution	sel	35
+SEL5.4	section	Member record	sel	13
+SEL5.5	section	Member migration (registry migration outside the scope of SEL)	sel	37
+SEL5.6	section	Acyclicity (optional composition property)	sel	2
+SEL6	section	Configured provisioning	sel	36
+SEL7	section	Session and the User executor	sel	7
+SEL7.1	section	Configuration	sel	1
+SEL7.2	section	Session Provider and a realizable initialization	sel	55
+SEL7.3	section	User executor	sel	58
+SEL8	section	Discovery: descriptions and listing	sel	26
+SEL9	section	Auth Service and credential mediation	sel	28
+SEL10	section	User Interaction service	sel	56
+SEL11	section	Workspace: resource, service and scopes	sel	56
+SEL12	section	Attachment and Sandbox	sel	6
+SEL13	section	Agent	sel	28
+SEL14	section	Pure standard Agent	sel	14
+SEL15	section	External functionality and the Workspace file interface	sel	28
+SEL16	section	Model and Tool patterns (optional; derived)	sel	7
+SEL17	section	Execution patterns: interaction boundaries (optional)	sel	7
+SEL18	section	Standard configuration and derived functionality (derived)	sel	4
+SEL19	section	Confinement	sel	10
+SEL20	section	Theorems (exact statements)	sel	27
+SEL21	section	Formalization and correspondence	sel	3
+SEL21.1	section	Structure	sel	1
+SEL21.2	section	Correspondence	sel	4
+SEL21.3	section	Witnesses	sel	8
+SEL21.4	section	Authorized observation	sel	3
+SEL21.5	section	Formalization choices	sel	4
+SEL21.6	section	Limitations	sel	3
+SEL21.7	section	Gates	sel	1
+SEL22	section	Acceptance runs	sel	23
+SEL22.1	section	Acceptance criteria	sel	3
+SEL22.2	section	Runs	sel	5
+SEL22.3	section	What the runs apply	sel	1
+SEL23	section	Example System	sel	1
+SEL24	section	Exclusions	sel	2
+G1	theorem	toDEMStep	Entelia.CEM.CEMStep.toDEMStep	6
+G2	theorem	prescribed name realizability	Entelia.CEM.prescribed_name_realizability	15
+G3	theorem	allocated name never reallocated	Entelia.CEM.allocated_name_never_reallocated	45
+G4	theorem	name preservation	Entelia.CEM.name_preservation	15
+G5	theorem	message provenance	Entelia.CEM.message_provenance	84
+G6	theorem	others preserved in	Entelia.CEM.others_preserved_in	23
+K2.3	theorem	cemInstance dec iff	Entelia.CEM.cemInstance_dec_iff	10
+C-1	theorem	executable init	Entelia.CEM.Run.executable_init	4
+C-2	theorem	root admin only configuration	Entelia.Core.Bootstrap.UserRootParams.root_admin_only_configuration	1
+C-3	theorem	root discovery	Entelia.Core.Bootstrap.root_discovery	1
+C-4	theorem	provision connects child	Entelia.CEM.provision_connects_child	1
+C-5	theorem	childHeld owner	Entelia.Core.Provider.childHeld_owner	1
+C-6	theorem	closed observed view exact	Entelia.Distributed.closed_observed_view_exact	1
+C-7	theorem	registry entries owned	Entelia.CEM.registry_entries_owned	2
+D-A2	theorem	representationAppend arrivals	Entelia.Distributed.representationAppend_arrivals	2
+D-A3	theorem	forget after	Entelia.Distributed.forget_after	3
+D-A4	theorem	realizationWalk shift	Entelia.Distributed.realizationWalk_shift	3
+D-A6	theorem	commits commute	Entelia.Distributed.commits_commute	7
+D-F1	theorem	commit frame	Entelia.Distributed.commit_frame	4
+D-F2	theorem	frame step	Entelia.Distributed.frame_step	4
+D-F3	theorem	frame step same journal	Entelia.Distributed.frame_step_same_journal	3
+D-S1	theorem	coherent segment refines	Entelia.Distributed.coherent_segment_refines	7
+D-S2	theorem	segment refines of representations	Entelia.Distributed.segment_refines_of_representations	4
+D-S3	theorem	segment restore	Entelia.Distributed.segment_restore	3
+D-1	theorem	em projection	Entelia.Distributed.em_projection	27
+D-2	theorem	exclusive rights	Entelia.Distributed.exclusive_rights	13
+D-3	theorem	at most once	Entelia.Distributed.at_most_once	21
+D-4	theorem	held views related	Entelia.Distributed.held_views_related	34
+D-5	theorem	restore ends rights	Entelia.Distributed.restore_ends_rights	13
+D-I	theorem	closed observed view exact	Entelia.Distributed.closed_observed_view_exact	41
+D-O	theorem	observation suffices	Entelia.Distributed.observation_suffices	25
+D-R0	theorem	restorable commit	Entelia.Distributed.restorable_commit	16
+D-R1	theorem	forget keeps	Entelia.Distributed.forget_keeps	10
+D-R2	theorem	representation complete	Entelia.Distributed.representation_complete	35
+D-R3	theorem	nothing forgotten without forget	Entelia.Distributed.nothing_forgotten_without_forget	11
+D-R5	theorem	horizon advance	Entelia.Distributed.horizon_advance	17
+D-R6	theorem	horizon base advance	Entelia.Distributed.horizon_base_advance	20
+D-R7	theorem	horizon current	Entelia.Distributed.horizon_current	19
+D-T	theorem	local execution realizable	Entelia.Distributed.local_execution_realizable	70
+D-V1	theorem	other commit keeps related	Entelia.Distributed.other_commit_keeps_related	24
+D-V2	theorem	own commit keeps related	Entelia.Distributed.own_commit_keeps_related	34
+D-W	theorem	held view is context	Entelia.Distributed.held_view_is_context	18
+E-B	theorem	applied at most once	Entelia.Execution.applied_at_most_once	12
+E-X1	theorem	executable after commit	Entelia.Execution.executable_after_commit	12
+E-X2	theorem	no silent removal	Entelia.Execution.no_silent_removal	10
+E-Σ1	theorem	summarize append	Entelia.Execution.summarize_append	8
+E-Σ2	theorem	basis summary	Entelia.Execution.basis_summary	8
+E-Σ3	theorem	restore iff summary	Entelia.Execution.restore_iff_summary	5
+E-F1	theorem	actor local	Entelia.Execution.actor_local	10
+E-F2	theorem	apply frame	Entelia.Execution.apply_frame	5
+E-F3	theorem	applyPath frame	Entelia.Execution.applyPath_frame	5
+E-F4	theorem	execution parts	Entelia.Execution.execution_parts	6
+E-F5	theorem	executions commute	Entelia.Execution.executions_commute	6
+E-F6	theorem	shift path	Entelia.Execution.shift_path	8
+E-F7	theorem	writes commute	Entelia.Execution.writes_commute	6
+E-A1	theorem	initial validity	Entelia.Execution.initial_validity	12
+E-A2	theorem	commit refines m5	Entelia.Execution.commit_refines_m5	16
+E-C	theorem	capability gain	Entelia.Execution.capability_gain	13
+E-D1	theorem	replay correct	Entelia.Execution.replay_correct	15
+E-D2	theorem	restore correct	Entelia.Execution.restore_correct	9
+E-D3	theorem	identity safety	Entelia.Execution.identity_safety	14
+E-E1	theorem	context monotonicity	Entelia.Execution.context_monotonicity	13
+E-P	theorem	restriction reachable	Entelia.Execution.restriction_reachable	9
+E-S1	theorem	validity preserved	Entelia.Execution.validity_preserved	11
+E-S2	theorem	reachable valid	Entelia.Execution.reachable_valid	10
+E-T1	theorem	commit identities	Entelia.Execution.commit_identities	12
+E-T2	theorem	execution isolation	Entelia.Execution.execution_isolation	9
+E-T3	theorem	creation by spawn	Entelia.Execution.creation_by_spawn	11
+E-T4	theorem	removal by actor	Entelia.Execution.removal_by_actor	7
+S-1	theorem	type stability	Entelia.Specialized.type_stability	130
+S-2	theorem	typed creation	Entelia.Specialized.typed_creation	35
+S-3	theorem	other executors preserved	Entelia.Specialized.other_executors_preserved	25
+T0	clause	record retention	sel	145
+T1	clause	grounded replies	sel	21
+T2	clause	result introduction	sel	25
+T3	clause	justified uncertainty	sel	108
+I0	clause	key retention	sel	262
+I1	clause	dispatch from acceptance	sel	7
+I2	clause	retries	sel	9
+I3	clause	keyed lookups	sel	5
+I4	clause	stable principal and delegations	sel	40
+W0	clause	scope retention	sel	51
+W1	clause	narrowing	sel	32
+W2	clause	operations within scope	sel	18
+W3	clause	attachment within scope	sel	32
+A1	clause	advance or stutter	sel	70
+A2	clause	grounded task replies	sel	41
+A3	clause	caller discipline	sel	42
+E-SP	theorem	semantic preservation	execution	22
+E-F	theorem	progress	execution	5
+D-E	theorem	a later observation	distributed	3
+S2.1	section	SEM instance	specialized	5
+S2.2	section	Executor type	specialized	14
+S2.4	section	The empty execution	specialized	11
+S3.1	section	Conforming commit	specialized	3
+S3.2	section	Conforming run for $A$	specialized	10
+S3.3	section	Worker contract	specialized	1
+S8.1	section	How the Lean reads the specification	specialized	1
+S8.2	section	Lean names	specialized	1
+K2.2	section	Computation is unrestricted	cem	6
+K3.1	section	Allocation names from rights	cem	26
+K3.2	section	Canonical names	cem	23
+C3.1	section	Request and answer	core	2
+C3.2	section	No order	core	5
+C3.3	section	Endpoint handover	core	4
+X1	section	Policy-conforming answers	core	54
+X2	section	Stop	core	20
+X3	section	Resources	core	6
+V-0	theorem	Retention	core	9
+V-1	theorem	Provisioning	core	46
+V-2	theorem	Initial capabilities	core	93
+R-2	theorem	Retention	core	12
+R-3	theorem	Local invariant	core	11
+R-4	theorem	Accepted only	core	24
+R-5	theorem	Discovery, tied to the lookup transition	core	67
+R-6	theorem	Binding retention, conditional	core	14
+R-1	theorem	over the whole lifecycle	core	37
+X4	section	Environment statements	core	38
+P-1	theorem	Semantic refinement	core	102
+P-2	theorem	State transition integrity	core	27
+P-3	theorem	Event handling	core	15
+P-4	theorem	State preservation	core	6
+P-5	theorem	Atomic event consumption	core	6
+P-6	theorem	Invariant preservation	core	26
+P-7	theorem	Recovery	core	16
+SEL-14	theorem	admin authority provenance	sel	11
+SEL-11	theorem	resolution	sel	32
+SEL-12	theorem	record soundness	sel	15
+SEL-13	theorem	member migration	sel	31
+SEL-A	theorem	optional	sel	0
+SEL-2	theorem	restated	sel	12
+SEL-15	theorem	delivery, conditional on a read	sel	14
+SEL-16	theorem	keyed ingress	sel	20
+SEL-18	theorem	response correctness, per retained history	sel	34
+SEL-19	theorem	purity	sel	7
+SEL-20	theorem	derived from SEL-4	sel	8
+SEL-21	theorem	conditional capability flow	sel	32
+SEL-1	theorem	Authorized Session provisioning	sel	16
+SEL-3	theorem	Tool record	sel	37
+SEL-4	theorem	Call correspondence	sel	58
+SEL-5	theorem	Agent work state	sel	9
+SEL-6	theorem	Scope attenuation	sel	31
+SEL-7	theorem	Listing	sel	5
+SEL-8	theorem	Workspace binding	sel	7
+SEL-9	theorem	Configured provisioning	sel	5
+SEL-10	theorem	Resumption from committed state	sel	21
+SEL-17	theorem	Auth answer soundness for the call's arguments (SEL9)	sel	8
+V3	unnamed			26
+E-A3	unnamed			16
+V2	unnamed			15
+V1	unnamed			14
+C9.4	unnamed			10
+V4	unnamed			10
+VR1	unnamed			9
+E-L3	unnamed			8
+VR2	unnamed			8
+VR3	unnamed			8
+E-L4	unnamed			7
+K2.1	unnamed			7
+C9.3	unnamed			7
+VT1	unnamed			7
+VT2	unnamed			7
+C9.2	unnamed			6
+D-L5	unnamed			6
+V5	unnamed			6
+V6	unnamed			6
+R1	unnamed			6
+V7	unnamed			5
+V8	unnamed			5
+S2.3	unnamed			5
+R3	unnamed			5
+SEL-10.1	unnamed			4
+E-L5	unnamed			4
+C-L7	unnamed			4
+E6.1	unnamed			4
+C-L3	unnamed			3
+S-L3	unnamed			3
+S-L2	unnamed			3
+R2	unnamed			3
+C-L1	unnamed			3
+E-S	unnamed			3
+E-D	unnamed			3
+D-A1	unnamed			3
+D-R4	unnamed			2
+D-L2	unnamed			2
+E-I	unnamed			2
+C9.6	unnamed			2
+C-L5	unnamed			2
+P6	unnamed			2
+D-A5	unnamed			1
+D-L4	unnamed			1
+C9.1	unnamed			1
+C9.5	unnamed			1
+C-L2	unnamed			1
+C-L4	unnamed			1
+C-L6	unnamed			1
+D-L1	unnamed			1
+D-L3	unnamed			1
+D-L7	unnamed			1
+D-L8	unnamed			1
+D-L9	unnamed			1
+D-L6	unnamed			1
+D-V	unnamed			1
+E-L2	unnamed			1
+E-L6	unnamed			1
+P0	unnamed			1
+P1	unnamed			1
+P2	unnamed			1
+P3	unnamed			1
+P4	unnamed			1
+P5	unnamed			1
+S-L1	unnamed			1
+S-L4	unnamed			1
