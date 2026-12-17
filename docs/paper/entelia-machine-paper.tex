@@ -91,7 +91,7 @@ The example returns in every section of this paper, each time with one more part
 \begin{enumerate}
 \item \textbf{A computational model of ownership and communication.} Executors have private data and own the ends of channels. Every change of connections is local to one executor (Section~\ref{sec:system}).
 \item \textbf{Atomic, replayable execution.} Finite paths of steps take effect as one commit. The state is the replay of the committed history (Section~\ref{sec:em}).
-\item \textbf{Realizability of local computation.} An execution computed from an earlier local view can be committed to the current global state, whatever others have committed since (Section~\ref{sec:dem}).
+\item \textbf{Realizability of local computation.} An execution computed from an earlier local view can be committed to the current global state while its right is held, whatever others have committed since (Section~\ref{sec:dem}).
 \item \textbf{A formal model of state-transition programs.} An event-driven state machine is translated into executions, and keeps its graph and its invariants across failures and restores (Section~\ref{sec:semcem}).
 \item \textbf{Composition by contracts.} Discovery, creation and connection of programs are done by ordinary programs (Section~\ref{sec:core}). A library of standard contracts lets independently written services and agents work together (Section~\ref{sec:sel}).
 \end{enumerate}
@@ -453,7 +453,6 @@ The proof (Figure~\ref{fig:demdeps}) follows the right through the run. Three st
 \node[bx,fill=resourcegreen,very thick] (app) at (10.4,-1.5) {The commit\\is applicable};
 \draw[earr] (acq.east)--(held.north west);\draw[earr] (v1)--(held);\draw[earr] (v2.east)--(held.south west);
 \draw[earr] (held)--(app);\draw[earr] (real.east)--(app.north west);\draw[earr] (cl.east)--(app.south west) node[midway,below,sloped,elabel]{termination};
-\draw[earr] (held)--(real) node[midway,right,elabel]{};
 \end{tikzpicture}
 \caption{Structure of the proof of Theorem~\ref{thm:applicable}.}
 \label{fig:demdeps}
@@ -531,7 +530,7 @@ The program is a relation, not a function: where several continuations are allow
 
 \begin{theorem}[Guarantees of typed programs]\label{thm:sem}
 \leanref{\id{type_stability}, \id{typed_creation}, \id{other_executors_preserved}}
-\asm{$M_{\mathrm{init}}$ is valid, the programs are well formed, $a$ starts with typed initial data if it is an initial executor, and every commit of $a$ in the run conforms. Nothing is assumed about other executors.}
+\asm{$M_{\mathrm{init}}$ is valid, the programs are well formed, $a$ starts with typed initial data if it is an initial executor and was created by a conforming commit otherwise, and every commit of $a$ in the run conforms. Nothing is assumed about any other commit of other executors.}
 \concl{\begin{enumerate}
 \item In every committed state in which $a$ exists, its data decode to a state of the type $a$ was created with.
 \item Every child created by a conforming commit starts in an initial state of its type.
@@ -659,14 +658,14 @@ channel names & $(r,n,i)$ for step $i$ of commit $n$ under right $r$ & a program
 
 \begin{theorem}[Message provenance]\label{thm:provenance}
 \leanref{\id{message_provenance}}
-\asm{All payloads of $M_{\mathrm{init}}$ are empty, and the state is reached by a run of the Concrete Execution Model.}
+\asm{$M_{\mathrm{init}}$ is valid, all its payloads are empty, and the state is reached by a run of the Concrete Execution Model.}
 \concl{$h(p)$ is the multiset of messages written to $p$ minus those read from it, over the history the current journal replays. Hence every message read was written to $p$ by the owner of $p$ at that time and had not been read before.}
 \status{Mechanized}
 \end{theorem}
 
 \begin{theorem}[Names]\label{thm:names}
-\leanref{\id{prescribed_name_realizability}, \id{prescribed_names_fresh}, \id{name_preservation}}
-\asm{The space of executor names is infinite, and channels are named $(r,n,i)$ as above, disjoint from the initial names.}
+\leanref{\id{prescribed_name_realizability}, \id{prescribed_names_fresh}, \id{allocated_name_never_reallocated}, \id{name_preservation}}
+\asm{$M_{\mathrm{init}}$ is valid, the space of executor names is infinite, and channels are named $(r,n,i)$ as above, disjoint from the initial names.}
 \concl{Every local execution admissible under a held right can be committed with these names. Allocated names are never reused, across restores too. A commit whose local names already have this form keeps them as actual names.}
 \status{Mechanized}
 \end{theorem}
@@ -674,6 +673,8 @@ Provenance concerns occurrences, not values, and the retained history, not every
 
 \section{System Composition}\label{sec:core}
 One question of Section~\ref{sec:problem} is left: how did $a$ come to be connected to $b$? In most systems a central authority knows everyone and connects them. Entelia-Core \cite{core} needs none. It adds \emph{no state, no transition and no privileged executor}. What is new is a set of contracts between ordinary programs, and a theorem about what follows when they are kept.
+
+Throughout this section and the next, a run is a run of the Concrete Execution Model from a valid $M_{\mathrm{init}}$ with empty payloads.
 
 \subsection{What a system guarantee rests on}\label{sec:levels}
 Statements about a system are of four kinds, and each needs the ones before it.
@@ -716,7 +717,7 @@ A \emph{registry} $c$ keeps a table $D_c$ from names to endpoints it owns. A loo
 
 \begin{theorem}[Registration and discovery]\label{thm:registry}
 \leanref{\id{registration_consistency}, \id{discovery_correctness}}
-\asm{The registry $c$ conforms to its contract, its creating commit establishes the initial table condition $\operatorname{RInit}$, and its commits have canonical names.}
+\asm{The registry $c$ conforms to its contract, its creating commit establishes the initial table condition $\operatorname{RInit}$, and its commits have canonical names. For item 2, with $q$ the entry looked up and $t$ the endpoint the lookup is read through: beyond the steps of the lookup, its commit does not move $\bar q$, $\bar t$ or an end of the new channel.}
 \concl{\begin{enumerate}
 \item $\operatorname{ran}(D_c)\subseteq O_c$ in every committed state, across restores, also for a registry created at run time.
 \item A lookup of an entry $q$, read through an endpoint $t$, connects the owner of $\bar t$ at the commit to the owner of $\bar q$ at the duplication, by a channel allocated in that commit. If the service owns $\bar q$ from its registration through that duplication, the requester is connected to the service.
@@ -748,14 +749,14 @@ The unit of composition connects a requester $a$ to a new executor $b$ in an env
 
 \begin{theorem}[System composition]\label{thm:composition}
 \leanref{\lean{Entelia/Core/Contract/Proofs/SystemComposition.lean}{system_composition}}
-Consider a run of the Concrete Execution Model and positions $j_L\le j_P\le j_D<j_A<j$ of its journal.\par\smallskip\noindent
+Consider a run of the Concrete Execution Model and points $j_L\le j_P\le j_D<j_A<j$ of it, counted in transitions.\par\smallskip\noindent
 \asm{\begin{enumerate}
 \item \emph{Contracts.} All commits have canonical names. The registry $c$ satisfies its contract on its history retained at $j_L$. The provider $c'$ satisfies its contract on its history retained at $j_P$, and conforms to its type.
 \item \emph{Discovery.} The history of $c$ at $j_L$ contains a successful lookup answer returning $g_L$ to $a$, with $c'$ at the far end.
-\item \emph{Provisioning.} The history of $c'$ at $j_P$ contains a successful answer returning $g$ for a request read through its end of $g_L$. The provisioning is at or after $j_L$ and leaves the child's environment pending.
+\item \emph{Provisioning.} The history of $c'$ at $j_P$ contains a successful answer returning $g$ for a request read through its end of $g_L$. The provisioning is at or after $j_L$, leaves the child's environment pending and writes no environment message on $g$.
 \item \emph{Delivery.} At $j_D$, $a$ sends $b$ over $g$ an end $e$ of a fresh connection to the registry; $a$ writes no other environment message on $g$ up to $j_A$.
 \item \emph{Acceptance.} At $j_A$, $b$ reads it and satisfies its acceptance contract.
-\item \emph{Retention.} Until the position where each is last needed, $a$ keeps $g_L$ (to $j_P$), both ends of $g$ are kept (to $j$), $c$ keeps $\bar e$, and $b$ keeps $e$ and its recorded reference (to $j$).
+\item \emph{Retention.} Until the point where each is last needed, $a$ keeps $g_L$ (to $j_P$), both ends of $g$ are kept (to $j$), $c$ keeps $\bar e$, and $b$ keeps $e$ and its recorded reference (to $j$).
 \end{enumerate}}
 \concl{\begin{enumerate}
 \item A lookup accepted by $c$ and executed before $j_L$ connected $a$ and $c'$ by the fresh channel of $g_L$.
@@ -765,7 +766,7 @@ Consider a run of the Concrete Execution Model and positions $j_L\le j_P\le j_D<
 \end{enumerate}}
 \status{Mechanized}
 \end{theorem}
-Table~\ref{tab:comp} in the appendix gives the hypotheses in full. None of them mentions what $a$ and $b$ do for a living, and none mentions a central authority. The hypotheses on retention are real: the machine allows any owner to give an endpoint away, and then the conclusion about it fails. The provider never learns which environment $a$ chose. And since $b$ may itself be a registry or a provider, the theorem applies again one level further out; a chain is covered link by link, not by a single theorem about all chains.
+Table~\ref{tab:comp} in the appendix gives the hypotheses more fully. None of them mentions what $a$ and $b$ do for a living, and none mentions a central authority. The hypotheses on retention are real: the machine allows any owner to give an endpoint away, and then the conclusion about it fails. The provider never learns which environment $a$ chose. And since $b$ may itself be a registry or a provider, the theorem applies again one level further out; a chain is covered link by link, not by a single theorem about all chains.
 
 \section{Standard Executors}\label{sec:sel}
 Two programs that are connected still have to understand each other. Which reply answers which call? For whom is this request made? What may this caller touch? If every pair of programs settles such questions privately, nothing proved about one pair helps the next. The Standard Executor Library, SEL \cite{sel}, settles them once, as contracts.
@@ -795,6 +796,7 @@ Two contracts carry most of the weight. The first is the \emph{call}. A caller w
 \begin{theorem}[Call correspondence]\label{thm:callcorr}
 \leanref{\id{call_correspondence}, statement \id{CallCorrespondence}}
 \asm{\begin{enumerate}
+\item All commits have canonical names.
 \item A commit reads $\mathsf{reply}(\kappa,\mathsf{ok}(r))$ through $p$.
 \item Every writer of replies with key $\kappa$ through $\bar p$ is keyed-grounded.
 \item Every call with key $\kappa$ written through $p$ carries the request $q$.
@@ -858,7 +860,7 @@ Every edge preserves $Q$, so it holds in every committed state (Theorem~\ref{thm
 \paragraph{The answer.} By call correspondence, the recorded ``yes'' is the service's reply to \emph{this} question. What it means is the contract of User Interaction.
 \begin{theorem}[Response correctness]\label{thm:response}
 \leanref{\id{interaction_correctness}, \id{delegated_response_authorized}}
-\asm{Names are canonical. The User Interaction executor conforms to its contract, and so does every User executor that forwards responses to it.}
+\asm{Names are canonical. The User Interaction executor conforms to its contract, and so does every User executor that forwards responses to it. Each of them was created with an empty record.}
 \concl{In every retained history of the User Interaction executor:
 \begin{enumerate}
 \item each resolution is of a question asked in an earlier commit, with the same content and the same identity $\iota$;
@@ -868,7 +870,7 @@ Every edge preserves $Q$, so it holds in every committed state (Theorem~\ref{thm
 \status{Mechanized}
 \end{theorem}
 
-\paragraph{The payment.} The Tool commits its intent, calls the payment service, and commits the receipt. If its worker dies in between, an intent without a result remains, and the Tool answers $\mathsf{uncertain}$ rather than paying again (Theorem~\ref{thm:toolrecord}, under $H_{\mathrm{NR}}$).
+\paragraph{The payment.} The Tool commits its intent, calls the payment service, and commits the receipt. If its worker dies in between, an intent without a result remains, and the Tool may answer only $\mathsf{uncertain}$ and does not pay again (Theorem~\ref{thm:toolrecord}, under $H_{\mathrm{NR}}$).
 
 Put together: \emph{if a payment call of $a$ is in the retained history, then so is the answer ``yes'' of an authorized person to this question, and the Tool introduced at most one intent for the call.} The case is composed from the cited theorems and is not itself one mechanized run. Each clause has its own premise. If $a$ does not conform, the agent may call without asking. Where that must be excluded, the Tool's own acceptance policy has to demand the approval. No part of the argument says that the payment service is honest, or that the person was well advised.
 
@@ -917,7 +919,7 @@ The parts of Entelia are old. Its interest, if any, is in how they meet.
 \subsection{Limits and outlook}\label{sec:conclusion}
 The model says what a correct execution is, not that any will happen. Scheduling, failure detection, storage, isolation of processes and the honesty of external services are outside it, and each is a duty of whoever builds on it. A restore concerns the whole machine; restoring one component alone would need a new model. Whether an implementation can be as small as the contract suggests is open, and nothing in this paper is evidence for it.
 
-What the model does establish can be said in one sentence. A program may be computed anywhere, from what it last saw, by a worker that may fail at any moment, and what it commits is still a correct step of one shared, recoverable system. The programs of that system can find, create and serve each other with no authority beyond the connections they hold.
+What the model does establish can be said in one sentence. A program may be computed anywhere, from what it last saw, by a worker that may fail at any moment, and what it commits is still a legal step of one shared, recoverable system. The programs of that system can find, create and serve each other with no authority beyond the connections they hold.
 
 \appendix
 
@@ -950,7 +952,7 @@ $\operatorname{Realize}$, $\rho$, $\operatorname{TermCond}$ & realization of a l
 $\mathcal T$, $S_\tau$, $\operatorname{dec}$, $\mathcal B_\tau$ & types of the Typed Program Model, state spaces, decoder, program relations\\
 $(r,n,i)$ & prescribed channel name of the Concrete Execution Model\\
 $\operatorname{Prov}(\Lambda,\rho,m,v,G)$ & provisioning policy\\
-$\operatorname{ent}$, $\operatorname{Res}$, $D_r$ & registry table, reserved endpoints, table of registry $r$\\
+$\operatorname{ent}$, $\operatorname{Res}$, $D_c$ & registry table, reserved endpoints, table of registry $c$\\
 $\operatorname{ans}$ & answer interpretation of a protocol\\
 $\mathsf P$, $X=S\times D$, $H$, $T$, $\operatorname{Rest}$ & Standard Program; program states, control states, durable data; handlers, transitions, rest policy\\
 $Q$ & an invariant of a program; in SEL's request notation, $q$ is a request\\
@@ -1380,9 +1382,9 @@ Table~\ref{tab:comp} states the hypotheses of Theorem~\ref{thm:composition} more
 \centering\small
 \begin{tabularx}{\linewidth}{@{}l Y@{}}
 \toprule Part & Hypotheses (abbreviated; the Lean statement is normative) \\\midrule
-Initial assumptions & canonical names for every commit; the registry $c$ satisfies its contract on its history retained at $j_L$, and the provider $c'$ its contract on its history retained at $j_P$.\\
+Initial assumptions & $M_{\mathrm{init}}$ is valid and its payloads are empty; canonical names for every commit; the registry $c$ satisfies its contract on its history retained at $j_L$, and the provider $c'$ its contract on its history retained at $j_P$.\\
 Discovery & a successful Lookup answer of $c$ returning $g_L$, in its history retained at $j_L$; at the lookup commit $a$ and $c'$ hold the relevant ends, and that commit moves no other endpoint.\\
-Provisioning & a successful answer of $c'$ returning the requester's end of $g$, for a request read through the provider's end of $g_L$, in its history retained at $j_P$; the provisioning is at or after $j_L$, initializes the child with $\operatorname{Pending}$ (the requester's choice of environment) and moves no endpoint other than the handover; the provider's commits conform to its type.\\
+Provisioning & a successful answer of $c'$ returning the requester's end of $g$, for a request read through the provider's end of $g_L$, in its history retained at $j_P$; the provisioning is at or after $j_L$, initializes the child with $\operatorname{Pending}$ (the requester's choice of environment), writes no environment message on $g$ and moves no endpoint other than the handover; the provider's commits conform to its type.\\
 Environment delivery & $a$'s commit at $j_D$ delivers a registry endpoint $e$ over $g$, while $c$ owns the complement of the duplicated connection; $a$'s other commits up to $j_A$ write no environment message on $g$.\\
 Acceptance & $b$'s commit at $j_A$ reads from $\operatorname{Pending}$ on its end of $g$ and satisfies $b$'s acceptance contract; $b$ keeps its accepted reference from $j_A$ to $j$.\\
 Retention & $a$ keeps $g_L$ up to $j_P$; $b$ holds its end of $g$ at $j_A$, and both ends of $g$ are kept to $j$; $c$ keeps the complement of $e$ and $b$ keeps $e$ up to $j$.\\
@@ -1504,7 +1506,7 @@ For a Workspace service whose commits satisfy the Tool contract and the Workspac
 
 \begin{theorem}[The interaction boundary]\label{thm:boundary}
 \leanref{\id{observable_write}, \id{call_reply_boundary}}
-If a commit of executor $a$ under a right acquired at $\alpha$ reads a message through $c$ that no commit of $a$ wrote, some commit of another executor before $\alpha$ wrote it through $\bar c$. If the message is an ok-reply of a keyed-grounded service and the caller discipline holds, the call it answers was committed by $a$ before $\alpha$: a call and the read of its reply lie in different activations, so an agent's outstanding calls survive the loss of any activation. \status{Mechanized}
+If a commit of executor $a$ under a right acquired at $\alpha$ reads a message through $c$ that no commit of $a$ wrote, some commit of another executor before $\alpha$ wrote it through $\bar c$. If the message is an ok-reply of a keyed-grounded service and every call with its key through $c$ was written by $a$ with one request, the call it answers was committed by $a$ before $\alpha$: a call and the read of its reply lie in different activations, so an agent's outstanding calls survive the loss of any activation. \status{Mechanized}
 \end{theorem}
 
 \begin{theorem}[Principal-bound ingress and authorized observation]\label{thm:ingress}
@@ -1840,9 +1842,9 @@ Exactness of the representation & \id{representation_complete}, \id{representati
 Representation under a horizon & \id{horizon_represents}, \id{horizon_records}, \id{issued_watermark}, \id{horizon_store_sufficient} (\id{Distributed/Proofs/Retention.lean}) & Mechanized\\
 Commutation of commits & \id{commits_commute} (\id{Distributed/Proofs/CommitCommutation.lean}) & Mechanized\\
 Locality of transitions & \id{commit_frame}, \id{frame_step}, \id{frame_step_same_journal} (\id{Distributed/Proofs/Frame.lean}) & Mechanized\\
-Distributed refinement & \id{segment_refines}, \id{segment_refines_of_representations}, \id{segment_restore} (\id{Distributed/Proofs/Refinement.lean}), \id{segment_refines_cem} (\id{CEM/Proofs/Segment.lean}) & Mechanized\\
+Distributed refinement & \id{segment_refines}, \id{segment_restore} (\id{Distributed/Proofs/Refinement.lean}), \id{segment_refines_of_representations} (\id{Distributed/Proofs/SegmentRepresentation.lean}), \id{segment_refines_cem} (\id{CEM/Proofs/Segment.lean}) & Mechanized\\
 Type stability & \id{type_stability} (\id{Specialized/Proofs/Guarantees.lean}) & Mechanized\\
-Name freshness & \id{prescribed_names_fresh} (\id{CEM/Proofs/Freshness.lean}) & Mechanized\\
+Name freshness & \id{prescribed_names_fresh}, \id{allocated_name_never_reallocated} (\id{CEM/Proofs/Freshness.lean}) & Mechanized\\
 Message provenance & \id{message_provenance} (\id{CEM/Proofs/Provenance.lean}) & Mechanized\\
 Provisioning & \id{provisioning_correctness} (\id{Core/Contract/Proofs/Provisioning.lean}) & Mechanized\\
 Registration & \id{registration_consistency} (\id{Core/Contract/Proofs/Registration.lean}) & Mechanized\\
