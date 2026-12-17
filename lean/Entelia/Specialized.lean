@@ -1,9 +1,9 @@
 /-
   Entelia Typed Program Model (`spec/specialized.md`): typed executors over the Distributed Execution Model,
-  with no new state or transition. Instance (typed executors, conformance: instance, types, dispatch,
-  conformance) → Statements (type stability, typed creation, preservation of other executors) → Proofs
-  (ExecutionPaths: lemmas; Guarantees: type stability with an invariant over journal prefixes, typed
-  creation, preservation of other executors) → Run (concrete run).
+  with no new state or transition. Instance (instance, types, dispatch, conformance) → Statements (type
+  stability, typed creation, preservation of other executors) → Proofs (ExecutionPaths: lemmas; Guarantees:
+  type stability with an invariant over journal prefixes, typed creation, preservation of other executors) →
+  Run (a concrete run).
 -/
 
 import Entelia.Specialized.Instance

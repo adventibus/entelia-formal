@@ -1,13 +1,12 @@
 /-
   Entelia Distributed Execution Model — Proofs: bounded history (`spec/distributed.md`: restorable points
-  and the Store's representation, the results on the horizon)
+  and the Store's representation)
 
-  Realizations of restorable points and the Store's representation, with no new state or transition. A
-  horizon `H` is the policy in which the forgotten points are exactly those below `H` and the current point
-  stays restorable; moving it is a path of `forget` transitions. Under it the Store keeps the summary at `H`
-  and the journal after `H`: every restorable summary is their fold, and the kept records are the logical
-  journal's. A sequential realization of right identities keeps the issued identities as one
-  counter.
+  Realizations of the Store's representation, with no new state or transition. A horizon `H` is the policy
+  in which the forgotten points are exactly those below `H` and the current point stays restorable; moving
+  it is a path of `forget` transitions. Under it the Store keeps the summary at `H` and the journal after
+  `H`: every restorable summary is their fold, and the kept records are the logical journal's. A sequential
+  realization of right identities keeps the issued identities as one counter.
 -/
 
 import Entelia.Distributed.Proofs.Representation
@@ -22,11 +21,10 @@ set_option linter.unusedSectionVars false
 variable {W X U E C : Type} [DecidableEq U] [DecidableEq E] [CommMonoid C]
 variable {ℓ : C → C → Prop} {M0 : RawState4 U E C}
 
-/-! ## Persistence of the horizon: the horizon policy -/
+/-! ## Persistence of the horizon -/
 
-/-- Restorable points and the Store's representation: `s` has the horizon `H`: the forgotten points are
-    exactly those below `H`, and `H` is within the journal, so the current point is restorable. A policy of
-    restorable points and the Store's representation, not a state. -/
+/-- `s` has the horizon `H`: the forgotten points are exactly those below `H`, and `H` is within the
+    journal, so the current point is restorable. A policy on restorable points, not a state. -/
 def HorizonAt (s : DEMState W X U E C) (H : Nat) : Prop :=
   H ≤ s.k.J.length ∧ ∀ f, s.forgotten f ↔ f < H
 
@@ -88,11 +86,10 @@ theorem horizon_advance :
     have hsum : H + 1 + d = H + (d + 1) := by omega
     exact ⟨s', .step ⟨_, hstep⟩ hs', hsum ▸ hH', hk, hr, hi⟩
 
-/-! ## Representation under a horizon: the horizon representation -/
+/-! ## Representation under a horizon -/
 
-/-- Restorable points and the Store's representation: the saved summaries a Store derives from a base
-    summary at `H` and the records kept after `H`: the fold of the kept records, at the points
-    `H, …, H + |kept|`. -/
+/-- The saved summaries a Store derives from a base summary at `H` and the records kept after `H`: the fold
+    of the kept records, at the points `H, …, H + |kept|`. -/
 def horizonSaved (base : Summary U E C) (H : Nat) (kept : List (Record U E C)) (i : Nat) :
     Option (Summary U E C) :=
   if H ≤ i ∧ i ≤ H + kept.length then some ((kept.take (i - H)).foldl summaryStep base) else none
@@ -107,8 +104,8 @@ theorem take_add_drop {α : Type} : ∀ (l : List α) (m n : Nat),
     rw [Nat.add_right_comm, List.take_succ_cons, List.take_succ_cons, List.drop_succ_cons,
       take_add_drop l m n, List.cons_append]
 
-/-- Representation under a horizon: under a horizon, the derived summary at a restorable point is that of
-    its prefix (`summarize_append`, extension of a summary), and there is none at any other point. -/
+/-- Representation under a horizon: the derived summary at a restorable point is that of its prefix
+    (`summarize_append`, extension of a summary), and there is none at any other point. -/
 theorem horizon_saved {s : DEMState W X U E C} {H : Nat} (hH : HorizonAt s H)
     (hJ : LegalHistory ℓ M0 s.k.J) (i : Nat) :
     (Restorable s i →
@@ -153,13 +150,13 @@ theorem horizon_represents_of_reachable (hv : Valid4 M0) {r : Representation W X
   horizon_represents hR hH (reachableFacts hv hs).legal
 
 /-- Representation under a horizon: the records a horizon representation keeps, read from position `a`, are
-    the logical journal's records from `a`. Summaries do not determine records, so a record query needs
-    the kept records themselves. -/
+    the logical journal's records from `a`. Summaries do not determine records, so a record query needs the
+    kept records themselves. -/
 theorem horizon_records (J : List (Record U E C)) {H a : Nat} (ha : H ≤ a) (m : Nat) :
     ((J.drop H).drop (a - H)).take m = (J.drop a).take m := by
   rw [List.drop_drop, Nat.add_sub_cancel' ha]
 
-/-! ## Representation under a horizon: the horizon representation under transitions
+/-! ## Representation under a horizon: under transitions
 
 The Store's base and kept records change only as follows: a commit appends its record to the
 kept records; a restore to `i` cuts the kept records at `i`; moving the horizon folds the first
@@ -250,22 +247,22 @@ theorem horizon_represents_advance (hv : Valid4 M0) {s : DEMState W X U E C} {H 
   refine ⟨s', hs', hH', hk, hr, fun r hR => ?_⟩
   rw [horizon_represents_of_reachable hv hreach hR hH', hk, hb, hk']
 
-/-! ## The issued-right counter: a sequential realization of right identities -/
+/-! ## Issued-right counter: a sequential realization of right identities -/
 
-/-- Restorable points and the Store's representation: the issued identities are exactly those below `next`.
-    With `X = ℕ`, a realization that issues `next` at every acquire keeps `Issued` as this one counter. -/
+/-- The issued identities are exactly those below `next`. With `X = ℕ`, a realization that issues `next` at
+    every acquire keeps `Issued` as this one counter. -/
 def SequentialIssue (s : DEMState W Nat U E C) (next : Nat) : Prop := ∀ x, s.issued x ↔ x < next
 
-/-- The issued-right counter: nothing is issued initially. -/
+/-- Issued-right counter: nothing is issued initially. -/
 theorem sequentialIssue_init : SequentialIssue (distributedInit (W := W) M0) 0 :=
   fun x => by simp [distributedInit]
 
-/-- The issued-right counter: `next` is fresh. -/
+/-- Issued-right counter: `next` is fresh. -/
 theorem sequentialIssue_fresh {s : DEMState W Nat U E C} {next : Nat} (hI : SequentialIssue s next) :
     ¬ s.issued next :=
   fun h => Nat.lt_irrefl _ ((hI next).1 h)
 
-/-- The issued-right counter: an acquire of `next` advances the counter by one. -/
+/-- Issued-right counter: an acquire of `next` advances the counter by one. -/
 theorem sequentialIssue_acquire {s s' : DEMState W Nat U E C} {cre : ExecutorIdentity U} {w : W}
     {next : Nat} (hI : SequentialIssue s next) (h : DEMStep ℓ M0 s (.acquire cre w next) s') :
     SequentialIssue s' (next + 1) := by
@@ -277,7 +274,7 @@ theorem sequentialIssue_acquire {s s' : DEMState W Nat U E C} {cre : ExecutorIde
   · rintro (hy | hy) <;> omega
   · intro hy; omega
 
-/-- The issued-right counter: every other transition, restore included, keeps the counter. -/
+/-- Issued-right counter: every other transition, restore included, keeps the counter. -/
 theorem sequentialIssue_step {s s' : DEMState W Nat U E C} {l : Label W Nat U E C} {next : Nat}
     (hI : SequentialIssue s next) (h : DEMStep ℓ M0 s l s') (hl : ∀ cre w x, l ≠ .acquire cre w x) :
     SequentialIssue s' next := by
@@ -290,18 +287,17 @@ theorem sequentialIssue_step {s s' : DEMState W Nat U E C} {l : Label W Nat U E 
   | restore => exact hI
   | forget => exact hI
 
-/-- The issued-right counter: in a sequential realization, a representation's issued identities are the
-counter's. -/
+/-- Issued-right counter: in a sequential realization, a representation's issued identities are the
+    counter's. -/
 theorem issued_watermark {r : Representation W Nat U E C} {s : DEMState W Nat U E C} {next : Nat}
     (hR : Represents M0 r s) (hI : SequentialIssue s next) : r.issued = fun x => x < next := by
   rw [hR.issued]
   funext x
   exact propext (hI x)
 
-/-! ## Representation under a horizon to the issued-right counter with exactness of the representation: the
-horizon store suffices -/
+/-! ## The horizon store suffices -/
 
-/-- Representation under a horizon to the issued-right counter: a representation whose saved summaries are
+/-- Representation under a horizon with the issued-right counter: a representation whose saved summaries are
     the horizon fold and whose issued identities are the counter's represents the state, given its current
     summary, generation, rights and arrivals: the base summary, the kept records and the counter replace the
     saved and issued components. -/
@@ -317,8 +313,7 @@ theorem represents_of_horizon_store {r : Representation W Nat U E C} {s : DEMSta
   · rw [hsaved]; exact horizon_saved hH hJ i
   · rw [hiss]; funext x; exact propext (hI x).symm
 
-/-- Representation under a horizon: under a horizon, the current summary is the fold of all kept records
-into the base. -/
+/-- Representation under a horizon: the current summary is the fold of all kept records into the base. -/
 theorem horizon_current {s : DEMState W X U E C} {H : Nat} (hH : HorizonAt s H)
     (hJ : LegalHistory ℓ M0 s.k.J) :
     summarize M0 s.k.J = (s.k.J.drop H).foldl summaryStep (summarize M0 (s.k.J.take H)) := by
@@ -335,10 +330,9 @@ theorem horizon_current {s : DEMState W X U E C} {H : Nat} (hH : HorizonAt s H)
 
 /-- **Exactness of the representation for the horizon store.** Two reachable states of a sequential
     realization with one horizon `H`, one base summary at `H`, the same kept records and the same counter,
-    and the same generation, rights and arrivals at held views, have one representation: so they have
-    the same transitions, with the same appended records, to states with one representation
-    (exactness of the representation). The Store needs the base, the kept records and the counter, not every
-    restorable summary or issued identity. -/
+    and the same generation, rights and arrivals at held views, have one representation: so they have the
+    same transitions, with the same appended records, to states with one representation. The Store needs the
+    base, the kept records and the counter, not every restorable summary or issued identity. -/
 theorem horizon_store_sufficient (hv : Valid4 M0) {s1 s2 s1' : DEMState W Nat U E C} {l : Label W Nat U E C}
     {r : Representation W Nat U E C} {H next : Nat}
     (hs1 : DEMReachable ℓ M0 s1) (hs2 : DEMReachable ℓ M0 s2) (hR1 : Represents M0 r s1)

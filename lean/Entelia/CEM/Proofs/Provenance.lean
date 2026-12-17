@@ -1,5 +1,5 @@
 /-
-  Concrete Execution Model — Proofs: message provenance (`spec/cem.md` the guarantees of the concrete model)
+  Concrete Execution Model — Proofs: message provenance (`spec/cem.md`: guarantees)
 
   The accounting identity over the history the journal replays: for every endpoint `p`,
   `h(p) + reads(p) = h₀(p) + writes(p)`, where `writes(p)` is the sum of the values the
@@ -10,9 +10,9 @@
   with `h(p) = 0`.
 
   In the free payload monoid `MessageMultiset` with `h = 0` in `M₀`, counting occurrences gives message
-  provenance: every occurrence read from `p` was written at `p`, and it was written before it was read, since
-  the identity holds at every journal prefix. Who wrote it is the write step's legality: the
-  owner of `p` at that step (`LegalStep`).
+  provenance: every occurrence read from `p` was written at `p`, and it was written before it was read,
+  since the identity holds at every journal prefix. Who wrote it is the write step's legality: the owner of
+  `p` at that step (`LegalStep`).
 -/
 
 import Entelia.CEM.Proofs.Stability
@@ -210,8 +210,8 @@ variable [DecidableEq Msg]
 variable {ℓ : MessageMultiset Msg → MessageMultiset Msg → Prop} {M0 : RawState4 U (ChannelName E0 X) (MessageMultiset Msg)}
 
 /-- Message provenance: in every state of a Concrete Execution Model run from an initial state with empty
-    payloads, and at every prefix of its journal, the payload at `p` and the occurrences read
-    from `p` together are exactly the occurrences written at `p`: for every message `m`,
+    payloads, and at every prefix of its journal, the payload at `p` and the occurrences read from `p`
+    together are exactly the occurrences written at `p`: for every message `m`,
     `count m (h(p)) + count m (reads(p)) = count m (writes(p))`. -/
 theorem message_provenance (hv : Valid4 M0) (h0 : ∀ p, payloadAt M0 p = 0)
     {s : DEMState W X U (ChannelName E0 X) (MessageMultiset Msg)} (h : CEMReachable ℓ M0 s) (n : Nat)
@@ -223,8 +223,7 @@ theorem message_provenance (hv : Valid4 M0) (h0 : ∀ p, payloadAt M0 p = 0)
   rw [← MessageMultiset.count_add, this]
 
 /-- Message provenance: every occurrence read from `p` was written at `p`, before it was read: at every
-    prefix of the journal, the occurrences of `m` read from `p` are at most those written at
-    `p`. -/
+    prefix of the journal, the occurrences of `m` read from `p` are at most those written at `p`. -/
 theorem read_occurrences_written (hv : Valid4 M0) (h0 : ∀ p, payloadAt M0 p = 0)
     {s : DEMState W X U (ChannelName E0 X) (MessageMultiset Msg)} (h : CEMReachable ℓ M0 s) (n : Nat)
     (p : Endpoint (ChannelName E0 X)) (m : Msg) :

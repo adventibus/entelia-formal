@@ -1,6 +1,6 @@
 /-
-  Entelia Atomic Execution Model — Proofs: executions under shifted payloads (`spec/execution.md`: locality
-  of steps, shift of payloads)
+  Entelia Atomic Execution Model — Proofs: executions under shifted payloads (`spec/execution.md`: shift of
+  payloads)
 
   Two states are *shifted by* `Δ` on a domain when they have the same owners and private data
   there and the payload of every endpoint `p` of the second is that of the first plus `Δ p`. An

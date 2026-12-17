@@ -1,8 +1,8 @@
 /-
-  Entelia-Core — Proofs: message provenance over a run (a Concrete Execution Model consequence, kept apart
-  from Core's theorems; `spec/core.md` formalization of the contracts)
+  Entelia-Core — Proofs: message provenance over a run (a consequence of the Concrete Execution Model, kept
+  apart from Core's theorems; `spec/core.md`: formalization of the contracts)
 
-  message provenance (`message_provenance`) counts occurrences over the journal of one state. This file adds
+  Message provenance (`message_provenance`) counts occurrences over the journal of one state. This file adds
   where each counted occurrence comes from, with the multiset occurrence semantics and no message
   identities:
   * `OriginFrom`: every record of the journal at trace index `t`, from position `p0` on, that

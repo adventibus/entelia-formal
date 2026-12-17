@@ -1,12 +1,12 @@
 /-
-  Entelia-Core — Proofs: provisioning correctness (`spec/core.md`: the provider contract, provisioned
-  child/V-2)
+  Entelia-Core — Proofs: provisioning correctness (`spec/core.md`: the provider contract, provisioned child
+  and its initial capabilities)
 
   Three facts, kept apart: the child's data was allowed by `Prov` (contract P, through
-  `ProvisioningEffect`); it is a typed initial state (Typed Program Model clause 4 for the provider's type,
-  `ChildrenTypedFor`); and the child is new, has that data and owns exactly `{q̄} ∪ {f_k} ∪ {h}`
-  after the commit (`spawned_child`, the structural correspondence of `childHeld` with
-  ownership, and the exactness clause of `ProvisioningEffect`).
+  `ProvisioningEffect`); it is a typed initial state (clause 4 of the Typed Program Model for the provider's
+  type, `ChildrenTypedFor`); and the child is new, has that data and owns exactly `{q̄} ∪ {f_k} ∪ {h}` after
+  the commit (`spawned_child`, the structural correspondence of `childHeld` with ownership, and the
+  exactness clause of `ProvisioningEffect`).
 -/
 
 import Entelia.Core.Contract.Statements
@@ -25,7 +25,7 @@ variable {W X U E0 Msg : Type} [DecidableEq U] [DecidableEq E0] [DecidableEq X]
 local notation "E" => ChannelName E0 X
 local notation "C" => MessageMultiset Msg
 
-/-- The provider contract, provisioned child/V-2 (`ProvisioningCorrectness`). -/
+/-- Provisioned child and its initial capabilities (`ProvisioningCorrectness`). -/
 theorem provisioning_correctness (I : Instance E C) (T : I.T → Prop) (M0 : RawState4 U E C)
     (env : EnvironmentClause E C) (P : Provider.Role E Msg) :
     ProvisioningCorrectness (W := W) I T M0 env P := by

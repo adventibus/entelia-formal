@@ -1,18 +1,18 @@
 /-
-  Entelia-SEL — Proofs: scope attenuation (`spec/sel.md`: the theorems of the library)
+  Entelia-SEL — Proofs: scope attenuation (`spec/sel.md`: Theorems)
 
   `scope_attenuation : ScopeAttenuation W`, the stated proposition, unchanged.
 
-  The history is linked from creation data whose scope record is `scope₀`, so commit `k + 1`
-  starts from the scope record commit `k` ended with (`finalScopes_eq_viewScopes`) and commit
-  `0` from `scope₀`. Each narrowing link satisfies `σ' ⊑ σ` by narrowing applied to the parent's
-  narrowing result (`narrows_le`), hence along every chain (`chain_le`). The invariant
-  `Origin` (every entry is initial or set by a narrowing link in an earlier commit, and is
-  reached from an initial entry by a chain) holds of every view and every final record, by scope retention
-  and narrowing (`origin_final`, `origin_view`). "Set once" holds although an entry may be removed: an
-  entry lasts until its end's channel is closed, and none is set for a channel closed earlier
-  (scope retention, `scope_forward`); operations within scope and attachment within scope give items 3–4;
-  scope compatibility gives item 5. Canonical names are not used.
+  The history is linked from creation data whose scope record is `scope₀`, so commit `k + 1` starts
+  from the scope record commit `k` ended with (`finalScopes_eq_viewScopes`) and commit `0` from
+  `scope₀`. Each narrowing link satisfies `σ' ⊑ σ` by narrowing applied to the parent's narrowing
+  result (`narrows_le`), hence along every chain (`chain_le`). The invariant `Origin` (every entry
+  is initial or set by a narrowing link in an earlier commit, and is reached from an initial entry
+  by a chain) holds of every view and every final record, by scope retention and narrowing
+  (`origin_final`, `origin_view`). "Set once" holds although an entry may be removed: an entry lasts
+  until its end's channel is closed, and none is set for a channel closed earlier (scope retention,
+  `scope_forward`); operations within scope and attachment within scope give items 3–4; scope
+  compatibility gives item 5. Canonical names are not used.
 -/
 
 import Entelia.SEL.Proofs.ToolRecord
@@ -103,8 +103,8 @@ def Origin (h : List (CommittedExecution E (MessageMultiset Msg))) (sc0 : Endpoi
 theorem origin_initial (sc0 : Endpoint E → Option Scope) : W.Origin h sc0 sc0 0 :=
   fun e σ he => ⟨Or.inl he, e, σ, he, .refl _⟩
 
-/-- If the view of commit `k` satisfies the invariant below `k`, its final record satisfies it
-    below `k + 1`: kept entries by scope retention, new entries by scope retention and narrowing. -/
+/-- If the view of commit `k` satisfies the invariant below `k`, its final record satisfies it below
+    `k + 1`: kept entries by scope retention, new entries by scope retention and narrowing. -/
 theorem origin_final (hc : W.Contract h) {sc0 : Endpoint E → Option Scope} {k : Nat}
     {cm : CommittedExecution E (MessageMultiset Msg)} (hk : h[k]? = some cm)
     {sc sc' : Endpoint E → Option Scope} (hv : W.viewScopes cm = some sc) (hf : W.finalScopes cm = some sc')

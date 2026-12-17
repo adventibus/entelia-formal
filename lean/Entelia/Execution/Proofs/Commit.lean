@@ -1,6 +1,5 @@
 /-
-  Entelia Atomic Execution Model — Proofs: one commit (stage step lemmas): identity across a commit and
-  replay correctness.
+  Entelia Atomic Execution Model — Proofs: one commit (identity across a commit, replay correctness)
 -/
 
 import Entelia.Execution.Proofs.Execution

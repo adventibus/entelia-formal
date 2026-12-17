@@ -1,7 +1,6 @@
 /-
-  Entelia Distributed Execution Model — Proofs: restorable points (`spec/distributed.md`: machine
-  transitions, restorable points and the Store's representation: evolution of restorable points, neutrality
-  of forget, full history without forget)
+  Entelia Distributed Execution Model — Proofs: restorable points (`spec/distributed.md`: evolution of
+  restorable points, neutrality of forget, full history without forget)
 -/
 
 import Entelia.Distributed.Proofs.Rights
@@ -15,25 +14,24 @@ set_option linter.unusedSectionVars false
 variable {W X U E C : Type} [DecidableEq U] [DecidableEq E] [CommMonoid C]
 variable {ℓ : C → C → Prop} {M0 : RawState4 U E C}
 
-/-- Restorable points and the Store's representation: `i` is a restorable point of `s`: a position of the
-journal that is not forgotten. -/
+/-- `i` is a restorable point of `s`: a position of the journal that is not forgotten. -/
 def Restorable (s : DEMState W X U E C) (i : Nat) : Prop := i ≤ s.k.J.length ∧ ¬ s.forgotten i
 
-/-! ## Neutrality of forget: forget is not an Atomic Execution Model transition -/
+/-! ## Neutrality of forget: not an Atomic Execution Model transition -/
 
 /-- Neutrality of forget: `forget` changes neither the Atomic Execution Model state, nor the rights, nor the
-issued identities. -/
+    issued identities. -/
 theorem forget_keeps {s s' : DEMState W X U E C} {i : Nat} (h : DEMStep ℓ M0 s (.forget i) s') :
     s'.k = s.k ∧ s'.right = s.right ∧ s'.issued = s.issued := by
   cases h; exact ⟨rfl, rfl, rfl⟩
 
 /-- Neutrality of forget: `forget` keeps the basis `(η, |J|)`: it is a stutter of the Atomic Execution
-Model. -/
+    Model. -/
 theorem forget_keeps_basis {s s' : DEMState W X U E C} {i : Nat} (h : DEMStep ℓ M0 s (.forget i) s') :
     Basis s'.k = Basis s.k := by
   rw [(forget_keeps h).1]
 
-/-! ## Evolution of restorable points: restorable points -/
+/-! ## Evolution of restorable points -/
 
 /-- Forgotten points lie within the journal. -/
 def ForgottenWithin (s : DEMState W X U E C) : Prop := ∀ f, s.forgotten f → f ≤ s.k.J.length
@@ -102,7 +100,8 @@ theorem restorable_forget {s s' : DEMState W X U E C} {i : Nat} (h : DEMStep ℓ
   · rintro ⟨hj, hn, hne⟩; exact ⟨⟨hj, hn⟩, hne⟩
   · rintro ⟨⟨hj, hn⟩, hne⟩; exact ⟨hj, hn, hne⟩
 
-/-- Evolution of restorable points, restore: the points up to `i` stay as they were; none above it remains. -/
+/-- Evolution of restorable points, restore: the points up to `i` stay as they were; none above it
+    remains. -/
 theorem restorable_restore {s s' : DEMState W X U E C} {i : Nat} (h : DEMStep ℓ M0 s (.restore i) s') (j : Nat) :
     Restorable s' j ↔ Restorable s j ∧ j ≤ i := by
   cases h with
@@ -118,7 +117,7 @@ theorem restorable_restore {s s' : DEMState W X U E C} {i : Nat} (h : DEMStep �
         exact hi0 (hij ▸ hf)
     · rintro ⟨⟨hjJ, hn⟩, hji⟩; exact ⟨⟨hji, hjJ⟩, fun hf => absurd hf hn⟩
 
-/-- Evolution of restorable points: restore is enabled only at a restorable point. -/
+/-- Evolution of restorable points: a restore is enabled only at a restorable point. -/
 theorem restore_restorable {s s' : DEMState W X U E C} {i : Nat} (h : DEMStep ℓ M0 s (.restore i) s') :
     Restorable s i := by
   cases h with
@@ -130,7 +129,7 @@ theorem restorable_rights {s s' : DEMState W X U E C} {l : Label W X U E C} (h :
     (j : Nat) : Restorable s' j ↔ Restorable s j := by
   rcases hl with ⟨_, _, _, rfl⟩ | ⟨_, _, _, rfl⟩ | ⟨_, rfl⟩ <;> cases h <;> exact Iff.rfl
 
-/-! ## Full history without forget: full history is the instance without forget -/
+/-! ## Full history is the instance without forget -/
 
 /-- Full history without forget: a transition other than `forget` forgets nothing new. -/
 theorem forgotten_step_sub {s s' : DEMState W X U E C} {l : Label W X U E C} (h : DEMStep ℓ M0 s l s')

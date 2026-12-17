@@ -1,15 +1,15 @@
 /-
-  Entelia-SEL — Proofs: call correspondence (`spec/sel.md`: the theorems of the library)
+  Entelia-SEL — Proofs: call correspondence (`spec/sel.md`: Theorems)
 
   `call_correspondence : CallCorrespondence ℓ M0 P`, the stated proposition, unchanged.
 
-  A retained commit's read through `p` is a read at `p̄` in its journal record (realization
-  under canonical names), and the record is in the journal at `t` (`retained_prefix`: a
-  commit retained at `t` keeps its journal prefix). Message provenance (`payload_provenance`) turns the read
-  occurrences into write occurrences at `p̄` in the journal at `t`, and `originFrom_of_run`
-  gives a commit retained at `t` that wrote one through `p̄` (`read_written`). For call correspondence this
-  gives the replier `S`, whose keyed grounding (method and principles) gives the read of `call(κ, q')`; the
-  same lemma traces that read back to a retained write through `c`, and (common executor contracts) gives
+  A retained commit's read through `p` is a read at `p̄` in its journal record (realization under
+  canonical names), and the record is in the journal at `t` (`retained_prefix`: a commit retained at
+  `t` keeps its journal prefix). Message provenance (`payload_provenance`) turns the read
+  occurrences into write occurrences at `p̄` in the journal at `t`, and `originFrom_of_run` gives a
+  commit retained at `t` that wrote one through `p̄` (`read_written`). In call correspondence this
+  gives the replier `S`, whose keyed grounding (conforming replier) gives the read of `call(κ, q')`;
+  the same lemma traces that read back to a retained write through `c`, and key uniqueness gives
   `q' = q`.
 -/
 
@@ -36,8 +36,8 @@ variable {tr : List (TraceStep W X U (ChannelName E0 X) (MessageMultiset Msg))}
 
 /-! ## Journals along a run -/
 
-/-- One Concrete Execution Model transition appends a record, restores a prefix (with that label), or keeps
-    the journal. -/
+/-- One Concrete Execution Model transition appends a record, restores a prefix (with that label),
+    or keeps the journal. -/
 theorem journal_cases {s s' : DEMState W X U E C} {l : Label W X U E C} (h : CEMStep ℓ M0 s l s') :
     (∃ r0, s'.k.J = s.k.J ++ [r0]) ∨ (∃ i, l = .restore i ∧ s'.k.J = s.k.J.take i) ∨ s'.k.J = s.k.J := by
   cases h with
@@ -199,8 +199,8 @@ theorem writeOccurrence_of_mem {h : List (CommittedExecution E C)} {c : Committe
 
 /-- **Reads are written, within the retained journal.** A read of `μ` through `p` in a commit
     retained at `t` has a matching write: some commit retained at `t`, in its own executor's
-    history, writes `μ` through `p̄`. Message provenance over the journal at `t`, which contains the reading
-    commit's record (`retained_prefix`), and `originFrom_of_run` for the writer. -/
+    history, writes `μ` through `p̄`. Message provenance over the journal at `t`, which contains the
+    reading commit's record (`retained_prefix`), and `originFrom_of_run` for the writer. -/
 theorem read_written (hrun : RunHypotheses ℓ M0 tr) (hcan : CanonicalNamesAll tr) {t : Nat} (ht : t ≤ tr.length)
     {cre : ExecutorIdentity U} {cm : CommittedExecution E C} (hcm : cm ∈ retainedHistory cre (tr.take t))
     {i : Nat} {p : Endpoint E} {u v : C} {μ : Msg} (hi : cm.steps[i]? = some (LocalStep.read p u v))
@@ -251,7 +251,7 @@ theorem call_correspondence (ℓ : MessageMultiset Msg → MessageMultiset Msg �
   obtain ⟨mo, hw, hmsg, -⟩ := writeOccurrence_of_mem hc' hi0 hμ0
   have hrep' : P.reply mo.message = some (κ, .ok r) := by rw [hmsg]; exact hrep
   obtain ⟨ro, q', hro, hcall, hle, hacc, cm', hcm', hRS⟩ := hKG mo κ r hw hrep'
-  -- the call `S` read was written through `c`, so it carries `q` (common executor contracts)
+  -- the call `S` read was written through `c`, so it carries `q` (key uniqueness)
   have hro' := hro
   obtain ⟨u2, v2, hs2, hcopy⟩ := hro'
   obtain ⟨c'', hc''i, hc''s⟩ := step_of_stepAt hs2

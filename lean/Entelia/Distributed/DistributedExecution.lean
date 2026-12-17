@@ -3,16 +3,15 @@
   transitions and distributed executions)
 
   Events applied by several parties, each acting on what it has received. An event is a Distributed
-  Execution Model transition with the choices its party made; it carries no record of the global history. The
-  events are given in one selected order, a list, with a relation `knows` on its positions:
-  `knows i j` when the party of event `j` has received event `i`. Neither is Distributed Execution Model
-  state.
+  Execution Model transition with the choices its party made; it carries no record of the global history.
+  The events are given in one selected order, a list, with a relation `knows` on its positions: `knows i j`
+  when the party of event `j` has received event `i`. Neither is Distributed Execution Model state.
 
-  `runOn S n` applies the events at the positions `< n` that `S` selects, in list order, from
-  `s₀`. Each event's effect is the Distributed Execution Model transition's: an acquire observes the run's
-  state, a commit is realized from the run's arrivals with its party's allocation choices, and the right
-  follows `NextRight`. It is a total function; no legality is assumed. The information of event `j` is
-  the run of the events it knows (`info`): what its party has received, not what it keeps.
+  `runOn S n` applies the events at the positions `< n` that `S` selects, in list order, from `s₀`. Each
+  event's effect is the Distributed Execution Model transition's: an acquire observes the run's state, a
+  commit is realized from the run's arrivals with its party's allocation choices, and the right follows
+  `NextRight`. It is a total function; no legality is assumed. The information of event `j` is the run of
+  the events it knows (`info`): what its party has received, not what it keeps.
 
   A segment is valid (`ValidSegment`) when every event is a Distributed Execution Model transition on its
   information, and the events it does not know are compatible with it. The conditions are sufficient, not
@@ -27,9 +26,9 @@ namespace Entelia.Distributed
 open Entelia.Foundation Entelia.Execution
 
 /-- An event of a distributed execution: a Distributed Execution Model transition with its party's choices.
-    A commit carries its actor, its local execution, its party's realized record (used for its
-    allocation choices only) and the view after the commit (`none` when the
-    executor ends). An empty commit carries its actor and the context it declares done. -/
+    A commit carries its actor, its local execution, its party's realized record (used for its allocation
+    choices only) and the view after the commit (`none` when the executor ends). An empty commit carries its
+    actor and the context it declares done. -/
 inductive Event (W X U E C : Type) where
   | acquire (cre : ExecutorIdentity U) (w : W) (x : X) (a : U)
   | release (cre : ExecutorIdentity U) (w : W) (x : X)
@@ -204,9 +203,8 @@ structure CoherentSegment (M0 : RawState4 U E C) (s0 : DEMState W X U E C)
   identity : ∀ i j ei ej y, es[i]? = some ei → es[j]? = some ej → knows i j → ej.actor = some y →
     (∃ t ∈ ei.steps, CreatesOrEnds t y) → ∀ k ek, k < i → es[k]? = some ek → ek.IsCommit → knows k j
 
-/-- A valid restore-free segment from `s₀`, in the selected order `es`, with the knowledge
-    relation `knows`: a coherent segment whose every event is a Distributed Execution Model transition on its
-    information. -/
+/-- A valid restore-free segment from `s₀`, in the selected order `es`, with the knowledge relation `knows`:
+    a coherent segment whose every event is a Distributed Execution Model transition on its information. -/
 structure ValidSegment (ℓ : C → C → Prop) (M0 : RawState4 U E C) (s0 : DEMState W X U E C)
     (es : List (Event W X U E C)) (knows : Nat → Nat → Bool) : Prop extends CoherentSegment M0 s0 es knows where
   /-- Every event is a Distributed Execution Model transition on its information, for its executor. -/

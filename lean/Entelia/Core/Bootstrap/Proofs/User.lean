@@ -1,7 +1,7 @@
 /-
   Entelia-Core — Proofs: the User (`spec/core.md`: the User program)
 
-  * program refinement for the User: its program is a well-formed Standard Program (`user_wellFormed`).
+  * Program refinement for the User: its program is a well-formed Standard Program (`user_wellFormed`).
   * Program-level provenance: channel events leave the User's state unchanged (`user_channel_event`),
     external events append their items (`user_external_event`); every item of the state an intake
     reaches was in the decoded state or came with an external event of that intake
@@ -9,7 +9,7 @@
     of that state (`user_write_request`, `user_provenance`).
   * Retention: the User's commits keep `e₀⁺` (`user_keeps_e0`), so in every state of a Concrete Execution
     Model run in which the User conforms with canonical names, restores included, the User owns `e₀⁺`
-    (`user_retention`, from Concrete Execution Model's `registry_entries_owned` with the constant entry
+    (`user_retention`, from the Concrete Execution Model's `registry_entries_owned` with the constant entry
     `e₀⁺`).
 -/
 
@@ -136,9 +136,9 @@ theorem user_write_request {Λ : LocalView E C} {w : List (LocalStep E C)} (hB :
       · simp at hw
       · exact absurd hw List.not_mem_nil
 
-/-- Program-level provenance (the User program): every write of a User commit is on `e₀⁺` and is the request
-    of an item that was in the User's decoded state or came with an external event the commit
-    took in; channel events contribute no item (`user_channel_event`). -/
+/-- Program-level provenance: every write of a User commit is on `e₀⁺` and is the request of an item that
+    was in the User's decoded state or came with an external event the commit took in; channel events
+    contribute no item (`user_channel_event`). -/
 theorem user_provenance {Λ : LocalView E C} {w : List (LocalStep E C)} (hB : (A.userProgram I τ).Translation Λ w)
     {p : Endpoint E} {d v : C} (hw : LocalStep.write p d v ∈ w) :
     p = A.e0 ∧ ∃ (x0 : List (AdminItem N E K)) (evs : List (InputEvent E C (List (AdminItem N E K))))
@@ -188,9 +188,9 @@ def StepConformsTo {τ : I.T} (P : StandardProgram I τ) (c : ExecutorIdentity U
   ∀ w x n lw, l = .commit c w x n lw → ∀ r, s.right c = some r →
     (lw = [] ∨ P.Translation r.view lw) ∧ CanonicalNames r.id r.count 1 lw
 
-/-- Retention (the User program): in every state of a Concrete Execution Model run in which the User `u₀`
-    conforms with canonical names, from an initial state where it owns `e₀⁺`, the User owns `e₀⁺` while it
-    is live. Worker faults and restores included; nothing is assumed of other executors. -/
+/-- Retention: in every state of a Concrete Execution Model run in which the User `u₀` conforms with
+    canonical names, from an initial state where it owns `e₀⁺`, the User owns `e₀⁺` while it is live. Worker
+    faults and restores included; nothing is assumed of other executors. -/
 theorem Bootstrap.user_retention (A : Bootstrap.UserRootParams N (ChannelName E0 X) K C) {τ : I.T} (hv : Valid4 M0) {u0 : U}
     (h0 : ownerOf M0 A.e0 = some u0) {s : DEMState W X U (ChannelName E0 X) C}
     (hs : StateMachine.Steps ⟨fun s s' => ∃ l, CEMStep I.ℓ M0 s l s' ∧

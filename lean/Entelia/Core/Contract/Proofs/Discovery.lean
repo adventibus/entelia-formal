@@ -1,5 +1,6 @@
 /-
-  Entelia-Core — Proofs: discovery (`spec/core.md`: the registry contract, discovery by lookup/R-5′)
+  Entelia-Core — Proofs: discovery (`spec/core.md`: the registry contract, discovery by lookup and of a
+  retained peer)
 
   In the registry's lookup commit the effect steps are the dup across the entry `q` and the
   transfer of its new end `g` over `cb`. The dup gives `ḡ` to the owner of `q̄` at that step
@@ -20,7 +21,7 @@ variable {W X U E0 Msg : Type} [DecidableEq U] [DecidableEq E0] [DecidableEq X] 
 local notation "E" => ChannelName E0 X
 local notation "C" => MessageMultiset Msg
 
-/-- The registry contract, discovery by lookup and discovery of a retained peer (`DiscoveryCorrectness`). -/
+/-- Discovery by lookup and of a retained peer (`DiscoveryCorrectness`). -/
 theorem discovery_correctness {N K : Type} (ℓ : C → C → Prop) (M0 : RawState4 U E C)
     (R : Registry.Role N K E Msg) : DiscoveryCorrectness (W := W) ℓ M0 R := by
   intro tr creR j Λ lw m cb g S n i i' q f σ creA creP hrun hcan hcom _ hlook hi hi' hiS hi'S hno

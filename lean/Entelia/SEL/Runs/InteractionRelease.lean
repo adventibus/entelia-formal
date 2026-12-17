@@ -2,12 +2,12 @@
   Entelia-SEL — Run: a reclaimed interaction, a delegated response and what an observer keeps
   (`spec/sel.md`: the User Interaction contract, response correctness, formalization choices)
 
-  A Concrete Execution Model run of an asker, a User Interaction service and alice's User executor, which
-  lets bob respond. The asker calls `ask(10)`; the service records it under a new identity `ι₁` and
-  prompts; the User executor admits bob's input and, in a later commit, writes the response on its
-  delegated connection; the service resolves `ι₁` with `(bob, 7)`, replies, and tells the outcome on
-  `ι₁`; the User executor records what it read; the asker releases its key; and the service removes
-  the entry together with its identity and responder.
+  A Concrete Execution Model run of an asker, a User Interaction service and alice's User executor,
+  which lets bob respond. The asker calls `ask(10)`; the service records it under a new identity
+  `ι₁` and prompts; the User executor admits bob's input and, in a later commit, writes the response
+  on its delegated connection; the service resolves `ι₁` with `(bob, 7)`, replies, and tells the
+  outcome on `ι₁`; the User executor records what it read; the asker releases its key; and the
+  service removes the entry together with its identity and responder.
 
   The contracts (`service_contract`, `user_contract`) are proved on the retained histories, and the
   general theorems are applied at the end of the run, when the service no longer records the
@@ -637,7 +637,8 @@ theorem record_at (n : Nat) (κ : Unit) : (stateOf n).record e0n κ = entry n :=
   exact ite_eq_left rfl
 theorem record_other {cb : Endpoint E} (h : cb ≠ e0n) (n : Nat) (κ : Unit) : (stateOf n).record cb κ = none := ite_eq_right h
 
-/-- **The Tool contract for the service**, with its result removed in the commit that reads the release. -/
+/-- **The Tool contract for the service**, with its result removed in the commit that reads the
+    release. -/
 theorem service_tool : UI.tool.Contract (retainedHistory creS (tr.take T)) where
   decode cm hm := by
     obtain ⟨k, hk⟩ := List.mem_iff_getElem?.1 hm
@@ -718,8 +719,8 @@ theorem service_tool : UI.tool.Contract (retainedHistory creS (tr.take T)) where
     rcases mo with ⟨_, μ, _⟩
     cases μ <;> cases hr
 
-/-- **The User Interaction contract for the service**: the identity and the responder last as long as the
-entry. -/
+/-- **The User Interaction contract for the service**: the identity and the responder last as long
+as the entry. -/
 theorem service_contract : UI.Contract (retainedHistory creS (tr.take T)) where
   tool := service_tool
   nonRepeatable := rfl
@@ -836,8 +837,7 @@ theorem user_contract : Ux.Contract (retainedHistory creU (tr.take T)) where
   delegation _ _ _ _ _ _ h hn := absurd h hn
   routes _ _ _ _ _ _ h := h.elim
 
-/-- The User executor writes a response only for an input it recorded (the User Interaction contract,
-delegated path). -/
+/-- The User executor writes a response only for an input it recorded (the delegated path). -/
 theorem user_responses : Ux.ResponsesAuthorized UI.response UI.responseOf UI.respond (retainedHistory creU (tr.take T)) := by
   intro cm hm p μ ι u r hresp hw
   rcases writes hm hw with ⟨h, -⟩ | ⟨h, -⟩ | ⟨h, -⟩ | ⟨-, hv, -, -, rfl⟩
@@ -931,9 +931,9 @@ theorem resolved_once {d : Nat} {cd : CommittedExecution E D} {cb : Endpoint E} 
     (Nat.le_refl _) hl h0 hc 1 _ e0n () ι1 10 2 7 (by rw [histS]; rfl) resolves).2.2 d cd cb κ ι1 q u r hd hr (.inl rfl)
   exact ⟨h1, h2, h3, h4, h5⟩
 
-/-- **The resolution was authorized through a delegation** (response correctness (b)): the service accepted
-    the response through its delegation end, and `ResponseProvenance` names the executor, its
-    admission commit and the delegation. -/
+/-- **The resolution was authorized through a delegation** (response correctness (b)): the service
+    accepted the response through its delegation end, and `ResponseProvenance` names the executor,
+    its admission commit and the delegation. -/
 theorem authorized_by_delegation :
     UI.mayRespond 10 2 ∧ ∃ p μ, UI.delegationEnd Λ11.data p ∧ UI.response μ = some (ι1, 2, 7) ∧
       ResponseProvenance M0 Ux UI.responseOf UI.respond tr T creS ⟨11, 4, Λ11, lw5⟩ p μ ι1 2 7 := by

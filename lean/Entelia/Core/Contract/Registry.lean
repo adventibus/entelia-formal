@@ -1,5 +1,6 @@
 /-
-  Entelia-Core — Contracts: the Registry contract R (`spec/core.md`: the Generic Registry contract)
+  Entelia-Core — Contracts: the Registry contract R (`spec/core.md`: the Generic Registry, the registry
+  contract)
 
   Interpretations `entry` (entries, a partial map from names, so names are distinct) and `Res`
   (reserved endpoints), and the registry's policies `Allow` and `Prov` (its provider part):
@@ -37,16 +38,16 @@ variable {Msg : Type} [DecidableEq Msg]
 
 namespace Registry
 
-/-- The Generic Registry: registry requests, with names `N` and creation kinds `K`. -/
+/-- The registry requests, with names `N` and creation kinds `K`. -/
 inductive Request (N K E : Type) where
   | create (n : N) (k : K)
   | register (n : N) (f : Endpoint E)
   | unregister (n : N)
   | lookup (n : N)
 
-/-- The Generic Registry contract: registry role. `entry d n` is the entry of name `n` in data `d`, `Res d`
-    its reserved endpoints (state-dependent), `Allow` its acceptance policy at the read, `prov`
-    its provider part (`Prov` for Create and for ordinary provisioning). -/
+/-- A registry role. `entry d n` is the entry of name `n` in data `d`, `Res d` its reserved endpoints
+    (state-dependent), `Allow` its acceptance policy at the read, `prov` its provider part (`Prov` for
+    Create and for ordinary provisioning). -/
 structure Role (N K E Msg : Type) where
   request : Msg → Option (Request N K E)
   entry : MessageMultiset Msg → N → Option (Endpoint E)
@@ -61,24 +62,25 @@ variable (R : Role N K E Msg)
 /-- `p` is designated by data `d`: an entry or reserved. -/
 def Designates (d : MessageMultiset Msg) (p : Endpoint E) : Prop := (∃ n, R.entry d n = some p) ∨ R.reserved d p
 
-/-- Registry local invariant: no entry is reserved. (Names are distinct because `entry` is a partial map.) -/
+/-- Registry local invariant: no entry is reserved. (Names are distinct because `entry` is a partial
+    map.) -/
 def EntriesUnreserved (d : MessageMultiset Msg) : Prop := ∀ n p, R.entry d n = some p → ¬ R.reserved d p
 
-/-- The Generic Registry: `Initial`, the local part of RInit: on initial data, no entry is reserved. The
-    ownership part (every initial entry is given by the creating commit) is a hypothesis of registry
-    ownership consistency on that commit, not a property of the data. -/
+/-- `Initial`, the local part of RInit: on initial data, no entry is reserved. The ownership part (every
+    initial entry is given by the creating commit) is a hypothesis of registry ownership consistency on that
+    commit, not a property of the data. -/
 def Initial (d : MessageMultiset Msg) : Prop := EntriesUnreserved R d
 
-/-- The environment representation of a registry type, from its RegistryRef `registryRef`: registry
-    data, with its entries and reserved endpoints (for the acceptance clause of the initial environment
+/-- The environment representation of a registry type, from its RegistryRef `registryRef`: registry data,
+    with its entries and reserved endpoints (for the acceptance clause of the initial environment
     contract). -/
 def environment (ref : MessageMultiset Msg → Option (RegistryRef E)) : EnvironmentInterpretation E (MessageMultiset Msg) :=
   ⟨ref, fun _ => True, fun d p => ∃ n, R.entry d n = some p, R.reserved⟩
 
 /-! ### 1. Consistency -/
 
-/-- The registry contract (1), on one local execution: if every designated endpoint is in the view, it still
-    is at the end; and `EntriesUnreserved` is kept. -/
+/-- Consistency, clause 1 of the registry contract, on one local execution: if every designated endpoint is
+    in the view, it still is at the end; and `EntriesUnreserved` is kept. -/
 def Consistent (ℓ : MessageMultiset Msg → MessageMultiset Msg → Prop) (Λ : LocalView E (MessageMultiset Msg))
     (lw : List (LocalStep E (MessageMultiset Msg))) : Prop :=
   ∀ Λ', LocalExecution ℓ Λ lw (some Λ') →
@@ -87,14 +89,13 @@ def Consistent (ℓ : MessageMultiset Msg → MessageMultiset Msg → Prop) (Λ 
 
 /-! ### 3. Lookup is fresh binding -/
 
-/-- The registry contract (3): `ResultOf(lookup(n), c, {g}, S)`: `S` is a dup across `q`, with `(n, q)` an
-    entry of a committed table of that commit (at its start, or at its end), and the transfer
-    of its new end `g` over `cb = c̄`. An entry that exists only inside the commit is not
-    registry state. If the commit changes the binding of `n` from `q₁` to `q₂`, a lookup of
-    `n` in it may bind to either: which one is the program's choice, and Core claims no
-    ordering between a lookup and a change in the same commit. A connection through an entry
-    that exists only inside a commit is legal the Concrete Execution Model, but it is not this contract's
-    lookup. -/
+/-- Lookup, clause 3 of the registry contract: `ResultOf(lookup(n), c, {g}, S)`: `S` is a dup across `q`,
+    with `(n, q)` an entry of a committed table of that commit (at its start, or at its end), and the
+    transfer of its new end `g` over `cb = c̄`. An entry that exists only inside the commit is not registry
+    state. If the commit changes the binding of `n` from `q₁` to `q₂`, a lookup of `n` in it may bind to
+    either: which one is the program's choice, and Core claims no ordering between a lookup and a change in
+    the same commit. A connection through an entry that exists only inside a commit is legal in the Concrete
+    Execution Model, but it is not this contract's lookup. -/
 def LookupEffect (m : Msg) (cb : Endpoint E) (Ns : List (Endpoint E)) (Λ : LocalView E (MessageMultiset Msg))
     (lw : List (LocalStep E (MessageMultiset Msg))) (S : List Nat) : Prop :=
   ∃ n, R.request m = some (.lookup n) ∧
@@ -108,10 +109,10 @@ def finalView (Λ : LocalView E (MessageMultiset Msg)) (lw : List (LocalStep E (
     Option (LocalView E (MessageMultiset Msg)) :=
   viewAfterSteps Λ lw
 
-/-- The effects of a registry Create: provisioning by its provider part with no handover
-    (environment clause: a self environment or the creator's environment), spawn at index `i`, spawn end
-    `q`, steps `S`; and, on the committed table, the entry `(n, q)` is present at the end of the commit and
-    was not at its start (`q` is new, so `n` was not bound to it). -/
+/-- The effects of a registry Create: provisioning by its provider part with no handover (a self environment
+    or the creator's environment), spawn at index `i`, spawn end `q`, steps `S`; and, on the committed
+    table, the entry `(n, q)` is present at the end of the commit and was not at its start (`q` is new, so
+    `n` was not bound to it). -/
 def CreateEffect (ρE : EnvironmentInterpretation E (MessageMultiset Msg)) (m : Msg) (n : N) (Λ : LocalView E (MessageMultiset Msg))
     (lw : List (LocalStep E (MessageMultiset Msg))) (S : List Nat) (i : Nat) (q : Endpoint E) : Prop :=
   Provider.ProvisioningEffectAt (CreationEnvironment ρE) R.provider m none [] Λ lw S i q ∧
@@ -133,10 +134,9 @@ def UnregisterEffect (m : Msg) (Λ : LocalView E (MessageMultiset Msg)) (lw : Li
     ∃ Λ', finalView Λ lw = some Λ' ∧ R.entry Λ'.data n = none
 
 /-- `ResultOf` of the registry role, for policy-conforming answers: a lookup is fresh binding; an ok-answer
-    to a Create reports nothing and has the Create's provisioning steps and its committed entry;
-    Register and Unregister have their committed change of the table; ordinary provisioning
-    is the
-    provider part's `ResultOf` (the Generic Registry table). All judged on the committed table. -/
+    to a Create reports nothing and has the Create's provisioning steps and its committed entry; Register
+    and Unregister have their committed change of the table; ordinary provisioning is the provider part's
+    `ResultOf` (`spec/core.md`: the Generic Registry). All judged on the committed table. -/
 def Result (ρE : EnvironmentInterpretation E (MessageMultiset Msg)) : ResultRelation E Msg := fun m cb Ns Λ lw S =>
   LookupEffect R m cb Ns Λ lw S ∨
   (∃ n k i q, R.request m = some (.create n k) ∧ Ns = [] ∧ CreateEffect R ρE m n Λ lw S i q) ∨
@@ -161,13 +161,12 @@ def IsChannelOperation : LocalStep E (MessageMultiset Msg) → Prop
   | .spawn .. | .duplicate .. | .transfer .. | .close .. => True
   | _ => False
 
-/-- The registry contract (2): the assignment of additions on a history `h`, judged on committed tables: each
-    addition `(k, n)` (commit `k` adds an entry of name `n`) gets a read occurrence of an
-    accepted request, in commit `k` or earlier, and, for a Create, its effect steps `cs k n`
-    with spawn index `sp k n` in commit `k`; a Register adds an endpoint owned and not
-    reserved at the end of commit `k`. Distinct additions get distinct request occurrences,
-    and different Creates in one commit share no channel operation (Registry contract,
-    unchanged by the policy-conforming answers simplification). -/
+/-- Additions, clause 2 of the registry contract: the assignment of additions on a history `h`, judged on
+    committed tables: each addition `(k, n)` (commit `k` adds an entry of name `n`) gets a read occurrence
+    of an accepted request, in commit `k` or earlier, and, for a Create, its effect steps `cs k n` with
+    spawn index `sp k n` in commit `k`; a Register adds an endpoint owned and not reserved at the end of
+    commit `k`. Distinct additions get distinct request occurrences, and different Creates in one commit
+    share no channel operation. -/
 structure AdditionAssignment (ρE : EnvironmentInterpretation E (MessageMultiset Msg)) (h : List (CommittedExecution E (MessageMultiset Msg))) where
   request : Nat → N → MessageOccurrence Msg
   spawnIndex : Nat → N → Nat
@@ -184,9 +183,9 @@ structure AdditionAssignment (ρE : EnvironmentInterpretation E (MessageMultiset
   disjoint : ∀ k c n n' p p', h[k]? = some c → Adds R c n p → Adds R c n' p' → n ≠ n' →
     ∀ (i : Nat), ∀ t, c.steps[i]? = some t → IsChannelOperation t → i ∈ effect k n → i ∉ effect k n'
 
-/-- The registry contract (contract R) on the registry's retained history: consistency in every commit,
-    additions only from accepted requests, policy-conforming answers for its own requests (registry requests
-    and its provider part's) with fresh-binding lookup, and the stop contract for its requests. -/
+/-- The registry contract R, on the registry's retained history: consistency in every commit, additions only
+    from accepted requests, policy-conforming answers for its own requests (registry requests and its
+    provider part's) with fresh-binding lookup, and the stop contract for its requests. -/
 def Contract (π : Protocol E Msg) (ρE : EnvironmentInterpretation E (MessageMultiset Msg)) (ℓ : MessageMultiset Msg → MessageMultiset Msg → Prop)
     (h : List (CommittedExecution E (MessageMultiset Msg))) : Prop :=
   (∀ c ∈ h, Consistent R ℓ c.view c.steps) ∧ Nonempty (AdditionAssignment R ρE h) ∧

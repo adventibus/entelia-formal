@@ -1,20 +1,20 @@
 /-
-  Entelia-SEL — Proofs: member record soundness (member record grounding), migration correctness (d) (Attach
-  grounding), response correctness (b) delegated (delegated response grounding)
-  (`spec/sel.md`: the member record, member migration, the User Interaction contract)
+  Entelia-SEL — Proofs: member record soundness, migration correctness (d), and response correctness
+  (b) for delegated responses (`spec/sel.md`: Member record, Member migration, User Interaction
+  service)
 
   `member_record_grounding`, `attach_grounding`, `delegated_response_grounding`: the stated
-  propositions (migration correctness (d) and response correctness (b) carry a distinct-executor
-  hypothesis).
+  propositions (those of migration correctness (d) and response correctness (b) carry a
+  distinct-executor hypothesis).
 
-  * member record soundness: member record is linked from data with no member records, so a backward search
-    finds the commit that added `e` (`member_introduced`): an Attach, or a `member` notice read
-    through `e`. The notice was written through `ē` by a retained commit (message provenance,
-    `read_written_at_or_before`); retention of the writer's environment and of the registry's end
-    over the interval gives the parent relation at `j` (Core's `reg`).
-  * migration correctness (d), response correctness (b): the message read was written through the other end
-    by a strictly earlier retained commit of another executor (`read_written_earlier`), whose retained
-    history satisfies `MovedInDetach` (resp. `ResponsesAuthorized`).
+  * Member record soundness: the member record is linked from data with no member records, so a
+    backward search finds the commit that added `e` (`member_introduced`): an Attach, or a `member`
+    notice read through `e`. The notice was written through `ē` by a retained commit (message
+    provenance, `read_written_at_or_before`); retention of the writer's environment and of the
+    registry's end over the interval gives the parent relation at `j` (Core's `reg`).
+  * Migration correctness (d), response correctness (b): the message read was written through the
+    other end by a strictly earlier retained commit of another executor (`read_written_earlier`),
+    whose retained history satisfies `MovedInDetach` (resp. `ResponsesAuthorized`).
 -/
 
 import Entelia.SEL.Proofs.RunOrder
@@ -82,7 +82,7 @@ local notation "C" => MessageMultiset Msg
 
 variable {N K Key Req : Type}
 
-/-- **Member record soundness (member record grounding)**, the stated proposition `MemberRecordGrounding`. -/
+/-- **Member record soundness**, the stated proposition `MemberRecordGrounding`. -/
 theorem member_record_grounding (ℓ : C → C → Prop) (M0 : RawState4 U E C) (ρM : EnvironmentInterpretation E C)
     (R : StandardRegistry N K E Msg Key Req) : MemberRecordGrounding (W := W) ℓ M0 ρM R := by
   intro tr j creR cm Λ' e hrun hcan hj ⟨v, hl, hv⟩ hM hlast hf he
@@ -98,7 +98,7 @@ theorem member_record_grounding (ℓ : C → C → Prop) (M0 : RawState4 U E C) 
     exact ⟨href, hown, by rw [Endpoint.dual_dual]; exact hR⟩
   · exact .inl ⟨cmi, hcmi, hatt⟩
 
-/-- **Migration correctness (d) (Attach grounding)**, the stated proposition `AttachGrounding`. -/
+/-- **Migration correctness (d), the Attach is grounded**, the stated proposition `AttachGrounding`. -/
 theorem attach_grounding (ℓ : C → C → Prop) (M0 : RawState4 U E C) (R : StandardRegistry N K E Msg Key Req) :
     AttachGrounding (W := W) ℓ M0 R := by
   intro tr j creR2 cm e hrun hcan hj hcm hdet μ qb μm _ hmoved hread hself
@@ -109,7 +109,8 @@ theorem attach_grounding (ℓ : C → C → Prop) (M0 : RawState4 U E C) (R : St
   obtain ⟨htr, hoff, ro, hro, hcons, hle⟩ := hMD k cms hk qb.dual μm μ e hmoved hw
   exact ⟨creS, k, cms, hk, hlt, htr, hoff, ro, hro, hcons, hle⟩
 
-/-- **Response correctness (b), delegated responses**, the stated proposition `DelegatedResponseGrounding`. -/
+/-- **Response correctness (b), delegated responses**, the stated proposition
+    `DelegatedResponseGrounding`. -/
 theorem delegated_response_grounding {K Usr Cl Q Key Inp Rcpt Act Tgt Ans : Type} (ℓ : C → C → Prop)
     (M0 : RawState4 U E C) (Ux : UserExecutor E Msg K Usr Cl Q Key Inp Rcpt Act Tgt)
     (response : Msg → Option (E × Usr × Ans)) (responseOf : Inp → Option (E × Ans)) (respond : E → Q) :

@@ -1,18 +1,18 @@
 /-
-  Entelia-SEL — Realization run the resolution runs (`spec/sel.md`: the acceptance runs)
+  Entelia-SEL — Realization run, the resolution runs (`spec/sel.md`: Acceptance runs)
 
-  The standard registry witness (the standard registry to hierarchical resolution,
-  `StandardRegistryWitness`) resolving names over a parent registry. A Concrete Execution Model instance
-  with two types, both Standard Programs: the standard registry, with forwarding policy
-  `Fwd(Λ, ρ, n) ⟺ n ≠ denied`, every resolve accepted and no migration (`MigAllow = ⊥`), and a scripted
-  client (a witness choice, not an SEL concept) that writes resolve calls and records the replies it reads.
+  The standard registry witness (`StandardRegistryWitness`) resolving names over a parent registry.
+  A Concrete Execution Model instance with two types, both Standard Programs: the standard registry,
+  with forwarding policy `Fwd(Λ, ρ, n) ⟺ n ≠ denied`, every resolve accepted and no migration
+  (`MigAllow = ⊥`), and a scripted client (a witness choice, not an SEL concept) that writes resolve
+  calls and records the replies it reads.
 
-  The initial configuration (a configuration a provisioning reaches; run the bootstrap run shows
-  provisioning by configuration): the client `c` (`0`), a registry `R₁` (`1`) with an empty
-  table and RegistryRef `Endpoint(e₁⁺)`, a parent registry `R₀` (`2`) with the entry
-  `model ↦ e₂⁺` and no environment, and the Model Provider `m` (`3`, a client that never
-  runs). Channels: `e₀` (`c` holds `e₀⁺`, `R₁` holds `e₀⁻`), `e₁` (`R₁` holds `e₁⁺`, `R₀`
-  holds `e₁⁻`), `e₂` (`R₀` holds `e₂⁺`, `m` holds `e₂⁻`). The run (29 Concrete Execution Model transitions):
+  The initial configuration (a configuration a provisioning reaches; the bootstrap run shows
+  provisioning by configuration): the client `c` (`0`), a registry `R₁` (`1`) with an empty table
+  and RegistryRef `Endpoint(e₁⁺)`, a parent registry `R₀` (`2`) with the entry `model ↦ e₂⁺` and no
+  environment, and the Model Provider `m` (`3`, a client that never runs). Channels: `e₀` (`c` holds
+  `e₀⁺`, `R₁` holds `e₀⁻`), `e₁` (`R₁` holds `e₁⁺`, `R₀` holds `e₁⁻`), `e₂` (`R₀` holds `e₂⁺`, `m`
+  holds `e₂⁻`). The run (29 Concrete Execution Model transitions):
   1–3. `c` writes `call(1, resolve(model, 1))` and `call(2, resolve(model, 1))`;
   4–7. `R₁` reads each, finds no entry, and forwards it through `e₁⁺`, with the fresh keys
      `0` and `1` (two outstanding forwards, recorded in `F`);
@@ -29,12 +29,12 @@
   27–29. `R₁` passes `notFound` on to the request with key `5`.
 
   Computed on the run: `outstanding_forwards`, `own_bindings`, `bindings_connect_model`,
-  `denied_refused`, `budget_zero_local`, `later_forward_new_key`, `other_not_found`.
-  Applications of the general theorems: program refinement (`programs`), type stability (`typed_run`), and
-  the standard registry contract for both registries on their retained histories at every prefix of the
+  `denied_refused`, `budget_zero_local`, `later_forward_new_key`, `other_not_found`. Applications of
+  the general theorems: program refinement (`programs`), type stability (`typed_run`), and the
+  standard registry contract for both registries on their retained histories at every prefix of the
   run (`registry_satisfies_contract_throughout`, `parent_satisfies_contract_throughout`).
 
-  The other the resolution runs cases (a cyclic parent graph, `Fwd = ⊥`, a delayed answer) are in
+  The other cases of the resolution runs (a cyclic parent graph, `Fwd = ⊥`, a delayed answer) are in
   `Forwarding.lean`.
 -/
 
@@ -465,8 +465,8 @@ theorem reg_program_eq : I.program .reg = W.registryProgram I Ty.reg := by
 theorem cl_program_eq : I.program .cl = (clP.reindex I Ty.cl).Translation :=
   (StandardProgram.reindex_translation (P := clP) (I' := I) (τ' := Ty.cl) rfl).symm
 
-/-- Program refinement for this instance: the client and the standard registry are Typed Program Model
-types. -/
+/-- Program refinement for this instance: the client and the standard registry are types of the
+    Typed Program Model. -/
 theorem programs : I.WellFormed where
   observable
     | .cl, _, _, w, h => by rw [cl_program_eq]; exact StandardProgram.translation_agree_iff clWellFormed h w
@@ -1381,9 +1381,9 @@ theorem runHypotheses : RunHypotheses ℓ M0 tr := ⟨coreRun, valid_M0, payload
 
 /-! ## The standard registry contract on the run (applications of the general theorem) -/
 
-/-- **The standard registry to member migration on the run for `R₁`**: admin authority provenance, grounded
-    resolve answers, the forward rule with fresh keys and the record `F`, the member record and the migration
-    rules hold on `R₁`'s retained history at every prefix of the run
+/-- **The standard registry contract on the run for `R₁`**: admin authority provenance, grounded
+    resolve answers, the forward rule with fresh keys and the record `F`, the member record and the
+    migration rules hold on `R₁`'s retained history at every prefix of the run
     (`StandardRegistryWitness.satisfies_contract_throughout`). -/
 theorem registry_satisfies_contract_throughout : SatisfiedThroughout (fun h => W.registry.Contract h) creR1 tr := by
   refine StandardRegistryWitness.satisfies_contract_throughout (I := I) (τ := Ty.reg) coreRun valid_M0 regDec_enc

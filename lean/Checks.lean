@@ -250,9 +250,9 @@ end Entelia.Foundation.Checks
 /-! ## Atomic Execution Model definition checks (`spec/execution.md`)
 
 The theorems are stated as propositions in `Entelia.Execution.Statements` and
-`Entelia.Distributed.Statements`. Proved: every Atomic Execution Model theorem of the theorems on atomic
-execution except the optional reverse refinement, and every Distributed Execution Model theorem of the view
-relation, realization and the guarantees of distributed execution. -/
+`Entelia.Distributed.Statements`. Proved: every theorem of the Atomic Execution Model except the
+optional reverse refinement, and the theorems of the Distributed Execution Model on the view
+relation, realization and its guarantees. -/
 
 #print axioms Entelia.Execution.legalStep_rawStep5
 #print axioms Entelia.Execution.legalPath_steps
@@ -281,14 +281,15 @@ relation, realization and the guarantees of distributed execution. -/
 #print axioms Entelia.Execution.identitiesPath_executor_reindex
 #print axioms Entelia.Execution.restriction_reachable
 
--- Concrete run: concrete run
+-- Concrete run
 #print axioms Entelia.Execution.Run.run
 #print axioms Entelia.Execution.Run.run_valid
 #print axioms Entelia.Execution.Run.name_reuse
 #print axioms Entelia.Execution.Run.discarded_unresolved
 #print axioms Entelia.Execution.Run.final_identities
 
--- Worker semantics: semantic preservation, executability after a commit, no silent removal, at most one commit per basis, and the concrete run with an empty commit
+-- Worker semantics (semantic preservation, executability after a commit, no silent removal, at most
+-- one commit per basis) and the concrete run with an empty commit
 #print axioms Entelia.Execution.existing_steps_preserved
 #print axioms Entelia.Execution.emptyCommit_journal_only
 #print axioms Entelia.Execution.resource_states_preserved
@@ -310,8 +311,7 @@ relation, realization and the guarantees of distributed execution. -/
 #print axioms Entelia.Execution.executable_iff_summary
 #print axioms Entelia.Execution.restore_iff_summary
 
-/-! ## Distributed Execution Model proofs (`spec/distributed.md`: the Lean formalization of distributed
-execution) -/
+/-! ## Distributed Execution Model proofs (`spec/distributed.md`: Lean formalization) -/
 
 #print axioms Entelia.Distributed.observation_suffices
 #print axioms Entelia.Distributed.em_projection
@@ -481,7 +481,7 @@ execution) -/
 #print axioms Entelia.Specialized.Run.executor0_not_conforming
 #print axioms Entelia.Specialized.Run.executor0_type_changed
 #print axioms Entelia.Specialized.Run.empty_commit_conforms
--- The Concrete Execution Model: realizability of prescribed names to stability and preservation of types, composition lemmas and witness runs (`spec/cem.md`: the guarantees of the concrete model to the Lean formalization of the concrete model)
+-- The Concrete Execution Model: its guarantees, composition lemmas and witness runs (`spec/cem.md`)
 #print axioms Entelia.CEM.prescribed_names_fresh
 #print axioms Entelia.CEM.prescribed_name_realizability
 #print axioms Entelia.CEM.name_preservation
@@ -566,7 +566,7 @@ execution) -/
 #print axioms Entelia.CEM.Run.runCS35
 #print axioms Entelia.CEM.Run.runR35
 
--- Entelia-Core: the Standard Program Model, User and Root (the User program, the Root program)
+-- Entelia-Core: the Standard Program Model, and the programs User and Root
 #print axioms Entelia.Core.StandardProgram.translation_agree_iff
 #print axioms Entelia.Core.StandardProgram.translation_legal
 #print axioms Entelia.Core.StandardProgram.translation_keeps_type
@@ -625,7 +625,8 @@ execution) -/
 #print axioms Entelia.Core.Runs.BootstrapRun.refuse_nonadmin
 #print axioms Entelia.Core.Runs.BootstrapRun.refusals_run
 
--- Entelia-Core: contracts (policy-conforming answers to resources, the provider contract, the registry contract, the initial environment contract to environment statements) and the theorem structure statements
+-- Entelia-Core: the common, provider, registry and environment contracts, and the statements of the
+-- theorem structure
 #print axioms Entelia.Core.coreRun_reachable
 #print axioms Entelia.Core.coreRun_reachable_distributed
 #print axioms Entelia.Core.answers_grounded_of_no_answer
@@ -835,14 +836,14 @@ execution) -/
 #print axioms Entelia.Core.Runs.ExternalProvisioning.provider_satisfies_contract_throughout
 #print axioms Entelia.Core.Runs.ExternalProvisioning.histP
 
--- Entelia-SEL: definitions (`spec/sel.md`: external authorization to the Agent contract)
+-- Entelia-SEL: definitions (`spec/sel.md`), from external authorization to the Agent
 #print axioms Entelia.SEL.not_authorized_of_invalid
 #print axioms Entelia.SEL.keyedGrounded_of_no_reply
--- Entelia-SEL: definitions (discovery by descriptions and listing, the Workspace contract, configured provisioning)
+-- Entelia-SEL: definitions of discovery, the Workspace and configured provisioning
 #print axioms Entelia.SEL.Describing.empty_listing_of_no_entry
 #print axioms Entelia.SEL.Workspace.F_narrow
 #print axioms Entelia.SEL.Workspace.Scopes.within_of_le
--- Entelia-SEL: general theorems (`spec/sel.md`: the theorems of the library)
+-- Entelia-SEL: general theorems (`spec/sel.md`: Theorems)
 #print axioms Entelia.SEL.tool_record_correctness
 #print axioms Entelia.SEL.Tool.recordMonotone_of_unreleased
 #print axioms Entelia.SEL.Tool.released_next

@@ -1,15 +1,15 @@
 /-
-  Entelia-SEL — run: releasing a Tool result (`spec/sel.md`: the call protocol, the Tool contract's record
-  retention clause, Tool record correctness item 6)
+  Entelia-SEL — run: releasing a Tool result (`spec/sel.md`: Key release, record retention, Tool
+  record correctness, item 6)
 
   A Tool with one service end `c̄ = 0⁺` and one key. Its data holds a `done` token while the
   result is recorded and a `release` token once the key is released.
   - Commit 0 reads `call` through `c̄` and records `done`.
-  - Commit 1 reads `release` through `c̄`: the key becomes released and the `done` entry is
-    removed.
-  The two commits satisfy the Tool contract, with the entry removed. A third commit that
-  reads `call` again and records `done` for the released key violates record retention: a released key takes
-  no new invocation.
+  - Commit 1 reads `release` through `c̄`: the key becomes released and the `done` entry is removed.
+
+  The two commits satisfy the Tool contract, with the entry removed. A third commit that reads
+    `call` again and records `done` for the released key violates record retention: a released key
+    takes no new invocation.
 -/
 
 import Entelia.SEL.Proofs.ToolRecord

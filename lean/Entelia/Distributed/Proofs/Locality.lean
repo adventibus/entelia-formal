@@ -1,11 +1,11 @@
 /-
-  Entelia Distributed Execution Model — Proofs: arrivals only on views (`spec/distributed.md`: restorable
-  points and the Store's representation, exactness of the representation on views)
+  Entelia Distributed Execution Model — Proofs: arrivals only on views (`spec/distributed.md`: exactness of
+  the representation on views)
 
-  A Store need keep the arrivals of a held right only at the endpoints of its view, and none
-  for an ended right. Representations that agree on views have the same transitions, with
-  the same appended records, to representations that agree on views; so a representation on
-  views realizes the Distributed Execution Model exactly as a full one does.
+  A Store need keep the arrivals of a held right only at the endpoints of its view, and none for an ended
+  right. Representations that agree on views have the same transitions, with the same appended records, to
+  representations that agree on views; so a representation on views realizes the Distributed Execution Model
+  exactly as a full one does.
 -/
 
 import Entelia.Distributed.Proofs.Representation
@@ -168,7 +168,7 @@ theorem repStep_agree (hv : Valid4 M0) {s : DEMState W X U E C} {rF r1 r2 r1' : 
       | some Λ' =>
         obtain ⟨Λ'', hupd, rfl⟩ := hN
         cases hrt'
-        -- The Distributed Execution Model's view of this commit
+        -- the Distributed Execution Model's view of this commit
         have hownS : s.right c = some ⟨w, x, n, Λ, obs⟩ := by rw [← hrs]; exact hown
         obtain ⟨hobs, hrel⟩ := hf.related.2 c _ hownS
         have hMs : r1.current.M = s.k.M := by rw [hcur]; exact hf.replay
@@ -191,7 +191,7 @@ theorem repStep_agree (hv : Valid4 M0) {s : DEMState W X U E C} {rF r1 r2 r1' : 
 
 /-! ## Exactness of the representation on views -/
 
-/-- Exactness of the representation on views (completeness): every Distributed Execution Model transition of
+/-- Exactness of the representation on views, completeness: every Distributed Execution Model transition of
     a reachable state represented on views is a `RepStep` of its representation, with the same appended
     record, to a representation on views of the target. -/
 theorem representationOnViews_complete (hv : Valid4 M0) {s s' : DEMState W X U E C} {l : Label W X U E C}
@@ -205,7 +205,7 @@ theorem representationOnViews_complete (hv : Valid4 M0) {s s' : DEMState W X U E
   have hs' : DEMReachable ℓ M0 s' := StateMachine.Steps.trans hs (.single ⟨l, h⟩)
   exact ⟨o, r', hst', representsOnViews_of_agree (relatedInvariant_of_reachable hv hs') hRF' hA.symm, hJ⟩
 
-/-- Exactness of the representation on views (soundness): every `RepStep` of a representation on views of a
+/-- Exactness of the representation on views, soundness: every `RepStep` of a representation on views of a
     reachable state is a Distributed Execution Model transition of the state, with the same appended record,
     to a state the target represents on views. -/
 theorem representationOnViews_sound (hv : Valid4 M0) {s : DEMState W X U E C} {l : Label W X U E C}
@@ -219,9 +219,9 @@ theorem representationOnViews_sound (hv : Valid4 M0) {s : DEMState W X U E C} {l
   have hs' : DEMReachable ℓ M0 s' := StateMachine.Steps.trans hs (.single ⟨l, h'⟩)
   exact ⟨s', h', representsOnViews_of_agree (relatedInvariant_of_reachable hv hs') hRF' hA, hJ⟩
 
-/-- Exactness of the representation on views (sufficiency): two reachable states with one representation on
-    views have the same transitions, with the same appended records, to states with one representation
-    on views. -/
+/-- Exactness of the representation on views, sufficiency: two reachable states with one representation on
+    views have the same transitions, with the same appended records, to states with one representation on
+    views. -/
 theorem representationOnViews_sufficient (hv : Valid4 M0) {s1 s2 s1' : DEMState W X U E C}
     {l : Label W X U E C} {r : Representation W X U E C} (hs1 : DEMReachable ℓ M0 s1)
     (hs2 : DEMReachable ℓ M0 s2) (hR1 : RepresentsOnViews M0 r s1) (hR2 : RepresentsOnViews M0 r s2)

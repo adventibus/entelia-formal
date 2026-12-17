@@ -1,25 +1,22 @@
 /-
   Entelia-Core — User and Root as Standard Programs (`spec/core.md`: the User program, the Root program)
 
-  The administrative interface `u` and the registry Root, written with the Standard Program
-  Model (the Standard Program Model) over shared parameters (`UserRootParams`): `u`'s administrative
-  endpoint `e₀⁺` (Root reads configuration through its peer `e₀⁻`), the encoding of Root's requests as
-  messages and its partial inverse, the initial data of the children Root creates, and the
-  encodings of both programs' states.
+  The administrative interface `u` and the registry Root, written with the Standard Program Model over
+  shared parameters (`UserRootParams`): `u`'s administrative endpoint `e₀⁺` (Root reads configuration
+  through its peer `e₀⁻`), the encoding of Root's requests as messages and its partial inverse, the initial
+  data of the children Root creates, and the encodings of both programs' states.
 
-  * User (the User program): state, the administrative items not yet sent. External events append items
-    (the only way an item enters the state); channel events leave the state unchanged.
-    Transitions write the requests of a non-empty prefix of `send` items on `e₀⁺`, or take
-    the register path for a first `registerVia n p` item: dup across `p`, transfer the new end to
-    Root over `e₀⁺`, write `register(n, ⟨g, σ⟩)` on `e₀⁺`. No rest: the User waits for
-    external input.
-  * Root (the Root program): state, its entries `D_r` and the accepted work. Handlers read a request
-    through an endpoint `p` and change only the state: from `e₀⁻`, `create` and `lookup`
-    record work, `register(n, f)` records `(n, f)` when `RegisterAllowed` (`f` in the view,
-    `f ≠ e₀⁻`, `n` unused), `unregister(n)` removes `n`; from any `p`, `lookup` records work;
-    any request may be dropped (state unchanged). Transitions do the first piece of work:
-    create (spawn the child with `init k`, keep the spawn end, record it, if `n` is unused),
-    connect (dup across the entry `q`, transfer the new end over `p`), or drop it.
+  * User: state, the administrative items not yet sent. External events append items (the only way an item
+    enters the state); channel events leave the state unchanged. Transitions write the requests of a
+    non-empty prefix of `send` items on `e₀⁺`, or take the register path for a first `registerVia n p` item:
+    dup across `p`, transfer the new end to Root over `e₀⁺`, write `register(n, ⟨g, σ⟩)` on `e₀⁺`. No rest:
+    the User waits for external input.
+  * Root: state, its entries `D_r` and the accepted work. Handlers read a request through an endpoint `p`
+    and change only the state: from `e₀⁻`, `create` and `lookup` record work, `register(n, f)` records
+    `(n, f)` when `RegisterAllowed` (`f` in the view, `f ≠ e₀⁻`, `n` unused), `unregister(n)` removes `n`;
+    from any `p`, `lookup` records work; any request may be dropped (state unchanged). Transitions do the
+    first piece of work: create (spawn the child with `init k`, keep the spawn end, record it, if `n` is
+    unused), connect (dup across the entry `q`, transfer the new end over `p`), or drop it.
 
   No new primitive: both are Standard Programs, so their translations are Typed Program Model programs when
   valid (program refinement).
@@ -35,7 +32,7 @@ open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Specialize
 
 set_option linter.unusedSectionVars false
 
-/-- Root's requests (execution paths of the Root program). -/
+/-- Root's requests. -/
 inductive RootRequest (N E K : Type) where
   | create (n : N) (k : K)
   | register (n : N) (f : Endpoint E)
@@ -43,13 +40,13 @@ inductive RootRequest (N E K : Type) where
   | lookup (n : N)
   deriving DecidableEq
 
-/-- The User's administrative items (the User program). -/
+/-- The User's administrative items. -/
 inductive AdminItem (N E K : Type) where
   | send (r : RootRequest N E K)
   | registerVia (n : N) (p : Endpoint E)
   deriving DecidableEq
 
-/-- Root's accepted work (execution paths of the Root program). -/
+/-- Root's accepted work. -/
 inductive RootJob (N E K : Type) where
   | create (n : N) (k : K)
   | connect (n : N) (p : Endpoint E)
@@ -82,7 +79,7 @@ def sendFragment (d : C) : List (RootRequest N E K) → List (LocalStep E C)
   | [] => []
   | r :: rs => .compute (d + A.requestEnc r) :: .write A.e0 d (A.requestEnc r) :: sendFragment d rs
 
-/-- The register path's fragment (the User program, execution paths of the Root program). -/
+/-- The register path's fragment, in both programs. -/
 def registerFragment (d : C) (n : N) (p : Endpoint E) (g : E) (σ : Sign) : List (LocalStep E C) :=
   [.duplicate p g σ, .transfer ⟨g, σ⟩ A.e0, .compute (d + A.requestEnc (.register n ⟨g, σ⟩)),
     .write A.e0 d (A.requestEnc (.register n ⟨g, σ⟩))]
@@ -107,11 +104,11 @@ def userProgram (I : Instance E C) (τ : I.T) : StandardProgram I τ where
   Rt _ _ := True
   Rh _ _ := True
 
-/-- Execution paths of the Root program: `RegisterAllowed(Λ, n, f)`. -/
+/-- When Root may register an entry: `RegisterAllowed(Λ, n, f)`. -/
 def RegisterAllowed (Λ : LocalView E C) (D : List (N × Endpoint E)) (n : N) (f : Endpoint E) : Prop :=
   Λ.owned f ∧ f ≠ A.e0.dual ∧ n ∉ entryNames D
 
-/-- The Root program: Root's handlers, for a message `m` read through `p`. -/
+/-- Root's handlers, for a message `m` read through `p`. -/
 def RootHandler (Λ : LocalView E C) (x : List (N × Endpoint E) × List (RootJob N E K)) (p : Endpoint E) (m : C)
     (x' : List (N × Endpoint E) × List (RootJob N E K)) : Prop :=
   x' = x ∨
@@ -122,7 +119,7 @@ def RootHandler (Λ : LocalView E C) (x : List (N × Endpoint E) × List (RootJo
     x' = (x.1.filter (fun e => decide (e.1 ≠ n)), x.2)) ∨
   (∃ n, A.requestDec m = some (.lookup n) ∧ x' = (x.1, x.2 ++ [.connect n p]))
 
-/-- The Root program: Root's transitions. -/
+/-- Root's transitions. -/
 def RootTransition (x : List (N × Endpoint E) × List (RootJob N E K)) (o : List (LocalStep E C))
     (x' : List (N × Endpoint E) × List (RootJob N E K)) : Prop :=
   (∃ j js, x.2 = j :: js ∧ o = [] ∧ x' = (x.1, js)) ∨

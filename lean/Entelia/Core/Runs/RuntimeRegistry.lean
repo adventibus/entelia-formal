@@ -1,22 +1,21 @@
 /-
-  Entelia-Core — The runtime registry run (`spec/core.md`: formalization and verification)
+  Entelia-Core — The runtime registry run (`spec/core.md`: realization runs)
 
   A registry created at run time by an ordinary provider, with a non-empty initial table, and a
   restore with a Worker replacement around the registry's lookup.
 
   The instance has the five types of the provisioning run (`Core/Runs/Provisioning.lean`); only two programs
   differ, both witness choices: the provider's `Prov` allows registry data whose table has one entry (for
-  `prov(2)`, with any access grants), and the scripted client writes `lookup(1)`, `prov(2)` and
-  `lookup(7)`, each through an endpoint it owns. The child registry is an executor of the
-  registry type with the registry witness and Root's role (Lookup through any endpoint).
-  Environment interpretation as in the provisioning run: registry data has RegistryRef `Self` (a self
-  environment, an independent registry); every other type has none (the clause is void, which is not a self
-  environment).
+  `prov(2)`, with any access grants), and the scripted client writes `lookup(1)`, `prov(2)` and `lookup(7)`,
+  each through an endpoint it owns. The child registry is an executor of the registry type with the registry
+  witness and Root's role (Lookup through any endpoint). Environment interpretation as in the provisioning
+  run: registry data has RegistryRef `Self` (a self environment, an independent registry); every other type
+  has none (the clause is void, which is not a self environment).
 
   `M₀ = {u, r}` (bootstrap), as in the provisioning run. The run (24 Concrete Execution Model transitions):
   1–12. as the provisioning run's first twelve transitions (`u` writes `create(1,1)` and `create(2,2)`; Root
-     creates the provider `P` and the client `C`; `C` writes `lookup(1)`; Root answers it by
-     fresh binding, `g⁺` to `C` and `g⁻` to `P`; `C` releases and reacquires);
+     creates the provider `P` and the client `C`; `C` writes `lookup(1)`; Root answers it by fresh binding,
+     `g⁺` to `C` and `g⁻` to `P`; `C` releases and reacquires);
   13. `C` writes `prov(2)` through `g⁺`;
   14–15. `P` reads it through `g⁻` and provisions the registry `Q` (address `4`) with the
      initial table `{7 ↦ f₄⁺}` and one access grant: a dup across `e₁⁻` (its endpoint to Root)
@@ -122,7 +121,7 @@ theorem instance_program_eq : ∀ τ, I.program τ = (programOf τ).Translation
 theorem dec_iff (d : D) (x : Σ τ : Ty, St τ) : I.dec d = some x ↔ d = MessageMultiset.single (enc x) :=
   cemInstance_dec_iff decM_enc enc_of_decM d x
 
-/-! ## Program refinement: the five are well-formed Standard Programs, hence Typed Program Model types -/
+/-! ## Program refinement: the five are well-formed Standard Programs, hence typed programs -/
 
 theorem typeOf_single_enc (x : Σ τ : Ty, St τ) : typeOf I (MessageMultiset.single (enc x)) = some x.1 := by
   show ((MessageMultiset.theOnly (MessageMultiset.single (enc x))).bind decM).map Sigma.fst = _
@@ -185,8 +184,8 @@ theorem wellFormed : ∀ τ, (programOf τ).WellFormed
   | .cli => client_wellFormed
   | .child => child_wellFormed
 
-/-- Program refinement for this instance: the five types are Typed Program Model types (executor type,
-clauses 1–4). -/
+/-- Program refinement for this instance: the five types are executor types of the Typed Program Model
+    (clauses 1–4). -/
 theorem programs : I.WellFormed := StandardProgram.programs_of_wellFormed programOf instance_program_eq wellFormed
 
 theorem keptFor_all : TypeKeptFor I (fun _ => True) :=
@@ -310,8 +309,8 @@ theorem committable_P1 : LocalExecutionAtCount ℓ 0 ΛP0 lwP1 (some ΛP1) := by
 
 theorem ΛP0_get : provGet ΛP0.data = some [] := by rw [ΛP0_data]; exact provGet_enc []
 
-/-- The provider's commit is a step of the provider witness: `prov(2)` read through `g⁻` and
-    accepted, then provisioned with registry data `{7 ↦ f₄⁺}` (a self environment: `Self`), the access grant
+/-- The provider's commit is a step of the provider witness: `prov(2)` read through `g⁻` and accepted, then
+    provisioned with registry data `{7 ↦ f₄⁺}` (a self environment: `Self`), the access grant
     `(e₁⁻, f₄, +)`, the handover of `f₅⁺` over `g⁻` and the answer `ok [f₅⁺]`. -/
 theorem provider_conforms_1 : (WP.program I Ty.prov).Translation ΛP0 lwP1 := by
   refine ⟨[], ΛP0_get, Or.inr ⟨lwP1.take 2, lrun ΛP0 (lwP1.take 2), xP1,
@@ -593,7 +592,7 @@ theorem step24 : CEMStep ℓ M0 s23 (.acquire creC 3 9) s24 :=
 theorem found : ΛC6.owned h2p ∧ ΛC6.incoming f5p = okQ2 ∧ ownerOf k11.M h2n = some 1 :=
   ⟨(by decide : ownerOf k11.M h2p = some 3), by decide, by decide⟩
 
-/-! ## The run conforms: a typed Concrete Execution Model run (type stability), restore included -/
+/-! ## The run conforms: a typed run (type stability), restore included -/
 
 def Conforming (c : ExecutorIdentity Nat) : Prop := c = creU ∨ c = creR ∨ c = creP ∨ c = creC ∨ c = creQ
 
@@ -768,7 +767,7 @@ theorem provider_satisfies_contract_throughout : SatisfiedThroughout (Provider.C
       exact provider_conforms_1
 
 /-- The registry contract on the run: Root satisfies contract R at every prefix
-(`GenericRegistry.satisfies_contract_throughout`). -/
+    (`GenericRegistry.satisfies_contract_throughout`). -/
 theorem registry_satisfies_contract_throughout : SatisfiedThroughout (Registry.Contract regRole π ρE ℓ) creR tr := by
   refine WR.satisfies_contract_throughout (I := I) (τ := Ty.root) coreRun valid_M0 ⟨fun _ _ => rfl, fun _ => rfl⟩
     (fun _ h => h.elim) regGet_enc interpretsState ?_ ?_
@@ -794,9 +793,9 @@ theorem registry_satisfies_contract_throughout : SatisfiedThroughout (Registry.C
       exact root_program_of_instance root_conforms_3
 
 /-- The registry contract on the run for the registry created at run time: `Q` satisfies contract R on its
-    retained history at every prefix of the run, across the restore that drops its first
-    commit (`GenericRegistry.satisfies_contract_throughout`, from its creation data `{7 ↦ f₄⁺}` with an
-    empty queue). -/
+    retained history at every prefix of the run, across the restore that drops its first commit
+    (`GenericRegistry.satisfies_contract_throughout`, from its creation data `{7 ↦ f₄⁺}` with an empty
+    queue). -/
 theorem registry_Q_satisfies_contract_throughout : SatisfiedThroughout (Registry.Contract regRole π ρE ℓ) creQ tr := by
   refine WR.satisfies_contract_throughout (I := I) (τ := Ty.root) coreRun valid_M0 ⟨fun _ _ => rfl, fun _ => rfl⟩
     (fun _ h => h.elim) regGet_enc interpretsState ?_ ?_
@@ -838,7 +837,7 @@ theorem canonicalNames_Q : CanonicalNamesFor creQ tr := by
     obtain rfl := Option.some.inj (hr.symm.trans (rfl : s22.right creQ = some ⟨9, 8, 0, ΛQ2, 8⟩))
     simp [CanonicalNames, localAllocatedName, lwQ2, h2]
 
-/-! ## Provisioned child/V-2: the registry child's exact initial capabilities -/
+/-! ## The registry child's exact initial capabilities -/
 
 theorem lwP1_spawn_shape {i : Nat} {v : D} {e : E} {σ : Sign}
     (h : lwP1[i]? = some (LocalStep.spawn v e σ)) : e = e3 ∧ σ = .pos := by
@@ -853,7 +852,7 @@ theorem lwP1_transfer_shape {j : Nat} {p q : Endpoint E} (h : lwP1[j]? = some (L
   · exact .inl ⟨h.1.symm, h.2.symm⟩
   · exact .inr ⟨h.1.symm, h.2.symm⟩
 
-/-- The provisioning commit's effect (the provider contract), from the witness's `provisioning_effect`. -/
+/-- The provisioning commit's effect, from the witness's `provisioning_effect`. -/
 theorem provisioning_effect_P : Provider.ProvisioningResult (ProvisioningEnvironment ρE) provRole pr2 (some gn) [f5p]
     ΛP0 lwP1 ((2 + 1) :: ((accessGrants (2 + 2) gs).flatMap (fun a => [a.dupIndex, a.transferIndex]) ++
       [2 + 2 + 2 * gs.length, 2 + 2 + 2 * gs.length + 1])) :=
@@ -862,9 +861,9 @@ theorem provisioning_effect_P : Provider.ProvisioningResult (ProvisioningEnviron
     (ρ := gn) (m := pr2) rfl (by decide) (by decide) (by decide) (by decide) (by decide)
     ⟨rfl, 7, f4p, rfl⟩ (Or.inr (Or.inl ⟨by decide, trivial⟩))
 
-/-- Provisioned child/V-2 for a registry child, exactly: right after the provisioning commit, `Q` is new,
-    its data `{7 ↦ f₄⁺}` was allowed by `Prov` and is a typed initial state, and it owns
-    exactly `e₃⁻`, the granted end `f₄⁺` and the handover end `f₅⁻`
+/-- Provisioned child and its initial capabilities for a registry child, exactly: right after the
+    provisioning commit, `Q` is new, its data `{7 ↦ f₄⁺}` was allowed by `Prov` and is a typed initial
+    state, and it owns exactly `e₃⁻`, the granted end `f₄⁺` and the handover end `f₅⁻`
     (`provisioning_correctness`). -/
 theorem registry_child_exact :
     TypedInitialData I vQ ∧ ∀ r, ownerOf k7.M r = some 4 ↔ r = e3n ∨ r = f4p ∨ r = f5n := by
@@ -903,8 +902,8 @@ theorem registry_child_exact :
 
 /-! ## Registry ownership consistency for the registry created at run time -/
 
-/-- Every endpoint designated by `Q`'s data is owned by `Q`: the statement registry ownership consistency
-concludes. -/
+/-- Every endpoint designated by `Q`'s data is owned by `Q`: the conclusion of registry ownership
+    consistency. -/
 def QOwns (s : S) : Prop :=
   ∀ b d, (identities M0 s.k.J).executor b = some creQ → s.k.M.2.lookup b = some d →
     ∀ p, Registry.Designates regRole d p → ownerOf s.k.M p = some b
@@ -947,7 +946,7 @@ theorem qOwns_present {s : S} (hJ : s.k.J[7 - 1]? = some recP) (hd : s.k.M.2.loo
   rw [designates_vQ hp]
   exact ho
 
-/-- Registry ownership consistency's hypothesis on initial data, where `Q`'s retained history is empty:
+/-- The hypothesis of registry ownership consistency on initial data, where `Q`'s retained history is empty:
     before `Q` exists it is void; from its creation to its first commit, and again from the restore that
     drops that commit to its next one, `Q` holds its initial table and owns its entry. -/
 theorem Q_initial_owned : ∀ j ≤ tr.length,
@@ -975,9 +974,9 @@ theorem noOtherMove_Q2 : NoOtherMove lwQ2 [2, 3] [f4n, f5p, h2p, h2n] := by
   all_goals simp [lwQ2] at ht
   all_goals first | (subst ht; exact hm) | exact absurd (by simp) hj
 
-/-- Discovery by lookup for the lookup `Q` executes after the restore (`discovery_correctness`): the client,
-    which owns `f₅⁺` at the commit, holds `h₂⁺` after it, and Root, which owns `f₄⁻` (the
-    peer of `Q`'s initial entry), holds `h₂⁻`; `h₂` is new. -/
+/-- Discovery by lookup, for the lookup `Q` executes after the restore (`discovery_correctness`): the
+    client, which owns `f₅⁺` at the commit, holds `h₂⁺` after it, and Root, which owns `f₄⁻` (the peer of
+    `Q`'s initial entry), holds `h₂⁻`; `h₂` is new. -/
 theorem discovered_Q :
     OwnerIs M0 (stateAt M0 tr 23) creC h2p ∧ OwnerIs M0 (stateAt M0 tr 23) creR h2n ∧
       h2 ∉ (stateAt M0 tr 22).k.M.1.L :=

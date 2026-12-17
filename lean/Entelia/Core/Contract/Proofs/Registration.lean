@@ -316,7 +316,7 @@ theorem stateAt_zero (M0 : RawState4 U E C) (tr : List (TraceStep W X U E C)) :
     stateAt M0 tr 0 = distributedInit M0 := by
   cases tr <;> rfl
 
-/-- The registry contract, registry ownership consistency (`RegistrationConsistency`). -/
+/-- Registry ownership consistency (`RegistrationConsistency`). -/
 theorem registration_consistency {N K : Type} (ℓ : C → C → Prop) (M0 : RawState4 U E C)
     (R : Registry.Role N K E Msg) : RegistrationConsistency (W := W) ℓ M0 R := by
   intro tr creR hrun hcan hconf h0

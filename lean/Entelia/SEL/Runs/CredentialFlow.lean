@@ -1,37 +1,38 @@
 /-
-  Entelia-SEL — Realization run: an abstract credential flow from the Auth Service to an MCP
-  adapter (`spec/sel.md`: the Auth Service, external functionality; acceptance criteria row the agentic runs)
+  Entelia-SEL — Realization run: an abstract credential flow from the Auth Service to an MCP adapter
+  (`spec/sel.md`: Auth Service, External functionality; Acceptance criteria, the agentic runs)
 
-  One Concrete Execution Model run connecting credential acquisition at an Auth Service to a call of an MCP
-  adapter. A Concrete Execution Model instance with three types, all Standard Programs:
-  * the Auth Service: the Auth instance (the Auth Service, `ToolWitness.authorized`) of a Tool witness
-    whose external semantics keeps the service state (`s' = s`), so its results are exactly
-    those `AuthRelation` relates to their requests under the deployment's relations `Rel`
-    (as in `ExternalAuthorization.lean`: credential `1` verifies to alice (`1`),
+  One Concrete Execution Model run connecting credential acquisition at an Auth Service to a call of
+  an MCP adapter. A Concrete Execution Model instance with three types, all Standard Programs:
+  * the Auth Service: the Auth instance (`ToolWitness.authorized`) of a Tool witness whose external
+    semantics keeps the service state (`s' = s`), so its results are exactly those `AuthRelation`
+    relates to their requests under the deployment's relations `Rel` (as in
+    `ExternalAuthorization.lean`: credential `1` verifies to alice (`1`),
     `Allow(alice, access(10, 0))` only, the consent flow `7` for `(alice, 10, 0)`, completed
     externally, and the credential reference `100` for `(alice, 10, 0)`); idempotent;
-  * the MCP adapter: the described instance (external functionality, `ToolWitness.described`) of a Tool
-    witness with `𝓕(s, q, s', r) ⟺ s' = s + 1 ∧ r = input(q) + 10`, non-repeatable, one declared tool
-    `fetch` with result contract `r = input(q) + 10`. A call carries a credential reference, a
-    resource, a scope and an input. Its acceptance policy (a witness choice, not an SEL
-    concept) accepts a call only if the deployment's relation `CredentialFor` holds for the
-    call's reference, resource and scope for some user: the same external relation the Auth
-    Service answers by, shared by the deployment;
+  * the MCP adapter: the described instance (`ToolWitness.described`) of a Tool witness with
+    `𝓕(s, q, s', r) ⟺ s' = s + 1 ∧ r = input(q) + 10`, non-repeatable, one declared tool `fetch`
+    with result contract `r = input(q) + 10`. A call carries a credential reference, a resource, a
+    scope and an input. Its acceptance policy (a witness choice, not an SEL concept) accepts a call
+    only if the deployment's relation `CredentialFor` holds for the call's reference, resource and
+    scope for some user: the same external relation the Auth Service answers by, shared by the
+    deployment;
   * a scripted client (a witness choice, not an SEL concept) that writes one message per
     commit, chosen from what it has read: `acquireCredential(1, 10, 0)`; then
     `resolveAuthorization(f)` for the flow `f` it was answered; then an MCP call carrying the
     reference `ι` it was answered, for resource `10`; then a call with the same reference for
     resource `11`. It records the flows, references and results it reads.
 
-  What stays abstract: whether an implementation's results are those of `𝓕` (`H_MCP`, `H_𝓕T`),
-  how credentials are verified and consent is obtained (`H_auth`, the external completion of
-  the flow), and that committed data holds only opaque references (`H_cred`), as the Auth Service and
-  external functionality state. No authentication protocol, OAuth flow, MCP server or transport is modelled.
+  What stays abstract: whether an implementation's results are those of `𝓕` (`H_MCP`, `H_𝓕T`), how
+  credentials are verified and consent is obtained (`H_auth`, the external completion of the flow),
+  and that committed data holds only opaque references (`H_cred`), as the specification of the Auth
+  Service and of external functionality states. No authentication protocol, OAuth flow, MCP server
+  or transport is modelled.
 
-  The initial configuration (a configuration provisioning reaches; the bootstrap run shows provisioning by
-  configuration): the client `c` (`0`), the Auth Service `A` (`1`) and the MCP adapter `M`
-  (`2`), with channels `e₀` (`c` holds `e₀⁺`, `A` holds `e₀⁻`) and `e₁` (`c` holds `e₁⁺`, `M`
-  holds `e₁⁻`). The run (27 Concrete Execution Model transitions):
+  The initial configuration (a configuration provisioning reaches; the bootstrap run shows
+  provisioning by configuration): the client `c` (`0`), the Auth Service `A` (`1`) and the MCP
+  adapter `M` (`2`), with channels `e₀` (`c` holds `e₀⁺`, `A` holds `e₀⁻`) and `e₁` (`c` holds
+  `e₁⁺`, `M` holds `e₁⁻`). The run (27 Concrete Execution Model transitions):
   1–3. `c` writes `acall(1, acquireCredential(1, 10, 0))`;
   4–7. `A` reads it and records the intent, then completes it with `pending(7)` and replies;
   8–10. `c` reads the flow `7` and writes `acall(2, resolveAuthorization(7))`, a new key;
@@ -46,11 +47,11 @@
 
   Computed on the run: `pending_then_credential`, `credential_used`, `mcp_result_received`,
   `wrong_resource_not_recorded`, `wrong_resource_not_accepted`. Applications of the general
-  theorems: program refinement (`programs`), type stability (`typed_run`), the Tool contract for both
-  services on their retained histories at every prefix of the run (`auth_satisfies_contract_throughout`,
-  `mcp_satisfies_contract_throughout`), the Auth Service for the Auth instance (`auth_sound`,
-  `ToolWitness.authorized_sound`) and description soundness for the MCP adapter
-  (`mcp_described`, `ToolWitness.described_sound`).
+  theorems: program refinement (`programs`), type stability (`typed_run`), the Tool contract for
+  both services on their retained histories at every prefix of the run
+  (`auth_satisfies_contract_throughout`, `mcp_satisfies_contract_throughout`), soundness of the Auth
+  instance (`auth_sound`, `ToolWitness.authorized_sound`) and description soundness for the MCP
+  adapter (`mcp_described`, `ToolWitness.described_sound`).
 -/
 
 import Entelia.SEL.Witness.ToolInstances
@@ -208,7 +209,7 @@ def WA : ToolWitness E Msg Nat Nat Rq Rt := WB.authorized Rel
 
 theorem aReplies : WA.ProtocolReplies := ⟨fun _ _ => rfl, fun _ => rfl⟩
 
-/-- **The Auth Service for the instance** (`ToolWitness.authorized_sound`): every result its external
+/-- **The instance is an Auth Service** (`ToolWitness.authorized_sound`): every result its external
     semantics introduces is related to its request by `AuthRelation`. -/
 theorem auth_sound : Auth.Sound Rel WA.tool := ToolWitness.authorized_sound Rel WB
 
@@ -342,8 +343,8 @@ theorem wellFormed : ∀ τ, (programOf τ).WellFormed
   | .auth => ToolWitness.wellFormed authDec_enc (fun x => typeOf_single_enc ⟨.auth, x⟩) (fun _ _ _ _ _ h => h)
   | .mcp => ToolWitness.wellFormed mcpDec_enc (fun x => typeOf_single_enc ⟨.mcp, x⟩) (fun _ _ _ _ _ h => h)
 
-/-- Program refinement for this instance: the client, the Auth Service and the MCP adapter are Typed Program
-Model types. -/
+/-- Program refinement for this instance: the client, the Auth Service and the MCP adapter are types
+    of the Typed Program Model. -/
 theorem programs : I.WellFormed := StandardProgram.programs_of_wellFormed programOf instance_program_eq wellFormed
 
 theorem keptFor_all : TypeKeptFor I (fun _ => True) :=

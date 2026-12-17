@@ -1,6 +1,5 @@
 /-
-  Entelia Atomic Execution Model — Proofs: locality (`spec/execution.md`: locality of steps, locality of a
-  step to composition of state parts)
+  Entelia Atomic Execution Model — Proofs: locality (`spec/execution.md`: locality)
 
   Each step is treated by cases. Legality, actor and effect are rewritten in terms of `ownerOf`,
   `payloadOf` and `lookup` at the names of the footprint, which agreeing states share; names
@@ -243,7 +242,7 @@ theorem actor_local {D : Domain U E} {M M' : RawState4 U E C} {t : GlobalStep U 
   | duplicate => rfl
   | terminate => rfl
 
-/-! ## Locality of a step: the effect; frame of a step: the frame -/
+/-! ## Locality of a step: the effect; frame of a step -/
 
 theorem apply_write {M : RawState4 U E C} {p : Endpoint E} {d v : C} (hp : p.channel ∈ M.1.L) :
     apply M (.write p d v) = (M.1.updatePayload ⟨p, hp⟩ (M.1.h ⟨p, hp⟩ + v), M.2.insert (M.1.o ⟨p, hp⟩) d) := by
@@ -259,8 +258,8 @@ theorem apply_transfer {M : RawState4 U E C} {p q : Endpoint E} {b : U} (hp : p.
     apply M (.transfer p q b) = (M.1.reassign ⟨p, hp⟩ b, M.2) := by
   simp [apply, hp]
 
-/-- Locality of a step: a legal step has the same effect, on a domain containing its footprint, in every state
-    agreeing with `M` there. -/
+/-- Locality of a step: a legal step has the same effect, on a domain containing its footprint, in every
+    state agreeing with `M` there. -/
 theorem apply_local {ℓ : C → C → Prop} {D : Domain U E} {M M' : RawState4 U E C} {t : GlobalStep U E C}
     (h : AgreeOn D M M') (hs : (footprint M t).Subset D) (hl : LegalStep ℓ M t) :
     AgreeOn D (apply M t) (apply M' t) := by
@@ -455,7 +454,7 @@ theorem apply_frame {ℓ : C → C → Prop} {D : Domain U E} {M : RawState4 U E
     show M.2.lookup x = (M.2.erase a).lookup x
     rw [FinMap.lookup_erase]; simp [hxa]
 
-/-! ## Frame of an execution: executions; composition of state parts: parts -/
+/-! ## Frame of an execution; composition of state parts -/
 
 /-- Frame of an execution: an execution whose every step's footprint lies in `D` is an execution of the same
     actor from every state agreeing with its source on `D`, with results agreeing on `D`. -/
@@ -487,9 +486,9 @@ theorem applyPath_frame {ℓ : C → C → Prop} {a : U} {D : Domain U E} :
         rwa [List.take_succ_cons] at this
     exact (apply_frame hl (hd 0 t rfl)).trans (applyPath_frame hw hd')
 
-/-- Composition of state parts (parts): if `M` agrees with `M₁` on `D₁` and with `M₂` on `D₂`, an execution
-    from `M₁` with every step's footprint in `D₁` and changes disjoint from `D₂` is an execution from `M`,
-    whose result agrees with `M₁`'s on `D₁` and still with `M₂` on `D₂`. -/
+/-- Composition of state parts: if `M` agrees with `M₁` on `D₁` and with `M₂` on `D₂`, an execution from
+    `M₁` with every step's footprint in `D₁` and changes disjoint from `D₂` is an execution from `M`, whose
+    result agrees with `M₁`'s on `D₁` and still with `M₂` on `D₂`. -/
 theorem execution_parts {ℓ : C → C → Prop} {a : U} {D1 D2 : Domain U E} {M2 : RawState4 U E C} :
     ∀ {M M1 : RawState4 U E C} {w : List (GlobalStep U E C)}, AgreeOn D1 M M1 → AgreeOn D2 M M2 →
       ExecutionPath ℓ a M1 w →

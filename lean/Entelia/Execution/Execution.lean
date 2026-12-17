@@ -23,8 +23,8 @@ def ownerOf (M : RawState4 U E C) (p : Endpoint E) : Option U :=
 def payloadOf (M : RawState4 U E C) (p : Endpoint E) : Option C :=
   if hp : p.channel ∈ M.1.L then some (M.1.h ⟨p, hp⟩) else none
 
-/-- The interface to the Foundations: the actor of a step, read from the state before it.
-    `read p u v` reads resource `p` into the owner of `p̄`. -/
+/-- The actor of a step, read from the state before it. `read p u v` reads resource `p` into the owner of
+    `p̄`. -/
 def actor (M : RawState4 U E C) : GlobalStep U E C → Option U
   | .compute a _ => some a
   | .write p _ _ => ownerOf M p
@@ -35,12 +35,12 @@ def actor (M : RawState4 U E C) : GlobalStep U E C → Option U
   | .close e => ownerOf M ⟨e, .pos⟩
   | .terminate a => some a
 
-/-- Executions: every step legal in the state before it, every actor `a`. -/
+/-- Every step legal in the state before it, every actor `a`. -/
 def ExecutionPath (ℓ : C → C → Prop) (a : U) : RawState4 U E C → List (GlobalStep U E C) → Prop
   | _, [] => True
   | M, t :: w => LegalStep ℓ M t ∧ actor M t = some a ∧ ExecutionPath ℓ a (apply M t) w
 
-/-- Executions (execution): `Exec(M, a, ε, M')`. -/
+/-- Execution: `Exec(M, a, ε, M')`. -/
 def Execution (ℓ : C → C → Prop) (M : RawState4 U E C) (a : U) (w : List (GlobalStep U E C))
     (M' : RawState4 U E C) : Prop :=
   w ≠ [] ∧ ExecutionPath ℓ a M w ∧ M' = applyPath M w

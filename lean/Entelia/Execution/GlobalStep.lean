@@ -1,6 +1,6 @@
 /-
   Entelia Atomic Execution Model — Global steps (`spec/execution.md`: the interface to the Foundations)
-  Source: `spec/execution.md` the interface to the Foundations, replay and history legality.
+  Source: `spec/execution.md`, the interface to the Foundations, and replay and history legality.
 
   A global step fixes every choice of one `RawStep5` instance (names, decompositions,
   computation results), so a recorded path can be re-applied exactly (replay) without
@@ -15,7 +15,7 @@ namespace Entelia.Execution
 
 open Entelia.Foundation
 
-/-- The update of a step: one global `M5` step, every choice fixed. -/
+/-- One global `M5` step, every choice fixed. -/
 inductive GlobalStep (U E C : Type) where
   /-- Rule 4.8 with result `d'`. -/
   | compute (a : U) (d' : C)
@@ -36,8 +36,8 @@ inductive GlobalStep (U E C : Type) where
 
 variable {U E C : Type} [DecidableEq U] [DecidableEq E] [CommMonoid C]
 
-/-- The update of a step: the deterministic update a step performs. On an illegal step the value is
-    unspecified and never used: every theorem concerns legal paths. -/
+/-- The deterministic update a step performs. On an illegal step the value is unspecified and never used:
+    every theorem concerns legal paths. -/
 def apply (M : RawState4 U E C) : GlobalStep U E C → RawState4 U E C
   | .compute a d' => (M.1, M.2.insert a d')
   | .write p d v =>
@@ -59,7 +59,7 @@ def apply (M : RawState4 U E C) : GlobalStep U E C → RawState4 U E C
   | .close e => (M.1.removeChannel e, M.2)
   | .terminate a => (M.1, M.2.erase a)
 
-/-- The update of a step: `LegalStep(M, t)` — the premises of the corresponding `RawStep5` rule. -/
+/-- `LegalStep(M, t)` — the premises of the corresponding `RawStep5` rule. -/
 def LegalStep (ℓ : C → C → Prop) (M : RawState4 U E C) : GlobalStep U E C → Prop
   | .compute a d' => ∃ d, M.2.lookup a = some d ∧ ℓ d d'
   | .write p d v => ∃ hp : p.channel ∈ M.1.L, M.2.lookup (M.1.o ⟨p, hp⟩) = some (d + v)
@@ -89,7 +89,7 @@ def LegalPath (ℓ : C → C → Prop) : RawState4 U E C → List (GlobalStep U 
 def rawMachine5 (ℓ : C → C → Prop) : StateMachine (RawState4 U E C) where
   δ := RawStep5 ℓ
 
-/-- The update of a step: `LegalStep(M, t) ⟹ M →₅ Apply(M, t)`. -/
+/-- `LegalStep(M, t) ⟹ M →₅ Apply(M, t)`. -/
 theorem legalStep_rawStep5 {ℓ : C → C → Prop} {M : RawState4 U E C} {t : GlobalStep U E C}
     (h : LegalStep ℓ M t) : RawStep5 ℓ M (apply M t) := by
   obtain ⟨g, m⟩ := M
@@ -122,7 +122,8 @@ theorem legalStep_rawStep5 {ℓ : C → C → Prop} {M : RawState4 U E C} {t : G
   | terminate a =>
     exact RawStep5.terminate h.1 h.2
 
-/-- Refinement of commits core: a legal global path is a finite `M5` path, `M →₅* ApplyPath(M, w)`. -/
+/-- The core of refinement of commits: a legal global path is a finite `M5` path,
+    `M →₅* ApplyPath(M, w)`. -/
 theorem legalPath_steps {ℓ : C → C → Prop} :
     ∀ {M : RawState4 U E C} {w : List (GlobalStep U E C)},
       LegalPath ℓ M w → (rawMachine5 ℓ).Steps M (applyPath M w)

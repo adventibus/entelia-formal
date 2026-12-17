@@ -1,6 +1,6 @@
 /-
   Entelia Atomic Execution Model — Proofs: initial validity, refinement of commits, inheritance by
-  restriction, and the generation part of identity safety (stage theorem proofs)
+  restriction and the generation part of identity safety
 -/
 
 import Entelia.Execution.Proofs.Commit
@@ -29,12 +29,12 @@ theorem emStep_append_or_restore {k k' : EMState U E C} (h : EMStep ℓ M0 k k')
   · exact Or.inl ⟨_, hJ, rfl, hη⟩
   · exact Or.inr hr
 
-/-- Refinement of commits (refinement). -/
+/-- Refinement of commits. -/
 theorem commit_refines_m5 : CommitRefinesM5 ℓ M0 := by
   intro k k' a w ⟨_, ⟨_, hw, hM⟩, _⟩
   rw [hM]; exact legalPath_steps (executionPath_legalPath hw)
 
-/-- Inheritance by restriction (restriction). -/
+/-- Inheritance by restriction. -/
 theorem restriction_reachable : RestrictionReachable ℓ M0 := by
   intro R hR k hk
   unfold EMReachable

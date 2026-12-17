@@ -1,15 +1,14 @@
 /-
-  Entelia Distributed Execution Model — Proofs: two commits in either order (`spec/distributed.md`: the view
-  relation, machine transitions, restorable points and the Store's representation)
+  Entelia Distributed Execution Model — Proofs: two commits in either order (`spec/distributed.md`: commits
+  in either order)
 
-  Two held rights commit local executions realized at the same reachable state. On the channels
-  both executions touch, the first only writes and the second only reads and writes
-  (`writes_commute`). Then both orders are the Distributed Execution Model runs with the same local
-  executions, and they reach states with the same resources, rights, issued identities and generation, and
-  the same arrivals for every held right (`commits_commute`). The two histories stay different: each
-  keeps its own records, saved summaries and restorable points. The identities the two commits
-  allocate correspond per allocation occurrence, numbered by the record's position in each
-  history.
+  Two held rights commit local executions realized at the same reachable state. On the channels both
+  executions touch, the first only writes and the second only reads and writes (`writes_commute`). Then both
+  orders are runs of the Distributed Execution Model with the same local executions, and they reach states
+  with the same resources, rights, issued identities and generation, and the same arrivals for every held
+  right (`commits_commute`). The two histories stay different: each keeps its own records, saved summaries
+  and restorable points. The identities the two commits allocate correspond per allocation occurrence,
+  numbered by the record's position in each history.
 -/
 
 import Entelia.Distributed.Proofs.ShiftedRealization
@@ -171,9 +170,9 @@ theorem setAt_swap {α β : Type} [DecidableEq α] (f : α → β) {x y : α} (h
     footprints in the domains `D₁` and `D₂`, which share no executor and contain their actors and
     their views' channels; on the channels both domains name, `tA` only writes and `tB` only
     reads and writes. Then:
-    - both orders are the Distributed Execution Model runs of the same local executions: `A` then `B`, with
-      `B` realized by `tB` keeping `tA`'s writes as read remainder, and `B` then `A`, with `A` realized by
-      `tA`;
+    - both orders are runs of the Distributed Execution Model of the same local executions: `A` then `B`,
+      with `B` realized by `tB` keeping `tA`'s writes as read remainder, and `B` then `A`, with `A` realized
+      by `tA`;
     - they reach the same resources, rights, issued identities, forgotten points and generation;
     - every held right has the same arrivals at every endpoint in both histories;
     - every identity is the same in both histories, or the same allocation occurrence, numbered

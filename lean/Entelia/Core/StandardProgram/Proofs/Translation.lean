@@ -1,14 +1,13 @@
 /-
-  Entelia-Core — Proofs: the Standard Program Model (`spec/core.md`: the translation of a Standard Program,
-  the program guarantees)
+  Entelia-Core — Proofs: the Standard Program Model (`spec/core.md`: Standard Program Model)
 
-  program refinement: a well-formed Standard Program is a Typed Program Model program (clauses 1–4:
+  Program refinement: a well-formed Standard Program is a Typed Program Model program (clauses 1–4:
   `translation_agree_iff`, `translation_legal`, `translation_keeps_type`, `translation_spawns_typed`;
   `programs_of_wellFormed` for an instance all of whose types are Standard Programs;
-  `keptFor_of_wellFormed`, `childrenFor_of` for Concrete Execution Model's per-type hypotheses).
+  `keptFor_of_wellFormed`, `childrenFor_of` for the Concrete Execution Model's per-type hypotheses).
 
-  The expansion of a commit (`commit_expansion`): from the decoded state before to the state
-  after, a path of handler and transition edges. Program transition integrity (`expansion_follows_graph`,
+  The expansion of a commit (`commit_expansion`): from the decoded state before to the state after, a path
+  of handler and transition edges. Program transition integrity (`expansion_follows_graph`,
   `expansion_refines`) and program invariant preservation (`expansion_preserves_invariant`) follow on every
   expansion. Event handling, structural part (`translation_read_handled`): every read of a commit takes in
   an admitted, handled channel event.
@@ -127,9 +126,9 @@ theorem StandardProgram.intake_read :
     · cases he
     · exact StandardProgram.intake_read hi hr
 
-/-- Event handling (structural part): input from channels is taken in only by handlers, only when
-    admitted: every read of a commit of `B_τ[P]` reads a channel event that `Admit` admits and a
-    handler handles, on the view reached so far. -/
+/-- Event handling (structural part): input from channels is taken in only by handlers, only when admitted:
+    every read of a commit of `B_τ[P]` reads a channel event that `Admit` admits and a handler handles, on
+    the view reached so far. -/
 theorem StandardProgram.translation_read_handled (hV : P.WellFormed) {Λ : LocalView E C} {w : List (LocalStep E C)} (hB : P.Translation Λ w)
     {p : Endpoint E} {u m : C} (hr : LocalStep.read p u m ∈ w) :
     ∃ (Λ' : LocalView E C) (x x' : P.X), P.Admit Λ' x (.channel p m) ∧ P.H Λ' x (.channel p m) x' := by
@@ -169,8 +168,8 @@ theorem StandardProgram.programs_of_wellFormed (Pf : ∀ τ, StandardProgram I �
   typeKept τ Λ Λ' w h hl := by rw [hB τ] at h; exact StandardProgram.translation_keeps_type (hV τ) h hl
   childrenTyped τ Λ w v e σ h hs := by rw [hB τ] at h; exact StandardProgram.translation_spawns_typed (hV τ) h hs
 
-/-- Program refinement for Concrete Execution Model's per-type hypotheses (stability and preservation of
-    types): clause 3 for the types that are valid Standard Programs. -/
+/-- Program refinement for the Concrete Execution Model's per-type hypotheses: clause 3 for the types that
+    are valid Standard Programs. -/
 theorem StandardProgram.keptFor_of_wellFormed {T : I.T → Prop} (Pf : ∀ τ, T τ → StandardProgram I τ)
     (hB : ∀ τ h, I.program τ = (Pf τ h).Translation) (hV : ∀ τ h, (Pf τ h).WellFormed) : CEM.TypeKeptFor I T := by
   intro τ h Λ Λ' w hb hl
@@ -192,9 +191,9 @@ theorem StandardProgram.expansion_of_intake :
   | Λ, _, _, _, _, _, .channel _ hh hi => .handler Λ _ hh (StandardProgram.expansion_of_intake hi)
   | Λ, _, _, _, _, _, .external _ hh hi => .handler Λ _ hh (StandardProgram.expansion_of_intake hi)
 
-/-- The program guarantees: conforming commit that leaves the executor live goes from the decoded state of
-    its view to the decoded state after it along its expansion: the handler edges of its
-    intake, then at most one transition edge. -/
+/-- A conforming commit that leaves the executor live goes from the decoded state of its view to the decoded
+    state after it along its expansion: the handler edges of its intake, then at most one transition
+    edge. -/
 theorem StandardProgram.commit_expansion (hV : P.WellFormed) {Λ Λ' : LocalView E C} {w : List (LocalStep E C)}
     (hB : P.Translation Λ w) (hl : LocalExecution I.ℓ Λ w (some Λ')) :
     ∃ x0 x', P.dec Λ.data = some x0 ∧ P.dec Λ'.data = some x' ∧ P.Expansion x0 x' := by
@@ -247,8 +246,8 @@ inductive ReflTransGen {α : Type} (R : α → α → Prop) : α → α → Prop
   | refl (a : α) : ReflTransGen R a a
   | step {a b c : α} : R a b → ReflTransGen R b c → ReflTransGen R a c
 
-/-- Program transition integrity (state transition integrity, `state_follows_graph` per edge): every
-    expansion moves the control state along `R_h` and `R_t` edges, or keeps it. -/
+/-- Program transition integrity (`state_follows_graph` per edge): every expansion moves the control state
+    along `R_h` and `R_t` edges, or keeps it. -/
 theorem StandardProgram.expansion_follows_graph (hG : P.FollowsGraph) {x x' : P.X} (h : P.Expansion x x') :
     ReflTransGen (fun a b => P.Rh a b ∨ P.Rt a b) (P.control x) (P.control x') := by
   induction h with
@@ -262,9 +261,9 @@ theorem StandardProgram.expansion_follows_graph (hG : P.FollowsGraph) {x x' : P.
     · rw [← he]; exact ih
     · exact .step (Or.inr he) ih
 
-/-- Program transition integrity (refinement): with a projection under which every handler and transition edge
-    stutters or takes a base step, every expansion projects to a run of the base machine up
-    to stuttering. -/
+/-- Program transition integrity (refinement): with a projection under which every handler and transition
+    edge stutters or takes a base step, every expansion projects to a run of the base machine up to
+    stuttering. -/
 theorem StandardProgram.expansion_refines {Xb : Type} (π : P.X → Xb) (Rb : Xb → Xb → Prop)
     (hH : ∀ Λ x e x', P.H Λ x e x' → π x' = π x ∨ Rb (π x) (π x'))
     (hT : ∀ Λ x o x', P.T Λ x o x' → π x' = π x ∨ Rb (π x) (π x'))
@@ -280,7 +279,7 @@ theorem StandardProgram.expansion_refines {Xb : Type} (π : P.X → Xb) (Rb : Xb
     · rw [← he]; exact ih
     · exact .step he ih
 
-/-- Program invariant preservation (invariant preservation) on an expansion. -/
+/-- Program invariant preservation on an expansion. -/
 theorem StandardProgram.expansion_preserves_invariant (Inv : P.X → Prop) (hH : ∀ Λ x e x', P.H Λ x e x' → Inv x → Inv x')
     (hT : ∀ Λ x o x', P.T Λ x o x' → Inv x → Inv x') {x x' : P.X} (h : P.Expansion x x')
     (hx : Inv x) : Inv x' := by

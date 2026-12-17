@@ -11,14 +11,14 @@ open Entelia.Foundation
 
 variable {U E C : Type} [DecidableEq U] [DecidableEq E] [CommMonoid C]
 
-/-- State and commit (commit): one execution of `a`, applied atomically and recorded. -/
+/-- Commit: one execution of `a`, applied atomically and recorded. -/
 def Commit (ℓ : C → C → Prop) (M0 : RawState4 U E C) (k : EMState U E C) (a : U)
     (w : List (GlobalStep U E C)) (k' : EMState U E C) : Prop :=
   ∃ cre, Execution ℓ k.M a w k'.M ∧ (identities M0 k.J).executor a = some cre ∧
     k'.J = k.J ++ [⟨k.η, cre, w, none⟩] ∧ k'.η = k.η
 
-/-- Executability (the empty execution): a live `a` declares that it has nothing to do on the
-    context `V`, which its Worker processed. Only the journal changes. -/
+/-- The empty execution: a live `a` declares that it has nothing to do on the context `V`, which its Worker
+    processed. Only the journal changes. -/
 def EmptyCommit (M0 : RawState4 U E C) (k : EMState U E C) (a : U) (V : Context E C)
     (k' : EMState U E C) : Prop :=
   ∃ cre, a ∈ k.M.2.dom ∧ (identities M0 k.J).executor a = some cre ∧
@@ -28,12 +28,11 @@ def EmptyCommit (M0 : RawState4 U E C) (k : EMState U E C) (a : U) (V : Context 
 def Restore (M0 : RawState4 U E C) (k : EMState U E C) (i : Nat) (k' : EMState U E C) : Prop :=
   i ≤ k.J.length ∧ k' = ⟨replay M0 (k.J.take i), k.J.take i, k.η + 1⟩
 
-/-- Restore, Worker semantics: `→_E^all`, commit (`n ≥ 1`), the empty commit (`n = 0`) or restore. -/
+/-- The transition relation `→_E^all`: commit (`n ≥ 1`), the empty commit (`n = 0`) or restore. -/
 def EMStep (ℓ : C → C → Prop) (M0 : RawState4 U E C) (k k' : EMState U E C) : Prop :=
   (∃ a w, Commit ℓ M0 k a w k') ∨ (∃ a V, EmptyCommit M0 k a V k') ∨ (∃ i, Restore M0 k i k')
 
-/-- Semantic preservation: The Atomic Execution Model before Worker semantics, commit or restore without
-empty commits. -/
+/-- The Atomic Execution Model without Worker semantics: commit or restore, no empty commits. -/
 def EMStepNonEmpty (ℓ : C → C → Prop) (M0 : RawState4 U E C) (k k' : EMState U E C) : Prop :=
   (∃ a w, Commit ℓ M0 k a w k') ∨ (∃ i, Restore M0 k i k')
 
@@ -41,7 +40,7 @@ def EMStepNonEmpty (ℓ : C → C → Prop) (M0 : RawState4 U E C) (k k' : EMSta
 def em (ℓ : C → C → Prop) (M0 : RawState4 U E C) : StateMachine (EMState U E C) where
   δ := EMStep ℓ M0
 
-/-- Semantic preservation: The Atomic Execution Model before Worker semantics, as a state machine. -/
+/-- The Atomic Execution Model without Worker semantics, as a state machine. -/
 def emNonEmpty (ℓ : C → C → Prop) (M0 : RawState4 U E C) : StateMachine (EMState U E C) where
   δ := EMStepNonEmpty ℓ M0
 
@@ -49,14 +48,14 @@ def emNonEmpty (ℓ : C → C → Prop) (M0 : RawState4 U E C) : StateMachine (E
 def emCommits (ℓ : C → C → Prop) (M0 : RawState4 U E C) : StateMachine (EMState U E C) where
   δ k k' := ∃ a w, Commit ℓ M0 k a w k'
 
-/-- State and commit: `k₀ = (M₀, [], 0)`. -/
+/-- The initial state `k₀ = (M₀, [], 0)`. -/
 def init (M0 : RawState4 U E C) : EMState U E C := ⟨M0, [], 0⟩
 
-/-- Restore: `EMReachable k`. -/
+/-- Reachable states: `EMReachable k`. -/
 def EMReachable (ℓ : C → C → Prop) (M0 : RawState4 U E C) (k : EMState U E C) : Prop :=
   (em ℓ M0).Steps (init M0) k
 
-/-- The invariant: `Valid_E`. -/
+/-- The invariant `Valid_E`. -/
 def ValidE (ℓ : C → C → Prop) (M0 : RawState4 U E C) (k : EMState U E C) : Prop :=
   Valid4 k.M ∧
   LegalHistory ℓ M0 k.J ∧ replay M0 k.J = k.M ∧

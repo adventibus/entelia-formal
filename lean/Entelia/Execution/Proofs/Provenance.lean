@@ -1,6 +1,6 @@
 /-
-  Entelia Atomic Execution Model — Proofs: provenance of identities, identity safety and provenance of
-  executors (stage theorem proofs)
+  Entelia Atomic Execution Model — Proofs: provenance of identities (identity safety) and of executors
+  (creation by spawn)
 -/
 
 import Entelia.Execution.Proofs.Invariant
@@ -215,7 +215,7 @@ theorem legalFrom_identitiesValid :
     simp only [replayFrom, identitiesFrom]
     exact legalFrom_identitiesValid hrest (identitiesValid_path (executionPath_legalPath hw) hok hb) (allocatedBefore_identitiesPath j.steps hb)
 
-/-- Creation by spawn (provenance). -/
+/-- Creation by spawn, provenance. -/
 theorem executor_provenance : ExecutorProvenance ℓ M0 := by
   intro k hk c hc
   obtain ⟨hJ, hr, _⟩ := reach_legalHistory hk

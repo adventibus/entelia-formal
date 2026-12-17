@@ -5,14 +5,14 @@
     to `t` (a restore that dropped it in between would have dropped it for good);
   * `retained_trace_order`: two commits retained at `t`, of any executors, are in the same
     order by journal position and by trace index;
-  * `read_written_at_or_before`: a read of `μ` through `p` in a commit retained at `t` has a write of
-    `μ` through `p̄` in a commit retained at `t` at or before its journal position (message provenance,
-    `message_provenance`, on the journal prefix ending with the reading record, and
+  * `read_written_at_or_before`: a read of `μ` through `p` in a commit retained at `t` has a write
+    of `μ` through `p̄` in a commit retained at `t` at or before its journal position (message
+    provenance, `message_provenance`, on the journal prefix ending with the reading record, and
     `originFrom_of_run` for the writer);
-  * `read_written_earlier`: if the reader itself wrote no `μ` through `p̄` in its retained
-    history, that writing commit is a strictly earlier commit of another executor. Message provenance alone
-    does not exclude a write and a read of one occurrence inside one commit of an executor
-    holding both ends; this is the hypothesis migration correctness (d) and response correctness (b) state.
+  * `read_written_earlier`: if the reader itself wrote no `μ` through `p̄` in its retained history,
+    that writing commit is a strictly earlier commit of another executor. Message provenance alone
+    does not exclude a write and a read of one occurrence inside one commit of an executor holding
+    both ends; this is the hypothesis migration correctness (d) and response correctness (b) state.
 -/
 
 import Entelia.SEL.Proofs.CallCorrespondence

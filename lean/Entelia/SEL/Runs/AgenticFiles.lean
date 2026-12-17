@@ -1,32 +1,31 @@
 /-
-  Entelia-SEL — Realization run the agentic runs files and tools (`spec/sel.md`
-  the acceptance runs): a Skill read through the Workspace's file interface, a Sandbox and an MCP
-  adapter
+  Entelia-SEL — Realization run, files and tools of the agentic runs (`spec/sel.md`: Acceptance
+  runs): a Skill read through the Workspace's file interface, a Sandbox and an MCP adapter
 
-  A supplement to `Agentic.lean` and `AgenticResources.lean` for the part of the agentic runs row "it
-  reads a Skill through the file interface and uses Workspace, Sandbox, a native Tool and
+  A supplement to `Agentic.lean` and `AgenticResources.lean` for the part of the row of the agentic
+  runs "it reads a Skill through the file interface and uses Workspace, Sandbox, a native Tool and
   MCP" (the native Tool is in `Agentic.lean`).
 
   A Concrete Execution Model instance with four types, all Standard Programs:
-  * the pure Agent witness (the pure standard Agent, `AgentWitness`): `𝓕_A(h, ι, h', outs) ⟺ h' = h + 1 ∧
-    outs = []`; its further outputs ask, at phase `0`, `op(read 1)` (the Skill, file `1`)
-    through the Workspace end `e₀⁺`, and at phase `1` a Sandbox run and an MCP call, both on
-    the Skill's content just read; RegistryRef `Self`;
-  * the Workspace witness (the Workspace contract, `WorkspaceWitness`): files `[(1, 4)]`, scopes are file sets
-    with `⊑` inclusion and `within(read f, σ) ⟺ f ∈ σ`, `read f` returns the content of `f`,
-    no credential issuance, read-only; the Agent's end `e₀⁻` has the initial scope `{1}`;
-  * the Sandbox, the described Tool instance (external functionality, `ToolWitness.described`) of a Tool
-    witness with `𝓕(s, q, s', r) ⟺ s' = s ∧ r = 2·q`: one declared operation `exec`, input contract
-    `q > 0`, result contract `r = 2·q`;
+  * the pure Agent witness (`AgentWitness`): `𝓕_A(h, ι, h', outs) ⟺ h' = h + 1 ∧ outs = []`; its
+    further outputs ask, at phase `0`, `op(read 1)` (the Skill, file `1`) through the Workspace end
+    `e₀⁺`, and at phase `1` a Sandbox run and an MCP call, both on the Skill's content just read;
+    RegistryRef `Self`;
+  * the Workspace witness (`WorkspaceWitness`): files `[(1, 4)]`, scopes are file sets with `⊑`
+    inclusion and `within(read f, σ) ⟺ f ∈ σ`, `read f` returns the content of `f`, no credential
+    issuance, read-only; the Agent's end `e₀⁻` has the initial scope `{1}`;
+  * the Sandbox, the described Tool instance (`ToolWitness.described`) of a Tool witness with
+    `𝓕(s, q, s', r) ⟺ s' = s ∧ r = 2·q`: one declared operation `exec`, input contract `q > 0`,
+    result contract `r = 2·q`;
   * the MCP adapter, the described Tool instance of a Tool witness with
-    `𝓕(s, q, s', r) ⟺ s' = s + 1 ∧ r = q + 10`, non-repeatable: one declared tool `fetch`
-    with result contract `r = q + 10`. Whether an MCP server's results are those of `𝓕`
-    (`H_MCP`), and the Sandbox's isolation, are external hypotheses (external functionality), not shown here.
+    `𝓕(s, q, s', r) ⟺ s' = s + 1 ∧ r = q + 10`, non-repeatable: one declared tool `fetch` with
+    result contract `r = q + 10`. Whether an MCP server's results are those of `𝓕` (`H_MCP`), and
+    the Sandbox's isolation, are external hypotheses, not shown here.
 
-  The initial configuration (a configuration provisioning reaches; the bootstrap run shows provisioning by
-  configuration): the Agent `a` (`0`), the Workspace `w` (`1`), the Sandbox `x` (`2`) and the
-  MCP adapter `p` (`3`), with channels `e₀` (`a`–`w`), `e₁` (`a`–`x`) and `e₂` (`a`–`p`), `a`
-  holding the positive ends. The run (24 Concrete Execution Model transitions):
+  The initial configuration (a configuration provisioning reaches; the bootstrap run shows
+  provisioning by configuration): the Agent `a` (`0`), the Workspace `w` (`1`), the Sandbox `x`
+  (`2`) and the MCP adapter `p` (`3`), with channels `e₀` (`a`–`w`), `e₁` (`a`–`x`) and `e₂`
+  (`a`–`p`), `a` holding the positive ends. The run (24 Concrete Execution Model transitions):
   1–4. `a` takes the `𝓕_A` step of phase `0` and issues `wcall(0, op(read 1))` through `e₀⁺`;
   5–8. `w` reads it through `e₀⁻`, records the intent, and completes it within the scope
      `{1}` of `e₀⁻`, replying `wok(0, outcome 4)`;
@@ -35,12 +34,12 @@
   14–17. `x` answers `ok(1, 8)`; 18–21. `p` answers `ok(2, 14)`;
   22–24. `a` reads both results and takes its final step.
 
-  Computed on the run: `initial_scopes` (the Workspace contract's initial-state condition for `e₀⁻`),
+  Computed on the run: `initial_scopes` (the initial-state condition of a Workspace, for `e₀⁻`),
   `skill_feeds_next_step`, `results_read`. Applications of the general theorems: program refinement
   (`programs`), type stability (`typed_run`), the Agent contract
-  (`agent_satisfies_contract_throughout`), caller discipline (`agent_calls_keyed`), Pu1 (`agent_pure`), the
-  Workspace contract the Tool contract and the Workspace clauses (`workspace_satisfies_contract_throughout`,
-  from `WorkspaceWitness.satisfies_contract`), the Tool contract for the Sandbox and the MCP adapter
+  (`agent_satisfies_contract_throughout`), caller discipline (`agent_calls_keyed`), no external input
+  (`agent_pure`), the Workspace contract (`workspace_satisfies_contract_throughout`, from
+  `WorkspaceWitness.satisfies_contract`), the Tool contract for the Sandbox and the MCP adapter
   (`sandbox_satisfies_contract_throughout`, `mcp_satisfies_contract_throughout`), each on the
   retained history at every prefix, and description soundness for both (`sandbox_described`,
   `mcp_described`, from `ToolWitness.described_sound`).
@@ -746,10 +745,10 @@ def WM0 : ToolWitness E Msg Nat Nat Nat Nat where
   enc := mcpEnc
   decode := mcpDec
 
-/-- The Sandbox: the described Tool instance (external functionality). -/
+/-- The Sandbox: the described Tool instance. -/
 def WS : ToolWitness E Msg Nat Nat Nat Nat := WS0.described OS
 
-/-- The MCP adapter: the described Tool instance (external functionality). -/
+/-- The MCP adapter: the described Tool instance. -/
 def WMc : ToolWitness E Msg Nat Nat Nat Nat := WM0.described OM
 
 theorem sReplies : WS.ProtocolReplies := ⟨fun _ _ => rfl, fun _ => rfl⟩
@@ -846,8 +845,8 @@ theorem sbx_program_eq : I.program .sbx = (WS.program I Ty.sbx).Translation :=
 theorem mcp_program_eq : I.program .mcp = (WMc.program I Ty.mcp).Translation :=
   (StandardProgram.reindex_translation (P := WMc.program I0 Ty.mcp) (I' := I) (τ' := Ty.mcp) rfl).symm
 
-/-- Program refinement for this instance: the Agent, the Workspace, the Sandbox and the MCP adapter are the
-    Typed Program Model types. -/
+/-- Program refinement for this instance: the Agent, the Workspace, the Sandbox and the MCP adapter
+    are types of the Typed Program Model. -/
 theorem programs : I.WellFormed where
   observable
     | .ag, _, _, w, h => by rw [ag_program_eq]; exact AgentWitness.agentProgram_agree_iff agWellFormed h w
@@ -1625,8 +1624,8 @@ theorem harnessCallFree : WA.HarnessCallFree := by
   rintro _ _ _ _ ⟨_, rfl⟩ p v hm
   exact absurd hm List.not_mem_nil
 
-/-- **Caller discipline on the run** (`AgentWitness.calls_keyed`): the
-    Workspace, Sandbox and MCP calls carry distinct program-managed keys. -/
+/-- **Caller discipline on the run** (`AgentWitness.calls_keyed`): the Workspace, Sandbox and MCP
+    calls carry distinct program-managed keys. -/
 theorem agent_calls_keyed (t : Nat) (ht : t ≤ tr.length) {j k : Nat}
     {cmj cmk : CommittedExecution E D} (hj : (retainedHistory creA (tr.take t))[j]? = some cmj)
     (hk : (retainedHistory creA (tr.take t))[k]? = some cmk) {c c' : Endpoint E} {μ μ' : Msg} {κ : Nat} {q q' : AReq}
@@ -1652,9 +1651,8 @@ theorem workspace_contract_nil : WW.service.Contract [] where
   operations := fun _ h => absurd h List.not_mem_nil
   attachment := fun _ h => absurd h List.not_mem_nil
 
-/-- **The Workspace contract (the Tool contract, the Workspace clauses) on the run for the Workspace**
-    (`WorkspaceWitness.satisfies_contract`), on its retained history at every prefix: the Skill is read only
-    within the end's scope. -/
+/-- **The Workspace contract on the run for the Workspace** (`WorkspaceWitness.satisfies_contract`),
+    on its retained history at every prefix: the Skill is read only within the end's scope. -/
 theorem workspace_satisfies_contract_throughout : SatisfiedThroughout (fun h => WW.service.Contract h) creW tr := by
   intro t ht
   have hl := retained_linked coreRun valid_M0 t ht creW
@@ -1678,7 +1676,8 @@ theorem sandbox_satisfies_contract_throughout : SatisfiedThroughout (fun h => WS
   subst hd'
   exact ⟨t0, sbxDec_enc t0, rfl, rfl⟩
 
-/-- **The Tool contract on the run for the MCP adapter** (`ToolWitness.satisfies_contract_throughout`). -/
+/-- **The Tool contract on the run for the MCP adapter**
+    (`ToolWitness.satisfies_contract_throughout`). -/
 theorem mcp_satisfies_contract_throughout : SatisfiedThroughout (fun h => WMc.tool.Contract h) creP tr := by
   refine ToolWitness.satisfies_contract_throughout (I := I) (τ := Ty.mcp) coreRun valid_M0 mReplies mcpDec_enc ?_
     mcp_programs
@@ -1687,22 +1686,22 @@ theorem mcp_satisfies_contract_throughout : SatisfiedThroughout (fun h => WMc.to
   subst hd'
   exact ⟨t0, mcpDec_enc t0, rfl, rfl⟩
 
-/-- **External functionality for the Sandbox**: its description is sound (`ToolWitness.described_sound`). -/
+/-- **The Sandbox's description is sound** (`ToolWitness.described_sound`). -/
 theorem sandbox_described : OS.Sound WS.tool := ToolWitness.described_sound OS WS0
 
-/-- **External functionality for the MCP adapter**: its description is sound (`ToolWitness.described_sound`).
-    Whether the MCP server's results are those of `𝓕` (`H_MCP`) stays an external hypothesis. -/
+/-- **The MCP adapter's description is sound** (`ToolWitness.described_sound`). Whether the MCP
+    server's results are those of `𝓕` (`H_MCP`) stays an external hypothesis. -/
 theorem mcp_described : OM.Sound WMc.tool := ToolWitness.described_sound OM WM0
 
-/-- The pure standard Agent Pu1 for the run's Agent (`AgentWitness.no_external_input`). -/
+/-- Purity of the run's Agent (`AgentWitness.no_external_input`). -/
 theorem agent_pure : ∀ (Λ : LocalView E D) x wi Λk xk evs, (WA.program I Ty.ag).Intake Λ x wi Λk xk evs →
     ∀ e ∈ evs, ∃ p m, e = .channel p m :=
   fun _ _ _ _ _ _ h => AgentWitness.no_external_input h
 
 /-! ## Computed on the run -/
 
-/-- Computed: the Workspace's initial data satisfy the Workspace contract's initial-state condition for the
-    Agent's end: the scope record decodes and names only `e₀⁻`. -/
+/-- Computed: the Workspace's initial data satisfy the initial-state condition of a Workspace for
+    the Agent's end: the scope record decodes and names only `e₀⁻`. -/
 theorem initial_scopes : WW.service.InitialScopes (wsEnc w0) [e0n] := by
   refine ⟨fun p => findKey p w0.scopes, ?_, fun e σ h => ?_⟩
   · change (WW.decode (wsEnc w0)).map (fun x p => findKey p x.scopes) = _

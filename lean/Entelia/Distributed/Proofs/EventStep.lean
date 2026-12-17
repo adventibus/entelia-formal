@@ -4,8 +4,8 @@
 
   The conditions under which an event, with its party's choices, is a Distributed Execution Model transition
   at a state (`EventStep`): the premises of the transition of its label, for the event's own executor and
-  with its commit's record realized from that state's arrivals. They give the transition, and at
-  a reachable state a transition of the event's label to the event's effect gives them back.
+  with its commit's record realized from that state's arrivals. They give the transition, and at a reachable
+  state a transition of the event's label to the event's effect gives them back.
 -/
 
 import Entelia.Distributed.DistributedExecution

@@ -3,8 +3,8 @@
 
   A program `P = (S, D, Init, T, H)` for a type `τ` of a Typed Program Model instance: states `X` with a
   control part `control : X → Control`, events from channels (`read`) or from outside (Compute), an
-  admission policy, handlers, normal transitions, and a rest policy. Its translation
-  `P.B` is a Typed Program Model program relation (the translation of a Standard Program):
+  admission policy, handlers, normal transitions, and a rest policy. Its translation `P.B` is a Typed
+  Program Model program relation:
 
   * rest: the empty execution, when `Rest` allows it;
   * step: intake fragments `[read p u m, compute (enc x₁)]` (channel event) or
@@ -25,12 +25,12 @@ set_option linter.unusedSectionVars false
 
 variable {E C : Type} [DecidableEq E] [CommMonoid C]
 
-/-- The definition of a Standard Program: an event, from a channel or from outside. -/
+/-- An event, from a channel or from outside. -/
 inductive InputEvent (E C In : Type) where
   | channel (p : Endpoint E) (m : C)
   | external (i : In)
 
-/-- The definition of a Standard Program: a Standard Program for type `τ` of instance `I`. -/
+/-- A Standard Program for type `τ` of instance `I`. -/
 structure StandardProgram (I : Instance E C) (τ : I.T) where
   X : Type
   Control : Type
@@ -52,8 +52,8 @@ namespace StandardProgram
 
 variable (P : StandardProgram I τ)
 
-/-- The translation of a Standard Program: the intake fragments, from view `Λ` and state `x`, reaching view
-    `Λk` and state `xk`, taking in the events `evs`. Each handler sees the view after the earlier reads. -/
+/-- The intake fragments, from view `Λ` and state `x`, reaching view `Λk` and state `xk`, taking in the
+    events `evs`. Each handler sees the view after the earlier reads. -/
 inductive Intake : LocalView E C → P.X → List (LocalStep E C) → LocalView E C → P.X → List (InputEvent E C P.Input) →
     Prop
   | nil (Λ : LocalView E C) (x : P.X) : Intake Λ x [] Λ x []
@@ -68,12 +68,11 @@ inductive Intake : LocalView E C → P.X → List (LocalStep E C) → LocalView 
       Intake { Λ with data := P.enc x1 } x1 w Λk xk evs →
       Intake Λ x (.compute (P.enc x1) :: w) Λk xk (.external i :: evs)
 
-/-- The translation of a Standard Program: the final fragment: the typed state, unless the transition ends
-the executor. -/
+/-- The final fragment: the typed state, unless the transition ends the executor. -/
 def FinalFragment (o : List (LocalStep E C)) (x' : P.X) (f : List (LocalStep E C)) : Prop :=
   (f = [.compute (P.enc x')] ∧ LocalStep.terminate ∉ o) ∨ (f = [] ∧ ∃ o', o = o' ++ [.terminate])
 
-/-- The translation of a Standard Program: the translation `B_τ[P]`. -/
+/-- The translation `B_τ[P]`. -/
 def Translation (Λ : LocalView E C) (w : List (LocalStep E C)) : Prop :=
   ∃ x0, P.dec Λ.data = some x0 ∧
     ((w = [] ∧ P.Rest Λ x0) ∨
@@ -81,8 +80,7 @@ def Translation (Λ : LocalView E C) (w : List (LocalStep E C)) : Prop :=
        ((o = [] ∧ x' = xk ∧ evs ≠ []) ∨ P.T Λk xk o x') ∧ P.FinalFragment o x' f ∧
        w = wi ++ o ++ f ∧ ∃ r, LocalExecution I.ℓ Λ w r)
 
-/-- The translation of a Standard Program: the conditions under which `B_τ[P]` is a Typed Program Model
-program (clauses 1–4). -/
+/-- The conditions under which `B_τ[P]` is a Typed Program Model program (clauses 1–4). -/
 structure WellFormed : Prop where
   dec_enc : ∀ x, P.dec (P.enc x) = some x
   typed : ∀ x, typeOf I (P.enc x) = some τ
@@ -93,13 +91,12 @@ structure WellFormed : Prop where
   spawns_typed : ∀ Λ x o x' v e σ, P.T Λ x o x' → LocalStep.spawn v e σ ∈ o → TypedInitialData I v
   no_read : ∀ Λ x o x' p u v, P.T Λ x o x' → LocalStep.read p u v ∉ o
 
-/-- The definition of a Standard Program: every handler and transition follows the intended graph on the
-control part. -/
+/-- Every handler and transition follows the intended graph on the control part. -/
 structure FollowsGraph : Prop where
   h_graph : ∀ Λ x e x', P.H Λ x e x' → P.control x' = P.control x ∨ P.Rh (P.control x) (P.control x')
   t_graph : ∀ Λ x o x', P.T Λ x o x' → P.control x' = P.control x ∨ P.Rt (P.control x) (P.control x')
 
-/-- The program guarantees: the expansion of a commit: a path of handler and transition edges. -/
+/-- The expansion of a commit: a path of handler and transition edges. -/
 inductive Expansion : P.X → P.X → Prop
   | refl (x : P.X) : Expansion x x
   | handler {x x1 x' : P.X} (Λ : LocalView E C) (e : InputEvent E C P.Input) :

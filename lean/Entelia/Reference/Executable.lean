@@ -1,20 +1,21 @@
 /-
   Entelia reference — an executable Concrete Execution Model transition function, proved sound
 
-  Not part of the specification: the semantics is `CEMStep` (`spec/cem.md`: allocation names from rights), a
-  relation. This file computes transitions of it, for concrete runs and for execution vectors.
+  Not part of the specification: the semantics is `CEMStep` (`spec/cem.md`: allocation names from
+  rights), a relation. This file computes transitions of it, for concrete runs and for execution
+  vectors.
 
   * `State.next s c = some s'` implies `CEMStep ℓ M0 s c.label s'` (`next_sound`), so a script that
     runs is a Concrete Execution Model run (`run_sound`), with canonical names (`run_canonical`).
-  * `State.refuses s c = true` implies that no Distributed Execution Model transition with that label starts
-    at `s` (`refuses_sound`).
+  * `State.refuses s c = true` implies that no Distributed Execution Model transition with that
+    label starts at `s` (`refuses_sound`).
   * A command for which neither holds is undecided: nothing is claimed about it. `next` is not
     complete. It takes one new child name and one remainder per commit, uses canonical names only,
     and accepts an acquisition after an empty commit only where a value the executor observes differs.
 
-  A view lists its endpoints, so that ownership is decided; everything else is the definition itself,
-  applied. Computation is unrestricted (`ℓ` total), as in the Concrete Execution Model instance (the
-  concrete instance).
+  A view lists its endpoints, so that ownership is decided; everything else is the definition
+  itself, applied. Computation is unrestricted (`ℓ` total), as in the concrete instance of the
+  Concrete Execution Model.
 -/
 
 import Entelia.Core
@@ -40,7 +41,8 @@ variable {E C : Type} [DecidableEq E] [DecidableEq C] [CommMonoid C]
 /-- The local view it stands for. -/
 def View.toLocal (v : View E C) : LocalView E C := ⟨v.data, fun r => r ∈ v.ends, v.incoming⟩
 
-/-- The view as an Atomic Execution Model context (preservation of executability). -/
+/-- The view as a context of the Atomic Execution Model, as the preservation of executability uses
+    it. -/
 def View.context (v : View E C) : Context E C where
   data := v.data
   owned := ⟨fun r => decide (r ∈ v.ends), v.ends, fun _ h => of_decide_eq_true h⟩

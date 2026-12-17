@@ -1,9 +1,9 @@
 /-
-  Entelia Distributed Execution Model — Proofs: the empty commit and the declared view (preservation of
-  executability)
+  Entelia Distributed Execution Model — Proofs: the empty commit and the declared view (preserving
+  `Executable`)
 
-  The empty commit needs only the right: it changes only the journal. The view it records
-  is a context of the executor in the journal's names (no lost wakeup), by validity of held views.
+  The empty commit needs only the right: it changes only the journal. The view it records is a context of
+  the executor in the journal's names (no lost wakeup), by validity of held views.
 -/
 
 import Entelia.Distributed.Proofs.Transport
@@ -19,9 +19,9 @@ variable {ℓ : C → C → Prop} {M0 : RawState4 U E C}
 
 /-! ## Held views are finite
 
-A proof device, not a definition of the model: the endpoints of every held view form a
-finite set, so the view has an Atomic Execution Model context (`AsContext`). Observation gives the
-executor's finite set of endpoints; local steps and the renaming after a commit keep finiteness. -/
+A proof device, not a definition of the model: the endpoints of every held view form a finite set, so the
+view has an Atomic Execution Model context (`AsContext`). Observation gives the executor's finite set of
+endpoints; local steps and the renaming after a commit keep finiteness. -/
 
 /-- The endpoints of `Λ` form a finite set. -/
 def LocalView.FiniteEndpoints (Λ : LocalView E C) : Prop := ∃ S : FinSet (Endpoint E), ∀ r, r ∈ S ↔ Λ.owned r
@@ -166,7 +166,7 @@ theorem finiteViewsInvariant_of_reachable {s : DEMState W X U E C} (h : DEMReach
   | refl => exact id
   | step hst _ ih => obtain ⟨_, hst⟩ := hst; exact fun hI => ih (finiteViewsInvariant_step hst hI)
 
-/-- Preservation of executability: the empty commit is accepted under every held right. -/
+/-- The empty commit is accepted under every held right. -/
 theorem empty_commit_applicable : EmptyCommitApplicable (W := W) (X := X) ℓ M0 := by
   intro hv s hs cre w x n Λ obs a hR ha
   obtain ⟨hV, _⟩ := relatedInvariant_of_reachable hv hs
@@ -175,7 +175,7 @@ theorem empty_commit_applicable : EmptyCommitApplicable (W := W) (X := X) ℓ M0
   exact ⟨_, DEMStep.commitEmpty (k' := ⟨s.k.M, s.k.J ++ [⟨s.k.η, cre, [], some V⟩], s.k.η⟩)
     hR ha hrep ⟨cre, hdom, ha, rfl, rfl, rfl⟩⟩
 
-/-- No lost wakeup (the declared view is a context of the executor). -/
+/-- No lost wakeup: the declared view is a context of the executor. -/
 theorem held_view_is_context : HeldViewIsContext (W := W) (X := X) ℓ M0 := by
   intro hv s hs cre r a V hr ha hrep
   obtain ⟨hV, hI⟩ := relatedInvariant_of_reachable hv hs

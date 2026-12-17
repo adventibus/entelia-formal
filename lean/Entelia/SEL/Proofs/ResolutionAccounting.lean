@@ -13,10 +13,10 @@
     Every record writing it is a commit of the registry with a forward of that key
     (`originFrom_of_run`, `hch`). `forward_key_unique` gives one commit and one step, and
     `forward_copies` one copy.
-  * `forward_read_once`: by message provenance, reads at `d` are at most writes at `d`. So any two read
-    steps of that forward message, in any retained commits, are the same journal record and step, with
-    one copy. A forward is read at most once upstream. With `forward_nonbranching` (a read
-    request causes at most one forward), the forwards caused by one request form a path.
+  * `forward_read_once`: by message provenance, reads at `d` are at most writes at `d`. So any two
+    read steps of that forward message, in any retained commits, are the same journal record and
+    step, with one copy. A forward is read at most once upstream. With `forward_nonbranching` (a
+    read request causes at most one forward), the forwards caused by one request form a path.
     Combined with `forwarding_chain_bounded`, that path has at most `k` forwards.
 -/
 

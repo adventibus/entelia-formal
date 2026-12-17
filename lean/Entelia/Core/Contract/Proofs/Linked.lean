@@ -1,6 +1,6 @@
 /-
-  Entelia-Core — Proofs: a retained history is a chain of the executor's own states
-  (`spec/core.md`: formalization of the contracts, step 3)
+  Entelia-Core — Proofs: a retained history is a chain of the executor's own states (`spec/core.md`:
+  formalization of the contracts, step 3)
 
   In a Core run, the retained history of every executor, restores included, is linked:
   its first commit starts from the executor's creation data, and each later commit starts
@@ -9,11 +9,10 @@
   witness program's contract is then a property of the chain of its commits.
 
   The proof is an invariant over every prefix of the journal (as for stability and preservation of types and
-  the program guarantees): for each prefix, the data an executor has in its replay is where its retained
+  for the program guarantees): for each prefix, the data an executor has in its replay is where its retained
   commits below that prefix end. A commit appends an entry that starts from the data the right observed
-  (Distributed Execution Model `ViewRelated`, validity of held views) and ends with the data after it (view
-  advancement by own commits); a restore keeps the commits below its prefix, which are a prefix of the
-  history.
+  (`ViewRelated`, validity of held views) and ends with the data after it (view advancement by own commits);
+  a restore keeps the commits below its prefix, which are a prefix of the history.
 -/
 
 import Entelia.Core.Contract.Proofs.CompositionUnit
@@ -424,8 +423,8 @@ theorem linkedInvariantAt_step (hv : Valid4 M0) {s s' : DEMState W X U E C} {l :
           simp only [creationData, Nat.add_sub_cancel, List.getElem?_concat_length, ↓reduceIte]
           rw [ht]
 
-/-- Formalization of the contracts step 3: in a Core run, every executor's retained history at every prefix
-    of the run is linked from its creation data in the journal of that prefix. -/
+/-- Retained histories are linked: in a Core run, every executor's retained history at every prefix of the
+    run is linked from its creation data in the journal of that prefix. -/
 theorem retained_linked {M0 : RawState4 U E C} {tr : List (TraceStep W X U E C)}
     (hrun : CoreRun ℓ M0 tr) (hv : Valid4 M0) :
     ∀ t ≤ tr.length, ∀ cre,

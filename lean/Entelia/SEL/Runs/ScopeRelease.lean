@@ -1,11 +1,11 @@
 /-
-  Entelia-SEL — Run: a narrowed scope reclaimed with its channel (`spec/sel.md`: the Workspace contract,
-  scope attenuation, formalization choices)
+  Entelia-SEL — Run: a narrowed scope reclaimed with its channel (`spec/sel.md`: the Workspace
+  contract, scope attenuation, Formalization choices)
 
-  A Concrete Execution Model run of a client and a Workspace. The client asks for a narrower scope; the
-  Workspace dups across the client's connection, records the scope of its new end `f⁻` and hands `f⁺` over;
-  the client releases its key and hands `f⁺` back; the Workspace closes `f` and removes the released
-  result and the scope of `f⁻`.
+  A Concrete Execution Model run of a client and a Workspace. The client asks for a narrower scope;
+  the Workspace dups across the client's connection, records the scope of its new end `f⁻` and hands
+  `f⁺` over; the client releases its key and hands `f⁺` back; the Workspace closes `f` and removes
+  the released result and the scope of `f⁻`.
 
   The Workspace contract is proved on the retained history (`contract`) and `scope_attenuation` is
   applied after the removal (`set_once`, `attenuated`). Removing a scope while its channel is open and
@@ -369,7 +369,8 @@ theorem final_released {k : Nat} {cm : CommittedExecution E D} (hk : (retainedHi
   · rfl
   · exact absurd hlt (Nat.not_lt.2 (Nat.le_add_left 2 k))
 
-/-- **The Tool contract**: the released narrowing result is removed in the commit that reads the release. -/
+/-- **The Tool contract**: the released narrowing result is removed in the commit that reads the
+    release. -/
 theorem tool_contract : WS.tool.Contract (retainedHistory creW (tr.take T)) where
   decode cm hm := by
     obtain ⟨k, hk⟩ := List.mem_iff_getElem?.1 hm
@@ -437,8 +438,8 @@ theorem introduces_only {cm : CommittedExecution E D} {k : Nat} (hk : (retainedH
 theorem introduces_first : WS.Introduces (⟨4, 1, Λ4, lw2⟩ : CommittedExecution E D) e0n () (.narrow 1) (.narrowed fP) :=
   ⟨stateOf 0, stateOf 1, rfl, rfl, record_at 1 (), fun q r h => by cases (done_only h).1⟩
 
-/-- **Scope retention on the run**: the scope of `f⁻` is set by the first commit and removed by the second,
-    which closes `f`; the scope of `e₀⁻`, whose channel stays open, is kept. -/
+/-- **Scope retention on the run**: the scope of `f⁻` is set by the first commit and removed by the
+    second, which closes `f`; the scope of `e₀⁻`, whose channel stays open, is kept. -/
 theorem scopes_kept : WS.ScopeRecordKept (retainedHistory creW (tr.take T)) := by
   intro k cm sc sc' hk hv hf
   obtain ⟨hlt, -, -, -, hv', hf', -⟩ := states hk
@@ -474,7 +475,8 @@ theorem scopes_kept : WS.ScopeRecordKept (retainedHistory creW (tr.take T)) := b
       · rw [ite_eq_right he, ite_eq_right (fun h => by cases h.2)] at h'; cases h'
   · exact absurd hlt (Nat.not_lt.2 (Nat.le_add_left 2 k))
 
-/-- **The Workspace contract on the run**: the Tool contract and the Workspace clauses, through the removal.
+/-- **The Workspace contract on the run**: the Tool contract and the Workspace clauses, through the
+    removal.
 -/
 theorem contract : WS.Contract (retainedHistory creW (tr.take T)) where
   tool := tool_contract

@@ -1,6 +1,5 @@
 /-
-  Entelia Distributed Execution Model — A concrete run (stage concrete run, `spec/distributed.md` the Lean
-  formalization of distributed execution)
+  Entelia Distributed Execution Model — A concrete run (`spec/distributed.md`: Lean formalization)
 
   `U = E = W = X = ℕ`; payloads in `C = (ℕ, max, 0)`, which is not cancellative; `ℓ` is
   increment. Executors `0` (data `5`), `1` (data `7`) and `3` (data `9`). Channel `0` joins
@@ -19,9 +18,9 @@
      first proposal is rejected.
   7. Right `0` is released. The child acquires; its view `{2⁻}` is not closed, so ending it
      is not a local execution under the right. It transfers its endpoint to `0`.
-  8. Under the continued right no `terminate` is allowed. The child's right is released; a fresh
-     right observes the closed (empty) view, where completeness of closed views holds, and its terminating
-     commit ends the right.
+  8. Under the continued right no `terminate` is allowed. The child's right is released; a fresh right
+     observes the closed (empty) view, where completeness of closed views holds, and its terminating commit
+     ends the right.
   9. Right `0`, owning both ends of channel `2`, duplicates `2⁺` (the new peer end is its
      own) and transfers `0⁺` across `2⁺` to itself (`0⁺` stays): self-targets.
   10. Worker `3` acquires `3` and commits `()` with its view: `3` is no longer executable,
@@ -546,8 +545,8 @@ theorem restore_ends :
       s19.right cre1 = some ⟨1, 6, 0, observe k8 1, 8⟩ ∧ ∀ cre, s20.right cre = none :=
   ⟨rfl, rfl, fun _ => rfl⟩
 
-/-- Right `0`'s renamed view is related to the reachable state after its second commit, with
-    its observation position (validity of held views, non-vacuously). -/
+/-- Right `0`'s renamed view is related to the reachable state after its second commit, with its observation
+    position (validity of held views, non-vacuously). -/
 theorem held_related : ViewRelated M0 Λ0b'' 1 k4 cre0 := by
   have h7 : DEMReachable ℓ M0 s7 :=
     .step ⟨_, step1⟩ <| .step ⟨_, step2⟩ <| .step ⟨_, step3⟩ <| .step ⟨_, step4⟩ <|

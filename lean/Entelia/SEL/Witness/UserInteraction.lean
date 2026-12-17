@@ -1,10 +1,10 @@
 /-
   Entelia-SEL — Witness: User Interaction (`spec/sel.md`: the User Interaction contract)
 
-  A Standard Program (the Standard Program Model) built on the Tool record of `Witness/Tool.lean` that
-  satisfies the User Interaction contract: Tool contract (from commit summaries, `contract_of_summaries`,
-  with no second copy of the record semantics) and the identity and response clauses of the User Interaction
-  contract, for any acceptance policy, question reading, response decoders and external authorization.
+  A Standard Program built on the Tool record of `Witness/Tool.lean` that satisfies the User
+  Interaction contract: the Tool contract (from commit summaries, `contract_of_summaries`, with no
+  second copy of the record semantics) and the identity and response clauses, for any acceptance
+  policy, question reading, response decoders and external authorization.
 
   Choices of this witness, not SEL requirements:
   * the Tool state `s` holds the identity, the responder and the stored direct response of each
@@ -13,13 +13,12 @@
     never change (they come with the creation data);
   * one message per read step; at intake a call `call(κ, q)` accepted by `Acc` on the view
     at that read is queued, as in the Tool witness;
-  * a response is taken in at intake, in the commit that reads it: a delegated response
-    `(ι, u, r)` read through a delegation end, or an external input that submits `(ι, r)` with
-    a credential verifying to `u`, allowed the response to `ι`; it is admitted only for an `ι`
-    recorded for a call `(c̄, κ)` whose entry is `intent(q)` with `u` allowed by `q`, and it
-    makes the entry `done(q, r)` and records `u` together (an inadmissible input is ignored). A
-    delegated response must be read in the commit that resolves (the User Interaction contract), so
-    resolution cannot wait for a later transition;
+  * a response is taken in at intake, in the commit that reads it: a delegated response `(ι, u, r)`
+    read through a delegation end, or an external input that submits `(ι, r)` with a credential
+    verifying to `u`, allowed the response to `ι`; it is admitted only for an `ι` recorded for a
+    call `(c̄, κ)` whose entry is `intent(q)` with `u` allowed by `q`, and it makes the entry
+    `done(q, r)` and records `u` together (an inadmissible input is ignored). A delegated response
+    must be read in the commit that resolves, so resolution cannot wait for a later transition;
   * one transition per commit: drop the head of the queue; record the head as `intent(q)`
     and allocate its identity `ι` in the same commit by a `duplicate` step of an owned end
     (`ι` new to the state); repeat a recorded result; declare uncertainty about an intent.
@@ -81,13 +80,13 @@ namespace UserInteractionWitness
 
 variable (W : UserInteractionWitness E Msg Key Qn Usr Ans Inp K Cl Q)
 
-/-- The Tool part of the witness (`Witness.ToolWitness`, for its record semantics and the Tool contract):
-    every answer is in the external semantics (which one is admitted is the User Interaction contract's
-    response clause), the non-repeatable class. -/
+/-- The Tool part of the witness (`Witness.ToolWitness`, for its record semantics and the Tool
+    contract): every answer is in the external semantics (the response clause decides which one is
+    admitted), the non-repeatable class. -/
 def toolWitness : ToolWitness E Msg (InteractionCore E Key Usr Inp) Key Qn Ans :=
   ⟨fun _ _ _ _ => True, .nonRepeatable, W.protocol, W.accepts, W.okMessage, W.uncertainMessage, W.enc, W.decode⟩
 
-/-- The User Interaction service the witness implements (the User Interaction contract). -/
+/-- The User Interaction service the witness implements. -/
 def service : UserInteractionService E Msg (InteractionCore E Key Usr Inp) Key Qn Usr Ans Inp K Cl Q where
   tool := W.toolWitness.tool
   mayRespond := W.mayRespond
@@ -151,7 +150,7 @@ def Transition (Λ : LocalView E C) (x : InteractionState E Key Qn Usr Ans Inp) 
   (∃ p κ q, recordOf p κ x.record = some (.intent q) ∧ x' = x ∧
     o = ToolWitness.replySteps (W.enc x) p (W.uncertainMessage κ))
 
-/-- The User Interaction contract: the User Interaction witness for type `τ` of instance `I`. -/
+/-- The User Interaction witness for type `τ` of instance `I`. -/
 def program (I : Instance E C) (τ : I.T) : StandardProgram I τ where
   X := InteractionState E Key Qn Usr Ans Inp
   Control := Unit
@@ -671,7 +670,7 @@ theorem step_summary {h : List (CommittedExecution E C)} {k : Nat} (F : W.Intake
         · rw [hi] at hd; cases hd
     · rw [ho] at hm; simp at hm
 
-/-- The User Interaction contract identity allocation, for one commit. -/
+/-- Identity allocation, for one commit. -/
 theorem step_allocated (F : W.IntakeFacts Λ x wi xk) (T : W.TransitionFacts xk o x') {cb : Endpoint E} {κ : Key}
     {q : Qn} (hn : recordOf cb κ x.record = none) (hi : recordOf cb κ x'.record = some (.intent q)) :
     ∃ ι, findKey (cb, κ) x'.state.requestIdentities = some ι ∧ ∃ p σ, LocalStep.duplicate p ι σ ∈ o := by
@@ -681,7 +680,7 @@ theorem step_allocated (F : W.IntakeFacts Λ x wi xk) (T : W.TransitionFacts xk 
     · rw [e1, hd] at hi; cases hi
   · exact ⟨ι, hid, hdup⟩
 
-/-- The User Interaction contract identity and responder kept with the entry, for one commit. -/
+/-- Identity and responder kept with the entry, for one commit. -/
 theorem step_kept (F : W.IntakeFacts Λ x wi xk) (T : W.TransitionFacts xk o x') (cb : Endpoint E) (κ : Key) :
     (recordOf cb κ x.record ≠ none →
       findKey (cb, κ) x'.state.requestIdentities = findKey (cb, κ) x.state.requestIdentities) ∧
@@ -695,7 +694,7 @@ theorem step_kept (F : W.IntakeFacts Λ x wi xk) (T : W.TransitionFacts xk o x')
     · rw [(transition_responses T).1, he]
     · rw [hd] at hi; cases hi
 
-/-- The User Interaction contract response admission, for one commit. -/
+/-- Response admission, for one commit. -/
 theorem step_admitted (F : W.IntakeFacts Λ x wi xk) (T : W.TransitionFacts xk o x') {cb : Endpoint E} {κ : Key}
     {q : Qn} {r : Ans} (hd' : recordOf cb κ x'.record = some (.done q r))
     (hnd : ∀ q' r', recordOf cb κ x.record ≠ some (.done q' r')) :
@@ -786,10 +785,9 @@ theorem view_state {cm : CommittedExecution E C} {x : InteractionState E Key Qn 
   rw [ToolWitness.tool_viewState (W := W.toolWitness) hx] at hv
   cases hv; rfl
 
-/-- **The User Interaction contract for the witness**, on a linked history of its
-    commits from a state with an empty record, queue and identity list: the Tool contract, identity
-    allocation, injective identities and responders kept with the entry, and
-    admitted responses. -/
+/-- **The User Interaction contract for the witness**, on a linked history of its commits from a
+    state with an empty record, queue and identity list: the Tool contract, identity allocation,
+    injective identities, identities and responders kept with the entry, and admitted responses. -/
 theorem satisfies_contract (hrep : W.toolWitness.ProtocolReplies) : W.service.Contract h where
   tool := ToolWitness.contract_of_summaries hrep (summary hget h0 hR0 hQ0 hI0 hl hB)
     (fun c hc => close_not_mem_translation (hB c hc) (fun Λk xk o x' ht => close_not_mem_transition (W := W) (Λk := Λk) (xk := xk) (o := o) (x' := x') (.inr ht)))
@@ -845,8 +843,8 @@ end History
 def Observable (W : UserInteractionWitness E Msg Key Qn Usr Ans Inp K Cl Q) : Prop :=
   ∀ Λ1 Λ2 : LocalView E C, Λ1.Agree Λ2 → ∀ p q, W.accepts Λ1 p q → W.accepts Λ2 p q
 
-/-- The Standard Program Model validity of the User Interaction witness: the encoding decodes and is typed,
-    and the acceptance policy is observable. Its transitions spawn nothing and read nothing. -/
+/-- Validity of the User Interaction witness as a Standard Program: the encoding decodes and is
+    typed, and the acceptance policy is observable. Its transitions spawn nothing and read nothing. -/
 theorem wellFormed (hget : ∀ x, W.decode (W.enc x) = some x) (hty : ∀ x, typeOf I (W.enc x) = some τ)
     (hobs : W.Observable) : (W.program I τ).WellFormed where
   dec_enc := hget
@@ -896,8 +894,8 @@ variable {ℓ : MessageMultiset Msg → MessageMultiset Msg → Prop}
 
 /-- The User Interaction contract along a Core run: an executor `cre` whose commits follow the User
     Interaction witness (conformance) and whose creation data decode to an empty record, queue and
-    identity list satisfies the User Interaction contract on its retained history at every
-    prefix of the run, restores included. -/
+    identity list satisfies the User Interaction contract on its retained history at every prefix of
+    the run, restores included. -/
 theorem UserInteractionWitness.satisfies_contract_throughout
     {W : UserInteractionWitness (ChannelName E0 X) Msg Key Qn Usr Ans Inp K Cl Q}
     {I : Instance (ChannelName E0 X) (MessageMultiset Msg)} {τ : I.T}

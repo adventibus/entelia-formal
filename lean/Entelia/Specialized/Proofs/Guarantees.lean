@@ -1,10 +1,9 @@
 /-
   Entelia Typed Program Model — Proofs of type stability, typed creation and preservation of other executors
-  (stage proofs)
 
-  type stability is proved with an invariant over every prefix of the journal (`TypeStablePrefixes`), so
-  that it survives restore: a restored state is the replay of a prefix. The invariant is a proof
-  device; it adds nothing to the Typed Program Model.
+  Type stability is proved with an invariant over every prefix of the journal (`TypeStablePrefixes`), so
+  that it survives restore: a restored state is the replay of a prefix. The invariant is a proof device; it
+  adds nothing to the Typed Program Model.
 -/
 
 import Entelia.Specialized.Proofs.ExecutionPaths

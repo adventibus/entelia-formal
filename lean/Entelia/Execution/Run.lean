@@ -1,6 +1,5 @@
 /-
-  Entelia Atomic Execution Model — A concrete run (stage concrete run, `spec/execution.md` the Lean
-  formalization)
+  Entelia Atomic Execution Model — A concrete run (`spec/execution.md`: the Lean formalization)
 
   `U = E = C = ℕ`, `ℓ` = increment. One executor `0` with data `10` and no channel.
   1. `0` spawns `1`, duplicates the connection, computes and writes: one execution.
@@ -9,7 +8,7 @@
   4. Restore to the first two records (generation `1`).
   5. `0` closes channel `1` and spawns `3` on a new channel named `1` again.
   6. `1` gives up its last endpoint and leaves.
-  7. `3` finds nothing to do and commits the empty execution on its context (executability).
+  7. `3` finds nothing to do and commits the empty execution on its context.
   8. `0` writes `2` toward `3`.
   The run is `EMReachable` and every state is `Valid_E` (validity of reachable states). The channel name `1`
   carries three different identities, and the discarded one is never resolved again.
@@ -121,8 +120,8 @@ theorem name_reuse :
     (identities M0 k5.J).channel 1 = some (.allocated 1 3 2) := by
   refine ⟨rfl, rfl, rfl⟩
 
-/-- After the restore, the discarded identity resolves to nothing; record 3 now has
-    generation `1`, so `at(0, 3, 2)` cannot denote its allocation (identity safety). -/
+/-- After the restore, the discarded identity resolves to nothing; record 3 now has generation `1`, so
+    `at(0, 3, 2)` cannot denote its allocation (identity safety). -/
 theorem discarded_unresolved : ∀ e, (identities M0 k6.J).channel e ≠ some (.allocated 0 3 2) := by
   intro e h
   obtain ⟨j, hj, hg, _⟩ := identities_channel_allocated h

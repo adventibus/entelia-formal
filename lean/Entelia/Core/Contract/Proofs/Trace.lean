@@ -1,9 +1,9 @@
 /-
   Entelia-Core — Proofs: positions of a Core run
 
-  A transition at index `j` of a Core run goes from the state after `j` transitions to the
-  state after `j + 1`, and is a Concrete Execution Model transition; every state of the run is valid (typed
-  executors).
+  A transition at index `j` of a Core run goes from the state after `j` transitions to the state after
+  `j + 1`, and is a Concrete Execution Model transition; every state of the run is valid (validity of
+  reachable states).
 -/
 
 import Entelia.Core.Contract.Trace

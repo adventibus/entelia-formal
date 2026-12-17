@@ -1,21 +1,19 @@
 /-
   Entelia-SEL — Proofs: resolution correctness (a), (b), bounded and non-branching forwarding
-  (`spec/sel.md`: hierarchical resolution; the rest of resolution correctness is derived, the theorems of
-  the library)
+  (`spec/sel.md`: hierarchical resolution; the rest of resolution correctness is derived)
 
-  Occurrences are Core's `MessageOccurrence` (message provenance's multiset occurrences, copy index included);
-  no other occurrence model is used.
+  Occurrences are Core's `MessageOccurrence` (the multiset occurrences of message provenance, copy
+  index included); no other occurrence model is used.
 
   * `forward_nonbranching` (step 2, (b)): in a commit with `ForwardRuleIn`, every forward
     occurrence is for a resolve occurrence read in the same commit, for a name with no local
     entry (a local refusal is never forwarded), with budget one more; distinct forward
     occurrences are for distinct read occurrences and carry distinct keys.
-  * `forward_copies`: a forward message is written with exactly one copy, so with
-    `ForwardKeysFresh` the registry writes it once in its history; by message provenance
-    (`message_provenance`: occurrences read at a place are at most those written there) it is
-    read at most once upstream. A read occurrence therefore has at most one forward successor
-    and a forward occurrence at most one reading successor: the forwards caused by one request
-    form a path, not a tree.
+  * `forward_copies`: a forward message is written with exactly one copy, so with `ForwardKeysFresh`
+    the registry writes it once in its history; by message provenance (`message_provenance`:
+    occurrences read at a place are at most those written there) it is read at most once upstream. A
+    read occurrence therefore has at most one forward successor and a forward occurrence at most one
+    reading successor: the forwards caused by one request form a path, not a tree.
   * `forwarding_chain_bounded` ((a)): along a chain of hops in which each hop's forward is for
     its read and the next hop reads that forward's message, the budget decreases by one per
     hop, so a chain from a request with budget `k` has at most `k` forwards. No completion is
@@ -47,9 +45,9 @@ def ForwardOf (cm : CommittedExecution E C) (ro wo : MessageOccurrence Msg) : Pr
 
 variable {R}
 
-/-- **Non-branching forwarding, local refusal final (resolution correctness (b))**: the forward occurrences of
-    a commit inject into its resolve read occurrences; each is for a name with no local entry,
-    admitted by `Fwd`, and distinct forward occurrences carry distinct keys. -/
+/-- **Non-branching forwarding, local refusal final (resolution correctness (b))**: the forward
+    occurrences of a commit inject into its resolve read occurrences; each is for a name with no
+    local entry, admitted by `Fwd`, and distinct forward occurrences carry distinct keys. -/
 theorem forward_nonbranching {cm : CommittedExecution E C} (hF : R.ForwardRuleIn cm) :
     ∃ src : MessageOccurrence Msg → MessageOccurrence Msg,
       (∀ d wo κ' n k', R.ForwardWrite cm d wo κ' n k' →
@@ -86,10 +84,10 @@ theorem forward_copies {cm : CommittedExecution E C} (hF : R.ForwardRuleIn cm) {
     cases h01
   · omega
 
-/-- **Bounded forwarding (resolution correctness (a))**: hops `0, …, m` with registries sharing the call and
-    resolve decoders; at each hop `i < m` the forward `wo i` of commit `cm i` is for its read
-    `ro i`, and hop `i + 1` reads that forward's message. If hop `0` reads `resolve(n, k)`, every
-    hop `i ≤ m` reads `resolve(n, k - i)`, and `m ≤ k`. -/
+/-- **Bounded forwarding (resolution correctness (a))**: hops `0, …, m` with registries sharing the
+    call and resolve decoders; at each hop `i < m` the forward `wo i` of commit `cm i` is for its
+    read `ro i`, and hop `i + 1` reads that forward's message. If hop `0` reads `resolve(n, k)`,
+    every hop `i ≤ m` reads `resolve(n, k - i)`, and `m ≤ k`. -/
 theorem forwarding_chain_bounded (Rs : Nat → StandardRegistry N K E Msg Key Req)
     (hcall : ∀ i, (Rs i).protocol.call = (Rs 0).protocol.call) (hres : ∀ i, (Rs i).resolve = (Rs 0).resolve)
     (cm : Nat → CommittedExecution E C) (ro wo : Nat → MessageOccurrence Msg) (m : Nat)

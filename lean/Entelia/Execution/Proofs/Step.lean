@@ -1,5 +1,5 @@
 /-
-  Entelia Atomic Execution Model — Proofs: one legal step of actor `a` (stage step lemmas)
+  Entelia Atomic Execution Model — Proofs: one legal step of actor `a`
 -/
 
 import Entelia.Execution.Proofs.StateUpdate

@@ -15,7 +15,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 PAPER = ROOT / "docs" / "paper" / "entelia-machine-paper.tex"
 LABEL = re.compile(
     r"(?<![\w\\{$#.`-])(?<!\w/)(?:SEL-?\d+(?:\.\d+)*|[EDKCS]\d{1,2}(?:\.\d+)*|[EDSCPRVK]-[A-ZΣ]{0,2}\d+′?"
-    r"|[ED]-[A-Z]{1,2}|S5-[A-H]|[TWAIXGRVHP]\d′?|V[RT]\d|EM|DEM|SEM|CEM)(?![\w′₀-₉(]|\.\w)")
+    r"|[ED]-[A-Z]{1,2}|S5-[A-H]|P[uv]\d|F\d|[TWAIXGRVHP]\d′?|V[RT]\d|EM|DEM|SEM|CEM)(?![\w′₀-₉(]|\.\w)")
 IN_FORMULA = re.compile(r"\\(?:text|mathrm|textrm)\{[^{}]*?\b([EDKCSXWTAI]-?\d{1,2}\.\d+|SEL-?\d+|[EDSCPRV]-[A-Z]?\d)[^{}]*\}")
 # Local names of hypotheses and cases, defined and used inside one statement.
 LOCAL = re.compile(r"^[HPD]\d$")

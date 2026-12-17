@@ -1,24 +1,24 @@
 /-
-  Entelia-SEL — Realization run the environment runs: administration, a nested registry and a
-  private provider (`spec/sel.md`: the standard registry to hierarchical resolution, the acceptance runs)
+  Entelia-SEL — Realization run, the environment runs: administration, a nested registry and a
+  private provider (`spec/sel.md`: the standard environment, Acceptance runs)
 
-  The remaining the environment runs cases, on the standard registry witness (the standard registry to
-  hierarchical resolution, `StandardRegistryWitness`). A Concrete Execution Model instance with two types,
-  both Standard Programs: the standard registry, with Core's register requests decoded (`register(n, f)`
-  with a description), `Allow = ⊤`, management `grantAdmin`, `Fwd = ⊤` (it applies only to a registry
-  with an endpoint environment), every resolve accepted and no migration; and a scripted
-  executor (a witness choice, not an SEL concept) that writes the messages of its script
-  through given endpoints and records the replies it reads.
+  The remaining cases of the environment runs, on the standard registry witness
+  (`StandardRegistryWitness`). A Concrete Execution Model instance with two types, both Standard
+  Programs: the standard registry, with Core's register requests decoded (`register(n, f)` with a
+  description), `Allow = ⊤`, management `grantAdmin`, `Fwd = ⊤` (it applies only to a registry with
+  an endpoint environment), every resolve accepted and no migration; and a scripted executor (a
+  witness choice, not an SEL concept) that writes the messages of its script through given endpoints
+  and records the replies it reads.
 
-  The initial configuration (a configuration provisioning reaches; run the bootstrap run shows provisioning
-  by configuration, and `Environments.lean` the Session initialization): the client `c` (`0`),
-  a registry `R` (`1`) with RegistryRef `Self`, an empty table and the admin end `e_a⁻`
+  The initial configuration (a configuration provisioning reaches; the bootstrap run shows
+  provisioning by configuration, and `Environments.lean` the Session initialization): the client `c`
+  (`0`), a registry `R` (`1`) with RegistryRef `Self`, an empty table and the admin end `e_a⁻`
   (`Mgmt_R = {e_a⁻}`), a nested registry `R₂` (`2`) with an empty table and RegistryRef
   `Endpoint(e_n⁺)` (its parent is `R`), and a provider `P` (`3`, a client that never runs).
-  Channels: `e_a` (`c` holds `e_a⁺`, `R` holds `e_a⁻`, an admin end), `e_b` (`c` holds `e_b⁺`,
-  `R` holds `e_b⁻`, not an admin end), `e_c` (`c` holds `e_c⁺`, `R₂` holds `e_c⁻`), `e_n` (`R₂`
-  holds `e_n⁺`, `R` holds `e_n⁻`), `e_p` (`R` holds `e_p⁺`, unregistered, `P` holds `e_p⁻`). The
-  run (22 Concrete Execution Model transitions):
+  Channels: `e_a` (`c` holds `e_a⁺`, `R` holds `e_a⁻`, an admin end), `e_b` (`c` holds `e_b⁺`, `R`
+  holds `e_b⁻`, not an admin end), `e_c` (`c` holds `e_c⁺`, `R₂` holds `e_c⁻`), `e_n` (`R₂` holds
+  `e_n⁺`, `R` holds `e_n⁻`), `e_p` (`R` holds `e_p⁺`, unregistered, `P` holds `e_p⁻`). The run (22
+  Concrete Execution Model transitions):
   1–3. `c` writes `grantAdmin` through `e_b⁺` and `register(prov, e_p⁺, inference)` through
      `e_a⁺`;
   4–7. `R` reads `grantAdmin` through `e_b⁻`, not an admin end, and drops it (no dup, no admin
@@ -35,8 +35,8 @@
   Computed on the run: `grant_refused`, `registered`, `nested_resolution` (the private provider,
   registered only in `R`, is reached from the nested registry: `c` holds `g⁺`, whose far end is
   `P`'s). Applications of the general theorems: program refinement (`programs`), type stability
-  (`typed_run`), and the standard registry contract (admin authority provenance among its clauses) for `R`
-  and `R₂` on their retained histories at every prefix of the run.
+  (`typed_run`), and the standard registry contract (admin authority provenance among its clauses)
+  for `R` and `R₂` on their retained histories at every prefix of the run.
 -/
 
 import Entelia.SEL.Witness.StandardRegistry
@@ -484,8 +484,8 @@ theorem reg_program_eq : I.program .reg = W.registryProgram I Ty.reg := by
 theorem cl_program_eq : I.program .cl = (clP.reindex I Ty.cl).Translation :=
   (StandardProgram.reindex_translation (P := clP) (I' := I) (τ' := Ty.cl) rfl).symm
 
-/-- Program refinement for this instance: the client and the standard registry are Typed Program Model
-types. -/
+/-- Program refinement for this instance: the client and the standard registry are types of the
+    Typed Program Model. -/
 theorem programs : I.WellFormed where
   observable
     | .cl, _, _, w, h => by rw [cl_program_eq]; exact StandardProgram.translation_agree_iff clWellFormed h w
@@ -660,8 +660,8 @@ theorem committable_R1 : LocalExecutionAtCount ℓ 0 ΛR0 lwR1 (some ΛR1) :=
     fun h => by simp [lwR1] at h⟩
 
 /-- `R`'s first commit: `grantAdmin` read through `e_b⁻` cannot be taken in (`grantAdmin` is a
-    request to act on only through an admin end, the standard registry), so it is ignored, and the commit ends
-    with the drop transition: no dup, no admin answer. -/
+    request to act on only through an admin end), so it is ignored, and the commit ends with the
+    drop transition: no dup, no admin answer. -/
 theorem registry_conforms_1 : W.registryProgram I Ty.reg ΛR0 lwR1 := by
   refine ⟨⟨a0, by rw [ΛR0_data]; exact regDec_enc a0, Or.inr ⟨lwR1.take 2, lrun ΛR0 (lwR1.take 2), a0r,
     [.channel ebn (sg gr)], [], a0, [.compute (regEnc a0)], ?_,
@@ -1117,10 +1117,10 @@ theorem runHypotheses : RunHypotheses ℓ M0 tr := ⟨coreRun, valid_M0, payload
 
 /-! ## The standard registry contract on the run (applications of the general theorem) -/
 
-/-- **The standard registry to member migration on the run for `R`**: admin authority provenance (the
-    dropped `grantAdmin` leaves no admin end), the register with its description, grounded resolve answers,
-    the member record and the migration rules hold on `R`'s retained history at every prefix of
-    the run (`StandardRegistryWitness.satisfies_contract_throughout`). -/
+/-- **The standard registry contract on the run for `R`**: admin authority provenance (the dropped
+    `grantAdmin` leaves no admin end), the register with its description, grounded resolve answers,
+    the member record and the migration rules hold on `R`'s retained history at every prefix of the
+    run (`StandardRegistryWitness.satisfies_contract_throughout`). -/
 theorem registry_satisfies_contract_throughout : SatisfiedThroughout (fun h => W.registry.Contract h) creR tr := by
   refine StandardRegistryWitness.satisfies_contract_throughout (I := I) (τ := Ty.reg) coreRun valid_M0 regDec_enc
     messages ?_ ?_

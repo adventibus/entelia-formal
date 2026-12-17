@@ -1,12 +1,11 @@
 /-
-  Concrete Execution Model — Proofs: distributed segments of a Concrete Execution Model (`spec/cem.md`:
-  allocation names from rights, `spec/distributed.md` locality of transitions and distributed executions)
+  Concrete Execution Model — Proofs: distributed segments (`spec/cem.md`: allocation names from rights,
+  `spec/distributed.md`: locality of transitions and distributed executions)
 
-  A valid segment whose commits choose the allocation names of their rights (allocation names from rights)
-  refines to a Concrete Execution Model run (`segment_refines_cem`). The run realizes each commit from its
-  party's record by recomputing read remainders only (`rerealize`), which keeps every allocated name
-  (`prescribedNames_rerealize`); every other transition is a Distributed Execution Model one. Nothing of the
-  Concrete Execution Model changes.
+  A valid segment whose commits choose the allocation names of their rights refines to a Concrete Execution
+  Model run (`segment_refines_cem`). The run realizes each commit from its party's record by recomputing
+  read remainders only (`rerealize`), which keeps every allocated name (`prescribedNames_rerealize`); every
+  other transition is a Distributed Execution Model one. Nothing in the Concrete Execution Model changes.
 -/
 
 import Entelia.CEM.Machine
@@ -55,9 +54,10 @@ theorem eventStep_cemStep {ℓ : C → C → Prop} {M0 : RawState4 U (ChannelNam
       simpa only [applyEvent, observedPosition_of hr] using this
   | _ => exact .other (eventStep_demStep h) (fun _ _ _ _ _ heq => by cases heq <;> rfl)
 
-/-- **A distributed segment of a Concrete Execution Model.** A valid restore-free segment from a Concrete
-    Execution Model-reachable state, whose every non-empty commit chooses the allocation names of its right,
-    is a Concrete Execution Model run: each event is the Concrete Execution Model transition of its label. -/
+/-- **A distributed segment of the Concrete Execution Model.** A valid restore-free segment from a state a
+    Concrete Execution Model run reaches, whose every non-empty commit chooses the allocation names of its
+    right, is a Concrete Execution Model run: each event is the Concrete Execution Model transition of its
+    label. -/
 theorem segment_refines_cem {ℓ : C → C → Prop} {M0 : RawState4 U (ChannelName E0 X) C}
     {s0 : DEMState W X U (ChannelName E0 X) C} {es : List (Event W X U (ChannelName E0 X) C)}
     {knows : Nat → Nat → Bool} (V : ValidSegment ℓ M0 s0 es knows) (hv : Valid4 M0)

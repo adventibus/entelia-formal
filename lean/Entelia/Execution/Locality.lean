@@ -1,5 +1,5 @@
 /-
-  Entelia Atomic Execution Model — Locality (`spec/execution.md`: locality of steps)
+  Entelia Atomic Execution Model — Locality (`spec/execution.md`: locality)
 
   A domain names channels and executors; two states agree on it when they have the same owners
   and payloads at the endpoints of its channels and the same private data at its executors. A
@@ -15,7 +15,7 @@ open Entelia.Foundation
 
 variable {U E C : Type} [DecidableEq U] [DecidableEq E] [CommMonoid C]
 
-/-- Locality of steps: a domain, a set of channel names and a set of executor names. -/
+/-- A domain, a set of channel names and a set of executor names. -/
 structure Domain (U E : Type) where
   channels : E → Prop
   executors : U → Prop
@@ -32,14 +32,14 @@ def Disjoint (D D' : Domain U E) : Prop :=
 
 end Domain
 
-/-- Locality of steps: `M ≈_D M'`: the same owner and payload at every endpoint of a channel of `D`, and the
-    same private data at every executor of `D` (live in neither counts as the same). -/
+/-- Agreement `M ≈_D M'`: the same owner and payload at every endpoint of a channel of `D`, and the same
+    private data at every executor of `D` (live in neither counts as the same). -/
 def AgreeOn (D : Domain U E) (M M' : RawState4 U E C) : Prop :=
   (∀ p : Endpoint E, D.channels p.channel → ownerOf M p = ownerOf M' p ∧ payloadOf M p = payloadOf M' p) ∧
   ∀ a, D.executors a → M.2.lookup a = M'.2.lookup a
 
-/-- Locality of steps: `φ(M, t)`, the names the legality, actor and effect of `t` read. `rede(a)` reads that
-    `a` owns no endpoint, which concerns every channel. -/
+/-- The footprint `φ(M, t)`: the names the legality, actor and effect of `t` read. `rede(a)` reads that `a`
+    owns no endpoint, which concerns every channel. -/
 def footprint (M : RawState4 U E C) : GlobalStep U E C → Domain U E
   | .compute a _ => ⟨fun _ => False, fun x => x = a⟩
   | .write p _ _ => ⟨fun x => x = p.channel, fun x => ownerOf M p = some x⟩
@@ -50,7 +50,7 @@ def footprint (M : RawState4 U E C) : GlobalStep U E C → Domain U E
   | .close e => ⟨fun x => x = e, fun _ => False⟩
   | .terminate a => ⟨fun _ => True, fun x => x = a⟩
 
-/-- Locality of steps: `δ(M, t) ⊆ φ(M, t)`, the names `t` may change. -/
+/-- The changes `δ(M, t) ⊆ φ(M, t)`: the names `t` may change. -/
 def changes (M : RawState4 U E C) : GlobalStep U E C → Domain U E
   | .compute a _ => ⟨fun _ => False, fun x => x = a⟩
   | .write p _ _ => ⟨fun x => x = p.channel, fun x => ownerOf M p = some x⟩

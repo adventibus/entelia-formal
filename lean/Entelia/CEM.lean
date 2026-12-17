@@ -1,13 +1,12 @@
 /-
-  Concrete Execution Model (`spec/cem.md`): The Typed Program Model instantiated as the common execution
-  environment. ChannelNames (allocation names from rights, canonical names: allocation names from rights,
-  canonical names) → Machine (Concrete Execution Model runs: the Distributed Execution Model runs whose
-  commits are realized with those names) → Instance (the concrete instance: multisets of messages,
-  unrestricted computation, open types) → WitnessPrograms (concrete programs) → Proofs (Freshness: freshness
-  of prescribed names; Realizability: realizability of prescribed names; NamePreservation: name
-  preservation; Provenance: message provenance; Stability: stability and preservation of types;
-  RegistrationConsistency and Composition: the concrete programs composition guarantees; Segment:
-  distributed segments are the Concrete Execution Model runs) → Run (concrete run, audit).
+  Concrete Execution Model (`spec/cem.md`): the Typed Program Model instantiated as the common execution
+  environment. ChannelNames (allocation names from rights, canonical names) → Machine (Concrete Execution
+  Model runs: Distributed Execution Model runs whose commits are realized with those names) → Instance
+  (multisets of messages, unrestricted computation, open types) → WitnessPrograms (concrete programs) →
+  Proofs (Freshness: freshness of prescribed names; Realizability: realizability of prescribed names;
+  NamePreservation: name preservation; Provenance: message provenance; Stability: stability and preservation
+  of types; RegistrationConsistency and Composition: the composition guarantees of the witness programs;
+  Segment: distributed segments are Concrete Execution Model runs) → Run (a concrete run).
 -/
 
 import Entelia.CEM.ChannelNames

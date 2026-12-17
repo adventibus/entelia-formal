@@ -1,6 +1,6 @@
 /-
   Entelia Distributed Execution Model — Proofs: where the endpoints of a view after its own commit come from
-  (`spec/distributed.md`: restorable points and the Store's representation, arrival locality)
+  (`spec/distributed.md`: exactness of the representation on views)
 
   After an activation's own commit, every endpoint of the updated view is an endpoint of the
   view before it, or an endpoint of a channel the commit allocated. So the arrivals of a held

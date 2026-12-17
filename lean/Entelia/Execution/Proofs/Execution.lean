@@ -1,8 +1,8 @@
 /-
-  Entelia Atomic Execution Model — Proofs: executions (stage step lemmas)
+  Entelia Atomic Execution Model — Proofs: executions
 
   The per-step lemmas lifted along an execution: isolation of executions, creation by spawn, removal by the
-  actor, capability gain, and the parts of identity across a commit and replay correctness about one
+  actor and capability gain, with the parts of identity across a commit and replay correctness about one
   execution.
 -/
 

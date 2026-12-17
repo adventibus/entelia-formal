@@ -1,6 +1,5 @@
 /-
-  Entelia-SEL — Proofs: admin authority provenance (`spec/sel.md`
-  the standard registry)
+  Entelia-SEL — Proofs: admin authority provenance (`spec/sel.md`: the standard registry)
 
   `admin_authority_provenance : AdminAuthorityProvenance R`, the stated proposition, unchanged.
 

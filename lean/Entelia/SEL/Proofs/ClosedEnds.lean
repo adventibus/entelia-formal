@@ -1,25 +1,24 @@
 /-
-  Entelia-SEL — Proofs: a closed channel's ends are not held again (`spec/sel.md`: the Tool contract's
-  record retention clause)
+  Entelia-SEL — Proofs: a closed channel's ends are not held again (`spec/sel.md`: record retention)
 
-  `closed_not_held_run`: on every Concrete Execution Model run from an initial state with initial names, in
-  the retained history of any executor at any prefix of the run, no view after a commit that closes
-  the channel of `c̄` (`Tool.ClosesChannel`) holds `c̄`. No canonical names are needed: prescribed
-  names are a property of every Concrete Execution Model commit's realization.
+  `closed_not_held_run`: on every Concrete Execution Model run from an initial state with initial
+  names, in the retained history of any executor at any prefix of the run, no view after a commit
+  that closes the channel of `c̄` (`Tool.ClosesChannel`) holds `c̄`. No canonical names are needed:
+  prescribed names are a property of every Concrete Execution Model commit's realization.
 
   `closed_not_allocated`: with canonical names, no later retained commit allocates a channel that an
   earlier one closed.
 
   * `close_realized_actual` (realization): a `close` of a local name that no earlier step of the
     commit allocates is realized as the close of the same name;
-  * `allocated_once_run` (freshness of prescribed names): no name is allocated at two positions of the steps
-    of the journal's records. A commit under `(x, n)` allocates `(x, n, 1 + i)` at its step `i`, and a
-    held right's number exceeds that of every name the journal allocated under its identity
-    (`FreshnessInvariant`); a restore keeps a prefix;
-  * the later view's end is live (validity of held views) in the replay of a journal that holds the close (the
-    closing commit is retained, so every restore in between kept it). A name live after its
-    close is allocated after it; live before it, it is initial or allocated before it. Both
-    are excluded: an initial name is never allocated, and no name is allocated twice.
+  * `allocated_once_run` (freshness of prescribed names): no name is allocated at two positions of
+    the steps of the journal's records. A commit under `(x, n)` allocates `(x, n, 1 + i)` at its
+    step `i`, and a held right's number exceeds that of every name the journal allocated under its
+    identity (`FreshnessInvariant`); a restore keeps a prefix;
+  * the later view's end is live (validity of held views) in the replay of a journal that holds the
+    close (the closing commit is retained, so every restore in between kept it). A name live after
+    its close is allocated after it; live before it, it is initial or allocated before it. Both are
+    excluded: an initial name is never allocated, and no name is allocated twice.
 -/
 
 import Entelia.SEL.Proofs.CapabilityFlow
@@ -230,8 +229,8 @@ theorem allocated_once_step {s s' : DEMState W X U E C} {l : Label W X U E C}
       simp only [ChannelName.allocated.injEq, true_and] at e2
       omega
 
-/-- Freshness of prescribed names along a run: in every state, no name is allocated at two positions of the
-    steps of the journal's records. -/
+/-- Freshness of prescribed names along a run: in every state, no name is allocated at two positions
+    of the steps of the journal's records. -/
 theorem allocated_once_run (hrun : RunHypotheses ℓ M0 tr) :
     ∀ j, j ≤ tr.length → ∀ (c1 c2 : Nat) t1 t2 (e : E),
       ((stateAt M0 tr j).k.J.flatMap Record.steps)[c1]? = some t1 →
@@ -252,9 +251,9 @@ theorem allocated_once_run (hrun : RunHypotheses ℓ M0 tr) :
 
 /-! ## The theorem -/
 
-/-- **A closed channel's ends are not held again.** On a Concrete Execution Model run from a valid initial
-    state with empty payloads and initial names, in the retained history of any executor at any prefix of
-    the run, no view after a commit that closes `c̄`'s channel holds `c̄`
+/-- **A closed channel's ends are not held again.** On a Concrete Execution Model run from a valid
+    initial state with empty payloads and initial names, in the retained history of any executor at
+    any prefix of the run, no view after a commit that closes `c̄`'s channel holds `c̄`
     (`ReleasingToolWitness.ClosedNotHeld`). -/
 theorem closed_not_held_run (hrun : RunHypotheses ℓ M0 tr) (hN : InitialNames M0) (cre : ExecutorIdentity U)
     {t : Nat} (ht : t ≤ tr.length) :

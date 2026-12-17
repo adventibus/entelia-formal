@@ -1,14 +1,14 @@
 /-
-  Entelia Distributed Execution Model — Proofs: transport (realizability of local executions) and the
-  applicable Distributed Execution Model commit
+  Entelia Distributed Execution Model — Proofs: realizability of local executions, and of those under a held
+  right
 
-  The realization is built step by step from the local execution: fresh names for spawn
-  and allocation, the actual peer of a connection for dup and xfer. The target of a dup or
-  xfer is the actual owner of `q̄`, which may be the executor itself (Rules 5.5, 5.6); the
-  walk invariant of view advancement by own commits covers both. Besides it:
-  - if a `terminate` is still to come, every endpoint of the executor is the image of a known
-    endpoint (exactness; at the start it is the `terminate` condition, completeness of closed views under a
-    right);
+  The realization is built step by step from the local execution: fresh names for spawn and allocation, the
+  actual peer of a connection for dup and xfer. The target of a dup or xfer is the actual owner of `q̄`,
+  which may be the executor itself (Rules 5.5, 5.6); the walk invariant of `OwnCommits` covers both. Besides
+  it:
+  - if a `terminate` is still to come, every endpoint of the executor is the image of a known endpoint
+    (exactness; at the start it is the `terminate` condition, which completeness of closed views gives under
+    a right);
   - `τ` is a left inverse of `ρ` on the known channels.
   `ρ` and `τ` are proof witnesses: their properties hold only on the known channels.
 -/
@@ -309,7 +309,7 @@ theorem realizationWalk_ne_nil {a : U} {ρ ρf : E → E} {α : Endpoint E → C
   | nil => exact hl rfl
   | cons s _ => cases s <;> simp [RealizationWalk] at h
 
-/-- Realizability of local executions (transport). -/
+/-- Realizability of local executions. -/
 theorem local_execution_realizable [Infinite U] [Infinite E] : LocalExecutionRealizable ℓ M0 := by
   intro Λ obs k cre a lw r hV hobs ⟨a0, ha0, hpriv, hown⟩ ha hlx hside
   have ha0a : a0 = a := hV.2.2.2.2.2.1 a0 a cre ha0 ha
@@ -331,7 +331,7 @@ theorem local_execution_realizable [Infinite U] [Infinite E] : LocalExecutionRea
   refine ⟨t, ρ, ⟨k.M |> fun M => applyPath M t, k.J ++ [⟨k.η, cre, t, none⟩], k.η⟩,
     ⟨hr, realizationWalk_ne_nil hr hlx.1, hw, rfl⟩, ⟨cre, ⟨realizationWalk_ne_nil hr hlx.1, hw, rfl⟩, ha, rfl, rfl⟩, hu⟩
 
-/-- Realizability under a held right: the applicable commit. -/
+/-- Realizability under a held right. -/
 theorem commit_applicable [Infinite U] [Infinite E] : CommitApplicable (W := W) (X := X) ℓ M0 := by
   intro hv s hs cre w x n Λ obs a lw r hR ha hlx
   obtain ⟨hV, hI⟩ := relatedInvariant_of_reachable hv hs

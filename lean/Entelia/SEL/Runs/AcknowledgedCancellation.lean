@@ -1,6 +1,5 @@
 /-
-  Entelia-SEL — run: cancelling an accepted input by acknowledgement (`spec/sel.md`: the User Executor
-  contract's key retention clause)
+  Entelia-SEL — run: cancelling an accepted input by acknowledgement (`spec/sel.md`: key retention)
 
   The acknowledging User executor witness (`AcknowledgingUserWitness`) on a history of two of its
   commits, with keys in `ℕ` and acknowledgements that are watermarks: `ack(n)` acknowledges every

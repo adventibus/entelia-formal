@@ -8,10 +8,10 @@
     with key `κ'` written in an earlier commit. That forward was for a resolve request with key
     `κ`, read through `ρ` in that commit, for a name with no local entry, with budget one more,
     admitted by `Fwd` (`ForwardRecordIn`, `ForwardRuleIn`);
-  * `resolve_answer_provenance` (one hop of resolution correctness (c)): every ok-binding answer `reply(κ,
-    ok(bound g))` the registry writes through `c̄` answers a resolve request `call(κ, q)` read
-    through `c̄` at or before it and accepted, and is written in a commit that transfers `g` over
-    `c̄`. In that commit, `g` is either
+  * `resolve_answer_provenance` (one hop of resolution correctness (c)): every ok-binding answer
+    `reply(κ, ok(bound g))` the registry writes through `c̄` answers a resolve request `call(κ, q)`
+    read through `c̄` at or before it and accepted, and is written in a commit that transfers `g`
+    over `c̄`. In that commit, `g` is either
     - a fresh binding: the new end of a dup across the entry of `q`'s name in a committed table;
       or
     - passed on: the upstream answer `reply(κ', ok(bound g₀))` read through the environment
@@ -20,11 +20,11 @@
       a request with key `κ` read through `c̄`, for a name with no local entry, admitted by
       `Fwd`.
 
-  The chain (resolution correctness (c) along `r₀, r₁, …`) applies this link at each registry and call
-  correspondence (`call_correspondence`) across each forwarding channel, with the upstream registry as replier
-  and `ResolveResult` as its result relation. The requester's caller discipline (common executor contracts)
-  identifies the request a forward was written for with the request answered; Pv1 and Pv3 are call
-  correspondence's run hypotheses (hierarchical resolution).
+  The chain (resolution correctness (c) along `r₀, r₁, …`) applies this link at each registry and
+  call correspondence (`call_correspondence`) across each forwarding channel, with the upstream
+  registry as replier and `ResolveResult` as its result relation. The requester's caller discipline
+  (key uniqueness) identifies the request a forward was written for with the request answered; writer
+  and retention along the chain are run hypotheses of call correspondence.
 -/
 
 import Entelia.SEL.Proofs.Resolution
@@ -92,9 +92,9 @@ theorem forward_origin {v : C} {h : List (CommittedExecution E C)} (hl : Linked 
         exact ⟨k₀, cm₀, Nat.lt_succ_of_lt hlt, hk₀, hr⟩
       · rw [hn] at he; cases he
 
-/-- **Caller discipline on the forwarding channel** (call correspondence's (common executor contracts) for
-    the registry's own forwards): in a history with `ForwardRule`, two forward occurrences with the same key
-    are the same occurrence, so they carry the same request. -/
+/-- **Caller discipline on the forwarding channel** (key uniqueness of call correspondence, for the
+    registry's own forwards): in a history with `ForwardRule`, two forward occurrences with the same
+    key are the same occurrence, so they carry the same request. -/
 theorem forward_key_unique {h : List (CommittedExecution E C)} (hF : R.ForwardRule h) {i j : Nat}
     {cmi cmj : CommittedExecution E C} (hi : h[i]? = some cmi) (hj : h[j]? = some cmj) {d d' : Endpoint E}
     {moi moj : MessageOccurrence Msg} {κ' : Key} {ni nj : N} {ki kj : Nat}
@@ -106,11 +106,11 @@ theorem forward_key_unique {h : List (CommittedExecution E C)} (hF : R.ForwardRu
   obtain ⟨-, -, -, huniq⟩ := forward_nonbranching (hF.1 cmi (mem_of_getElem?_some hi)).1
   exact ⟨rfl, huniq d d' moi moj κ' ni nj ki kj hwi hwj⟩
 
-/-- **One hop of resolution correctness (c)** (binding provenance at a registry): every ok-binding answer the
-    registry writes through `c̄` answers an accepted resolve request read through `c̄` no later,
-    and its commit transfers the binding over `c̄`. The binding is a fresh one by the local
-    table, or passed on from the upstream answer to a forward recorded earlier for a request
-    with the same key through `c̄`, for a name with no local entry, admitted by `Fwd`. -/
+/-- **One hop of resolution correctness (c)** (binding provenance at a registry): every ok-binding
+    answer the registry writes through `c̄` answers an accepted resolve request read through `c̄` no
+    later, and its commit transfers the binding over `c̄`. The binding is a fresh one by the local
+    table, or passed on from the upstream answer to a forward recorded earlier for a request with
+    the same key through `c̄`, for a name with no local entry, admitted by `Fwd`. -/
 theorem resolve_answer_provenance {v : C} {h : List (CommittedExecution E C)} (hl : Linked (some v) h)
     (hv : R.ForwardEmpty v) (hC : R.Contract h) {cb : Endpoint E} {mo : MessageOccurrence Msg} {κ : Key}
     {g : Endpoint E} (hw : WriteOccurrence h mo cb) (hr : R.protocol.reply mo.message = some (κ, .ok (.bound g))) :

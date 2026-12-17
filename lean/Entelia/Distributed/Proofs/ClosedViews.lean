@@ -1,5 +1,6 @@
 /-
-  Entelia Distributed Execution Model — Proofs: closed observed views are exact (completeness of closed views)
+  Entelia Distributed Execution Model — Proofs: closed observed views are exact (completeness of closed
+  views)
 
   Another executor's step gives an endpoint to `a` only by a new channel with a fresh child,
   or across a connection whose peer `q̄` is `a`'s (Rules 5.4–5.6). If every endpoint of `a`
@@ -55,7 +56,7 @@ theorem path_owner_closed {a c : U} (hac : a ≠ c) :
       fun q hq => step_owner_keep hl ha hac (hcl q (step_owner_closed hl ha hac hdom hcl hq))
     exact step_owner_closed hl ha hac hdom hcl (path_owner_closed hac hw hdom' hcl' p h)
 
-/-- The completeness of closed views invariant of a Distributed Execution Model state. -/
+/-- The invariant behind completeness of closed views, for a Distributed Execution Model state. -/
 def ClosedViewInvariant (M0 : RawState4 U E C) (s : DEMState W X U E C) : Prop :=
   ∀ cre w x (Λ : LocalView E C) obs a, s.right cre = some ⟨w, x, 0, Λ, obs⟩ → Λ.Closed →
     (identities M0 s.k.J).executor a = some cre → ∀ p, ownerOf s.k.M p = some a → Λ.owned p
@@ -122,7 +123,7 @@ theorem closedViewInvariant_step (hv : Valid4 M0) {s s' : DEMState W X U E C} {l
     intro c w' x' Λ obs b hr; simp at hr
   | forget => exact hC
 
-/-- Completeness of closed views (closed observed views are exact). -/
+/-- Completeness of closed views. -/
 theorem closed_observed_view_exact : ClosedObservedViewExact (W := W) (X := X) ℓ M0 := by
   intro hv s hs
   suffices h : ∀ s1 s2 : DEMState W X U E C, (distributed ℓ M0).Steps s1 s2 →

@@ -1,19 +1,19 @@
 /-
-  Entelia-SEL — Realization run the migration run migration (`spec/sel.md`: the member record to member
-  migration, the acceptance runs)
+  Entelia-SEL — Realization run, the migration run (`spec/sel.md`: Member record, Member migration,
+  Acceptance runs)
 
-  The standard registry witness (`StandardRegistryWitness`) moving a member from `R₁` to `R₂`.
-  A Concrete Execution Model instance with two types, both Standard Programs: the standard registry, with
-  every resolve accepted, no forwarding (`Fwd = ⊥`) and `MigAllow(Λ, q) ⟺ q ∈ {e₂⁺, e₂⁻}`, and a
-  scripted executor (a witness choice, not an SEL concept) that writes the messages of its
-  script; it plays the member `a` and an admin `adm`.
+  The standard registry witness (`StandardRegistryWitness`) moving a member from `R₁` to `R₂`. A
+  Concrete Execution Model instance with two types, both Standard Programs: the standard registry,
+  with every resolve accepted, no forwarding (`Fwd = ⊥`) and `MigAllow(Λ, q) ⟺ q ∈ {e₂⁺, e₂⁻}`, and
+  a scripted executor (a witness choice, not an SEL concept) that writes the messages of its script;
+  it plays the member `a` and an admin `adm`.
 
-  The initial configuration (a configuration provisioning reaches; run the bootstrap run shows provisioning
-  by configuration): `a` (`0`), `R₁` (`1`) with the entry `model ↦ e₄⁺` and the admin end `e₁⁻`,
-  `R₂` (`2`) empty, `adm` (`3`). Channels: `e₀` (`a` holds `d_a = e₀⁺`, `R₁` holds `ē = e₀⁻`), `e₁`
-  (`adm` `e₁⁺`, `R₁` `e₁⁻`), `e₂` (`R₁` `q = e₂⁺`, `R₂` `q̄ = e₂⁻`, the migration channel), `e₃`
-  (`adm` `e₃⁺`, `R₂` `e₃⁻`, outside `MigAllow`), `e₄` (`R₁` `e₄⁺`, `adm` `e₄⁻`: the service named
-  `model`). The run (31 Concrete Execution Model transitions):
+  The initial configuration (a configuration provisioning reaches; the bootstrap run shows
+  provisioning by configuration): `a` (`0`), `R₁` (`1`) with the entry `model ↦ e₄⁺` and the admin
+  end `e₁⁻`, `R₂` (`2`) empty, `adm` (`3`). Channels: `e₀` (`a` holds `d_a = e₀⁺`, `R₁` holds
+  `ē = e₀⁻`), `e₁` (`adm` `e₁⁺`, `R₁` `e₁⁻`), `e₂` (`R₁` `q = e₂⁺`, `R₂` `q̄ = e₂⁻`, the migration
+  channel), `e₃` (`adm` `e₃⁺`, `R₂` `e₃⁻`, outside `MigAllow`), `e₄` (`R₁` `e₄⁺`, `adm` `e₄⁻`: the
+  service named `model`). The run (31 Concrete Execution Model transitions):
   1–3. `a` writes a `member` notice and `call(1, resolve(model, 0))` through `d_a`;
   4–6. `adm` writes `migrateOut(ē)` through `e₁⁺`;
   7–11. `R₁` records `ē` as a member (the notice read through `ē`); answers the resolve with a
@@ -32,9 +32,9 @@
   29–31. `a` writes through its binding `g⁺`, which still reaches the service.
 
   Computed on the run: `member_recorded`, `answered_before_transfer`, `offer_written`,
-  `consent_written`, `migrated`, `unread_kept`, `bad_not_acted`, `attached`,
-  `unread_answered`, `binding_usable`. Applications of the general theorems: program refinement (`programs`),
-  type stability (`typed_run`), and the standard registry contract for both registries on their retained
+  `consent_written`, `migrated`, `unread_kept`, `bad_not_acted`, `attached`, `unread_answered`,
+  `binding_usable`. Applications of the general theorems: program refinement (`programs`), type
+  stability (`typed_run`), and the standard registry contract for both registries on their retained
   histories at every prefix of the run (`source_satisfies_contract_throughout`,
   `target_satisfies_contract_throughout`).
 -/
@@ -492,8 +492,8 @@ theorem reg_program_eq : I.program .reg = W.registryProgram I Ty.reg := by
 theorem cl_program_eq : I.program .cl = (clP.reindex I Ty.cl).Translation :=
   (StandardProgram.reindex_translation (P := clP) (I' := I) (τ' := Ty.cl) rfl).symm
 
-/-- Program refinement for this instance: the client and the standard registry are Typed Program Model
-types. -/
+/-- Program refinement for this instance: the client and the standard registry are types of the
+    Typed Program Model. -/
 theorem programs : I.WellFormed where
   observable
     | .cl, _, _, w, h => by rw [cl_program_eq]; exact StandardProgram.translation_agree_iff clWellFormed h w
@@ -1357,8 +1357,8 @@ theorem runHypotheses : RunHypotheses ℓ M0 tr := ⟨coreRun, valid_M0, payload
 
 /-! ## The standard registry contract on the run (applications of the general theorem) -/
 
-/-- **The standard registry to member migration on the run for the source `R₁`**: the member record, the
-    offer, Detach + Transfer and `moved` rules (and the other clauses) hold on `R₁`'s retained history at
+/-- **The standard registry contract on the run for the source `R₁`**: the member record, the offer,
+    Detach + Transfer and `moved` rules (and the other clauses) hold on `R₁`'s retained history at
     every prefix of the run (`StandardRegistryWitness.satisfies_contract_throughout`). -/
 theorem source_satisfies_contract_throughout : SatisfiedThroughout (fun h => W.registry.Contract h) creR1 tr := by
   refine StandardRegistryWitness.satisfies_contract_throughout (I := I) (τ := Ty.reg) coreRun valid_M0 regDec_enc
@@ -1386,7 +1386,7 @@ theorem source_satisfies_contract_throughout : SatisfiedThroughout (fun h => W.r
       obtain rfl := Option.some.inj (hr.symm.trans (rfl : s21.right creR1 = some ⟨1, 6, 0, ΛR4, 8⟩))
       exact source_conforms_4
 
-/-- **The standard registry to member migration on the run for the target `R₂`**: the consent rule and the
+/-- **The standard registry contract on the run for the target `R₂`**: the consent rule and the
     member record with the Attach (and the other clauses), at every prefix of the run. -/
 theorem target_satisfies_contract_throughout : SatisfiedThroughout (fun h => W.registry.Contract h) creR2 tr := by
   refine StandardRegistryWitness.satisfies_contract_throughout (I := I) (τ := Ty.reg) coreRun valid_M0 regDec_enc

@@ -319,7 +319,7 @@ theorem allocated_index_inj {x : X} {n m1 m2 : Nat}
   simp only [ChannelName.allocated.injEq, true_and] at h
   omega
 
-/-- The provider contract, counterparts and handover (`ChildCounterparts`). -/
+/-- Counterparts and handover (`ChildCounterparts`). -/
 theorem child_counterparts (ℓ : C → C → Prop) (M0 : RawState4 U E C) (env : EnvironmentClause E C)
     (P : Provider.Role E Msg) : ChildCounterparts (W := W) ℓ M0 env P := by
   intro tr creP j Λ lw m ρ Ns S i q v acc hand hrun hcan hcom heff hno

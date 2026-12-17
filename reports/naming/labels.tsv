@@ -374,3 +374,13 @@ S5-E	sel	the migration run
 S5-F	sel	the User Interaction runs
 S5-G	sel	the agentic runs
 S5-H	sel	the recovery and confinement runs
+H1	core	handover end kept (a delivery hypothesis)
+H2	core	single delivery (a delivery hypothesis)
+H3	core	conforming acceptance (a delivery hypothesis)
+F1	sel	ownership frame
+F2	sel	the writer is the owner
+Pv1	sel	writer
+Pv2	sel	upstream conformance
+Pv3	sel	retention along the chain
+Pu1	sel	no external input
+Pu2	sel	services by calls

@@ -1,6 +1,6 @@
 /-
-  Entelia Distributed Execution Model — Proofs: soundness and execution rights (soundness of transitions,
-  exclusive rights, at-most-once commit, end of rights at restore)
+  Entelia Distributed Execution Model — Proofs: soundness of transitions, exclusive rights, at-most-once
+  commit, end of rights at restore
 -/
 
 import Entelia.Distributed.Statements
@@ -20,7 +20,7 @@ theorem setAt_self {α β : Type} [DecidableEq α] (f : α → β) (x : α) (v :
 theorem setAt_ne {α β : Type} [DecidableEq α] (f : α → β) {x y : α} (v : β) (h : y ≠ x) :
     setAt f x v y = f y := by simp [setAt, h]
 
-/-- Soundness of transitions (soundness). -/
+/-- Soundness of transitions. -/
 theorem em_projection : EMProjection (W := W) (X := X) ℓ M0 := by
   intro s s' ⟨l, h⟩
   cases h with
@@ -245,7 +245,7 @@ theorem exclusive_rights : ExclusiveRights (W := W) (X := X) ℓ M0 := by
       cre' r' hr' hrid.symm
     exact ⟨h.1.symm, h.2.1.symm⟩
 
-/-- At-most-once commit (at most once). -/
+/-- At-most-once commit. -/
 theorem at_most_once : AtMostOnce (W := W) (X := X) ℓ M0 := by
   intro s0 s1 s2 s3 cre cre' w w' x n lw lw' h0 hc01 h12 hc23
   have hI := rightsInvariant_of_reachable h0

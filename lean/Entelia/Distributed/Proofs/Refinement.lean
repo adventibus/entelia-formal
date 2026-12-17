@@ -7,8 +7,8 @@
   along a run. The proof is by induction on the position of an event, for every knowledge-closed set of
   events at once: the run on such a set and the run of the events an event knows (its information) are
   framed on what the event depends on (`RunRel`), through events it does not know (`runRel_dropped`) and
-  events it knows (`runRel_kept`); at the event, its transition on its information is one of the
-  run (`target_step`, by `frame_step`).
+  events it knows (`runRel_kept`); at the event, its transition on its information is one of the run
+  (`target_step`, by `frame_step`).
 -/
 
 import Entelia.Distributed.Proofs.Frame
@@ -21,7 +21,7 @@ set_option linter.unusedSectionVars false
 
 variable {W X U E C : Type} [DecidableEq U] [DecidableEq E] [CommMonoid C]
 
-/-! ## Runs that are the Distributed Execution Model runs -/
+/-! ## Runs on sets of events as runs of the Distributed Execution Model -/
 
 /-- A set of positions closed under knowledge: with an event, the events it knows. -/
 def KnowledgeClosed (knows : Nat → Nat → Bool) (S : Nat → Bool) : Prop :=
@@ -748,11 +748,11 @@ theorem goodRun_closed (hv : Valid4 M0) (hs0 : DEMReachable ℓ M0 s0) :
 
 end Refinement
 
-/-- **Refinement of a coherent segment.** The events of a coherent restore-free segment, each
-    a transition on its information, applied in the selected order from a reachable state, form a
-    Distributed Execution Model run: each is the Distributed Execution Model transition of its label, with
-    the view its party observed (for an acquire, agreeing with the one observed on its information) and its
-    record realized from the arrivals of that run. -/
+/-- **Refinement of a coherent segment.** The events of a coherent restore-free segment, each a transition
+    on its information, applied in the selected order from a reachable state, form a Distributed Execution
+    Model run: each is the Distributed Execution Model transition of its label, with the view its party
+    observed (for an acquire, agreeing with the one observed on its information) and its record realized
+    from the arrivals of that run. -/
 theorem coherent_segment_refines (V : CoherentSegment M0 s0 es knows) (hv : Valid4 M0) (hs0 : DEMReachable ℓ M0 s0)
     (hloc : ∀ j e, j < es.length → es[j]? = some e → StepOnInformation ℓ M0 s0 es knows j e) :
     (∀ m e, es[m]? = some e →
@@ -767,9 +767,8 @@ theorem coherent_segment_refines (V : CoherentSegment M0 s0 es knows) (hv : Vali
   rw [runOn_succ_apply he rfl]
   exact ⟨eventStep_demStep hstep, hag⟩
 
-/-- **Refinement of a valid segment (locality of transitions and distributed executions).** The events of a
-    valid restore-free segment, applied in the selected order from a reachable state, form a Distributed
-    Execution Model run. -/
+/-- **Refinement of a valid segment.** The events of a valid restore-free segment, applied in the selected
+    order from a reachable state, form a Distributed Execution Model run. -/
 theorem segment_refines (V : ValidSegment ℓ M0 s0 es knows) (hv : Valid4 M0) (hs0 : DEMReachable ℓ M0 s0) :
     (∀ m e, es[m]? = some e →
       DEMStep ℓ M0 (runOn M0 s0 es (fun _ => true) m) e.label (runOn M0 s0 es (fun _ => true) (m + 1)) ∧

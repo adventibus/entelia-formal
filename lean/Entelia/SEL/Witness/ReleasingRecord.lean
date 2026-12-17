@@ -13,8 +13,8 @@
     A handler queues a call, raises a bound or completes an intent; a transition records the head
     of the queue, completes an intent, removes a released result, or closes a channel none of
     whose ends has an intent and drops its ends' entries and bounds.
-  * `Implements`, `Implements.contract`: the Tool contract for every program with these effects. A result
-    completed in the intake of a commit is not removed by the same commit: its intent would
+  * `Implements`, `Implements.contract`: the Tool contract for every program with these effects. A
+    result completed in the intake of a commit is not removed by the same commit: its intent would
     otherwise disappear in one commit, which record retention excludes.
 -/
 
@@ -378,8 +378,8 @@ theorem grounded_of_effects {h : List (CommittedExecution E C)} {k : Nat} {c : C
 def EndEffect (W : ReleasingToolWitness E Msg S Req Res) (c : CommittedExecution E C) : Prop :=
   (∃ x, W.decode c.view.data = some x) ∧ commitFinalView c = none ∧ ∀ p d v, LocalStep.write p d v ∉ c.steps
 
-/-- **The Tool contract from the effects of the commits**, on a history in which no view after a close holds
-    an end of the closed channel (`closed_not_held_run`). -/
+/-- **The Tool contract from the effects of the commits**, on a history in which no view after a
+    close holds an end of the closed channel (`closed_not_held_run`). -/
 theorem contract_of_effects (hrep : W.ProtocolReplies) {h : List (CommittedExecution E C)}
     (heff : ∀ (k : Nat) c, h[k]? = some c → W.CommitEffect h k c ∨ W.EndEffect c) (hcl : ClosedNotHeld h) : W.tool.Contract h where
   decode := by
@@ -595,8 +595,8 @@ theorem Implements.grounded (hP : W.Implements P π) {d0 : C} {x00 : P.X} (h0 : 
   rw [hx] at hy; cases hy
   exact hg
 
-/-- **The Tool contract for an implementation**, on a linked history from an empty record and queue in which
-    no view after a close holds an end of the closed channel. -/
+/-- **The Tool contract for an implementation**, on a linked history from an empty record and queue
+    in which no view after a close holds an end of the closed channel. -/
 theorem Implements.contract (hP : W.Implements P π) (hrep : W.ProtocolReplies) {d0 : C} {x00 : P.X}
     (h0 : P.dec d0 = some x00) (hR0 : (π x00).record = []) (hQ0 : (π x00).queue = [])
     {h : List (CommittedExecution E C)} (hl : Linked (some d0) h) (hB : ∀ c ∈ h, P.Translation c.view c.steps)

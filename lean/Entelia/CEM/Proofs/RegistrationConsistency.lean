@@ -1,15 +1,13 @@
 /-
-  Concrete Execution Model — Proofs: registration consistency (`spec/cem.md`: the guarantees of the concrete
-  model, concrete programs)
+  Concrete Execution Model — Proofs: registration consistency (`spec/cem.md`: guarantees, concrete programs)
 
-  A registry is an ordinary executor whose data name a set of endpoints, its entries
-  (`Reg d q`: data `d` register `q`). Registration consistency: in every state, every entry
-  of the registry's data is an endpoint the registry owns. It is proved for every Concrete Execution Model
-  run in which the registry's commits conform to a program that keeps its entries among its own
-  endpoints on its view (`KeepsEntriesOwned`) and use canonical names. Nothing is assumed of
-  any other executor. The invariant is kept by every transition: Worker faults (acquire,
-  release, revoke; a failed Worker makes no transition) and restore included, since it holds
-  at the replay of every prefix of the journal.
+  A registry is an ordinary executor whose data name a set of endpoints, its entries (`Reg d q`: data `d`
+  register `q`). Registration consistency: in every state, every entry of the registry's data is an endpoint
+  the registry owns. It is proved for every Concrete Execution Model run in which the registry's commits
+  conform to a program that keeps its entries among its own endpoints on its view (`KeepsEntriesOwned`) and
+  use canonical names. Nothing is assumed of any other executor. The invariant is kept by every transition:
+  Worker faults (acquire, release, revoke; a failed Worker makes no transition) and restore included, since
+  it holds at the replay of every prefix of the journal.
 
   Two facts carry the proof. Under canonical names the realization renames nothing
   (`rpath_id_of_canonical`), so the registry's view after its commit is its local result. And no other
@@ -319,8 +317,8 @@ theorem registrationInvariant_step (hv : Valid4 M0) {Reg : C → Endpoint E → 
 
 /-- Registration consistency: in every state of a Concrete Execution Model run in which the registry
     `initial r0` keeps its entries and uses canonical names, from an initial state where it holds, every
-    entry of the registry's data is an endpoint the registry owns. Worker faults and
-    restores included; nothing is assumed of other executors. -/
+    entry of the registry's data is an endpoint the registry owns. Worker faults and restores included;
+    nothing is assumed of other executors. -/
 theorem registry_entries_owned (hv : Valid4 M0) {Reg : C → Endpoint E → Prop} {r0 : U}
     (h0 : RegistrationConsistentAt M0 Reg (.initial r0) []) {s : DEMState W X U E C}
     (hs : StateMachine.Steps ⟨fun s s' => ∃ l, RegistryKeepingStep ℓ M0 Reg (.initial r0) s l s'⟩ (distributedInit M0) s) :

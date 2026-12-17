@@ -1,10 +1,10 @@
 /-
-  Entelia-Core — A Concrete Execution Model run of Standard Programs (stage program run, `spec/core.md`
-  formalization of the Standard Program Model)
+  Entelia-Core — A Concrete Execution Model run of Standard Programs (`spec/core.md`: formalization of the
+  Standard Program Model)
 
-  A witness for the Standard Program Model: The Concrete Execution Model instance (`spec/cem.md`: the
-  concrete instance) with two types, both given by Standard Programs, so that program refinement makes them
-  Typed Program Model types and the history theorems apply.
+  A witness for the Standard Program Model: the Concrete Execution Model instance (`spec/cem.md`: the
+  instance) with two types, both given by Standard Programs, so that program refinement makes them executor
+  types of the Typed Program Model and the history theorems apply.
 
   * `user`: state an outbox of signals. An external event `ext l` (input from outside) is
     handled by appending `l`; a normal transition writes the outbox on an owned endpoint and
@@ -13,17 +13,17 @@
     no transitions; two asynchronous handlers of channel events: `tick` toggles `on`
     (state-changing, along `R_h`), `ping` counts up to 3 and keeps `on` (state-preserving).
 
-  `M₀ = {u, r}`: `u = 0` with `{user []}`, `r = 1` with `{sm false 0}`, one channel `e₀`,
-  `e₀⁺` owned by `u` and `e₀⁻` by `r`. The run, every step a Concrete Execution Model step:
+  `M₀ = {u, r}`: `u = 0` with `{user []}`, `r = 1` with `{sm false 0}`, one channel `e₀`, `e₀⁺` owned by `u`
+  and `e₀⁻` by `r`. The run, every step a Concrete Execution Model step:
   1. `u` acquires a right and commits one step of its program: it handles the external
      input `[tick, ping]` and writes it on `e₀⁺` (transition), ending with the outbox empty.
   2. `r` acquires a right, whose view shows `{tick, ping}` on `e₀⁻`, and commits one step:
      it reads `tick` and handles it (`on := true`), then reads `ping` in the view reached so
      far and handles it (`n := 1`), then writes its final typed state.
-  Along the run: both types are Typed Program Model types (`programs`, program refinement); type stability
-  (`typed_run`); `r`'s state is reached from its initial state by the two handler edges (`r_history`), along
-  the graph (`r_graph`), within the bound (`r_inv`), and it is `(true, 1)` (`r_final_decoded`); each of its
-  reads takes in an admitted, handled event (`r_reads`).
+  Along the run: both types are executor types of the Typed Program Model (`programs`, program refinement);
+  type stability (`typed_run`); `r`'s state is reached from its initial state by the two handler edges
+  (`r_history`), along the graph (`r_graph`), within the bound (`r_inv`), and it is `(true, 1)`
+  (`r_final_decoded`); each of its reads takes in an admitted, handled event (`r_reads`).
 -/
 
 import Entelia.Core.StandardProgram.Proofs.History
@@ -87,7 +87,7 @@ def Init : (τ : Ty) → St τ → Prop
 /-- The instance without programs, over which the two Standard Programs are written. -/
 abbrev I0 : Instance E D := cemInstance E Msg Ty St Init (fun _ _ _ => False) decM
 
-/-! ## The two Standard Programs (the definition of a Standard Program) -/
+/-! ## The two Standard Programs -/
 
 /-- The signals of an outbox, as a payload. -/
 def sigs (l : List Sig) : D := mk (l.map .sig)
@@ -153,7 +153,7 @@ theorem program_eq : ∀ τ, I.program τ = (programOf τ).Translation
 theorem dec_iff (d : D) (x : Σ τ : Ty, St τ) : I.dec d = some x ↔ d = MessageMultiset.single (enc x) :=
   cemInstance_dec_iff decM_enc enc_of_decM d x
 
-/-! ## Program refinement: both are well-formed Standard Programs, hence Typed Program Model types -/
+/-! ## Program refinement: both are well-formed Standard Programs, hence typed programs -/
 
 theorem user_wellFormed : (programOf .user).WellFormed where
   dec_enc _ := rfl
@@ -183,8 +183,8 @@ theorem wellFormed : ∀ τ, (programOf τ).WellFormed
   | .user => user_wellFormed
   | .sm => sm_wellFormed
 
-/-- Program refinement for this instance: both types are Typed Program Model types (executor type, clauses
-1–4). -/
+/-- Program refinement for this instance: both types are executor types of the Typed Program Model (clauses
+    1–4). -/
 theorem programs : I.WellFormed := StandardProgram.programs_of_wellFormed programOf program_eq wellFormed
 
 theorem kept : TypeKeptFor I (fun _ => True) :=
@@ -422,7 +422,7 @@ where
     fun h => h
 
 /-- The run as a Distributed Execution Model run conforming for `A` (every Concrete Execution Model step is
-a Distributed Execution Model step). -/
+    a Distributed Execution Model step). -/
 theorem runG : StateMachine.Steps ⟨fun s s' => ∃ l, ConformingDEMStep I M0 A (fun _ => True) s l s'⟩ s0 s4 := by
   have hmap : ∀ s1 s2 : S, StateMachine.Steps ⟨CS⟩ s1 s2 →
       StateMachine.Steps ⟨fun s s' => ∃ l, ConformingDEMStep I M0 A (fun _ => True) s l s'⟩ s1 s2 := by
@@ -442,8 +442,8 @@ theorem r_graph : ReflTransGen (fun a b => (programOf .sm).Rh a b ∨ (programOf
   subst e0 e1
   exact hs
 
-/-- Program invariant preservation over the run (invariant preservation, `history_preserves_invariant`): the
-counter stays within its bound. -/
+/-- Program invariant preservation over the run (`history_preserves_invariant`): the counter stays within
+    its bound. -/
 theorem r_inv : ∃ x, (programOf .sm).dec (mk [.sm true 1]) = some x ∧ x.2 ≤ 3 := by
   refine StandardProgram.history_preserves_invariant valid_M0 (program_eq .sm) sm_wellFormed (initAgree .sm) (fun x : Bool × Nat => x.2 ≤ 3)
     ?_ ?_ (fun _ _ _ _ h => h.elim) initTyped runG r_final_data.1 (Or.inr rfl) r_final_data.2.1

@@ -1,19 +1,19 @@
 /-
-  Entelia-SEL — Proofs: authorized observation through the User executor (`spec/sel.md`: the User Executor
-  contract egress, authorized observation)
+  Entelia-SEL — Proofs: authorized observation through the User executor (`spec/sel.md`: the User
+  executor, Authorized observation)
 
-  What a user can see of a Session through its User executor (`UserExecutor.Visible`, the
-  egress relation) is authorized, on any history linked from creation data with an
-  empty record that satisfies the User executor contract:
+  What a user can see of a Session through its User executor (`UserExecutor.Visible`, the egress
+  relation) is authorized, on any history linked from creation data with an empty record that
+  satisfies the User executor contract:
   * every visible item (a key's status or its recorded task result) is about an input that was
     admitted, in the commit introducing its record entry, as `BoundAuthorized` for the
     executor's creation principal and the delegations of that commit's view;
   * it is visible only to that principal or to an observer the observer policy admits for that
-    input: the principal is the creation principal throughout (stable principal and delegations).
+    input: the principal is the creation principal throughout.
   With `visible_result_grounded` (Session.lean), a visible new task result is moreover read as a
-  reply through the endpoint of the original dispatch. No definition is added: these compose
-  key retention (`RecordMonotone`), stable principal and delegations (`PrincipalStable`),
-  `record_introduced` (ingress record correctness) and `principal_constant`.
+  reply through the endpoint of the original dispatch. No definition is added: these compose key
+  retention (`RecordMonotone`), stable principal and delegations (`PrincipalStable`),
+  `record_introduced` (from ingress record correctness) and `principal_constant`.
 -/
 
 import Entelia.SEL.Proofs.IngressRecord

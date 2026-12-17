@@ -1,14 +1,14 @@
 /-
-  Entelia-Core — A Concrete Execution Model run of User and Root (stage contracts and witnesses,
-  `spec/core.md` formalization of the Standard Program Model)
+  Entelia-Core — A Concrete Execution Model run of User and Root (`spec/core.md`: formalization of the
+  Standard Program Model)
 
-  A witness for the User program and the Root program: The Concrete Execution Model instance with three
-  types, all Standard Programs: `user` (the User of the User program), `root` (Root of the Root program) and
-  `svc` (a service Root creates, which sends one message on an endpoint it owns). The service exists only to
-  exercise the run: it is not part of the User–Root semantics.
+  A witness for the User program and the Root program: the Concrete Execution Model instance with three
+  types, all Standard Programs: `user`, `root` and `svc` (a service Root creates, which sends one message on
+  an endpoint it owns). The service exists only to exercise the run: it is not part of the User–Root
+  semantics.
 
-  `M₀ = {u, r}`: `u = 0` with `{user []}`, `r = 1` with `{root [] []}`, one channel `e₀`,
-  `e₀⁺` owned by `u` and `e₀⁻` by `r`. The run, every step a Concrete Execution Model step:
+  `M₀ = {u, r}`: `u = 0` with `{user []}`, `r = 1` with `{root [] []}`, one channel `e₀`, `e₀⁺` owned by `u`
+  and `e₀⁻` by `r`. The run, every step a Concrete Execution Model step:
   1. `u` takes in the administrator's input `[send create(7,1), send lookup(7),
      send register(9, e₀⁻)]` and writes the three requests on `e₀⁺`.
   2. Root reads the three requests through `e₀⁻`: `create(7,1)` and `lookup(7)` become jobs;
@@ -97,7 +97,7 @@ def Init : (τ : Ty) → St τ → Prop
 /-- The instance without programs, over which the Standard Programs are written. -/
 abbrev I0 : Instance E D := cemInstance E Msg Ty St Init (fun _ _ _ => False) decM
 
-/-! ## User and Root (the User program, the Root program) and the service -/
+/-! ## User, Root and the service -/
 
 /-- The parameters of User and Root: `e₀⁺`, requests as single messages, and the service as
     the only initial state Root creates. -/
@@ -166,7 +166,7 @@ theorem program_eq_root : I.program Ty.root = (A.rootProgram I Ty.root).Translat
 theorem dec_iff (d : D) (x : Σ τ : Ty, St τ) : I.dec d = some x ↔ d = MessageMultiset.single (enc x) :=
   cemInstance_dec_iff decM_enc enc_of_decM d x
 
-/-! ## Program refinement: the three are well-formed Standard Programs, hence Typed Program Model types -/
+/-! ## Program refinement: the three are well-formed Standard Programs, hence typed programs -/
 
 theorem user_dec_enc : ∀ x, A.userDec (A.userEnc x) = some x := fun _ => rfl
 theorem root_dec_enc : ∀ x, A.rootDec (A.rootEnc x) = some x := fun _ => rfl
@@ -195,8 +195,8 @@ theorem wellFormed : ∀ τ, (programOf τ).WellFormed
   | .root => root_wellFormed
   | .svc => svc_wellFormed
 
-/-- Program refinement for this instance: the three types are Typed Program Model types (executor type,
-clauses 1–4). -/
+/-- Program refinement for this instance: the three types are executor types of the Typed Program Model
+    (clauses 1–4). -/
 theorem programs : I.WellFormed := StandardProgram.programs_of_wellFormed programOf program_eq wellFormed
 
 theorem kept : TypeKeptFor I (fun _ => True) :=
@@ -657,8 +657,7 @@ theorem step13 : CEMStep ℓ M0 s12 (.commit creR 1 4 0 lwR3) s13 :=
     `create(8,1)` had an effect. -/
 theorem final_root : k6.M.2.lookup 1 = some (A.rootEnc x6) := by decide
 
-/-! ## The run conforms: as a typed Concrete Execution Model run (type stability), and with User and Root
-(`UserRootStep`) -/
+/-! ## The run conforms: as a typed run (type stability), and with User and Root (`UserRootStep`) -/
 
 def CS (s s' : S) : Prop := ∃ l, ConformingCEMStep I M0 Aset (fun _ => True) s l s'
 
@@ -699,8 +698,8 @@ theorem runCS : StateMachine.Steps ⟨CS⟩ s0 s13 :=
   .step (cs_other step12 (fun _ _ _ _ _ h => by cases h)) <|
   .single (cs_commit step13 rfl (τ := .root) (st := x5) (by rw [ΛR3_data]; rfl) (program_of_root root_translation3))
 
-/-- Type stability on the run: every executor of the conforming set holds data of the type of its
-    initial state. -/
+/-- Type stability on the run: every executor of the conforming set holds data of the type of its initial
+    state. -/
 theorem typed_run : ∀ b c d, (identities M0 k6.J).executor b = some c → Aset c → k6.M.2.lookup b = some d →
     ∃ d0 τ st, creationData M0 k6.J c = some d0 ∧ I.dec d0 = some ⟨τ, st⟩ ∧ True ∧
       I.Init τ st ∧ typeOf I d = some τ :=

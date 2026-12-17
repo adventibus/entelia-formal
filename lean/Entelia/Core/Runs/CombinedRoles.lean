@@ -1,25 +1,25 @@
 /-
-  Entelia-Core — The combined roles run (`spec/core.md`: formalization and verification, witness extension 1)
+  Entelia-Core — The combined roles run (`spec/core.md`: realization runs)
 
-  One executor with the registry role and the ordinary provider role: Root is the Generic
-  Registry witness, one ordinary Standard Program, whose provider part also accepts ordinary
-  provisioning requests. On its one retained history both existing contracts hold: R
-  (`GenericRegistry.satisfies_contract_throughout`) and P for its provider part (`provider_of_registry`, the
-  request classes being disjoint). Registered creation and ordinary provisioning stay distinct: the
-  Create adds a table entry; the ordinary provisioning leaves the table unchanged, hands an
-  endpoint to the requester and grants the child an access endpoint.
+  One executor with the registry role and the ordinary provider role: Root is the Generic Registry witness,
+  one ordinary Standard Program, whose provider part also accepts ordinary provisioning requests. On its one
+  retained history both existing contracts hold: R (`GenericRegistry.satisfies_contract_throughout`) and P
+  for its provider part (`provider_of_registry`, the request classes being disjoint). Registered creation
+  and ordinary provisioning stay distinct: the Create adds a table entry; the ordinary provisioning leaves
+  the table unchanged, hands an endpoint to the requester and grants the child an access endpoint.
 
   The instance reuses the composition run's messages, types, User, encodings, environment interpretation and
   child program; it differs from the composition run in two witness choices, not Core concepts:
-  * Root's provider part: Create of a requester (kind `2`) as before, and the ordinary
-    provisioning request `prov(1)` through any endpoint, accepted at intake, with a child
-    whose RegistryRef is `Pending(h)` (a requester's choice of environment) and any access grants. Registry
-    requests are `req` messages, provisioning requests `provReq` messages: the classes are disjoint.
+  * Root's provider part: Create of a requester (kind `2`) as before, and the ordinary provisioning request
+    `prov(1)` through any endpoint, accepted at intake, with a child whose RegistryRef is `Pending(h)` (a
+    requester's choice of environment) and any access grants. Registry requests are `req` messages,
+    provisioning requests `provReq` messages: the classes are disjoint.
   * The requester `A`: phase `0` writes `prov(1)` through its RegistryRef endpoint, to Root
     itself; its intake reads and ignores.
 
-  `M₀ = {u, r}` (bootstrap) as in the realization runs up to composition. The run (9 Concrete Execution
-  Model transitions): 1–2. `u` writes `create(2,2)` on `e₀⁺`;
+  `M₀ = {u, r}` (bootstrap) as in the provisioning, runtime registry and composition runs. The run (9
+  Concrete Execution Model transitions):
+  1–2. `u` writes `create(2,2)` on `e₀⁺`;
   3–4. Root creates `A`: registered creation, entry `2 ↦ e₂⁺`, RegistryRef `Endpoint(e₂⁻)`;
   5–6. `A` writes `prov(1)` through `e₂⁻`;
   7–9. Root reads it through `e₂⁺` and provisions `B` (ordinary provisioning): data
@@ -124,7 +124,7 @@ theorem instance_program_eq : ∀ τ, I.program τ = (programOf τ).Translation
 theorem dec_iff (d : D) (x : Σ τ : Ty, St τ) : I.dec d = some x ↔ d = MessageMultiset.single (enc x) :=
   cemInstance_dec_iff decM_enc enc_of_decM d x
 
-/-! ## Program refinement: the five are well-formed Standard Programs, hence Typed Program Model types -/
+/-! ## Program refinement: the five are well-formed Standard Programs, hence typed programs -/
 
 theorem typeOf_single_enc (x : Σ τ : Ty, St τ) : typeOf I (MessageMultiset.single (enc x)) = some x.1 := by
   show ((MessageMultiset.theOnly (MessageMultiset.single (enc x))).bind decM).map Sigma.fst = _
@@ -181,8 +181,8 @@ theorem wellFormed : ∀ τ, (programOf τ).WellFormed
   | .requester => requester_wellFormed
   | .child => child_wellFormed
 
-/-- Program refinement for this instance: the five types are Typed Program Model types (executor type,
-clauses 1–4). -/
+/-- Program refinement for this instance: the five types are executor types of the Typed Program Model
+    (clauses 1–4). -/
 theorem programs : I.WellFormed := StandardProgram.programs_of_wellFormed programOf instance_program_eq wellFormed
 
 theorem keptFor_all : TypeKeptFor I (fun _ => True) :=
@@ -271,8 +271,8 @@ theorem committable_R1 : LocalExecutionAtCount ℓ 0 ΛR0 lwR1 (some ΛR1) := by
   rintro ⟨s, h⟩
   cases s <;> simp only [ΛR0, observe] at h <;> revert h <;> decide
 
-/-- Root's Create: `create(2,2)` read through `e₀⁻`, the requester spawned with RegistryRef
-    `Endpoint(e₂⁻)` (the creator's environment), the entry `2 ↦ e₂⁺` added. -/
+/-- Root's Create: `create(2,2)` read through `e₀⁻`, the requester spawned with RegistryRef `Endpoint(e₂⁻)`
+    (the creator's environment), the entry `2 ↦ e₂⁺` added. -/
 theorem root_conforms_1 : (WR.program I Ty.root).Translation ΛR0 lwR1 := by
   refine ⟨xR0, by rw [ΛR0_data]; exact regGet_enc xR0, Or.inr ⟨lwR1.take 2,
     lrun ΛR0 (lwR1.take 2), xR1, [.channel e0n m2],
@@ -383,7 +383,7 @@ def f5n : Endpoint E := ⟨f5, .neg⟩
 def gs : List (Endpoint E × E × Sign) := [(e0n, f4, .pos)]
 
 /-- The child's initial data: RegistryRef `Pending(f₅⁻)`, its handover end (a requester's choice of
-environment). -/
+    environment). -/
 def xB0 : ChState := ⟨.pending f5n, false⟩
 def vB : D := chEnc xB0
 
@@ -474,7 +474,7 @@ theorem provisioned :
       ownerOf k4.M e3p = some 1 ∧ ownerOf k4.M f4n = some 0 ∧ ownerOf k4.M f5p = some 2 := by
   decide
 
-/-! ## The run conforms: a typed Concrete Execution Model run (type stability) -/
+/-! ## The run conforms: a typed run (type stability) -/
 
 def Conforming (c : ExecutorIdentity Nat) : Prop := c = creU ∨ c = creR ∨ c = creA ∨ c = creB
 
@@ -523,8 +523,8 @@ theorem conforming_run : StateMachine.Steps ⟨ConformingStep⟩ s0 s9 :=
   .step (conformingStep_of_not_commit step8 (fun _ _ _ _ _ h => by cases h)) <|
   .single (conformingStep_of_commit step9 rfl (τ := .root) (st := xR2) (by rw [ΛR3_data]; exact decM_enc ⟨.root, xR2⟩) (root_instance_program root_conforms_2))
 
-/-- Type stability on the run: every executor of the conforming set holds data of the type of its
-    initial state. -/
+/-- Type stability on the run: every executor of the conforming set holds data of the type of its initial
+    state. -/
 theorem typed_run : ∀ b c d, (identities M0 k4.J).executor b = some c → Conforming c → k4.M.2.lookup b = some d →
     ∃ d0 τ st, creationData M0 k4.J c = some d0 ∧ I.dec d0 = some ⟨τ, st⟩ ∧ True ∧
       I.Init τ st ∧ typeOf I d = some τ :=
@@ -586,7 +586,7 @@ theorem ordinary_unregistered :
 /-! ## Both contracts on Root's one retained history (applications of the general theorems) -/
 
 /-- The registry contract on the run: Root satisfies contract R at every prefix
-(`GenericRegistry.satisfies_contract_throughout`). -/
+    (`GenericRegistry.satisfies_contract_throughout`). -/
 theorem registry_satisfies_contract_throughout : SatisfiedThroughout (Registry.Contract regRoleD π ρE ℓ) creR tr := by
   refine WR.satisfies_contract_throughout (I := I) (τ := Ty.root) coreRun valid_M0 ⟨fun _ _ => rfl, fun _ => rfl⟩
     (fun _ h => h.elim) regGet_enc interpretsState ?_ ?_
@@ -613,15 +613,15 @@ theorem registry_satisfies_contract_throughout : SatisfiedThroughout (Registry.C
 theorem provider_satisfies_contract_throughout : SatisfiedThroughout (Provider.Contract π ρE regProviderD) creR tr :=
   fun j hj => Registry.provider_of_registry (registry_satisfies_contract_throughout j hj) request_classes_disjoint
 
-/-- The Generic Registry, one executor with both roles: at every prefix of the run, Root's one retained
-    history satisfies contract R and contract P for its provider part. At the end that
-    history holds the Create and the ordinary provisioning (`histR`). -/
+/-- One executor with both roles: at every prefix of the run, Root's one retained history satisfies contract
+    R and contract P for its provider part. At the end that history holds the Create and the ordinary
+    provisioning (`histR`). -/
 theorem roles_together : ∀ j ≤ tr.length,
     Registry.Contract regRoleD π ρE ℓ (retainedHistory creR (tr.take j)) ∧
       Provider.Contract π ρE regProviderD (retainedHistory creR (tr.take j)) :=
   fun j hj => ⟨registry_satisfies_contract_throughout j hj, provider_satisfies_contract_throughout j hj⟩
 
-/-! ## Provisioned child/V-2 for the ordinarily provisioned child, with a non-empty grant -/
+/-! ## Initial capabilities of the ordinarily provisioned child, with a non-empty grant -/
 
 theorem canonicalNames_R : CanonicalNamesFor creR tr := by
   intro st hst w x n lw hl r hr
@@ -648,8 +648,8 @@ theorem lwR2_transfer_shape {j : Nat} {p q : Endpoint E} (h : lwR2[j]? = some (L
   · exact .inl ⟨h.1.symm, h.2.symm⟩
   · exact .inr ⟨h.1.symm, h.2.symm⟩
 
-/-- The provisioning commit's effect (the provider contract), from the provider witness's
-    `provisioningSteps_effect` applied to the registry's provider fragment. -/
+/-- The provisioning commit's effect, from the provider witness's `provisioningSteps_effect` applied to the
+    registry's provider fragment. -/
 theorem provisioning_effect_R : Provider.ProvisioningResult (ProvisioningEnvironment ρE) regProviderD pr1
     (some e2p) [f5p] ΛR3 lwR2 ((2 + 1) :: ((accessGrants (2 + 2) gs).flatMap (fun a => [a.dupIndex, a.transferIndex]) ++
       [2 + 2 + 2 * gs.length, 2 + 2 + 2 * gs.length + 1])) :=
@@ -659,10 +659,10 @@ theorem provisioning_effect_R : Provider.ProvisioningResult (ProvisioningEnviron
     (by decide) (by decide) (by decide) (by decide) (Or.inr ⟨by simp, rfl, f5n, rfl⟩)
     (Or.inr (Or.inr (Or.inr ⟨f5n, rfl, by decide⟩)))
 
-/-- Provisioned child/V-2 on the run, exactly, for the child of an ordinary provisioning by the registry:
-    right after the commit, the child `3` is new, its data was allowed by the provider part's
-    `Prov` and is a typed initial state, and it owns exactly its spawn end's dual `e₃⁻`, the
-    granted end `f₄⁺` and the handover end `f₅⁻` (`provisioning_correctness`). -/
+/-- Provisioned child and its initial capabilities, exactly, for an ordinary provisioning by the registry:
+    right after the commit, the child `3` is new, its data was allowed by the provider part's `Prov` and is
+    a typed initial state, and it owns exactly its spawn end's dual `e₃⁻`, the granted end `f₄⁺` and the
+    handover end `f₅⁻` (`provisioning_correctness`). -/
 theorem child_exact :
     TypedInitialData I vB ∧ ∀ r, ownerOf k4.M r = some 3 ↔ r = e3n ∨ r = f4p ∨ r = f5n := by
   obtain ⟨i, q, v, acc, hand, heff⟩ := provisioning_effect_R

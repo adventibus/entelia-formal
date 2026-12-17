@@ -1,12 +1,12 @@
 /-
-  Entelia-SEL — Realization check the agentic runs, external authorization (`spec/sel.md`: the Auth Service,
-  the acceptance runs)
+  Entelia-SEL — Realization check, external authorization in the agentic runs (`spec/sel.md`: Auth
+  Service, Acceptance runs)
 
-  The Auth Service is an instance of the generic Tool witness (`ToolWitness.authorized`, the Auth Service):
-  its external semantics is narrowed to results related to their requests by `AuthRelation`.
-  Its the Tool contract over a run are the generic Tool witness's, exercised on runs the agentic runs
-  (`Agentic`) and the recovery and confinement runs (`Recovery`); this file checks the Auth Service
-  relations of a concrete instance, which decide what an Auth Service may answer.
+  The Auth Service is an instance of the generic Tool witness (`ToolWitness.authorized`): its
+  external semantics is narrowed to results related to their requests by `AuthRelation`. That it
+  satisfies the Tool contract over a run is the generic Tool witness's result, exercised in the
+  agentic runs (`Agentic`) and the recovery runs (`Recovery`); this file checks the relations of a
+  concrete Auth Service instance, which decide what an Auth Service may answer.
 
   Concrete relations (a deployment's, outside the model; choices of this check):
   * credentials: `1` verifies to alice (`1`), `2` to bob (`2`), any other fails;
@@ -16,11 +16,11 @@
   * no delegation.
 
   Computed: `consent_flow` (alice's request gives the pending flow, its completion gives the
-  credential), `incomplete_flow_no_credential`, `wrong_resource_refused` (no credential and no
-  flow for a resource alice is not allowed, so the reference `100` cannot be answered for it),
-  `unauthorized_user_no_credential` (bob authenticates but has no `Allow(u, c, access(r, σ))`,
-  so the service answers him neither a credential nor a flow), `invalid_credential_no_identity`.
-  Application of the general theorem: `auth_sound` (`ToolWitness.authorized_sound`, the Auth Service).
+  credential), `incomplete_flow_no_credential`, `wrong_resource_refused` (no credential and no flow
+  for a resource alice is not allowed, so the reference `100` cannot be answered for it),
+  `unauthorized_user_no_credential` (bob authenticates but has no `Allow(u, c, access(r, σ))`, so
+  the service answers him neither a credential nor a flow), `invalid_credential_no_identity`.
+  Application of the general theorem: `auth_sound` (`ToolWitness.authorized_sound`).
 -/
 
 import Entelia.SEL.Witness.ToolInstances
@@ -67,7 +67,7 @@ def WB : ToolWitness E Nat Nat Nat Rq Rt where
 /-- The Auth Service instance. -/
 def WA : ToolWitness E Nat Nat Nat Rq Rt := WB.authorized Rel
 
-/-- **The Auth Service for the instance** (`ToolWitness.authorized_sound`): every result its external
+/-- **The instance is an Auth Service** (`ToolWitness.authorized_sound`): every result its external
     semantics introduces is related to its request. -/
 theorem auth_sound : Auth.Sound Rel WA.tool := ToolWitness.authorized_sound Rel WB
 

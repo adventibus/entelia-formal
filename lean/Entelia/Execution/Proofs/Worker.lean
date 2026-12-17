@@ -1,7 +1,7 @@
 /-
-  Entelia Atomic Execution Model — Proofs: Worker semantics (`spec/execution.md`: results on Worker
-  semantics): semantic preservation, executability after a commit, no silent removal, at most one commit per
-  basis.
+  Entelia Atomic Execution Model — Proofs: Worker semantics (`spec/execution.md`: Worker semantics,
+  results): semantic preservation, executability after a commit, no silent removal and at most one commit
+  per basis.
 -/
 
 import Entelia.Execution.Proofs.Provenance

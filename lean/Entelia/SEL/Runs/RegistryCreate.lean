@@ -1,17 +1,17 @@
 /-
-  Entelia-SEL — Realization run the environment runs Create (`spec/sel.md`: the standard registry to
-  hierarchical resolution, the acceptance runs)
+  Entelia-SEL — Realization run, the environment runs: Create (`spec/sel.md`: the standard
+  environment, Acceptance runs)
 
-  Core's Create (the Generic Registry) by the standard registry witness (`StandardRegistryWitness`,
-  `CreateTransition`). A Concrete Execution Model instance with two types, both Standard Programs: the
-  standard registry, with Core's Create requests decoded (`create(n)` with a description),
-  `Allow = ⊤`, a provider part whose `Prov` admits exactly the initial data of an idle client,
-  no forwarding use and no migration; and a scripted executor (a witness choice, not an SEL
-  concept) that writes the messages of its script through given endpoints.
+  Core's Create, done by the standard registry witness (`StandardRegistryWitness`,
+  `CreateTransition`). A Concrete Execution Model instance with two types, both Standard Programs:
+  the standard registry, with Core's Create requests decoded (`create(n)` with a description),
+  `Allow = ⊤`, a provider part whose `Prov` admits exactly the initial data of an idle client, no
+  forwarding use and no migration; and a scripted executor (a witness choice, not an SEL concept)
+  that writes the messages of its script through given endpoints.
 
-  The initial configuration: the client `c` (`0`) and a registry `R` (`1`) with RegistryRef
-  `Self`, an empty table and the admin end `e_a⁻` (`Mgmt_R = {e_a⁻}`). Channel: `e_a` (`c` holds
-  `e_a⁺`, `R` holds `e_a⁻`). The run (7 Concrete Execution Model transitions):
+  The initial configuration: the client `c` (`0`) and a registry `R` (`1`) with RegistryRef `Self`,
+  an empty table and the admin end `e_a⁻` (`Mgmt_R = {e_a⁻}`). Channel: `e_a` (`c` holds `e_a⁺`, `R`
+  holds `e_a⁻`). The run (7 Concrete Execution Model transitions):
   1–3. `c` writes `create(svc, model)` twice through `e_a⁺`;
   4–5. `R` reads the first through its admin end and creates: the child `K` (`2`) spawned with
      the admitted initial data across the canonical spawn channel `(1, 0, 4)`, the entry
@@ -19,10 +19,10 @@
   6. `R` reads the second: `svc ∈ dom D`, so it is refused (no spawn, table unchanged);
   7. `R` releases its right.
 
-  Computed on the run: `created`, `duplicate_refused`. Applications of the general theorems:
-  program refinement (`programs`), type stability (`typed_run`, the created child included), and both
-  contracts of the standard registry witness on `R`'s retained histories at every prefix of the run, Core's
-  contract R (whose addition assignment carries the Create's spawn) and the standard registry
+  Computed on the run: `created`, `duplicate_refused`. Applications of the general theorems: program
+  refinement (`programs`), type stability (`typed_run`, the created child included), and both
+  contracts of the standard registry witness on `R`'s retained histories at every prefix of the run,
+  Core's contract R (whose addition assignment carries the Create's spawn) and the standard registry
   contract (`registry_joint_contract_throughout`, from
   `StandardRegistryWitness.joint_contract_throughout`).
 -/
@@ -492,8 +492,8 @@ theorem reg_program_eq : I.program .reg = W.registryProgram I Ty.reg := by
 theorem cl_program_eq : I.program .cl = (clP.reindex I Ty.cl).Translation :=
   (StandardProgram.reindex_translation (P := clP) (I' := I) (τ' := Ty.cl) rfl).symm
 
-/-- Program refinement for this instance: the client and the standard registry are Typed Program Model
-types. -/
+/-- Program refinement for this instance: the client and the standard registry are types of the
+    Typed Program Model. -/
 theorem programs : I.WellFormed where
   observable
     | .cl, _, _, w, h => by rw [cl_program_eq]; exact StandardProgram.translation_agree_iff clWellFormed h w
@@ -655,11 +655,10 @@ theorem committable_R1 : LocalExecutionAtCount ℓ 0 ΛR0 lwR1 (some ΛR1) := by
   rintro ⟨s, h⟩
   cases s <;> simp only [ΛR0, observe] at h <;> revert h <;> decide
 
-/-- `R`'s first commit: the Create read through the admin end `e_a⁻` is taken in (pending, with
-    its read index), then `CreateTransition`: `svc ∉ dom D`, the spawn end `e_K⁺` not reserved,
-    `Prov` admits the idle client's data with no grant, a self environment (the child's data name no
-    RegistryRef), the entry `svc ↦ e_K⁺` with its description and record, `ok` through
-    `e_a⁻`. -/
+/-- `R`'s first commit: the Create read through the admin end `e_a⁻` is taken in (pending, with its
+    read index), then `CreateTransition`: `svc ∉ dom D`, the spawn end `e_K⁺` not reserved, `Prov`
+    admits the idle client's data with no grant and a self environment (the child's data name no
+    RegistryRef), the entry `svc ↦ e_K⁺` with its description and record, `ok` through `e_a⁻`. -/
 theorem registry_conforms_1 : W.registryProgram I Ty.reg ΛR0 lwR1 := by
   refine ⟨⟨a0, by rw [ΛR0_data]; exact regDec_enc a0, Or.inr ⟨lwR1.take 2, lrun ΛR0 (lwR1.take 2), x1,
     [.channel ean (sg cr)], _, a1, [.compute (regEnc a1)], ?_,
@@ -799,8 +798,8 @@ theorem conforming_run : StateMachine.Steps ⟨ConformingStep⟩ s0 s7 :=
   .step (conformingStep_of_commit step6 rfl (τ := .reg) (st := a1) (by rw [ΛR1_data]; rfl) (reg_prog registry_conforms_2)) <|
   .single (conformingStep_of_not_commit step7 (fun _ _ _ _ _ h => by cases h))
 
-/-- Type stability on the run: every executor holds data of the type of its initial state, the created
-    child `K` included. -/
+/-- Type stability on the run: every executor holds data of the type of its initial state, the
+    created child `K` included. -/
 theorem typed_run : ∀ b c d, (identities M0 k3.J).executor b = some c → Conforming c → k3.M.2.lookup b = some d →
     ∃ d0 τ st, creationData M0 k3.J c = some d0 ∧ I.dec d0 = some ⟨τ, st⟩ ∧ True ∧
       I.Init τ st ∧ typeOf I d = some τ :=
@@ -824,11 +823,11 @@ theorem runHypotheses : RunHypotheses ℓ M0 tr := ⟨coreRun, valid_M0, payload
 
 /-! ## Both contracts on the run (applications of the general theorem) -/
 
-/-- **Core's contract R and the standard registry contract on the run for `R`** (the witnesses, joint
+/-- **Core's contract R and the standard registry contract on the run for `R`** (joint
     realizability): consistency, the addition assignment (the Create's spawn assigned to its
-    request), grounded ok-answers (the Create answer is Core's Create effect) and the stop contract, together
-    with the standard registry to member migration, on `R`'s retained history at every prefix of the run
-    (`StandardRegistryWitness.joint_contract_throughout`). -/
+    request), grounded ok-answers (the Create answer is Core's Create effect) and the stop contract,
+    together with the standard registry contract, on `R`'s retained history at every prefix of the
+    run (`StandardRegistryWitness.joint_contract_throughout`). -/
 theorem registry_joint_contract_throughout :
     SatisfiedThroughout (fun h => Registry.Contract W.registry.core π W.registry.ρE ℓ h ∧ W.registry.Contract h)
       creR tr := by

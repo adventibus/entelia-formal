@@ -2,12 +2,11 @@
   Entelia Distributed Execution Model — Proofs: a segment from what its parties represent
   (`spec/distributed.md`: locality of transitions and distributed executions)
 
-  A party need not replay its information: a representation of it on views (restorable points and the
-  Store's representation), a summary with the arrivals of its held rights at their views, decides its event.
-  The `RepStep` of that representation with the event's label, records and right is the event's transition
-  on its information (`stepOnInformation_of_representation`). So a coherent segment whose every
-  event is such a step of its party's representation is a Distributed Execution Model run
-  (`segment_refines_of_representations`).
+  A party need not replay its information: a representation of it on views, a summary with the arrivals of
+  its held rights at their views, decides its event. The `RepStep` of that representation with the event's
+  label, records and right is the event's transition on its information
+  (`stepOnInformation_of_representation`). So a coherent segment whose every event is such a step of its
+  party's representation is a Distributed Execution Model run (`segment_refines_of_representations`).
 -/
 
 import Entelia.Distributed.Proofs.Refinement
@@ -47,9 +46,9 @@ theorem stepOnInformation_of_representation (hv : Valid4 M0) {j : Nat} {e : Even
     ((hJ' (Event.label_ne_restore e)).trans hJ) (fun cre hc => by rw [← hR'.right]; exact hright cre hc)
   exact ⟨eventStep_demStep hstep, hid'⟩
 
-/-- **A segment from what its parties represent.** A coherent restore-free segment whose every
-    event is, on its information when that is reachable, a `RepStep` of a representation on views
-    of it, with the event's records, right and identity, is a Distributed Execution Model run. -/
+/-- **A segment from what its parties represent.** A coherent restore-free segment whose every event is, on
+    its information when that is reachable, a `RepStep` of a representation on views of it, with the event's
+    records, right and identity, is a Distributed Execution Model run. -/
 theorem segment_refines_of_representations (V : CoherentSegment M0 s0 es knows) (hv : Valid4 M0)
     (hs0 : DEMReachable ℓ M0 s0)
     (hrep : ∀ j e, es[j]? = some e → DEMReachable ℓ M0 (info M0 s0 es knows j) →

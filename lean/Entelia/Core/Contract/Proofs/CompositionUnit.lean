@@ -5,19 +5,19 @@
   `A` and `B` hold the two ends of the handover channel, and `B` has persistent access to `R`
   through the endpoint `A` delivered.
 
-  The only fact that is not a direct use of an earlier theorem is that the `env` occurrence
-  `B` accepts is `env(d)`. It is message provenance over the journal of the acceptance
-  state, with the multiset occurrence semantics and no message identities:
+  The only fact that is not a direct use of an earlier theorem is that the `env` occurrence `B` accepts is
+  `env(d)`. It is message provenance over the journal of the acceptance state, with the multiset occurrence
+  semantics and no message identities:
   * the payload at `g` when `B` reads is what the retained records wrote at `g` and was not
     read (`payload_accounting_journal`, `payload_accounting_path`), counted per message;
   * the retained journal starts with the journal right after the provisioning commit (the
     child, created there, exists until the acceptance, so no restore goes below it);
   * in the provisioning commit, `g`'s channel is new at the dup that allocates it, and the
-    steps after it write no `env` occurrence on `g` (H2 in that commit);
+    steps after it write no `env` occurrence on `g` (single delivery in that commit);
   * a later retained record that writes at `g` is a commit of `A`, who holds `g` at every
-    commit boundary (H1): an actor writes only through endpoints it owns, and nobody else's
+    commit boundary (handover end kept): an actor writes only through endpoints it owns, and nobody else's
     commit moves `A`'s endpoints. That commit is in `A`'s history retained at the
-    acceptance, at the same journal position, so H2 or the delivery's one `env(d)` applies;
+    acceptance, at the same journal position, so single delivery or the delivery's one `env(d)` applies;
   * in `B`'s commit, the steps before the read write nothing at `g` (`B` is not `A`).
   A record removed by a restore is never a source: the accounting is over the journal the
   acceptance state replays, and each record's origin is followed in the history retained

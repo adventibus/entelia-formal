@@ -125,7 +125,7 @@ Core can use these facts; it cannot change them.
 
 **Kinds of condition.**
 - *Executor contracts* are conditions on what one executor commits: each commit's view and local execution, or, where stated, its own committed history in the replayed journal. They are stated for one role's operations, never for every commit of an executor merely because it plays a role.
-- *Composition conditions* are on a run: which executors conform, policies, H1–H3, retention of ends, and initial and creating-commit conditions.
+- *Composition conditions* are on a run: which executors conform, policies, [the delivery hypotheses](#delivery-hypotheses), retention of ends, and initial and creating-commit conditions.
 - **Theorems** have the form: a Concrete Execution Model run ∧ conformance of $A$ ∧ composition conditions ⟹ system property. No liveness is claimed.
 - No contract contains its theorem. Inherited results keep their exact hypotheses:
   - [Message provenance](cem.md#message-provenance) needs $h=0$ in $M_0$ and speaks of occurrences in the replayed history;
@@ -506,13 +506,13 @@ A restore to a journal prefix gives exactly the fact that prefix contains: no $B
    - For a self environment, the creator's environment and a provider's environment, $s_0$ records RegistryRef (the environment clause of $\operatorname{Prov}$).
    - For a requester's choice of environment, when $B$ accepts $\mathsf{env}(d)$, that message occurrence was written at $g$ by $g$'s owner at the time of writing ([message provenance](cem.md#message-provenance)).
    - [Message provenance](cem.md#message-provenance) alone does not make that writer the original requester, nor make $d$ the right endpoint. Hypotheses:
-     - (H1) $A$ holds $g$ from the handover commit until its delivery commit, and does not transfer $g$ before delivering;
-     - (H2) $A$'s delivery commit is a conforming execution of the delivery above, and its $\mathsf{env}$ message is the only $\mathsf{env}$ occurrence written at $g$ from the allocation of the handover channel until $B$'s acceptance: none in the provisioning commit, and none in $A$'s other commits up to the acceptance, in $A$'s history retained at the acceptance. Uniqueness only until delivery would not do: a later $\mathsf{env}$ written before acceptance could be read first, since payloads are unordered;
-     - (H3) $B$ conforms to the acceptance clause and keeps $h$ until acceptance.
+     - <span id="delivery-hypotheses"></span>**The delivery hypotheses.** *Handover end kept:* $A$ holds $g$ from the handover commit until its delivery commit, and does not transfer $g$ before delivering;
+     - *Single delivery:* $A$'s delivery commit is a conforming execution of the delivery above, and its $\mathsf{env}$ message is the only $\mathsf{env}$ occurrence written at $g$ from the allocation of the handover channel until $B$'s acceptance: none in the provisioning commit, and none in $A$'s other commits up to the acceptance, in $A$'s history retained at the acceptance. Uniqueness only until delivery would not do: a later $\mathsf{env}$ written before acceptance could be read first, since payloads are unordered;
+     - *Conforming acceptance:* $B$ conforms to the acceptance clause and keeps $h$ until acceptance.
 
-     Under H1–H3, the message $B$ accepts is $A$'s delivery message, and $B$'s environment is the endpoint $A$ delivered.
+     Under the delivery hypotheses, the message $B$ accepts is $A$'s delivery message, and $B$'s environment is the endpoint $A$ delivered.
 3. **Environment correctness.**
-   - **At delivery (a historical fact).** Under H1–H3, suppose that at $A$'s delivery commit $o(\bar r_A)=R$ for inheritance (or $o(\bar r')=R'$ for substitution; $A$ itself for framing and Self). Then right after that commit, $o(\bar d)$ is that registry: the far end is created as its end (Rule 5.5).
+   - **At delivery (a historical fact).** Under [the delivery hypotheses](#delivery-hypotheses), suppose that at $A$'s delivery commit $o(\bar r_A)=R$ for inheritance (or $o(\bar r')=R'$ for substitution; $A$ itself for framing and Self). Then right after that commit, $o(\bar d)$ is that registry: the far end is created as its end (Rule 5.5).
    - **Historical delivery and persistent access are different statements.** The fact at delivery is about one commit. *Persistent access* in a state means all of:
      - $B$'s RegistryRef is $\mathsf{Endpoint}(d)$;
      - $d\in O_B$;
@@ -521,7 +521,7 @@ A restore to a journal prefix gives exactly the fact that prefix contains: no $B
      - $B$ keeps $d$ and its RegistryRef: a program contract of normal operation, with ending as the exception;
      - $R$ keeps $\bar d$: by [registry retention](#registry-retention) within its scope, since others cannot take its endpoints (Theorem 5.10).
    - **Under restore.** Restores are judged on the retained journal prefix: persistent access holds after a restore exactly when the three conditions hold in the state that prefix replays. A prefix containing the acceptance and the retention gives it back. A prefix before delivery gives $B$ pending again, or no $B$.
-   - **Inheritance along provisioning.** If $A$'s environment is correct and H1–H3 hold, $B$'s is correct; by induction this extends to every executor in a chain of standard provisioning. The base cases are:
+   - **Inheritance along provisioning.** If $A$'s environment is correct and [the delivery hypotheses](#delivery-hypotheses) hold, $B$'s is correct; by induction this extends to every executor in a chain of standard provisioning. The base cases are:
      - a self environment: independent registries;
      - the creator's environment: the creating registry keeps $e$ ([registry retention](#registry-retention));
      - a provider's environment: $o(\bar k)$ is a conforming registry.
@@ -533,11 +533,11 @@ A restore to a journal prefix gives exactly the fact that prefix contains: no $B
 
 ### Environment statements
 
-1. **Historical delivery correctness** (EnvironmentAccess 3 of the [initial environment contract](#initial-environment-the-standard-provisioning-contract)). Under H1–H3, if at $A$'s delivery commit, in the actual state, $o(\bar r_A)=R$ (or $o(\bar r')=R'$; $A$ for framing), then right after that commit $o(\bar d)$ is that registry.
+1. **Historical delivery correctness** (EnvironmentAccess 3 of the [initial environment contract](#initial-environment-the-standard-provisioning-contract)). Under [the delivery hypotheses](#delivery-hypotheses), if at $A$'s delivery commit, in the actual state, $o(\bar r_A)=R$ (or $o(\bar r')=R'$; $A$ for framing), then right after that commit $o(\bar d)$ is that registry.
 2. **Persistent access.** $\operatorname{env}_B=\mathsf{Endpoint}(d)$, $d\in O_B$ and $o(\bar d)=R$ in the actual state.
    - It holds at a state after $B$'s acceptance provided, **from the delivery commit to that state**:
      - $R$ keeps $\bar d$;
-     - $B$ holds $d$ from the delivery on (it receives $d$ at delivery, over $h$, which it keeps until acceptance by H3);
+     - $B$ holds $d$ from the delivery on (it receives $d$ at delivery, over $h$, which it keeps until acceptance, by conforming acceptance);
      - after acceptance, $B$ keeps $d$ and its RegistryRef $\mathsf{Endpoint}(d)$.
    - These are hypotheses, not contracts. If $R$ returns $\bar d$ between delivery and acceptance, $B$ accepts an environment that is already dissolved, and persistent access fails from that return on.
 3. **Observed return.** If $\bar d\in O^\Lambda$ for a view of $B$ under a held right, then $\bar d\in O_B$, so persistent access to any other registry fails.
@@ -674,7 +674,7 @@ These are the guarantees of the bootstrap programs; the [guarantees of Core](#gu
 | Typed provisioning | the child has the policy's type and initial state | [provisioned child](#provisioned-child), [typed creation](specialized.md#typed-creation) | provider conforms |
 | Initial capabilities | the child's endpoints are exactly the contract's | [initial capabilities of a child](#initial-capabilities-of-a-child) | provider conforms (the structural half: none) |
 | Handover | the requester holds a channel to the child | [initial capabilities of a child](#initial-capabilities-of-a-child) | provider conforms |
-| Environment correctness | the child uses the intended registry: the historical fact at delivery, then persistent access while child and registry retain their ends, and under restore as the retained prefix decides | EnvironmentAccess 1–3 | H1–H3; the child retains $d$ and RegistryRef; the registry conforms; CanonicalNames |
+| Environment correctness | the child uses the intended registry: the historical fact at delivery, then persistent access while child and registry retain their ends, and under restore as the retained prefix decides | EnvironmentAccess 1–3 | [the delivery hypotheses](#delivery-hypotheses); the child retains $d$ and RegistryRef; the registry conforms; CanonicalNames |
 | Environment inheritance | default delivery gives $\mathsf{reg}(B)=\mathsf{reg}(A)$ | `composition_unit`, applied link by link (derivation recorded in [formalization of the contracts](#formalization-of-the-contracts)) | each link's hypotheses, as above |
 | Environment construction | a new registry is a new environment; a registry may frame its children in itself | [a self environment](#initial-environment-the-standard-provisioning-contract), the creator's environment, the framing row; [registry ownership consistency](#registry-ownership-consistency) from creation | as above |
 | Provider independence ([a requester's choice of environment](#initial-environment-the-standard-provisioning-contract)) | in requester-chosen delivery, the provisioning does not decide the child's environment | read off `composition_unit`/`system_composition` ([formalization of the contracts](#formalization-of-the-contracts)) | provider conforms; the hypotheses of those theorems |
@@ -698,7 +698,7 @@ No guarantee holds merely because programs run: each states its conformance, ret
 | [Binding retention](#binding-retention) | — | the service keeps its end | `owner_kept_along_segment` |
 | [Provisioned child](#provisioned-child), [initial capabilities of a child](#initial-capabilities-of-a-child) (exact set), refusal (no effects for the refused request) | P | provider conforms | `provision_connects_child`, [typed creation](specialized.md#typed-creation), Rules 5.5, 5.6 |
 | [Counterparts and handover](#counterparts-and-handover): the counterparts at the end of the creating commit, and the handover | P | the provider does not move $q$, $g$ or the access ends later in that commit | Rules 5.5, 5.6 |
-| EnvironmentAccess 1–3, inheritance, framing, provider independence ([a requester's choice of environment](#initial-environment-the-standard-provisioning-contract)) | the initial environment contract, [the environment statements](#environment-statements) | H1–H3; the delivery-state condition; retention of every link | [message provenance](cem.md#message-provenance), Rule 5.5 |
+| EnvironmentAccess 1–3, inheritance, framing, provider independence ([a requester's choice of environment](#initial-environment-the-standard-provisioning-contract)) | the initial environment contract, [the environment statements](#environment-statements) | [the delivery hypotheses](#delivery-hypotheses); the delivery-state condition; retention of every link | [message provenance](cem.md#message-provenance), Rule 5.5 |
 | Observed return | [observed ownership](#environment-statements) | a held right | the simulation of the Distributed Execution Model ($O^\Lambda\subseteq O_B$) |
 | Reconfiguration; creation independence; environment retention | derived | as stated | [executor lifecycle](cem.md#lifecycle), [freshness of prescribed names](cem.md#freshness-of-prescribed-names), [discovery by lookup](#discovery-by-lookup) |
 | Recovery | all | as above | restore over prefixes, [type stability](specialized.md#type-stability) |
@@ -997,7 +997,7 @@ The formalization of the sections from [method and principles](#method-and-princ
 1. **Core runs on the Concrete Execution Model; open extensibility.** A run conforming for Core's programs is a Concrete Execution Model run (the conformance only restricts commit labels of named executors). Every guarantee is stated for an arbitrary instance and set of types and assumes nothing of other executors, so adding developer programs keeps it (open extensibility).
 2. **Executor contracts** as predicates on local executions and on an executor's history in the replayed journal: [policy-conforming answers](#policy-conforming-answers) and the contracts R and P. Run theorems hold for **every** conforming executor, generalizing `registry_entries_owned` to executors created at run time.
 3. **Witnesses:** the Generic Provider and Generic Registry Standard Programs, proved to satisfy contracts P and R on linked retained histories (`retained_linked`). `rootProgram`, `userProgram` and `BootstrapRun` ([formalization of the Standard Program Model](#formalization-of-the-standard-program-model-user-and-root)) are separate witnesses, with their own statements.
-4. **Environment theorems** with exact hypotheses; inheritance by induction; reconfiguration and decomposition. The composition unit is one theorem ([the composition unit](#the-composition-unit)): after the bind, provisioning, handover, delivery and acceptance commits, under H1–H3 and the retention hypotheses, $B$ was created with its typed initial state, $A$ holds a channel to $B$, and $B$ has persistent access to $R$. "$B$ is live" needs the hypothesis that $B$ has not ended ([executor lifecycle](cem.md#lifecycle)). Recursive composition: $\mathsf{reg}(A_i)=R$ along a finite chain of standard provisioning, by induction.
+4. **Environment theorems** with exact hypotheses; inheritance by induction; reconfiguration and decomposition. The composition unit is one theorem ([the composition unit](#the-composition-unit)): after the bind, provisioning, handover, delivery and acceptance commits, under [the delivery hypotheses](#delivery-hypotheses) and the retention hypotheses, $B$ was created with its typed initial state, $A$ holds a channel to $B$, and $B$ has persistent access to $R$. "$B$ is live" needs the hypothesis that $B$ has not ended ([executor lifecycle](cem.md#lifecycle)). Recursive composition: $\mathsf{reg}(A_i)=R$ along a finite chain of standard provisioning, by induction.
 5. **Realization runs:** contract conformance and construction (the provisioning run and the runtime registry run), system composition (the composition run), registry and provider roles in one executor (the combined roles run), external provisioning and independent decomposition (the external provisioning run). A further run (the saved state run) composes an executor's own history with existing results only.
 6. **The Lean gates** (below).
 
@@ -1013,16 +1013,16 @@ The formalization of the sections from [method and principles](#method-and-princ
 
 **[Discovery by lookup](#discovery-by-lookup) and [discovery of a retained peer](#registry-contract-r)** (`Contract/Proofs/Discovery.lean`, `discovery_correctness`), as stated: the lookup's only moving effect step is the transfer of $g$.
 
-**Environment delivery** (`Contract/Proofs/EnvironmentDelivery.lean`, `environment_delivery_correctness`). The registry part is historical delivery correctness, the first of the [environment statements](#environment-statements), as stated. The Lean statement's second part, that the owner of $\bar g$ at the commit receives $d$, assumes that nothing in the delivery commit moves $\bar g$ (the part of H3 this commit needs): if $A$ itself held $\bar g$, it could transfer it away before transferring $d$.
+**Environment delivery** (`Contract/Proofs/EnvironmentDelivery.lean`, `environment_delivery_correctness`). The registry part is historical delivery correctness, the first of the [environment statements](#environment-statements), as stated. The Lean statement's second part, that the owner of $\bar g$ at the commit receives $d$, assumes that nothing in the delivery commit moves $\bar g$ (the part of conforming acceptance this commit needs): if $A$ itself held $\bar g$, it could transfer it away before transferring $d$.
 
 **Observed ownership** (`Contract/Proofs/ObservedOwnership.lean`, `observed_ownership`), from the simulation invariant of the Distributed Execution Model (`ViewRelated`, [validity of held views](distributed.md#validity-of-held-views)); its CanonicalNames hypothesis is not used.
 
 **Registry ownership consistency** (`Contract/Proofs/Registration.lean`, `registration_consistency`), as stated, for a registry of $M_0$ or created at run time: the invariant of the Concrete Execution Model (`RegistrationInvariant`) with two added facts, that every commit of the registry is in its retained history right after it, and that a registry created by another executor's commit has an empty retained history there (a retained commit sits no lower in the journal than the record that created its identity).
 
 **Composition unit steps 2–5** (`Contract/Proofs/CompositionUnit.lean`, `composition_unit`), as stated, with no hypothesis beyond the statement's. The child's data and the two ends of $g$ come from [provisioned child](#provisioned-child) and the hypotheses; persistent access from [environment retention](#environment-statements). The one derived fact is that the `env` occurrence $B$ accepts is $\mathsf{env}(d)$. It is an instance of [message provenance](cem.md#message-provenance), with multiset occurrences and no message identities, over the journal of the state $B$'s commit starts from:
-- the journal starts with the journal right after the provisioning commit, because $B$, created there, exists until the acceptance (H3), so no restore goes below that record;
-- in the provisioning commit, $g$'s channel is new at the dup that allocates it, and the later steps write no `env` occurrence on $g$ (H2);
-- a later retained record that writes at $g$ is a commit of $A$, because $A$ holds $g$ at every commit boundary (H1) and an actor writes only through endpoints it owns. That commit is in $A$'s history retained at the acceptance, at the same journal position, so H2 or the delivery's single $\mathsf{env}(d)$ applies;
+- the journal starts with the journal right after the provisioning commit, because $B$, created there, exists until the acceptance (conforming acceptance), so no restore goes below that record;
+- in the provisioning commit, $g$'s channel is new at the dup that allocates it, and the later steps write no `env` occurrence on $g$ (single delivery);
+- a later retained record that writes at $g$ is a commit of $A$, because $A$ holds $g$ at every commit boundary (handover end kept) and an actor writes only through endpoints it owns. That commit is in $A$'s history retained at the acceptance, at the same journal position, so single delivery or the delivery's single $\mathsf{env}(d)$ applies;
 - in $B$'s commit, the steps before the read write nothing at $g$.
 
 Restored records are never sources, and no final history is used for an earlier observation.

@@ -1,21 +1,21 @@
 /-
-  Entelia-SEL — Realization run the User Interaction runs Interaction (`spec/sel.md`: the User Interaction
-  contract, the acceptance runs)
+  Entelia-SEL — Realization run, the User Interaction runs (`spec/sel.md`: User Interaction service,
+  Acceptance runs)
 
-  The User Interaction witness (the User Interaction contract, `UserInteractionWitness`), a caller and a
-  delegate. A Concrete Execution Model instance with two types, both Standard Programs: the User Interaction
-  witness and a scripted sender (a witness choice, not an SEL concept) that writes the messages of its
-  script, one per commit, through a fixed endpoint. Choices of this run, not SEL requirements:
-  principals `Usr := ℕ` (`1` alice, `2` bob), questions, answers and keys `ℕ`; an external input
-  carries a credential, an identity and an answer; credentials `1` and `2` verify to alice and
-  bob (`auth`), and every authenticated principal is allowed to respond (`allow`), so refusal of
-  a wrong responder comes from the question's responder set `A`; every call is accepted.
+  The User Interaction witness (`UserInteractionWitness`), a caller and a delegate. A Concrete
+  Execution Model instance with two types, both Standard Programs: the User Interaction witness and
+  a scripted sender (a witness choice, not an SEL concept) that writes the messages of its script,
+  one per commit, through a fixed endpoint. Choices of this run, not SEL requirements: principals
+  `Usr := ℕ` (`1` alice, `2` bob), questions, answers and keys `ℕ`; an external input carries a
+  credential, an identity and an answer; credentials `1` and `2` verify to alice and bob (`auth`),
+  and every authenticated principal is allowed to respond (`allow`), so refusal of a wrong responder
+  comes from the question's responder set `A`; every call is accepted.
 
-  The initial configuration has the caller `c` (`0`), the User Interaction service `ui` (`1`)
-  and a delegate `d` (`2`), with two channels: `e₀` between `c` (`e₀⁺`) and `ui` (`e₀⁻`), and `e₁`
-  between `d` (`e₁⁺`) and `ui` (`e₁⁻`, the delegation end of `ui`'s initial state): a
-  configuration a provisioning reaches (run the bootstrap run shows provisioning by configuration). The run
-  (27 Concrete Execution Model transitions):
+  The initial configuration has the caller `c` (`0`), the User Interaction service `ui` (`1`) and a
+  delegate `d` (`2`), with two channels: `e₀` between `c` (`e₀⁺`) and `ui` (`e₀⁻`), and `e₁` between
+  `d` (`e₁⁺`) and `ui` (`e₁⁻`, the delegation end of `ui`'s initial state): a configuration a
+  provisioning reaches (the bootstrap run shows provisioning by configuration). The run (27 Concrete
+  Execution Model transitions):
   1–3. `c` writes `call(1, ask₁)`, `ask₁ = (10, A = {alice}, Obs = {alice})`;
   4–6. `ui` reads it and records `intent(ask₁)` with the new identity `ι₁ = (1, 0, 3)`, allocated
      by a `duplicate` of `e₀⁻`;
@@ -38,9 +38,9 @@
 
   Computed on the run: `allocated_pending`, `wrong_responder_refused`, `direct_resolved`,
   `delegated_resolved`, `duplicate_receipt`, `observer_visible`, `non_observer_not_visible`,
-  `restored_not_pending`. Applications of the general theorems: program refinement (`programs`), type
-  stability across the restore (`typed_run`), and the User Interaction contract for the service on its
-  retained history at every prefix of the run (`interaction_satisfies_contract_throughout`).
+  `restored_not_pending`. Applications of the general theorems: program refinement (`programs`),
+  type stability across the restore (`typed_run`), and the User Interaction contract for the service
+  on its retained history at every prefix of the run (`interaction_satisfies_contract_throughout`).
 -/
 
 import Entelia.SEL.Witness.UserInteraction
@@ -262,8 +262,8 @@ theorem wellFormed : ∀ τ, (programOf τ).WellFormed
         simp at hs }
   | .ui => UserInteractionWitness.wellFormed uiDec_enc (fun x => typeOf_single_enc ⟨.ui, x⟩) (fun _ _ _ _ _ h => h)
 
-/-- Program refinement for this instance: the sender and the User Interaction service are Typed Program
-Model types. -/
+/-- Program refinement for this instance: the sender and the User Interaction service are types of
+    the Typed Program Model. -/
 theorem programs : I.WellFormed := StandardProgram.programs_of_wellFormed programOf instance_program_eq wellFormed
 
 theorem keptFor_all : TypeKeptFor I (fun _ => True) :=
@@ -794,9 +794,8 @@ theorem duplicate_receipt : (observe k9 0).incoming e0p = sg ok142 + sg ok27 + s
     k9.M.2.lookup 1 = some (uiEnc uD1) :=
   ⟨by decide, by decide⟩
 
-/-- Computed (the User Interaction contract `Obs`): alice, an observer of `ask₁`, may see its resolution in
-    the committed data; bob, who is not, may see no resolution of `ι₁`, for any question,
-    principal and answer. -/
+/-- Computed (`Obs`): alice, an observer of `ask₁`, may see its resolution in the committed data;
+    bob, who is not, may see no resolution of `ι₁`, for any question, principal and answer. -/
 theorem observer_visible : WU.service.Visible 1 (uiEnc uD1) (.resolved ι1 ask1 1 42) :=
   ⟨⟨ToolWitness.toState uD1, e0n, 1, by show (uiDec (uiEnc uD1)).map ToolWitness.toState = _; rw [uiDec_enc]; rfl,
     rfl, rfl, rfl⟩, (by decide : 1 ∈ ask1.observers)⟩
@@ -950,8 +949,8 @@ theorem conforming_run : StateMachine.Steps ⟨ConformingStep⟩ s0 s27 :=
   .step (conformingStep_of_not_commit step26 (fun _ _ _ _ _ h => by cases h)) <|
   .single (conformingStep_of_commit step27 rfl (τ := .ui) (st := uA2) (by rw [ΛU9_data]; rfl) (ui_prog interaction_conforms_F))
 
-/-- Type stability on the run, after the restore: every executor holds data of the type of its initial
-    state. -/
+/-- Type stability on the run, after the restore: every executor holds data of the type of its
+    initial state. -/
 theorem typed_run : ∀ b c d, (identities M0 k11.J).executor b = some c → Conforming c → k11.M.2.lookup b = some d →
     ∃ d0 τ st, creationData M0 k11.J c = some d0 ∧ I.dec d0 = some ⟨τ, st⟩ ∧ True ∧
       I.Init τ st ∧ typeOf I d = some τ :=
@@ -998,9 +997,10 @@ theorem runHypotheses : RunHypotheses ℓ M0 tr := ⟨coreRun, valid_M0, payload
 
 /-! ## The User Interaction contract on the run (an application of the general theorem) -/
 
-/-- **The User Interaction contract on the run**: the service satisfies the User Interaction contract (the
-    Tool contract and the identity and response clauses) on its retained history at every prefix of
-    the run, across the restore (`UserInteractionWitness.satisfies_contract_throughout`). -/
+/-- **The User Interaction contract on the run**: the service satisfies the User Interaction
+    contract (the Tool contract and the identity and response clauses) on its retained history at
+    every prefix of the run, across the restore
+    (`UserInteractionWitness.satisfies_contract_throughout`). -/
 theorem interaction_satisfies_contract_throughout :
     SatisfiedThroughout (fun h => WU.service.Contract h) creU tr := by
   refine UserInteractionWitness.satisfies_contract_throughout (I := I) (τ := Ty.ui) coreRun valid_M0 replies uiDec_enc ?_ ?_

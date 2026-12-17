@@ -1,5 +1,5 @@
 /-
-  Entelia Distributed Execution Model — Proofs: simulation (validity of held views)
+  Entelia Distributed Execution Model — Proofs: validity of held views
 
   Induction over the Distributed Execution Model run: Acquire observes a related view, a commit of another
   executor keeps every other right related (view preservation by other commits), the right's own commit
@@ -91,7 +91,7 @@ theorem relatedInvariant_of_reachable (hv : Valid4 M0) {s : DEMState W X U E C} 
   | refl => exact id
   | step hst _ ih => obtain ⟨_, hst⟩ := hst; exact fun hI => ih (relatedInvariant_step hv hst hI)
 
-/-- Validity of held views (simulation). -/
+/-- Validity of held views. -/
 theorem held_views_related : HeldViewsRelated (W := W) (X := X) ℓ M0 := fun hv _ h => (relatedInvariant_of_reachable hv h).2
 
 end Entelia.Distributed

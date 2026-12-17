@@ -1,19 +1,21 @@
 /-
   Entelia reference — generator of execution vectors
 
-  Not part of the specification and not imported by the library. It writes the Concrete Execution Model runs
-  as data in the Engine's run-vector format, for conformance tests that the implementation repositories run.
+  Not part of the specification and not imported by the library. It writes runs of the Concrete
+  Execution Model as data in the Engine's run-vector format, for conformance tests that the
+  implementation repositories run.
 
       lake env lean --run Vectors.lean <directory> <first seed> <count> <commands per run>
 
   A run is chosen by a fixed pseudorandom sequence of its seed, so the same arguments give the same
   files. The choice decides nothing about correctness:
-  * every accepted command is a transition computed by `State.next`, hence a Concrete Execution Model
-    transition (`next_sound`), and its expected record and view are read from the computed state;
-  * every refused command satisfies `State.refuses`, hence no Distributed Execution Model transition has its
-    label (`refuses_sound`); the reason given is which premise fails;
+  * every accepted command is a transition computed by `State.next`, hence a Concrete Execution
+    Model transition (`next_sound`), and its expected record and view are read from the computed
+    state;
+  * every refused command satisfies `State.refuses`, hence no Distributed Execution Model transition
+    has its label (`refuses_sound`); the reason given is which premise fails;
   * a command for which neither holds is not written.
-  The runs use the instance of the concrete instance (free multisets, computation unrestricted), from `m0`.
+  The runs use the concrete instance (free multisets, computation unrestricted), from `m0`.
 -/
 
 import Entelia.Reference.Executable

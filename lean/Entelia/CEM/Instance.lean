@@ -1,10 +1,10 @@
 /-
-  Concrete Execution Model — The instance (`spec/cem.md`: the concrete instance)
+  Concrete Execution Model — The instance (`spec/cem.md`: the instance)
 
-  `C_CEM`: finite multisets of messages, as lists up to permutation (message multisets). `ℓ_CEM = C × C`
-  (unrestricted computation). Types are a parameter (open types): a state of type `τ` is the singleton
-  `{⟨τ, s⟩}`, through an encoding of states as messages. `dec_CEM(d) = (τ, s)` exactly when
-  `d` is that singleton. The Concrete Execution Model fixes no type.
+  `C_CEM`: finite multisets of messages, as lists up to permutation. `ℓ_CEM = C × C`: computation is
+  unrestricted. Types are a parameter: a state of type `τ` is the singleton `{⟨τ, s⟩}`, through an encoding
+  of states as messages. `dec_CEM(d) = (τ, s)` exactly when `d` is that singleton. The Concrete Execution
+  Model fixes no type.
 -/
 
 import Entelia.CEM.ChannelNames
@@ -15,7 +15,7 @@ open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Specialize
 
 set_option linter.unusedSectionVars false
 
-/-- Message multisets: finite multisets of messages, `ℕ^(M)`. -/
+/-- Finite multisets of messages, `ℕ^(M)`. -/
 def MessageMultiset (M : Type) : Type := Quotient (List.isSetoid M)
 
 namespace MessageMultiset
@@ -152,8 +152,8 @@ theorem theOnly_eq_some {d : MessageMultiset M} {m : M} (h : theOnly d = some m)
 end MessageMultiset
 
 /-- The Concrete Execution Model instance: data `C_CEM`, unrestricted computation, the open types `T` with
-    their states, initial states and programs, and an encoding of states as messages with its
-    partial inverse. -/
+    their states, initial states and programs, and an encoding of states as messages with its partial
+    inverse. -/
 def cemInstance (E Msg : Type) [DecidableEq Msg] (T : Type) (S : T → Type)
     (Init : (τ : T) → S τ → Prop) (B : T → LocalView E (MessageMultiset Msg) → List (LocalStep E (MessageMultiset Msg)) → Prop)
     (decM : Msg → Option (Σ τ : T, S τ)) : Instance E (MessageMultiset Msg) where
@@ -172,8 +172,8 @@ theorem cemInstance_dec_single {E Msg : Type} [DecidableEq Msg] {T : Type} {S : 
     (cemInstance E Msg T S Init B decM).dec (MessageMultiset.single (enc x)) = some x :=
   henc x
 
-/-- Open types, both directions: when `decM` is the partial inverse of the encoding (it decodes
-    exactly the encoded states), `dec_CEM(d) = (τ, s)` if and only if `d = {⟨τ, s⟩}`. -/
+/-- Open types, both directions: when `decM` is the partial inverse of the encoding (it decodes exactly the
+    encoded states), `dec_CEM(d) = (τ, s)` if and only if `d = {⟨τ, s⟩}`. -/
 theorem cemInstance_dec_iff {E Msg : Type} [DecidableEq Msg] {T : Type} {S : T → Type}
     {Init : (τ : T) → S τ → Prop} {B : T → LocalView E (MessageMultiset Msg) → List (LocalStep E (MessageMultiset Msg)) → Prop}
     {decM : Msg → Option (Σ τ : T, S τ)} {enc : (Σ τ : T, S τ) → Msg}

@@ -1,18 +1,16 @@
 /-
-  Entelia-SEL — Proofs: release bounds (`spec/sel.md`: the call protocol, the Tool contract's record
-  retention clause, the User Executor contract's key retention clause)
+  Entelia-SEL — Proofs: release bounds (`spec/sel.md`: key release, record retention, key retention)
 
   The released keys of a Tool's end and the retired keys of a User executor are abstract sets
-  (`Tool.released`, `UserExecutor.retired`), which only grow (a Tool's while the end's channel
-  is open). With ordered keys (`ℕ`), a
-  realization may keep each as one bound: a key is released exactly when it is below the bound
-  of its end (`Tool.ReleaseBound`), and retired exactly when it is below the executor's bound
-  (`UserExecutor.RetireBound`). Record retention and key retention then make the bound nondecreasing: a
-  Tool's along every commit that does not close the end's channel, which may drop it
-  (`releaseBound_monotone`), a User executor's along every commit (`retireBound_monotone`), and a Tool's
-  bound passes a key only in a commit that reads a release of that key through the end
-  (`releaseBound_grounded`). Like the issued-right counter for issued identities, this is a statement about
-  such realizations; the contracts keep general keys.
+  (`Tool.released`, `UserExecutor.retired`), which only grow (a Tool's while the end's channel is
+  open). With ordered keys (`ℕ`), a realization may keep each as one bound: a key is released
+  exactly when it is below the bound of its end (`Tool.ReleaseBound`), and retired exactly when it
+  is below the executor's bound (`UserExecutor.RetireBound`). Record retention and key retention
+  then make the bound nondecreasing: a Tool's along every commit that does not close the end's
+  channel, which may drop it (`releaseBound_monotone`), a User executor's along every commit
+  (`retireBound_monotone`), and a Tool's bound passes a key only in a commit that reads a release of
+  that key through the end (`releaseBound_grounded`). Like the issued-right counter for issued
+  identities, this is a statement about such realizations; the contracts keep general keys.
 -/
 
 import Entelia.SEL.Proofs.IngressRecord
@@ -38,8 +36,8 @@ variable {S Req Res : Type} {T : Tool E Msg S Nat Req Res}
 def ReleaseBound (T : Tool E Msg S Nat Req Res) (low : C → Endpoint E → Nat) : Prop :=
   ∀ d cb κ, T.released d cb κ ↔ κ < low d cb
 
-/-- Under record retention, a release bound never decreases along a commit by which the end's channel is not
-    closed (by it or an earlier commit): it is monotone over the end's lifetime. -/
+/-- Under record retention, a release bound never decreases along a commit by which the end's
+    channel is not closed (by it or an earlier commit): it is monotone over the end's lifetime. -/
 theorem releaseBound_monotone {low : C → Endpoint E → Nat} (hb : T.ReleaseBound low)
     {h : List (CommittedExecution E C)} (hc : T.Contract h) {k : Nat} {cm : CommittedExecution E C}
     (hk : h[k]? = some cm) {Λ' : LocalView E C} (hf : commitFinalView cm = some Λ') (cb : Endpoint E)
@@ -55,8 +53,8 @@ theorem releaseBound_monotone {low : C → Endpoint E → Nat} (hb : T.ReleaseBo
     · exact absurd hcl hopen
   · exact hge
 
-/-- Under record retention, a key passes below a release bound only in a commit that reads a release of that
-    key through the end. -/
+/-- Under record retention, a key passes below a release bound only in a commit that reads a release
+    of that key through the end. -/
 theorem releaseBound_grounded {low : C → Endpoint E → Nat} (hb : T.ReleaseBound low)
     {h : List (CommittedExecution E C)} (hc : T.Contract h) {k : Nat} {cm : CommittedExecution E C}
     (hk : h[k]? = some cm) {Λ' : LocalView E C} (hf : commitFinalView cm = some Λ') {cb : Endpoint E} {κ : Nat}
