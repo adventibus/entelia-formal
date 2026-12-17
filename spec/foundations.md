@@ -57,7 +57,7 @@ $$\frac{((g,x),(g',x'))\in\chi}{g;x\to_1 g';x'}.$$
 
 $$\Gamma:U\rightharpoonup_{\mathrm{fin}} X,\qquad D_2=G\times\mathsf{FinMap}(U,X).$$
 
-Write $a[x]$ for a component of $\Gamma$, and $+$ for disjoint union of components. The executor name $a$ is a structural coordinate in the configuration, not an executor's executable data or a persistent identity (identity is the Atomic Execution Model's executor identity). Equal executor data may occur at distinct coordinates.
+Write $a[x]$ for a component of $\Gamma$, and $+$ for disjoint union of components. The executor name $a$ is a structural coordinate in the configuration, not an executor's executable data or a persistent identity (that is the executor identity of the Atomic Execution Model). Equal executor data may occur at distinct coordinates.
 
 All new executor names are distinct from the live names in the full source state. Renaming executor names consistently in all components preserves the intended machine; labeled presentations are used in the formulas. The quotient by renaming may be taken for equivariant instances. No allocation history is part of the state.
 
@@ -348,7 +348,7 @@ The proofs above are mathematical rule arguments; they are mechanized in `lean/E
 
 ### Lean names
 
-| Label | Lean |
+| Statement | Lean |
 |---|---|
 | 0.3 refinement and invariants | `Refines.trans`, `Refines.pullback_invariant`, `SimulatesStar.pullback_invariant`, `m0_invariant_to_m5` |
 | Theorem 1.4 | `m1_realizes_m0`, `m1_refines_m0` |
