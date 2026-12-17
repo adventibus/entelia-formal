@@ -55,7 +55,7 @@ Model** is one way to write programs of the Typed Program Model; the two are not
 | **record** | the journal's entry for one commit | a receipt |
 | **activation** | the period in which one Worker holds one right: from acquire to release, revoke, restore or termination. It has any number of commits, also none | one commit |
 | **machine transition** | one change of a model's state: acquire, commit, release, revoke, restore, forget | a program transition |
-| **program transition** | a change of control state that a Standard Program declares | a machine transition |
+| **program transition** | an internal step of a Standard Program: it determines the next program state and a fragment of the local execution. It may keep or change the control state | a machine transition; a change of control state |
 | **handler** | the part of a Standard Program that turns one incoming event into a change of its state. It does no channel operation itself | a program transition |
 | **incoming event** | a message read or an external input taken in by a handler. Not bare "event" near distributed executions, where an event is a machine transition chosen by a party | |
 
@@ -76,8 +76,8 @@ whose two ends this executor owns), **terminate** (end this executor, which owns
 | **acquire**, **release**, **revoke** | obtain a right, with a local view; give it back; end it from the Engine's side | release of a key |
 | **lease** | an operational limit on how long a right is kept without renewal. Its expiry is a revoke. It is never a condition of a commit's correctness | the right |
 | **heartbeat** | renews leases | |
-| **executable** | a live executor that has not declared that it is done on its present context. It stays executable while a Worker holds its right | offerable |
-| **offerable** | executable, and no right on it is held | eligible |
+| **executable** | a live executor that has not declared that it is done on its present context. Independent of whether a right on it is held: after an empty commit it may be not executable while the right is still held | right held; offerable |
+| **offerable** | executable, and no right on it is held: a new activation can be given now | eligible |
 | **eligible** | offerable, and allowed now by scheduling policy: class, delay | |
 | **scheduler** | chooses among eligible executors | part of the model |
 
@@ -112,13 +112,14 @@ whose two ends this executor owns), **terminate** (end this executor, which owns
 |---|---|---|
 | **journal** | the ordered records of all commits | the Store's content |
 | **journal position** | a boundary between records | |
-| **commit receipt** | the Engine's answer that a commit of a right was applied | a record |
+| **commit receipt** | durable evidence that the commit (right id, commit count) was applied, and as which record. It exists even when the Engine's answer is lost | a record; the Engine's answer |
 | **generation** | counts restores; tells a retained history from an abandoned one | a schema version |
 | **replay** | computes a state from records | re-execution of a program |
 | **restore** | the machine transition back to a journal position | recovery |
 | **recovery** | continuing after a failure, from committed state | restore |
 | **restorable point**, **forget**, **forgotten point** | a position a restore may go to; the machine transition that ends this; such a position | "retention" |
-| **horizon** | the policy by which exactly the positions below it are forgotten | |
+| **horizon** | the lower bound of the restorable points: exactly the positions below it are forgotten | a horizon policy |
+| **horizon policy** | the rule that decides when the horizon advances, so which earlier points are forgotten | the horizon |
 | **retained history** | the commits of one executor that no restore dropped | the records a Store keeps |
 | **summary**, **checkpoint** | what later transitions need of the journal; a stored copy of a state, derived and replaceable | each other |
 
