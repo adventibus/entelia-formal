@@ -80,7 +80,7 @@ Three things carry the name and must be kept apart (Table~\ref{tab:three}). The 
 \centering\small
 \begin{tabularx}{\linewidth}{@{}l Y Y@{}}
 \toprule & Meaning & In v0.1.2 \\\midrule
-Entelia model & Mathematical machines for computation, resources, authority and execution, from $\M_0$ to Entelia-Core, and the standard programs and interoperability contracts of Entelia-SEL. & Specified and mechanized (Sections~\ref{sec:foundation}--\ref{sec:sel}).\\
+Entelia model & Mathematical machines for computation, resources, authority and execution, from $\M_0$ to Entelia-Core, and the standard programs and interoperability contracts of Entelia-SEL. & Specified and mechanized (Sections~\ref{sec:system}--\ref{sec:sel}).\\
 Execution contract & What workers and the execution environment must satisfy: atomic durable commits, exclusive and revocable execution rights, rejection of stale proposals, conformance of workers to programs, and the external implementation assumptions. & Stated as the transitions and hypotheses of the Distributed Execution Model, the Concrete Execution Model and Core; guarantees are conditional on it.\\
 Realization & An engine, workers and SDKs that implement the contract. & Developed separately; outside this report's results.\\
 \bottomrule
@@ -124,7 +124,7 @@ In short, the Entelia project aims at a lightweight, language-independent durabl
 \centering\small
 \begin{tabularx}{\linewidth}{@{}l Y Y@{}}
 \toprule Goal & Meaning & Basis in v0.1.2 \\\midrule
-General-purpose & Workflows, services and agents expressed in one computational model & Model: arbitrary program relations (the Typed Program Model), Standard Program Model\\
+General-purpose & Workflows, services and agents expressed in one computational model & Model: arbitrary program relations (the Typed Program Model), the Standard Program Model\\
 Durable & Committed state survives the failure of workers and processes & Model: state is the replay of committed executions (the Atomic Execution Model); physical durability is a realization obligation\\
 Reliable & Safety, durability, recoverability, liveness and resource-bounded operation (Table~\ref{tab:reliability}) & Model: safety (Level~1, Levels~2 and~3 under hypotheses) and the logical part of recovery; the rest is a realization obligation\\
 Language-independent & Any process meeting the contract can be a worker & Model: workers are abstract (the Distributed Execution Model); the protocol and SDKs are realization\\
@@ -158,7 +158,7 @@ Each model in Entelia answers a part of these questions, and is introduced for t
 \centering\small
 \begin{tabularx}{\linewidth}{@{}Y l Y@{}}
 \toprule Problem & Model & Answer, and where \\\midrule
-Unauthorized access to another program's state or connections & Foundations & Ownership of endpoints and private data; locality of topology change (Section~\ref{sec:foundation}).\\
+Unauthorized access to another program's state or connections & Foundations & Ownership of endpoints and private data; locality of topology change (Sections~\ref{sec:foundation}--\ref{sec:structural}).\\
 Exposure of intermediate states of a composite operation & Atomic Execution Model & Atomic commit of a legal execution (Section~\ref{sec:em}).\\
 Recovery of state; identity of objects across restore & Atomic Execution Model & Replay of the journal; identities from allocation history and generations (Section~\ref{sec:em}).\\
 Execution computed from an outdated observation & Distributed Execution Model & View relation and local-to-global realization (Section~\ref{sec:dem}).\\
@@ -174,12 +174,12 @@ Interoperation of independently developed services and users & SEL & Standard pr
 \label{tab:problems}
 \end{table}
 
-For the scenario above the answers are, in order: $A$'s state is its last committed state, and no intermediate state of an execution is an Atomic Execution Model state (Section~\ref{sec:em}); the failed worker's right is revoked, a commit must match its right identity and count, and each pair is applied at most once (Theorem~\ref{thm:dem-safety}); the replacement observes $B$'s message and $C$'s endpoint at its acquisition, and, while the earlier right is still held, an admissible local execution computed on its view remains applicable, because the arrivals are kept (Theorems~\ref{thm:dt} and~\ref{thm:applicable}); a revoked right cannot commit at all; identities are derived from allocation history and generation (Theorem~\ref{thm:em}); structural properties hold for every program, program properties under conformance (Section~\ref{sec:levels}); connections arise only through spawn, duplicate and transfer, organized by registry and provider programs (Theorem~\ref{thm:composition}); and the agreement of question~7 is a standard contract: keyed calls and a recorded tool result tie a reply to its call (Theorems~\ref{thm:toolrecord} and~\ref{thm:callcorr}), a User executor binds every input to its principal (Theorem~\ref{thm:ingress}), and a workspace scope bounds what a holder of a narrowed end may do (Theorem~\ref{thm:scope}).
+For the scenario above the answers are, in order: $A$'s state is its last committed state, and no intermediate state of an execution is a state of the Atomic Execution Model (Section~\ref{sec:em}); the failed worker's right is revoked, a commit must match its right identity and count, and each pair is applied at most once (Theorem~\ref{thm:dem-safety}); the replacement observes $B$'s message and $C$'s endpoint at its acquisition, and, while the earlier right is still held, an admissible local execution computed on its view remains applicable, because the arrivals are kept (Theorems~\ref{thm:dt} and~\ref{thm:applicable}); a revoked right cannot commit at all; identities are derived from allocation history and generation (Theorem~\ref{thm:em}); structural properties hold for every program, program properties under conformance (Section~\ref{sec:levels}); connections arise only through spawn, duplicate and transfer, organized by registry and provider programs (Theorem~\ref{thm:composition}); and the agreement of question~7 is a standard contract: keyed calls and a recorded tool result tie a reply to its call (Theorems~\ref{thm:toolrecord} and~\ref{thm:callcorr}), a User executor binds every input to its principal (Theorem~\ref{thm:ingress}), and a workspace scope bounds what a holder of a narrowed end may do (Theorem~\ref{thm:scope}).
 
 \subsection{Technical contributions}\label{sec:contrib}
 Entelia's technical content, as specified and mechanized in v0.1.2, consists of six connected elements:
 \begin{enumerate}
-\item \textbf{Local capability-based computation.} Computation and changes of connectivity are restricted to what an executor's own endpoints allow (Section~\ref{sec:foundation}).
+\item \textbf{Local capability-based computation.} Computation and changes of connectivity are restricted to what an executor's own endpoints allow (Sections~\ref{sec:foundation}--\ref{sec:structural}).
 \item \textbf{Atomic and replayable execution.} Several primitive steps form one atomic execution; state is the replay of a journal, restore is a prefix of it, and identities survive name reuse (Section~\ref{sec:em}).
 \item \textbf{Local-to-global realization.} An execution built from an earlier local view is realized as a legal execution of the current global state, despite the interference that the model permits (Section~\ref{sec:dem}).
 \item \textbf{Separation of structural safety and program semantics.} Machine guarantees do not depend on program conformance; program guarantees are conditional on it (Sections~\ref{sec:levels} and~\ref{sec:semcem}).
@@ -189,12 +189,14 @@ Entelia's technical content, as specified and mechanized in v0.1.2, consists of 
 Elements 3, 5 and 6 receive the most space here. This report claims no priority for any of them; Section~\ref{sec:positioning} relates them to the concepts they build on, Section~\ref{sec:related} compares Entelia with execution systems, and a full comparative study is outside its evidence. The report's own contribution is expository: a single argument from the problems to the models, theorem statements with their hypotheses, an end-to-end example drawn from the mechanized runs (Section~\ref{sec:e2e}), a classification of every cited result by verification status (Section~\ref{sec:verification}), and a reproduction guide (Appendix~\ref{app:repro}).
 
 \subsection{Scope and conventions}\label{sec:scope}
-The report covers the released specification from the Foundations to Entelia-Core, the Standard Program Model and the Standard Executor Library (SEL). Application systems, such as the Example System that guides SEL's scope \cite{example}, are not covered. The project keeps four kinds of document apart: the formal specification (normative: definitions, rules, theorems and their Lean development); this report (explanatory: motivation, construction, theorems, examples and positioning); the engine architecture and realization documents (implementation: engine, protocol, SDKs, storage, scheduling, failure model, conformance testing \cite{engine}); and application documents (agent systems and other applications built on SEL). Implementation choices such as scheduling, resource limits and engine architecture belong to the third kind and are not discussed here. Each model section, SEL's included, follows the same order: the problem left by the previous model, the structure it lacks, the new construction, the results, and their meaning for system execution. Results are stated in Definition, Lemma and Theorem environments with the names of the specification and the Lean declaration; a statement here may abbreviate side conditions that the cited declaration states in full. Symbols are collected in Appendix~\ref{app:notation} and abbreviations in Appendix~\ref{app:abbrev}. A recurring producer--consumer example connects the sections; Section~\ref{sec:e2e} then follows a complete mechanized run.
+The report covers the released specification from the Foundations to Entelia-Core, the Standard Program Model and the Standard Executor Library (SEL). Application systems, such as the Example System that guides SEL's scope \cite{example}, are not covered. The project keeps four kinds of document apart: the formal specification (normative: definitions, rules, theorems and their Lean development); this report (explanatory: motivation, construction, theorems, examples and positioning); the engine architecture and realization documents (implementation: engine, protocol, SDKs, storage, scheduling, failure model, conformance testing \cite{engine}); and application documents (agent systems and other applications built on SEL). Implementation choices such as scheduling, resource limits and engine architecture belong to the third kind and are not discussed here. The report follows the construction. Section~\ref{sec:system} introduces the entities, the levels of guarantee and the resource machine under all later models. Section~\ref{sec:em} makes executions atomic and recoverable, and Section~\ref{sec:dem} lets independent workers compute them. Section~\ref{sec:semcem} adds programs, Section~\ref{sec:core} composes them into systems, and Section~\ref{sec:sel} gives the standard executors. Section~\ref{sec:example} follows examples through all of these. Section~\ref{sec:verification} states what is verified, guaranteed and assumed, and Section~\ref{sec:discussionmain} relates Entelia to other work and concludes. Each model is introduced by the problem that the models before it leave open. Results are stated in Definition, Lemma and Theorem environments with the names of the specification and the Lean declaration; a statement here may abbreviate side conditions that the cited declaration states in full. Symbols are collected in Appendix~\ref{app:notation} and abbreviations in Appendix~\ref{app:abbrev}. A producer--consumer example recurs in the model sections; Section~\ref{sec:e2e} follows a complete mechanized run.
 
 \section{The Entelia Machine}\label{sec:system}
-This section fixes the objects the rest of the report is about: executors, the workers that compute for them, the channels that connect them and the ownership of channel endpoints. It then states what may be assumed at each level of guarantee, and the one machine on which every later model is built.
+This section fixes the objects the rest of the report is about: executors, the workers that compute for them, the channels that connect them and the ownership of channel endpoints. It then states what is assumed at each level of guarantee, shows how the models build on one another, and presents the resource machine on which all later models are built.
 
 \subsection{Computational entities}\label{sec:entities}
+Table~\ref{tab:entities} gives the terms used throughout the report.
+
 \begin{table}[htbp]
 \centering\small
 \begin{tabularx}{\linewidth}{@{}l Y@{}}
@@ -206,7 +208,7 @@ Execution right & A right of one worker to propose commits for one executor, fro
 Activation & The period during which one right is held.\\
 Execution, commit & An execution is a legal path of one executor's steps; a commit applies it atomically and appends it to the journal.\\
 Journal, restore & The journal is the sequence of commits whose replay is the state; restore truncates it to a prefix, which in the Distributed Execution Model must be a restorable point.\\
-Engine & The authority that holds the journal and the rights and decides commits; in the model, the Distributed Execution Model transitions.\\
+Engine & The authority that holds the journal and the rights and decides commits; in the model, the transitions of the Distributed Execution Model.\\
 Type, program & A type is decoded from an executor's committed data and selects a program relation that a conforming worker follows.\\
 Role & A history-level contract of a program, such as Registry or Provider; not a type and not a privilege.\\
 Standard executor & An ordinary executor whose program meets an SEL contract (Tool, Agent, standard registry, User executor and others); not a machine kind and not a privilege.\\
@@ -219,14 +221,14 @@ Standard executor & An ordinary executor whose program meets an SEL contract (To
 \paragraph{Executor versus worker.} The executor persists, the worker is temporary, and the execution right is revocable. Ownership belongs to the executor, not to the process executing it; a worker can fail, release a right, or be replaced without ending the executor. Physical failure is not a transition of the model: a failed worker's right is ended by revoke, and a new acquisition starts from committed state. A restore, by contrast, is an explicit operation on the authoritative history. The two must not be confused: failure loses only uncommitted work, while restore deliberately discards committed history.
 
 \subsection{Guarantee levels}\label{sec:levels}
-Entelia's results fall into three levels, distinguished by what they assume (Table~\ref{tab:levels}). The distinction is established in Typed Program Model (Section~\ref{sec:semcem}) and reused unchanged by Core, the Standard Program Model and SEL.
+Entelia's results fall into three levels, distinguished by what they assume (Table~\ref{tab:levels}). The distinction is established in the Typed Program Model (Section~\ref{sec:semcem}) and reused unchanged by Core, the Standard Program Model and SEL.
 
 \begin{table}[htbp]
 \centering\small
 \begin{tabularx}{\linewidth}{@{}l Y Y Y@{}}
 \toprule Level & Examples & Holds for & Models \\\midrule
-1. Structural safety & ownership, private isolation, legal and atomic execution, replay, identity, exclusive rights, at-most-once commit & every legal run, whatever the programs & Foundations, the Atomic Execution Model, the Distributed Execution Model, Concrete Execution Model\\
-2. Program semantics & type stability, typed creation, state-transition integrity, invariants, committed-state recovery & executors whose commits conform to well-formed programs, typed initialization & the Typed Program Model, the Concrete Execution Model, Standard Program Model\\
+1. Structural safety & ownership, private isolation, legal and atomic execution, replay, identity, exclusive rights, at-most-once commit & every legal run, whatever the programs & Foundations; Atomic, Distributed and Concrete Execution Models\\
+2. Program semantics & type stability, typed creation, state-transition integrity, invariants, committed-state recovery & executors whose commits conform to well-formed programs, typed initialization & Typed Program Model, Concrete Execution Model, Standard Program Model\\
 3. Role and composition & registration consistency, discovery, provisioning, environment delivery, composition; tool records, call correspondence, principal-bound ingress, scope attenuation, conditional confinement & programs satisfying role or standard contracts, with policy, retention, canonical-name and ordering hypotheses, and the external hypotheses of SEL's services & Core, SEL\\
 \bottomrule
 \end{tabularx}
@@ -248,7 +250,7 @@ The models are separated by the mathematical questions they answer; they are not
 \begin{figure}[htbp]
 \centering
 \begin{tikzpicture}[x=1cm,y=1cm,font=\small,
- stage/.style={draw=black!55,fill=stateblue,minimum width=28mm,minimum height=7mm,align=center},
+ stage/.style={font=\footnotesize,draw=black!55,fill=stateblue,minimum width=28mm,minimum height=7mm,align=center},
  note/.style={font=\footnotesize,align=left,anchor=west,text width=64mm},
  tag/.style={font=\scriptsize,align=center,text width=39mm}]
 \node[font=\scriptsize\bfseries,anchor=west] at (0,0) {CONSTRUCTION};
@@ -261,10 +263,10 @@ The models are separated by the mathematical questions they answer; they are not
  $\M_3$/-3.5/{Complete private datum for each actor}/{Private access},
  $\M_4$/-4.45/{Paired directional resources and owners}/{Structured access},
  $\M_5$/-5.4/{Same state; local topology rules}/{Capability locality},
- Atomic Execution Model/-6.7/{One actor's path, journal and generation}/{Atomicity and replay},
- Distributed Execution Model/-7.65/{Execution rights and earlier local views}/{Local realization},
- Typed Program Model/-8.6/{Decoded types and program relations}/{Conditional semantics},
- Concrete Execution Model/-9.55/{Message multiset and canonical names}/{Concrete instance},
+ Atomic Execution/-6.7/{One actor's path, journal and generation}/{Atomicity and replay},
+ Distributed Execution/-7.65/{Execution rights and earlier local views}/{Local realization},
+ Typed Program/-8.6/{Decoded types and program relations}/{Conditional semantics},
+ Concrete Execution/-9.55/{Message multiset and canonical names}/{Concrete instance},
  Core/-10.5/{Contracts of ordinary programs}/{System composition},
  SEL/-11.45/{Standard programs and interoperability contracts}/{Interoperation, DX and UX}}
  {\node[stage] at (1.45,\y) {\n};
@@ -276,14 +278,14 @@ The models are separated by the mathematical questions they answer; they are not
 \draw[black!40,dashed] (0,-6.05)--(14.3,-6.05);
 \node[fill=white,font=\scriptsize,anchor=west] at (3.25,-6.05) {End of the uniform one-step refinement chain};
 \end{tikzpicture}
-\caption{The construction of Entelia. Each row solves a distinct semantic problem; the Foundation rows are related by compatible one-step refinements, whereas the lower rows change execution granularity, realize a machine asynchronously, qualify programs, instantiate parameters, compose ordinary programs, or standardize programs and contracts over that composition. The arrows indicate exposition order, not a uniform refinement relation.}
+\caption{The construction of Entelia. Each row solves a distinct semantic problem; the Foundation rows are related by compatible one-step refinements, whereas the lower rows change execution granularity, realize a machine asynchronously, qualify programs, instantiate parameters, compose ordinary programs, or standardize programs and contracts over that composition. The arrows indicate exposition order, not a uniform refinement relation. The rows between $\M_5$ and Core are the Atomic Execution, Distributed Execution, Typed Program and Concrete Execution Models.}
 \label{fig:hierarchy}
 \end{figure}
 
-The Foundations form a chain of one-step refinements (Definition~\ref{def:refinement}). The Atomic Execution Model packages Foundation steps into finite atomic executions; its forward commits refine Foundation paths, while restore is not a forward Foundation computation. The Distributed Execution Model realizes Atomic Execution Model asynchronously and projects its commits and restores to the Atomic Execution Model. The Typed Program Model adds program conformance without changing the structural legality of the Distributed Execution Model commits. The Concrete Execution Model fixes an instance and a prescribed-name execution contract. Core introduces neither new machine state nor new machine operations. The execution model and execution contract are complete at Core. SEL introduces neither machine state, operation nor composition relation: its programs select among the legal executions of Core-conforming programs, and the engine's legal executions are the same with SEL installed, partly used, replaced or absent (Section~\ref{sec:sel-purpose}). Core does not depend on SEL.
+The Foundations form a chain of one-step refinements (Definition~\ref{def:refinement}). The Atomic Execution Model packages Foundation steps into finite atomic executions; its forward commits refine Foundation paths, while restore is not a forward Foundation computation. The Distributed Execution Model realizes these executions asynchronously and projects its commits and restores to those of the Atomic Execution Model. The Typed Program Model adds program conformance without changing the structural legality of commits. The Concrete Execution Model fixes an instance and a prescribed-name execution contract. Core introduces neither new machine state nor new machine operations. The execution model and execution contract are complete at Core. SEL introduces neither machine state, operation nor composition relation: its programs select among the legal executions of Core-conforming programs, and the engine's legal executions are the same with SEL installed, partly used, replaced or absent (Section~\ref{sec:sel-purpose}). Core does not depend on SEL.
 
 \subsection{From a state machine to owned channels}\label{sec:foundation}
-An arbitrary state machine says nothing about which parts of a state a step may inspect or change. To say that for every program, the model must distinguish executors, their private data and their access to each other, and must restrict how access itself changes. The Mathematical Foundations \cite{foundations} do this in six machines $\M_0,\dots,\M_5$, each refining the one before: an abstract transition relation ($\M_0$), executable data ($\M_1$), several named executors ($\M_2$), complete private data ($\M_3$), channels with owned endpoints ($\M_4$), and changes of topology by local authority only ($\M_5$). An invariant of an earlier machine holds in the later ones. Appendix~\ref{app:foundations} gives the construction step by step, with the refinement theorem; the two machines that carry the rest of the report follow.
+An arbitrary state machine says nothing about which parts of a state a step may inspect or change. To say that for every program, the model must distinguish executors, their private data and their access to each other, and must restrict how access itself changes. The Mathematical Foundations \cite{foundations} do this in six machines $\M_0,\dots,\M_5$, each refining the one before: an abstract transition relation ($\M_0$), executable data ($\M_1$), several named executors ($\M_2$), complete private data ($\M_3$), channels with owned endpoints ($\M_4$), and changes of topology by local authority only ($\M_5$). An invariant of an earlier machine holds in the later ones. Appendix~\ref{app:foundations} gives the construction step by step, with the refinement theorem; the next two subsections describe $\M_4$ and $\M_5$, which carry the rest of the report.
 
 \subsection{\texorpdfstring{$\M_4$}{M4}: channels and ownership}
 $\M_4$ replaces the arbitrary global component by explicit directional channel resources and an ownership map. Fix a commutative monoid $(C,+,0)$ for data. A channel has two endpoints of opposite sign, $e^+$ and $e^-$; write $\bar p$ for the endpoint complementary to $p$. For live channel names $L$ and executor names in the finite domain $A$ of $\Gamma$, a state is
@@ -418,7 +420,7 @@ The old outgoing value $u$ is not an observation a write can depend on. The mono
 \label{fig:topology}
 \end{figure}
 
-\subsection{Structural theorems}
+\subsection{Structural theorems}\label{sec:structural}
 \begin{theorem}[Structural safety of $\M_5$]\label{thm:structural}
 \leanref{\id{m5_linear_ownership}, \id{m5_private_isolation}, \id{structural_locality_new_channel}, \id{structural_locality_transfer}, \id{component_isolation}}
 In every valid $\M_5$ state and step:
@@ -439,13 +441,13 @@ Components can split, so this is not a conservation law. These properties are wh
 \paragraph{Problem.} $\M_5$ has no unit of execution larger than a step, no history, and no notion of the same object across a reuse of its name. The Atomic Execution Model \cite{em} adds all three, together with the first model of a worker.
 
 \subsection{Executions and commits}
-A nonempty \emph{execution} is a finite path of legal global steps of a single actor, live at every step at which it acts. The authoritative Atomic Execution Model state is $k=(M,J,\eta)$: a Foundation state, a journal of committed executions and a restore generation; initially $k_0=(M_{\mathrm{init}},[],0)$ for valid $M_{\mathrm{init}}$. A successful nonempty commit appends one record (generation, the actor's creation identity, the execution's steps) and changes $M$ atomically:
+A nonempty \emph{execution} is a finite path of legal global steps of a single actor, live at every step at which it acts. The authoritative state of the model is $k=(M,J,\eta)$: a Foundation state, a journal of committed executions and a restore generation; initially $k_0=(M_{\mathrm{init}},[],0)$ for valid $M_{\mathrm{init}}$. A successful nonempty commit appends one record (generation, the actor's creation identity, the execution's steps) and changes $M$ atomically:
 \[
  \frac{\operatorname{Exec}(M,a,\varepsilon,M')}{
  (M,J,\eta)\xrightarrow{a,\varepsilon}_{E}
  (M',J\mathbin\| (\eta,\operatorname{Id}_J(a),\varepsilon),\eta)}.
 \]
-This is a change of granularity, not an added log: the path $M\xrightarrow{s_1}M^{(1)}\cdots\xrightarrow{s_n}M'$ becomes one observable transition, and its intermediate Foundation states are not Atomic Execution Model states. Two consequences carry through the rest of the construction. A program can build composite operations (send and record, spawn and grant, duplicate and transfer) from the eight rules without a new primitive for each; Core's provisioning and lookup effects are exactly such executions. And recovery never has to reconstruct a half-finished operation: a worker failure during a computation is not an Atomic Execution Model transition, and an invalid proposal has no effect.
+This is a change of granularity, not an added log: the path $M\xrightarrow{s_1}M^{(1)}\cdots\xrightarrow{s_n}M'$ becomes one observable transition, and its intermediate Foundation states are not states of the Atomic Execution Model. Two consequences carry through the rest of the construction. A program can build composite operations (send and record, spawn and grant, duplicate and transfer) from the eight rules without a new primitive for each; Core's provisioning and lookup effects are exactly such executions. And recovery never has to reconstruct a half-finished operation: a worker failure during a computation is not a transition of the model, and an invalid proposal has no effect.
 
 \begin{table}[htbp]
 \centering\small
@@ -461,11 +463,11 @@ Identity & The allocation history of an object, independent of its reusable name
 Empty commit & A record declaring that the actor has no more to do on an observed context (rest).\\
 \bottomrule
 \end{tabularx}
-\caption{Atomic Execution Model concepts.}
+\caption{Concepts of the Atomic Execution Model.}
 \label{tab:em}
 \end{table}
 
-\paragraph{Running example: from steps to a commit.} With message multisets as data and unrestricted Compute (the later Concrete Execution Model choice), let $a$ own $p$. It prepares $v$ by Compute, writes $v$ through $p$, and encodes its next state $d'_a$ by Compute: three steps of one actor, one legal execution, one commit (Figure~\ref{fig:commitrestore}). The consumer $b$, owner of $\bar p$, may read $v$ in a separate commit.
+\paragraph{Running example: from steps to a commit.} With message multisets as data and unrestricted Compute (the later choice of the Concrete Execution Model), let $a$ own $p$. It prepares $v$ by Compute, writes $v$ through $p$, and encodes its next state $d'_a$ by Compute: three steps of one actor, one legal execution, one commit (Figure~\ref{fig:commitrestore}). The consumer $b$, owner of $\bar p$, may read $v$ in a separate commit.
 
 \begin{figure}[htbp]
 \centering
@@ -475,7 +477,7 @@ Empty commit & A record declaring that the actor has no more to do on an observe
 \draw[earr] (m0)--(m1) node[midway,above,elabel]{Compute};
 \draw[earr] (m1)--(m2) node[midway,above,elabel]{Write};
 \draw[earr] (m2)--(m3) node[midway,above,elabel]{Compute};
-\node[elabel,anchor=west] at (0,-.9) {the Atomic Execution Model: one atomic transition};
+\node[elabel,anchor=west] at (0,-.9) {Atomic execution: one transition};
 \node[estate] (k0) at (1.7,-1.55) {$(M,J,\eta)$};
 \node[estate] (k1) at (9.0,-1.55) {$(M',J\mathbin\| r,\eta)$};
 \draw[earr] (k0)--(k1) node[midway,above,elabel]{commit of all three steps};
@@ -488,7 +490,7 @@ Empty commit & A record declaring that the actor has no more to do on an observe
 \node[elabel,anchor=west] at (0,-4.8) {$J_{\le3}$, $\eta+1$};
 \node[elabel] at (8.1,-5.45) {discarded, not replayed};
 \end{tikzpicture}
-\caption{The change of granularity from Foundation steps to the Atomic Execution Model commits, and the separate restore operation. Intermediate states in the upper row are not Atomic Execution Model states. The lower rows depict a retained prefix, not a forward Foundation execution or a reversal of external effects. A new allocation at a reused journal position carries a new generation.}
+\caption{The change of granularity from Foundation steps to atomic commits, and the separate restore operation. Intermediate states in the upper row are not states of the Atomic Execution Model. The lower rows depict a retained prefix, not a forward Foundation execution or a reversal of external effects. A new allocation at a reused journal position carries a new generation.}
 \label{fig:commitrestore}
 \end{figure}
 
@@ -515,7 +517,7 @@ Executor and channel names can be reused after removal, and restore can reuse a 
 \caption{The journal position and the name can be reused after restore. Generation distinguishes the two allocation identities. A delayed identity for the discarded allocation does not resolve to the new object.}\label{fig:identity}
 \end{figure}
 
-\begin{theorem}[Atomic Execution Model guarantees]\label{thm:em}
+\begin{theorem}[Guarantees of the Atomic Execution Model]\label{thm:em}
 \leanref{\id{initial_validity}, \id{commit_refines_m5}, \id{validity_preserved}, \id{reachable_valid}, \id{replay_correct}, \id{restore_correct}, \id{identity_safety}}
 Let $M_{\mathrm{init}}$ be valid.
 \begin{enumerate}
@@ -529,21 +531,21 @@ Let $M_{\mathrm{init}}$ be valid.
 The converse of item 2 (reverse refinement: every $\M_5$ path is reachable by commits) is a stated optional property, not a release theorem.
 
 \subsection{Executability and the basis of a proposal}
-the Atomic Execution Model has no separate scheduler state. An empty commit declares that the actor is done on an observed context $\bar V$. With $\bar V_a(k)$ the context in $a$'s last record if that record is empty and $\bot$ otherwise,
+The Atomic Execution Model has no separate scheduler state. An empty commit declares that the actor is done on an observed context $\bar V$. With $\bar V_a(k)$ the context in $a$'s last record if that record is empty and $\bot$ otherwise,
 \[
  \operatorname{Executable}(k)=\{a\text{ live}:\bar V_a(k)=\bot\ \lor\ V_a(k)\ne\bar V_a(k)\}.
 \]
 An actor that has declared rest becomes executable again when its context differs from the declared one; this is an exact comparison, not a flag set by every write. A synchronous proposal names the basis $(\eta,|J|)$ on which it was computed and is accepted only on that basis; since commit extends $J$ and restore increments $\eta$, the basis increases lexicographically and an old proposal cannot be applied at a reused position. It does not forbid a program from deliberately repeating a computation on a new basis.
 
-\paragraph{Meaning, and next problem.} An executor's committed state does not depend on uncommitted worker state: a replacement recovers the current context without reconstructing an interrupted computation. Progress still requires execution opportunities to be served; the Atomic Execution Model establishes no termination, fairness or availability. The basis check makes the Atomic Execution Model's workers effectively serial: a proposal computed before any other commit is rejected. Distributed workers cannot work that way, which is the next problem.
+\paragraph{Meaning, and next problem.} An executor's committed state does not depend on uncommitted worker state: a replacement recovers the current context without reconstructing an interrupted computation. Progress still requires execution opportunities to be served; the Atomic Execution Model establishes no termination, fairness or availability. The basis check makes the workers of this model effectively serial: a proposal computed before any other commit is rejected. Distributed workers cannot work that way. The next model removes this restriction.
 
 \section{Distributed Execution}\label{sec:dem}
 
-\paragraph{Problem.} Independent workers compute against states that others are changing. Requiring each proposal to match the current global state, as the Atomic Execution Model's basis does, would reject almost every concurrent proposal. The Distributed Execution Model \cite{dem} lets workers compute from earlier local views, and shows that their commits still realize legal Atomic Execution Model executions. Its central result is not mutual exclusion but realizability: a legal local execution remains applicable despite the interference the model permits.
+\paragraph{Question.} \emph{Why can a result that one worker computed from an old local view be applied correctly to the current global state?} Independent workers compute against states that others are changing. Requiring each proposal to match the current global state, as the Atomic Execution Model's basis does, would reject almost every concurrent proposal. The Distributed Execution Model \cite{dem} lets workers compute from earlier local views, and shows that their commits still realize legal executions of the Atomic Execution Model. Its central result is not mutual exclusion but realizability: a legal local execution remains applicable despite the interference the model permits.
 
 \subsection{Execution rights and activations}
-\begin{definition}[Distributed Execution Model state and rights]\label{def:right}
-A Distributed Execution Model state is $e=(k,\operatorname{Right},\operatorname{Issued},F)$, with $k$ an Atomic Execution Model state, a partial map
+\begin{definition}[State and rights of the Distributed Execution Model]\label{def:right}
+A state of the Distributed Execution Model is $e=(k,\operatorname{Right},\operatorname{Issued},F)$, with $k$ a state of the Atomic Execution Model, a partial map
 \[
  \operatorname{Right}(\mathrm{cre})=(w,x,n,\Lambda,j)
 \]
@@ -594,7 +596,7 @@ The question of this section now has a precise form. A worker holds a right with
 
 \begin{theorem}[Realizability under a held right]\label{thm:applicable}
 \leanref{\id{held_views_related}, \id{commit_applicable}}
-Let $M_{\mathrm{init}}$ be valid and the name spaces infinite. In every reachable Distributed Execution Model state, every held right $(w,x,n,\Lambda,j)$ satisfies $j\le|J|$ and $\operatorname{Rel}(\Lambda,j,k,\mathrm{cre})$; and for every local execution $\hat w$ admissible at count $n$ ($\operatorname{LExec}_n$: termination only at $n=0$ from a closed view), $\mathsf{commit}(\mathrm{cre},w,x,n,\hat w)$ is applicable. \status{Mechanized}
+Let $M_{\mathrm{init}}$ be valid and the name spaces infinite. In every reachable state of the Distributed Execution Model, every held right $(w,x,n,\Lambda,j)$ satisfies $j\le|J|$ and $\operatorname{Rel}(\Lambda,j,k,\mathrm{cre})$; and for every local execution $\hat w$ admissible at count $n$ ($\operatorname{LExec}_n$: termination only at $n=0$ from a closed view), $\mathsf{commit}(\mathrm{cre},w,x,n,\hat w)$ is applicable. \status{Mechanized}
 \end{theorem}
 
 \subsection{Why it holds}\label{sec:whyholds}
@@ -619,7 +621,7 @@ If $\operatorname{Rel}(\Lambda,j,k,\mathrm{cre})$, $\operatorname{LExec}(\Lambda
 \leanref{\id{local_execution_realizable}, \id{termination_condition_necessary}}
 Let the executor and channel name spaces be infinite and the computation relation arbitrary. If $\operatorname{Rel}(\Lambda,j,k,\mathrm{cre})$ with $a=\operatorname{Live}(k,\mathrm{cre})$, $j\le|J|$, $\operatorname{LExec}(\Lambda,\hat w,\Lambda')$, and $\operatorname{TermCond}(k,a,\Lambda,\hat w)$ (if $\hat w$ terminates, $a$ actually owns no endpoint outside $O^\Lambda$), then there are a global execution $w$, a renaming $\rho$ and a state $k'$ with $\operatorname{Realize}(k,a,\mathrm{cre},j,\hat w,w,\rho)$ and $k\xrightarrow{a,w}_E k'$, and an updated view if $\Lambda'\ne\bot$. Conversely, a realization exists only if $\operatorname{TermCond}$ holds. \status{Mechanized}
 \end{theorem}
-The realization walk transports local names to fresh actual names and performs the corresponding global steps; a read of $v$ computed on a view with incoming $u+v$ is applied to an actual payload $u+v+y$ and leaves $u+y$, where $y$ is the arrivals. Exactness says that the hypotheses are exactly what a realization needs: a realization fails only because of a hidden endpoint at termination, never because of how names correspond.
+The realization walk transports local names to fresh actual names and performs the corresponding global steps; a read of $v$ computed on a view with incoming $u+v$ is applied to an actual payload $u+v+y$ and leaves $u+y$, where $y$ is the arrivals. The converse says that the hypotheses are exactly what a realization needs: a realization fails only because of a hidden endpoint at termination, never because of how names correspond.
 
 \begin{lemma}[Completeness of closed views]\label{lem:di}
 \leanref{\id{closed_observed_view_exact}}
@@ -630,14 +632,14 @@ In a reachable state, if $\operatorname{Right}(\mathrm{cre})=(w,x,0,\Lambda,j)$ 
 \centering
 \begin{tikzpicture}[font=\small,x=1cm,y=1cm,box/.style={draw=black!60,rounded corners=2pt,fill=stateblue,align=center,minimum height=8mm,text width=27mm}]
 \node[box] (acq) at (0,0) {Acquire observes\\exactly};
-\node[box] (v1) at (0,-1.5) {D-V1\\other commits};
-\node[box] (v2) at (0,-3) {D-V2\\own commits};
-\node[box] (d4) at (4,-1.5) {D-4\\held views related};
-\node[box] (di) at (4,-3.2) {D-I\\closed views exact};
-\node[box] (dt) at (4,0.2) {D-T (+ exactness)\\transport};
-\node[box,fill=resourcegreen] (app) at (8.5,-1.5) {D-T at the Distributed Execution Model\\commit applicable};
-\node[box] (do) at (8.5,0.3) {D-O\\observation};
-\node[box,fill=historygold] (proj) at (8.5,-3.3) {D-1\\projection to Atomic Execution Model};
+\node[box] (v1) at (0,-1.5) {Views kept by\\other commits};
+\node[box] (v2) at (0,-3) {Views advanced by\\own commits};
+\node[box] (d4) at (4,-1.5) {Held views\\stay related};
+\node[box] (di) at (4,-3.2) {Closed views\\are exact};
+\node[box] (dt) at (4,0.2) {Local executions\\are realizable};
+\node[box,fill=resourcegreen] (app) at (8.5,-1.5) {The commit\\is applicable};
+\node[box] (do) at (8.5,0.3) {The observation\\suffices};
+\node[box,fill=historygold] (proj) at (8.5,-3.3) {Transitions\\are sound};
 \draw[earr] (acq)--(d4);\draw[earr] (v1)--(d4);\draw[earr] (v2)--(d4);
 \draw[earr] (d4)--(app);\draw[earr] (di)--(app);\draw[earr] (dt)--(app);
 \end{tikzpicture}
@@ -648,7 +650,7 @@ In a reachable state, if $\operatorname{Right}(\mathrm{cre})=(w,x,0,\Lambda,j)$ 
 \paragraph{Proof structure.} By induction over the run, every held view stays related (Theorem~\ref{thm:applicable}, first part): acquisition establishes $\operatorname{Rel}$ with zero arrivals, other executors' commits keep it with the same view (Lemma~\ref{lem:dv1}), and the activation's own commits keep it for the updated view (Lemma~\ref{lem:dv2}). Given a related view, Theorem~\ref{thm:dt} realizes any local execution satisfying $\operatorname{TermCond}$. That condition concerns the actual state, which the worker cannot inspect, but under a right it follows from $\operatorname{LExec}_n$: termination is admitted only at $n=0$ from a closed view, where the view is exact (Lemma~\ref{lem:di}). Hence every admissible local execution under a held right can be committed, whatever others have committed since observation; the theorem gives applicability, not that the commit is submitted or takes place. Lemma~\ref{lem:do} adds that the local computation depends only on what the worker observes, so two workers with agreeing views compute the same things.
 
 \subsection{An example: a message arrives during a computation}\label{sec:arrival-example}
-A consumer $a$ owns an endpoint $p$ with the message $v$ waiting on it. A worker acquires $a$ and observes $v$. While it computes, the producer writes a second message $z$ to the same channel. The worker's execution reads $v$ and leaves, on its view, nothing behind. In the actual state the channel now holds $v$ and $z$. The commit applies the same read there: it consumes $v$, and $z$ stays (Figure~\ref{fig:observation}). The worker never learned of $z$, the producer was not delayed, and nothing was computed again. The next acquisition of $a$ observes $z$.
+A consumer $a$ owns an endpoint $p$ with the message $v$ waiting on it. A worker acquires $a$ and observes $v$. While it computes, the producer writes a second message $z$ to the same channel. The worker's execution reads $v$ and leaves, on its view, nothing behind. In the actual state the channel now holds $v$ and $z$. The commit applies the same read there: it consumes $v$, and $z$ stays (Figure~\ref{fig:observation}). The worker never learned of $z$, the producer was not delayed, and nothing was computed again. The next acquisition of $a$ observes $z$. Figure~\ref{fig:interference} shows the same pattern when the observed payload also contains a part $u$ that the worker does not read.
 
 \begin{figure}[htbp]
 \centering
@@ -661,13 +663,14 @@ A consumer $a$ owns an endpoint $p$ with the message $v$ waiting on it. A worker
 \node[above] at (5.75,.65) {worker computes from the original view};
 \end{tikzpicture}
 \caption{An illustrative interference pattern. Other writes are framed as arrivals, so a read of $v$ computed on the earlier view leaves the new payload $z$ intact. The actual buffer is not overwritten by the worker's stale residual.}
+\label{fig:interference}
 \end{figure}
 
 \begin{figure}[htbp]
 \centering
 \begin{tikzpicture}[font=\small,x=1cm,y=1cm]
 \node[elabel,anchor=east] at (0,0) {actual};
-\node[elabel,anchor=east] at (0,-1.6) {worker $b$};
+\node[elabel,anchor=east] at (0,-1.6) {worker of $a$};
 \draw[earr] (.2,0)--(12,0) node[right,elabel]{time};
 \draw[earr] (.2,-1.6)--(12,-1.6);
 \foreach \x/\t in {1.1/$v$,4.2/$v+z$,7.3/$z$,10.6/$z$}{\node[eres,minimum width=14mm] at (\x,0) {\t};}
@@ -692,7 +695,7 @@ A commit must match the live identity, holder, right identity and count, and be 
 \leanref{\id{projects_to_em_reachable}, \id{exclusive_rights}, \id{at_most_once}, \id{restore_ends_rights}}
 For a valid $M_{\mathrm{init}}$:
 \begin{enumerate}
-\item every Distributed Execution Model transition leaves $k$ unchanged or is an Atomic Execution Model commit, empty commit or restore of it; hence every reachable Distributed Execution Model state projects to a reachable Atomic Execution Model state, and Theorem~\ref{thm:em} applies to it;
+\item every transition of the Distributed Execution Model leaves $k$ unchanged or is a commit, empty commit or restore of the Atomic Execution Model on it; hence every reachable state projects to a reachable state of the Atomic Execution Model, and Theorem~\ref{thm:em} applies to it;
 \item a held right was issued and belongs to one executor; along any run, a right no longer held is never held again;
 \item along any run from a reachable state, a commit under right $x$ with number $n$ is applied at most once, so a proposal retried after a lost reply is rejected;
 \item a restore ends every right, and no right held before it is held after it.
@@ -707,36 +710,38 @@ An apparently empty observed endpoint set need not be empty actually, if an endp
 In optimistic concurrency control \cite{kung} a transaction computes on a snapshot and is validated at commit; a conflicting concurrent update aborts it. The Atomic Execution Model's basis check is the extreme form: any intervening commit invalidates a proposal. The Distributed Execution Model replaces version validation by two facts. First, exclusivity per executor: only the right's holder commits for that executor, so what a local execution depends on (its data, known endpoints and known payloads) cannot be changed by others. Second, the Foundations' frame: what others \emph{can} change (arrivals, additional endpoints) is absorbed by the view relation rather than detected as a conflict. In the model, therefore, the commit of an admissible local execution under a held right is not rejected because another executor committed (Theorem~\ref{thm:applicable}). This does not mean that every proposal succeeds: a commit must still match the live identity, holder, right identity and count, and a revoked or restored right cannot commit. Nor does it make a stale view current: under the same right, new arrivals remain unobserved until a new acquisition.
 
 \subsection{What a realization must store}\label{sec:store}
-The journal is the logical history over which every theorem is stated; it need not be stored. Forward transitions read it only through a summary (the replayed state, the identities, the last declared contexts and the length) and through the arrivals of held rights, which can be accumulated record by record. The Store keeps a representation: the current summary and generation, a summary at each restorable point (a journal position not in $F$), the rights, the issued identities and the accumulated arrivals, kept only at the endpoints of held views. Its transitions read no journal, and at every reachable state they are exactly the Distributed Execution Model's, with the same appended records (exactness of the representation, mechanized). Without $\mathsf{forget}$ every prefix stays restorable, as in the Atomic Execution Model; with it, a realization keeps only the summaries of the points it chooses to keep. Under a horizon $H$, the policy in which exactly the points below $H$ are forgotten, the Store keeps a base summary at $H$ and the records after it: every restorable summary is their fold, commits, restores and moves of the horizon keep that form, the kept records are the journal's, and with right identities issued in order the issued identities are one counter; these components suffice for the representation (mechanized). This removes the obligation to store raw history; it does not bound storage for a program whose live state grows without bound, and the base is the state at $H$, which may exceed the live state.
+The journal is the logical history over which every theorem is stated; it need not be stored. Forward transitions read it only through a summary (the replayed state, the identities, the last declared contexts and the length) and through the arrivals of held rights, which can be accumulated record by record. The Store keeps a representation: the current summary and generation, a summary at each restorable point (a journal position not in $F$), the rights, the issued identities and the accumulated arrivals, kept only at the endpoints of held views. Its transitions read no journal, and at every reachable state they are exactly those of the Distributed Execution Model, with the same appended records (exactness of the representation, mechanized). Without $\mathsf{forget}$ every prefix stays restorable, as in the Atomic Execution Model; with it, a realization keeps only the summaries of the points it chooses to keep. Under a horizon $H$, the policy in which exactly the points below $H$ are forgotten, the Store keeps a base summary at $H$ and the records after it: every restorable summary is their fold, commits, restores and moves of the horizon keep that form, the kept records are the journal's, and with right identities issued in order the issued identities are one counter; these components suffice for the representation (mechanized). This removes the obligation to store raw history; it does not bound storage for a program whose live state grows without bound, and the base is the state at $H$, which may exceed the live state.
+
 \subsection{Locality and distributed execution}\label{sec:dem-locality}
-A Distributed Execution Model transition depends on a part of the state, its frame: for a commit, its right, its actor's identity, the owners and payloads of the channels its steps name and of the actor's endpoints, the executors it creates or ends, and the records after its observation that write to the actor's endpoints; for an acquire, the right, the actor's identity, executability and the issue. Two states framed alike decide the transition alike, even when one has records the other lacks, as long as their writes at the frame are arrivals the commit's reads keep as remainder. Arrivals add in any order; two commits whose footprints share only channels the first writes and the second reads and writes commit in either order with the same resources and rights (mechanized).
+A transition of the Distributed Execution Model depends on a part of the state, its frame: for a commit, its right, its actor's identity, the owners and payloads of the channels its steps name and of the actor's endpoints, the executors it creates or ends, and the records after its observation that write to the actor's endpoints; for an acquire, the right, the actor's identity, executability and the issue. Two states framed alike decide the transition alike, even when one has records the other lacks, as long as their writes at the frame are arrivals the commit's reads keep as remainder. Arrivals add in any order; two commits whose footprints share only channels the first writes and the second reads and writes commit in either order with the same resources and rights (mechanized).
 
 \begin{theorem}[Locality and refinement]\label{thm:dem-locality}
 \leanref{\id{frame_step}, \id{frame_step_same_journal}, \id{segment_refines}, \id{segment_refines_of_representations}, \id{segment_refines_cem}}
 \begin{enumerate}
 \item If an event is a transition at a reachable state and another reachable state agrees with it on the event's frame up to pending arrivals, the event is a transition there, its reads keeping the extra arrivals as remainder.
-\item Let events be applied by parties that have each received some earlier events, transitively, each event a transition on what its party received. If two events a party has not related by knowledge act on different rights, issues and executors, only read and write on the channels both depend on, an acquire's observation absorbs what it did not receive, and identities are known up to the creations it depends on, then the events, in one selected order, form a Distributed Execution Model run.
-\item A party need not replay what it received: a step of a representation of all it received, on views, decides the event (information split among parties is not covered). A forget legal on a party's information is legal in the run, but its point is a position of the run's journal, whose prefix need not be the one the party saw. In the Concrete Execution Model, the run is a Concrete Execution Model run when every commit chooses its right's allocation names.
+\item Let events be applied by parties that have each received some earlier events, transitively, each event a transition on what its party received. If two events a party has not related by knowledge act on different rights, issues and executors, only read and write on the channels both depend on, an acquire's observation absorbs what it did not receive, and identities are known up to the creations it depends on, then the events, in one selected order, form a run of the Distributed Execution Model.
+\item A party need not replay what it received: a step of a representation of all it received, on views, decides the event (information split among parties is not covered). A forget legal on a party's information is legal in the run, but its point is a position of the run's journal, whose prefix need not be the one the party saw. For the Concrete Execution Model, the run is a run of that model when every commit chooses its right's allocation names.
 \end{enumerate}
 \status{Mechanized}
 \end{theorem}
-These conditions are sufficient, not necessary; parties, knowledge and the selected order are notation for the theorem, not machine state. On the run of the concrete Distributed Execution Model run, a party commits a read without having received another's write; on its information the read keeps remainder $0$, in the run it keeps $3$, the arrival it never received.
+These conditions are sufficient, not necessary; parties, knowledge and the selected order are notation for the theorem, not machine state. On the concrete run of the Distributed Execution Model, a party commits a read without having received another's write; on its information the read keeps remainder $0$, in the run it keeps $3$, the arrival it never received.
 
-\paragraph{Meaning, and next problem.} Theorems~\ref{thm:dt}--\ref{thm:dem-safety} give structural safety under arbitrary worker behaviour that passes through the machine interface. They do not make a worker submit a conforming proposal, and they say nothing about what an executor is supposed to compute. That is the next problem.
+\paragraph{Meaning, and next problem.} Theorems~\ref{thm:dt}--\ref{thm:dem-safety} give structural safety under arbitrary worker behaviour that passes through the machine interface. They do not make a worker submit a conforming proposal, and they say nothing about what an executor is supposed to compute. The next section adds programs for that.
 
 \section{Programming Model}\label{sec:semcem}
+This section adds the meaning of programs to the machine. It first defines typed programs and conformance to them. It then fixes the concrete data, messages and names of the actual system, and last gives a standard way to write a program as an event-driven state machine.
 
 \subsection{Typed state and programs}
-\paragraph{Problem.} Up to Distributed Execution Model the machine says how computation is carried out safely, not what an executor is supposed to compute. Program guarantees need a notion of an executor's program and of conforming to it, without weakening the structural guarantees for executors that do not conform.
+\paragraph{Problem.} Up to the Distributed Execution Model, the models say how computation is carried out safely, not what an executor is supposed to compute. Program guarantees need a notion of an executor's program and of conforming to it, without weakening the structural guarantees for executors that do not conform.
 
-Typed Program Model \cite{sem} introduces a type-indexed family of program relations. An instance fixes a data monoid $C$, a computation relation $\ell$, a type set $\mathcal T$, state spaces $S_\tau$, initial-state predicates $\operatorname{Init}_\tau$, a partial decoder and a relation for each type:
+The Typed Program Model \cite{sem} introduces a type-indexed family of program relations. An instance fixes a data monoid $C$, a computation relation $\ell$, a type set $\mathcal T$, state spaces $S_\tau$, initial-state predicates $\operatorname{Init}_\tau$, a partial decoder and a relation for each type:
 \[
  \operatorname{dec}: C\rightharpoonup\coprod_{\tau\in\mathcal T} S_\tau,
  \qquad \mathcal B_\tau\subseteq\operatorname{View}\times\operatorname{LocalExecutionSyntax}.
 \]
 The type of an executor is decoded from its committed data; it is not a separate mutable field. A program relation need not be deterministic, total or computable; a worker chooses an allowed local execution. Well-formedness requires observability under view agreement, local legality of nonempty executions, type preservation for live successors, and typed initial data for spawned children. A commit \emph{conforms} when its local execution, with its view, is in the relation of the executor's type; a run conforms for a set of identities when their commits do, and the rest of the system need not.
 
-\begin{theorem}[Typed Program Model guarantees]\label{thm:sem}
+\begin{theorem}[Guarantees of the Typed Program Model]\label{thm:sem}
 \leanref{\id{type_stability}, \id{typed_creation}, \id{other_executors_preserved}}
 For a well-formed instance and a run that conforms for $\{a\}$: every committed state in which $a$ exists decodes with the type of its creation; a child spawned by a conforming commit starts with a typed initial state of its decoded type; and both hold for $a$ whatever is in the commits of other executors, conforming or not. Restores are included. \status{Mechanized}
 \end{theorem}
@@ -754,12 +759,12 @@ This is where the guarantee levels of Section~\ref{sec:levels} become precise. A
 \draw[earr] (t)--(prog) node[midway,right,elabel]{dispatch};
 \node[ectrl,minimum width=34mm] (lc) at (4.2,-1.35) {local execution $\hat w$};
 \draw[earr] (prog)--(lc) node[midway,above=5mm,elabel]{conforming choice};
-\node[eres,minimum width=32mm] (leg) at (0,-1.35) {Distributed Execution Model legality};
+\node[eres,minimum width=32mm] (leg) at (0,-1.35) {structural legality};
 \draw[earr] (lc)--(leg);
 \node[elabel,text width=38mm] at (0,-2.5) {structural safety for legal commits, independent of program conformance};
 \node[elabel,text width=43mm] at (8.5,-2.5) {program guarantees require conformance and the applicable typing clauses};
 \end{tikzpicture}
-\caption{the Typed Program Model specializes the common execution environment by decoding a type and selecting a program relation. The program relation describes permitted local executions; the underlying Distributed Execution Model still checks structural legality. A structurally legal nonconforming commit is possible.}
+\caption{The Typed Program Model specializes the common execution environment by decoding a type and selecting a program relation. The program relation describes permitted local executions; the underlying Distributed Execution Model still checks structural legality. A structurally legal nonconforming commit is possible.}
 \label{fig:dispatch}
 \end{figure}
 
@@ -780,19 +785,19 @@ This is where the guarantee levels of Section~\ref{sec:levels} become precise. A
 \node[fignote,text width=2.8cm,anchor=west] at (10.35,-2.5) {Type guarantee for $a$ does not apply.};
 \node[fignote,text width=12cm] at (6.75,-3.7) {In either case, $b$'s private datum is framed by the common machine.};
 \end{tikzpicture}
-\caption{An illustrative Typed Program Model instance with unrestricted computation (as later chosen in the Concrete Execution Model) and a type-preserving well-formed program for $\tau$. A Compute changing the type of $a$ can be structurally legal but nonconforming. The other executor's private datum is unchanged in either case. The example does not claim that every Typed Program Model computation relation allows both transitions.}
+\caption{An illustrative instance of the Typed Program Model with unrestricted computation (as later chosen in the Concrete Execution Model) and a type-preserving well-formed program for $\tau$. A Compute changing the type of $a$ can be structurally legal but nonconforming. The other executor's private datum is unchanged in either case. The example does not claim that every computation relation allows both transitions.}
 \label{fig:sem-safety}
 \end{figure}
 
 \paragraph{Running example: producer and consumer as programs.} The producer can have type $\tau_P$, whose relation emits a message and updates a counter, and the consumer type $\tau_C$, whose relation consumes a message and updates its own data. Their correctness depends on their own relations and conformance; neither can alter the other's private data even if it fails to conform.
 
 \subsection{The concrete machine}
-\paragraph{Problem.} The Typed Program Model is general in exactly the places where a real system must be specific: which data algebra, which representation of typed state, which names new channels get, which computations are allowed. Concrete Execution Model \cite{cem} fixes these, and adds no operation, state component or transition (Table~\ref{tab:cem}).
+\paragraph{Problem.} The Typed Program Model is general in exactly the places where a real system must be specific: which data algebra, which representation of typed state, which names new channels get, which computations are allowed. The Concrete Execution Model \cite{cem} fixes these, and adds no operation, state component or transition (Table~\ref{tab:cem}).
 
 \begin{table}[htbp]
 \centering\small
 \begin{tabularx}{\linewidth}{@{}Y Y Y@{}}
-\toprule the Typed Program Model leaves open & the Concrete Execution Model fixes & Purpose \\\midrule
+\toprule The Typed Program Model leaves open & The Concrete Execution Model fixes & Purpose \\\midrule
 any commutative monoid $C$ & finite message multisets & multiplicities of individual messages, hence provenance\\
 abstract data representation & typed-state messages $\{\langle\tau,s\rangle\}$ & one representation of typed state and messages\\
 any fresh allocation names & prescribed names $(x,n,i)$ & names computable before the commit\\
@@ -804,7 +809,7 @@ any computation relation $\ell$ & unrestricted Compute & program meaning delegat
 \end{table}
 
 \subsubsection*{Messages and provenance}
-the Concrete Execution Model chooses the free commutative monoid of finite message multisets, $C_{\mathrm{CEM}}=\mathbb N^{(\mathcal M)}$ with $+=\uplus$ and $0=\varnothing$. In a general monoid, a decomposition does not preserve individual messages: with maximum as the operation, a payload of $5$ decomposes as $3+5$ without any write of $3$. The free commutative monoid provides the multiplicity structure that the Concrete Execution Model's message-occurrence provenance results require: reads consume actual message multiplicities, and for a directional resource over its retained lifetime
+The Concrete Execution Model chooses the free commutative monoid of finite message multisets, $C_{\mathrm{CEM}}=\mathbb N^{(\mathcal M)}$ with $+=\uplus$ and $0=\varnothing$. In a general monoid, a decomposition does not preserve individual messages: with maximum as the operation, a payload of $5$ decomposes as $3+5$ without any write of $3$. The free commutative monoid provides the multiplicity structure that the provenance results for message occurrences require: reads consume actual message multiplicities, and for a directional resource over its retained lifetime
 \[
  \text{initial payload}\uplus\text{retained writes}
  =\text{current payload}\uplus\text{retained reads}.
@@ -832,7 +837,7 @@ The statement concerns occurrences, not values, and the replayed history, not th
 \node[fignote] at (6.8,-2.85) {$\{v,v,z\}=\{v,z\}\uplus\{v\}$};
 
 \end{tikzpicture}
-\caption{A concrete Concrete Execution Model payload with two equal messages and one different message. A retained read consumes one occurrence of $v$; the other occurrences remain. The allocation lifetime and the retained journal provide the accounting basis, not a FIFO queue or application request identity.}\label{fig:provenance}
+\caption{A payload of the Concrete Execution Model with two equal messages and one different message. A retained read consumes one occurrence of $v$; the other occurrences remain. The allocation lifetime and the retained journal provide the accounting basis, not a FIFO queue or application request identity.}\label{fig:provenance}
 \end{figure}
 
 \subsubsection*{Allocation names}
@@ -862,11 +867,11 @@ The significance of canonical names is not only that names do not collide. A pro
 \subsubsection*{The worker contract and the outside world}
 The worker contract is uniform: acquire an executable executor, observe its view, decode its type, execute its program, submit the local execution, and continue or end the activation. Structural safety is enforced by the machine, not by privileges of selected types. Every endpoint is owned by an executor; an external client is not the far owner of a channel, and an external interface exposes an executor, not a worker. Ingress is outside the logical state until committed; an acknowledgement should follow the commit it acknowledges, but does not protect that commit from a later restore. Repeating a local computation after a failure may repeat an external action even though no commit is duplicated. A program waiting for external input cannot declare rest on an unchanged context, unless another mechanism changes that context, such as a boundary executor that delivers the input as a channel message.
 
-\paragraph{Next problem.} The Concrete Execution Model gives a common environment in which arbitrary typed programs run. It does not say how independently developed programs find each other, create one another and obtain the connections they need, when no component has global authority.
+\paragraph{Next problem.} The Concrete Execution Model gives a common environment in which arbitrary typed programs run. It does not say how a developer should write such a program.
 
 \subsection{The Standard Program Model}\label{sec:standard}
 
-\paragraph{Problem.} The Typed Program Model allows arbitrary program relations, but developers think in state machines with events. The Standard Program Model connects the two, so that the meaning a developer gives a state machine is preserved under asynchronous input, worker replacement and restore. It is optional: a program may define its Typed Program Model relation directly.
+\paragraph{Problem.} The Typed Program Model allows arbitrary program relations, but developers think in state machines with events. The Standard Program Model connects the two, so that the meaning a developer gives a state machine is preserved under asynchronous input, worker replacement and restore. It is optional: a program may define its program relation $\mathcal B_\tau$ directly.
 
 \subsubsection*{Program definition}
 A program has a state space $X$ with a control projection $\operatorname{control}:X\to S$ (in the specification, $X=S\times D$), an encoding $\operatorname{enc}:X\to C$ with partial inverse $\operatorname{dec}$, and
@@ -910,7 +915,7 @@ where each intake fragment consumes an admitted event and encodes its handler's 
 \leanref{\id{StandardProgram.programs_of_wellFormed}, \id{history_follows_graph}, \id{history_refines}, \id{translation_read_handled}, \id{history_preserves_invariant}, \id{history_expansion}}
 Let a type's program be the translation of a well-formed Standard Program (\id{StandardProgram.WellFormed}) whose initial states agree with typed creation data (\id{InitAgree}).
 \begin{enumerate}
-\item The translation is a Typed Program Model program; an instance all of whose types are such translations is well-formed.
+\item The translation is a program of the Typed Program Model; an instance all of whose types are such translations is well-formed.
 \item In a run conforming for an executor of that type, every committed state of the executor decodes to a state reached from a permitted initial state by a path of handler and transition edges (or stutters); under a projection whose edges map to a base relation, the path projects to the base relation up to stuttering. Restores are included.
 \item Every read in a translated execution is of an admitted event handled by its handler.
 \item An invariant holding initially and preserved by every handler and transition holds in every reached committed state.
@@ -922,7 +927,7 @@ Let a type's program be the translation of a well-formed Standard Program (\id{S
 \centering\small
 \begin{tabularx}{\linewidth}{@{}l Y Y@{}}
 \toprule Name & Guarantee & Qualification \\\midrule
-Program refinement & Translation is a Typed Program Model program. & Well-formedness and corresponding instance/program identification.\\
+Program refinement & The translation is a program of the Typed Program Model. & Well-formedness and corresponding instance/program identification.\\
 Program transition integrity & State-transition integrity and optional refinement. & Intended graph or projection conditions; initialization and conformance. Multiple edges may occur in one commit.\\
 Event handling & Reads are admitted and handled. & Deferral of work after consumption depends on the program storing it; no eventual handling.\\
 State preservation & A state-preserving handler keeps control state. & By definition; not necessarily all durable data.\\
@@ -935,6 +940,8 @@ Program recovery & Recovery of committed program state. & Conforming history, ty
 \end{table}
 
 There are two kinds of deferral. An event not admitted stays unconsumed in the incoming payload. An admitted event may be consumed and its unfinished work stored in program data; that is the program's decision. External input not yet committed is outside the retained history altogether.
+
+\paragraph{Next problem.} Single programs now have a meaning and a concrete machine to run on. What is still missing is how independently developed programs find each other, create one another and obtain the connections they need, when no component has global authority.
 
 \section{System Composition}\label{sec:core}
 
@@ -975,13 +982,13 @@ A Provider is an ordinary program with a role giving its request class and a pro
 
 \begin{theorem}[Provisioning correctness]\label{thm:provisioning}
 \leanref{\id{provisioning_correctness}, \id{Provider.childHeld_owner}}
-For a commit with the provisioning effect of a policy-allowed request, under the run, canonical-name and Typed Program Model typing hypotheses, the child $b$ starts with data allowed by $\operatorname{Prov}$ that decodes to a typed initial state, and owns exactly
+For a commit with the provisioning effect of a policy-allowed request, under the run, canonical-name and typing hypotheses, the child $b$ starts with data allowed by $\operatorname{Prov}$ that decodes to a typed initial state, and owns exactly
 \[
  O_b=\{\bar q\}\cup\{h:\rho\ne\operatorname{ext}\}\cup\{f_k:k\in G\}
 \]
 at the end of the creating commit. \status{Mechanized}
 \end{theorem}
-The second statement is an equality: no unrelated endpoint is given to the child in its creating commit. The statements about the counterparts of these endpoints hold under ownership and no-later-move hypotheses; the initial guarantee implies no permanent connectivity. Provider contract P grounds the successful answers of the request class in these effects as policy-conforming answers; external provisioning has no answer, so its effect is a separate obligation of the program.
+The statement about $O_b$ is an equality: no unrelated endpoint is given to the child in its creating commit. Statements about the counterparts of these endpoints hold under ownership and no-later-move hypotheses; the initial guarantee implies no permanent connectivity. Provider contract P grounds the successful answers of the request class in these effects as policy-conforming answers; external provisioning has no answer, so its effect is a separate obligation of the program.
 
 \subsection{Registry and discovery}
 A Registry maps local names to endpoints it owns, through a table $\operatorname{ent}$ and a set of reserved endpoints $\operatorname{Res}$; it assigns no global identities. Its operations are Create, Register, Unregister and Lookup (Table~\ref{tab:registry}); a Lookup duplicates the channel at the named entry and transfers the fresh registry-side end to the requester (Figure~\ref{fig:registry}). Contract R combines consistency of the committed table, grounding of additions (assigned injectively to accepted Create or Register requests) and policy conformance of its answers.
@@ -1116,6 +1123,8 @@ The order of observation points and the retention hypotheses are sufficient cond
 \subsection{Composed systems as components}
 A child created by the unit may itself be a registry, a provider or any other program, so the unit can be applied again with the child in one of the roles. Each application is a separate instance of Theorem~\ref{thm:composition}: its hypotheses (contracts of the roles involved, retention, delivery, acceptance) must be established for that link. Inheritance of an environment along a chain is obtained by applying the theorem per link, not by a theorem about arbitrary recursive compositions. A name can be unregistered and bound to another endpoint without invalidating existing channels; later lookups use the new entry. This is not an atomic replacement or a system-wide upgrade: the old service may continue, return its endpoints, or terminate when legal. Dismantling is possible when counterparts actually return their ends and the executors observe, drain and close them; no remote kill is provided.
 
+\paragraph{Next problem.} Core connects programs, but leaves open what they say to each other once connected. The standard executors give common meanings to the interactions that most systems need.
+
 \section{Standard Executors}\label{sec:sel}
 
 \paragraph{Problem.} Core makes arbitrary executors interoperable and composable, but it knows no users, no services and no external functionality beyond the general form $\mathcal B_\tau[\mathcal F]$ of a program backed by an external implementation. A system built on it still has to answer questions that independently developed programs must answer \emph{in the same way} to work together: which external user a set of executors acts for, and with which access; how a caller asks a service for a result and knows which of its calls a reply answers; how a client finds what its environment offers; how a shared resource is reached within a scope; and what a service guarantees about its committed state and its external effects when its worker fails or the history is restored. If each pair of programs fixes these meanings privately, every new service brings a new contract, and nothing proved about one composition carries over to the next. The Entelia-SEL specification \cite{sel} fixes them once.
@@ -1219,7 +1228,7 @@ Endpoints alone give all-or-nothing access to a service. A Workspace service exp
 \paragraph{Confinement.} Capability flow can be bounded under explicit hypotheses. For protected channels $K$ and permitted holders $H$, both evolving with the run (dups across protected channels are protected, children of permitted holders are permitted), if every protected end starts with a permitted holder and no step of a run segment transfers a protected end outside $H$, every protected end stays with a permitted holder throughout the segment, across restores within it. The theorem is conditional: it does not show that a registry's policy achieves confinement and claims no physical isolation or secrecy.
 
 \subsection{Guarantees and realizability}\label{sec:sel-guarantees}
-SEL's guarantees are Level~3 results (Section~\ref{sec:levels}): they hold for standard programs that meet their contracts, under the hypotheses each theorem states, and they rest on the unchanged lower models. The specification states twenty-one theorems with their exact hypotheses and classifies each with the categories of Section~\ref{sec:verification}: \emph{mechanized} (a Lean theorem), \emph{derived} (an argument recorded in the specification from mechanized results, with no Lean declaration of its own), \emph{external hypotheses} that are stated, never proved (among them an Agent's purity and the actual effects of Workspace operations), or \emph{optional} (resumption under the optional execution patterns, and acyclicity of parent links). Appendix~\ref{app:status} gives the class of each. This section states the principal mechanized ones.
+SEL's guarantees are Level~3 results (Section~\ref{sec:levels}): they hold for standard programs that meet their contracts, under the hypotheses each theorem states, and they rest on the unchanged lower models. The specification states twenty-one theorems with their exact hypotheses and classifies each with the categories of Section~\ref{sec:verification}: \emph{mechanized} (a Lean theorem), \emph{derived} (an argument recorded in the specification from mechanized results, with no Lean declaration of its own), \emph{external hypotheses} that are stated, never proved (among them an Agent's purity and the actual effects of Workspace operations), or \emph{optional} (resumption under the optional execution patterns, and acyclicity of parent links). Appendix~\ref{app:status} gives the class of each. This subsection states the principal mechanized ones.
 
 \begin{theorem}[Tool record correctness]\label{thm:toolrecord}
 \leanref{\id{tool_record_correctness}, statement \id{ToolRecordCorrectness}}
@@ -1260,7 +1269,7 @@ For a conforming standard registry: each read resolution request is forwarded at
 Under the Concrete Execution Model's initial-name condition, if every end of every protected channel is owned by a permitted holder at the start of a run segment, no step transfers a protected end outside the permitted holders, and every restore stays within the segment, then at every state of the segment every end of every protected channel is owned by a permitted holder. \status{Mechanized}
 \end{theorem}
 
-\paragraph{Realizability.} Every contract has a witness program, proved to meet it in general (Table~\ref{tab:sel-witnesses}), and the compositions users make of them are exercised by concrete Concrete Execution Model runs from stated initial configurations, with the negative cases included (Table~\ref{tab:sel-runs}). On each run program refinement, type stability, the run hypotheses and every witness's contract at every prefix of the run are established, and the general theorems are applied with their hypotheses checked on the run. The standard registry witness satisfies Core's contract R and the standard registry contract jointly, so one program meets both. As in Core, a witness need not implement everything its contract permits, and runs are representative, not exhaustive.
+\paragraph{Realizability.} Every contract has a witness program, proved to meet it in general (Table~\ref{tab:sel-witnesses}), and the compositions users make of them are exercised by runs of the Concrete Execution Model from stated initial configurations, with the negative cases included (Table~\ref{tab:sel-runs}). On each run, program refinement, type stability, the run hypotheses and every witness's contract at every prefix of the run are established, and the general theorems are applied with their hypotheses checked on the run. The standard registry witness satisfies Core's contract R and the standard registry contract jointly, so one program meets both. As in Core, a witness need not implement everything its contract permits, and runs are representative, not exhaustive.
 
 \begin{table}[htbp]
 \centering\small
@@ -1275,7 +1284,7 @@ User Interaction & the whole User Interaction contract; a second witness also re
 Agent & the Agent contract with caller discipline, environment acceptance, purity (no external input type) & \id{Agent.lean}\\
 \bottomrule
 \end{tabularx}
-\caption{SEL witnesses. Each is a Standard Program (Section~\ref{sec:standard}) and a Typed Program Model program by Theorem~\ref{thm:sp}.}
+\caption{SEL witnesses. Each is a Standard Program (Section~\ref{sec:standard}) and, by Theorem~\ref{thm:sp}, a program of the Typed Program Model.}
 \label{tab:sel-witnesses}
 \end{table}
 
@@ -1303,7 +1312,7 @@ ToolRelease, IngressRetirement, ReleaseLifetime, AcknowledgedCancellation, Resul
 \label{tab:sel-runs}
 \end{table}
 
-\paragraph{External hypotheses.} What SEL cannot see stays a hypothesis, never a consequence: the correctness of external functions ($H_{\mathcal F_T}$), when a worker calls a non-repeatable function ($H_{\mathrm{NR}}$), that a worker performs no undeclared operation ($H_{\mathrm{ops}}$), that an MCP adapter returns the server's results ($H_{\mathrm{MCP}}$), the basis on which a consumer trusts an Auth answer ($H_{\mathrm{auth}}$), what credentials committed data may contain ($H_{\mathrm{cred}}$), that direct access uses only credentials read from attach replies ($H_K$), the behaviour of storage and runtimes ($H_W$, $H_S$), and that an agent's worker performs no external interaction ($H_{\mathrm{pure}}$). Not claimed are liveness and progress, exactly-once external effects, revocation of credentials or scopes, physical isolation and secrecy.
+\paragraph{External hypotheses.} What SEL cannot see stays a hypothesis, never a consequence: the correctness of external functions ($H_{\mathcal F_T}$), when a worker calls a non-repeatable function ($H_{\mathrm{NR}}$), that a worker performs no undeclared operation ($H_{\mathrm{ops}}$), that an MCP adapter returns the server's results ($H_{\mathrm{MCP}}$), the basis on which a consumer trusts an Auth answer ($H_{\mathrm{auth}}$), what credentials committed data may contain ($H_{\mathrm{cred}}$), that direct access uses only credentials read from attach replies ($H_K$), that a Workspace service invokes only operations within the scope of the access used ($H_{\mathrm{scope}}$), the behaviour of storage and runtimes ($H_W$, $H_S$), that an agent's worker performs no external interaction ($H_{\mathrm{pure}}$), and that every other executor with external interaction is a service meeting its contract ($H_{\mathrm{svc}}$). Not claimed are liveness and progress, exactly-once external effects, revocation of credentials or scopes, physical isolation and secrecy. The next section shows the contracts of Core and SEL at work.
 
 \section{End-to-End Example}\label{sec:example}
 This section follows one program through all the models, then a composition of several programs taken from a mechanized run, and last an agent system built from the standard executors.
@@ -1316,20 +1325,20 @@ A program has control states $\{\mathit{Idle},\mathit{Requested},\mathit{Waiting
 \item \emph{Developer's view.} The state machine above: handler edges $\mathit{Idle}\to\mathit{Requested}$ and $\mathit{Waiting}\to\mathit{Idle}$, the transition edge $\mathit{Requested}\to\mathit{Waiting}$, stutters for buffering, and the invariant ``$\mathit{out}$ holds exactly in $\mathit{Waiting}$'', which every edge preserves.
 \item \emph{Intake and handlers.} Suppose the view shows a request and, later in the same execution, nothing else. The intake fragment reads the request and computes $\operatorname{enc}(x_1)$ with control $\mathit{Requested}$.
 \item \emph{Translation.} The selected transition $\mathit{Requested}\to\mathit{Waiting}$ writes the service request through $s$, and the final fragment encodes the resulting state $x_2$: two edges in one commit, and the whole $\hat w$ is one element of $\mathcal B_\tau$.
-\item \emph{the Typed Program Model.} The commit conforms because $\hat w$ is in the translation (Theorem~\ref{thm:sp}, item 1); its type is preserved (Theorem~\ref{thm:sem}).
-\item \emph{the Distributed Execution Model and the Atomic Execution Model.} The worker computed $\hat w$ on its view; while it did, another executor wrote a second request to the client. That message is an arrival: the read of the first request is applied to the actual payload and leaves the second in place (Theorem~\ref{thm:dt}), and the commit is applied as one Atomic Execution Model commit (Theorem~\ref{thm:applicable}). The service request becomes visible to the service only with the commit.
+\item \emph{The Typed Program Model.} The commit conforms because $\hat w$ is in the translation (Theorem~\ref{thm:sp}, item 1); its type is preserved (Theorem~\ref{thm:sem}).
+\item \emph{The Distributed and the Atomic Execution Model.} The worker computed $\hat w$ on its view; while it did, another executor wrote a second request to the client. That message is an arrival: the read of the first request is applied to the actual payload and leaves the second in place (Theorem~\ref{thm:dt}), and the commit is applied as one atomic commit (Theorem~\ref{thm:applicable}). The service request becomes visible to the service only with the commit.
 \item \emph{Worker failure.} Had the worker failed before committing, nothing would have happened: the right is revoked, a new worker acquires, observes both requests and the unchanged state $\mathit{Idle}$, and starts again. Had it failed after committing, the new worker observes $\mathit{Waiting}$ with the request already sent; the request is not sent again, because the transition that sends it starts only from $\mathit{Requested}$. What the program cannot know is whether the service has already acted; that is the service's contract, not the machine's.
 \item \emph{Restore.} If the history is restored to before the commit, the state is the replay of the prefix, which decodes to a state reached by permitted edges (Theorem~\ref{thm:sp}, item 2), and the invariant holds there (item 4). The service request is withdrawn from the retained history, but the service may already have acted on it: restore does not reverse external effects.
 \end{enumerate}
-The example is an illustration composed from the cited theorems; the mechanized evidence for the Standard Program Model is the program run of Section~\ref{sec:verification} (a two-state program with state-changing and state-preserving handlers).
+The example is an illustration composed from the cited theorems; the mechanized evidence for the Standard Program Model is the program run of Table~\ref{tab:runs} (a two-state program with state-changing and state-preserving handlers).
 
 \subsection{A composition of programs}\label{sec:e2e}
-This section follows a mechanized run from the bootstrap to a composed system: the composition run (\lean{Entelia/Core/Runs/Composition.lean}{Core/Runs/Composition.lean}). Its five types are Standard Programs: User, Root as the Generic Registry witness, the Generic Provider witness, a requester $A$ and a child $B$. In the running example, $B$ plays the consumer created on demand.
+This subsection follows a mechanized run from the bootstrap to a composed system: the composition run (\lean{Entelia/Core/Runs/Composition.lean}{Core/Runs/Composition.lean}). Its five types are Standard Programs: User, Root as the Generic Registry witness, the Generic Provider witness, a requester $A$ and a child $B$. In the running example, $B$ plays the consumer created on demand.
 
 \begin{table}[htbp]
 \centering\small
 \begin{tabularx}{\linewidth}{@{}l Y Y@{}}
-\toprule Phase & What happens (Concrete Execution Model transitions from the bootstrap) & Model and result \\\midrule
+\toprule Phase & What happens, from the bootstrap & Model and result \\\midrule
 Initialization & $u$ writes $\mathsf{create}(1,1)$ and $\mathsf{create}(2,2)$ on $e_0^+$; Root creates $P$ (entry $1\mapsto e_1^+$) and $A$ (entry $2\mapsto e_2^+$, reference $\operatorname{Endpoint}(e_2^-)$, the creator's environment). & Registry Create; typed creation; contract R.\\
 Discovery & $A$ writes $\mathsf{lookup}(1)$ through $e_2^-$; Root answers by a fresh binding across $e_1^+$: $g^+$ to $A$, $g^-$ to $P$, $\mathsf{ok}[g^+]$ on $e_2^+$. & Duplicate and Transfer in one commit (the Atomic Execution Model); discovery by lookup.\\
 Provisioning & $A$ reads the answer, records $g^+$, writes $\mathsf{prov}(1)$ through it; $P$ spawns $B$ with $\operatorname{Pending}(f_5^-)$, hands $f_5^+$ to $A$ over $g^-$, answers $\mathsf{ok}[f_5^+]$. & Provisioning effect; typed child and exact capabilities; contract P.\\
@@ -1337,7 +1346,7 @@ Delivery & $A$ records $f_5^+$, duplicates across $e_2^-$, transfers the new end
 Acceptance and use & $B$ reads $\mathsf{env}(d^+)$ through $f_5^-$, records $\operatorname{Endpoint}(d^+)$, writes $\mathsf{lookup}(1)$ through $d^+$, which reaches Root. & Acceptance; persistent access.\\
 \bottomrule
 \end{tabularx}
-\caption{Run C: 20 Concrete Execution Model transitions, no restore. Observation points $j_L=10$, $j_P=15$, delivery at 17, acceptance at 19, $j=20$.}
+\caption{The composition run: 20 transitions of the Concrete Execution Model, no restore. Observation points $j_L=10$, $j_P=15$, delivery at 17, acceptance at 19, $j=20$.}
 \label{tab:runc}
 \end{table}
 
@@ -1346,7 +1355,7 @@ Acceptance and use & $B$ reads $\mathsf{env}(d^+)$ through $f_5^-$, records $\op
 \paragraph{Failure, restore and lifecycle.} This run has no failure. Two other runs cover what it omits. In the runtime registry run (\lean{Entelia/Core/Runs/RuntimeRegistry.lean}{Core/Runs/RuntimeRegistry.lean}) a provider creates a registry $Q$ at run time with a nonempty initial table, $Q$ answers a lookup, a restore drops that commit, and another worker redoes it; contracts P and R, the exact capabilities of the registry child, the consistency of $Q$ and discovery after the restore are applied across the restore. In the external provisioning run (\lean{Entelia/Core/Runs/ExternalProvisioning.lean}{Core/Runs/ExternalProvisioning.lean}) a provider creates a child for an external request with exactly its granted endpoints, the child returns its endpoints and terminates in a fresh activation from a closed view, and the provider provisions again. Together the runs show the hypotheses of the general theorems satisfiable in situations with dynamic creation, restore, worker replacement and independent lifecycle; they are not exhaustive.
 
 \subsection{An agent system}\label{sec:agent}
-This section is not normative and describes no implemented product. It shows how an agent system is composed from the standard interfaces of SEL (Section~\ref{sec:sel}) over the model as released, with no new definition or theorem. The guarantees it invokes are those of the cited results under their hypotheses; the scenario as a whole is not one mechanized run, although each of its steps has the shape of one of SEL's realization runs (Table~\ref{tab:sel-runs}).
+This subsection is not normative and describes no implemented product. It shows how an agent system is composed from the standard interfaces of SEL (Section~\ref{sec:sel}) over the model as released, with no new definition or theorem. The guarantees it invokes are those of the cited results under their hypotheses; the scenario as a whole is not one mechanized run, although each of its steps has the shape of one of SEL's realization runs (Table~\ref{tab:sel-runs}).
 
 \begin{enumerate}
 \item \emph{A user's environment.} A person signs in through an application. The application sends a $\mathsf{createSession}$ request with the person's credential to a Session Provider; the provider checks $\operatorname{Auth}$ and $\operatorname{Allow}$ and builds a Session: a standard registry $R$ whose table holds exactly the services the person is allowed, and a User executor $U$ bound to the person's principal, holding $R$'s admin end. Nothing in the Session is privileged: $R$ and $U$ are ordinary executors, and authority is the endpoints they hold.
@@ -1360,13 +1369,13 @@ This section is not normative and describes no implemented product. It shows how
 \item \emph{Worker failure.} If $a$'s worker fails, its right is revoked and another worker acquires $a$ from its committed state: its work state, its outstanding calls and its connections remain, and replies to its outstanding calls are read by whichever activation comes next. If the Model service's worker fails after calling the model but before committing, no result is recorded; for a non-repeatable function the open intent is answered $\mathsf{uncertain}$ rather than invoked again ($H_{\mathrm{NR}}$, and the clause of justified uncertainty).
 \item \emph{Restore.} An administrator can restore the machine to an earlier journal prefix, recovering an earlier configuration of agents, connections and states. The restore applies to the whole machine and ends every right; it does not undo external effects or revoke credentials already issued.
 \end{enumerate}
-What the journal shows afterwards is not only which responses the agent received, but in which environment, for which principal and with which capabilities it acted. What it does not show are the operational events and uncommitted calls of Table~\ref{tab:histories}.
+What the journal shows afterwards is not only which responses the agent received, but in which environment, for which principal and with which capabilities it acted. What it does not show are the operational events and uncommitted calls of Table~\ref{tab:histories}. The next section states precisely which of these guarantees are proved and which are assumed.
 
 \section{Verification and Guarantees}\label{sec:verification}
-The release is a formal specification mechanized in Lean~4 (\id{v4.35.0}, no external library), not a verification of a distributed implementation. Its evidence has three forms: definitions and structural invariants; general theorems with explicit hypotheses; and concrete runs showing that those hypotheses can be met together.
+The release is a formal specification mechanized in Lean~4 (\id{v4.35.0}, no external library), not a verification of a distributed implementation. Its evidence has three forms: definitions and structural invariants; general theorems with explicit hypotheses; and concrete runs showing that those hypotheses can be met together. This section describes the evidence and then collects what the model guarantees and what it assumes.
 
 \subsection{Proof architecture}
-The proofs follow the construction. The Foundations prove locality and resource invariants; the Atomic Execution Model proves validity, replay and identity and relates commits to Foundation paths; the Distributed Execution Model proves the view relation and realizability and projects distributed runs to Atomic Execution Model (Theorem~\ref{thm:dem-safety}), so that every Atomic Execution Model result applies to reachable Distributed Execution Model states; the Typed Program Model proves typed guarantees under conformance; the Concrete Execution Model specializes them and adds names and message accounting; Core derives composition from the lower results and the role contracts; SEL proves its library theorems from Core's run notions, retained histories and message provenance, and proves each witness's contract in general. This is why neither Core nor SEL needs a new proof of distributed execution semantics for each application, and why a new standard service needs a witness or a hypothesis, not a new theory.
+The proofs follow the construction. The Foundations prove locality and resource invariants; the Atomic Execution Model proves validity, replay and identity and relates commits to Foundation paths; the Distributed Execution Model proves the view relation and realizability and projects distributed runs to atomic ones (Theorem~\ref{thm:dem-safety}), so that every result of the Atomic Execution Model applies to reachable distributed states; the Typed Program Model proves typed guarantees under conformance; the Concrete Execution Model specializes them and adds names and message accounting; Core derives composition from the lower results and the role contracts; SEL proves its library theorems from Core's run notions, retained histories and message provenance, and proves each witness's contract in general. This is why neither Core nor SEL needs a new proof of distributed execution semantics for each application, and why a new standard service needs a witness or a hypothesis, not a new theory.
 
 \subsection{Verification status of the results}
 Every result this report cites has one of six statuses:
@@ -1382,7 +1391,7 @@ Every result this report cites has one of six statuses:
 Appendix~\ref{app:status} gives the status of each principal result, with its Lean declaration and file.
 
 \subsection{Realization witnesses}
-Realization evidence is representative, not exhaustive. Besides the Foundation, the Atomic Execution Model, the Distributed Execution Model, the Typed Program Model and Concrete Execution Model runs, Core has a program run, a bootstrap run and five composition runs (Table~\ref{tab:runs}), and SEL has runs covering its acceptance criteria and its interface realizations (Table~\ref{tab:sel-runs}). They show that the hypotheses can be satisfied together, not that any future implementation is correct. A general contract does not oblige its witness to implement everything the contract permits; the specification records each witness's scope.
+Realization evidence is representative, not exhaustive. Besides the runs of the lower models, from the Foundations to the Concrete Execution Model, Core has a program run, a bootstrap run and five composition runs (Table~\ref{tab:runs}), and SEL has runs covering its acceptance criteria and its interface realizations (Table~\ref{tab:sel-runs}). They show that the hypotheses can be satisfied together, not that any future implementation is correct. A general contract does not oblige its witness to implement everything the contract permits; the specification records each witness's scope.
 
 \begin{table}[htbp]
 \centering\small
@@ -1390,11 +1399,11 @@ Realization evidence is representative, not exhaustive. Besides the Foundation, 
 \toprule Run & Scenario & Evidence of realizability \\\midrule
 Program & A User sends input to a two-state program; state-changing and state-preserving handlers consume events in one commit. & Standard Program translation, graph and invariant results.\\
 Bootstrap & User--Root administrative channel, Create, Register, Lookup, and refused requests. & Ordinary program management, ownership and request provenance.\\
-A: Provisioning & Registry and provider with granted access and child use. & Initial ownership, discovery and provisioning effects, refusal.\\
-B: Runtime Registry & A dynamically created registry with a nonempty initial table; restore and worker replacement. & Registration consistency, initialization and retained history.\\
-C: Composition & Lookup of a provider, creation with handover, requester-selected environment, acceptance and use. & The actual composition theorem and environment correctness.\\
-D: Combined Roles & One executor satisfies both registry and provider roles. & Role composition under the witness's request-class conditions.\\
-E: External Provisioning & External creation, return of endpoints, fresh-activation termination and later provisioning. & Actual external effect, exact child ownership and independent lifecycle.\\
+Provisioning & Registry and provider with granted access and child use. & Initial ownership, discovery and provisioning effects, refusal.\\
+Runtime Registry & A dynamically created registry with a nonempty initial table; restore and worker replacement. & Registration consistency, initialization and retained history.\\
+Composition & Lookup of a provider, creation with handover, requester-selected environment, acceptance and use. & The actual composition theorem and environment correctness.\\
+Combined Roles & One executor satisfies both registry and provider roles. & Role composition under the witness's request-class conditions.\\
+External Provisioning & External creation, return of endpoints, fresh-activation termination and later provisioning. & Actual external effect, exact child ownership and independent lifecycle.\\
 \bottomrule
 \end{tabularx}
 \caption{Core's representative runs, as the specification records them. The corresponding Lean modules are in \id{Core/Runs/}.}
@@ -1421,9 +1430,9 @@ Table~\ref{tab:guarantees} collects in one place what the model guarantees and u
 \bottomrule\endfoot
 Endpoint ownership, linearity & every legal state & Level 1; Thm.~\ref{thm:structural}\\
 Private-state isolation & no direct access by another executor's step; not confidentiality & Level 1; Thm.~\ref{thm:structural}\\
-Atomic execution & the formal commit unit; no intermediate state observable & Level 1; Atomic Execution Model\\
+Atomic execution & the formal commit unit; no intermediate state observable & Level 1; Section~\ref{sec:em}\\
 Replay and restore & the machine state $M$ from the initial state and the retained journal; restore to committed prefixes. The restore generation $\eta$ is kept separately: two restores to the same prefix give the same $M$ and $J$ but different generations & Level 1; Thm.~\ref{thm:em}\\
-Rights and issued identities & Distributed Execution Model state, not part of the journal: restore ends every right, issued right identities are never reissued, also across restore & Level 1; Thm.~\ref{thm:dem-safety}\\
+Rights and issued identities & state of the Distributed Execution Model, not part of the journal: restore ends every right, issued right identities are never reissued, also across restore & Level 1; Thm.~\ref{thm:dem-safety}\\
 Identity across reuse & allocation identities with generations & Level 1; Thm.~\ref{thm:em}\\
 Local-to-global realization & admissible local executions under a held right & Level 1; Thm.~\ref{thm:applicable}\\
 At-most-once commit & per commit identity $(x,n)$; not per external request or effect & Level 1; Thm.~\ref{thm:dem-safety}\\
@@ -1439,7 +1448,7 @@ Resolution, admin ends, member records & standard registries meeting their contr
 Confinement of capabilities & conditional on the transfer hypothesis over a segment; logical only & Level 3; Thm.~\ref{thm:confinement}\\
 Physical durability and atomicity of storage & not guaranteed by the model & implementation obligation\\
 Detection of worker failure, timing of revoke & not modelled; revoke is an abstract transition & implementation policy\\
-Progress, scheduling, fairness, termination & not guaranteed; conditional results only & assumptions (Worker semantics)\\
+Progress, scheduling, fairness, termination & not guaranteed; conditional results only & assumptions (the specification's worker semantics)\\
 Exactly-once external effects & not guaranteed; a repeated computation may repeat an effect, restore does not undo one & external assumption\\
 Consensus or replication protocol & not specified & realization\\
 Authentication and authorization decisions & made outside Entelia; SEL makes them checkable ($\operatorname{Auth}$, $\operatorname{Allow}$, principal binding, grounded answers) but does not make them; Core's acceptance policies are developer policies & external relations; $H_{\mathrm{auth}}$, $H_{\mathrm{cred}}$\\
@@ -1449,7 +1458,7 @@ Correctness of models, tools, MCP servers, storage, people & not established; a 
 Revocation of credentials, scopes, delegations & not provided; a restore does not revoke external grants & not in the model\\
 \end{longtable}
 
-Four distinctions recur and are worth stating once. \emph{Safety is not correctness}: a legal execution may implement a bad policy. \emph{Recovery is not irreversible execution}: a worker failure loses no committed state, but a restore deliberately discards committed history, and at-most-once application of a commit is not at-most-once external action. \emph{Applicability is not progress}: an applicable commit need not be submitted. \emph{Composition is not central administration}: a registry is a local naming program, a provider a program that creates children; neither can forcibly end another executor. \emph{A grounded answer is not a correct answer}: SEL ties a reply to its call and to a recorded result, and an authorization answer to the relations it reports, but what an external model, tool or identity provider returns is its own contract.
+Five distinctions recur and are worth stating once. \emph{Safety is not correctness}: a legal execution may implement a bad policy. \emph{Recovery is not irreversible execution}: a worker failure loses no committed state, but a restore deliberately discards committed history, and at-most-once application of a commit is not at-most-once external action. \emph{Applicability is not progress}: an applicable commit need not be submitted. \emph{Composition is not central administration}: a registry is a local naming program, a provider a program that creates children; neither can forcibly end another executor. \emph{A grounded answer is not a correct answer}: SEL ties a reply to its call and to a recorded result, and an authorization answer to the relations it reports, but what an external model, tool or identity provider returns is its own contract.
 
 \paragraph{Dimensions of reliability.} The project's goal of reliability (Table~\ref{tab:goals}) has several dimensions, and the model addresses them unequally (Table~\ref{tab:reliability}). It is strongest on safety, gives the logical part of durability and recovery, and states liveness only conditionally; operation under bounded resources is outside it.
 
@@ -1460,7 +1469,7 @@ Four distinctions recur and are worth stating once. \emph{Safety is not correctn
 Safety & The system never enters an illegal state: ownership, legal and atomic executions, at-most-once commits & Model (Level~1; Levels~2 and~3 under hypotheses)\\
 Durability & Committed state is kept within the failure model of the storage & Model assumes atomic durable commits; storage is a realization obligation\\
 Recoverability & After a failure, the last committed state is reconstructed and execution resumes & Model: replay, revoke and acquisition; realization: failure detection, restart\\
-Liveness and availability & Work proceeds; the system keeps serving under partial failure & Model: conditional results only (Worker semantics); realization: scheduling, failure detection, resource management\\
+Liveness and availability & Work proceeds; the system keeps serving under partial failure & Model: conditional results only (the specification's worker semantics); realization: scheduling, failure detection, resource management\\
 Resource-bounded operation & Overload is controlled and essential functions kept when resources are scarce & Not in the model; an operational model and implementation evidence are needed\\
 \bottomrule
 \end{tabularx}
@@ -1468,14 +1477,14 @@ Resource-bounded operation & Overload is controlled and essential functions kept
 \label{tab:reliability}
 \end{table}
 
-\paragraph{Three histories.} What the journal reconstructs should not be confused with everything that happened. Three histories are distinct (Table~\ref{tab:histories}). The committed journal defines the logical state, and replay, restore and provenance are stated over it. Acquisitions, releases and revokes are Distributed Execution Model transitions, but they are not journal entries, and worker failures, retries, timing and resource use are not modelled at all. Calls to external services and their responses are part of the logical history only if they are committed. In particular, a computation lost with its worker, a model call made before a failed commit, and the branch of history discarded by a restore are absent from the journal. Reconstructing the state and auditing what actually happened are different requirements; a realization serving critical applications may keep a separate append-only operational record, which is outside the model.
+\paragraph{Three histories.} What the journal reconstructs should not be confused with everything that happened. Three histories are distinct (Table~\ref{tab:histories}). The committed journal defines the logical state, and replay, restore and provenance are stated over it. Acquisitions, releases and revokes are transitions of the Distributed Execution Model, but they are not journal entries, and worker failures, retries, timing and resource use are not modelled at all. Calls to external services and their responses are part of the logical history only if they are committed. In particular, a computation lost with its worker, a model call made before a failed commit, and the branch of history discarded by a restore are absent from the journal. Reconstructing the state and auditing what actually happened are different requirements; a realization serving critical applications may keep a separate append-only operational record, which is outside the model.
 
 \begin{table}[htbp]
 \centering\small
 \begin{tabularx}{\linewidth}{@{}l Y Y@{}}
 \toprule History & Contents & In the model \\\midrule
 Committed journal & committed executions: state changes, messages, resource changes & yes (the Atomic Execution Model); defines the logical state\\
-Operational trace & acquisitions, releases, revokes, worker failures, retries, timing and resource use & rights only, as Distributed Execution Model state; the rest not modelled\\
+Operational trace & acquisitions, releases, revokes, worker failures, retries, timing and resource use & rights only, as state of the Distributed Execution Model; the rest not modelled\\
 External-effect trace & calls to models, services and tools, and their responses & only what is committed\\
 \bottomrule
 \end{tabularx}
@@ -1484,11 +1493,12 @@ External-effect trace & calls to models, services and tools, and their responses
 \end{table}
 
 
+\FloatBarrier
 \section{Discussion and Limitations}\label{sec:discussionmain}
-This section relates Entelia to the concepts it builds on and to existing systems, says what the model implies for realizations, and states what remains open. The limits of the guarantees themselves are in Section~\ref{sec:guarantees}.
+This section relates Entelia to the concepts it builds on and to existing systems, says what the model implies for realizations and what it leaves to them, and concludes. The limits of the guarantees themselves are in Section~\ref{sec:guarantees}.
 
 \subsection{Conceptual foundations and positioning}\label{sec:positioning}
-Entelia brings together established concepts from concurrent computation, process calculi, capability systems, transaction processing and distributed systems. It does not introduce another general theory of computation. Its aim is a common mathematical execution contract for independently defined programs whose state, communication structure and execution must remain recoverable while their physical realization changes. This section introduces the concepts through which Entelia can be understood, states how each one is taken up and made precise in the models, and identifies the problems the construction addresses and the properties it proves. Table~\ref{tab:lineage} summarizes the correspondence and Figure~\ref{fig:lineage} shows it; Section~\ref{sec:related} compares Entelia with concrete execution systems.
+Entelia brings together established concepts from concurrent computation, process calculi, capability systems, transaction processing and distributed systems. It does not introduce another general theory of computation. Its aim is a common mathematical execution contract for independently defined programs whose state, communication structure and execution must remain recoverable while their physical realization changes. This subsection recalls the concepts through which Entelia can be understood, states how the models take up each one and make it precise, and names the problems they address and the properties they prove. Table~\ref{tab:lineage} summarizes the correspondence and Figure~\ref{fig:lineage} shows it; Section~\ref{sec:related} compares Entelia with concrete execution systems.
 
 \begin{table}[htbp]
 \centering\small
@@ -1506,7 +1516,7 @@ Durable computation & recovery of progress after failure \cite{transactors,rsm,b
 Service composition & composition of independent services & common composition and interoperability contracts in Entelia-Core and SEL\\
 \bottomrule
 \end{tabularx}
-\caption{Established concepts and what Entelia defines and proves with them. The right column is the subject of the later sections; the left columns claim no reduction of those theories to Entelia or the converse.}
+\caption{Established concepts and what Entelia defines and proves with them. The right column is the subject of the preceding sections; the left columns claim no reduction of those theories to Entelia or the converse.}
 \label{tab:lineage}
 \end{table}
 
@@ -1527,7 +1537,7 @@ Service composition & composition of independent services & common composition a
 \node[mod] (m1) at (7.6,3.75) {Foundations $\M_0$--$\M_5$\\\scriptsize transitions, ownership, channels};
 \node[mod] (m2) at (7.6,2.05) {Atomic Execution Model\\\scriptsize atomic commits, journal, restore};
 \node[mod] (m3) at (7.6,0.35) {Distributed Execution Model\\\scriptsize rights, local views, realization};
-\node[mod] (m4) at (7.6,-1.35) {the Typed Program Model, the Concrete Execution Model, Core, SEL\\\scriptsize programs, composition, interoperability};
+\node[mod] (m4) at (7.6,-1.35) {Programs, composition, standards\\\scriptsize programs, composition, interoperability};
 \draw[lnk] (c1.east) -- (m1.west);
 \draw[lnk] (c2.east) -- (m1.west);
 \draw[lnk] (c3.east) -- (m1.west);
@@ -1565,7 +1575,7 @@ Transaction processing uses atomicity so that intermediate states of an operatio
 Local action and abstract separation logic relate an action on part of a resource to its effect on a larger state: a local action is determined by its footprint and extends by framing \cite{localaction}. The Foundations' frame property (an execution of one executor leaves the private data of the others untouched) is a locality property of this kind. The Distributed Execution Model addresses a further problem: a worker computes over time, and the global state changes meanwhile. After a worker observes an executor, other executors may append messages to its channels and transfer endpoints to it. Validation against an unchanged global version would reject the proposed execution because the observed state is no longer current (Section~\ref{sec:dem}). Entelia instead defines the relation between the earlier local view and the current global state. Exclusive execution rights keep competing computations from changing the executor's own data, and the resource rules bound the interference others can cause. The local-to-global realization theorems state that an admissible execution computed from the local view is realized as a legal execution of the current global state, keeping the arrivals the worker did not observe, and that its commit is applicable under the held right (Theorems~\ref{thm:dt} and~\ref{thm:applicable}). In separation-logic terms the frame grows during the computation in a constrained way, and the theorems identify the growth the Foundations permit as harmless. The result needs no deterministic program, does not assert that arbitrary concurrent changes commute, and does not guarantee that a commit eventually occurs. Its significance is that permitted interference alone never invalidates an admissible local computation: a worker need not recompute because other executors made progress, nor replicate the global state or wait for others to quiesce. This is one of the central results of the construction. No formal relation between Entelia and separation logic is established in this report.
 
 \subsubsection*{Distributed objects, virtual actors and durable computation}
-Distributed object systems separate an object's identity from where it runs \cite{liskov,emerald}, and virtual actor systems such as Orleans separate long-lived logical entities from their temporary activations \cite{orleans}. An executor is such a logical entity; its activation is a Distributed Execution Model right, held by a worker and revocable. Leases bound how long a holder keeps a right \cite{grayleases}; in Entelia revoke is abstract, so leases and failure detection belong to a realization, which may use them as a witness of revocation. Formal models of stateful computation under failure are the closest relatives. Transactors compose components whose distributed state stays globally consistent in unreliable environments \cite{transactors}; reliable state machines give a programming model for cloud services with a formal treatment of failure transparency \cite{rsm}; Beldi composes fault-tolerant, transactional stateful serverless functions \cite{beldi}; durable functions have a formal semantics \cite{burckhardt} and an efficient distributed engine \cite{netherite}. Together they show that a formal program model can lead to a practical execution system.
+Distributed object systems separate an object's identity from where it runs \cite{liskov,emerald}, and virtual actor systems such as Orleans separate long-lived logical entities from their temporary activations \cite{orleans}. An executor is such a logical entity; its activation is the period of an execution right, held by a worker and revocable. Leases bound how long a holder keeps a right \cite{grayleases}; in Entelia revoke is abstract, so leases and failure detection belong to a realization, which may use them as a witness of revocation. Formal models of stateful computation under failure are the closest relatives. Transactors compose components whose distributed state stays globally consistent in unreliable environments \cite{transactors}; reliable state machines give a programming model for cloud services with a formal treatment of failure transparency \cite{rsm}; Beldi composes fault-tolerant, transactional stateful serverless functions \cite{beldi}; durable functions have a formal semantics \cite{burckhardt} and an efficient distributed engine \cite{netherite}. Together they show that a formal program model can lead to a practical execution system.
 
 Entelia shares the aim of preserving logical computation independently of the physical resources that realize it, and differs in what is persistent and what is recovered. Its execution contract is stated in terms of an executor's private state, owned endpoints, local view and execution right: workers submit executions instead of exposing their computation, so the machine interprets no programming language, executes no particular workflow representation and does not reproduce the computation that produced a result. This matters for computations that use nondeterministic external services such as language models. A result is recovered exactly when it is part of a durable commit, recorded in committed data or a committed message together with the transition it leads to; replay then reconstructs it without invoking the service again. A result computed but not committed is lost with its worker, and an external operation performed before a commit that fails is outside the recovery guarantee: repetition, deduplication and the correctness of external effects belong to the contracts of the services concerned (Table~\ref{tab:guarantees}).
 
@@ -1603,10 +1613,10 @@ Resource-bounded, multi-environment execution on a shared engine & to be shown b
 \label{tab:novelty}
 \end{table}
 
-Entelia claims no new general theory of computation, no expressiveness advantage over existing models and no priority for the principles it combines; a useful execution machine does not need a new theory, and selecting established principles precisely and making their combination explicit is itself the work. Nor does the formalization establish the performance, availability or physical durability of an implementation. It establishes the mathematical conditions under which a realization preserves the stated structural and program-level guarantees, and leaves programming languages, physical placement, storage, scheduling and external functionality to implementations. The following sections develop the construction formally, beginning with the system model.
+Entelia claims no new general theory of computation, no expressiveness advantage over existing models and no priority for the principles it combines; a useful execution machine does not need a new theory, and selecting established principles precisely and making their combination explicit is itself the work. Nor does the formalization establish the performance, availability or physical durability of an implementation. It establishes the mathematical conditions under which a realization preserves the stated structural and program-level guarantees, and leaves programming languages, physical placement, storage, scheduling and external functionality to implementations.
 
 \subsection{Related systems}\label{sec:related}
-Section~\ref{sec:positioning} relates Entelia to the concepts it draws on. This section compares it with execution systems that persist the progress of long-running code (Section~\ref{sec:systems}) and discusses what the model implies for realizations (Section~\ref{sec:discussion}). A systematic comparison of expressiveness and performance is outside this report.
+This subsection compares Entelia with execution systems that persist the progress of long-running code, and then discusses what the model implies for realizations. A systematic comparison of expressiveness and performance is outside this report.
 
 \subsubsection*{Execution systems}\label{sec:systems}
 Systems that persist the progress of long-running code fall into four groups: durable workflow and function engines, persistent and virtual actors, general durable runtimes, and agent orchestration frameworks. Table~\ref{tab:systems} lists representative open-source and source-available systems by their primary abstraction, recovery mechanism and licence, as described in their own documentation on the date of this report; it is a conceptual classification, not a ranking of maturity or performance, and the systems change quickly.
@@ -1685,7 +1695,7 @@ The scope of restore matters as much. Journal and restore are defined for the wh
 \paragraph{Retained history.} Replay, restore and provenance are stated over the retained journal. A realization may snapshot, compact or archive the journal. A correct snapshot keeps the current state, but only under a preservation contract of its own: what is kept is a property of that contract, not of the model, and compaction may narrow which prefixes can be restored and which origins can be shown.
 
 \subsection{Conclusion}\label{sec:conclusion}
-Entelia gives a mathematical construction for distributed execution of arbitrary programs and for their composition into systems, with structural safety for every legal run and program and composition guarantees under stated conformance and composition hypotheses. Each model answers one part of the problem of Section~\ref{sec:problem}: the Foundations fix resource and authority structure; the Atomic Execution Model makes executions atomic and history replayable; the Distributed Execution Model preserves that semantics under independent workers and asynchronous change, by realizing executions computed on earlier views; Typed Program Model separates program meaning from structural legality; the Concrete Execution Model fixes the concrete execution and messaging contract; and Core expresses system management as ordinary programs. The Standard Program Model connects event-driven state machines to this contract without a new execution model per domain. The Standard Executor Library then fixes, as ordinary programs and contracts, what independently developed sessions, agents, tools and services must agree on: one call protocol and one tool contract for every external function, standard registries, principal-bound user ingress, authorization and user interaction as services, scoped workspaces, under the external hypotheses it states.
+Entelia gives a mathematical construction for distributed execution of arbitrary programs and for their composition into systems, with structural safety for every legal run and program and composition guarantees under stated conformance and composition hypotheses. Each model answers one part of the problem of Section~\ref{sec:problem}: the Foundations fix resource and authority structure; the Atomic Execution Model makes executions atomic and history replayable; the Distributed Execution Model preserves that semantics under independent workers and asynchronous change, by realizing executions computed on earlier views; the Typed Program Model separates program meaning from structural legality; the Concrete Execution Model fixes the concrete execution and messaging contract; and Core expresses system management as ordinary programs. The Standard Program Model connects event-driven state machines to this contract without a new execution model per domain. The Standard Executor Library then fixes, as ordinary programs and contracts, what independently developed sessions, agents, tools and services must agree on: one call protocol and one tool contract for every external function, standard registries, principal-bound user ingress, authorization and user interaction as services, scoped workspaces, under the external hypotheses it states.
 
 What v0.1.2 establishes is that the rules by which applications execute, communicate, obtain capabilities, compose, recover and interoperate are explicit, reusable and mechanically checked, with their hypotheses stated, from the resource machines to the standard library a developer builds on. It is the baseline for application systems, and it fixes the responsibilities that any realization must meet: the engine's execution contract, and the external hypotheses of SEL's services.
 
@@ -1709,17 +1719,17 @@ $e^+,e^-$; $p,\bar p$ & the endpoints of channel $e$; an endpoint and its comple
 $o$, $h$, $\Gamma$ & ownership, directional payloads, private data\\
 $O_a$, $V_a(M)$ & endpoints owned by $a$; context of $a$\\
 $\ell$ & common computation relation\\
-$k=(M,J,\eta)$ & Atomic Execution Model state: Foundation state, journal, generation\\
+$k=(M,J,\eta)$ & state of the Atomic Execution Model: Foundation state, journal, generation\\
 $\operatorname{at}(\eta,i,n)$ & allocation identity: generation, record, step\\
 $\operatorname{Executable}(k)$, $\bar V_a$ & executable executors; context declared by an empty commit\\
-$e=(k,\operatorname{Right},\operatorname{Issued})$ & Distributed Execution Model state\\
+$e=(k,\operatorname{Right},\operatorname{Issued},F)$ & state of the Distributed Execution Model\\
 $(w,x,n,\Lambda,j)$ & a right: worker, right identity, count, view, observation position\\
 $\Lambda=(d,O^\Lambda,h^\Lambda)$, $\sim$ & local view; agreement of views\\
 $\operatorname{Arr}$, $\operatorname{Rel}$ & arrivals; view relation (Def.~\ref{def:rel})\\
 $\operatorname{LExec}$, $\operatorname{LExec}_n$ & local execution; admissible at count $n$\\
 $\operatorname{Realize}$, $\rho$, $\operatorname{TermCond}$ & realization of a local execution, its renaming, the termination condition\\
-$\mathcal T$, $S_\tau$, $\operatorname{dec}$, $\mathcal B_\tau$ & Typed Program Model types, state spaces, decoder, program relations\\
-$(x,n,i)$ & Concrete Execution Model prescribed channel name\\
+$\mathcal T$, $S_\tau$, $\operatorname{dec}$, $\mathcal B_\tau$ & types of the Typed Program Model, state spaces, decoder, program relations\\
+$(x,n,i)$ & prescribed channel name of the Concrete Execution Model\\
 $\operatorname{Prov}(\Lambda,\rho,m,v,G)$ & provisioning policy\\
 $\operatorname{ent}$, $\operatorname{Res}$, $D_r$ & registry table, reserved endpoints, table of registry $r$\\
 $\operatorname{ans}$ & answer interpretation of a protocol\\
@@ -1731,7 +1741,7 @@ $\operatorname{Auth}$, $\operatorname{Allow}$, $\operatorname{BoundAuthorized}$ 
 $\mathit{Mgmt}$, $\operatorname{Fwd}$, $\Delta$ & admin ends, forwarding policy and descriptions of a standard registry\\
 $\mathit{scope}$, $\sqsubseteq$, $\operatorname{within}$ & a Workspace service's scope record, scope order, operation-in-scope relation\\
 $K$, $H$ & protected channels and permitted holders of the confinement theorem\\
-$H_{\mathcal F_T}$, $H_{\mathrm{NR}}$, $H_{\mathrm{ops}}$, $H_{\mathrm{MCP}}$, $H_{\mathrm{auth}}$, $H_{\mathrm{cred}}$, $H_K$, $H_W$, $H_S$, $H_{\mathrm{pure}}$ & SEL's external hypotheses (Section~\ref{sec:sel-guarantees})\\
+$H_{\mathcal F_T}$, $H_{\mathrm{NR}}$, $H_{\mathrm{ops}}$, $H_{\mathrm{MCP}}$, $H_{\mathrm{auth}}$, $H_{\mathrm{cred}}$, $H_K$, $H_W$, $H_S$, $H_{\mathrm{scope}}$, $H_{\mathrm{pure}}$, $H_{\mathrm{svc}}$ & SEL's external hypotheses (Section~\ref{sec:sel-guarantees})\\
 \end{longtable}
 
 \paragraph{Figure conventions.} In state figures, amber cells are coordinates changed by the step shown, blue cells newly created ones, gray cells unchanged ones; dashed frames mark the selected executor's datum. In the system figures, blue boxes are states, green boxes resources, gold boxes history and gray boxes control; green lines are newly created connections; lines between executors are channels, not data flow.
@@ -1746,23 +1756,26 @@ MCP & Model Context Protocol; in SEL only through an adapter Tool\\
 \end{tabularx}
 
 \section{Operation definitions}\label{app:ops}
-The Foundation rules are in Table~\ref{tab:rules}. The Atomic Execution Model and Distributed Execution Model transitions are:
+The Foundation rules are in Table~\ref{tab:rules}. The transitions of the two execution models are:
 
 \noindent\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
 \toprule Transition & Premise & Effect \\\midrule
-Atomic Execution Model commit & $\operatorname{Exec}(M,a,\varepsilon,M')$, basis $(\eta,|J|)$ current & $M:=M'$; record $(\eta,\operatorname{Id}_J(a),\varepsilon)$ appended\\
-Atomic Execution Model empty commit & $a$ live; any context $\bar V$ & record $(a,(),\bar V)$ appended; $M$ unchanged\\
-Atomic Execution Model restore$(i)$ & $i\le|J|$ & $M:=\operatorname{replay}(M_{\mathrm{init}},J_{\le i})$, $J:=J_{\le i}$, $\eta:=\eta+1$\\
-Distributed Execution Model acquire & no right held; executor live and executable; $x\notin\operatorname{Issued}$ & $\operatorname{Right}(\mathrm{cre}):=(w,x,0,\Lambda,|J|)$ with $\Lambda=\operatorname{Observe}(k,a)$; $x$ added to $\operatorname{Issued}$\\
-Distributed Execution Model commit & right $(w,x,n,\Lambda,j)$ held; $\operatorname{LExec}_n(\Lambda,\hat w,\Lambda')$; $\operatorname{Realize}$ & Atomic Execution Model commit of the realized $w$; count $n+1$ and updated view, or right ended if $\Lambda'=\bot$\\
-Distributed Execution Model empty commit & right held & Atomic Execution Model empty commit with the right's view; count $n+1$\\
-Distributed Execution Model release, revoke & right held & right removed; $k$ unchanged\\
-Distributed Execution Model restore$(i)$ & as Atomic Execution Model & Atomic Execution Model restore; all rights removed; $\operatorname{Issued}$ kept\\
+\multicolumn{3}{@{}l}{\emph{Atomic Execution Model}}\\
+Commit & $\operatorname{Exec}(M,a,\varepsilon,M')$, basis $(\eta,|J|)$ current & $M:=M'$; record $(\eta,\operatorname{Id}_J(a),\varepsilon)$ appended\\
+Empty commit & $a$ live; any context $\bar V$ & record $(a,(),\bar V)$ appended; $M$ unchanged\\
+Restore$(i)$ & $i\le|J|$ & $M:=\operatorname{replay}(M_{\mathrm{init}},J_{\le i})$, $J:=J_{\le i}$, $\eta:=\eta+1$\\
+\addlinespace\multicolumn{3}{@{}l}{\emph{Distributed Execution Model}}\\
+Acquire & no right held; executor live and executable; $x\notin\operatorname{Issued}$ & $\operatorname{Right}(\mathrm{cre}):=(w,x,0,\Lambda,|J|)$ with $\Lambda=\operatorname{Observe}(k,a)$; $x$ added to $\operatorname{Issued}$\\
+Commit & right $(w,x,n,\Lambda,j)$ held; $\operatorname{LExec}_n(\Lambda,\hat w,\Lambda')$; $\operatorname{Realize}$ & atomic commit of the realized $w$; count $n+1$ and updated view, or right ended if $\Lambda'=\bot$\\
+Empty commit & right held & atomic empty commit with the right's view; count $n+1$\\
+Release, revoke & right held & right removed; $k$ unchanged\\
+Restore$(i)$ & as in the model above, and $i\notin F$ & the restore above; all rights removed; $\operatorname{Issued}$ kept; $F:=\{f\in F\mid f<i\}$\\
+Forget$(i)$ & $i\le|J|$ & $F:=F\cup\{i\}$; nothing else changes\\
 \bottomrule
 \end{tabularx}
 
 \section{Construction of the Foundations}\label{app:foundations}
-\paragraph{Problem.} An arbitrary state machine says nothing about which parts of a state a step may inspect or change. To answer question~1 of Section~\ref{sec:problem} for every program, the model must distinguish components, private data and access rights, and must restrict how access itself changes. The Foundations \cite{foundations} do this in six levels $\M_0,\dots,\M_5$.
+Section~\ref{sec:foundation} says why the model must distinguish components, private data and access rights, and must restrict how access itself changes; only then can question~1 of Section~\ref{sec:problem} be answered for every program. This appendix gives the refinement relation between the six machines $\M_0,\dots,\M_5$ of the Foundations \cite{foundations} and the first four of them. Section~\ref{sec:system} describes $\M_4$ and $\M_5$.
 
 \subsection{Refinement, and the two axes of the construction}
 \begin{definition}[One-step refinement]\label{def:refinement}
@@ -1823,10 +1836,10 @@ $\M_5$ & same as $\M_4$ & transitions & Topology changes only by local authority
 \foreach \n/\y/\a/\b in {
  $\M_0$/-5.05/{Abstract $D,\delta$}/{No distinguished resource frame},
  $\M_1$/-5.98/{Common relation on $(g,x)$}/{Exact realization in compatible $\M_0$},
- $\M_2$/-6.91/{Select an actor; frame other components}/{Ordinary execution frame (2.9)},
- $\M_3$/-7.84/{Private payload in the actor's coordinate}/{Private access (3.4)},
+ $\M_2$/-6.91/{Select an actor; frame other components}/{Ordinary execution frame},
+ $\M_3$/-7.84/{Private payload in the actor's coordinate}/{Private access},
  $\M_4$/-8.77/{Read/write by owned endpoint; valid topology}/{Validity and resource access},
- $\M_5$/-9.70/{Restrict topology changes to local authority}/{Linear ownership, locality, isolation (5.9--5.12)}}{
+ $\M_5$/-9.70/{Restrict topology changes to local authority}/{Linear ownership, locality, isolation}}{
  \node[anchor=west,font=\small\bfseries] at (0,\y) {\n};
  \node[anchor=west,font=\footnotesize,align=left,text width=53mm] at (1.7,\y) {\a};
  \node[anchor=west,font=\footnotesize,align=left,text width=56mm] at (7.6,\y) {\b};
@@ -1904,6 +1917,7 @@ Figure~\ref{fig:m03} compares a representative step at each of the first four le
 \label{fig:m03}
 \end{figure}
 
+\FloatBarrier
 \section{Verification status of the principal results}\label{app:status}
 Table~\ref{tab:status} gives the status of the principal results. Paths are relative to \texttt{lean/Entelia/}; a declaration's namespace is \texttt{Entelia.} followed by its top directory (\texttt{Foundation}, \texttt{Execution}, \texttt{Distributed}, \texttt{Specialized}, \texttt{CEM}, \texttt{Core}, \texttt{SEL}), and \id{Entelia.Core.StandardProgram} for the program theorems.
 
@@ -1915,7 +1929,7 @@ Table~\ref{tab:status} gives the status of the principal results. Paths are rela
 \endhead
 \bottomrule\endfoot
 Refinement chain (Thm.~\ref{thm:chain}) & \id{m5_refines_m0} (\id{Foundation/Hierarchy.lean}) & Mechanized\\
-Structural safety, 5.9--5.12 (Thm.~\ref{thm:structural}) & \id{m5_linear_ownership}, \id{m5_private_isolation}, \id{component_isolation} (\id{Foundation/CapabilityMachine.lean}) & Mechanized\\
+Structural safety (Thm.~\ref{thm:structural}) & \id{m5_linear_ownership}, \id{m5_private_isolation}, \id{component_isolation} (\id{Foundation/CapabilityMachine.lean}) & Mechanized\\
 Refinement of commits & \id{commit_refines_m5} (\id{Execution/Proofs/Reachability.lean}) & Mechanized\\
 Replay and restore correctness & \id{replay_correct}, \id{restore_correct} (\id{Execution/Proofs/Invariant.lean}) & Mechanized\\
 Identity safety & \id{identity_safety} (\id{Execution/Proofs/Provenance.lean}) & Mechanized\\
@@ -1939,7 +1953,7 @@ Discovery & \id{discovery_correctness} (\id{Core/Contract/Proofs/Discovery.lean}
 System composition & \id{system_composition} (\id{Core/Contract/Proofs/SystemComposition.lean}) & Mechanized\\
 State-transition integrity & \id{history_follows_graph}, \id{history_expansion} (\id{Core/StandardProgram/Proofs/History.lean}) & Mechanized\\
 Committed-state recovery & from \id{history_expansion} & Derived\\
-Atomic intake & from the translation and Atomic Execution Model atomicity & Derived\\
+Atomic intake & from the translation and the atomicity of commits & Derived\\
 State-preserving handler & --- & Definitional\\
 Provider independence, inheritance along a chain & applications of \id{composition_unit}, \id{system_composition} & Derived\\
 Tool record (Thm.~\ref{thm:toolrecord}) & \id{tool_record_correctness} (\id{SEL/Proofs/ToolRecord.lean}) & Mechanized\\
@@ -1955,7 +1969,7 @@ Capability flow (Thm.~\ref{thm:confinement}) & \id{capability_flow} (\id{SEL/Pro
 Session provisioning, authorized answers, agent work state, listing, workspace binding, configured provisioning, resumption, static and dynamic resolution, member-record soundness, migration consequences, Auth soundness, description soundness (that a migration leaves the member's own data is definitional) & applications of Tool record correctness, call correspondence, scope attenuation and Core's theorems, recorded in the specification & Derived\\
 Purity & --- (external input is not visible in a committed execution) & External assumption ($H_{\mathrm{pure}}$, $H_{\mathrm{svc}}$)\\
 Realization runs (Tables~\ref{tab:runs} and~\ref{tab:sel-runs}) & \texttt{Core/Runs/}, \texttt{SEL/Runs/} and the lower models' runs & Concrete witness\\
-Durable storage, worker conformance, external effects; correctness of external functions, credentials, identity decisions ($H_{\mathcal F_T}$, $H_{\mathrm{NR}}$, $H_{\mathrm{ops}}$, $H_{\mathrm{MCP}}$, $H_{\mathrm{auth}}$, $H_{\mathrm{cred}}$, $H_K$, $H_W$, $H_S$) & --- & External assumption\\
+Durable storage, worker conformance, external effects; correctness of external functions, credentials, identity decisions ($H_{\mathcal F_T}$, $H_{\mathrm{NR}}$, $H_{\mathrm{ops}}$, $H_{\mathrm{MCP}}$, $H_{\mathrm{auth}}$, $H_{\mathrm{cred}}$, $H_K$, $H_W$, $H_S$, $H_{\mathrm{scope}}$) & --- & External assumption\\
 \end{longtable}
 
 \section{Theorem and Lean correspondence}\label{app:map}
@@ -1994,7 +2008,7 @@ Provider and provisioning & \id{Provider.ProvisioningEffect}, \id{Provider.child
 Registry and discovery & \id{registration_consistency}, \id{additions_accepted}, \id{discovery_correctness} & Consistency, accepted additions, fresh discovery.\\
 Environments & \id{environment_delivery_correctness}, \id{persistent_access_of_retention}, \id{observed_ownership} & Delivery, retention and observed return.\\
 The composition unit & \id{composition_unit}, \id{system_composition} & Composition of discovery, provisioning, delivery and acceptance.\\
-Standard Programs; program refinement & \id{StandardProgram}, \id{StandardProgram.Translation}, \id{WellFormed}, \id{programs_of_wellFormed} & Program construction and Typed Program Model clauses.\\
+Standard Programs; program refinement & \id{StandardProgram}, \id{StandardProgram.Translation}, \id{WellFormed}, \id{programs_of_wellFormed} & Program construction and the clauses of the Typed Program Model.\\
 Program transition integrity; event handling & \id{commit_expansion}, \id{history_follows_graph}, \id{history_refines}, \id{translation_read_handled} & Graph/refinement and intake.\\
 Invariant preservation; program recovery & \id{history_preserves_invariant}, \id{history_expansion}, \id{history_expansion_cem} & Invariant and committed-state recovery.\\
 \addlinespace
@@ -2011,7 +2025,7 @@ SEL witnesses & \id{joint_contract_throughout}, \id{authorized_sound}, \id{descr
 \normalsize
 
 \section{Verification reproduction guide}\label{app:repro}
-The following reproduces the four verification checks from the tagged source. It needs \texttt{git}, \texttt{elan} (the Lean toolchain manager) and, for the kernel checker, a machine with ample memory (the project's script caps it at 16~GiB).
+The following reproduces the five verification checks from the tagged source. It needs \texttt{git}, \texttt{elan} (the Lean toolchain manager) and, for the kernel checker, a machine with ample memory (the project's script caps it at 16~GiB).
 \begin{enumerate}
 \item Obtain the source:
 \begin{verbatim}
