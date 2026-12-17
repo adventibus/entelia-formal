@@ -159,6 +159,8 @@ No contract refers to a counterpart's ownership, data or program. Every conditio
 
 ## Common executor contracts
 
+Request and answer, no message order and endpoint handover are **(derived)**.
+
 **Request and answer.** A request is a message written by the owner of $p$ to $h(p)$; an answer is written back over the same channel. The answer goes to whoever owns $\bar p$ when it is committed, which need not be the executor that wrote the request (Rule 5.6).
 
 <span id="no-message-order"></span>**No message order.** $h(p)$ is a multiset and a read takes any sub-multiset (Rule 4.10, [message multisets](cem.md#message-multisets)): no FIFO order, no implicit pairing. A program that needs either encodes it itself: its own keys, or one channel per outstanding request, obtained by $\mathsf{dup}$.
@@ -202,6 +204,8 @@ No contract refers to a counterpart's ownership, data or program. Every conditio
 
 ### Resources
 
+**(derived; no common contract)**
+
 - Return, cleanup and close are Concrete Execution Model semantics:
   - $\mathsf{xfer}\ e\ e$ gives $e$ to $o(\bar e)$ (Rule 5.6);
   - a channel held at both ends with empty payloads can be closed (Rule 4.14);
@@ -212,6 +216,8 @@ No contract refers to a counterpart's ownership, data or program. Every conditio
 - **Data consistency is role-specific** (the [registry consistency clause](#registry-contract-r) of contract R). No program is required to keep any endpoint, except what its role's interpretations designate.
 
 ### External implementation contracts
+
+This is a form for external implementation contracts only, with no theorem of its own.
 
 A program that uses external functionality is a Typed Program Model program relation with a parameter $\mathcal F$: the contract of the external functionality it uses.
 
@@ -421,6 +427,8 @@ The empty table is the special case. A Session's registry ([Session and User exe
 
 ### Roles, environments and four independent relations
 
+**(derived)**
+
 **Roles.**
 - **Registry:** a program that keeps a table of entries $D:\mathrm{Name}\rightharpoonup\mathrm{Endpoint}$, endpoints it owns. It connects requesters to them ([the Generic Registry](#generic-registry)).
 - **Provider:** a program that creates executors and hands them to their requesters ([the Generic Provider](#generic-provider)).
@@ -533,6 +541,8 @@ A restore to a journal prefix gives exactly the fact that prefix contains: no $B
 
 ### Environment statements
 
+**(derived; exact hypotheses)**
+
 1. **Historical delivery correctness** (EnvironmentAccess 3 of the [initial environment contract](#initial-environment-the-standard-provisioning-contract)). Under [the delivery hypotheses](#delivery-hypotheses), if at $A$'s delivery commit, in the actual state, $o(\bar r_A)=R$ (or $o(\bar r')=R'$; $A$ for framing), then right after that commit $o(\bar d)$ is that registry.
 2. **Persistent access.** $\operatorname{env}_B=\mathsf{Endpoint}(d)$, $d\in O_B$ and $o(\bar d)=R$ in the actual state.
    - It holds at a state after $B$'s acceptance provided, **from the delivery commit to that state**:
@@ -551,6 +561,8 @@ A restore to a journal prefix gives exactly the fact that prefix contains: no $B
 
 ### Fixed point: a registry using itself
 
+**(derived)**
+
 A registry $R$ with RegistryRef $=\mathsf{Self}$ obtains $B$ from a provider $P$ with environment $R$:
 1. Lookup at itself is a read of its own table: no message.
 2. $R$ requests $B$ from $P$ over its channel $p$, with $o(\bar p)=P$; $P$ provisions with $\mathsf{Pending}(h)$ and hands $B$ to $R$.
@@ -562,6 +574,8 @@ There is no channel from $R$ to itself and no new primitive.
 - It may be registered in any registry, or in none, in any combination. Not being registered anywhere does not by itself make it unreachable: reachability is who holds channels to it.
 
 ### The composition unit
+
+**(derived)**
 
 An executor $A$ with environment $R$ obtains $B$ in environment $R$:
 

@@ -14,7 +14,7 @@ Design and formalization rules: [`DESIGN_PRINCIPLES.md`](DESIGN_PRINCIPLES.md) (
 |---|---|---|
 | **0.1.0** | released 2026-12-08 ([`docs/releases/0.1.0.md`](docs/releases/0.1.0.md)) | Foundations, the Atomic Execution Model, the Distributed Execution Model, the Typed Program Model, the Concrete Execution Model and Entelia-Core, specified, mechanized and closed |
 | **0.1.1** | released 2026-12-10 ([`docs/releases/0.1.1.md`](docs/releases/0.1.1.md)) | adds Entelia-SEL (specification, Lean, witnesses, acceptance runs) and consolidates the documents; the lower models and Core are unchanged |
-| **0.1.2** | released 2026-12-16 ([`docs/releases/0.1.2.md`](docs/releases/0.1.2.md)) | restorable points and the Store's representation: the Distributed Execution Model's Store keeps no journal; summaries of a journal; commutation, locality and distributed executions; SEL: key release, closed ends and key retirement, which revise the Tool's record retention, the User executor's key retention, Tool record correctness and ingress record correctness; the User Interaction and Workspace contracts over the whole life of a question and a scope, and observed resolutions. Foundations and every the Typed Program Model, the Concrete Execution Model and Core statement unchanged |
+| **0.1.2** | released 2026-12-16, names and paper revised 2026-12-17 ([`docs/releases/0.1.2.md`](docs/releases/0.1.2.md)) | restorable points and the Store's representation: the Distributed Execution Model's Store keeps no journal; summaries of a journal; commutation, locality and distributed executions; SEL: key release, closed ends and key retirement, which revise the Tool's record retention, the User executor's key retention, Tool record correctness and ingress record correctness; the User Interaction and Workspace contracts over the whole life of a question and a scope, and observed resolutions. The Foundations and every statement of the Typed Program Model, the Concrete Execution Model and Core are unchanged |
 
 ## Documents
 
@@ -80,6 +80,6 @@ lake env leanchecker Entelia   # Replays every Entelia proof in the standalone k
 lake env leanchecker Checks    # Replays concrete witnesses & checks in standalone kernel checker
 ```
 
-`audit/coverage.py` compares the label tables of `spec/` with the library and with the approved list `audit/required.tsv`, which has a fingerprint of every statement; `--update` approves a change. `audit/mutations.py` tests that it detects removed, renamed and changed statements, gaps and axioms.
+`audit/coverage.py` compares the theorem tables of `spec/` with the library and with the approved list `audit/required.tsv`, which has a fingerprint of every statement; `--update` approves a change. `audit/mutations.py` tests that it detects removed, renamed and changed statements, gaps and axioms. `audit/names.py` checks the documents and comments for broken references and opaque labels.
 
 All proofs are constructive: `#print axioms` across every theorem depends at most on Lean's built-in `[propext, Quot.sound]` (no `sorryAx`, no user-declared `axiom`s, and not even `Classical.choice`).
