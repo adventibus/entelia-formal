@@ -22,7 +22,7 @@ import tempfile
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 APPROVED = ROOT / "audit" / "required.tsv"
 ALLOWED = {"propext", "Quot.sound"}
-SPECS = ["foundations", "execution", "distributed", "specialized", "cem", "core", "sel"]
+SPECS = ["foundations", "execution", "distributed", "typed-program", "cem", "core", "sel"]
 COLUMNS = re.compile(r"Lean|^Theorem$|^Proposition$|Contract proved")
 NAME = re.compile(r"^[^\W\d][\w'₀-₉!?]*(\.[^\W\d][\w'₀-₉!?]*)*$")
 # Words in those tables that are no constants: a value, and the specification's own symbols.
@@ -32,7 +32,7 @@ ANCHOR = re.compile(r'<a id="([^"]+)"></a>')
 # Lean theorem: contracts on Workers, about what they eventually do.
 NO_THEOREM = {"progress-of-executors", "eventual-later-observation"}
 MODELS = {"foundations": "Foundation", "execution": "Execution", "distributed": "Distributed",
-          "specialized": "Specialized", "cem": "CEM", "core": "Core", "sel": "SEL"}
+          "typed-program": "TypedProgram", "cem": "CEM", "core": "Core", "sel": "SEL"}
 
 
 def cells(line):

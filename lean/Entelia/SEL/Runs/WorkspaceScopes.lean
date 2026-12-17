@@ -46,7 +46,7 @@ import Entelia.SEL.Runs.Support
 
 namespace Entelia.SEL.Runs.WorkspaceScopes
 
-open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Specialized
+open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.TypedProgram
 open Entelia.CEM Entelia.Core Entelia.Core.Witness Entelia.SEL Entelia.SEL.Witness
 
 deriving instance DecidableEq for Entelia.SEL.Tool.Entry

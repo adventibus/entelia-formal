@@ -44,7 +44,7 @@ import Entelia.Core.Witness.GenericRegistry
 
 namespace Entelia.SEL
 
-open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.CEM Entelia.Specialized Entelia.Core
+open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.CEM Entelia.TypedProgram Entelia.Core
 open Entelia.Core.Witness
 
 set_option linter.unusedSectionVars false
@@ -202,7 +202,7 @@ def SlotFill (Λ : LocalView E C) (x : StandardRegistryState N E Msg Key Dsc) (p
 /-- The handlers: a single message read through `p` is ignored, or taken in: a register through
     an admin end (to be answered in this commit, if no request is pending), a request to act on
     in this commit (if none is pending), an admin `migrateOut`, an offer or a consent received. -/
-def Handler (Λ : LocalView E C) (x : StandardRegistryState N E Msg Key Dsc) (e : InputEvent E C Empty)
+def Handler (Λ : LocalView E C) (x : StandardRegistryState N E Msg Key Dsc) (e : IncomingEvent E C Empty)
     (x' : StandardRegistryState N E Msg Key Dsc) : Prop :=
   ∃ p μ, e = .channel p (MessageMultiset.single μ) ∧
     (x' = { x with reads := x.reads + 1 } ∨
@@ -689,7 +689,7 @@ theorem facts_cons {Λ Λk : LocalView E C} {x x1 xk : StandardRegistryState N E
 
 /-- The facts of every intake of the witness. -/
 theorem intake_facts {Λ : LocalView E C} {x : StandardRegistryState N E Msg Key Dsc} {wi : List (LocalStep E C)}
-    {Λk : LocalView E C} {xk : StandardRegistryState N E Msg Key Dsc} {evs : List (InputEvent E C (W.program I τ).Input)}
+    {Λk : LocalView E C} {xk : StandardRegistryState N E Msg Key Dsc} {evs : List (IncomingEvent E C (W.program I τ).Input)}
     (hi : (W.program I τ).Intake Λ x wi Λk xk evs) : W.IntakeFacts Λ x wi Λk xk := by
   refine StandardProgram.Intake.rec
     (motive := fun Λ x wi Λk xk _ _ => W.IntakeFacts Λ x wi Λk xk) ?_ ?_ ?_ hi

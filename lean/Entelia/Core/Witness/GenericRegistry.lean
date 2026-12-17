@@ -29,7 +29,7 @@ import Entelia.Core.Contract.Registry
 
 namespace Entelia.Core
 
-open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.CEM Entelia.Specialized
+open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.CEM Entelia.TypedProgram
 
 set_option linter.unusedSectionVars false
 
@@ -250,7 +250,7 @@ def IntakeFacts (W : GenericRegistry N K E Msg) (Λ : LocalView E C) (x : Regist
 
 theorem intake_facts (hget : ∀ x, W.get (W.enc x) = some x) {Λ : LocalView E C} {x : RegistryState N E Msg}
     {wi : List (LocalStep E C)} {Λk : LocalView E C} {xk : RegistryState N E Msg}
-    {evs : List (InputEvent E C (W.program I τ).Input)} (hi : (W.program I τ).Intake Λ x wi Λk xk evs) :
+    {evs : List (IncomingEvent E C (W.program I τ).Input)} (hi : (W.program I τ).Intake Λ x wi Λk xk evs) :
     W.IntakeFacts Λ x wi Λk xk := by
   refine StandardProgram.Intake.rec
     (motive := fun Λ x wi Λk xk _ _ => W.IntakeFacts Λ x wi Λk xk) ?_ ?_ ?_ hi
@@ -363,7 +363,7 @@ theorem final_data {Λ Λ' : LocalView E C} {wi o : List (LocalStep E C)} {x' : 
   rw [CEM.localExecution_data hl, lpriv_append_compute]
 
 theorem commit_not_terminate (hget : ∀ x, W.get (W.enc x) = some x) {Λ : LocalView E C} {wi o : List (LocalStep E C)}
-    {Λk : LocalView E C} {xk x' x0 : RegistryState N E Msg} {evs : List (InputEvent E C (W.program I τ).Input)}
+    {Λk : LocalView E C} {xk x' x0 : RegistryState N E Msg} {evs : List (IncomingEvent E C (W.program I τ).Input)}
     (hi : (W.program I τ).Intake Λ x0 wi Λk xk evs) (ht : (o = [] ∧ x' = xk) ∨ W.Transition Λk xk o x')
     {r : Option (LocalView E C)} (hl : LocalExecution I.ℓ Λ (wi ++ o ++ [LocalStep.compute (W.enc x')]) r) :
     ∃ Λ', r = some Λ' := by
@@ -405,7 +405,7 @@ def headJob (W : GenericRegistry N K E Msg) (c : CommittedExecution E C) : Optio
 
 theorem firstQueuedJob_intake (hget : ∀ x, W.get (W.enc x) = some x) {Λ : LocalView E C}
     {x : RegistryState N E Msg} {wi : List (LocalStep E C)} {Λk : LocalView E C} {xk : RegistryState N E Msg}
-    {evs : List (InputEvent E C (W.program I τ).Input)} (hi : (W.program I τ).Intake Λ x wi Λk xk evs) :
+    {evs : List (IncomingEvent E C (W.program I τ).Input)} (hi : (W.program I τ).Intake Λ x wi Λk xk evs) :
     (∃ new, xk.queue = x.queue ++ new) ∧
     (x.queue = [] → ∀ rest, W.firstQueuedJob (wi ++ rest) =
       match xk.queue with
@@ -443,7 +443,7 @@ theorem firstQueuedJob_intake (hget : ∀ x, W.get (W.enc x) = some x) {Λ : Loc
 /-- A commit that executes, refuses or drops a job takes the head job `headJob`. -/
 theorem headJob_of_transition (hget : ∀ x, W.get (W.enc x) = some x) {c : CommittedExecution E C}
     {x0 : RegistryState N E Msg} (hx0 : W.get c.view.data = some x0) {wi : List (LocalStep E C)}
-    {Λk : LocalView E C} {xk : RegistryState N E Msg} {evs : List (InputEvent E C (W.program I τ).Input)}
+    {Λk : LocalView E C} {xk : RegistryState N E Msg} {evs : List (IncomingEvent E C (W.program I τ).Input)}
     (hi : (W.program I τ).Intake c.view x0 wi Λk xk evs) {rest : List (LocalStep E C)}
     (hw : c.steps = wi ++ rest) {j : RegistryJob E Msg} {Q : List (RegistryJob E Msg)} (hq : xk.queue = j :: Q) :
     W.headJob c = some j := by
@@ -765,7 +765,7 @@ def JobsRead (W : GenericRegistry N K E Msg) (h : List (CommittedExecution E C))
 theorem jobsRead_intake (hget : ∀ x, W.get (W.enc x) = some x) {h : List (CommittedExecution E C)}
     {k : Nat} {c : CommittedExecution E C} (hk : h[k]? = some c) {x : RegistryState N E Msg}
     (hx : W.get c.view.data = some x) {wi rest : List (LocalStep E C)} (hw : c.steps = wi ++ rest)
-    {Λk : LocalView E C} {xk : RegistryState N E Msg} {evs : List (InputEvent E C (W.program I τ).Input)}
+    {Λk : LocalView E C} {xk : RegistryState N E Msg} {evs : List (IncomingEvent E C (W.program I τ).Input)}
     (hi : (W.program I τ).Intake c.view x wi Λk xk evs) (hj : W.JobsRead h k x) : W.JobsRead h (k + 1) xk := by
   obtain ⟨-, -, -, -, -, hfacts⟩ := intake_facts hget hi
   obtain ⟨-, new, hnew, hjobs⟩ := hfacts hx

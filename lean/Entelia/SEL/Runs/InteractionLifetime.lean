@@ -35,7 +35,7 @@ import Entelia.Reference.Script
 
 namespace Entelia.SEL.Runs.InteractionLifetime
 
-open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Specialized
+open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.TypedProgram
 open Entelia.CEM Entelia.Core Entelia.SEL Entelia.SEL.Witness Entelia.Reference
 open Entelia.SEL.Witness.ReclaimingInteractionWitness
 
@@ -342,7 +342,7 @@ theorem client_reads {rest : D} {v : View E D} {x : Client} (p : Endpoint E) (u 
 
 /-- A commit of the service that does not end it. -/
 theorem service_commit {rest : D} {v : View E D} {x xk x' : Service} {wi o : List (LocalStep E D)} {Λk : LocalView E D}
-    {evs : List (InputEvent E D Submission)} (hx : v.data = serviceEnc x)
+    {evs : List (IncomingEvent E D Submission)} (hx : v.data = serviceEnc x)
     (hi : (W.program I0 Ty.service).Intake v.toLocal x wi Λk xk evs) (ht : W.Transition Λk xk o x')
     (hn : ends o = false) (hl : (runLocal rest v (wi ++ o ++ endS x')).isSome = true) :
     (W.program I0 Ty.service).Translation v.toLocal (wi ++ o ++ endS x') :=

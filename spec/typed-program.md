@@ -156,9 +156,9 @@ External input is nondeterminism of a program: $\mathcal B_\tau$ allows several 
 
 | Part | Content |
 |---|---|
-| Definitions and statements | The instance, types, dispatch and the empty execution ([typed executors](#typed-executors)), [conformance](#conformance); the statements of the [guarantees](#guarantees-of-the-common-model): `Specialized/Instance.lean`, `Specialized/Statements.lean` |
-| Proofs | Proofs of the [guarantees](#guarantees-of-the-common-model) from the theorems of the Distributed Execution Model and the Atomic Execution Model, including restore: `Specialized/Proofs/` |
-| Concrete run | Two types, a typed spawn, an empty commit, a non-conforming executor outside $A$ that cannot break $A$'s guarantees, a restore: `Specialized/Run.lean` |
+| Definitions and statements | The instance, types, dispatch and the empty execution ([typed executors](#typed-executors)), [conformance](#conformance); the statements of the [guarantees](#guarantees-of-the-common-model): `TypedProgram/Instance.lean`, `TypedProgram/Statements.lean` |
+| Proofs | Proofs of the [guarantees](#guarantees-of-the-common-model) from the theorems of the Distributed Execution Model and the Atomic Execution Model, including restore: `TypedProgram/Proofs/` |
+| Concrete run | Two types, a typed spawn, an empty commit, a non-conforming executor outside $A$ that cannot break $A$'s guarantees, a restore: `TypedProgram/Run.lean` |
 | Audit | Axiom audit and `leanchecker`: only `propext` and `Quot.sound`; `leanchecker` exits 0; no `sorry`, `admit` or `axiom` |
 
 **How the Lean reads the specification.** The Lean adds no definition beyond the specification. Four readings fix what the text leaves informal:

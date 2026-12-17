@@ -34,7 +34,7 @@ import Entelia.SEL.UserInteraction
 
 namespace Entelia.SEL
 
-open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.CEM Entelia.Specialized Entelia.Core
+open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.CEM Entelia.TypedProgram Entelia.Core
 open Entelia.Core.Witness
 
 set_option linter.unusedSectionVars false
@@ -123,7 +123,7 @@ def allocate (x : InteractionState E Key Qn Usr Ans Inp) (p : Endpoint E) (κ : 
 /-- The intake handlers: a call is queued (or ignored); a delegated response read through a
     delegation end, or an authorized external response, completes the entry of the call
     recorded under its identity (or is ignored). -/
-def Handler (Λ : LocalView E C) (x : InteractionState E Key Qn Usr Ans Inp) (e : InputEvent E C Inp)
+def Handler (Λ : LocalView E C) (x : InteractionState E Key Qn Usr Ans Inp) (e : IncomingEvent E C Inp)
     (x' : InteractionState E Key Qn Usr Ans Inp) : Prop :=
   (∃ p μ, e = .channel p (MessageMultiset.single μ) ∧
     (x' = x ∨
@@ -328,7 +328,7 @@ theorem facts_resolve {Λ Λ1 : LocalView E C} {x xk : InteractionState E Key Qn
 
 /-- The facts of every intake of the witness. -/
 theorem intake_facts {Λ : LocalView E C} {x : InteractionState E Key Qn Usr Ans Inp} {wi : List (LocalStep E C)}
-    {Λk : LocalView E C} {xk : InteractionState E Key Qn Usr Ans Inp} {evs : List (InputEvent E C (W.program I τ).Input)}
+    {Λk : LocalView E C} {xk : InteractionState E Key Qn Usr Ans Inp} {evs : List (IncomingEvent E C (W.program I τ).Input)}
     (hi : (W.program I τ).Intake Λ x wi Λk xk evs) : W.IntakeFacts Λ x wi xk := by
   refine StandardProgram.Intake.rec
     (motive := fun Λ x wi Λk xk _ _ => W.IntakeFacts Λ x wi xk) ?_ ?_ ?_ hi

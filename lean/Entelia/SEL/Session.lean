@@ -36,7 +36,7 @@
 -/
 
 import Entelia.SEL.Registry
-import Entelia.Specialized.Instance
+import Entelia.TypedProgram.Instance
 
 namespace Entelia.SEL
 
@@ -99,7 +99,7 @@ def prov (Λ : LocalView E C) (_ρ : Option (Endpoint E)) (m : Msg) (v : C) (G :
 /-- Authorized Session provisioning, item 2: every datum that decodes to a session registry's
     initial state decodes, in the Typed Program Model instance `I`, to the standard registry type
     `tR` with an `Init` state. -/
-def RegistryTyped (I : Entelia.Specialized.Instance E C) (tR : I.T) : Prop :=
+def RegistryTyped (I : Entelia.TypedProgram.Instance E C) (tR : I.T) : Prop :=
   ∀ v u c T, SP.sessionInit v = some (u, c, T) → ∃ s, I.dec v = some ⟨tR, s⟩ ∧ I.Init tR s
 
 /-- The Session Provider's role. Channel requests are accepted at intake when they are session

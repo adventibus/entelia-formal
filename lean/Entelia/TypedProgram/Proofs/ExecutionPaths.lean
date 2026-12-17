@@ -2,9 +2,9 @@
   Entelia Typed Program Model — Proofs: lemmas on executions, realizations and creation data
 -/
 
-import Entelia.Specialized.Statements
+import Entelia.TypedProgram.Statements
 
-namespace Entelia.Specialized
+namespace Entelia.TypedProgram
 
 open Entelia.Foundation Entelia.Execution Entelia.Distributed
 
@@ -171,4 +171,4 @@ theorem creationData_append {M0 : RawState4 U E C} {J : List (Record U E C)} {c 
       rw [List.getElem?_append_left (List.getElem?_eq_some_iff.1 hj).1, hj]
       exact h
 
-end Entelia.Specialized
+end Entelia.TypedProgram

@@ -28,7 +28,7 @@ import Entelia.SEL.Workspace
 
 namespace Entelia.SEL
 
-open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.CEM Entelia.Specialized Entelia.Core
+open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.CEM Entelia.TypedProgram Entelia.Core
 open Entelia.Core.Witness
 
 set_option linter.unusedSectionVars false
@@ -153,7 +153,7 @@ def IntakeFacts (W : WorkspaceWitness E Msg S Key Op Scope Out Cred) (Λ : Local
 
 theorem intake_facts {Λ : LocalView E C} {x : WorkspaceState S E Key Op Scope Out Cred} {wi : List (LocalStep E C)}
     {Λk : LocalView E C} {xk : WorkspaceState S E Key Op Scope Out Cred}
-    {evs : List (InputEvent E C (W.program I τ).Input)}
+    {evs : List (IncomingEvent E C (W.program I τ).Input)}
     (hi : (W.program I τ).Intake Λ x wi Λk xk evs) : W.IntakeFacts Λ x wi Λk xk := by
   refine StandardProgram.Intake.rec
     (motive := fun Λ x wi Λk xk _ _ => W.IntakeFacts Λ x wi Λk xk) ?_ ?_ ?_ hi

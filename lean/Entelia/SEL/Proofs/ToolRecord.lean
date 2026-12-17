@@ -14,7 +14,7 @@
   Canonical names are not used.
 -/
 
-import Entelia.SEL.Statements
+import Entelia.SEL.ServiceStatements
 import Entelia.Core.Contract.Proofs.CompositionUnit
 
 namespace Entelia.SEL

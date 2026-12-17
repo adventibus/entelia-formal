@@ -24,7 +24,7 @@ namespace Entelia.Core
 
 namespace Bootstrap
 
-open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Specialized
+open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.TypedProgram
 
 set_option linter.unusedSectionVars false
 
@@ -114,7 +114,7 @@ theorem root_handler_entries {Λ : LocalView E C} {x x' : List (N × Endpoint E)
 theorem root_intake_entries :
     ∀ {Λ : LocalView E C} {x : List (N × Endpoint E) × List (RootJob N E K)} {w : List (LocalStep E C)}
       {Λk : LocalView E C} {xk : List (N × Endpoint E) × List (RootJob N E K)}
-      {evs : List (InputEvent E C Empty)}, (A.rootProgram I τ).Intake Λ x w Λk xk evs →
+      {evs : List (IncomingEvent E C Empty)}, (A.rootProgram I τ).Intake Λ x w Λk xk evs →
       ∀ nq ∈ xk.1, nq ∈ x.1 ∨ (Λ.owned nq.2 ∧ nq.2 ≠ A.e0.dual)
   | _, _, _, _, _, _, .nil _ _, nq, h => Or.inl h
   | _, _, _, _, _, _, .channel _ ⟨p', m', he, hh⟩ hrest, nq, h => by

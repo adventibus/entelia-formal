@@ -22,7 +22,7 @@ import Entelia.SEL.Witness.ReleasingTool
 
 namespace Entelia.SEL
 
-open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.CEM Entelia.Specialized Entelia.Core
+open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.CEM Entelia.TypedProgram Entelia.Core
 open Entelia.Core.Witness
 
 set_option linter.unusedSectionVars false
@@ -42,7 +42,7 @@ variable {I : Instance E (MessageMultiset Msg)} {τ : I.T} {P : StandardProgram 
 /-- A relation on states kept by every handler is kept by an intake. -/
 theorem intake_relation {R : P.X → P.X → Prop} (hrefl : ∀ x, R x x) (htrans : ∀ x y z, R x y → R y z → R x z)
     (hH : ∀ Λ x e x', P.H Λ x e x' → R x x') {Λ : LocalView E C} {x : P.X} {wi : List (LocalStep E C)}
-    {Λk : LocalView E C} {xk : P.X} {evs : List (InputEvent E C P.Input)} (hi : P.Intake Λ x wi Λk xk evs) : R x xk := by
+    {Λk : LocalView E C} {xk : P.X} {evs : List (IncomingEvent E C P.Input)} (hi : P.Intake Λ x wi Λk xk evs) : R x xk := by
   induction hi with
   | nil => exact hrefl _
   | channel _ hh _ ih => exact htrans _ _ _ (hH _ _ _ _ hh) ih
@@ -50,7 +50,7 @@ theorem intake_relation {R : P.X → P.X → Prop} (hrefl : ∀ x, R x x) (htran
 
 /-- An intake has only reads and Computes. -/
 theorem intake_reads {Λ : LocalView E C} {x : P.X} {wi : List (LocalStep E C)} {Λk : LocalView E C} {xk : P.X}
-    {evs : List (InputEvent E C P.Input)} (hi : P.Intake Λ x wi Λk xk evs) :
+    {evs : List (IncomingEvent E C P.Input)} (hi : P.Intake Λ x wi Λk xk evs) :
     ∀ s ∈ wi, (∃ p u v, s = LocalStep.read p u v) ∨ ∃ d, s = LocalStep.compute d := by
   induction hi with
   | nil => intro s hs; exact absurd hs List.not_mem_nil
@@ -69,7 +69,7 @@ theorem intake_reads {Λ : LocalView E C} {x : P.X} {wi : List (LocalStep E C)} 
 
 /-- An intake keeps the endpoints of the view. -/
 theorem intake_owned {Λ : LocalView E C} {x : P.X} {wi : List (LocalStep E C)} {Λk : LocalView E C} {xk : P.X}
-    {evs : List (InputEvent E C P.Input)} (hi : P.Intake Λ x wi Λk xk evs) : Λk.owned = Λ.owned := by
+    {evs : List (IncomingEvent E C P.Input)} (hi : P.Intake Λ x wi Λk xk evs) : Λk.owned = Λ.owned := by
   induction hi with
   | nil => rfl
   | channel _ _ _ ih => exact ih
@@ -79,7 +79,7 @@ theorem intake_owned {Λ : LocalView E C} {x : P.X} {wi : List (LocalStep E C)} 
     `xk`, no transition or one to `x'`, and Computes; the data at its end decode to `x'`. An empty
     commit has empty parts. -/
 structure CommitParts (P : StandardProgram I τ) (c : CommittedExecution E C) (x : P.X) (wi : List (LocalStep E C))
-    (Λk : LocalView E C) (xk : P.X) (evs : List (InputEvent E C P.Input)) (o d : List (LocalStep E C)) (x' : P.X) :
+    (Λk : LocalView E C) (xk : P.X) (evs : List (IncomingEvent E C P.Input)) (o d : List (LocalStep E C)) (x' : P.X) :
     Prop where
   intake : P.Intake c.view x wi Λk xk evs
   transition : (o = [] ∧ x' = xk) ∨ P.T Λk xk o x'
@@ -179,7 +179,7 @@ variable {S Req Res : Type} (W : ReleasingToolWitness E Msg S Req Res)
 /-- What a handler does to the record of `x`: each entry is kept, or an intent completed; the
     queue is kept, or an accepted call read by this event is appended; the bounds are kept, or the
     bound of the end read is raised by a release. -/
-structure HandlerEffect {In : Type} (Λ : LocalView E C) (x : ReleasingState S E Req Res) (e : InputEvent E C In)
+structure HandlerEffect {In : Type} (Λ : LocalView E C) (x : ReleasingState S E Req Res) (e : IncomingEvent E C In)
     (x' : ReleasingState S E Req Res) : Prop where
   entry : ∀ cb κ, recordOf cb κ x'.record = recordOf cb κ x.record ∨
     ∃ q r, recordOf cb κ x.record = some (.intent q) ∧ recordOf cb κ x'.record = some (.done q r)
@@ -191,7 +191,7 @@ structure HandlerEffect {In : Type} (Λ : LocalView E C) (x : ReleasingState S E
     x'.low = setLow p (max (lowOf p x.low) n) x.low
 
 /-- A handler that keeps the record, the queue and the bounds. -/
-theorem HandlerEffect.keep {In : Type} {Λ : LocalView E C} {x x' : ReleasingState S E Req Res} {e : InputEvent E C In}
+theorem HandlerEffect.keep {In : Type} {Λ : LocalView E C} {x x' : ReleasingState S E Req Res} {e : IncomingEvent E C In}
     (h1 : x'.record = x.record) (h2 : x'.queue = x.queue) (h3 : x'.low = x.low) : W.HandlerEffect Λ x e x' :=
   ⟨fun _ _ => .inl (by rw [h1]), fun _ _ _ h => .inl (h1 ▸ h), .inl h2, .inl h3⟩
 
@@ -213,7 +213,7 @@ variable {W}
 
 /-- A handler's effect before the effect of the rest of the intake. -/
 theorem HandlerEffect.cons {In : Type} {Λ Λ1 : LocalView E C} {x x1 xk : ReleasingState S E Req Res}
-    {e : InputEvent E C In} {pre w : List (LocalStep E C)} (H : W.HandlerEffect Λ x e x1)
+    {e : IncomingEvent E C In} {pre w : List (LocalStep E C)} (H : W.HandlerEffect Λ x e x1)
     (hpre : ∀ p μ, e = .channel p (MessageMultiset.single μ) →
       0 < pre.length ∧ ∃ u, (pre ++ w)[0]? = some (.read p u (MessageMultiset.single μ)))
     (hview : ∀ i, viewAfterSteps Λ ((pre ++ w).take (pre.length + i)) = viewAfterSteps Λ1 (w.take i))
@@ -281,7 +281,7 @@ theorem IntakeEffect.nil (Λ : LocalView E C) (x : ReleasingState S E Req Res) :
 theorem intake_effect {I : Instance E (MessageMultiset Msg)} {τ : I.T} {P : StandardProgram I τ}
     {π : P.X → ReleasingState S E Req Res} (hH : ∀ Λ x e x', P.H Λ x e x' → W.HandlerEffect Λ (π x) e (π x'))
     {Λ : LocalView E C} {x : P.X} {wi : List (LocalStep E C)} {Λk : LocalView E C} {xk : P.X}
-    {evs : List (InputEvent E C P.Input)} (hi : P.Intake Λ x wi Λk xk evs) : W.IntakeEffect Λ (π x) wi (π xk) := by
+    {evs : List (IncomingEvent E C P.Input)} (hi : P.Intake Λ x wi Λk xk evs) : W.IntakeEffect Λ (π x) wi (π xk) := by
   induction hi with
   | nil => exact IntakeEffect.nil _ _
   | @channel Λ x x1 p u m w _ _ _ _ hh _ ih =>

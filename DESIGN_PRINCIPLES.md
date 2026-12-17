@@ -127,7 +127,7 @@ What a Worker does outside the model while it computes is not a Distributed Exec
 
 The journal is the logical history, not the Store's content. Which past points stay restorable is a Distributed Execution Model decision over time (forgotten points), not an Atomic Execution Model concept: the Atomic Execution Model may restore any prefix, and the Distributed Execution Model's Store keeps what its forward transitions and its restorable points need ([restorable points](spec/distributed.md#restorable-points-and-the-stores-representation)).
 
-### Typed Program Model — Specialized Executor Semantics
+### Typed Program Model
 
 The Typed Program Model defines actual system functionality, using the Atomic Execution Model and the Distributed Execution Model. It is designed when the work reaches that model, from the requirements established then; nothing about it is fixed in advance.
 

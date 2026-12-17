@@ -37,7 +37,7 @@ import Entelia.SEL.Session
 
 namespace Entelia.SEL
 
-open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.CEM Entelia.Specialized Entelia.Core
+open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.CEM Entelia.TypedProgram Entelia.Core
 open Entelia.Core.Witness
 
 set_option linter.unusedSectionVars false
@@ -127,7 +127,7 @@ def ResponseGuard (m : Inp) (μ : Msg) : Prop :=
     registry endpoint, adds an unsettled route; from `Pending(h)`, an `env(d)` read through `h` with
     `d` owned is accepted (`AcceptsEnvironment`); an external input with a new key is admitted if
     authorized; anything else is ignored. -/
-def Handler (Λ : LocalView E C) (x : UserState E Usr Q Key Inp Rcpt Tgt Res) (e : InputEvent E C Inp)
+def Handler (Λ : LocalView E C) (x : UserState E Usr Q Key Inp Rcpt Tgt Res) (e : IncomingEvent E C Inp)
     (x' : UserState E Usr Q Key Inp Rcpt Tgt Res) : Prop :=
   (∃ p μ, e = .channel p (MessageMultiset.single μ) ∧
     (x' = x ∨
@@ -276,7 +276,7 @@ theorem facts_cons {Λ Λ1 : LocalView E C} {x x1 xk : UserState E Usr Q Key Inp
 
 /-- The facts of every intake of the witness. -/
 theorem intake_facts {Λ : LocalView E C} {x : UserState E Usr Q Key Inp Rcpt Tgt Res} {wi : List (LocalStep E C)}
-    {Λk : LocalView E C} {xk : UserState E Usr Q Key Inp Rcpt Tgt Res} {evs : List (InputEvent E C (W.program I τ).Input)}
+    {Λk : LocalView E C} {xk : UserState E Usr Q Key Inp Rcpt Tgt Res} {evs : List (IncomingEvent E C (W.program I τ).Input)}
     (hi : (W.program I τ).Intake Λ x wi Λk xk evs) : W.IntakeFacts Λ x wi xk := by
   refine StandardProgram.Intake.rec
     (motive := fun Λ x wi _ xk _ _ => W.IntakeFacts Λ x wi xk) ?_ ?_ ?_ hi
@@ -875,7 +875,7 @@ def taskResults : UserExecutor.TaskResults Msg Key Res := ⟨fun d κ => (W.deco
     result new at its end comes from a reply for its key read in it through the endpoint the
     dispatch for that key was sent through. -/
 theorem intake_results {Λ : LocalView E C} {x : UserState E Usr Q Key Inp Rcpt Tgt Res} {wi : List (LocalStep E C)}
-    {Λk : LocalView E C} {xk : UserState E Usr Q Key Inp Rcpt Tgt Res} {evs : List (InputEvent E C (W.program I τ).Input)}
+    {Λk : LocalView E C} {xk : UserState E Usr Q Key Inp Rcpt Tgt Res} {evs : List (IncomingEvent E C (W.program I τ).Input)}
     (hi : (W.program I τ).Intake Λ x wi Λk xk evs) :
     xk.sent = x.sent ∧ (∀ κ r, findKey κ x.results = some r → findKey κ xk.results = some r) ∧
     ∀ κ r, findKey κ xk.results = some r → findKey κ x.results = some r ∨

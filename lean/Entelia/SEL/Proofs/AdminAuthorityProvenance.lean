@@ -9,7 +9,7 @@
   gives the `grantAdmin` of commit `k`).
 -/
 
-import Entelia.SEL.CompositionStatements
+import Entelia.SEL.SystemStatements
 import Entelia.SEL.Proofs.ToolRecord
 
 namespace Entelia.SEL

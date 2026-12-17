@@ -1,5 +1,5 @@
 /-
-  Entelia Typed Program Model — Instance, types, dispatch, conformance (`spec/specialized.md`: typed
+  Entelia Typed Program Model — Instance, types, dispatch, conformance (`spec/typed-program.md`: typed
   executors, conformance)
 
   The Typed Program Model adds no state and no transition. An instance fixes `ℓ`, the types and the decoding
@@ -11,7 +11,7 @@
 
 import Entelia.Distributed
 
-namespace Entelia.Specialized
+namespace Entelia.TypedProgram
 
 open Entelia.Foundation Entelia.Execution Entelia.Distributed
 
@@ -102,4 +102,4 @@ def creationData (M0 : RawState4 U E C) (J : List (Record U E C)) : ExecutorIden
           else none
       | none => none
 
-end Entelia.Specialized
+end Entelia.TypedProgram

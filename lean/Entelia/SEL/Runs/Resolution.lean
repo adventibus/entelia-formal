@@ -43,7 +43,7 @@ import Entelia.SEL.Runs.Support
 
 namespace Entelia.SEL.Runs.Resolution
 
-open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Specialized
+open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.TypedProgram
 open Entelia.CEM Entelia.Core Entelia.Core.Witness Entelia.SEL Entelia.SEL.Witness
 
 /-! ## Names, messages and types -/

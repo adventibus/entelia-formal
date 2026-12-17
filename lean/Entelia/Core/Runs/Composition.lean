@@ -45,7 +45,7 @@ import Entelia.Core.Contract.Proofs.SystemComposition
 
 namespace Entelia.Core.Runs.Composition
 
-open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Specialized
+open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.TypedProgram
 open Entelia.CEM Entelia.Core Entelia.Core.Witness
 
 /-! ## Messages and types -/

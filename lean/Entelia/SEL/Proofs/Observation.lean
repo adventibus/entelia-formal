@@ -10,7 +10,7 @@
   `read_owner` for reads.
 -/
 
-import Entelia.SEL.CompositionStatements
+import Entelia.SEL.SystemStatements
 import Entelia.SEL.Proofs.RunOrder
 import Entelia.SEL.Proofs.Delivery
 

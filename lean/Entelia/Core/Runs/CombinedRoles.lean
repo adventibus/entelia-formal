@@ -32,7 +32,7 @@ import Entelia.Core.Contract.Proofs.Roles
 
 namespace Entelia.Core.Runs.CombinedRoles
 
-open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Specialized
+open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.TypedProgram
 open Entelia.CEM Entelia.Core Entelia.Core.Witness
 open Entelia.Core.Runs.Composition (E Msg D S mk Ty St enc decM decM_enc enc_of_decM Init I0 e0 e0p e0n π
   regOf toReq regEnc regGet regGet_enc rqEnc chEnc RqState ChState envRef ρE A pr1 pr1s chP

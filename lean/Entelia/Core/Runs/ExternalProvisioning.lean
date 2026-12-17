@@ -33,7 +33,7 @@ import Entelia.Core.Runs.CombinedRoles
 
 namespace Entelia.Core.Runs.ExternalProvisioning
 
-open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Specialized
+open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.TypedProgram
 open Entelia.CEM Entelia.Core Entelia.Core.Witness
 open Entelia.Core.Runs.Composition (E Msg D S mk Ty St enc decM decM_enc enc_of_decM Init I0 e0 e0p e0n π
   regEnc regGet regGet_enc chEnc ChState envRef ρE A regRole WR provEnc provGet provGet_enc
