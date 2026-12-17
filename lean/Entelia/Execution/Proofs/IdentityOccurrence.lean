@@ -1,5 +1,6 @@
 /-
-  Entelia EM — Proofs: identities along a record, by allocation occurrence (`spec/execution.md` E4)
+  Entelia Atomic Execution Model — Proofs: identities along a record, by allocation occurrence
+  (`spec/execution.md`: identities)
 
   The identities a record assigns depend on its position only through the allocation
   occurrences it contains: steps that create, close or end no name keep its identity, and the

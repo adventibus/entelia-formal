@@ -1,6 +1,6 @@
 /-
-  Entelia EM — Proofs: a writer commutes with any execution that only reads and writes on their
-  shared channels (`spec/execution.md` E14, E-F7)
+  Entelia Atomic Execution Model — Proofs: a writer commutes with any execution that only reads and writes
+  on their shared channels (`spec/execution.md`: commutation of writes)
 
   Two executions from one state, with footprints in the domains `D₁` and `D₂` that share no
   executor. On the channels both touch, the first only writes, and the second only reads and

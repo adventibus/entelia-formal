@@ -230,7 +230,7 @@ theorem concrete_derived_connection_witness :
 #print axioms empty_state5_unique
 #print axioms empty_terminal
 
--- §6 Transitive One-Step Refinement Chain & EM Safety Inheritance Bridge
+-- §6 Transitive One-Step Refinement Chain & Atomic Execution Model Safety Inheritance Bridge
 #print axioms m5_refines_m3
 #print axioms m5_refines_m2
 #print axioms m5_refines_m1
@@ -247,17 +247,18 @@ theorem concrete_derived_connection_witness :
 
 end Entelia.Foundation.Checks
 
-/-! ## EM definition checks (`spec/execution.md`)
+/-! ## Atomic Execution Model definition checks (`spec/execution.md`)
 
 The theorems are stated as propositions in `Entelia.Execution.Statements` and
-`Entelia.Distributed.Statements`. Proved: every EM theorem of E8 except the optional E-A3, and
-every DEM theorem of D4, D5 and D8. -/
+`Entelia.Distributed.Statements`. Proved: every theorem of the Atomic Execution Model except the
+optional reverse refinement, and the theorems of the Distributed Execution Model on the view
+relation, realization and its guarantees. -/
 
 #print axioms Entelia.Execution.legalStep_rawStep5
 #print axioms Entelia.Execution.legalPath_steps
 #print axioms Entelia.Execution.legalPath_valid
 
--- E-L3
+-- Step lemmas
 #print axioms Entelia.Execution.commit_identities
 #print axioms Entelia.Execution.execution_isolation
 #print axioms Entelia.Execution.creation_by_spawn
@@ -265,7 +266,7 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Execution.capability_gain
 #print axioms Entelia.Execution.context_monotonicity
 
--- E-L4
+-- Theorem proofs
 #print axioms Entelia.Execution.initial_validity
 #print axioms Entelia.Execution.commit_refines_m5
 #print axioms Entelia.Execution.executor_provenance
@@ -280,14 +281,15 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Execution.identitiesPath_executor_reindex
 #print axioms Entelia.Execution.restriction_reachable
 
--- E-L5: concrete run
+-- Concrete run
 #print axioms Entelia.Execution.Run.run
 #print axioms Entelia.Execution.Run.run_valid
 #print axioms Entelia.Execution.Run.name_reuse
 #print axioms Entelia.Execution.Run.discarded_unresolved
 #print axioms Entelia.Execution.Run.final_identities
 
--- E12 (Worker semantics): E-SP, E-X1, E-X2, E-B, and the concrete run with an empty commit
+-- Worker semantics (semantic preservation, executability after a commit, no silent removal, at most
+-- one commit per basis) and the concrete run with an empty commit
 #print axioms Entelia.Execution.existing_steps_preserved
 #print axioms Entelia.Execution.emptyCommit_journal_only
 #print axioms Entelia.Execution.resource_states_preserved
@@ -309,7 +311,7 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Execution.executable_iff_summary
 #print axioms Entelia.Execution.restore_iff_summary
 
-/-! ## DEM proofs (`spec/distributed.md` D10) -/
+/-! ## Distributed Execution Model proofs (`spec/distributed.md`: Lean formalization) -/
 
 #print axioms Entelia.Distributed.observation_suffices
 #print axioms Entelia.Distributed.em_projection
@@ -479,7 +481,7 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Specialized.Run.executor0_not_conforming
 #print axioms Entelia.Specialized.Run.executor0_type_changed
 #print axioms Entelia.Specialized.Run.empty_commit_conforms
--- CEM: G2–G6, composition lemmas and witness runs (`spec/cem.md` K8–K10)
+-- The Concrete Execution Model: its guarantees, composition lemmas and witness runs (`spec/cem.md`)
 #print axioms Entelia.CEM.prescribed_names_fresh
 #print axioms Entelia.CEM.prescribed_name_realizability
 #print axioms Entelia.CEM.name_preservation
@@ -564,7 +566,7 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.CEM.Run.runCS35
 #print axioms Entelia.CEM.Run.runR35
 
--- Entelia-Core: the Standard Program Model (C9), User and Root (C11.1, C11.2)
+-- Entelia-Core: the Standard Program Model, and the programs User and Root
 #print axioms Entelia.Core.StandardProgram.translation_agree_iff
 #print axioms Entelia.Core.StandardProgram.translation_legal
 #print axioms Entelia.Core.StandardProgram.translation_keeps_type
@@ -623,7 +625,8 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Core.Runs.BootstrapRun.refuse_nonadmin
 #print axioms Entelia.Core.Runs.BootstrapRun.refusals_run
 
--- Entelia-Core: contracts (C3.4–C3.6, C4.2, C5.2, C6.1–C6.2) and the C8.4 statements
+-- Entelia-Core: the common, provider, registry and environment contracts, and the statements of the
+-- theorem structure
 #print axioms Entelia.Core.coreRun_reachable
 #print axioms Entelia.Core.coreRun_reachable_distributed
 #print axioms Entelia.Core.answers_grounded_of_no_answer
@@ -833,14 +836,14 @@ every DEM theorem of D4, D5 and D8. -/
 #print axioms Entelia.Core.Runs.ExternalProvisioning.provider_satisfies_contract_throughout
 #print axioms Entelia.Core.Runs.ExternalProvisioning.histP
 
--- Entelia-SEL: definitions (`spec/sel.md` SEL2–SEL13)
+-- Entelia-SEL: definitions (`spec/sel.md`), from external authorization to the Agent
 #print axioms Entelia.SEL.not_authorized_of_invalid
 #print axioms Entelia.SEL.keyedGrounded_of_no_reply
--- Entelia-SEL: definitions (SEL8, SEL11, SEL6)
+-- Entelia-SEL: definitions of discovery, the Workspace and configured provisioning
 #print axioms Entelia.SEL.Describing.empty_listing_of_no_entry
 #print axioms Entelia.SEL.Workspace.F_narrow
 #print axioms Entelia.SEL.Workspace.Scopes.within_of_le
--- Entelia-SEL: general theorems (`spec/sel.md` SEL20)
+-- Entelia-SEL: general theorems (`spec/sel.md`: Theorems)
 #print axioms Entelia.SEL.tool_record_correctness
 #print axioms Entelia.SEL.Tool.recordMonotone_of_unreleased
 #print axioms Entelia.SEL.Tool.released_next

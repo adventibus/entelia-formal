@@ -1,5 +1,5 @@
 /-
-  Entelia-SEL — run: the task result of a retired key (`spec/sel.md` SEL7.3 I0, egress)
+  Entelia-SEL — run: the task result of a retired key (`spec/sel.md`: key retention, egress)
 
   A User executor with one key, as in `Runs/IngressRetirement.lean`, that also records the task's
   result. Its data holds a `done` token while the entry is `dispatched`, a `result` token while the
@@ -8,9 +8,9 @@
   - Commit 1 reads the reply through `p` and records the result.
   - Commit 2 records the principal's acknowledgement, which retires the key: the entry and the
     result are removed.
-  The three commits satisfy I0–I4 (`contract`) and `ResultsGrounded` (`results_grounded`), with the
-  result removed. A fourth commit that reads a duplicate of the reply and records the result again
-  violates `ResultsGrounded` (`late_result_refused`).
+  The three commits satisfy the User Executor contract (`contract`) and `ResultsGrounded`
+  (`results_grounded`), with the result removed. A fourth commit that reads a duplicate of the reply
+  and records the result again violates `ResultsGrounded` (`late_result_refused`).
 -/
 
 import Entelia.SEL.Session
@@ -148,7 +148,8 @@ theorem authorized : ∃ u₀, some () = some u₀ ∧
     BoundAuthorized U.authorization U.cred U.dec u₀ (fun _ _ => False) () :=
   ⟨(), rfl, (), (), rfl, trivial, .inl rfl⟩
 
-/-- **I0–I4 hold** on the history, with the entry removed once its key is retired. -/
+/-- **The User Executor contract holds** on the history, with the entry removed once its key is
+    retired. -/
 theorem contract : U.Contract h where
   monotone := by
     intro cm hm Λ' hf κ

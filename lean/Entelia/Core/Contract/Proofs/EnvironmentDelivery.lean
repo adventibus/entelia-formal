@@ -1,5 +1,5 @@
 /-
-  Entelia-Core — Proofs: historical delivery correctness (`spec/core.md` C6.2 X4.1)
+  Entelia-Core — Proofs: historical delivery correctness (`spec/core.md`: environment statements)
 
   The delivery commit allocates `d` by a dup across `r` (inheritance, substitution) or across
   `g` (Self, framing). The dup gives the far new end to the owner of the endpoint's dual at
@@ -73,8 +73,8 @@ variable {W X U E0 Msg : Type} [DecidableEq U] [DecidableEq E0] [DecidableEq X] 
 local notation "E" => ChannelName E0 X
 local notation "C" => MessageMultiset Msg
 
-/-- A non-empty commit of a Core run with canonical names: its actor, its realization in
-    actual names, its EM commit, and the validity of the states around it. -/
+/-- A non-empty commit of a Core run with canonical names: its actor, its realization in actual names, its
+    Atomic Execution Model commit, and the validity of the states around it. -/
 theorem coreRun_commit_realization {ℓ : C → C → Prop} {M0 : RawState4 U E C}
     {tr : List (TraceStep W X U E C)} {j : Nat} {cre : ExecutorIdentity U} {Λ : LocalView E C}
     {lw : List (LocalStep E C)} (hrun : RunHypotheses ℓ M0 tr) (hcan : CanonicalNamesFor cre tr)
@@ -114,7 +114,7 @@ theorem no_globalStepMoves {a : U} {lw : List (LocalStep E C)} {t : List (Global
   obtain ⟨sl, hsl, hrz⟩ := rpath_realizes_back h hmm
   exact hn sl (List.mem_of_getElem? hsl) (realizes_moves hrz hm)
 
-/-- C6.2 X4.1 (`EnvironmentDeliveryCorrectness`). -/
+/-- Environment delivery (`EnvironmentDeliveryCorrectness`). -/
 theorem environment_delivery_correctness (ℓ : C → C → Prop) (M0 : RawState4 U E C)
     (π : Protocol E Msg) : EnvironmentDeliveryCorrectness (W := W) ℓ M0 π := by
   intro tr creA creR creB j Λ lw g r d hrun hcan hcom hdel hund hR hB

@@ -1,5 +1,6 @@
 /-
-  Entelia DEM — A concrete distributed segment (`spec/distributed.md` D15)
+  Entelia Distributed Execution Model — A concrete distributed segment (`spec/distributed.md`: locality of
+  transitions and distributed executions)
 
   The first events of the concrete run (`Run`), with `C = (ℕ, max, 0)`, as a distributed
   execution of two parties, Worker `1` (right `1`) and Worker `0` (right `0`):
@@ -8,8 +9,8 @@
   2. `0` acquires right `0`, having received 0 and 1: its view holds `5` on `0⁺`;
   3. `1` commits a write of `3` on `0⁻`, not having received 2;
   4. `0` commits a read of `5` from `0⁺`, not having received 3.
-  Each event is a DEM transition on what its party received (`valid`). The segment refines
-  (`refines`): in the selected order, event 4 reads with the remainder `3`, the arrival its party
+  Each event is a Distributed Execution Model transition on what its party received (`valid`). The segment
+  refines (`refines`): in the selected order, event 4 reads with the remainder `3`, the arrival its party
   never received, while on its information the remainder is `0` (`unknown_arrival`).
 
   Without the absorption of what an acquire does not know (`CoherentSegment.neutral`), the
@@ -199,7 +200,7 @@ theorem valid : ValidSegment ℓ M0 s0 es knows where
 
 /-! ### The segment refines -/
 
-/-- **The segment is a DEM run.** -/
+/-- **The segment is a Distributed Execution Model run.** -/
 theorem refines :
     (∀ m e, es[m]? = some e →
       DEMStep ℓ M0 (runOn M0 s0 es (fun _ => true) m) e.label (runOn M0 s0 es (fun _ => true) (m + 1)) ∧

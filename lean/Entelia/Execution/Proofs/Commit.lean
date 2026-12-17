@@ -1,5 +1,5 @@
 /-
-  Entelia EM — Proofs: one commit (stage E-L3): E-T1 and E-D1.
+  Entelia Atomic Execution Model — Proofs: one commit (identity across a commit, replay correctness)
 -/
 
 import Entelia.Execution.Proofs.Execution

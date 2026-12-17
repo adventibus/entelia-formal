@@ -1,22 +1,22 @@
 /-
-  Entelia-SEL — Proofs: SEL-10 item 1, observable write and the call/reply boundary
-  (`spec/sel.md` SEL20)
+  Entelia-SEL — Proofs: resumption from committed state item 1, observable write and the call/reply
+  boundary (`spec/sel.md`: Theorems)
 
   `observable_write : ObservableWrite ℓ M0` and `call_reply_boundary : CallReplyBoundary ℓ M0 P`,
   the stated propositions, unchanged.
 
-  A message in the incoming payload of an endpoint of a right's view was written through the
-  peer either in the journal below the right's `observedAt` or by a record of the right's own
-  executor (`viewIncomingWritten_run`): at acquire the view is the payload (G5,
-  `payload_provenance`), and a commit's new view keeps the old view's messages or adds the
-  commit's own writes (`incomingFrom_path`; under canonical names the renaming is the identity,
+  A message in the incoming payload of an endpoint of a right's view was written through the peer
+  either in the journal below the right's `observedAt` or by a record of the right's own executor
+  (`viewIncomingWritten_run`): at acquire the view is the payload (message provenance,
+  `payload_provenance`), and a commit's new view keeps the old view's messages or adds the commit's
+  own writes (`incomingFrom_path`; under canonical names the renaming is the identity,
   `rpath_id_of_canonical`). A local read of `μ` through `c` with no own write of `μ` through `c̄`
   reads from the right's view (`incomingFrom_path` again), so the write is below `observedAt`.
 
-  For (c), the earliest write of the reply is by `S`; `originFrom_of_run` gives its retained
-  commit, keyed grounding (C2) a read of the call at or before it in `S`'s history (journal
-  order, `retained_journal_order`), and G5 on the journal just after that read a write of the
-  call through `c` before it, by `a` (C3′).
+  For (c), the earliest write of the reply is by `S`; `originFrom_of_run` gives its retained commit,
+  keyed grounding (conforming replier) a read of the call at or before it in `S`'s history (journal
+  order, `retained_journal_order`), and message provenance on the journal just after that read a
+  write of the call through `c` before it, by `a` (single caller).
 -/
 
 import Entelia.SEL.Proofs.CallCorrespondence
@@ -244,8 +244,8 @@ theorem count_pathWrites_ge {μ : Msg} {q : Endpoint E} :
     rw [MessageMultiset.count_add]
     omega
 
-/-- `ViewIncomingWritten` across one CEM transition from a reachable state, given canonical
-    names for its commit. -/
+/-- `ViewIncomingWritten` across one Concrete Execution Model transition from a reachable state,
+    given canonical names for its commit. -/
 theorem viewIncomingWritten_step (hv : Valid4 M0) (h0 : ∀ p, payloadAt M0 p = 0)
     {s s' : DEMState W X U E C} {l : Label W X U E C} (hreach : CEMReachable ℓ M0 s)
     (hI : ViewIncomingWritten s) (hstep : CEMStep ℓ M0 s l s')
@@ -466,13 +466,14 @@ theorem pairwise_getElem? {α : Type} {R : α → α → Prop} {l : List α} (h 
 
 end Run
 
-/-! ## SEL-10 item 1 (a), (b) -/
+/-! ## Resumption from committed state, item 1 (a), (b) -/
 
 section
 
 variable {W X U E0 Msg : Type} [DecidableEq U] [DecidableEq E0] [DecidableEq X] [DecidableEq Msg]
 
-/-- **SEL-10 item 1 (a), (b) (observable write)**, the stated proposition `ObservableWrite`. -/
+/-- **Resumption from committed state, item 1 (a), (b): observable write**, the stated proposition
+`ObservableWrite`. -/
 theorem observable_write (ℓ : MessageMultiset Msg → MessageMultiset Msg → Prop)
     (M0 : RawState4 U (ChannelName E0 X) (MessageMultiset Msg)) :
     ObservableWrite (W := W) ℓ M0 := by
@@ -496,15 +497,15 @@ theorem observable_write (ℓ : MessageMultiset Msg → MessageMultiset Msg → 
 
 end
 
-/-! ## SEL-10 item 1 (c) -/
+/-! ## Resumption from committed state, item 1 (c) -/
 
 section
 
 variable {W X U E0 Msg : Type} [DecidableEq U] [DecidableEq E0] [DecidableEq X] [DecidableEq Msg]
 variable {Key Req Res : Type}
 
-/-- **SEL-10 item 1 (c) (call and reply in different activations)**, the stated proposition
-    `CallReplyBoundary`. -/
+/-- **Resumption from committed state, item 1 (c): call and reply in different activations**, the
+    stated proposition `CallReplyBoundary`. -/
 theorem call_reply_boundary (ℓ : MessageMultiset Msg → MessageMultiset Msg → Prop)
     (M0 : RawState4 U (ChannelName E0 X) (MessageMultiset Msg)) (P : Call.Protocol Msg Key Req Res) :
     CallReplyBoundary (W := W) ℓ M0 P := by

@@ -1,13 +1,13 @@
 /-
-  Entelia-SEL — Witness: a pure standard Agent (`spec/sel.md` SEL14, SEL13
-  A1–A3)
+  Entelia-SEL — Witness: a pure standard Agent (`spec/sel.md`: Pure standard Agent, the Agent
+  contract)
 
-  A loop Agent for any external semantics `𝓕_A`, call protocol and acceptance policy. It
-  satisfies the Agent contract (`Agent.Contract`: A1 advance or stutter, A2 task replies
-  grounded) on every history linked from data with no unconsumed read and no task, and commits
-  no external input (Pu1): its program has no external input type. It accepts an environment
-  (Core C6.1, `accepts_environment`), passes capabilities by transfer, and calls services under
-  program-managed keys (A3, `calls_keyed`).
+  A loop Agent for any external semantics `𝓕_A`, call protocol and acceptance policy. It satisfies
+  the Agent contract (`Agent.Contract`: advance or stutter, grounded task replies) on every history
+  linked from data with no unconsumed read and no task, and commits no external input: its
+  program has no external input type. It accepts an environment (`accepts_environment`), passes
+  capabilities by transfer, and calls services under program-managed keys (caller discipline,
+  `calls_keyed`).
 
   The state is `(h, x)`: the work state `hw` and program data `x`, which holds the committed
   pending inputs, the reads of the current commit (`fresh`), the accepted tasks, the
@@ -15,25 +15,26 @@
   * Handlers: every read is noted in `fresh`, in order; a single call message `call(κ, q)` read
     through `c̄` and accepted by `Acc(Λ, c̄, q)` is also recorded as the task `(c̄, κ)`; from
     `Pending(h)`, `env(d)` read through `h` with `d` owned is accepted.
-  * Transitions: store the commit's reads as committed pending inputs (stuttering); issue the
-    first queued request as `call(keyOf n, q)` with `n` the counter, which advances, storing the
-    call as a pending input so the harness learns its key (stuttering: SEL13 allows protocol
-    bookkeeping there, so A1's exact correspondence between harness outputs and writes is kept
-    and harness keys are never rewritten); or take one `𝓕_A` step `(hw, (fresh, pend), hw', outs)`
-    with `pend` a selection of the pending inputs, writing exactly `outs`, then transferring the
-    endpoints the harness's further outputs name (never the RegistryRef's endpoint) and queueing
-    its requests. An output that carries an ok-reply with key `κ` through `c̄` is allowed only for
-    a recorded task `(c̄, κ)`.
+  * Transitions: store the commit's reads as committed pending inputs (stuttering); issue the first
+    queued request as `call(keyOf n, q)` with `n` the counter, which advances, storing the call as a
+    pending input so the harness learns its key (stuttering: the Agent contract allows protocol
+    bookkeeping there, so the exact correspondence between harness outputs and writes is kept and
+    harness keys are never rewritten); or take one `𝓕_A` step `(hw, (fresh, pend), hw', outs)` with
+    `pend` a selection of the pending inputs, writing exactly `outs`, then transferring the
+    endpoints the harness's further outputs name (never the RegistryRef's endpoint) and queueing its
+    requests. An output that carries an ok-reply with key `κ` through `c̄` is allowed only for a
+    recorded task `(c̄, κ)`.
 
-  A3: a key on a channel never denotes two requests. The witness's own calls take distinct keys
-  from the counter; calls the harness writes itself among its outputs keep the harness's keys
-  (A1), so `calls_keyed` assumes the harness writes none (`HarnessCallFree`).
+  Caller discipline: a key on a channel never denotes two requests. The witness's own calls take
+  distinct keys from the counter; calls the harness writes itself among its outputs keep the
+  harness's keys (advance or stutter), so `calls_keyed` assumes the harness writes none
+  (`HarnessCallFree`).
 
-  As for the standard registry (SEL21.3), a C9 translation may take in reads and end the commit
-  with no transition. A1 relates an advancing commit's own reads to its `𝓕_A` step, so the
-  program is restricted to local executions that end with no unconsumed read (`agentProgram`:
-  the C9 translation and `Cleared`); `Cleared` reads only the steps, so the SEM clauses follow
-  from P-1.
+  As for the standard registry witness, a Standard Program Model translation may take in reads and
+  end the commit with no transition. Advance or stutter relates an advancing commit's own reads to
+  its `𝓕_A` step, so the program is restricted to local executions that end with no unconsumed read
+  (`agentProgram`: the Standard Program Model translation and `Cleared`); `Cleared` reads only the
+  steps, so the Typed Program Model clauses follow from program refinement.
 
   Choices of this witness, not SEL requirements: one `𝓕_A` step per advancing commit; one call
   issued per stuttering commit; outputs are writes and transfers (no spawn or close); tasks are
@@ -58,8 +59,8 @@ variable {E Msg Hw Key Req Res : Type} [DecidableEq E] [DecidableEq Msg] [Decida
 local notation "C" => MessageMultiset Msg
 
 /-- The Agent witness's state: the work state, the committed pending inputs, the reads of the
-    current commit, the accepted tasks `(c̄, κ)`, the RegistryRef (Core C6.0), the requests the
-    harness asked to call under program-managed keys, and the key counter. -/
+    current commit, the accepted tasks `(c̄, κ)`, the RegistryRef, the requests the harness asked to
+    call under program-managed keys, and the key counter. -/
 structure AgentState (E Msg Hw Key Req : Type) where
   hw : Hw
   pendingInputs : List (Endpoint E × MessageMultiset Msg)
@@ -117,7 +118,7 @@ def RepliesTasked (tasks : List (Endpoint E × Key)) (outs : List (Endpoint E ×
   ∀ p v, (p, v) ∈ outs → ∀ μ κ r, 0 < MessageMultiset.count μ v → W.protocol.reply μ = some (κ, .ok r) → (p, κ) ∈ tasks
 
 /-- The handlers: a read is noted; an accepted single call is also recorded as a task; from
-    `Pending(h)`, an `env(d)` read through `h` with `d` owned is accepted (Core C6.1). -/
+    `Pending(h)`, an `env(d)` read through `h` with `d` owned is accepted. -/
 def Handler (Λ : LocalView E C) (x : AgentState E Msg Hw Key Req) (e : InputEvent E C Empty)
     (x' : AgentState E Msg Hw Key Req) : Prop :=
   ∃ p m, e = .channel p m ∧
@@ -127,11 +128,11 @@ def Handler (Λ : LocalView E C) (x : AgentState E Msg Hw Key Req) (e : InputEve
      ∃ μ d, m = MessageMultiset.single μ ∧ x.registryRef = .pending p ∧ W.π.env μ = some d ∧ Λ.owned d ∧
        x' = { x with fresh := x.fresh ++ [(p, m)], registryRef := .endpoint d })
 
-/-- The transitions: store the reads as pending inputs (stuttering); issue the first requested
-    call under the next program-managed key, storing it with the reads as a pending input so the
-    harness learns its key (stuttering, A3); or one `𝓕_A` step, writing exactly its outputs, then
-    transferring the endpoints its further outputs name (never the RegistryRef's) and queueing
-    its requests. -/
+/-- The transitions: store the reads as pending inputs (stuttering); issue the first requested call
+    under the next program-managed key, storing it with the reads as a pending input so the harness
+    learns its key (stuttering; this gives the caller discipline); or one `𝓕_A` step, writing
+    exactly its outputs, then transferring the endpoints its further outputs name (never the
+    RegistryRef's) and queueing its requests. -/
 def Transition (_ : LocalView E C) (x : AgentState E Msg Hw Key Req) (o : List (LocalStep E C))
     (x' : AgentState E Msg Hw Key Req) : Prop :=
   (o = [] ∧ x' = { x with pendingInputs := x.pendingInputs ++ x.fresh, fresh := [] }) ∨
@@ -145,7 +146,7 @@ def Transition (_ : LocalView E C) (x : AgentState E Msg Hw Key Req) (o : List (
     x' = { x with hw := hw', pendingInputs := rest, fresh := [], outbox := x.outbox ++ rq } ∧
     o = outSteps (W.enc x') outs ++ transferSteps tr)
 
-/-- SEL14: the Agent as a Standard Program (C9) with no external input (Pu1). -/
+/-- The pure standard Agent: the Agent as a Standard Program with no external input. -/
 def program (I : Instance E C) (τ : I.T) : StandardProgram I τ where
   X := AgentState E Msg Hw Key Req
   Control := Unit
@@ -165,8 +166,8 @@ def program (I : Instance E C) (τ : I.T) : StandardProgram I τ where
 def Cleared (w : List (LocalStep E C)) : Prop :=
   ∀ d, w.getLast? = some (.compute d) → ∀ x, W.decode d = some x → x.fresh = []
 
-/-- The program of the Agent type: the C9 translation restricted to local executions that end
-    with no unconsumed read. -/
+/-- The program of the Agent type: the Standard Program Model translation restricted to local
+    executions that end with no unconsumed read. -/
 def agentProgram (I : Instance E C) (τ : I.T) (Λ : LocalView E C) (w : List (LocalStep E C)) : Prop :=
   (W.program I τ).Translation Λ w ∧ W.Cleared w
 
@@ -316,7 +317,7 @@ theorem intake_facts {Λ : LocalView E C} {x : AgentState E Msg Hw Key Req} {wi 
   · intro _ _ _ i
     exact i.elim
 
-/-- Pu1: no intake of the witness takes in external input. -/
+/-- No external input: no intake of the witness takes any in. -/
 theorem no_external_input {Λ : LocalView E C} {x : AgentState E Msg Hw Key Req} {wi : List (LocalStep E C)}
     {Λk : LocalView E C} {xk : AgentState E Msg Hw Key Req} {evs : List (InputEvent E C (W.program I τ).Input)}
     (_ : (W.program I τ).Intake Λ x wi Λk xk evs) : ∀ e ∈ evs, ∃ p m, e = .channel p m := by
@@ -554,8 +555,8 @@ theorem advancing_of_step {k : Nat} {cm : CommittedExecution E (MessageMultiset 
       writesOf_outSteps, writesOf_transferSteps, ← F.hw]
     simpa [writesOf] using hF
 
-/-- **SEL13 A1–A2 (the Agent contract) for the witness**, on every linked history of its commits
-    from data with no unconsumed read and no task. -/
+/-- **The Agent contract for the witness**, on every linked history of its commits from data with no
+    unconsumed read and no task. -/
 theorem satisfies_contract : W.agent.Contract h where
   advance := by
     intro cm hcm
@@ -624,7 +625,7 @@ theorem satisfies_contract : W.agent.Contract h where
 end History
 
 variable (W) in
-/-- The Agent's environment representation (Core C6.0): its RegistryRef; it is not a registry. -/
+/-- The Agent's environment representation: its RegistryRef; it is not a registry. -/
 def environment : EnvironmentInterpretation E (MessageMultiset Msg) :=
   ⟨fun d => (W.decode d).map (·.registryRef), fun _ => False, fun _ _ => False, fun _ _ => False⟩
 
@@ -649,8 +650,8 @@ theorem write_in_transition {cm : CommittedExecution E (MessageMultiset Msg)} {x
     · exact hm
   · simp at hm
 
-/-- A3 on one commit: a call message the commit writes is the call issued under the key counter
-    of its view, for the first queued request, and the counter advances. -/
+/-- Caller discipline on one commit: a call message the commit writes is the call issued under the
+    key counter of its view, for the first queued request, and the counter advances. -/
 theorem commit_calls (hfree : W.HarnessCallFree) {cm : CommittedExecution E (MessageMultiset Msg)}
     {x0 xk x' : AgentState E Msg Hw Key Req} {wi o : List (LocalStep E (MessageMultiset Msg))}
     {Λk : LocalView E (MessageMultiset Msg)} (F : W.IntakeFacts cm.view x0 wi Λk xk) (T : W.Transition Λk xk o x')
@@ -728,9 +729,9 @@ theorem keys_below : ∀ (k : Nat) (cm : CommittedExecution E (MessageMultiset M
         obtain ⟨h1, h2, -⟩ := commit_calls hfree F T hw hwr hcl
         exact ⟨x.nextKey, h1, by omega⟩
 
-/-- **SEL13 A3 (the caller discipline) for the witness's calls**: on a linked history whose
-    harness writes no call message itself, a key is written in a call by one commit only, through
-    one endpoint, for one request: a key on a channel never denotes two different requests. -/
+/-- **Caller discipline for the witness's calls**: on a linked history whose harness writes no call
+    message itself, a key is written in a call by one commit only, through one endpoint, for one
+    request: a key on a channel never denotes two different requests. -/
 theorem calls_keyed (hinj : Function.Injective W.keyOf) {j k : Nat} {cmj cmk : CommittedExecution E (MessageMultiset Msg)}
     (hj : h[j]? = some cmj) (hk : h[k]? = some cmk) {c c' : Endpoint E} {μ μ' : Msg} {κ : Key} {q q' : Req}
     (hw1 : WritesMessage cmj c μ) (hc1 : W.protocol.call μ = some (κ, q))
@@ -771,10 +772,10 @@ variable (hget : ∀ x, W.decode (W.enc x) = some x) {h : List (CommittedExecuti
   (hB : ∀ c ∈ h, W.agentProgram I τ c.view c.steps)
 include hget hB
 
-/-- **Core C6.1 environment acceptance for the witness** (`EnvironmentAcceptanceContract`, H3's
-    conformance part): from `Pending(h)` a commit stays `Pending(h)` or ends in `Endpoint(d)`
-    after reading `env(d)` through `h`, with `d` owned at its end (the commit's transfers never
-    move the RegistryRef's endpoint); from `Endpoint(d)` it stays. -/
+/-- **Environment acceptance for the witness** (`EnvironmentAcceptanceContract`, the conformance
+    part): from `Pending(h)` a commit stays `Pending(h)` or ends in `Endpoint(d)` after reading
+    `env(d)` through `h`, with `d` owned at its end (the commit's transfers never move the
+    RegistryRef's endpoint); from `Endpoint(d)` it stays. -/
 theorem accepts_environment : EnvironmentAcceptanceContract W.π W.environment h := by
   intro cm hcm Λ' hv
   have href : ∀ {d : MessageMultiset Msg} {x : AgentState E Msg Hw Key Req}, W.decode d = some x →
@@ -814,8 +815,8 @@ theorem accepts_environment : EnvironmentAcceptanceContract W.π W.environment h
 
 end Acceptance
 
-/-- C9 validity of the Agent witness: the encoding decodes and is typed, and the acceptance
-    policy is observable. Its transitions spawn nothing and read nothing. -/
+/-- Validity of the Agent witness as a Standard Program: the encoding decodes and is typed, and the
+    acceptance policy is observable. Its transitions spawn nothing and read nothing. -/
 theorem wellFormed (hget : ∀ x, W.decode (W.enc x) = some x) (hty : ∀ x, typeOf I (W.enc x) = some τ)
     (hobs : ∀ Λ1 Λ2 : LocalView E C, Λ1.Agree Λ2 → ∀ p q, W.accepts Λ1 p q → W.accepts Λ2 p q) :
     (W.program I τ).WellFormed where
@@ -832,8 +833,8 @@ theorem wellFormed (hget : ∀ x, W.decode (W.enc x) = some x) (hty : ∀ x, typ
   spawns_typed Λ x o x' v e σ T hs := absurd hs ((transition_steps (Λ := Λ) T).2.2.2 v e σ)
   no_read Λ x o x' p u v T := (transition_steps (Λ := Λ) T).2.2.1 p u v
 
-/-- The Agent program's relation is observable: P-1 for the translation, and `Cleared` reads only
-    the steps. -/
+/-- The Agent program's relation is observable: program refinement for the translation, and
+    `Cleared` reads only the steps. -/
 theorem agentProgram_agree_iff (hV : (W.program I τ).WellFormed) {Λ1 Λ2 : LocalView E (MessageMultiset Msg)}
     (h : Λ1.Agree Λ2) (w : List (LocalStep E (MessageMultiset Msg))) :
     W.agentProgram I τ Λ1 w ↔ W.agentProgram I τ Λ2 w := by
@@ -866,8 +867,8 @@ section Run
 variable {Wk X U E0 : Type} [DecidableEq U] [DecidableEq E0] [DecidableEq X]
 variable {ℓ : MessageMultiset Msg → MessageMultiset Msg → Prop}
 
-/-- SEL13 A1–A2 along a Core run: an executor `cre` whose commits follow the Agent witness's
-    program (conformance, SEM S3) and whose creation data decode with no unconsumed read and no task
+/-- The Agent contract along a Core run: an executor `cre` whose commits follow the Agent witness's
+    program (conformance) and whose creation data decode with no unconsumed read and no task
     satisfies the Agent contract on its retained history at every prefix of the run, restores
     included. -/
 theorem AgentWitness.satisfies_contract_throughout

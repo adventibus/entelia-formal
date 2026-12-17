@@ -1,25 +1,29 @@
 /-
-  Entelia-SEL — Statements of the general theorems (`spec/sel.md` SEL20), as propositions.
+  Entelia-SEL — Statements of the general theorems (`spec/sel.md`: Theorems), as propositions.
 
   Statements only: the proofs, in `SEL/Proofs/`,
   establish these propositions unchanged. Contracts (`Tool.Contract`, `Workspace.Contract`,
   `KeyedGrounded`) are hypotheses; no conclusion is part of a contract.
 
-  * SEL-3 `ToolRecordCorrectness`: over a retained history linked from creation data with an
-    empty record (`Linked`, as `retained_linked` gives every retained history).
-  * SEL-4 `CallCorrespondence`: over a CEM run, at trace index `t`, with (C1)–(C3) over the
-    commits retained at `t` (the journal `J_t`).
-  * SEL-6 `ScopeAttenuation`: over a retained history linked from creation data with initial
-    scope record `scope₀`; item 5 under scope compatibility.
-  * SEL-10 item 1, `ObservableWrite` (parts (a), (b)) and `CallReplyBoundary` (part (c)): over a
-    CEM run, for a commit under a right observed at journal length `observedAt`. Payloads are
-    multisets: the statements speak of message values written and read (G5's accounting), not
-    of which equal write a read consumed. "Acquired after the write" is "the writing record
-    is at a journal position below `observedAt`": a restore revokes every right, so the
-    journal below `observedAt` is the one observed.
+  * Tool record correctness `ToolRecordCorrectness`: over a retained history linked from creation
+    data with an empty record (`Linked`, as `retained_linked` gives every retained history).
+  * Call correspondence `CallCorrespondence`: over a Concrete Execution Model run, at trace index
+    `t`, with its hypotheses (read, conforming replier, key uniqueness) over the commits retained at
+    `t` (the journal `J_t`).
+  * Scope attenuation `ScopeAttenuation`: over a retained history linked from creation data with
+    initial scope record `scope₀`; item 5 under scope compatibility.
+  * Resumption from committed state, item 1: `ObservableWrite` (parts (a), (b)) and
+    `CallReplyBoundary` (part (c)): over a Concrete Execution Model run, for a commit under a right
+    observed at journal length `observedAt`. Payloads are multisets: the statements speak of message
+    values written and read (the accounting of message provenance), not of which equal write a read
+    consumed. "Acquired after the write" is "the writing record is at a journal position below
+    `observedAt`": a restore revokes every right, so the journal below `observedAt` is the one
+    observed.
 
-  Derived results (SEL-1, SEL-2, SEL-5, SEL-7, SEL-8, SEL-9, SEL-10 items 2–4) get no
-  proposition here: they are applications of Core and CEM statements, recorded in SEL20.
+  Derived results (authorized Session provisioning, authorized answers, Agent work state, listing
+  correctness, Workspace binding, correctness of configured provisioning, resumption from committed
+  state items 2–4) get no proposition here: they are applications of statements of Core and of the
+  Concrete Execution Model, recorded with the theorems in `spec/sel.md`.
 -/
 
 import Entelia.SEL.Tool
@@ -51,8 +55,8 @@ def IntroducesEntry (cm : CommittedExecution E C) (cb : Endpoint E) (κ : Key) (
   ∃ st st', T.viewState cm = some st ∧ T.finalState cm = some st' ∧ st.record cb κ = none ∧
     st'.record cb κ = some e
 
-/-- A commit introduces the result `done(q, r)` for `(c̄, κ)`: it has it at its end and its
-    view has no `done` entry for `(c̄, κ)` (T2's notion). -/
+/-- A commit introduces the result `done(q, r)` for `(c̄, κ)`: it has it at its end and its view has
+    no `done` entry for `(c̄, κ)` (the notion of result introduction). -/
 def IntroducesResult (cm : CommittedExecution E C) (cb : Endpoint E) (κ : Key) (q : Req) (r : Res) : Prop :=
   ∃ st st', T.viewState cm = some st ∧ T.finalState cm = some st' ∧ st'.record cb κ = some (.done q r) ∧
     ∀ q' r', st.record cb κ ≠ some (.done q' r')
@@ -67,31 +71,31 @@ variable {S Key Op Scope Out Cred : Type} (W : Workspace E Msg S Key Op Scope Ou
 def SetsScope (cm : CommittedExecution E C) (e : Endpoint E) (σ : Scope) : Prop :=
   ∃ sc sc', W.viewScopes cm = some sc ∧ W.finalScopes cm = some sc' ∧ sc e = none ∧ sc' e = some σ
 
-/-- A narrowing link in the commit `cm`, `(e, σ) ⟶ (e', σ')`, in the sense of W0 and W1: `cm`
-    introduces the narrowing result `done(narrow(σ'), ē')` for the parent end `e` (some key),
-    sets `scope(e') = σ'`, dups across `e` allocating `e'`, and has `scope(e) = σ` in its view.
-    The link is tied to the parent's own narrowing result, so a dup that only reuses the name
-    `e'` (possible without canonical names) makes no link. `σ' ⊑ σ` is not part of it: it
-    follows from W1. -/
+/-- A narrowing link in the commit `cm`, `(e, σ) ⟶ (e', σ')`, in the sense of scope retention and
+    narrowing: `cm` introduces the narrowing result `done(narrow(σ'), ē')` for the parent end `e`
+    (some key), sets `scope(e') = σ'`, dups across `e` allocating `e'`, and has `scope(e) = σ` in
+    its view. The link is tied to the parent's own narrowing result, so a dup that only reuses the
+    name `e'` (possible without canonical names) makes no link. `σ' ⊑ σ` is not part of it: it
+    follows from narrowing. -/
 def NarrowsIn (cm : CommittedExecution E C) (p p' : Endpoint E × Scope) : Prop :=
   (∃ κ, W.Introduces cm p.1 κ (.narrow p'.2) (.narrowed p'.1.dual)) ∧ W.SetsScope cm p'.1 p'.2 ∧
     (∃ (j : Nat), ∃ f sg, cm.steps[j]? = some (LocalStep.duplicate p.1 f sg) ∧ p'.1 = ⟨f, sg⟩) ∧
     ∃ sc, W.viewScopes cm = some sc ∧ sc p.1 = some p.2
 
-/-- One narrowing link of a history: a narrowing link in some commit of `h` (`NarrowsIn`). Read
-    from committed records and steps; no Engine relation. Its reflexive-transitive closure
-    gives SEL-6's narrowing chains. -/
+/-- One narrowing link of a history: a narrowing link in some commit of `h` (`NarrowsIn`). Read from
+    committed records and steps; no Engine relation. Its reflexive-transitive closure gives the
+    narrowing chains of scope attenuation. -/
 def Narrows (h : List (CommittedExecution E C)) (p p' : Endpoint E × Scope) : Prop :=
   ∃ cm ∈ h, W.NarrowsIn cm p p'
 
 end Workspace
 
-/-! ## SEL-3 Tool record -/
+/-! ## Tool record correctness -/
 
 variable {S Key Req Res : Type}
 
-/-- SEL-3 (Tool record). For a Tool `T` whose retained history `h` is linked from creation data
-    `v` with an empty record and satisfies T0–T3, for every end `c̄` and key `κ`:
+/-- Tool record correctness. For a Tool `T` whose retained history `h` is linked from creation data
+    `v` with an empty record and satisfies the Tool contract, for every end `c̄` and key `κ`:
     1. at most one commit introduces an entry for `(c̄, κ)`, and at most one introduces a result;
     2. from the commit `h_d` introducing `done(q, r)`, every commit that does not end the Tool
        has `done(q, r)` at its end, unless `κ` is released for `c̄` at its end or `c̄`'s channel
@@ -133,13 +137,13 @@ def ToolRecordCorrectness (T : Tool E Msg S Key Req Res) : Prop :=
       (∀ (k : Nat) ck, h[k]? = some ck → Tool.ClosesChannel ck cb →
         ∀ (j : Nat) cmj e, k < j → h[j]? = some cmj → ¬ T.IntroducesEntry cmj cb κ e)
 
-/-! ## SEL-6 Scope attenuation -/
+/-! ## Scope attenuation -/
 
 variable {Op Scope Out Cred : Type}
 
-/-- SEL-6 (scope attenuation). For a Workspace service `W` whose retained history `h` is linked
-    from creation data `v` with scope record `scope₀` and satisfies T0–T3 and W0–W3, for every
-    commit `h_k`:
+/-- Scope attenuation. For a Workspace service `W` whose retained history `h` is linked from
+    creation data `v` with scope record `scope₀` and satisfies the Tool contract and the Workspace
+    clauses, for every commit `h_k`:
     1. (origin) every entry `scope'(e) = σ` at its end is an entry of `scope₀`, or was set by a
        commit `h_i`, `i ≤ k`, through a narrowing link `(c̄, σ_p) ⟶ (e, σ)` in it (`NarrowsIn`:
        the narrowing result for `c̄`, a dup across `c̄` allocating `e`) with `σ ⊑ σ_p`; and a
@@ -149,12 +153,12 @@ variable {Op Scope Out Cred : Type}
        `scope(c̄) = σ` in the view and `σ' ⊑ σ`, and `σ'` is `⊑` some initial scope;
     4. (operations) an operation result introduced for a call through `c̄` has `scope(c̄) = σ` in
        the view, `within(o, σ)`, and `σ` is `⊑` some initial scope;
-    5. (operation-level attenuation) under scope compatibility, for such an operation there is
-       a narrowing chain from an initial entry `(e₀, σ₀)` to `(c̄, σ)`, and `o` is within every
-       scope on every narrowing chain ending at `(c̄, σ)`, `σ₀` included.
-    "Set once" (the first conjunct) is about the scope record's names; that the setting commit
-    is the only commit of the run allocating that channel is CEM G3 under canonical names
-    (derived, SEL20). About committed results; invocations are `H_scope`'s. -/
+    5. (operation-level attenuation) under scope compatibility, for such an operation there is a
+       narrowing chain from an initial entry `(e₀, σ₀)` to `(c̄, σ)`, and `o` is within every scope
+       on every narrowing chain ending at `(c̄, σ)`, `σ₀` included.
+    "Set once" (the first conjunct) is about the scope record's names; that the setting commit is
+    the only commit of the run allocating that channel follows from freshness of prescribed names,
+    under canonical names. About committed results; invocations are `H_scope`'s. -/
 def ScopeAttenuation (W : Workspace E Msg S Key Op Scope Out Cred) : Prop :=
   ∀ (v : C) (h : List (CommittedExecution E C)) sc0, Linked (some v) h → W.scopeRecord v = some sc0 →
     W.Contract h →
@@ -180,7 +184,7 @@ def ScopeAttenuation (W : Workspace E Msg S Key Op Scope Out Cred) : Prop :=
 
 end History
 
-/-! ## Statements over CEM runs -/
+/-! ## Statements over the Concrete Execution Model runs -/
 
 section Run
 
@@ -191,16 +195,16 @@ local notation "C" => MessageMultiset Msg
 
 variable {Key Req Res : Type}
 
-/-- SEL-4 (call correspondence), at trace index `t` of a CEM run with canonical names and empty
-    initial payloads. Assume
-    (C1) some commit retained at `t` reads, through `c`, a message `reply(κ, ok(r))`;
-    (C2) every executor `S` with a commit retained at `t` that writes a `reply(κ, ·)` through `c̄`
-         has a retained history at `t` satisfying `KeyedGrounded` on `c̄` with its own `Acc_S`,
-         `RS_S` (repliers may differ, for example when `c̄` changes owner);
-    (C3) every call with key `κ` written through `c` by a commit retained at `t` is `call(κ, q)`.
-    Then some executor `S` has, in its retained history at `t`, a write occurrence of
-    `reply(κ, ok(r))` through `c̄` in a commit `h_k`, a read occurrence of `call(κ, q)` through
-    `c̄` at or before it, accepted by `Acc_S` on its view, and `RS_S(κ, q, r, h_k)`. -/
+/-- Call correspondence, at trace index `t` of a Concrete Execution Model run with canonical names
+    and empty initial payloads. Assume (read) some commit retained at `t` reads, through `c`, a
+    message `reply(κ, ok(r))`; (conforming replier) every executor `S` with a commit retained at `t`
+    that writes a `reply(κ, ·)` through `c̄` has a retained history at `t` satisfying
+    `KeyedGrounded` on `c̄` with its own `Acc_S`, `RS_S` (repliers may differ, for example when `c̄`
+    changes owner); (key uniqueness) every call with key `κ` written through `c` by a commit
+    retained at `t` is `call(κ, q)`. Then some executor `S` has, in its retained history at `t`, a
+    write occurrence of `reply(κ, ok(r))` through `c̄` in a commit `h_k`, a read occurrence of
+    `call(κ, q)` through `c̄` at or before it, accepted by `Acc_S` on its view, and
+    `RS_S(κ, q, r, h_k)`. -/
 def CallCorrespondence (ℓ : C → C → Prop) (M0 : RawState4 U E C) (P : Call.Protocol Msg Key Req Res) : Prop :=
   ∀ (tr : List (TraceStep W X U E C)) (t : Nat) (c : Endpoint E) (κ : Key) (q : Req) (r : Res)
     (Acc : ExecutorIdentity U → Call.AcceptancePolicy E Msg Req)
@@ -227,11 +231,11 @@ def WritesAt (M0 : RawState4 U E C) (tr : List (TraceStep W X U E C)) (j k : Nat
     (μ : Msg) (rec : Record U E C) : Prop :=
   (stateAt M0 tr j).k.J[k]? = some rec ∧ 0 < MessageMultiset.count μ (pathWrites e rec.steps)
 
-/-- SEL-10 item 1 (a), (b) (observable write). A commit at trace index `j` of `a`, under a right
-    observed at journal length `observedAt`, reads a message `μ` through `c`; no commit of `a` in
-    the journal `J_j` at `j`, and not the reading commit itself, writes `μ` through `c̄`. Then
-    (a) some record of another executor at a journal position below `observedAt` writes `μ`
-    through `c̄`; (b) the earliest record of `J_j` writing `μ` through `c̄` is below
+/-- Resumption from committed state, item 1 (a), (b): observable write. A commit at trace index `j`
+    of `a`, under a right observed at journal length `observedAt`, reads a message `μ` through `c`;
+    no commit of `a` in the journal `J_j` at `j`, and not the reading commit itself, writes `μ`
+    through `c̄`. Then (a) some record of another executor at a journal position below `observedAt`
+    writes `μ` through `c̄`; (b) the earliest record of `J_j` writing `μ` through `c̄` is below
     `observedAt`: the activation was acquired after it. No occurrence identity: `μ` is a message
     value. -/
 def ObservableWrite (ℓ : C → C → Prop) (M0 : RawState4 U E C) : Prop :=
@@ -245,13 +249,14 @@ def ObservableWrite (ℓ : C → C → Prop) (M0 : RawState4 U E C) : Prop :=
     ∀ (k₂ : Nat), ∀ rec₂, WritesAt M0 tr j k₂ c.dual μ rec₂ →
       (∀ (k' : Nat), ∀ rec', k' < k₂ → ¬ WritesAt M0 tr j k' c.dual μ rec') → k₂ < rgt.observedAt
 
-/-- SEL-10 item 1 (c) (call and reply in different activations). Under (a)'s hypotheses with
-    `μ = reply(κ, ok(r))`, assume (C2) the earliest record of `J_j` writing `μ` through `c̄` is by
-    an executor `S ≠ a` whose retained history at `j` satisfies `KeyedGrounded` on `c̄` with its
-    own `Acc_S`, `RS_S`; (C3), (C3′) every record of `J_j` writing a call with key `κ` through `c`
-    writes `call(κ, q)` and is by `a`. Then some record of `a` at a position below that earliest
-    write `k₂`, and `k₂` below `observedAt`, writes `call(κ, q)` through `c`: the call was
-    committed before the activation reading its reply was acquired. -/
+/-- Resumption from committed state, item 1 (c): call and reply in different activations. Under
+    (a)'s hypotheses with `μ = reply(κ, ok(r))`, assume (conforming replier) the earliest record of
+    `J_j` writing `μ` through `c̄` is by an executor `S ≠ a` whose retained history at `j` satisfies
+    `KeyedGrounded` on `c̄` with its own `Acc_S`, `RS_S`; (key uniqueness, single caller) every
+    record of `J_j` writing a call with key `κ` through `c` writes `call(κ, q)` and is by `a`. Then
+    some record of `a` at a position below that earliest write `k₂`, and `k₂` below `observedAt`,
+    writes `call(κ, q)` through `c`: the call was committed before the activation reading its reply
+    was acquired. -/
 def CallReplyBoundary (ℓ : C → C → Prop) (M0 : RawState4 U E C) (P : Call.Protocol Msg Key Req Res) : Prop :=
   ∀ (tr : List (TraceStep W X U E C)) (j : Nat), ∀ st creA w x n lw, ∀ (rgt : Right W X E C) (c : Endpoint E)
     (μ : Msg) (κ : Key) (r : Res) (q : Req) (Acc : ExecutorIdentity U → Call.AcceptancePolicy E Msg Req)

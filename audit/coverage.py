@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Coverage of the specification by the Lean library.
 
-Required are the Lean names in the specification's label tables: every table whose header has a
+Required are the Lean names in the specification's theorem tables: every table whose header has a
 column "Lean", "Theorem", "Proposition" or "Contract proved". They are resolved to constants of the
 library and compared with `required.tsv`, the approved list, which also has a fingerprint of each
 statement (`Environment.lean`). The check fails when
   * a name of a table is no constant of the library (a theorem removed or renamed in Lean);
   * a row of the approved list is missing from the tables, or a table has a name not in the list;
+  * a statement the specification names (an `<a id=…>` before its name) has no row in a theorem table;
   * a statement's fingerprint or kind differs from the approved one;
   * any constant of the library, required or not, depends on an axiom other than `propext` and
     `Quot.sound` (so `sorry` fails too), or is itself an axiom.
@@ -26,11 +27,10 @@ COLUMNS = re.compile(r"Lean|^Theorem$|^Proposition$|Contract proved")
 NAME = re.compile(r"^[^\W\d][\w'₀-₉!?]*(\.[^\W\d][\w'₀-₉!?]*)*$")
 # Words in those tables that are no constants: a value, and the specification's own symbols.
 SYMBOLS = {"none", "R₁", "R₂", "MigAllow", "Allow", "Dispatched"}
-LABEL = re.compile(r"(?<![\w-])(E-[A-Z]+\d*|D-[A-Z]*\d*|S-\d|G\d|[RV]-\d′?|P-\d|SEL-(?:\d+|A)|C-\d)(?!\w)")
-# Labels that name no theorem: families (E-S1, E-S2, …), stages of the formalization (E-L…, D-L…, K-L…),
-# and statements the specification itself marks as a remark (D-R4) or as a contract on Workers (E-F, D-E).
-NO_THEOREM = {"E-S", "E-D", "E-I", "D-V", "D-R4", "E-F", "D-E"}
-STAGE = re.compile(r"^[EDK]-L\d$")
+ANCHOR = re.compile(r'<a id="([^"]+)"></a>')
+# `<a id>` marks a named theorem; `<span id>` any other place a link needs. Named statements with no
+# Lean theorem: contracts on Workers, about what they eventually do.
+NO_THEOREM = {"progress-of-executors", "eventual-later-observation"}
 MODELS = {"foundations": "Foundation", "execution": "Execution", "distributed": "Distributed",
           "specialized": "Specialized", "cem": "CEM", "core": "Core", "sel": "SEL"}
 
@@ -39,8 +39,13 @@ def cells(line):
     return [c.strip() for c in re.split(r"(?<!\\)\|", line.strip().strip("|"))]
 
 
+def plain(text):
+    """The words of a heading or cell, without links, anchors and code marks."""
+    return re.sub(r"[`*]", "", re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", re.sub(r"</?(?:a|span)\b[^>]*>", "", text))).strip()
+
+
 def tables(text):
-    """Each label table: its line, heading, header and rows."""
+    """Each table: its line, heading, header and rows."""
     lines, heading, i = text.split("\n"), "", 0
     while i < len(lines):
         if lines[i].startswith("#"):
@@ -68,7 +73,7 @@ def library(names):
 
 
 def required(lib):
-    """(label, constant) for every name in the tables, and the names that are no constant."""
+    """(name, constant) for every name in the tables, and the names that are no constant."""
     ends, places = {}, set()
     for n in lib:
         parts = n.split(".")
@@ -81,10 +86,10 @@ def required(lib):
         for heading, header, rows in tables((ROOT / "spec" / f"{spec}.md").read_text()):
             if not any(COLUMNS.search(h) for h in header):
                 continue
-            section = heading.split()[0].rstrip(".")
+            section = plain(heading)
             for row in rows:
                 files = re.findall(r"`(?:lean/Entelia/)?([\w/]+)\.lean`", " ".join(header + row))
-                label = re.sub(r"[`*]", "", row[0]).split(";")[0].strip()[:60]
+                label = plain(row[0]).split(";")[0].strip()[:80]
                 for token in re.findall(r"`([^`]+)`", " ".join(row)):
                     if not NAME.match(token) or token in SYMBOLS or re.search(r"\.(lean|md)$", token):
                         continue
@@ -100,21 +105,18 @@ def required(lib):
     return found, unknown
 
 
-def unlabelled():
-    """The theorem labels the specification uses that no label table has a row for."""
-    used, rows = {}, set()
+def unlisted():
+    """The statements the specification names that no theorem table has a row for."""
+    named, rows = {}, set()
     for spec in SPECS:
         text = (ROOT / "spec" / f"{spec}.md").read_text()
-        for m in LABEL.findall(text):
-            used.setdefault(m, spec)
+        named.update((a, spec) for a in ANCHOR.findall(text))
         for _, header, body in tables(text):
             if any(COLUMNS.search(h) for h in header):
                 for row in body:
                     where = " ".join(row[:2])
-                    for p, a, b in re.findall(r"([A-Z]+-)(\d+)[–-](?:[A-Z]+-)?(\d+)", where):
-                        rows.update(f"{p}{k}" for k in range(int(a), int(b) + 1))
-                    rows.update(LABEL.findall(where))
-    return sorted((spec, m) for m, spec in used.items() if m not in rows and m not in NO_THEOREM and not STAGE.match(m))
+                    rows.update(ANCHOR.findall(where) + re.findall(r"\]\([\w.-]*#([^)]+)\)", where))
+    return sorted((spec, a) for a, spec in named.items() if a not in rows | NO_THEOREM)
 
 
 def main():
@@ -123,7 +125,7 @@ def main():
     lib = library([r[3] for r in approved])
     found, unknown = required(lib)
     problems = [f"{s} {h}, {l}: `{t}` is no constant of the library" for s, h, l, t in unknown]
-    problems += [f"{s}: {m} has no row in a label table" for s, m in unlabelled()]
+    problems += [f"{s}: {m} has no row in a theorem table" for s, m in unlisted()]
     for n, (kind, module, axioms, _) in lib.items():
         bad = set(filter(None, axioms.split(","))) - ALLOWED
         if bad or kind == "axiom":
@@ -131,12 +133,12 @@ def main():
     if update:
         lib = library([n for *_, n in found])
         rows = sorted((s, h, l, n, lib[n][0], lib[n][3]) for s, h, l, n in found)
-        APPROVED.write_text("\n".join("\t".join(r) for r in [("spec", "section", "label", "constant", "kind", "fingerprint")] + rows) + "\n")
+        APPROVED.write_text("\n".join("\t".join(r) for r in [("spec", "section", "name", "constant", "kind", "fingerprint")] + rows) + "\n")
     else:
         listed = {tuple(r[:4]): r for r in approved}
         for s, h, l, n in sorted(set(listed) - found):
             gone = "" if n in lib else ", and no constant of the library"
-            problems.append(f"{s} {h}, {l}: {n} is required and in no label table{gone}")
+            problems.append(f"{s} {h}, {l}: {n} is required and in no theorem table{gone}")
         for s, h, l, n in sorted(found - set(listed)):
             problems.append(f"{s} {h}, {l}: {n} is not in the approved list")
         for (s, h, l, n), r in sorted(listed.items()):

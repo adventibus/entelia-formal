@@ -1,10 +1,12 @@
 /-
-  Entelia-SEL — Realization run, the life of a scoped access (`spec/sel.md` SEL11, SEL4 T0–T3)
+  Entelia-SEL — Realization run, the life of a scoped access (`spec/sel.md`: the Workspace contract,
+  the Tool contract)
 
-  The reclaiming Workspace witness (`ReclaimingWorkspace.lean`) as an executor of a concrete CEM
-  instance with two types, both Standard Programs: the Workspace, and a client that takes in what it
-  is sent and writes or hands over as it chooses (a witness choice, not an SEL concept). Scopes are
-  numbers with `≤`, operation `o` lies in scope `σ` if `o ≤ σ`, and it returns `10·o` and counts.
+  The reclaiming Workspace witness (`ReclaimingWorkspace.lean`) as an executor of a Concrete
+  Execution Model instance with two types, both Standard Programs: the Workspace, and a client that
+  takes in what it is sent and writes or hands over as it chooses (a witness choice, not an SEL
+  concept). Scopes are numbers with `≤`, operation `o` lies in scope `σ` if `o ≤ σ`, and it returns
+  `10·o` and counts.
 
   The initial configuration has the client (`0`) and the Workspace (`1`), joined by `e₀`, whose end at
   the Workspace has scope `3`. The client asks for scope `1`; the Workspace dups across its end for a
@@ -12,9 +14,9 @@
   through it, releases the narrowing and hands its end back; the Workspace removes the released result
   and closes `f`, which drops the result, the bound and the scope of its ends.
 
-  The run is a CEM run (`lifetime_run`) in which every retained commit is one of its program
-  (`lifetime_conforms`, `lifetime_client`), so the Workspace satisfies its contract at every prefix
-  (`lifetime_contract`); at the end nothing of `f` is left (`lifetime_reclaimed`).
+  The run is a Concrete Execution Model run (`lifetime_run`) in which every retained commit is one
+  of its program (`lifetime_conforms`, `lifetime_client`), so the Workspace satisfies its contract
+  at every prefix (`lifetime_contract`); at the end nothing of `f` is left (`lifetime_reclaimed`).
 -/
 
 import Entelia.SEL.Witness.ReclaimingWorkspace
@@ -198,7 +200,8 @@ theorem wellFormed : ∀ τ, (programOf τ).WellFormed
   | .service => ReclaimingWorkspaceWitness.wellFormed serviceDec_enc (fun x => typeOf_single_enc ⟨.service, x⟩)
       (fun _ _ _ _ _ h => h)
 
-/-- P-1 for this instance: the client and the Workspace are SEM types. -/
+/-- Program refinement for this instance: the client and the Workspace are types of the Typed
+    Program Model. -/
 theorem programs : I.WellFormed := StandardProgram.programs_of_wellFormed programOf instance_program_eq wellFormed
 
 theorem total : ∀ d d', I.ℓ d d' := fun _ _ => trivial
@@ -389,7 +392,7 @@ theorem lifetime_client (c : Nat × List (LocalStep E D)) (hc : c ∈ commitsOf 
 theorem lifetime_run : RunHypotheses I.ℓ M0 (trace M0 names0 lifetime) :=
   ⟨run_sound total valid_M0 names0_complete (run_states lifetime_runs), valid_M0, payload_M0_empty⟩
 
-/-- **SEL11, with T0–T3, on the run**, at every prefix. -/
+/-- **The Workspace contract on the run**, at every prefix. -/
 theorem lifetime_contract {t : Nat} (ht : t ≤ (trace M0 names0 lifetime).length) :
     W.service.Contract (retainedHistory service ((trace M0 names0 lifetime).take t)) := by
   have hl := retained_linked lifetime_run.1 valid_M0 t ht service

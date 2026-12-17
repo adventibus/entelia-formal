@@ -1,5 +1,5 @@
 /-
-  Entelia EM — Proofs: the effect of one global step (stage E-L3)
+  Entelia Atomic Execution Model — Proofs: the effect of one global step
 
   `ownerOf`, `payloadOf`, `L` and private data after each structural update.
 -/

@@ -1,6 +1,5 @@
 /-
-  Entelia-SEL — Proofs: SEL-14, admin authority provenance (`spec/sel.md`
-  SEL5.2)
+  Entelia-SEL — Proofs: admin authority provenance (`spec/sel.md`: the standard registry)
 
   `admin_authority_provenance : AdminAuthorityProvenance R`, the stated proposition, unchanged.
 
@@ -77,7 +76,7 @@ theorem admin_origin {v : C} {h : List (CommittedExecution E C)} (hl : Linked (s
 
 end StandardRegistry
 
-/-- **SEL-14 (admin authority provenance)**, the stated proposition `AdminAuthorityProvenance`. -/
+/-- **Admin authority provenance**, the stated proposition `AdminAuthorityProvenance`. -/
 theorem admin_authority_provenance {N K Key Req : Type} (R : StandardRegistry N K E Msg Key Req) :
     AdminAuthorityProvenance R :=
   fun _ _ hl hA => R.admin_origin hl hA

@@ -1,24 +1,23 @@
 /-
-  Entelia-Core — Proofs: the User–Root composition (`spec/core.md` C11.1, C11.2)
+  Entelia-Core — Proofs: the User–Root composition (`spec/core.md`: the User program, the Root program)
 
-  For a CEM run in which the User `u₀` and Root `r₀` conform with canonical names
-  (`UserRootStep`), from `M₀` where `u₀` owns `e₀⁺` and Root `e₀⁻`, in every state, Worker
-  faults and restores included:
+  For a Concrete Execution Model run in which the User `u₀` and Root `r₀` conform with canonical names
+  (`UserRootStep`), from `M₀` where `u₀` owns `e₀⁺` and Root `e₀⁻`, in every state, Worker faults and
+  restores included:
 
   * the User never ends, and owns `e₀⁺` (`user_live_retains_e0`, from `user_retention`);
   * Root's entries are endpoints it owns, Root keeps `e₀⁻`, and `e₀⁻` is never an entry
     (`root_configuration_endpoint`): the administrative configuration endpoint itself is never
     registered;
-  * request provenance (`request_provenance`), in the free payload monoid: every message
-    occurrence read from `e₀⁺`'s payload in the replayed history (Root's reads through `e₀⁻`
-    are these) was written at `e₀⁺` by a commit of the User, earlier in that history, whose
-    local execution is a step of `B_User` from a view holding the User's data at that point of
-    the history, and which the record realizes; and in it, that write is the request of an item
-    that was in the User's state or came with an external event of the commit
-    (`user_provenance`). Structural part: retention and G5; program part: the User's
-    handlers and transitions. `H_admin` (the External API of `u` is the administrator's)
-    is the external assumption that makes those external events administrative inputs.
-  * name uniqueness over a run (`root_names_unique`, P-6).
+  * request provenance (`request_provenance`), in the free payload monoid: every message occurrence read
+    from `e₀⁺`'s payload in the replayed history (Root's reads through `e₀⁻` are these) was written at `e₀⁺`
+    by a commit of the User, earlier in that history, whose local execution is a step of `B_User` from a
+    view holding the User's data at that point of the history, and which the record realizes; and in it,
+    that write is the request of an item that was in the User's state or came with an external event of the
+    commit (`user_provenance`). Structural part: retention and message provenance; program part: the User's
+    handlers and transitions. `H_admin` (the External API of `u` is the administrator's) is the external
+    assumption that makes those external events administrative inputs.
+  * name uniqueness over a run (`root_names_unique`, program invariant preservation).
 -/
 
 import Entelia.Core.Bootstrap.Proofs.RootRun
@@ -36,7 +35,8 @@ variable {I : Instance (ChannelName E0 X) C} {M0 : RawState4 U (ChannelName E0 X
 
 local notation "E" => ChannelName E0 X
 
-/-- A step of a CEM run in which the User `u₀` and Root `r₀` conform with canonical names. -/
+/-- A step of a Concrete Execution Model run in which the User `u₀` and Root `r₀` conform with canonical
+    names. -/
 def Bootstrap.UserRootStep (A : Bootstrap.UserRootParams N E K C) (I : Instance E C) (τu τr : I.T) (M0 : RawState4 U E C)
     (u0 r0 : U) (s : DEMState W X U E C) (l : Label W X U E C) (s' : DEMState W X U E C) : Prop :=
   CEMStep I.ℓ M0 s l s' ∧ StepConformsTo (A.userProgram I τu) (.initial u0) s l ∧
@@ -172,9 +172,9 @@ theorem Bootstrap.userLiveAt_step (A : Bootstrap.UserRootParams N E K C) {τ : I
     rw [hids, path_identities_executor hw hd0 hd1]
     exact hfull.2
 
-/-- The User never ends and owns `e₀⁺` (C11.1): in every state of a CEM run in which the User
-    conforms with canonical names, from `M₀` where it is live and owns `e₀⁺`. Worker faults
-    and restores included. -/
+/-- The User never ends and owns `e₀⁺`: in every state of a Concrete Execution Model run in which the User
+    conforms with canonical names, from `M₀` where it is live and owns `e₀⁺`. Worker faults and restores
+    included. -/
 theorem Bootstrap.user_live_retains_e0 (A : Bootstrap.UserRootParams N E K C) {τ : I.T} (hv : Valid4 M0) {u0 : U}
     (hu0 : u0 ∈ M0.2.dom) (h0 : ownerOf M0 A.e0 = some u0) {s : DEMState W X U E C}
     (hs : StateMachine.Steps ⟨fun s s' => ∃ l, CEMStep I.ℓ M0 s l s' ∧
@@ -208,8 +208,8 @@ theorem Bootstrap.user_live_retains_e0 (A : Bootstrap.UserRootParams N E K C) {�
 
 /-! ## The configuration endpoint is never registered -/
 
-/-- C11.2, configuration endpoint: in every state of a run in which the User and Root conform,
-    Root keeps `e₀⁻`, every entry is an endpoint Root owns, and `e₀⁻` is never an entry. -/
+/-- The configuration endpoint of Root: in every state of a run in which the User and Root conform, Root
+    keeps `e₀⁻`, every entry is an endpoint Root owns, and `e₀⁻` is never an entry. -/
 theorem Bootstrap.root_configuration_endpoint (A : Bootstrap.UserRootParams N E K C) {τu τr : I.T} (hv : Valid4 M0)
     (hge : ∀ x, A.rootDec (A.rootEnc x) = some x) {u0 r0 : U} (hne : u0 ≠ r0) (hu0 : u0 ∈ M0.2.dom)
     (h0u : ownerOf M0 A.e0 = some u0) {d0 : C} (hd0 : M0.2.lookup r0 = some d0)
@@ -420,7 +420,7 @@ theorem Bootstrap.e0_writes_by_user (A : Bootstrap.UserRootParams N E K C) {τu 
 
 end Provenance
 
-/-! ## G5 and request provenance in the free payload monoid -/
+/-! ## Message provenance and request provenance in the free payload monoid -/
 
 section Messages
 
@@ -482,16 +482,15 @@ theorem rdJ_ge {p : Endpoint E} {m : Msg} {u v : MessageMultiset Msg} {rec : Rec
 
 variable {Im : Instance (ChannelName E0 X) (MessageMultiset Msg)} {M0m : RawState4 U (ChannelName E0 X) (MessageMultiset Msg)}
 
-/-- Request provenance (C11.1, C11.2). In a CEM run in which the User and Root conform with
-    canonical names, from `M₀` with empty payloads where the User is live and owns `e₀⁺`: at
-    every prefix of the history, every occurrence of a message in a read of `e₀⁺`'s payload
-    (Root's reads through `e₀⁻`) was written at `e₀⁺` in that prefix, by a commit of the User
-    whose local execution is a step of `B_User`: the record realizes it, and its view's data is
-    the User's data in the history just before that record (structural: retention, G5 and the
-    DEM simulation invariant for the right it was committed under); and that write
-    is the request of an item that was in the User's state or came with an external event of
-    the commit (program level). With `H_admin`, those external events are the administrator's
-    inputs. -/
+/-- Request provenance. In a Concrete Execution Model run in which the User and Root conform with canonical
+    names, from `M₀` with empty payloads where the User is live and owns `e₀⁺`: at every prefix of the
+    history, every occurrence of a message in a read of `e₀⁺`'s payload (Root's reads through `e₀⁻`) was
+    written at `e₀⁺` in that prefix, by a commit of the User whose local execution is a step of `B_User`:
+    the record realizes it, and its view's data is the User's data in the history just before that record
+    (structural: retention, message provenance and the simulation invariant of the Distributed Execution
+    Model for the right it was committed under); and that write is the request of an item that was in the
+    User's state or came with an external event of the commit (program level). With `H_admin`, those
+    external events are the administrator's inputs. -/
 theorem Bootstrap.request_provenance (A : Bootstrap.UserRootParams N E K (MessageMultiset Msg)) {τu τr : Im.T} (hv : Valid4 M0m)
     (hpl : ∀ p, payloadAt M0m p = 0) {u0 r0 : U} (hu0 : u0 ∈ M0m.2.dom)
     (h0u : ownerOf M0m A.e0 = some u0) {s : DEMState W X U E (MessageMultiset Msg)}
@@ -523,8 +522,8 @@ end Messages
 
 /-! ## Name uniqueness over a run -/
 
-/-- P-6 for Root (C11.2): in every state of a conforming run, Root's data decodes to entries with
-    distinct names. -/
+/-- Program invariant preservation for Root: in every state of a conforming run, Root's data decodes to
+    entries with distinct names. -/
 theorem Bootstrap.root_names_unique (A : Bootstrap.UserRootParams N E K C) {τr : I.T} (hv : Valid4 M0)
     (hB : I.program τr = (A.rootProgram I τr).Translation) (hVal : (A.rootProgram I τr).WellFormed)
     (hIA : StandardProgram.InitAgree I τr (A.rootProgram I τr)) {Aset : ExecutorIdentity U → Prop} {T : I.T → Prop}

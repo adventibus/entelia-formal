@@ -1,5 +1,6 @@
 /-
-  Entelia DEM — Proofs: the resource states of two runs (`spec/distributed.md` D15)
+  Entelia Distributed Execution Model — Proofs: the resource states of two runs (`spec/distributed.md`:
+  locality of transitions and distributed executions)
 
   The run on all the events of a segment and the run on the events a target event knows. On the
   names the target and the known events depend on, the two resource states have the same owners

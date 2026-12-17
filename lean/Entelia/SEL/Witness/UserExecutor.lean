@@ -1,28 +1,28 @@
 /-
-  Entelia-SEL — Witness: the User executor (`spec/sel.md` SEL7.3)
+  Entelia-SEL — Witness: the User executor (`spec/sel.md`: the User Executor contract)
 
-  A Standard Program (Core C9) that satisfies the User executor contract (I0–I4:
-  `RecordMonotone`, `DispatchFromAcceptance`, `PrincipalStable`, `DelegationsGranted`,
-  `RoutesFromBindings`) and `ResponsesAuthorized` (the delegated responses of SEL10), for any
-  external authorization, input decoders and message decoders.
+  A Standard Program that satisfies the User executor contract (`RecordMonotone`,
+  `DispatchFromAcceptance`, `PrincipalStable`, `DelegationsGranted`, `RoutesFromBindings`) and
+  `ResponsesAuthorized` (the delegated responses of User Interaction), for any external
+  authorization, input decoders and message decoders.
 
   Choices of this witness, not SEL requirements:
-  * the principal, the delegations and the registry end come with the creation data and never
-    change (the realization runs need no delegation grant; `DelegationsGranted` then holds with
-    no grant). An input is admitted against them, so it is authorized for the principal and
-    delegations of the commit's view, as I0 requires;
+  * the principal, the delegations and the registry end come with the creation data and never change
+    (the realization runs need no delegation grant; `DelegationsGranted` then holds with no grant).
+    An input is admitted against them, so it is authorized for the principal and delegations of the
+    commit's view, as key retention requires;
   * at intake: an external input with a key not in the record is admitted if `BoundAuthorized`
-    (recorded `accepted(m)`), otherwise ignored, so a retry or a conflict writes nothing
-    (I2); a binding answer `(κ, g)` read for an outstanding call `κ` made for target `t` adds the
-    route `(t, g)`, not yet settled, only if read through the registry end; anything else is
-    ignored;
+    (recorded `accepted(m)`), otherwise ignored, so a retry or a conflict writes nothing (retries);
+    a binding answer `(κ, g)` read for an outstanding call `κ` made for target `t` adds the route
+    `(t, g)`, not yet settled, only if read through the registry end; anything else is ignored;
   * one transition per commit:
     - settle the routes;
     - make a binding call (`lookupMessage κ t`, a new key) through the registry end;
     - dispatch an accepted input through a settled route of its target, recording
       `dispatched(m, r)`.
-    A dispatch therefore uses a route recorded in its commit's view, as I1 requires, and a
-    route is learned in the commit that reads its binding answer, as I4 requires;
+  A dispatch therefore uses a route recorded in its commit's view, as dispatch from acceptance
+  requires, and a route is learned in the commit that reads its binding answer, as stable principal
+  and delegations requires;
   * guards on the messages, checked by the transition rather than assumed: a binding call is
     neither a dispatch nor a response; a dispatch decodes as `(κ, action m)`; a dispatch that
     decodes as a User Interaction response `(ι, u, r)` is written only for an input that
@@ -48,10 +48,9 @@ variable {E Msg K Usr Cl Q Key Inp Rcpt Act Tgt Id Ans Res : Type} [DecidableEq 
 
 local notation "C" => MessageMultiset Msg
 
-/-- The state of the User executor witness: its principal and delegations, the ingress record,
-    the routes (each with whether it is settled), the outstanding binding calls, and its
-    RegistryRef (Core C6.0): `Pending(h)` until it accepts `env(d)` read through `h`, then
-    `Endpoint(d)`. -/
+/-- The state of the User executor witness: its principal and delegations, the ingress record, the
+    routes (each with whether it is settled), the outstanding binding calls, and its RegistryRef:
+    `Pending(h)` until it accepts `env(d)` read through `h`, then `Endpoint(d)`. -/
 structure UserState (E Usr Q Key Inp Rcpt Tgt Res : Type) where
   principal : Usr
   delegations : List (Usr × Q)
@@ -90,7 +89,7 @@ namespace UserExecutorWitness
 
 variable (W : UserExecutorWitness E Msg K Usr Cl Q Key Inp Rcpt Act Tgt Id Ans Res)
 
-/-- The User executor the witness implements (SEL7.3), read from its data. -/
+/-- The User executor the witness implements, read from its data. -/
 def executor : UserExecutor E Msg K Usr Cl Q Key Inp Rcpt Act Tgt where
   authorization := W.authorization
   cred := W.cred
@@ -109,8 +108,7 @@ def executor : UserExecutor E Msg K Usr Cl Q Key Inp Rcpt Act Tgt where
   binding := W.binding
   dispatch := W.dispatch
 
-/-- The User executor's environment representation (Core C6.0): its RegistryRef; it is not a
-    registry. -/
+/-- The User executor's environment representation: its RegistryRef; it is not a registry. -/
 def environment : EnvironmentInterpretation E C :=
   ⟨fun d => (W.decode d).map (·.registryRef), fun _ => False, fun _ _ => False, fun _ _ => False⟩
 
@@ -126,9 +124,9 @@ def ResponseGuard (m : Inp) (μ : Msg) : Prop :=
       ∃ c, W.authorization.auth (W.cred m) = some (u, c) ∧ W.authorization.allow u c (W.respond ι)
 
 /-- The intake handlers: a binding answer for an outstanding call, read through the accepted
-    registry endpoint, adds an unsettled route; from `Pending(h)`, an `env(d)` read through `h`
-    with `d` owned is accepted (Core C6.1, `AcceptsEnvironment`); an external input with a new
-    key is admitted if authorized; anything else is ignored. -/
+    registry endpoint, adds an unsettled route; from `Pending(h)`, an `env(d)` read through `h` with
+    `d` owned is accepted (`AcceptsEnvironment`); an external input with a new key is admitted if
+    authorized; anything else is ignored. -/
 def Handler (Λ : LocalView E C) (x : UserState E Usr Q Key Inp Rcpt Tgt Res) (e : InputEvent E C Inp)
     (x' : UserState E Usr Q Key Inp Rcpt Tgt Res) : Prop :=
   (∃ p μ, e = .channel p (MessageMultiset.single μ) ∧
@@ -160,7 +158,7 @@ def Transition (_ : LocalView E C) (x : UserState E Usr Q Key Inp Rcpt Tgt Res) 
     x' = { x with record := (κ, .dispatched m r) :: x.record, sent := (κ, p) :: x.sent } ∧
     o = ToolWitness.replySteps (W.enc x') p (W.dispatchMessage κ m))
 
-/-- SEL7.3: the User executor witness for type `τ` of instance `I`. -/
+/-- The User executor witness for type `τ` of instance `I`. -/
 def program (I : Instance E C) (τ : I.T) : StandardProgram I τ where
   X := UserState E Usr Q Key Inp Rcpt Tgt Res
   Control := Unit
@@ -606,8 +604,8 @@ theorem write_in_transition {cm : CommittedExecution E (MessageMultiset Msg)} {x
     · exact hmem
   · simp at hmem
 
-/-- **SEL7.3 (the User executor contract, I0–I4) for the witness**, on every linked history of
-    its commits from data that decode. -/
+/-- **The User Executor contract for the witness**, on every linked history of its commits from data
+    that decode. -/
 theorem satisfies_contract : W.executor.Contract h where
   monotone := by
     intro cm hcm Λ' hv κ
@@ -733,9 +731,9 @@ theorem satisfies_contract : W.executor.Contract h where
         refine ⟨κ, ρ, μ, by rw [lookups_of hx]; exact hlk, hbd, j, u, _, hj, ?_⟩
         rw [count_single_self]; exact Nat.one_pos
 
-/-- **SEL10 delegated responses for the witness**: it writes a User Interaction response
-    `(ι, u, r)` only for an input of its record that submitted `(ι, r)`, decides `respond ι`,
-    and whose credential verifies to `u`, allowed `respond ι` (`ResponsesAuthorized`). -/
+/-- **Delegated responses for the witness**: it writes a User Interaction response `(ι, u, r)` only
+    for an input of its record that submitted `(ι, r)`, decides `respond ι`, and whose credential
+    verifies to `u`, allowed `respond ι` (`ResponsesAuthorized`). -/
 theorem responses_authorized : W.executor.ResponsesAuthorized W.response W.responseOf W.respond h := by
   intro cm hcm p μ ι u r hresp hwm
   obtain ⟨i, d, v, hs, hcnt⟩ := hwm
@@ -752,9 +750,9 @@ theorem responses_authorized : W.executor.ResponsesAuthorized W.response W.respo
       exact ⟨κ0, .dispatched m r0, .inr ⟨Λ', hv', by rw [record_of hx']; exact findKey_cons_self _ _ _⟩,
         hro, hdec, c, hau, hal⟩
 
-/-- **Core C6.1 environment acceptance for the witness** (`EnvironmentAcceptanceContract`, H3's
-    conformance part): from `Pending(h)` a commit stays `Pending(h)` or ends in `Endpoint(d)`
-    after reading `env(d)` through `h`, with `d` owned at its end; from `Endpoint(d)` it stays. -/
+/-- **Environment acceptance for the witness** (`EnvironmentAcceptanceContract`, the conformance
+    part): from `Pending(h)` a commit stays `Pending(h)` or ends in `Endpoint(d)` after reading
+    `env(d)` through `h`, with `d` owned at its end; from `Endpoint(d)` it stays. -/
 theorem accepts_environment : EnvironmentAcceptanceContract W.π W.environment h := by
   intro cm hcm Λ' hv
   have hv' : commitFinalView cm = some Λ' := hv
@@ -835,9 +833,9 @@ theorem routes_from_registry {cm : CommittedExecution E (MessageMultiset Msg)} (
 
 end History
 
-/-- C9 validity of the User executor witness: the encoding decodes and is typed. Its handlers
-    read only the view's endpoints, its transitions nothing from the view; they spawn nothing
-    and read nothing. -/
+/-- Validity of the User executor witness as a Standard Program: the encoding decodes and is typed.
+    Its handlers read only the view's endpoints, its transitions nothing from the view; they spawn
+    nothing and read nothing. -/
 theorem wellFormed (hget : ∀ x, W.decode (W.enc x) = some x) (hty : ∀ x, typeOf I (W.enc x) = some τ) :
     (W.program I τ).WellFormed where
   dec_enc := hget
@@ -867,7 +865,7 @@ theorem contract_nil : W.executor.Contract [] ∧ W.executor.ResponsesAuthorized
     fun _ h => absurd h List.not_mem_nil, fun _ h => absurd h List.not_mem_nil⟩, fun _ h => absurd h List.not_mem_nil⟩
 
 
-/-! ## Task results (SEL7.3) -/
+/-! ## Task results -/
 
 variable (W) in
 /-- The task results of the witness, read from its data. -/
@@ -1011,10 +1009,10 @@ variable (hget : ∀ x, W.decode (W.enc x) = some x) {d0 : MessageMultiset Msg} 
   (hl : Linked (some d0) h) (hB : ∀ c ∈ h, (W.program I τ).Translation c.view c.steps)
 include hget h0 hS0 hl hB
 
-/-- **SEL7.3 task results for the witness**: on every linked history of its
-    commits from data that decode with no dispatch sent, a recorded result is kept or removed
-    with its key retired (this witness retires no key), and a new result is a reply for its key read through the endpoint of the original dispatch for that
-    key, written in an earlier commit. -/
+/-- **Task results for the witness**: on every linked history of its commits from data that decode
+    with no dispatch sent, a recorded result is kept or removed with its key retired (this witness
+    retires no key), and a new result is a reply for its key read through the endpoint of the
+    original dispatch for that key, written in an earlier commit. -/
 theorem results_grounded : W.executor.ResultsGrounded W.taskResults h := by
   intro k cm hk Λ' hv κ r
   obtain ⟨x, hx, hsd⟩ := sent_invariant hget h0 hS0 hl hB k cm hk
@@ -1065,9 +1063,9 @@ section Run
 variable {Wk X U E0 : Type} [DecidableEq U] [DecidableEq E0] [DecidableEq X]
 variable {ℓ : MessageMultiset Msg → MessageMultiset Msg → Prop}
 
-/-- SEL7.3 along a Core run: an executor `cre` whose commits follow the User executor witness
-    (conformance, SEM S3) and whose creation data decode satisfies the User executor contract
-    and `ResponsesAuthorized` on its retained history at every prefix of the run, restores
+/-- The User Executor contract along a Core run: an executor `cre` whose commits follow the User
+    executor witness (conformance) and whose creation data decode satisfies the User executor
+    contract and `ResponsesAuthorized` on its retained history at every prefix of the run, restores
     included. -/
 theorem UserExecutorWitness.satisfies_contract_throughout
     {W : UserExecutorWitness (ChannelName E0 X) Msg K Usr Cl Q Key Inp Rcpt Act Tgt Id Ans Res}

@@ -1,17 +1,18 @@
 /-
-  Entelia-SEL — Realization run: Workspace narrowing and attachment (SEL11 W0–W3, SEL12)
+  Entelia-SEL — Realization run: Workspace narrowing and attachment (`spec/sel.md`: the Workspace
+  contract, Attachment and Sandbox)
 
-  The Workspace witness (SEL11, `WorkspaceWitness`) with two scripted clients (a witness choice,
-  not an SEL concept). A concrete CEM instance with two types, both Standard Programs: the
+  The Workspace witness (`WorkspaceWitness`) with two scripted clients (a witness choice, not an SEL
+  concept). A Concrete Execution Model instance with two types, both Standard Programs: the
   Workspace with files `{1 ↦ 10, 2 ↦ 20}`, `𝓕_op(s, read f, s', r) ⟺ s' = s ∧ r = content(f)`,
   issuance `𝓕_issue(s, σ, s', k) ⟺ s' = s ∧ k = σ` (an abstract credential: the scope it is for,
-  `credentialFor k σ ⟺ k = σ`), every call accepted (scopes decide what completes); and a
-  scripted executor that performs a fixed script of writes and transfers.
+  `credentialFor k σ ⟺ k = σ`), every call accepted (scopes decide what completes); and a scripted
+  executor that performs a fixed script of writes and transfers.
 
-  The initial configuration has the client `c` (`0`), the Workspace `w` (`1`) and a second
-  executor `d` (`2`, Sandbox-like: scripted), with channels `e₀` (`c` holds `e₀⁺`, `w` holds
-  `e₀⁻` with scope `{1, 2}`, its initial scope under configured provisioning) and `e₁` (`c`
-  holds `e₁⁺`, `d` holds `e₁⁻`). The run (21 CEM transitions):
+  The initial configuration has the client `c` (`0`), the Workspace `w` (`1`) and a second executor
+  `d` (`2`, Sandbox-like: scripted), with channels `e₀` (`c` holds `e₀⁺`, `w` holds `e₀⁻` with scope
+  `{1, 2}`, its initial scope under configured provisioning) and `e₁` (`c` holds `e₁⁺`, `d` holds
+  `e₁⁻`). The run (21 Concrete Execution Model transitions):
   1–3. `c` writes `narrow({1})` (key `0`) through `e₀⁺`;
   4–7. `w` reads it and records the intent; then it dups across `e₀⁻` with the fresh name
      `f = (1, 1, 1)`, keeps `f⁻` and records scope `{1}` for it, and replies
@@ -19,25 +20,24 @@
   8–10. `c` reads the reply, transfers `f⁺` over `e₁⁺` to `d`, and writes `attach({2})`
      (key `1`) and `narrow({3})` (key `2`) through `e₀⁺`;
   11–13. `d` writes `op(read 1)` (key `0`) and `op(read 2)` (key `1`) through `f⁺`;
-  14–21. `w` reads the four calls; records the intent of `read 1` and completes it within
-     `{1}` (`ok(10)` to `d`); records the intent of `read 2`, which no transition completes
-     since `2 ∉ {1}` (W2, fail-closed); records `attach({2})` and answers the credential `{2}`
-     (`{2} ⊑ {1, 2}`, W3); records `narrow({3})`, which no transition completes since
-     `{3} ⋢ {1, 2}`: no new end and no new scope entry.
+  14–21. `w` reads the four calls; records the intent of `read 1` and completes it within `{1}`
+     (`ok(10)` to `d`); records the intent of `read 2`, which no transition completes since
+     `2 ∉ {1}` (operations within scope, fail-closed); records `attach({2})` and answers the
+     credential `{2}` (`{2} ⊑ {1, 2}`, attachment within scope); records `narrow({3})`, which no
+     transition completes since `{3} ⋢ {1, 2}`: no new end and no new scope entry.
 
-  Applications of the general theorems: P-1 (`programs`), S-1 (`typed_run`), the Workspace
-  contract T0–T3 and W0–W3 on the retained history at every prefix
-  (`workspace_satisfies_contract_throughout`, from `WorkspaceWitness.satisfies_contract`), and
-  SEL-6 (`scope_attenuation_on_run`, from `scope_attenuation`, its hypotheses checked on the run
-  in `attenuation_hypotheses`).
-  Computed on the run: `initial_scopes`, `narrowed_end_arrives`, `narrowed_end_moved`,
-  `read_within_scope`, `read_outside_scope_refused`, `attach_credential`,
+  Applications of the general theorems: program refinement (`programs`), type stability
+  (`typed_run`), the Workspace contract on the retained history at every prefix
+  (`workspace_satisfies_contract_throughout`, from `WorkspaceWitness.satisfies_contract`), and scope
+  attenuation (`scope_attenuation_on_run`, from `scope_attenuation`, its hypotheses checked on the
+  run in `attenuation_hypotheses`). Computed on the run: `initial_scopes`, `narrowed_end_arrives`,
+  `narrowed_end_moved`, `read_within_scope`, `read_outside_scope_refused`, `attach_credential`,
   `narrow_not_below_refused`.
 
-  External, not in the run: what the credential lets a Sandbox reach in its runtime. SEL12's
-  `H_K` (a credential for `(w, σ')` gives direct access to at most `σ'`) and the Sandbox's
-  isolation are hypotheses on implementations outside the model; the run shows only that the
-  credential issued is for a scope below the caller's.
+  External, not in the run: what the credential lets a Sandbox reach in its runtime. The hypothesis
+  `H_K` of attachment (a credential for `(w, σ')` gives direct access to at most `σ'`) and the
+  Sandbox's isolation are hypotheses on implementations outside the model; the run shows only that
+  the credential issued is for a scope below the caller's.
 -/
 
 import Entelia.SEL.Witness.Workspace
@@ -311,7 +311,8 @@ theorem wellFormed : ∀ τ, (programOf τ).WellFormed
         exact actSteps_no_read _ _ _ _ _ hs }
   | .ws => WorkspaceWitness.wellFormed wsDec_enc (fun x => typeOf_single_enc ⟨.ws, x⟩) (fun _ _ _ _ _ h => h)
 
-/-- P-1 for this instance: the scripted executors and the Workspace are SEM types. -/
+/-- Program refinement for this instance: the scripted executors and the Workspace are types of the
+    Typed Program Model. -/
 theorem programs : I.WellFormed := StandardProgram.programs_of_wellFormed programOf instance_program_eq wellFormed
 
 theorem keptFor_all : TypeKeptFor I (fun _ => True) :=
@@ -831,7 +832,7 @@ def s21 : S := { s20 with right := setAt s20.right creW none }
 theorem step21 : CEMStep ℓ M0 s20 (.release creW 1 4) s21 :=
   .other (DEMStep.release rfl) (fun _ _ _ _ _ h => by cases h)
 
-/-! ## The run conforms: a typed CEM run (S-1) -/
+/-! ## The run conforms: a typed Concrete Execution Model run (type stability) -/
 
 def Conforming (c : ExecutorIdentity Nat) : Prop := c = creC ∨ c = creW ∨ c = creD
 
@@ -894,7 +895,7 @@ theorem conforming_run : StateMachine.Steps ⟨ConformingStep⟩ s0 s21 :=
   .step (conformingStep_of_commit step20 rfl (τ := .ws) (st := v9) (by rw [ΛW8_data]; rfl) (ws_prog workspace_conforms_8)) <|
   .single (conformingStep_of_not_commit step21 (fun _ _ _ _ _ h => by cases h))
 
-/-- S-1 on the run: every executor holds data of the type of its initial state. -/
+/-- Type stability on the run: every executor holds data of the type of its initial state. -/
 theorem typed_run : ∀ b c d, (identities M0 k11.J).executor b = some c → Conforming c → k11.M.2.lookup b = some d →
     ∃ d0 τ st, creationData M0 k11.J c = some d0 ∧ I.dec d0 = some ⟨τ, st⟩ ∧ True ∧
       I.Init τ st ∧ typeOf I d = some τ :=
@@ -979,9 +980,10 @@ theorem workspace_contract_nil : WW.service.Contract [] where
 theorem creation_w (t : Nat) : creationData M0 (stateAt M0 tr t).k.J creW = some (wsEnc w0) :=
   (by decide : M0.2.lookup 1 = some (wsEnc w0))
 
-/-- **SEL11 (T0–T3, W0–W3) on the run** (`WorkspaceWitness.satisfies_contract`), on the
-    Workspace's retained history at every prefix: the narrowing, the operation within the
-    narrowed scope and the attachment are introduced as W1–W3 require. -/
+/-- **The Workspace contract on the run** (`WorkspaceWitness.satisfies_contract`), on the
+    Workspace's retained history at every prefix: the narrowing, the operation within the narrowed
+    scope and the attachment are introduced as narrowing, operations within scope and attachment
+    within scope require. -/
 theorem workspace_satisfies_contract_throughout : SatisfiedThroughout (fun h => WW.service.Contract h) creW tr := by
   intro t ht
   have hl := retained_linked coreRun valid_M0 t ht creW
@@ -999,8 +1001,9 @@ theorem scopeRecord_w0 : WW.service.scopeRecord (wsEnc w0) = some (fun p => find
   change (WW.decode (wsEnc w0)).map (fun x p => findKey p x.scopes) = _
   rw [show WW.decode (wsEnc w0) = some w0 from wsDec_enc w0]; rfl
 
-/-- The hypotheses of SEL-6 hold on the run at every prefix: the Workspace's retained history
-    is linked from its creation data, the initial scope record decodes, and the contract holds. -/
+/-- The hypotheses of scope attenuation hold on the run at every prefix: the Workspace's retained
+    history is linked from its creation data, the initial scope record decodes, and the contract
+    holds. -/
 theorem attenuation_hypotheses (t : Nat) (ht : t ≤ tr.length) :
     Linked (some (wsEnc w0)) (retainedHistory creW (tr.take t)) ∧
       WW.service.scopeRecord (wsEnc w0) = some (fun p => findKey p w0.scopes) ∧
@@ -1008,12 +1011,11 @@ theorem attenuation_hypotheses (t : Nat) (ht : t ≤ tr.length) :
   ⟨creation_w t ▸ retained_linked coreRun valid_M0 t ht creW, scopeRecord_w0,
     workspace_satisfies_contract_throughout t ht⟩
 
-/-- **SEL-6 on the run** (`scope_attenuation`): on the Workspace's retained history at every
-    prefix, each scope entry is set by one commit; every final scope entry is initial or set by a
-    narrowing from a larger scope, and lies below an initial scope; attachments and operation
+/-- **Scope attenuation on the run** (`scope_attenuation`): on the Workspace's retained history at
+    every prefix, each scope entry is set by one commit; every final scope entry is initial or set
+    by a narrowing from a larger scope, and lies below an initial scope; attachments and operation
     results are introduced within the scope of the end they were read through, below an initial
-    scope; and, with compatible scopes, operations are within every scope along the narrowing
-    chain. -/
+    scope; and, with compatible scopes, operations are within every scope along the narrowing chain. -/
 theorem scope_attenuation_on_run (t : Nat) (ht : t ≤ tr.length) :
     let h := retainedHistory creW (tr.take t)
     let sc0 : Endpoint E → Option Scope := fun p => findKey p w0.scopes
@@ -1041,8 +1043,8 @@ theorem scope_attenuation_on_run (t : Nat) (ht : t ≤ tr.length) :
 
 /-! ## Computed on the run -/
 
-/-- Computed: the Workspace's initial data satisfy SEL11's initial-state condition: the scope
-    record decodes and names only `c`'s end `e₀⁻`. -/
+/-- Computed: the Workspace's initial data satisfy the initial-state condition of a Workspace: the
+    scope record decodes and names only `c`'s end `e₀⁻`. -/
 theorem initial_scopes : WW.service.InitialScopes (wsEnc w0) [e0n] := by
   refine ⟨fun p => findKey p w0.scopes, scopeRecord_w0, fun e σ h => ?_⟩
   by_cases he : e = e0n

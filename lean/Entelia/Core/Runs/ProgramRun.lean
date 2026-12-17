@@ -1,8 +1,10 @@
 /-
-  Entelia-Core — A concrete CEM run of Standard Programs (stage C-L3, `spec/core.md` C12.1)
+  Entelia-Core — A Concrete Execution Model run of Standard Programs (`spec/core.md`: formalization of the
+  Standard Program Model)
 
-  A witness for C9: the CEM instance (`spec/cem.md` K2) with two types, both given by
-  Standard Programs, so that P-1 makes them SEM types and the history theorems apply.
+  A witness for the Standard Program Model: the Concrete Execution Model instance (`spec/cem.md`: the
+  instance) with two types, both given by Standard Programs, so that program refinement makes them executor
+  types of the Typed Program Model and the history theorems apply.
 
   * `user`: state an outbox of signals. An external event `ext l` (input from outside) is
     handled by appending `l`; a normal transition writes the outbox on an owned endpoint and
@@ -11,17 +13,17 @@
     no transitions; two asynchronous handlers of channel events: `tick` toggles `on`
     (state-changing, along `R_h`), `ping` counts up to 3 and keeps `on` (state-preserving).
 
-  `M₀ = {u, r}`: `u = 0` with `{user []}`, `r = 1` with `{sm false 0}`, one channel `e₀`,
-  `e₀⁺` owned by `u` and `e₀⁻` by `r`. The run, every step a CEM step:
+  `M₀ = {u, r}`: `u = 0` with `{user []}`, `r = 1` with `{sm false 0}`, one channel `e₀`, `e₀⁺` owned by `u`
+  and `e₀⁻` by `r`. The run, every step a Concrete Execution Model step:
   1. `u` acquires a right and commits one step of its program: it handles the external
      input `[tick, ping]` and writes it on `e₀⁺` (transition), ending with the outbox empty.
   2. `r` acquires a right, whose view shows `{tick, ping}` on `e₀⁻`, and commits one step:
      it reads `tick` and handles it (`on := true`), then reads `ping` in the view reached so
      far and handles it (`n := 1`), then writes its final typed state.
-  Along the run: both types are SEM types (`programs`, P-1); S-1 (`typed_run`); `r`'s
-  state is reached from its initial state by the two handler edges (`r_history`), along the
-  graph (`r_graph`), within the bound (`r_inv`), and it is `(true, 1)` (`r_final_decoded`); each of its reads takes in
-  an admitted, handled event (`r_reads`).
+  Along the run: both types are executor types of the Typed Program Model (`programs`, program refinement);
+  type stability (`typed_run`); `r`'s state is reached from its initial state by the two handler edges
+  (`r_history`), along the graph (`r_graph`), within the bound (`r_inv`), and it is `(true, 1)`
+  (`r_final_decoded`); each of its reads takes in an admitted, handled event (`r_reads`).
 -/
 
 import Entelia.Core.StandardProgram.Proofs.History
@@ -85,7 +87,7 @@ def Init : (τ : Ty) → St τ → Prop
 /-- The instance without programs, over which the two Standard Programs are written. -/
 abbrev I0 : Instance E D := cemInstance E Msg Ty St Init (fun _ _ _ => False) decM
 
-/-! ## The two Standard Programs (C9.2) -/
+/-! ## The two Standard Programs -/
 
 /-- The signals of an outbox, as a payload. -/
 def sigs (l : List Sig) : D := mk (l.map .sig)
@@ -134,7 +136,7 @@ def program : Ty → LocalView E D → List (LocalStep E D) → Prop
   | .user => userProgram.Translation
   | .sm => smProgram.Translation
 
-/-- The CEM instance of this run. -/
+/-- The Concrete Execution Model instance of this run. -/
 abbrev I : Instance E D := cemInstance E Msg Ty St Init program decM
 
 abbrev ℓ : D → D → Prop := I.ℓ
@@ -151,7 +153,7 @@ theorem program_eq : ∀ τ, I.program τ = (programOf τ).Translation
 theorem dec_iff (d : D) (x : Σ τ : Ty, St τ) : I.dec d = some x ↔ d = MessageMultiset.single (enc x) :=
   cemInstance_dec_iff decM_enc enc_of_decM d x
 
-/-! ## P-1: both are well-formed Standard Programs, hence SEM types -/
+/-! ## Program refinement: both are well-formed Standard Programs, hence typed programs -/
 
 theorem user_wellFormed : (programOf .user).WellFormed where
   dec_enc _ := rfl
@@ -181,7 +183,8 @@ theorem wellFormed : ∀ τ, (programOf τ).WellFormed
   | .user => user_wellFormed
   | .sm => sm_wellFormed
 
-/-- P-1 for this instance: both types are SEM types (S2.2, clauses 1–4). -/
+/-- Program refinement for this instance: both types are executor types of the Typed Program Model (clauses
+    1–4). -/
 theorem programs : I.WellFormed := StandardProgram.programs_of_wellFormed programOf program_eq wellFormed
 
 theorem kept : TypeKeptFor I (fun _ => True) :=
@@ -393,7 +396,7 @@ theorem runCS : StateMachine.Steps ⟨CS⟩ s0 s4 :=
 
 /-! ## The results on the run -/
 
-/-- S-1 on the run. -/
+/-- Type stability on the run. -/
 theorem typed_run : ∀ b c d, (identities M0 k2.J).executor b = some c → A c → k2.M.2.lookup b = some d →
     ∃ d0 τ st, creationData M0 k2.J c = some d0 ∧ I.dec d0 = some ⟨τ, st⟩ ∧ True ∧
       I.Init τ st ∧ typeOf I d = some τ :=
@@ -405,8 +408,9 @@ theorem r_final_data : (identities M0 k2.J).executor 1 = some creR ∧ k2.M.2.lo
 /-- `r` ends in `(true, 1)`: both signals were handled. -/
 theorem r_final_decoded : (programOf .sm).dec (mk [.sm true 1]) = some (true, 1) := rfl
 
-/-- P-2 and P-6 over the run's history (`history_expansion_cem`): `r`'s state is reached from
-    its initial state by a chain of handler and transition edges, and keeps its type. -/
+/-- Program transition integrity and program invariant preservation over the run's history
+    (`history_expansion_cem`): `r`'s state is reached from its initial state by a chain of handler and
+    transition edges, and keeps its type. -/
 theorem r_history : ∃ x0 x, (programOf .sm).dec (mk [.sm false 0]) = some x0 ∧ (programOf .sm).Init x0 ∧
     (programOf .sm).dec (mk [.sm true 1]) = some x ∧ (programOf .sm).Expansion x0 x ∧
     typeOf I (mk [.sm true 1]) = some .sm :=
@@ -417,7 +421,8 @@ where
       StateMachine.Steps ⟨fun s s' => ∃ l, ConformingCEMStep I M0 A (fun _ => True) s l s'⟩ s1 s2 :=
     fun h => h
 
-/-- The run as a DEM run conforming for `A` (every CEM step is a DEM step). -/
+/-- The run as a Distributed Execution Model run conforming for `A` (every Concrete Execution Model step is
+    a Distributed Execution Model step). -/
 theorem runG : StateMachine.Steps ⟨fun s s' => ∃ l, ConformingDEMStep I M0 A (fun _ => True) s l s'⟩ s0 s4 := by
   have hmap : ∀ s1 s2 : S, StateMachine.Steps ⟨CS⟩ s1 s2 →
       StateMachine.Steps ⟨fun s s' => ∃ l, ConformingDEMStep I M0 A (fun _ => True) s l s'⟩ s1 s2 := by
@@ -427,8 +432,8 @@ theorem runG : StateMachine.Steps ⟨fun s s' => ∃ l, ConformingDEMStep I M0 A
     | step hst _ ih => obtain ⟨l, h1, h2⟩ := hst; exact .step ⟨l, h1.toDEMStep, h2⟩ ih
   exact hmap _ _ runCS
 
-/-- P-2 over the run (graph conformance, `history_follows_graph`): `r`'s control part went from `false` to
-    `true` along handler and transition edges of the intended graph. -/
+/-- Program transition integrity over the run (graph conformance, `history_follows_graph`): `r`'s control
+    part went from `false` to `true` along handler and transition edges of the intended graph. -/
 theorem r_graph : ReflTransGen (fun a b => (programOf .sm).Rh a b ∨ (programOf .sm).Rt a b) false true := by
   obtain ⟨x0, x, h0, _, hx, hs⟩ := StandardProgram.history_follows_graph valid_M0 (program_eq .sm) sm_wellFormed (initAgree .sm) sm_followsGraph
     initTyped runG r_final_data.1 (Or.inr rfl) r_final_data.2.1 r_final_data.2.2 rfl
@@ -437,7 +442,8 @@ theorem r_graph : ReflTransGen (fun a b => (programOf .sm).Rh a b ∨ (programOf
   subst e0 e1
   exact hs
 
-/-- P-6 over the run (invariant preservation, `history_preserves_invariant`): the counter stays within its bound. -/
+/-- Program invariant preservation over the run (`history_preserves_invariant`): the counter stays within
+    its bound. -/
 theorem r_inv : ∃ x, (programOf .sm).dec (mk [.sm true 1]) = some x ∧ x.2 ≤ 3 := by
   refine StandardProgram.history_preserves_invariant valid_M0 (program_eq .sm) sm_wellFormed (initAgree .sm) (fun x : Bool × Nat => x.2 ≤ 3)
     ?_ ?_ (fun _ _ _ _ h => h.elim) initTyped runG r_final_data.1 (Or.inr rfl) r_final_data.2.1
@@ -448,8 +454,8 @@ theorem r_inv : ∃ x, (programOf .sm).dec (mk [.sm true 1]) = some x ∧ x.2 �
     · show (if x.2 < 3 then x.2 + 1 else x.2) ≤ 3
       split <;> omega
 
-/-- P-3 on `r`'s commit (`translation_read_handled`): each of its reads takes in an admitted, handled
-    channel event. -/
+/-- Event handling on `r`'s commit (`translation_read_handled`): each of its reads takes in an admitted,
+    handled channel event. -/
 theorem r_reads {p : Endpoint E} {u m : D} (hr : LocalStep.read p u m ∈ lwR) :
     ∃ (Λ' : LocalView E D) (x x' : (programOf .sm).X), (programOf .sm).Admit Λ' x (.channel p m) ∧
       (programOf .sm).H Λ' x (.channel p m) x' :=

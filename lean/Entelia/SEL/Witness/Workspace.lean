@@ -1,10 +1,10 @@
 /-
-  Entelia-SEL — Witness: the Workspace service (`spec/sel.md` SEL11)
+  Entelia-SEL — Witness: the Workspace service (`spec/sel.md`: the Workspace contract)
 
-  A Standard Program (Core C9) built on the Tool record of `Witness/Tool.lean` that satisfies the
-  Workspace contract: T0–T3 (from commit summaries, `contract_of_summaries`, with no second copy
-  of the record semantics) and W0–W3, for any scopes, operations `Fop`, credential issuance
-  `Fissue`, acceptance policy and effect class.
+  A Standard Program built on the Tool record of `Witness/Tool.lean` that satisfies the Workspace
+  contract: the Tool contract (from commit summaries, `contract_of_summaries`, with no second copy
+  of the record semantics) and the Workspace clauses, for any scopes, operations `Fop`, credential
+  issuance `Fissue`, acceptance policy and effect class.
 
   Choices of this witness, not SEL requirements:
   * the state is the Tool record and queue (`ToolState`) and a scope record kept apart from the
@@ -18,8 +18,8 @@
       service's new end; the owner of `c` receives `⟨f, sg.flip⟩`), record `scope(⟨f, sg⟩) = σ'`
       and reply `narrowed(⟨f, sg.flip⟩)`; the name `f` is new to the scope record;
     repeat a recorded result; declare uncertainty about an intent. It reads no release and closes
-    no channel, so every entry and scope is kept (reclamation: `Runs/ScopeRelease.lean`). An end with no recorded scope
-    gets no result (fail-closed). The initial scope record comes with the creation data
+    no channel, so every entry and scope is kept (reclamation: `Runs/ScopeRelease.lean`). An end with no
+    recorded scope gets no result (fail-closed). The initial scope record comes with the creation data
     (`InitialScopes` under configured provisioning).
 -/
 
@@ -69,7 +69,7 @@ namespace WorkspaceWitness
 
 variable (W : WorkspaceWitness E Msg S Key Op Scope Out Cred)
 
-/-- The Workspace service the witness implements (SEL11). -/
+/-- The Workspace service the witness implements. -/
 def service : Workspace E Msg S Key Op Scope Out Cred where
   scopes := W.scopes
   Fop := W.Fop
@@ -83,8 +83,8 @@ def service : Workspace E Msg S Key Op Scope Out Cred where
   releases _ _ := False
   released _ _ _ := False
 
-/-- The Tool part of the witness, for its record semantics and T0–T3: `𝓕_W`, the Tool state read
-    from the witness state. Its encoding is not used. -/
+/-- The Tool part of the witness, for its record semantics and the Tool contract: `𝓕_W`, the Tool
+    state read from the witness state. Its encoding is not used. -/
 def toolView : ToolWitness E Msg S Key Rq Rs :=
   ⟨W.service.F, W.effectClass, W.protocol, W.accepts, W.okMessage, W.uncertainMessage, fun _ => 0,
     fun d => (W.decode d).map (·.tool)⟩
@@ -113,7 +113,7 @@ def Transition (_ : LocalView E C) (x : WorkspaceState S E Key Op Scope Out Cred
   (∃ p κ q, recordOf p κ x.tool.record = some (.intent q) ∧ x' = x ∧
     o = ToolWitness.replySteps (W.enc x) p (W.uncertainMessage κ))
 
-/-- SEL11: the Workspace witness for type `τ` of instance `I`. -/
+/-- The Workspace witness for type `τ` of instance `I`. -/
 def program (I : Instance E C) (τ : I.T) : StandardProgram I τ where
   X := WorkspaceState S E Key Op Scope Out Cred
   Control := Unit
@@ -509,7 +509,7 @@ theorem summary : ∀ k c, h[k]? = some c → W.toolView.Summary h k c := by
     · obtain ⟨rfl, rfl⟩ := ToolWitness.mem_replySteps_write hmo
       exact ⟨κ0, .inr ⟨q, by rw [← hrec]; exact hr, rfl⟩⟩
 
-/-- The facts W0–W3 use about a commit that introduces a result. -/
+/-- The facts the Workspace clauses use about a commit that introduces a result. -/
 theorem introduced_facts {k : Nat} {c : CommittedExecution E C} (hk : h[k]? = some c) {cb : Endpoint E}
     {κ : Key} {q : Rq} {r : Rs} (hI : W.service.Introduces c cb κ q r) :
     ∃ x x' wi o, W.decode c.view.data = some x ∧ (∃ Λ', commitFinalView c = some Λ' ∧ W.decode Λ'.data = some x') ∧
@@ -536,7 +536,7 @@ theorem introduced_facts {k : Nat} {c : CommittedExecution E C} (hk : h[k]? = so
   rw [← hsc]
   exact hcase
 
-/-- **SEL11 (T0–T3, W0–W3) for the Workspace witness**, on a linked history of its commits from a
+/-- **The Workspace contract for the Workspace witness**, on a linked history of its commits from a
     state with an empty record and queue. -/
 theorem satisfies_contract (hrep : W.toolView.ProtocolReplies) : W.service.Contract h where
   tool := ToolWitness.contract_of_summaries hrep (summary hget h0 hR0 hQ0 hl hB)
@@ -634,8 +634,8 @@ end History
 def Observable (W : WorkspaceWitness E Msg S Key Op Scope Out Cred) : Prop :=
   ∀ Λ1 Λ2 : LocalView E C, Λ1.Agree Λ2 → ∀ p q, W.accepts Λ1 p q → W.accepts Λ2 p q
 
-/-- C9 validity of the Workspace witness: the encoding decodes and is typed, and the acceptance
-    policy is observable. Its transitions spawn nothing and read nothing. -/
+/-- Validity of the Workspace witness as a Standard Program: the encoding decodes and is typed, and
+    the acceptance policy is observable. Its transitions spawn nothing and read nothing. -/
 theorem wellFormed (hget : ∀ x, W.decode (W.enc x) = some x) (hty : ∀ x, typeOf I (W.enc x) = some τ)
     (hobs : W.Observable) : (W.program I τ).WellFormed where
   dec_enc := hget

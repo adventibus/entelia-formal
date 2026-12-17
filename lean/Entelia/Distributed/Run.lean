@@ -1,5 +1,5 @@
 /-
-  Entelia DEM — A concrete run (stage D-L5, `spec/distributed.md` D10)
+  Entelia Distributed Execution Model — A concrete run (`spec/distributed.md`: Lean formalization)
 
   `U = E = W = X = ℕ`; payloads in `C = (ℕ, max, 0)`, which is not cancellative; `ℓ` is
   increment. Executors `0` (data `5`), `1` (data `7`) and `3` (data `9`). Channel `0` joins
@@ -18,8 +18,8 @@
      first proposal is rejected.
   7. Right `0` is released. The child acquires; its view `{2⁻}` is not closed, so ending it
      is not a local execution under the right. It transfers its endpoint to `0`.
-  8. Under the continued right no `terminate` is allowed. The child's right is released; a fresh
-     right observes the closed (empty) view, where D-I holds, and its terminating commit
+  8. Under the continued right no `terminate` is allowed. The child's right is released; a fresh right
+     observes the closed (empty) view, where completeness of closed views holds, and its terminating commit
      ends the right.
   9. Right `0`, owning both ends of channel `2`, duplicates `2⁺` (the new peer end is its
      own) and transfers `0⁺` across `2⁺` to itself (`0⁺` stays): self-targets.
@@ -483,7 +483,7 @@ theorem step16 : DEMStep ℓ M0 s15 (.acquire cre3 3 4) s16 :=
 
 theorem data3_k7 : k7.M.2.lookup 3 = some 9 := by decide
 
-/-- The right's view as an EM context. -/
+/-- The right's view as an Atomic Execution Model context. -/
 def V3 : Context Nat MaxNat := ⟨9, k7.M.1.ownedEndpoints 3, incomingPayloads k7.M.1 3⟩
 def k8 : EMState Nat Nat MaxNat := ⟨k7.M, k7.J ++ [⟨k7.η, cre3, [], some V3⟩], k7.η⟩
 def s17 : S := { s16 with k := k8, right := setAt s16.right cre3 (some ⟨3, 4, 1, observe k7 3, 7⟩) }
@@ -545,15 +545,15 @@ theorem restore_ends :
       s19.right cre1 = some ⟨1, 6, 0, observe k8 1, 8⟩ ∧ ∀ cre, s20.right cre = none :=
   ⟨rfl, rfl, fun _ => rfl⟩
 
-/-- Right `0`'s renamed view is related to the reachable state after its second commit, with
-    its observation position (D-4, non-vacuously). -/
+/-- Right `0`'s renamed view is related to the reachable state after its second commit, with its observation
+    position (validity of held views, non-vacuously). -/
 theorem held_related : ViewRelated M0 Λ0b'' 1 k4 cre0 := by
   have h7 : DEMReachable ℓ M0 s7 :=
     .step ⟨_, step1⟩ <| .step ⟨_, step2⟩ <| .step ⟨_, step3⟩ <| .step ⟨_, step4⟩ <|
     .step ⟨_, step5⟩ <| .step ⟨_, step6⟩ <| .single ⟨_, step7⟩
   exact (held_views_related (ℓ := ℓ) (M0 := M0) valid_M0 s7 h7 cre0 ⟨0, 0, 2, Λ0b'', 1⟩ rfl).2
 
-/-- D-I on the run: the closed view of the child's second right holds all of its
+/-- Completeness of closed views on the run: the closed view of the child's second right holds all of its
     endpoints. -/
 theorem closed_exact (p : Endpoint Nat) (hp : ownerOf k5.M p = some 2) : Λ2e.owned p := by
   have h12 : DEMReachable ℓ M0 s12 :=

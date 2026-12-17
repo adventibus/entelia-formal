@@ -1,14 +1,14 @@
 /-
-  CEM — The registry and provider programs (`spec/cem.md` K9)
+  Concrete Execution Model — The registry and provider programs (`spec/cem.md`: concrete programs)
 
-  Ordinary programs, given by the commits they allow; nothing in CEM depends on them.
-  Registry and provider are roles of programs, not types CEM or the Engine recognizes: the
-  registry spawns whatever initial data its parameter `child` allows, and a provider
-  whatever typed initial state its policy `Prov` allows, of any type. The composition
-  theorems (`Proofs/Composition.lean`) mention no type at all. A
-  program reads its state from its data through a decoding of its own, and every non-empty
-  commit ends with its new state as its data. A policy is part of the program: here a
-  predicate on request names, the minimal one K9 needs; no authorization framework.
+  Ordinary programs, given by the commits they allow; nothing in the Concrete Execution Model depends on
+  them. Registry and provider are roles of programs, not types the Concrete Execution Model or the Engine
+  recognizes: the registry spawns whatever initial data its parameter `child` allows, and a provider
+  whatever typed initial state its policy `Prov` allows, of any type. The composition theorems
+  (`Proofs/Composition.lean`) mention no type at all. A program reads its state from its data through a
+  decoding of its own, and every non-empty commit ends with its new state as its data. A policy is part of
+  the program: here a predicate on request names, the minimal one these programs need; no authorization
+  framework.
 
   Registry (the role of Root, `RegistryProgram`, `RegistryStep`). State: a list of entries `(name, endpoint)`.
   1. create and register: on a request `create(n)` read on `p`, if the policy allows `n`,
@@ -99,7 +99,7 @@ variable {N : Type} (R : RegistryProgram N (ChannelName E0 X) C)
 def RegistryEntry (d : C) (q : Endpoint (ChannelName E0 X)) : Prop :=
   ∃ st, R.dec d = some st ∧ ∃ nm, (nm, q) ∈ st
 
-/-- K9: the registry's non-empty commits from view `Λ`. -/
+/-- The registry's non-empty commits from view `Λ`. -/
 inductive RegistryStep (Λ : LocalView (ChannelName E0 X) C) : List (LocalStep (ChannelName E0 X) C) → Prop
   | create (st : List (N × Endpoint (ChannelName E0 X))) (nm : N) (p : Endpoint (ChannelName E0 X)) (u d1 v0 : C)
       (e : ChannelName E0 X) (σ : Sign) :
@@ -128,7 +128,7 @@ theorem registryEntry_enc (hdec : ∀ st, R.dec (R.enc st) = some st) {st : List
   cases h0
   exact hq
 
-/-- The registry's steps read the view only through its data (SEM clause 1). -/
+/-- The registry's steps read the view only through its data (clause 1 of the Typed Program Model). -/
 theorem registryStep_congr {Λ1 Λ2 : LocalView (ChannelName E0 X) C} {lw : List (LocalStep (ChannelName E0 X) C)}
     (h : RegistryStep R Λ1 lw) (hp : Λ1.data = Λ2.data) : RegistryStep R Λ2 lw := by
   cases h with
@@ -162,8 +162,8 @@ theorem registryStep_spawn {Λ : LocalView (ChannelName E0 X) C} {lw : List (Loc
   | reply => simp at hs
   | unregister => simp at hs
 
-/-- The registry's program keeps its entries among its endpoints, on its view (K9, used
-    by registration consistency). -/
+/-- The registry's program keeps its entries among its endpoints, on its view (used by registration
+    consistency). -/
 theorem registryStep_keepsEntriesOwned {ℓ : C → C → Prop} (hdec : ∀ st, R.dec (R.enc st) = some st)
     {Λ : LocalView (ChannelName E0 X) C} {lw : List (LocalStep (ChannelName E0 X) C)} (h : RegistryStep R Λ lw) :
     KeepsEntriesOwned ℓ (RegistryEntry R) Λ lw := by
@@ -210,10 +210,10 @@ theorem registryStep_keepsEntriesOwned {ℓ : C → C → Prop} (hdec : ∀ st, 
     obtain ⟨nm', hm⟩ := registryEntry_enc hdec hq
     exact hst st hd _ _ (hsub _ hm)
 
-/-- Registration consistency for the registry program: in every state of a CEM run in which
-    every commit of the registry `initial r0` is empty or a step of its program, with canonical
-    names, from an initial state where its entries are its endpoints, every entry of the
-    registry's data is an endpoint the registry owns. -/
+/-- Registration consistency for the registry program: in every state of a Concrete Execution Model run in
+    which every commit of the registry `initial r0` is empty or a step of its program, with canonical names,
+    from an initial state where its entries are its endpoints, every entry of the registry's data is an
+    endpoint the registry owns. -/
 theorem registry_program_entries_owned {W U : Type} [DecidableEq U] {ℓ : C → C → Prop}
     {M0 : RawState4 U (ChannelName E0 X) C} (hv : Valid4 M0) (hdec : ∀ st, R.dec (R.enc st) = some st)
     {r0 : U} (h0 : RegistrationConsistentAt M0 (RegistryEntry R) (.initial r0) []) {s : DEMState W X U (ChannelName E0 X) C}
@@ -246,8 +246,8 @@ section Provider
 
 variable {S : Type} (decP : C → Option S) (encP : S → C)
 
-/-- K9: the provider's non-empty commits from view `Λ`: provision a child with data `v0`
-    allowed by the policy, on a request `v` read on `p`, through its registry connection. -/
+/-- The provider's non-empty commits from view `Λ`: provision a child with data `v0` allowed by the policy,
+    on a request `v` read on `p`, through its registry connection. -/
 inductive ProviderStep (Prov : S → C → C → Prop) (regEnd : S → Endpoint (ChannelName E0 X)) (Λ : LocalView (ChannelName E0 X) C) :
     List (LocalStep (ChannelName E0 X) C) → Prop
   | provision (st st' : S) (p : Endpoint (ChannelName E0 X)) (u v v0 : C) (f e g : (ChannelName E0 X)) (σ1 σ σ2 : Sign) :
@@ -259,12 +259,12 @@ inductive ProviderStep (Prov : S → C → C → Prop) (regEnd : S → Endpoint 
       decP Λ.data = some st →
       ProviderStep Prov regEnd Λ
         (ps.map (fun p => .transfer p (regEnd st)) ++ [.transfer (regEnd st) (regEnd st)])
-  /-- End, in a new activation from a closed view (DEM D3). -/
+  /-- End, in a new activation from a closed view. -/
   | terminate (st : S) : decP Λ.data = some st → ProviderStep Prov regEnd Λ [.terminate]
 
 variable {decP encP}
 
-/-- The provider's steps read the view only through its data (SEM clause 1). -/
+/-- The provider's steps read the view only through its data (clause 1 of the Typed Program Model). -/
 theorem providerStep_congr {Prov : S → C → C → Prop} {regEnd : S → Endpoint (ChannelName E0 X)}
     {Λ1 Λ2 : LocalView (ChannelName E0 X) C} {lw : List (LocalStep (ChannelName E0 X) C)}
     (h : ProviderStep decP encP Prov regEnd Λ1 lw) (hp : Λ1.data = Λ2.data) :

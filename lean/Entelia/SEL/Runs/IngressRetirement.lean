@@ -1,15 +1,16 @@
 /-
-  Entelia-SEL — run: retiring an ingress key (`spec/sel.md` SEL7.3 I0, SEL-16)
+  Entelia-SEL — run: retiring an ingress key (`spec/sel.md`: key retention, ingress record
+  correctness)
 
   A User executor with one key. Its data holds a `done` token while the key's entry is
   `dispatched` and a `retire` token once the key is retired.
   - Commit 0 admits the input and dispatches it: it writes `dispatch` and ends with
     `dispatched`.
-  - Commit 1 records the principal's acknowledgement (a `retire` token), which retires the key:
-    the entry is removed.
-  The two commits satisfy the User executor contract I0–I4, with the entry removed. A third
-  commit that admits and dispatches the retired key again violates I0: a retired key admits no
-  new input, so its input is never dispatched twice.
+  - Commit 1 records the principal's acknowledgement (a `retire` token), which retires the key: the
+    entry is removed.
+  The two commits satisfy the User executor contract, with the entry removed. A third commit that
+  admits and dispatches the retired key again violates key retention: a retired key admits no new
+  input, so its input is never dispatched twice.
 -/
 
 import Entelia.SEL.Proofs.IngressRecord
@@ -177,8 +178,8 @@ theorem retirement_acknowledged :
     ¬ U.acknowledged c1.view.data () ∧ U.acknowledged Λ2.data () ∧ U.retired Λ2.data () :=
   ⟨ackOf_none (d := c1.view.data) rfl, ackOf_some (d := Λ2.data) rfl, Nat.zero_lt_one⟩
 
-/-- **A retired key admits no new input.** Adding a commit that admits and dispatches the
-    retired key again violates the contract (I0): the input is never dispatched twice. -/
+/-- **A retired key admits no new input.** Adding a commit that admits and dispatches the retired
+    key again violates the contract (key retention): the input is never dispatched twice. -/
 theorem readmission_refused : ¬ U.Contract (h ++ [c2]) := by
   intro hc
   have hcount : MessageMultiset.count UMsg.done
@@ -187,8 +188,8 @@ theorem readmission_refused : ¬ U.Contract (h ++ [c2]) := by
   have hm := hc.monotone c2 (by simp [h]) _ rfl ()
   exact (hm.2.2.1 (recOf_none rfl ()) _ (recOf_done hcount ())).1 (hm.2.2.2.1 Nat.zero_lt_one)
 
-/-- SEL-16 on the run: the dispatched entry of commit 0 is, at the end of commit 1, removed with
-    its key retired, and the history has one dispatch occurrence. -/
+/-- Ingress record correctness on the run: the dispatched entry of commit 0 is, at the end of commit
+    1, removed with its key retired, and the history has one dispatch occurrence. -/
 theorem retired_after_dispatch :
     (U.record Λ2.data () = some (.dispatched () ()) ∨ (U.record Λ2.data () = none ∧ U.retired Λ2.data ())) ∧
     ∀ (i j : Nat), ∀ cmi cmj moi moj q q' a a', h[i]? = some cmi → h[j]? = some cmj →

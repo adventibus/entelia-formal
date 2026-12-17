@@ -1,5 +1,6 @@
 /-
-  Entelia DEM — Proofs: arrivals, the Acquire case and external commits (D-V1)
+  Entelia Distributed Execution Model — Proofs: arrivals, the Acquire case and view preservation by other
+  commits
 -/
 
 import Entelia.Distributed.Proofs.Rights
@@ -138,7 +139,7 @@ theorem viewRelated_observe {k : EMState U E C} {a : U} {cre : ExecutorIdentity 
   refine ⟨hp', ?_, fun _ => arrivals_from_length _ _ _ _⟩
   rw [arrivals_from_length, hinc, hu, CommMonoid.add_zero]
 
-/-- D-V1 (external commits). -/
+/-- View preservation by other commits. -/
 theorem other_commit_keeps_related : OtherCommitKeepsRelated ℓ M0 := by
   intro Λ obs k k' cre c t hV hobs ⟨a, ha, hpriv, hown⟩ hc hcom
   obtain ⟨crec, ⟨_, hw, hM⟩, hcrec, hJ, _⟩ := hcom

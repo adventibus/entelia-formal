@@ -1,5 +1,6 @@
 /-
-  Entelia DEM — Proofs: identities and arrivals of two runs (`spec/distributed.md` D15)
+  Entelia Distributed Execution Model — Proofs: identities and arrivals of two runs (`spec/distributed.md`:
+  locality of transitions and distributed executions)
 
   The journal of the run on the events a target knows keeps some records of the journal of the
   run on all of them. A channel allocated by a kept record has, in the shorter journal, the

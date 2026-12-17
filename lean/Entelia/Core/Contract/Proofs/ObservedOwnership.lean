@@ -1,9 +1,9 @@
 /-
-  Entelia-Core — Proofs: observed ownership (`spec/core.md` C6.2 X4.3)
+  Entelia-Core — Proofs: observed ownership (`spec/core.md`: environment statements)
 
-  The view of a held right is related to the actual state by the DEM simulation invariant
-  (`ViewRelated`, D-4): every endpoint it owns is owned by the right's executor. So an executor that
-  observes `d̄` in its view owns `d̄`. Canonical names are not used.
+  The view of a held right is related to the actual state by the simulation invariant of the Distributed
+  Execution Model (`ViewRelated`, validity of held views): every endpoint it owns is owned by the right's
+  executor. So an executor that observes `d̄` in its view owns `d̄`. Canonical names are not used.
 -/
 
 import Entelia.Core.Contract.Statements
@@ -19,7 +19,8 @@ variable {W X U E0 Msg : Type} [DecidableEq U] [DecidableEq E0] [DecidableEq X] 
 local notation "E" => ChannelName E0 X
 local notation "C" => MessageMultiset Msg
 
-/-- C6.2 X4.3 (`ObservedOwnership`), from the simulation invariant of the DEM (`relatedInvariant_of_reachable`). -/
+/-- Observed ownership (`ObservedOwnership`), from the simulation invariant of the Distributed Execution
+    Model (`relatedInvariant_of_reachable`). -/
 theorem observed_ownership (ℓ : C → C → Prop) (M0 : RawState4 U E C) :
     ObservedOwnership (W := W) ℓ M0 := by
   intro tr creB j r p hrun _ hr hp

@@ -1,11 +1,11 @@
 /-
-  Entelia-SEL — Realization run S5-G, Agentic (`spec/sel.md` SEL22)
+  Entelia-SEL — Realization run, the agentic runs (`spec/sel.md`: Acceptance runs)
 
-  The pure Agent witness (SEL14, SEL13 A1–A3, `AgentWitness`) calling a Model Provider and a native
-  Tool, both instances of the generic Tool witness (SEL4, `ToolWitness`), under
-  program-managed keys, with a Worker replacement.
+  The pure Agent witness (`AgentWitness`) calling a Model Provider and a native Tool, both instances
+  of the generic Tool witness (`ToolWitness`), under program-managed keys, with a Worker
+  replacement.
 
-  A concrete CEM instance with three types, all Standard Programs:
+  A Concrete Execution Model instance with three types, all Standard Programs:
   * the Agent: work state `h ∈ ℕ` (its phase); `𝓕_A(h, ι, h', outs) ⟺ h' = h + 1 ∧ outs = []`
     (it writes nothing itself: every request goes through the program-managed keys of its
     further outputs, `HarnessCallFree`); its further outputs ask, at phase `0`, an inference
@@ -18,10 +18,11 @@
   of its elements sorted by an injective serialization of messages into `List ℕ`, so the
   encoding is canonical (a witness choice of this run, not an SEL concept).
 
-  The initial configuration (a configuration provisioning reaches; S5-A shows provisioning by
-  configuration, and S5-C shows a binding through a registry): the Agent `a` (`0`), the Model
-  Provider `m` (`1`) and the native Tool `n` (`2`), with channels `e₀` (`a` holds `e₀⁺`, `m`
-  holds `e₀⁻`) and `e₁` (`a` holds `e₁⁺`, `n` holds `e₁⁻`). The run (26 CEM transitions):
+  The initial configuration (a configuration provisioning reaches; the bootstrap run shows
+  provisioning by configuration, and the resolution runs shows a binding through a registry): the
+  Agent `a` (`0`), the Model Provider `m` (`1`) and the native Tool `n` (`2`), with channels `e₀`
+  (`a` holds `e₀⁺`, `m` holds `e₀⁻`) and `e₁` (`a` holds `e₁⁺`, `n` holds `e₁⁻`). The run (26
+  Concrete Execution Model transitions):
   1–5. `a` takes the `𝓕_A` step of phase `0` (queueing the two requests), then issues
      `call(0, 5)` to `m` and `call(1, 3)` to `n` under keys `0` and `1`, and releases;
   6–9. `m` reads the call, records `intent(5)`, completes it (`done(5, 6)`) and replies
@@ -35,13 +36,14 @@
   24–26. `a` reads it and takes the final `𝓕_A` step (phase `3`).
 
   Computed on the run: `keys_issued`, `results_read`, `queued_across_failure`,
-  `second_inference_on_results`, `final_phase`. Applications of the general theorems: P-1
-  (`programs`), S-1 across the revoke (`typed_run`), the Agent contract A1–A2 on the Agent's
-  retained history at every prefix (`agent_satisfies_contract_throughout`), A3 for the run's
-  Agent (`agent_calls_keyed`: keys distinct on a channel), and T0–T3 for both Tools
-  (`model_satisfies_contract_throughout`, `tool_satisfies_contract_throughout`). Purity (SEL14
-  Pu1) is a property of programs (SEL21.2): `agent_pure` applies the witness's `no_external_input`,
-  and `impure_agent_not_pure` shows a program that takes in external input failing it.
+  `second_inference_on_results`, `final_phase`. Applications of the general theorems: program
+  refinement (`programs`), type stability across the revoke (`typed_run`), the Agent contract on the
+  Agent's retained history at every prefix (`agent_satisfies_contract_throughout`), caller
+  discipline for the run's Agent (`agent_calls_keyed`: keys distinct on a channel), and the Tool
+  contract for both Tools (`model_satisfies_contract_throughout`,
+  `tool_satisfies_contract_throughout`). Purity (no external input) is a property of programs: `agent_pure`
+  applies the witness's `no_external_input`, and `impure_agent_not_pure` shows a program that takes
+  in external input failing it.
 -/
 
 import Entelia.SEL.Witness.Agent
@@ -590,7 +592,8 @@ theorem model_program_eq : I.program .model = (WM.program I Ty.model).Translatio
 theorem tool_program_eq : I.program .tool = (WN.program I Ty.tool).Translation :=
   (StandardProgram.reindex_translation (P := WN.program I0 Ty.tool) (I' := I) (τ' := Ty.tool) rfl).symm
 
-/-- P-1 for this instance: the Agent and both Tools are SEM types. -/
+/-- Program refinement for this instance: the Agent and both Tools are types of the Typed Program
+    Model. -/
 theorem programs : I.WellFormed where
   observable
     | .ag, _, _, w, h => by rw [ag_program_eq]; exact AgentWitness.agentProgram_agree_iff agWellFormed h w
@@ -1182,7 +1185,7 @@ theorem second_inference_on_results : plan 1 y2.fresh = [(e0p, 12)] ∧ x5.nextK
 theorem final_phase : k12.M.2.lookup 0 = some (agEnc x6) ∧ x6.hw = 3 ∧ x6.outbox = [] ∧ x6.pendingInputs = [] :=
   ⟨by decide, rfl, rfl, rfl⟩
 
-/-! ## The run conforms: a typed CEM run (S-1), the revoke included -/
+/-! ## The run conforms: a typed Concrete Execution Model run (type stability), the revoke included -/
 
 def Conforming (c : ExecutorIdentity Nat) : Prop := c = creA ∨ c = creM ∨ c = creN
 
@@ -1265,8 +1268,8 @@ theorem conforming_run : StateMachine.Steps ⟨ConformingStep⟩ s0 s26 :=
   .step (conformingStep_of_commit step25 rfl (decM_ag ΛA8_data) (ag_prog agent_conforms_6)) <|
   .single (conformingStep_of_not_commit step26 (fun _ _ _ _ _ h => by cases h))
 
-/-- S-1 on the run, after the revoke: the Agent and both Tools hold data of the type of their
-    initial state. -/
+/-- Type stability on the run, after the revoke: the Agent and both Tools hold data of the type of
+    their initial state. -/
 theorem typed_run : ∀ b c d, (identities M0 k12.J).executor b = some c → Conforming c → k12.M.2.lookup b = some d →
     ∃ d0 τ st, creationData M0 k12.J c = some d0 ∧ I.dec d0 = some ⟨τ, st⟩ ∧ True ∧
       I.Init τ st ∧ typeOf I d = some τ :=
@@ -1341,8 +1344,9 @@ theorem agent_programs : SatisfiedThroughout (fun h => ∀ c ∈ h, WA.agentProg
 theorem agent_creation (t : Nat) (d : D) (hd : creationData M0 (stateAt M0 tr t).k.J creA = some d) : d = agEnc x0 :=
   Option.some.inj (hd.symm.trans (by decide : M0.2.lookup 0 = some (agEnc x0)))
 
-/-- **SEL13 A1–A2 on the run**: the Agent satisfies its contract on its retained history at every
-    prefix of the run, across the Worker failure (`AgentWitness.satisfies_contract_throughout`). -/
+/-- **The Agent contract on the run**: the Agent satisfies its contract on its retained history at
+    every prefix of the run, across the Worker failure
+    (`AgentWitness.satisfies_contract_throughout`). -/
 theorem agent_satisfies_contract_throughout : SatisfiedThroughout (fun h => WA.agent.Contract h) creA tr :=
   AgentWitness.satisfies_contract_throughout (I := I) (τ := Ty.ag) coreRun valid_M0 agDec_enc
     (fun t _ d hd => by rw [agent_creation t d hd]; exact ⟨x0, agDec_enc x0, rfl, rfl⟩) agent_programs
@@ -1352,8 +1356,8 @@ theorem harnessCallFree : WA.HarnessCallFree := by
   rintro _ _ _ _ ⟨_, rfl⟩ p v hm
   exact absurd hm List.not_mem_nil
 
-/-- **SEL13 A3 on the run**: on the Agent's retained history at every prefix of the run, a key
-    written in a call is written by one commit only, through one endpoint, for one request
+/-- **Caller discipline on the run**: on the Agent's retained history at every prefix of the run, a
+    key written in a call is written by one commit only, through one endpoint, for one request
     (`AgentWitness.calls_keyed`). -/
 theorem agent_calls_keyed (t : Nat) (ht : t ≤ tr.length) {j k : Nat}
     {cmj cmk : CommittedExecution E D} (hj : (retainedHistory creA (tr.take t))[j]? = some cmj)
@@ -1390,7 +1394,8 @@ theorem model_programs : SatisfiedThroughout (fun h => ∀ c ∈ h, (WM.program 
     obtain rfl := Option.some.inj (hr.symm.trans (rfl : s21.right creM = some ⟨1, 5, 1, ΛM4, 9⟩))
     exact model_conforms_4
 
-/-- **SEL4 T0–T3 on the run for the Model Provider** (`ToolWitness.satisfies_contract_throughout`). -/
+/-- **The Tool contract on the run for the Model Provider**
+    (`ToolWitness.satisfies_contract_throughout`). -/
 theorem model_satisfies_contract_throughout : SatisfiedThroughout (fun h => WM.tool.Contract h) creM tr := by
   refine ToolWitness.satisfies_contract_throughout (I := I) (τ := Ty.model) coreRun valid_M0 replies modelDec_enc ?_
     model_programs
@@ -1412,7 +1417,8 @@ theorem tool_programs : SatisfiedThroughout (fun h => ∀ c ∈ h, (WN.program I
     obtain rfl := Option.some.inj (hr.symm.trans (rfl : s11.right creN = some ⟨2, 2, 1, ΛN1, 5⟩))
     exact tool_conforms_2
 
-/-- **SEL4 T0–T3 on the run for the native Tool** (`ToolWitness.satisfies_contract_throughout`). -/
+/-- **The Tool contract on the run for the native Tool**
+    (`ToolWitness.satisfies_contract_throughout`). -/
 theorem tool_satisfies_contract_throughout : SatisfiedThroughout (fun h => WN.tool.Contract h) creN tr := by
   refine ToolWitness.satisfies_contract_throughout (I := I) (τ := Ty.tool) coreRun valid_M0 repliesN toolDec_enc ?_
     tool_programs
@@ -1421,9 +1427,9 @@ theorem tool_satisfies_contract_throughout : SatisfiedThroughout (fun h => WN.to
   subst hd'
   exact ⟨m0, toolDec_enc m0, rfl, rfl⟩
 
-/-! ## Purity (SEL14 Pu1, a property of programs) -/
+/-! ## Purity (a property of programs) -/
 
-/-- SEL14 Pu1 for the run's Agent: no intake of its program takes in external input
+/-- Purity of the run's Agent: no intake of its program takes in external input
     (`AgentWitness.no_external_input`). -/
 theorem agent_pure : ∀ (Λ : LocalView E D) x wi Λk xk evs, (WA.program I Ty.ag).Intake Λ x wi Λk xk evs →
     ∀ e ∈ evs, ∃ p m, e = .channel p m :=
@@ -1446,7 +1452,7 @@ def impureP : StandardProgram I Ty.ag where
   Rt _ _ := True
   Rh _ _ := True
 
-/-- Computed: the non-pure Agent fails Pu1: an intake of its program takes in the external
+/-- Computed: the non-pure Agent is not pure: an intake of its program takes in the external
     input `7`. -/
 theorem impure_agent_not_pure : ¬ ∀ (Λ : LocalView E D) x wi Λk xk evs, impureP.Intake Λ x wi Λk xk evs →
     ∀ e ∈ evs, ∃ p m, e = .channel p m := by

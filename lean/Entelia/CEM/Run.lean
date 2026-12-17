@@ -1,21 +1,21 @@
 /-
-  CEM — A concrete typed CEM run (stage K-L4, `spec/cem.md` K10)
+  Concrete Execution Model — A concrete typed run (`spec/cem.md`: Lean formalization)
 
-  A witness: the general results are parametric in the types, and this run fixes four of
-  them only to exercise those results. The chain Root → provider → developer is the choice
-  of this witness (`Rg.child`, `Prov`), not a restriction of CEM or of the programs of
-  `WitnessPrograms.lean`; production programs belong to SEL.
+  A witness: the general results are parametric in the types, and this run fixes four of them only to
+  exercise those results. The chain Root → provider → developer is the choice of this witness (`Rg.child`,
+  `Prov`), not a restriction of the Concrete Execution Model or of the programs of `WitnessPrograms.lean`;
+  production programs belong to SEL.
 
-  The actual CEM instance (K2) with four types: `user`, `root` (the registry program of
-  K9), `prov` (the provider program of K9) and `dev` (a developer program). Data and
-  payloads are the free monoid `MessageMultiset Msg`; a state of type `τ` is the singleton
-  `{⟨τ, s⟩}`, and `dec_CEM(d) = (τ, s)` exactly then (`dec_iff`). Every type keeps its
-  type (`kept`), and the registry and provider spawn only typed initial states (`children`).
+  The actual Concrete Execution Model instance with four types: `user`, `root` (the witness registry
+  program), `prov` (the witness provider program) and `dev` (a developer program). Data and payloads are the
+  free monoid `MessageMultiset Msg`; a state of type `τ` is the singleton `{⟨τ, s⟩}`, and
+  `dec_CEM(d) = (τ, s)` exactly then (`dec_iff`). Every type keeps its type (`kept`), and the registry and
+  provider spawn only typed initial states (`children`).
 
-  `M₀ = {u, r}` (K5): `u = 0` with `{user}`, Root `r = 1` with `{root []}`, one channel
-  `e₀`, `e₀⁺` owned by `u` and `e₀⁻` by `r`. Both are typed initial states (`initTypedIn_M0`).
+  `M₀ = {u, r}`: `u = 0` with `{user}`, Root `r = 1` with `{root []}`, one channel `e₀`, `e₀⁺` owned by `u`
+  and `e₀⁻` by `r`. Both are typed initial states (`initTypedIn_M0`).
 
-  The run, every step a CEM step:
+  The run, every step a Concrete Execution Model step:
   1. `u` asks Root to create a provider: it writes `create(7)` and a status request
      `data(0)` on `e₀⁺`. Root's new right sees them (interaction).
   2. Root creates and registers the provider `P` in one commit (`RegistryStep.create`): it reads
@@ -37,11 +37,13 @@
      with a message no type decodes.
   10. Root creates a provider for `create(8)`; Root's Worker fails (revoke); a restore to the
      journal prefix after both provisioning commits.
-  Along the run: the witness types are SEM types (`programs`, clauses 1–4); S-1 for the
-  conforming executors right after `b`'s violation (`type_stability_despite_b`) and after the restore
-  (`type_stability_after_restore`), S-2 for `a` and `b` (`a_typed`, `b_typed`), `b`'s violation
-  (`b_violates`), registration consistency (`registration_run`), discovery, provisioning, access (`lookup_connects_requester`, `provision_connects_child`, `provisioned_child_reaches_registry`, `owner_kept_along_segment`), G5
-  (`provenance_run`) and G3 (`restore_replays`).
+  Along the run: the witness types are executor types of the Typed Program Model (`programs`, clauses 1–4);
+  type stability for the conforming executors right after `b`'s violation (`type_stability_despite_b`) and
+  after the restore (`type_stability_after_restore`), typed creation for `a` and `b` (`a_typed`, `b_typed`),
+  `b`'s violation (`b_violates`), registration consistency (`registration_run`), discovery, provisioning,
+  access (`lookup_connects_requester`, `provision_connects_child`, `provisioned_child_reaches_registry`,
+  `owner_kept_along_segment`), message provenance (`provenance_run`) and freshness of prescribed names
+  (`restore_replays`).
 -/
 
 import Entelia.CEM.WitnessPrograms
@@ -127,8 +129,8 @@ def encR (es : List (Nat × Endpoint E)) : D := mk [.root es]
 
 theorem decR_encR (es : List (Nat × Endpoint E)) : decR (encR es) = some es := rfl
 
-/-- The registry program of K9, with a minimal policy: providers named `7` and `8` may be
-    created and looked up, and the name `9` registered. -/
+/-- The witness registry program, with a minimal policy: providers named `7` and `8` may be created and
+    looked up, and the name `9` registered. -/
 def Rg : RegistryProgram Nat E D where
   dec := decR
   enc := encR
@@ -157,8 +159,8 @@ def decD (d : D) : Option Nat :=
   | some (.dev k) => some k
   | _ => none
 
-/-- The user program (K9): write messages it takes as external input on an endpoint, or
-    read a message, keeping its state. -/
+/-- The user program: write messages it takes as external input on an endpoint, or read a message, keeping
+    its state. -/
 inductive UserStep (Λ : LocalView E D) : List (LocalStep E D) → Prop
   | send (p : Endpoint E) (m : D) : UserStep Λ [.compute (mk [.user] + m), .write p (mk [.user]) m]
   | recv (p : Endpoint E) (u v : D) : UserStep Λ [.read p u v, .compute (mk [.user])]
@@ -168,8 +170,8 @@ inductive DevStep (Λ : LocalView E D) : List (LocalStep E D) → Prop
   | send (k : Nat) (p : Endpoint E) (m : D) :
       decD Λ.data = some k → DevStep Λ [.compute (mk [.dev k] + m), .write p (mk [.dev k]) m]
 
-/-- The programs, the empty execution included (S2.4): a step of the type's program that is
-    locally legal on the view (SEM clause 2). -/
+/-- The programs, the empty execution included: a step of the type's program that is locally legal on the
+    view (clause 2 of the Typed Program Model). -/
 def B : Ty → LocalView E D → List (LocalStep E D) → Prop
   | .user, Λ, lw => lw = [] ∨ (UserStep Λ lw ∧ ∃ r, LocalExecution (fun _ _ => True) Λ lw r)
   | .root, Λ, lw => lw = [] ∨ (RegistryStep Rg Λ lw ∧ ∃ r, LocalExecution (fun _ _ => True) Λ lw r)
@@ -177,13 +179,13 @@ def B : Ty → LocalView E D → List (LocalStep E D) → Prop
       (ProviderStep decP encP Prov id Λ lw ∧ ∃ r, LocalExecution (fun _ _ => True) Λ lw r)
   | .dev, Λ, lw => lw = [] ∨ (DevStep Λ lw ∧ ∃ r, LocalExecution (fun _ _ => True) Λ lw r)
 
-/-- The CEM instance of this run. -/
+/-- The Concrete Execution Model instance of this run. -/
 abbrev I : Instance E D := cemInstance E Msg Ty St Init B decM
 
 /-- `ℓ_CEM`: computation is unrestricted. -/
 abbrev ℓ : D → D → Prop := I.ℓ
 
-/-- K2.3, both directions, for this instance. -/
+/-- `dec_CEM`, both directions, for this instance. -/
 theorem dec_iff (d : D) (x : Σ τ : Ty, St τ) : I.dec d = some x ↔ d = MessageMultiset.single (enc x) :=
   cemInstance_dec_iff decM_enc enc_of_decM d x
 
@@ -284,7 +286,7 @@ theorem program_congr {τ : Ty} {Λ1 Λ2 : LocalView E D} {lw : List (LocalStep 
            · exact Or.inl h0
            · exact Or.inr ⟨devStep_congr hs h.data, localExecution_congr h hl⟩
 
-/-- The witness types are SEM types (S2.2): all four clauses hold. -/
+/-- The witness types are executor types of the Typed Program Model: all four clauses hold. -/
 theorem programs : I.WellFormed where
   observable τ _ _ _ h := ⟨program_congr h, program_congr h.symm⟩
   legal τ Λ w hB hw := by
@@ -303,7 +305,7 @@ def g0 : SharedState Nat E D where
   o := fun ⟨_, hp⟩ => False.elim (FinSet.not_mem_empty _ hp)
   h := fun ⟨_, hp⟩ => False.elim (FinSet.not_mem_empty _ hp)
 
-/-- K5: `M₀ = {u, r}` with one channel. -/
+/-- The initial state `M₀ = {u, r}`, with one channel. -/
 def M0 : RawState4 Nat E D :=
   (g0.addChannelOrient .pos e0 0 1, (FinMap.single 0 (mk [.user])).insert 1 (mk [.root []]))
 
@@ -328,7 +330,7 @@ theorem initialNames_M0 : InitialNames M0 := by
     simpa [M0, SharedState.addChannelOrient, SharedState.addChannel, g0] using he
   exact ⟨0, this⟩
 
-/-- Payloads are empty in `M₀` (the hypothesis of G5). -/
+/-- Payloads are empty in `M₀` (the hypothesis of message provenance). -/
 theorem payloadAt_M0 (p : Endpoint E) : payloadAt M0 p = 0 := by
   obtain ⟨c, sg⟩ := p
   unfold payloadAt
@@ -510,7 +512,7 @@ theorem step5 : CEMStep ℓ M0 s4 (.commit creR 1 1 1 lwR2) s5 :=
 
 /-! ## 3. `u` observes the answer and asks for a lookup -/
 
-/-- The answer is on `e₀⁻`, and `u`'s held right does not show it (D-V2). -/
+/-- The answer is on `e₀⁻`, and `u`'s held right does not show it (view advancement by own commits). -/
 theorem reply_hidden :
     payloadOf k3.M e0n = some (mk [.ok]) ∧ ΛU1.incoming e0p = 0 := ⟨by decide, by decide⟩
 
@@ -643,8 +645,8 @@ theorem step12 : CEMStep ℓ M0 s11 (.commit creR 1 3 0 lwR3) s12 :=
     ⟨⟨rfl, 2, f, rfl, 0, rfl, rfl, (setAt_id_self f).symm⟩, execR3⟩
     ⟨creR, execR3, by decide, rfl, rfl⟩ ⟨ΛR4, updR_id _, rfl⟩ (by simp [tR3, PrescribedNames, allocatedName, f])
 
-/-- Discovery on the run (K9): the requester `u` (the owner of `e₀⁺`) holds one end of the
-    new channel, and `P` (the owner of `e₁⁻`) the other. -/
+/-- Discovery on the run: the requester `u` (the owner of `e₀⁺`) holds one end of the new channel, and `P`
+    (the owner of `e₁⁻`) the other. -/
 theorem discovered :
     ∃ creq cq, ownerOf k5.M e0n.dual = some creq ∧ ownerOf k5.M e1p.dual = some cq ∧
       f ∉ k5.M.1.L ∧ ownerOf k6.M fp = some creq ∧ ownerOf k6.M fn = some cq :=
@@ -1321,9 +1323,9 @@ theorem run37 : CEMReachable ℓ M0 s37 :=
 
 theorem run : CEMReachable ℓ M0 s38 := StateMachine.Steps.trans run37 (.single ⟨_, step38⟩)
 
-/-! ## S-1 and S-2 on the run (G6) -/
+/-! ## Type stability and typed creation on the run -/
 
-/-- A CEM step conforming for `A` with typed creation, all four types in `T`. -/
+/-- A Concrete Execution Model step conforming for `A` with typed creation, all four types in `T`. -/
 def CS (s s' : S) : Prop := ∃ l, ConformingCEMStep I M0 A (fun _ => True) s l s'
 
 theorem cs_other {s s' : S} {l : Label Nat Nat Nat E D} (h : CEMStep ℓ M0 s l s')
@@ -1395,17 +1397,15 @@ theorem runCS : StateMachine.Steps ⟨CS⟩ s0 s38 :=
   .step (cs_other step37 (fun _ _ _ _ _ h => by cases h)) <|
   .single (cs_other step38 (fun _ _ _ _ _ h => by cases h)))
 
-/-- S-1 on the run: every executor of the conforming set (all but `b`) decodes, in the final
-    state after the restore, with the type of its creation; `b`'s violation does not affect
-    them. -/
+/-- Type stability on the run: every executor of the conforming set (all but `b`) decodes, in the final
+    state after the restore, with the type of its creation; `b`'s violation does not affect them. -/
 theorem type_stability_after_restore : ∀ b c d, (identities M0 k18.J).executor b = some c → A c → k18.M.2.lookup b = some d →
     ∃ d0 τ st, creationData M0 k18.J c = some d0 ∧ I.dec d0 = some ⟨τ, st⟩ ∧ True ∧
       I.Init τ st ∧ typeOf I d = some τ :=
   type_stability_in valid_M0 kept initTypedIn_M0 runCS
 
-/-- S-1 where `b` is broken: right after `b`'s violating commit, `b`'s data decodes as no
-    type, and every executor of the conforming set still decodes with the type of its
-    creation. -/
+/-- Type stability where `b` is broken: right after `b`'s violating commit, `b`'s data decodes as no type,
+    and every executor of the conforming set still decodes with the type of its creation. -/
 theorem type_stability_despite_b :
     (∀ b c d, (identities M0 k16.J).executor b = some c → A c → k16.M.2.lookup b = some d →
       ∃ d0 τ st, creationData M0 k16.J c = some d0 ∧ I.dec d0 = some ⟨τ, st⟩ ∧ True ∧
@@ -1413,7 +1413,7 @@ theorem type_stability_despite_b :
       k16.M.2.lookup 4 = some (mk [.ok]) ∧ typeOf I (mk [.ok]) = none :=
   ⟨type_stability_in valid_M0 kept initTypedIn_M0 runCS35, by decide, rfl⟩
 
-/-- S-2 for `a`: `P`'s provisioning commit conforms, so `a` starts typed. -/
+/-- Typed creation for `a`: `P`'s provisioning commit conforms, so `a` starts typed. -/
 theorem a_typed : TypedInitialData I va := by
   obtain ⟨v, _, _, _, hv, ht⟩ := typed_creation_in children step17
     (fun r hr => by
@@ -1426,7 +1426,7 @@ theorem a_typed : TypedInitialData I va := by
   cases hv
   exact ht
 
-/-- S-2 for `b`: `b` too was created as a valid typed executor. -/
+/-- Typed creation for `b`: `b` too was created as a valid typed executor. -/
 theorem b_typed : TypedInitialData I vb := by
   obtain ⟨v, _, _, _, hv, ht⟩ := typed_creation_in children step20
     (fun r hr => by
@@ -1458,8 +1458,8 @@ theorem b_violates : typeOf I ΛB0.data = some .dev ∧ ¬ ConformingCommit I s3
 
 /-! ## Registration consistency on the run -/
 
-/-- A CEM step in which every commit of Root is empty or a step of the registry program,
-    with canonical names. Nothing is required of any other executor. -/
+/-- A Concrete Execution Model step in which every commit of Root is empty or a step of the registry
+    program, with canonical names. Nothing is required of any other executor. -/
 def RStep (s s' : S) : Prop :=
   ∃ l, CEMStep ℓ M0 s l s' ∧
     ∀ w x n lw, l = .commit (.initial 1) w x n lw → ∀ r, s.right (.initial 1) = some r →
@@ -1563,8 +1563,7 @@ theorem registration_used :
 
 theorem canonicalNames_Pa : CanonicalNames 5 0 1 lwPa := by simp [lwPa, provisionSteps, CanonicalNames, localAllocatedName, fA, eA, gA]
 
-/-- Provisioning (K9): the requester `u` (the owner of `f⁺`) holds an end of a channel to the
-    new child. -/
+/-- Provisioning: the requester `u` (the owner of `f⁺`) holds an end of a channel to the new child. -/
 theorem provision_run :
     ∃ a ch creq cR, (identities M0 k7.J).executor a = some creP ∧ ch ∉ k7.M.2.dom ∧
       k8.M.2.lookup ch = some va ∧ ownerOf k7.M fn.dual = some creq ∧
@@ -1579,8 +1578,8 @@ theorem provision_run :
 theorem requester_u : ownerOf k7.M fn.dual = some 0 ∧ ownerOf k7.M e1n.dual = some 1 := by
   decide
 
-/-- Access (K9): `e₁⁺`, the far end of `P`'s registry connection, is Root's, so the child has
-    a channel to Root itself. -/
+/-- Access: `e₁⁺`, the far end of `P`'s registry connection, is Root's, so the child has a channel to Root
+    itself. -/
 theorem access_run : ∃ ch, ch ∉ k7.M.2.dom ∧ k8.M.2.lookup ch = some va ∧
     ownerOf k8.M ⟨fA, .pos⟩ = some ch ∧ ownerOf k8.M ⟨fA, Sign.pos.flip⟩ = some 1 :=
   provisioned_child_reaches_registry step17 canonicalNames_Pa (by decide)
@@ -1643,18 +1642,18 @@ theorem access_kept :
   .single (keep_other step32 (fun _ h => by cases h) nr')) (by decide) provisioned_a.2.2.2.2.2.1,
    P_ended.1⟩
 
-/-! ## G5 and G3 on the run -/
+/-! ## Message provenance and freshness of prescribed names on the run -/
 
-/-- G5 in the final state, at every prefix of its journal (the replayed history): message
-    occurrences at `p` are those written there minus those read. `message_provenance` gives the
-    same for every state of the run. -/
+/-- Message provenance in the final state, at every prefix of its journal (the replayed history): message
+    occurrences at `p` are those written there minus those read. `message_provenance` gives the same for
+    every state of the run. -/
 theorem provenance_run (n : Nat) (p : Endpoint E) (m : Msg) :
     MessageMultiset.count m (payloadAt (replay M0 (k18.J.take n)) p) + MessageMultiset.count m (journalReads p (k18.J.take n)) =
       MessageMultiset.count m (journalWrites p (k18.J.take n)) :=
   message_provenance valid_M0 payloadAt_M0 run n p m
 
-/-- G3 at the restore: every name live after it is initial or replays an allocation recorded
-    in the journal; the restore allocates nothing. -/
+/-- Freshness of prescribed names at the restore: every name live after it is initial or replays an
+    allocation recorded in the journal; the restore allocates nothing. -/
 theorem restore_replays (e : E) (he : e ∈ k18.M.1.L) :
     (∃ e0, e = .initial e0) ∨ ∃ j ∈ k17.J, ∃ t ∈ j.steps, allocatedName t = some e ∧
       ∃ y m i', e = .allocated y m i' ∧ s37.issued y :=

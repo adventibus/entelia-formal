@@ -1,12 +1,13 @@
 /-
-  Entelia DEM — Two commits in either order, on the concrete run (`spec/distributed.md` D10)
+  Entelia Distributed Execution Model — Two commits in either order, on the concrete run
+  (`spec/distributed.md`: commits in either order)
 
-  At the run's state `s3` both rights are held: right `1` (executor `1`) next writes `3` on `0⁻`,
-  and right `0` (executor `0`) reads `5` from `0⁺` and computes. Right `1`'s execution only writes
-  on channel `0`, the only channel the two touch; right `0`'s only reads there. So
-  `commits_commute` applies: both orders are DEM runs of the same local executions, with the
-  same resources, rights and arrivals. In the order the run takes (steps 4 and 5), right `0`'s
-  read keeps the arrival `3` as remainder: its record is `t0a`, the shift of `t0`.
+  At the run's state `s3` both rights are held: right `1` (executor `1`) next writes `3` on `0⁻`, and right
+  `0` (executor `0`) reads `5` from `0⁺` and computes. Right `1`'s execution only writes on channel `0`, the
+  only channel the two touch; right `0`'s only reads there. So `commits_commute` applies: both orders are
+  runs of the Distributed Execution Model of the same local executions, with the same resources, rights and
+  arrivals. In the order the run takes (steps 4 and 5), right `0`'s read keeps the arrival `3` as remainder:
+  its record is `t0a`, the shift of `t0`.
 -/
 
 import Entelia.Distributed.Run

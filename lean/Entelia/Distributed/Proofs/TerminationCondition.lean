@@ -1,5 +1,5 @@
 /-
-  Entelia DEM — Proofs: D-T exactness
+  Entelia Distributed Execution Model — Proofs: necessity of the termination condition
 
   Along a realization, an endpoint the executor owned at `k` is still its own, or was in
   the view; an owned local endpoint that maps to such an endpoint maps to one in the view;
@@ -169,7 +169,7 @@ theorem terminationCondition_of_walk :
 
 end
 
-/-- D-T exactness. -/
+/-- Necessity of the termination condition. -/
 theorem termination_condition_necessary : TerminationConditionNecessary ℓ M0 := by
   intro Λ obs k cre a lw r t ρ _ _ _ hlx hreal
   exact terminationCondition_of_walk (k := k) (a := a) (Λ := Λ) lw t Λ k.M id ρ _ (fun _ => False) r
