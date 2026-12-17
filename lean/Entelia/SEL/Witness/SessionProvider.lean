@@ -40,7 +40,7 @@ import Entelia.Core.Witness.GenericProvider
 
 namespace Entelia.SEL
 
-open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.CEM Entelia.Specialized Entelia.Core
+open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.CEM Entelia.TypedProgram Entelia.Core
 open Entelia.Core.Witness
 
 set_option linter.unusedSectionVars false
@@ -153,7 +153,7 @@ def Transition (Λ : LocalView E C) (x : SessionProviderState E Msg Usr) (o : Li
 /-- The handlers: a channel request is queued if it is a session request (acceptance at
     intake) or ignored; the User Provider's answer to a recorded request, read through the
     configured endpoint, notes `U`'s end; an external session request is queued. -/
-def Handler (Λ : LocalView E C) (x : SessionProviderState E Msg Usr) (e : InputEvent E C Msg)
+def Handler (Λ : LocalView E C) (x : SessionProviderState E Msg Usr) (e : IncomingEvent E C Msg)
     (x' : SessionProviderState E Msg Usr) : Prop :=
   (∃ p μ, e = .channel p (MessageMultiset.single μ) ∧
     (x' = x ∨
@@ -205,7 +205,7 @@ structure IntakeFacts (W : SessionProviderWitness E Msg K Usr Cl Q Nm Dsc) (Λ :
     (j.2 = none ∧ W.provider.role.isRequest j.1)
 
 theorem intake_facts {Λ : LocalView E C} {x : SessionProviderState E Msg Usr} {wi : List (LocalStep E C)}
-    {Λk : LocalView E C} {xk : SessionProviderState E Msg Usr} {evs : List (InputEvent E C (W.program I τ).Input)}
+    {Λk : LocalView E C} {xk : SessionProviderState E Msg Usr} {evs : List (IncomingEvent E C (W.program I τ).Input)}
     (hi : (W.program I τ).Intake Λ x wi Λk xk evs) : W.IntakeFacts Λ x wi Λk xk := by
   refine StandardProgram.Intake.rec
     (motive := fun Λ x wi Λk xk _ _ => W.IntakeFacts Λ x wi Λk xk) ?_ ?_ ?_ hi

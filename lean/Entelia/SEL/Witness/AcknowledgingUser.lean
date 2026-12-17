@@ -36,7 +36,7 @@ import Entelia.SEL.Witness.UserExecutor
 
 namespace Entelia.SEL
 
-open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.CEM Entelia.Specialized Entelia.Core
+open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.CEM Entelia.TypedProgram Entelia.Core
 open Entelia.Core.Witness
 
 set_option linter.unusedSectionVars false
@@ -124,7 +124,7 @@ def Admits (x : AckState E Usr Q Key Inp Rcpt Tgt) (m : Inp) : Prop :=
     key not retired, is admitted if authorized; an authorized acknowledgement input that covers
     the recorded one becomes the recorded acknowledgement and removes the entries of the keys it
     acknowledges; anything else is ignored. -/
-def Handler (_ : LocalView E C) (x : AckState E Usr Q Key Inp Rcpt Tgt) (e : InputEvent E C Inp)
+def Handler (_ : LocalView E C) (x : AckState E Usr Q Key Inp Rcpt Tgt) (e : IncomingEvent E C Inp)
     (x' : AckState E Usr Q Key Inp Rcpt Tgt) : Prop :=
   (∃ p μ, e = .channel p (MessageMultiset.single μ) ∧
     (x' = x ∨
@@ -314,7 +314,7 @@ theorem facts_trans {x x1 xk : AckState E Usr Q Key Inp Rcpt Tgt} {pre w : List 
 
 /-- The facts of every intake of the witness. -/
 theorem intake_facts {Λ : LocalView E C} {x : AckState E Usr Q Key Inp Rcpt Tgt} {wi : List (LocalStep E C)}
-    {Λk : LocalView E C} {xk : AckState E Usr Q Key Inp Rcpt Tgt} {evs : List (InputEvent E C (W.program I τ).Input)}
+    {Λk : LocalView E C} {xk : AckState E Usr Q Key Inp Rcpt Tgt} {evs : List (IncomingEvent E C (W.program I τ).Input)}
     (hi : (W.program I τ).Intake Λ x wi Λk xk evs) : W.IntakeFacts x wi xk := by
   refine StandardProgram.Intake.rec
     (motive := fun _ x wi _ xk _ _ => W.IntakeFacts x wi xk) ?_ ?_ ?_ hi

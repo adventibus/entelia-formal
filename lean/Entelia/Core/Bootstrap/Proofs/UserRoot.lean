@@ -24,7 +24,7 @@ import Entelia.Core.Bootstrap.Proofs.RootRun
 
 namespace Entelia.Core
 
-open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Specialized
+open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.TypedProgram
 open Entelia.CEM
 
 set_option linter.unusedSectionVars false
@@ -504,10 +504,10 @@ theorem Bootstrap.request_provenance (A : Bootstrap.UserRootParams N E K (Messag
         (A.userProgram Im τu).Translation Λ lw ∧ LocalStep.write A.e0 d v' ∈ lw ∧ 0 < MessageMultiset.count m v' ∧
         (∃ J0, (J0 ++ [rec']) <+: s.k.J.take n ∧ (replay M0m J0).2.lookup u0 = some Λ.data ∧
           ∃ (α : Endpoint E → MessageMultiset Msg) (ρn : E → E), RealizationWalk u0 id α lw rec'.steps ρn) ∧
-        ∃ (x0 : List (Bootstrap.AdminItem N E K)) (evs : List (InputEvent E (MessageMultiset Msg) (List (Bootstrap.AdminItem N E K))))
+        ∃ (x0 : List (Bootstrap.AdminItem N E K)) (evs : List (IncomingEvent E (MessageMultiset Msg) (List (Bootstrap.AdminItem N E K))))
           (i : Bootstrap.AdminItem N E K), A.userDec Λ.data = some x0 ∧
           (∃ wi Λk xk, (A.userProgram Im τu).Intake Λ x0 wi Λk xk evs) ∧
-          (i ∈ x0 ∨ ∃ l, InputEvent.external l ∈ evs ∧ i ∈ l) ∧ A.RequestOf i v' := by
+          (i ∈ x0 ∨ ∃ l, IncomingEvent.external l ∈ evs ∧ i ∈ l) ∧ A.RequestOf i v' := by
   have hreach : CEMReachable Im.ℓ M0m s := steps_mono (fun _ _ ⟨l, h, _⟩ => ⟨l, h⟩) hs
   have hg5 := read_occurrences_written hv hpl hreach n A.e0 m
   have hrd := rdJ_ge (m := m) hr hrec

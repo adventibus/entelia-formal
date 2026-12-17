@@ -37,7 +37,7 @@ import Entelia.SEL.Proofs.ReleaseBound
 
 namespace Entelia.SEL
 
-open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.CEM Entelia.Specialized Entelia.Core
+open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.CEM Entelia.TypedProgram Entelia.Core
 open Entelia.Core.Witness
 
 set_option linter.unusedSectionVars false
@@ -232,7 +232,7 @@ def Transition (Λ : LocalView E C) (x : ReleasingState S E Req Res) (o : List (
     x' = { x with record := closeRecord e x.record, low := closeLow e x.low })
 
 /-- The intake handler: queue an accepted call, raise a bound on a release, or ignore. -/
-def Handler (Λ : LocalView E C) (x : ReleasingState S E Req Res) (ev : InputEvent E C Unit)
+def Handler (Λ : LocalView E C) (x : ReleasingState S E Req Res) (ev : IncomingEvent E C Unit)
     (x' : ReleasingState S E Req Res) : Prop :=
   ∃ p μ, ev = .channel p (MessageMultiset.single μ) ∧
     (x' = x ∨
@@ -278,7 +278,7 @@ def IntakeFacts (W : ReleasingToolWitness E Msg S Req Res) (Λ : LocalView E C) 
     wi[i]? = some (.read p u (MessageMultiset.single μ)) ∧ W.releaseBelow μ = some n ∧ κ < n
 
 theorem intake_facts {Λ : LocalView E C} {x : ReleasingState S E Req Res} {wi : List (LocalStep E C)}
-    {Λk : LocalView E C} {xk : ReleasingState S E Req Res} {evs : List (InputEvent E C (W.program I τ).Input)}
+    {Λk : LocalView E C} {xk : ReleasingState S E Req Res} {evs : List (IncomingEvent E C (W.program I τ).Input)}
     (hi : (W.program I τ).Intake Λ x wi Λk xk evs) : W.IntakeFacts Λ x wi Λk xk := by
   refine StandardProgram.Intake.rec
     (motive := fun Λ x wi Λk xk _ _ => W.IntakeFacts Λ x wi Λk xk) ?_ ?_ ?_ hi
@@ -385,7 +385,7 @@ theorem final_data {Λ Λ' : LocalView E C} {wi o : List (LocalStep E C)} {x' : 
 
 /-- An intake has only reads and Computes. -/
 theorem intake_steps {Λ : LocalView E C} {x : ReleasingState S E Req Res} {wi : List (LocalStep E C)}
-    {Λk : LocalView E C} {xk : ReleasingState S E Req Res} {evs : List (InputEvent E C (W.program I τ).Input)}
+    {Λk : LocalView E C} {xk : ReleasingState S E Req Res} {evs : List (IncomingEvent E C (W.program I τ).Input)}
     (hi : (W.program I τ).Intake Λ x wi Λk xk evs) :
     ∀ s ∈ wi, (∃ p u v, s = LocalStep.read p u v) ∨ ∃ d, s = LocalStep.compute d := by
   refine StandardProgram.Intake.rec
@@ -403,7 +403,7 @@ theorem intake_steps {Λ : LocalView E C} {x : ReleasingState S E Req Res} {wi :
     cases he
 
 theorem intake_no_term {Λ : LocalView E C} {x : ReleasingState S E Req Res} {wi : List (LocalStep E C)}
-    {Λk : LocalView E C} {xk : ReleasingState S E Req Res} {evs : List (InputEvent E C (W.program I τ).Input)}
+    {Λk : LocalView E C} {xk : ReleasingState S E Req Res} {evs : List (IncomingEvent E C (W.program I τ).Input)}
     (hi : (W.program I τ).Intake Λ x wi Λk xk evs) : LocalStep.terminate ∉ wi := by
   refine StandardProgram.Intake.rec (motive := fun _ _ wi _ _ _ _ => LocalStep.terminate ∉ wi) ?_ ?_ ?_ hi
   · intro _ _; exact List.not_mem_nil
@@ -414,7 +414,7 @@ theorem intake_no_term {Λ : LocalView E C} {x : ReleasingState S E Req Res} {wi
 
 /-- The witness's commits do not end the executor. -/
 theorem commit_not_terminate {Λ : LocalView E C} {wi o : List (LocalStep E C)} {Λk : LocalView E C}
-    {xk x' x0 : ReleasingState S E Req Res} {evs : List (InputEvent E C (W.program I τ).Input)}
+    {xk x' x0 : ReleasingState S E Req Res} {evs : List (IncomingEvent E C (W.program I τ).Input)}
     (hi : (W.program I τ).Intake Λ x0 wi Λk xk evs) (ht : (o = [] ∧ x' = xk) ∨ W.Transition Λk xk o x')
     {r : Option (LocalView E C)} (hl : LocalExecution I.ℓ Λ (wi ++ o ++ [LocalStep.compute (W.enc x')]) r) :
     ∃ Λ', r = some Λ' := by
@@ -652,7 +652,7 @@ theorem transition_entry {Λk : LocalView E C} {xk x' : ReleasingState S E Req R
     · exact .inl (by simp [hc])
 
 /-- A handler step keeps at most one bound per end. -/
-theorem handler_lowUnique {Λ : LocalView E C} {x x' : ReleasingState S E Req Res} {ev : InputEvent E C Unit}
+theorem handler_lowUnique {Λ : LocalView E C} {x x' : ReleasingState S E Req Res} {ev : IncomingEvent E C Unit}
     (hh : W.Handler Λ x ev x') (hu : LowUnique x.low) : LowUnique x'.low := by
   obtain ⟨p, μ, -, rfl | ⟨_, _, -, -, rfl⟩ | ⟨n, -, rfl⟩⟩ := hh
   · exact hu
@@ -661,7 +661,7 @@ theorem handler_lowUnique {Λ : LocalView E C} {x x' : ReleasingState S E Req Re
 
 /-- An intake keeps at most one bound per end. -/
 theorem intake_lowUnique {Λ : LocalView E C} {x : ReleasingState S E Req Res} {wi : List (LocalStep E C)}
-    {Λk : LocalView E C} {xk : ReleasingState S E Req Res} {evs : List (InputEvent E C (W.program I τ).Input)}
+    {Λk : LocalView E C} {xk : ReleasingState S E Req Res} {evs : List (IncomingEvent E C (W.program I τ).Input)}
     (hi : (W.program I τ).Intake Λ x wi Λk xk evs) (hu : LowUnique x.low) : LowUnique xk.low := by
   refine StandardProgram.Intake.rec
     (motive := fun _ (x : ReleasingState S E Req Res) _ _ (xk : ReleasingState S E Req Res) _ _ =>

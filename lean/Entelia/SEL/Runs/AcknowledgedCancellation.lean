@@ -18,7 +18,7 @@ import Entelia.SEL.Witness.AcknowledgingUser
 
 namespace Entelia.SEL.Runs.AcknowledgedCancellation
 
-open Entelia.Foundation Entelia.Distributed Entelia.Specialized Entelia.CEM Entelia.Core Entelia.SEL Entelia.SEL.Witness
+open Entelia.Foundation Entelia.Distributed Entelia.TypedProgram Entelia.CEM Entelia.Core Entelia.SEL Entelia.SEL.Witness
 
 /-- The inputs: a request with its key, and an acknowledgement of the keys below `n`. -/
 inductive Inp where

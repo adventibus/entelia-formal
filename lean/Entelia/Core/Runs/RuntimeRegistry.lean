@@ -36,7 +36,7 @@ import Entelia.Core.Contract.Proofs.Registration
 
 namespace Entelia.Core.Runs.RuntimeRegistry
 
-open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Specialized
+open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.TypedProgram
 open Entelia.CEM Entelia.Core Entelia.Core.Witness
 open Entelia.Core.Runs.Provisioning (E Msg D S mk Ty St enc decM decM_enc enc_of_decM Init I0 e0 e0p e0n π
   regEnc regGet regGet_enc initOf envRef regRole ρE WR provEnc provGet provGet_enc A childP M0

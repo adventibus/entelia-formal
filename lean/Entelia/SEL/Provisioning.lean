@@ -13,7 +13,7 @@
 -/
 
 import Entelia.SEL.Call
-import Entelia.Specialized.Instance
+import Entelia.TypedProgram.Instance
 
 namespace Entelia.SEL
 
@@ -52,7 +52,7 @@ def prov (Λ : LocalView E C) (_ρ : Option (Endpoint E)) (m : Msg) (v : C) (G :
     an `Init` state. Definitions `Ok` never admits are unconstrained. A condition on the provider's
     parameters, linking the requested type to the type, in the Typed Program Model, of the data it
     creates; the Engine checks nothing. -/
-def InitTyped (I : Entelia.Specialized.Instance E C) (sem : Ty → I.T) : Prop :=
+def InitTyped (I : Entelia.TypedProgram.Instance E C) (sem : Ty → I.T) : Prop :=
   ∀ Λ τ d G, P.types τ → P.ok Λ τ d G → ∀ eb fs hh,
     ∃ s, I.dec (P.init τ d eb fs hh) = some ⟨sem τ, s⟩ ∧ I.Init (sem τ) s
 

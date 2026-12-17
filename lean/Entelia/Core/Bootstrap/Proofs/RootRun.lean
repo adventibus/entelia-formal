@@ -16,7 +16,7 @@ import Entelia.Core.Bootstrap.Proofs.Root
 
 namespace Entelia.Core
 
-open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Specialized
+open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.TypedProgram
 open Entelia.CEM
 
 set_option linter.unusedSectionVars false
@@ -132,8 +132,8 @@ theorem applyPath_readOrCompute :
     have ht : ∀ s ∈ t, GlobalReadOrCompute s := fun s' hm => h s' (List.mem_cons_of_mem _ hm)
     obtain ⟨h1, h2⟩ := applyPath_readOrCompute (apply M s) t ht
     cases s with
-    | read p u v => exact ⟨fun r => (h1 r).trans (ownerOf_apply_read M p u v r), h2.trans (L_apply_read M p u v)⟩
-    | compute a d => exact ⟨fun r => (h1 r).trans (ownerOf_apply_compute M a d r), h2.trans (L_apply_compute M a d)⟩
+    | read p u v => exact ⟨fun r => (h1 r).trans (ownerOf_apply_read M p u v r), h2.trans (liveChannels_apply_read M p u v)⟩
+    | compute a d => exact ⟨fun r => (h1 r).trans (ownerOf_apply_compute M a d r), h2.trans (liveChannels_apply_compute M a d)⟩
     | _ => exact hs.elim
 
 theorem pNames_drop {x : X} {n : Nat} :

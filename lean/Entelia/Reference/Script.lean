@@ -10,7 +10,7 @@ import Entelia.Reference.Executable
 
 namespace Entelia.Reference
 
-open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Specialized Entelia.CEM Entelia.Core
+open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.TypedProgram Entelia.CEM Entelia.Core
 
 set_option linter.unusedSectionVars false
 
@@ -119,7 +119,7 @@ theorem localExecution_of_runs {ℓ : C → C → Prop} (hℓ : ∀ d d', ℓ d 
 /-- A commit of a Standard Program from its parts: the decoded state, the intake, the transition or
     none, the final fragment, and the computed legality. -/
 theorem translation_of_parts {I : Instance E C} {τ : I.T} {P : StandardProgram I τ} (hℓ : ∀ d d', I.ℓ d d') {rest : C}
-    {v : View E C} {x xk x' : P.X} {wi o f lw : List (LocalStep E C)} {Λk : LocalView E C} {evs : List (InputEvent E C P.Input)}
+    {v : View E C} {x xk x' : P.X} {wi o f lw : List (LocalStep E C)} {Λk : LocalView E C} {evs : List (IncomingEvent E C P.Input)}
     (hx : P.dec v.data = some x) (hi : P.Intake v.toLocal x wi Λk xk evs)
     (ht : (o = [] ∧ x' = xk ∧ evs ≠ []) ∨ P.T Λk xk o x') (hf : P.FinalFragment o x' f) (hw : lw = wi ++ o ++ f)
     (hl : (runLocal rest v lw).isSome = true) : P.Translation v.toLocal lw := by

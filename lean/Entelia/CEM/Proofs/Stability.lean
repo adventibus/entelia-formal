@@ -15,7 +15,7 @@ import Entelia.CEM.Proofs.NamePreservation
 
 namespace Entelia.CEM
 
-open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Specialized
+open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.TypedProgram
 
 set_option linter.unusedSectionVars false
 

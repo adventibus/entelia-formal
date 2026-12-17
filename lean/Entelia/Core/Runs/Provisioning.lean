@@ -34,7 +34,7 @@ import Entelia.Core.Contract.Proofs.Provisioning
 
 namespace Entelia.Core.Runs.Provisioning
 
-open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Specialized
+open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.TypedProgram
 open Entelia.CEM Entelia.Core Entelia.Core.Witness
 
 /-! ## Messages and types -/

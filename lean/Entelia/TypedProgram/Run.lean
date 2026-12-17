@@ -1,5 +1,5 @@
 /-
-  Entelia Typed Program Model — A concrete run (`spec/specialized.md`: Lean formalization)
+  Entelia Typed Program Model — A concrete run (`spec/typed-program.md`: Lean formalization)
 
   The Distributed Execution Model run (`Distributed/Run.lean`) read under a Typed Program Model instance
   with two types. Data `d ≠ 0` decode as type `even` or `odd` by parity, with state `d`; `0` is untyped.
@@ -13,12 +13,12 @@
   creation), and `1`'s data are untouched by `0`'s commit (preservation of other executors).
 -/
 
-import Entelia.Specialized.Proofs.Guarantees
+import Entelia.TypedProgram.Proofs.Guarantees
 
-namespace Entelia.Specialized.Run
+namespace Entelia.TypedProgram.Run
 
 open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Distributed.Run
-open Entelia.Specialized
+open Entelia.TypedProgram
 
 /-- `dec`: parity of non-zero data. -/
 def dec (d : MaxNat) : Option (Σ _ : Bool, Nat) :=
@@ -252,4 +252,4 @@ theorem others_kept : (identities M0 s5.k.J).executor 1 = some cre1 ∧ s5.k.M.2
   other_executors_preserved (W := Nat) (X := Nat) (I := I0) (M0 := M0) s4 s5 cre0 0 0 0 lw0a step5 1 cre1 7
     (by decide) (by decide) (by decide)
 
-end Entelia.Specialized.Run
+end Entelia.TypedProgram.Run

@@ -29,7 +29,7 @@ import Entelia.Core.Witness.GenericProvider
 
 namespace Entelia.SEL
 
-open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.CEM Entelia.Specialized Entelia.Core
+open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.CEM Entelia.TypedProgram Entelia.Core
 open Entelia.Core.Witness
 
 set_option linter.unusedSectionVars false
@@ -333,7 +333,7 @@ theorem transition_base {Λ : LocalView E C} {x x' : List (Msg × Option (Endpoi
   · exact .inr ⟨m, hx, .inr ⟨v, e, σ, gs, hG, hp, henv, ho'⟩⟩
 
 theorem intake_base {Λ : LocalView E C} {x : List (Msg × Option (Endpoint E))} {wi : List (LocalStep E C)}
-    {Λk : LocalView E C} {xk : List (Msg × Option (Endpoint E))} {evs : List (InputEvent E C Msg)}
+    {Λk : LocalView E C} {xk : List (Msg × Option (Endpoint E))} {evs : List (IncomingEvent E C Msg)}
     (hi : (W.program I τ).Intake Λ x wi Λk xk evs) : (W.base.program I τ).Intake Λ x wi Λk xk evs := by
   refine StandardProgram.Intake.rec (P := W.program I τ)
     (motive := fun Λ x wi Λk xk evs _ => (W.base.program I τ).Intake Λ x wi Λk xk evs) ?_ ?_ ?_ hi
@@ -345,7 +345,7 @@ theorem intake_base {Λ : LocalView E C} {x : List (Msg × Option (Endpoint E))}
 
 /-- The steps of an intake are reads and computes. -/
 theorem intake_steps {Λ : LocalView E C} {x : List (Msg × Option (Endpoint E))} {wi : List (LocalStep E C)}
-    {Λk : LocalView E C} {xk : List (Msg × Option (Endpoint E))} {evs : List (InputEvent E C Msg)}
+    {Λk : LocalView E C} {xk : List (Msg × Option (Endpoint E))} {evs : List (IncomingEvent E C Msg)}
     (hi : (W.program I τ).Intake Λ x wi Λk xk evs) :
     ∀ s ∈ wi, (∃ p u v, s = LocalStep.read p u v) ∨ ∃ d, s = LocalStep.compute d := by
   refine StandardProgram.Intake.rec

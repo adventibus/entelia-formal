@@ -30,7 +30,7 @@ import Entelia.Core.StandardProgram.Proofs.History
 
 namespace Entelia.Core.Runs.ProgramRun
 
-open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Specialized
+open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.TypedProgram
 open Entelia.CEM Entelia.Core
 
 /-! ## The instance -/

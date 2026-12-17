@@ -6,9 +6,9 @@
   adds nothing to the Typed Program Model.
 -/
 
-import Entelia.Specialized.Proofs.ExecutionPaths
+import Entelia.TypedProgram.Proofs.ExecutionPaths
 
-namespace Entelia.Specialized
+namespace Entelia.TypedProgram
 
 open Entelia.Foundation Entelia.Execution Entelia.Distributed
 
@@ -224,4 +224,4 @@ theorem type_stability : TypeStability (W := W) (X := X) I M0 := by
     reachable_valid hv s.k (projects_to_em_reachable (W := W) (X := X) (ℓ := I.ℓ) (M0 := M0) s (distributedReachable_of_conformingSteps hs (.refl _)))
   exact typeStableAt_of_prefixes hI b c d hb hA (by rw [hV.2.2.1]; exact hd)
 
-end Entelia.Specialized
+end Entelia.TypedProgram

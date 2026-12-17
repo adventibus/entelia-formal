@@ -47,7 +47,7 @@ import Entelia.SEL.Registry
 
 namespace Entelia.SEL
 
-open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.CEM Entelia.Specialized Entelia.Core
+open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.CEM Entelia.TypedProgram Entelia.Core
 open Entelia.Core.Witness
 
 set_option linter.unusedSectionVars false
@@ -119,7 +119,7 @@ def RepliesTasked (tasks : List (Endpoint E × Key)) (outs : List (Endpoint E ×
 
 /-- The handlers: a read is noted; an accepted single call is also recorded as a task; from
     `Pending(h)`, an `env(d)` read through `h` with `d` owned is accepted. -/
-def Handler (Λ : LocalView E C) (x : AgentState E Msg Hw Key Req) (e : InputEvent E C Empty)
+def Handler (Λ : LocalView E C) (x : AgentState E Msg Hw Key Req) (e : IncomingEvent E C Empty)
     (x' : AgentState E Msg Hw Key Req) : Prop :=
   ∃ p m, e = .channel p m ∧
     (x' = { x with fresh := x.fresh ++ [(p, m)] } ∨
@@ -253,7 +253,7 @@ structure IntakeFacts (W : AgentWitness E Msg Hw Key Req Res) (Λ : LocalView E 
     W.protocol.call μ = some (t.2, q) ∧ viewAfterSteps Λ (wi.take i) = some Λr ∧ W.accepts Λr t.1 q
 
 theorem intake_facts {Λ : LocalView E C} {x : AgentState E Msg Hw Key Req} {wi : List (LocalStep E C)}
-    {Λk : LocalView E C} {xk : AgentState E Msg Hw Key Req} {evs : List (InputEvent E C (W.program I τ).Input)}
+    {Λk : LocalView E C} {xk : AgentState E Msg Hw Key Req} {evs : List (IncomingEvent E C (W.program I τ).Input)}
     (hi : (W.program I τ).Intake Λ x wi Λk xk evs) : W.IntakeFacts Λ x wi Λk xk := by
   refine StandardProgram.Intake.rec
     (motive := fun Λ x wi Λk xk _ _ => W.IntakeFacts Λ x wi Λk xk) ?_ ?_ ?_ hi
@@ -319,7 +319,7 @@ theorem intake_facts {Λ : LocalView E C} {x : AgentState E Msg Hw Key Req} {wi 
 
 /-- No external input: no intake of the witness takes any in. -/
 theorem no_external_input {Λ : LocalView E C} {x : AgentState E Msg Hw Key Req} {wi : List (LocalStep E C)}
-    {Λk : LocalView E C} {xk : AgentState E Msg Hw Key Req} {evs : List (InputEvent E C (W.program I τ).Input)}
+    {Λk : LocalView E C} {xk : AgentState E Msg Hw Key Req} {evs : List (IncomingEvent E C (W.program I τ).Input)}
     (_ : (W.program I τ).Intake Λ x wi Λk xk evs) : ∀ e ∈ evs, ∃ p m, e = .channel p m := by
   intro e _
   cases e with

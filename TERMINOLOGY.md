@@ -167,6 +167,7 @@ Lean already has these names; Rust and Python follow.
 | local view | `LocalView` | `LocalView` | `View` |
 | observation position | `observedAt` | `observation_position` | `observed_at`, `j` |
 | declared context | `declaredContext` | `declared_context` | `decl` |
+| incoming event | `IncomingEvent` | `IncomingEvent` | `InputEvent` |
 | primitive steps | `compute`, `duplicate`, `transfer`, `terminate` | `Compute`, `Duplicate`, `Transfer`, `Terminate` | `Comp`, `Dup`, `Xfer`, `Term` |
 | steps of a record | `GlobalStep`: `close`, `terminate` | `Close`, `Terminate` | `Redc`, `Rede` |
 | channel of an endpoint | `channel` | `channel` | `chan` |

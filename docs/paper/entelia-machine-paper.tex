@@ -1818,7 +1818,7 @@ External Provisioning & External creation, return of endpoints, fresh-activation
 The verification checks are a successful build (218 jobs), an axiom audit in which every one of the 1065 reports of \texttt{lean/Checks.lean} shows only \id{propext} and \id{Quot.sound}, a coverage check that every Lean name in the specifications' theorem tables is a declaration of the library with the approved statement and that no declaration of the library depends on another axiom, successful kernel checking of the whole library with \id{leanchecker}, and no \id{sorry}, \id{admit} or \id{axiom} in the library. Appendix~\ref{app:repro} gives the commands to reproduce them from the tagged source. They establish that the stated theorems are proved in Lean from the stated definitions; they are not a measure of the adequacy of the definitions, and not a validation of the model against its purpose.
 
 \subsection{Status of the principal results}
-Table~\ref{tab:status} gives the status of the principal results. Paths are relative to \texttt{lean/Entelia/}; a declaration's namespace is \texttt{Entelia.} followed by its top directory (\texttt{Foundation}, \texttt{Execution}, \texttt{Distributed}, \texttt{Specialized}, \texttt{CEM}, \texttt{Core}, \texttt{SEL}), and \id{Entelia.Core.StandardProgram} for the program theorems.
+Table~\ref{tab:status} gives the status of the principal results. Paths are relative to \texttt{lean/Entelia/}; a declaration's namespace is \texttt{Entelia.} followed by its top directory (\texttt{Foundation}, \texttt{Execution}, \texttt{Distributed}, \texttt{TypedProgram}, \texttt{CEM}, \texttt{Core}, \texttt{SEL}), and \id{Entelia.Core.StandardProgram} for the program theorems.
 
 \begin{longtable}{@{}>{\raggedright\arraybackslash}p{.30\linewidth}>{\raggedright\arraybackslash}p{.40\linewidth}>{\raggedright\arraybackslash}p{.22\linewidth}@{}}
 \caption{Status of the principal results.}\label{tab:status}\\
@@ -1843,7 +1843,7 @@ Representation under a horizon & \id{horizon_represents}, \id{horizon_records}, 
 Commutation of commits & \id{commits_commute} (\id{Distributed/Proofs/CommitCommutation.lean}) & Mechanized\\
 Locality of transitions & \id{commit_frame}, \id{frame_step}, \id{frame_step_same_journal} (\id{Distributed/Proofs/Frame.lean}) & Mechanized\\
 Distributed refinement & \id{segment_refines}, \id{segment_restore} (\id{Distributed/Proofs/Refinement.lean}), \id{segment_refines_of_representations} (\id{Distributed/Proofs/SegmentRepresentation.lean}), \id{segment_refines_cem} (\id{CEM/Proofs/Segment.lean}) & Mechanized\\
-Type stability & \id{type_stability} (\id{Specialized/Proofs/Guarantees.lean}) & Mechanized\\
+Type stability & \id{type_stability} (\id{TypedProgram/Proofs/Guarantees.lean}) & Mechanized\\
 Name freshness & \id{prescribed_names_fresh}, \id{allocated_name_never_reallocated} (\id{CEM/Proofs/Freshness.lean}) & Mechanized\\
 Message provenance & \id{message_provenance} (\id{CEM/Proofs/Provenance.lean}) & Mechanized\\
 Provisioning & \id{provisioning_correctness} (\id{Core/Contract/Proofs/Provisioning.lean}) & Mechanized\\
@@ -1956,7 +1956,7 @@ Design and overview & \src{DESIGN_PRINCIPLES.md}{Design principles}, \src{spec/o
 Foundations & \src{spec/foundations.md}{specification}; \dirsrc{lean/Entelia/Foundation}{Foundation modules} \\
 Atomic Execution Model & \src{spec/execution.md}{specification}; \dirsrc{lean/Entelia/Execution}{Execution modules} \\
 Distributed Execution Model & \src{spec/distributed.md}{specification}; \dirsrc{lean/Entelia/Distributed}{Distributed modules} \\
-Typed Program Model & \src{spec/specialized.md}{specification}; \dirsrc{lean/Entelia/Specialized}{Specialized modules} \\
+Typed Program Model & \src{spec/typed-program.md}{specification}; \dirsrc{lean/Entelia/TypedProgram}{TypedProgram modules} \\
 Concrete Execution Model & \src{spec/cem.md}{specification}; \dirsrc{lean/Entelia/CEM}{CEM modules} \\
 Core & \src{spec/core.md}{specification}; \dirsrc{lean/Entelia/Core/Contract}{Contracts}, \dirsrc{lean/Entelia/Core/Witness}{witnesses}, \dirsrc{lean/Entelia/Core/Bootstrap}{bootstrap} \\
 Standard Program & \src{lean/Entelia/Core/StandardProgram.lean}{Definitions}; \dirsrc{lean/Entelia/Core/StandardProgram/Proofs}{Translation, History, Paths} \\
@@ -2171,7 +2171,7 @@ The scope of restore matters as much. Journal and restore are defined for the wh
 \bibitem{foundations} Entelia Formal Specification. \emph{Mathematical Foundations ($\M_0$--$\M_5$)}, version 0.1.2. \src{spec/foundations.md}{Pinned source}.
 \bibitem{em} Entelia Formal Specification. \emph{Atomic Execution Model}, version 0.1.2. \src{spec/execution.md}{Pinned source}.
 \bibitem{dem} Entelia Formal Specification. \emph{Distributed Execution Model}, version 0.1.2. \src{spec/distributed.md}{Pinned source}.
-\bibitem{sem} Entelia Formal Specification. \emph{Typed Program Model}, version 0.1.2. \src{spec/specialized.md}{Pinned source}.
+\bibitem{sem} Entelia Formal Specification. \emph{Typed Program Model}, version 0.1.2. \src{spec/typed-program.md}{Pinned source}.
 \bibitem{cem} Entelia Formal Specification. \emph{Concrete Execution Model}, version 0.1.2. \src{spec/cem.md}{Pinned source}.
 \bibitem{core} Entelia Formal Specification. \emph{Entelia-Core}, version 0.1.2. \src{spec/core.md}{Pinned source}.
 \bibitem{sel} Entelia Formal Specification. \emph{Entelia-SEL (Standard Executor Library)}, version 0.1.2. \src{spec/sel.md}{Pinned source}.

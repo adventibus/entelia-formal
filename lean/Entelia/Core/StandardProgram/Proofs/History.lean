@@ -17,7 +17,7 @@ namespace Entelia.Core
 
 namespace StandardProgram
 
-open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Specialized Entelia.CEM
+open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.TypedProgram Entelia.CEM
 
 set_option linter.unusedSectionVars false
 

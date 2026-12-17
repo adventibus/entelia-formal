@@ -11,7 +11,7 @@ import Entelia.Core.StandardProgram.Proofs.Translation
 
 namespace Entelia.Core
 
-open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Specialized
+open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.TypedProgram
 
 set_option linter.unusedSectionVars false
 
@@ -87,7 +87,7 @@ variable {I : Instance E C} {τ : I.T} {P : StandardProgram I τ}
 /-- An intake consists of reads and Computes. -/
 theorem StandardProgram.intake_readOrCompute :
     ∀ {Λ : LocalView E C} {x : P.X} {w : List (LocalStep E C)} {Λk : LocalView E C} {xk : P.X}
-      {evs : List (InputEvent E C P.Input)}, P.Intake Λ x w Λk xk evs → ∀ s ∈ w, ReadOrCompute s
+      {evs : List (IncomingEvent E C P.Input)}, P.Intake Λ x w Λk xk evs → ∀ s ∈ w, ReadOrCompute s
   | _, _, _, _, _, _, .nil _ _, _, hs => absurd hs List.not_mem_nil
   | _, _, _, _, _, _, .channel _ _ hi, s, hs => by
     rcases List.mem_cons.1 hs with rfl | hs
@@ -103,7 +103,7 @@ theorem StandardProgram.intake_readOrCompute :
 /-- The view an intake reaches owns what the view it started from owns. -/
 theorem StandardProgram.intake_owned :
     ∀ {Λ : LocalView E C} {x : P.X} {w : List (LocalStep E C)} {Λk : LocalView E C} {xk : P.X}
-      {evs : List (InputEvent E C P.Input)}, P.Intake Λ x w Λk xk evs → Λk.owned = Λ.owned
+      {evs : List (IncomingEvent E C P.Input)}, P.Intake Λ x w Λk xk evs → Λk.owned = Λ.owned
   | _, _, _, _, _, _, .nil _ _ => rfl
   | _, _, _, _, _, _, .channel _ _ hi => by have := StandardProgram.intake_owned hi; exact this
   | _, _, _, _, _, _, .external _ _ hi => by have := StandardProgram.intake_owned hi; exact this

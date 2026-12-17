@@ -26,7 +26,7 @@ import Entelia.SEL.UserInteraction
 
 namespace Entelia.SEL
 
-open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.CEM Entelia.Specialized Entelia.Core
+open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.CEM Entelia.TypedProgram Entelia.Core
 open Entelia.Core.Witness
 
 set_option linter.unusedSectionVars false
@@ -117,7 +117,7 @@ theorem service_tool : W.service.tool = W.toolView.tool := by
   rw [h]; rfl
 
 /-- The intake handlers: queue an accepted call, raise a bound on a release, or ignore. -/
-def Handler (Λ : LocalView E C) (x : ReclaimingWorkspaceState S E Op Scope Out Cred) (e : InputEvent E C Unit)
+def Handler (Λ : LocalView E C) (x : ReclaimingWorkspaceState S E Op Scope Out Cred) (e : IncomingEvent E C Unit)
     (x' : ReclaimingWorkspaceState S E Op Scope Out Cred) : Prop :=
   x' = x ∨
   (∃ p μ κ q, e = .channel p (MessageMultiset.single μ) ∧ W.protocol.call μ = some (κ, q) ∧ W.accepts Λ p q ∧
@@ -181,7 +181,7 @@ variable {W} {I : Instance E (MessageMultiset Msg)} {τ : I.T}
 /-! ## The Tool contract -/
 
 theorem handler_effect {Λ : LocalView E C} {x x' : ReclaimingWorkspaceState S E Op Scope Out Cred}
-    {e : InputEvent E C Unit} (h : W.Handler Λ x e x') : W.toolView.HandlerEffect Λ x.tool e x'.tool := by
+    {e : IncomingEvent E C Unit} (h : W.Handler Λ x e x') : W.toolView.HandlerEffect Λ x.tool e x'.tool := by
   rcases h with rfl | ⟨p, μ, κ, q, rfl, hc, ha, rfl⟩ | ⟨p, μ, n, rfl, hn, rfl⟩
   · exact .keep _ rfl rfl rfl
   · exact ⟨fun _ _ => .inl rfl, fun _ _ _ h => .inl h, .inr ⟨p, μ, κ, q, rfl, hc, ha, rfl⟩, .inl rfl⟩
@@ -189,12 +189,12 @@ theorem handler_effect {Λ : LocalView E C} {x x' : ReclaimingWorkspaceState S E
 
 /-- A handler keeps the external state, the record and the scopes. -/
 theorem handler_keeps {Λ : LocalView E C} {x x' : ReclaimingWorkspaceState S E Op Scope Out Cred}
-    {e : InputEvent E C Unit} (h : W.Handler Λ x e x') :
+    {e : IncomingEvent E C Unit} (h : W.Handler Λ x e x') :
     x'.tool.state = x.tool.state ∧ x'.tool.record = x.tool.record ∧ x'.scopes = x.scopes := by
   rcases h with rfl | ⟨_, _, _, _, -, -, -, rfl⟩ | ⟨_, _, _, -, -, rfl⟩ <;> exact ⟨rfl, rfl, rfl⟩
 
 theorem intake_keeps {Λ : LocalView E C} {x : ReclaimingWorkspaceState S E Op Scope Out Cred} {wi : List (LocalStep E C)}
-    {Λk : LocalView E C} {xk : ReclaimingWorkspaceState S E Op Scope Out Cred} {evs : List (InputEvent E C Unit)}
+    {Λk : LocalView E C} {xk : ReclaimingWorkspaceState S E Op Scope Out Cred} {evs : List (IncomingEvent E C Unit)}
     (hi : (W.program I τ).Intake Λ x wi Λk xk evs) :
     xk.tool.state = x.tool.state ∧ xk.tool.record = x.tool.record ∧ xk.scopes = x.scopes :=
   intake_relation (P := W.program I τ)
@@ -366,7 +366,7 @@ def ClosedNotAllocated (h : List (CommittedExecution E C)) : Prop :=
 
 /-- A step that begins a transition is a step of its commit, with no allocation before it. -/
 theorem first_step {c : CommittedExecution E C} {x xk x' : ReclaimingWorkspaceState S E Op Scope Out Cred}
-    {wi o d : List (LocalStep E C)} {Λk : LocalView E C} {evs : List (InputEvent E C Unit)}
+    {wi o d : List (LocalStep E C)} {Λk : LocalView E C} {evs : List (IncomingEvent E C Unit)}
     (hp : CommitParts (W.program I τ) c x wi Λk xk evs o d x') {s : LocalStep E C} (hs : o[0]? = some s) :
     c.steps[wi.length]? = some s ∧ ∀ (j : Nat), j < wi.length → ∀ f, (∀ v σ, c.steps[j]? ≠ some (LocalStep.spawn v f σ)) ∧
       ∀ q σ, c.steps[j]? ≠ some (LocalStep.duplicate q f σ) := by

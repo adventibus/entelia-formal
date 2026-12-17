@@ -28,7 +28,7 @@ import Entelia.Core.Contract.Proofs.Registration
 
 namespace Entelia.Core
 
-open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.CEM Entelia.Specialized
+open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.CEM Entelia.TypedProgram
 
 set_option linter.unusedSectionVars false
 
