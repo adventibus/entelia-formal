@@ -24,7 +24,7 @@ import Entelia.SEL.Operations
 
 namespace Entelia.SEL
 
-open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.CEM Entelia.Specialized Entelia.Core
+open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.CEM Entelia.TypedProgram Entelia.Core
 
 set_option linter.unusedSectionVars false
 

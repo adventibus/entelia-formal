@@ -34,7 +34,7 @@ import Entelia.Core.StandardProgram.Proofs.History
 
 namespace Entelia.Core.Runs.BootstrapRun
 
-open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Specialized
+open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.TypedProgram
 open Entelia.CEM Entelia.Core
 
 /-! ## The instance -/
@@ -795,9 +795,9 @@ theorem provenance_run :
         (A.userProgram I Ty.user).Translation Λ lw ∧ LocalStep.write A.e0 d v' ∈ lw ∧ 0 < MessageMultiset.count (.req r5) v' ∧
         (∃ J0, (J0 ++ [rec']) <+: k6.J ∧ (replay M0 J0).2.lookup 0 = some Λ.data ∧
           ∃ (α : Endpoint E → D) (ρn : E → E), RealizationWalk 0 id α lw rec'.steps ρn) ∧
-        ∃ (x0 : List It) (evs : List (InputEvent E D (List It))) (i : It), A.userDec Λ.data = some x0 ∧
+        ∃ (x0 : List It) (evs : List (IncomingEvent E D (List It))) (i : It), A.userDec Λ.data = some x0 ∧
           (∃ wi Λk xk, (A.userProgram I Ty.user).Intake Λ x0 wi Λk xk evs) ∧
-          (i ∈ x0 ∨ ∃ l, InputEvent.external l ∈ evs ∧ i ∈ l) ∧ A.RequestOf i v' := by
+          (i ∈ x0 ∨ ∃ l, IncomingEvent.external l ∈ evs ∧ i ∈ l) ∧ A.RequestOf i v' := by
   obtain ⟨rec', hr', h⟩ := Bootstrap.request_provenance A (Im := I) (τu := Ty.user) (τr := Ty.root)
     valid_M0 pl_M0 u_live_M0 u_owns_e0p runURS 6 (rec := ⟨k5.η, creR, tR3, none⟩) (u := 0) (v := m5)
     (m := .req r5) (by rw [List.take_of_length_le (by decide : s13.k.J.length ≤ 6)]

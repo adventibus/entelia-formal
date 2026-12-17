@@ -469,18 +469,18 @@ relation, realization and its guarantees. -/
 #print axioms Entelia.CEM.prescribedNames_rerealize
 #print axioms Entelia.CEM.eventStep_cemStep
 #print axioms Entelia.CEM.segment_refines_cem
-#print axioms Entelia.Specialized.type_stability
-#print axioms Entelia.Specialized.typed_creation
-#print axioms Entelia.Specialized.other_executors_preserved
-#print axioms Entelia.Specialized.Run.wellFormed
-#print axioms Entelia.Specialized.Run.run_conforming
-#print axioms Entelia.Specialized.Run.type_stable_after_restore
-#print axioms Entelia.Specialized.Run.child_typed
-#print axioms Entelia.Specialized.Run.child_created
-#print axioms Entelia.Specialized.Run.others_kept
-#print axioms Entelia.Specialized.Run.executor0_not_conforming
-#print axioms Entelia.Specialized.Run.executor0_type_changed
-#print axioms Entelia.Specialized.Run.empty_commit_conforms
+#print axioms Entelia.TypedProgram.type_stability
+#print axioms Entelia.TypedProgram.typed_creation
+#print axioms Entelia.TypedProgram.other_executors_preserved
+#print axioms Entelia.TypedProgram.Run.wellFormed
+#print axioms Entelia.TypedProgram.Run.run_conforming
+#print axioms Entelia.TypedProgram.Run.type_stable_after_restore
+#print axioms Entelia.TypedProgram.Run.child_typed
+#print axioms Entelia.TypedProgram.Run.child_created
+#print axioms Entelia.TypedProgram.Run.others_kept
+#print axioms Entelia.TypedProgram.Run.executor0_not_conforming
+#print axioms Entelia.TypedProgram.Run.executor0_type_changed
+#print axioms Entelia.TypedProgram.Run.empty_commit_conforms
 -- The Concrete Execution Model: its guarantees, composition lemmas and witness runs (`spec/cem.md`)
 #print axioms Entelia.CEM.prescribed_names_fresh
 #print axioms Entelia.CEM.prescribed_name_realizability
@@ -841,7 +841,7 @@ relation, realization and its guarantees. -/
 #print axioms Entelia.SEL.keyedGrounded_of_no_reply
 -- Entelia-SEL: definitions of discovery, the Workspace and configured provisioning
 #print axioms Entelia.SEL.Describing.empty_listing_of_no_entry
-#print axioms Entelia.SEL.Workspace.F_narrow
+#print axioms Entelia.SEL.Workspace.narrowing_keeps_state
 #print axioms Entelia.SEL.Workspace.Scopes.within_of_le
 -- Entelia-SEL: general theorems (`spec/sel.md`: Theorems)
 #print axioms Entelia.SEL.tool_record_correctness

@@ -17,7 +17,7 @@ import Entelia.Core.StandardProgram
 
 namespace Entelia.Core
 
-open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Specialized
+open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.TypedProgram
 
 set_option linter.unusedSectionVars false
 
@@ -52,7 +52,7 @@ theorem lpriv_append_compute (c : C) :
 
 theorem StandardProgram.intake_agree (hV : P.WellFormed) :
     ∀ {Λ1 : LocalView E C} {x : P.X} {w : List (LocalStep E C)} {Λk : LocalView E C} {xk : P.X}
-      {evs : List (InputEvent E C P.Input)}, P.Intake Λ1 x w Λk xk evs → ∀ {Λ2 : LocalView E C}, Λ1.Agree Λ2 →
+      {evs : List (IncomingEvent E C P.Input)}, P.Intake Λ1 x w Λk xk evs → ∀ {Λ2 : LocalView E C}, Λ1.Agree Λ2 →
       ∃ Λk2, P.Intake Λ2 x w Λk2 xk evs ∧ Λk.Agree Λk2
   | _, _, _, _, _, _, .nil Λ x, Λ2, h => ⟨Λ2, .nil Λ2 x, h⟩
   | Λ1, x, _, _, _, _, @StandardProgram.Intake.channel _ _ _ _ _ _ _ _ x1 p u m _ _ _ _ ha hh hi, Λ2, h => by
@@ -100,7 +100,7 @@ theorem StandardProgram.translation_keeps_type (hV : P.WellFormed) {Λ Λ' : Loc
 
 theorem StandardProgram.intake_no_spawn :
     ∀ {Λ : LocalView E C} {x : P.X} {w : List (LocalStep E C)} {Λk : LocalView E C} {xk : P.X}
-      {evs : List (InputEvent E C P.Input)}, P.Intake Λ x w Λk xk evs → ∀ v e σ, LocalStep.spawn v e σ ∉ w
+      {evs : List (IncomingEvent E C P.Input)}, P.Intake Λ x w Λk xk evs → ∀ v e σ, LocalStep.spawn v e σ ∉ w
   | _, _, _, _, _, _, .nil _ _, _, _, _ => List.not_mem_nil
   | _, _, _, _, _, _, .channel _ _ hi, v, e, σ => by
     simp only [List.mem_cons, reduceCtorEq, false_or]; exact StandardProgram.intake_no_spawn hi v e σ
@@ -111,7 +111,7 @@ theorem StandardProgram.intake_no_spawn :
     reached so far. -/
 theorem StandardProgram.intake_read :
     ∀ {Λ : LocalView E C} {x : P.X} {w : List (LocalStep E C)} {Λk : LocalView E C} {xk : P.X}
-      {evs : List (InputEvent E C P.Input)}, P.Intake Λ x w Λk xk evs → ∀ {p u m},
+      {evs : List (IncomingEvent E C P.Input)}, P.Intake Λ x w Λk xk evs → ∀ {p u m},
       LocalStep.read p u m ∈ w →
       ∃ (Λ' : LocalView E C) (x x' : P.X), P.Admit Λ' x (.channel p m) ∧ P.H Λ' x (.channel p m) x'
   | _, _, _, _, _, _, .nil _ _, _, _, _, hr => absurd hr List.not_mem_nil
@@ -186,7 +186,7 @@ theorem StandardProgram.Expansion.trans {x y z : P.X} (h1 : P.Expansion x y) (h2
 
 theorem StandardProgram.expansion_of_intake :
     ∀ {Λ : LocalView E C} {x : P.X} {w : List (LocalStep E C)} {Λk : LocalView E C} {xk : P.X}
-      {evs : List (InputEvent E C P.Input)}, P.Intake Λ x w Λk xk evs → P.Expansion x xk
+      {evs : List (IncomingEvent E C P.Input)}, P.Intake Λ x w Λk xk evs → P.Expansion x xk
   | _, _, _, _, _, _, .nil _ x => .refl x
   | Λ, _, _, _, _, _, .channel _ hh hi => .handler Λ _ hh (StandardProgram.expansion_of_intake hi)
   | Λ, _, _, _, _, _, .external _ hh hi => .handler Λ _ hh (StandardProgram.expansion_of_intake hi)
@@ -211,7 +211,7 @@ theorem StandardProgram.commit_expansion (hV : P.WellFormed) {Λ Λ' : LocalView
 
 theorem StandardProgram.intake_of_reindex {P : StandardProgram I τ} {I' : Instance E C} {τ' : I'.T} {Λ : LocalView E C}
     {x : (P.reindex I' τ').X} {w : List (LocalStep E C)} {Λk : LocalView E C} {xk : (P.reindex I' τ').X}
-    {evs : List (InputEvent E C (P.reindex I' τ').Input)}
+    {evs : List (IncomingEvent E C (P.reindex I' τ').Input)}
     (h : (P.reindex I' τ').Intake Λ x w Λk xk evs) : P.Intake Λ x w Λk xk evs := by
   induction h with
   | nil => exact .nil _ _
@@ -219,7 +219,7 @@ theorem StandardProgram.intake_of_reindex {P : StandardProgram I τ} {I' : Insta
   | external h1 h2 _ ih => exact .external h1 h2 ih
 
 theorem StandardProgram.reindex_of_intake {P : StandardProgram I τ} {I' : Instance E C} {τ' : I'.T} {Λ : LocalView E C}
-    {x : P.X} {w : List (LocalStep E C)} {Λk : LocalView E C} {xk : P.X} {evs : List (InputEvent E C P.Input)}
+    {x : P.X} {w : List (LocalStep E C)} {Λk : LocalView E C} {xk : P.X} {evs : List (IncomingEvent E C P.Input)}
     (h : P.Intake Λ x w Λk xk evs) : (P.reindex I' τ').Intake Λ x w Λk xk evs := by
   induction h with
   | nil => exact .nil _ _

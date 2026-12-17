@@ -32,7 +32,7 @@ import Entelia.Core.Witness.Lists
 
 namespace Entelia.Core
 
-open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.CEM Entelia.Specialized
+open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.CEM Entelia.TypedProgram
 
 set_option linter.unusedSectionVars false
 
@@ -191,7 +191,7 @@ def IntakeFacts (W : GenericProvider E Msg) (Λ : LocalView E C) (x : List (Msg 
     (j.2 = none ∧ W.role.isRequest j.1)
 
 theorem intake_facts {Λ : LocalView E C} {x : List (Msg × Option (Endpoint E))} {wi : List (LocalStep E C)}
-    {Λk : LocalView E C} {xk : List (Msg × Option (Endpoint E))} {evs : List (InputEvent E C (W.program I τ).Input)}
+    {Λk : LocalView E C} {xk : List (Msg × Option (Endpoint E))} {evs : List (IncomingEvent E C (W.program I τ).Input)}
     (hi : (W.program I τ).Intake Λ x wi Λk xk evs) : W.IntakeFacts Λ x wi Λk xk := by
   refine StandardProgram.Intake.rec
     (motive := fun Λ x wi Λk xk _ _ => W.IntakeFacts Λ x wi Λk xk) ?_ ?_ ?_ hi
@@ -339,7 +339,7 @@ theorem final_data {Λ Λ' : LocalView E C} {wi o : List (LocalStep E C)} {x' : 
 
 /-- The witness's commits do not end the executor. -/
 theorem commit_not_terminate {Λ : LocalView E C} {wi o : List (LocalStep E C)} {Λk : LocalView E C}
-    {xk x' : List (Msg × Option (Endpoint E))} {x0 : List (Msg × Option (Endpoint E))} {evs : List (InputEvent E C (W.program I τ).Input)}
+    {xk x' : List (Msg × Option (Endpoint E))} {x0 : List (Msg × Option (Endpoint E))} {evs : List (IncomingEvent E C (W.program I τ).Input)}
     (hi : (W.program I τ).Intake Λ x0 wi Λk xk evs) (ht : (o = [] ∧ x' = xk) ∨ W.Transition Λk xk o x')
     {r : Option (LocalView E C)} (hl : LocalExecution I.ℓ Λ (wi ++ o ++ [LocalStep.compute (W.enc x')]) r) :
     ∃ Λ', r = some Λ' := by
@@ -355,7 +355,7 @@ theorem commit_not_terminate {Λ : LocalView E C} {wi o : List (LocalStep E C)} 
     · simp at hterm
 where
   intake_no_term : ∀ {Λ : LocalView E C} {x : List (Msg × Option (Endpoint E))} {wi : List (LocalStep E C)}
-      {Λk : LocalView E C} {xk : List (Msg × Option (Endpoint E))} {evs : List (InputEvent E C (W.program I τ).Input)},
+      {Λk : LocalView E C} {xk : List (Msg × Option (Endpoint E))} {evs : List (IncomingEvent E C (W.program I τ).Input)},
       (W.program I τ).Intake Λ x wi Λk xk evs → LocalStep.terminate ∉ wi := by
     intro Λ x wi Λk xk evs hi
     refine StandardProgram.Intake.rec (motive := fun _ _ wi _ _ _ _ => LocalStep.terminate ∉ wi) ?_ ?_ ?_ hi
@@ -390,7 +390,7 @@ theorem jobsRead_sub {h : List (CommittedExecution E C)} {k : Nat} {x y : List (
 theorem jobsRead_intake {h : List (CommittedExecution E C)} {k : Nat} {c : CommittedExecution E C}
     (hk : h[k]? = some c) {wi rest : List (LocalStep E C)} (hw : c.steps = wi ++ rest)
     {x : List (Msg × Option (Endpoint E))} {Λk : LocalView E C} {xk : List (Msg × Option (Endpoint E))}
-    {evs : List (InputEvent E C (W.program I τ).Input)} (hi : (W.program I τ).Intake c.view x wi Λk xk evs)
+    {evs : List (IncomingEvent E C (W.program I τ).Input)} (hi : (W.program I τ).Intake c.view x wi Λk xk evs)
     (hj : W.JobsRead h k x) : W.JobsRead h (k + 1) xk := by
   obtain ⟨-, -, -, -, new, hxk, hnew⟩ := intake_facts hi
   subst hxk

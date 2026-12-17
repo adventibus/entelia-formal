@@ -112,7 +112,7 @@ def F : S → Request Op Scope → S → Result E Out Cred → Prop
   | _, _, _, _ => False
 
 /-- Narrowing is a pure result: `(s, narrow(σ'), s, ē) ∈ 𝓕_W` for every endpoint `ē`. -/
-theorem F_narrow (s : S) (σ : Scope) (e : Endpoint E) : W.F s (.narrow σ) s (.narrowed e) := rfl
+theorem narrowing_keeps_state (s : S) (σ : Scope) (e : Endpoint E) : W.F s (.narrow σ) s (.narrowed e) := rfl
 
 /-- The Workspace service as a Tool, with `𝓕_T = 𝓕_W`. -/
 def tool : Tool E Msg S Key (Request Op Scope) (Result E Out Cred) where

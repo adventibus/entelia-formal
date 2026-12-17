@@ -25,7 +25,7 @@ import Entelia.CEM.Proofs.RegistrationConsistency
 
 namespace Entelia.CEM
 
-open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Specialized
+open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.TypedProgram
 
 set_option linter.unusedSectionVars false
 set_option linter.unusedVariables false
@@ -65,7 +65,7 @@ theorem ownerOf_apply_spawn (M : RawState4 U E C) (a b : U) (v : C) (e : E) (σ 
       else if r.channel = e then some (newOwner σ a b r.sign) else none :=
   ownerOf_addChannelOrient M.1 (M.2.insert b v) σ e a b r
 
-theorem L_apply_read (M : RawState4 U E C) (p : Endpoint E) (u v : C) : (apply M (.read p u v)).1.L = M.1.L := by
+theorem liveChannels_apply_read (M : RawState4 U E C) (p : Endpoint E) (u v : C) : (apply M (.read p u v)).1.L = M.1.L := by
   simp only [apply]
   split
   · split
@@ -73,9 +73,9 @@ theorem L_apply_read (M : RawState4 U E C) (p : Endpoint E) (u v : C) : (apply M
     · rfl
   · rfl
 
-theorem L_apply_compute (M : RawState4 U E C) (a : U) (d : C) : (apply M (.compute a d)).1.L = M.1.L := rfl
+theorem liveChannels_apply_compute (M : RawState4 U E C) (a : U) (d : C) : (apply M (.compute a d)).1.L = M.1.L := rfl
 
-theorem L_apply_transfer (M : RawState4 U E C) (p q : Endpoint E) (b : U) : (apply M (.transfer p q b)).1.L = M.1.L := by
+theorem liveChannels_apply_transfer (M : RawState4 U E C) (p q : Endpoint E) (b : U) : (apply M (.transfer p q b)).1.L = M.1.L := by
   simp only [apply]
   split
   · rfl
@@ -179,11 +179,11 @@ theorem lookup_connects_requester {s s' : DEMState W X U E C} {cre : ExecutorIde
   obtain ⟨hpL, _⟩ := hl1
   obtain ⟨hqL, _, hq2, hfL⟩ := duplicate_legal_owners hl2
   obtain ⟨_, hp3⟩ := transfer_legal_target hl3
-  rw [L_apply_read] at hfL hqL
+  rw [liveChannels_apply_read] at hfL hqL
   have hfL2 : f ∈ (apply (apply s.k.M (.read p.dual (u + α p) v)) (.duplicate a c q f σ)).1.L :=
     (mem_L_apply _ _ f).2 (Or.inl rfl)
   have hpL1 : p.channel ∈ (apply s.k.M (.read p.dual (u + α p) v)).1.L := by
-    rw [L_apply_read]; exact hpL
+    rw [liveChannels_apply_read]; exact hpL
   have hreq : ownerOf s.k.M p.dual = some c' := by
     rw [ownerOf_apply_duplicate, if_pos (by exact hpL1), ownerOf_apply_read] at hp3
     exact hp3
@@ -191,7 +191,7 @@ theorem lookup_connects_requester {s s' : DEMState W X U E C} {cre : ExecutorIde
   refine ⟨c', c, hreq, hq2, hfL, ?_, ?_⟩
   · rw [hM', ownerOf_apply_compute, ownerOf_apply_transfer hfL2, if_pos rfl]
   · rw [hM', ownerOf_apply_compute, ownerOf_apply_transfer hfL2, if_neg (endpoint_ne_flip f σ), ownerOf_apply_duplicate,
-      if_neg (by rw [L_apply_read]; exact hfL), if_pos rfl, newOwner_flip]
+      if_neg (by rw [liveChannels_apply_read]; exact hfL), if_pos rfl, newOwner_flip]
 
 /-- Provisioning and access: a Concrete Execution Model commit of the provider's provisioning step, with
     canonical names, creates a child with the data `v0` the program chose; the requester (the owner of `p̄`)
@@ -233,8 +233,8 @@ theorem provision_connects_child {s s' : DEMState W X U E C} {cre : ExecutorIden
   have hw0 := hw
   obtain ⟨hl1, ha1, hl2, ha2, hl3, ha3, hl4, ha4, hl5, _, hl6, _, hl7, _, hl8, _, _⟩ := hw
   -- the intermediate states
-  have hL1 := L_apply_read s.k.M p.dual (u + α p) v
-  have hL2 := L_apply_compute (apply s.k.M (.read p.dual (u + α p) v)) a d1
+  have hL1 := liveChannels_apply_read s.k.M p.dual (u + α p) v
+  have hL2 := liveChannels_apply_compute (apply s.k.M (.read p.dual (u + α p) v)) a d1
   obtain ⟨hpL, _⟩ := id hl1
   obtain ⟨hqL, _, hq3, hfL⟩ := duplicate_legal_owners hl3
   rw [hL2, hL1] at hfL hqL
@@ -267,7 +267,7 @@ theorem provision_connects_child {s s' : DEMState W X U E C} {cre : ExecutorIden
     (mem_L_apply _ (.spawn a ch v0 e σ) _).2 (Or.inr hpL3)
   have hpL5 : p.channel ∈ (apply (apply (apply (apply (apply s.k.M (.read p.dual (u + α p) v))
       (.compute a d1)) (.duplicate a cR qR f σ1)) (.spawn a ch v0 e σ)) (.transfer ⟨f, σ1⟩ ⟨e, σ⟩ ch)).1.L := by
-    rw [L_apply_transfer]; exact hpL4
+    rw [liveChannels_apply_transfer]; exact hpL4
   have hpL2 : p.channel ∈ (apply (apply s.k.M (.read p.dual (u + α p) v)) (.compute a d1)).1.L := by
     rw [hL2, hL1]; exact hpL
   simp only [ownerOf_apply_duplicate, ownerOf_apply_transfer hfL4, ownerOf_apply_spawn, ownerOf_apply_compute, ownerOf_apply_read, Endpoint.dual_channel,
@@ -278,10 +278,10 @@ theorem provision_connects_child {s s' : DEMState W X U E C} {cre : ExecutorIden
       (.compute a d1)) (.duplicate a cR qR f σ1)).1.L := (hL3 f).2 (Or.inl rfl)
   have hfL5 : f ∈ (apply (apply (apply (apply (apply s.k.M (.read p.dual (u + α p) v))
       (.compute a d1)) (.duplicate a cR qR f σ1)) (.spawn a ch v0 e σ)) (.transfer ⟨f, σ1⟩ ⟨e, σ⟩ ch)).1.L := by
-    rw [L_apply_transfer]; exact (mem_L_apply _ (.spawn a ch v0 e σ) _).2 (Or.inr hfL3)
+    rw [liveChannels_apply_transfer]; exact (mem_L_apply _ (.spawn a ch v0 e σ) _).2 (Or.inr hfL3)
   have heL5' : e ∈ (apply (apply (apply (apply (apply s.k.M (.read p.dual (u + α p) v))
       (.compute a d1)) (.duplicate a cR qR f σ1)) (.spawn a ch v0 e σ)) (.transfer ⟨f, σ1⟩ ⟨e, σ⟩ ch)).1.L := by
-    rw [L_apply_transfer]; exact (mem_L_apply _ (.spawn a ch v0 e σ) _).2 (Or.inl rfl)
+    rw [liveChannels_apply_transfer]; exact (mem_L_apply _ (.spawn a ch v0 e σ) _).2 (Or.inl rfl)
   have hfL2 : f ∉ (apply (apply s.k.M (.read p.dual (u + α p) v)) (.compute a d1)).1.L := by
     rw [hL2, hL1]; exact hfL
   have heL3 : e ∉ (apply (apply (apply s.k.M (.read p.dual (u + α p) v))

@@ -23,15 +23,15 @@ cem	Lean formalization	Message provenance	Entelia.CEM.payload_accounting_journal
 cem	Lean formalization	Message provenance	Entelia.CEM.payload_provenance	theorem	16782894997333696933
 cem	Lean formalization	Message provenance	Entelia.CEM.read_occurrences_written	theorem	410233403369193327
 cem	Lean formalization	Name preservation	Entelia.CEM.name_preservation	theorem	67714120393155666
-cem	Lean formalization	Open types	Entelia.CEM.cemInstance	def	9694300698565159779
-cem	Lean formalization	Open types	Entelia.CEM.cemInstance_dec_iff	theorem	2877716311713251147
-cem	Lean formalization	Open types	Entelia.CEM.cemInstance_dec_single	theorem	1142452597214338510
+cem	Lean formalization	Open types	Entelia.CEM.cemInstance	def	2576445135835381683
+cem	Lean formalization	Open types	Entelia.CEM.cemInstance_dec_iff	theorem	12190757741900711434
+cem	Lean formalization	Open types	Entelia.CEM.cemInstance_dec_single	theorem	16560105354729615143
 cem	Lean formalization	Realizability of prescribed names	Entelia.CEM.prescribed_name_realizability	theorem	9249605047153913099
 cem	Lean formalization	Refinement to distributed execution	Entelia.CEM.CEMStep.toDEMStep	theorem	4221111865657836065
-cem	Lean formalization	Stability and preservation of types	Entelia.CEM.others_preserved_in	theorem	17435335793327627532
-cem	Lean formalization	Stability and preservation of types	Entelia.CEM.type_stability_in	theorem	8935432071138260072
-cem	Lean formalization	Stability and preservation of types	Entelia.CEM.type_stability_of_kept_types	theorem	7463932765378413861
-cem	Lean formalization	Stability and preservation of types	Entelia.CEM.typed_creation_in	theorem	15517160763586343471
+cem	Lean formalization	Stability and preservation of types	Entelia.CEM.others_preserved_in	theorem	5379492384060100964
+cem	Lean formalization	Stability and preservation of types	Entelia.CEM.type_stability_in	theorem	7065387697591044138
+cem	Lean formalization	Stability and preservation of types	Entelia.CEM.type_stability_of_kept_types	theorem	3330473436588606268
+cem	Lean formalization	Stability and preservation of types	Entelia.CEM.typed_creation_in	theorem	8763898859637393594
 cem	Lean formalization	The guarantees of the concrete model composition	Entelia.CEM.lookup_connects_requester	theorem	13752221622235334860
 cem	Lean formalization	The guarantees of the concrete model composition	Entelia.CEM.owner_kept_along_segment	theorem	9402815274630429689
 cem	Lean formalization	The guarantees of the concrete model composition	Entelia.CEM.owner_kept_step	theorem	669961345652241114
@@ -42,15 +42,15 @@ cem	Lean formalization	The guarantees of the concrete model composition	Entelia.
 cem	Lean formalization	The guarantees of the concrete model distributed segments	Entelia.CEM.eventStep_cemStep	theorem	15574736196050515912
 cem	Lean formalization	The guarantees of the concrete model distributed segments	Entelia.CEM.prescribedNames_rerealize	theorem	16837104408809413472
 cem	Lean formalization	The guarantees of the concrete model distributed segments	Entelia.CEM.segment_refines_cem	theorem	13234755102668646395
-core	Formalization of the contracts	Accepted additions	Entelia.Core.Runs.CombinedRoles.registry_satisfies_contract_throughout	theorem	4130975113492452513
-core	Formalization of the contracts	Accepted additions	Entelia.Core.Runs.Composition.registry_satisfies_contract_throughout	theorem	17631756273711526075
-core	Formalization of the contracts	Accepted additions	Entelia.Core.Runs.Provisioning.registry_satisfies_contract_throughout	theorem	195311090178617262
-core	Formalization of the contracts	Accepted additions	Entelia.Core.Runs.RuntimeRegistry.registry_satisfies_contract_throughout	theorem	14306967617747766705
-core	Formalization of the contracts	Accepted additions	Entelia.Core.Witness.GenericRegistry.satisfies_contract	theorem	3918466968854702182
-core	Formalization of the contracts	Accepted additions	Entelia.Core.Witness.GenericRegistry.satisfies_contract_throughout	theorem	8394096643932154458
+core	Formalization of the contracts	Accepted additions	Entelia.Core.Runs.CombinedRoles.registry_satisfies_contract_throughout	theorem	10992815561536546038
+core	Formalization of the contracts	Accepted additions	Entelia.Core.Runs.Composition.registry_satisfies_contract_throughout	theorem	2196980346755674196
+core	Formalization of the contracts	Accepted additions	Entelia.Core.Runs.Provisioning.registry_satisfies_contract_throughout	theorem	2537836996779996434
+core	Formalization of the contracts	Accepted additions	Entelia.Core.Runs.RuntimeRegistry.registry_satisfies_contract_throughout	theorem	17183118655325130885
+core	Formalization of the contracts	Accepted additions	Entelia.Core.Witness.GenericRegistry.satisfies_contract	theorem	4881142806026393629
+core	Formalization of the contracts	Accepted additions	Entelia.Core.Witness.GenericRegistry.satisfies_contract_throughout	theorem	10421670222194518039
 core	Formalization of the contracts	Accepted additions	Entelia.Core.additions_accepted	theorem	18264967056765397082
 core	Formalization of the contracts	Admin-only configuration (User–Root)	Entelia.Core.Bootstrap.UserRootParams.root_admin_only_configuration	theorem	3844241272810688398
-core	Formalization of the contracts	Admin-only configuration (User–Root)	Entelia.Core.Bootstrap.request_provenance	theorem	17549249180295283512
+core	Formalization of the contracts	Admin-only configuration (User–Root)	Entelia.Core.Bootstrap.request_provenance	theorem	8210330954272738125
 core	Formalization of the contracts	Binding retention	Entelia.CEM.owner_kept_along_segment	theorem	9402815274630429689
 core	Formalization of the contracts	Binding retention	Entelia.Core.Runs.Composition.lookup_conditions	theorem	14548268927599719722
 core	Formalization of the contracts	Bootstrap	Entelia.Core.Runs.BootstrapRun.M0	def	16405446016300930949
@@ -63,14 +63,14 @@ core	Formalization of the contracts	Bootstrap validity	Entelia.Core.Runs.Composi
 core	Formalization of the contracts	Bootstrap validity	Entelia.Core.Runs.ProgramRun.valid_M0	theorem	1668664761913715019
 core	Formalization of the contracts	Bootstrap validity	Entelia.Core.Runs.Provisioning.valid_M0	theorem	16343874253221305500
 core	Formalization of the contracts	Bootstrap validity	Entelia.Core.Runs.SavedState.valid_M0	theorem	1150004413494711644
-core	Formalization of the contracts	Core runs on the concrete model	Entelia.Core.Runs.CombinedRoles.coreRun	theorem	13546221724196117164
-core	Formalization of the contracts	Core runs on the concrete model	Entelia.Core.Runs.Composition.coreRun	theorem	4445720781296042522
-core	Formalization of the contracts	Core runs on the concrete model	Entelia.Core.Runs.ExternalProvisioning.coreRun	theorem	10608331726981664550
-core	Formalization of the contracts	Core runs on the concrete model	Entelia.Core.Runs.Provisioning.coreRun	theorem	3126328092418512334
-core	Formalization of the contracts	Core runs on the concrete model	Entelia.Core.Runs.RuntimeRegistry.coreRun	theorem	15230018906506974532
+core	Formalization of the contracts	Core runs on the concrete model	Entelia.Core.Runs.CombinedRoles.coreRun	theorem	6829770934883599229
+core	Formalization of the contracts	Core runs on the concrete model	Entelia.Core.Runs.Composition.coreRun	theorem	13549805374665427459
+core	Formalization of the contracts	Core runs on the concrete model	Entelia.Core.Runs.ExternalProvisioning.coreRun	theorem	7936390916971850959
+core	Formalization of the contracts	Core runs on the concrete model	Entelia.Core.Runs.Provisioning.coreRun	theorem	11269730898544187106
+core	Formalization of the contracts	Core runs on the concrete model	Entelia.Core.Runs.RuntimeRegistry.coreRun	theorem	181867152510560438
 core	Formalization of the contracts	Core runs on the concrete model	Entelia.Core.coreRun_reachable	theorem	17453393382311347551
 core	Formalization of the contracts	Counterparts and handover	Entelia.Core.child_counterparts	theorem	7718282074213925405
-core	Formalization of the contracts	Counterparts and handover	Entelia.Core.system_composition	theorem	7695447053589879465
+core	Formalization of the contracts	Counterparts and handover	Entelia.Core.system_composition	theorem	7786104712726459553
 core	Formalization of the contracts	Discovery by lookup, discovery of a retained peer	Entelia.Core.Runs.RuntimeRegistry.discovered_Q	theorem	12214345011454353133
 core	Formalization of the contracts	Discovery by lookup, discovery of a retained peer	Entelia.Core.discovery_correctness	theorem	5391268059444953496
 core	Formalization of the contracts	Environment correctness (environment delivery, retention and observed ownership)	Entelia.Core.environment_delivery_correctness	theorem	15217065039414678851
@@ -85,32 +85,32 @@ core	Formalization of the contracts	Lifecycle independence, creation independenc
 core	Formalization of the contracts	Lifecycle independence, creation independence	Entelia.Core.Runs.ExternalProvisioning.provisioned2	theorem	2752783712106649850
 core	Formalization of the contracts	Lifecycle independence, creation independence	Entelia.Distributed.closed_observed_view_exact	theorem	14205996845984815363
 core	Formalization of the contracts	Policy-conforming answers (accepted additions shape)	Entelia.Core.answer_accepted	theorem	15856804843727211322
-core	Formalization of the contracts	Policy-conforming answers (accepted additions shape)	Entelia.Core.system_composition	theorem	7695447053589879465
-core	Formalization of the contracts	Program correctness: program refinement, program transition integrity, event han	Entelia.Core.Runs.ProgramRun.programs	theorem	12670302397227351030
-core	Formalization of the contracts	Program correctness: program refinement, program transition integrity, event han	Entelia.Core.StandardProgram.history_expansion	theorem	11352614010308428954
-core	Formalization of the contracts	Program correctness: program refinement, program transition integrity, event han	Entelia.Core.StandardProgram.history_follows_graph	theorem	15487082690030822221
-core	Formalization of the contracts	Program correctness: program refinement, program transition integrity, event han	Entelia.Core.StandardProgram.history_preserves_invariant	theorem	12769481360405241815
-core	Formalization of the contracts	Program correctness: program refinement, program transition integrity, event han	Entelia.Core.StandardProgram.history_refines	theorem	8291529911476511422
-core	Formalization of the contracts	Program correctness: program refinement, program transition integrity, event han	Entelia.Core.StandardProgram.programs_of_wellFormed	theorem	16897871676542112402
-core	Formalization of the contracts	Program correctness: program refinement, program transition integrity, event han	Entelia.Core.StandardProgram.translation_read_handled	theorem	11825297866537081682
+core	Formalization of the contracts	Policy-conforming answers (accepted additions shape)	Entelia.Core.system_composition	theorem	7786104712726459553
+core	Formalization of the contracts	Program correctness: program refinement, program transition integrity, event han	Entelia.Core.Runs.ProgramRun.programs	theorem	16880449859615954124
+core	Formalization of the contracts	Program correctness: program refinement, program transition integrity, event han	Entelia.Core.StandardProgram.history_expansion	theorem	3174277174594364468
+core	Formalization of the contracts	Program correctness: program refinement, program transition integrity, event han	Entelia.Core.StandardProgram.history_follows_graph	theorem	8163136263436753250
+core	Formalization of the contracts	Program correctness: program refinement, program transition integrity, event han	Entelia.Core.StandardProgram.history_preserves_invariant	theorem	7217191538167847698
+core	Formalization of the contracts	Program correctness: program refinement, program transition integrity, event han	Entelia.Core.StandardProgram.history_refines	theorem	16994562649088253267
+core	Formalization of the contracts	Program correctness: program refinement, program transition integrity, event han	Entelia.Core.StandardProgram.programs_of_wellFormed	theorem	13582296901919071584
+core	Formalization of the contracts	Program correctness: program refinement, program transition integrity, event han	Entelia.Core.StandardProgram.translation_read_handled	theorem	2741562736493044675
 core	Formalization of the contracts	Provider contract P	Entelia.Core.Provider.Contract	def	2593948973666056967
 core	Formalization of the contracts	Provider contract P	Entelia.Core.Provider.ProvisioningEffect	def	10695180679259907422
 core	Formalization of the contracts	Provider contract P	Entelia.Core.Provider.childHeld	def	404950376750218214
 core	Formalization of the contracts	Provider independence (a requester's choice of environment)	Entelia.Core.composition_unit	theorem	16370760282735711147
-core	Formalization of the contracts	Provider independence (a requester's choice of environment)	Entelia.Core.system_composition	theorem	7695447053589879465
+core	Formalization of the contracts	Provider independence (a requester's choice of environment)	Entelia.Core.system_composition	theorem	7786104712726459553
 core	Formalization of the contracts	Provisioned child, initial capabilities of a child	Entelia.Core.Provider.childHeld_owner	theorem	6124502090685222798
-core	Formalization of the contracts	Provisioned child, initial capabilities of a child	Entelia.Core.Runs.CombinedRoles.child_exact	theorem	1791736007420334238
-core	Formalization of the contracts	Provisioned child, initial capabilities of a child	Entelia.Core.Runs.ExternalProvisioning.external_child_exact	theorem	9100063638163822848
+core	Formalization of the contracts	Provisioned child, initial capabilities of a child	Entelia.Core.Runs.CombinedRoles.child_exact	theorem	15062897416585599772
+core	Formalization of the contracts	Provisioned child, initial capabilities of a child	Entelia.Core.Runs.ExternalProvisioning.external_child_exact	theorem	2240741175330485649
 core	Formalization of the contracts	Provisioned child, initial capabilities of a child	Entelia.Core.Runs.Provisioning.child_exact	theorem	12034084038571826008
-core	Formalization of the contracts	Provisioned child, initial capabilities of a child	Entelia.Core.Runs.RuntimeRegistry.registry_child_exact	theorem	3391061682593949007
-core	Formalization of the contracts	Provisioned child, initial capabilities of a child	Entelia.Core.Witness.GenericProvider.satisfies_contract	theorem	13068194447848374404
-core	Formalization of the contracts	Provisioned child, initial capabilities of a child	Entelia.Core.Witness.GenericProvider.satisfies_contract_throughout	theorem	4503852843427870395
-core	Formalization of the contracts	Provisioned child, initial capabilities of a child	Entelia.Core.provisioning_correctness	theorem	11416509336279414716
+core	Formalization of the contracts	Provisioned child, initial capabilities of a child	Entelia.Core.Runs.RuntimeRegistry.registry_child_exact	theorem	1870847194346591059
+core	Formalization of the contracts	Provisioned child, initial capabilities of a child	Entelia.Core.Witness.GenericProvider.satisfies_contract	theorem	3680875279239813971
+core	Formalization of the contracts	Provisioned child, initial capabilities of a child	Entelia.Core.Witness.GenericProvider.satisfies_contract_throughout	theorem	6831622935639350021
+core	Formalization of the contracts	Provisioned child, initial capabilities of a child	Entelia.Core.provisioning_correctness	theorem	17165706145993598468
 core	Formalization of the contracts	Realizability of local executions	Entelia.CEM.prescribed_name_realizability	theorem	9249605047153913099
 core	Formalization of the contracts	Realizability of local executions	Entelia.Distributed.commit_applicable	theorem	8955892018328218962
-core	Formalization of the contracts	Recovery	Entelia.CEM.type_stability_in	theorem	8935432071138260072
+core	Formalization of the contracts	Recovery	Entelia.CEM.type_stability_in	theorem	7065387697591044138
 core	Formalization of the contracts	Registry and provider roles in one executor	Entelia.Core.Registry.provider_of_registry	theorem	15797647791354442652
-core	Formalization of the contracts	Registry and provider roles in one executor	Entelia.Core.Runs.CombinedRoles.roles_together	theorem	16803582031027947166
+core	Formalization of the contracts	Registry and provider roles in one executor	Entelia.Core.Runs.CombinedRoles.roles_together	theorem	10297539423779060209
 core	Formalization of the contracts	Registry contract R	Entelia.Core.Registry.Contract	def	17195549965194718559
 core	Formalization of the contracts	Registry contract R	Entelia.Core.Registry.Role	inductive	11304300508230592127
 core	Formalization of the contracts	Registry local invariant	Entelia.Core.Witness.GenericRegistry.InterpretsState.entry	theorem	13962498938045825555
@@ -119,36 +119,36 @@ core	Formalization of the contracts	Registry ownership consistency	Entelia.Core.
 core	Formalization of the contracts	Registry retention, provider retention	Entelia.Core.Witness.GenericRegistry.providerPart_steps_keep_owned	theorem	12493499417121014221
 core	Formalization of the contracts	Registry retention, provider retention	Entelia.Core.Witness.GenericRegistry.transition_keeps_owned	theorem	6546524841462990857
 core	Formalization of the contracts	Registry retention, provider retention	Entelia.Core.Witness.grantSteps_keep_owned	theorem	9409522944315318850
-core	Formalization of the contracts	Standard Program Model	Entelia.Core.StandardProgram	inductive	690285439181757068
-core	Formalization of the contracts	Standard Program Model	Entelia.Core.StandardProgram.Intake	inductive	14133209108313680478
-core	Formalization of the contracts	Standard Program Model	Entelia.Core.StandardProgram.Translation	def	750325118859685666
-core	Formalization of the contracts	Standard Program Model	Entelia.Core.StandardProgram.WellFormed	inductive	17178924001828146122
-core	Formalization of the contracts	The composition unit	Entelia.Core.Runs.Composition.composed	theorem	3397962614521217801
+core	Formalization of the contracts	Standard Program Model	Entelia.Core.StandardProgram	inductive	2750704893967428195
+core	Formalization of the contracts	Standard Program Model	Entelia.Core.StandardProgram.Intake	inductive	15189360313773895879
+core	Formalization of the contracts	Standard Program Model	Entelia.Core.StandardProgram.Translation	def	7611812861460663845
+core	Formalization of the contracts	Standard Program Model	Entelia.Core.StandardProgram.WellFormed	inductive	6825320850809155388
+core	Formalization of the contracts	The composition unit	Entelia.Core.Runs.Composition.composed	theorem	2428239419383063536
 core	Formalization of the contracts	The composition unit	Entelia.Core.composition_unit	theorem	16370760282735711147
-core	Formalization of the contracts	The composition unit	Entelia.Core.system_composition	theorem	7695447053589879465
+core	Formalization of the contracts	The composition unit	Entelia.Core.system_composition	theorem	7786104712726459553
 core	Formalization of the contracts	The release of resources	Entelia.Core.Runs.ExternalProvisioning.returned	theorem	1840454800128320388
 core	Formalization of the contracts	The release of resources	Entelia.Core.release_step	theorem	8989099812197396314
 core	Formalization of the contracts	The stop contract	Entelia.Core.StopReserved	def	7024703065101764932
 core	Formalization of the contracts	The stop contract	Entelia.Distributed.closed_observed_view_exact	theorem	14205996845984815363
 core	Guarantees of Core	Environment inheritance	Entelia.Core.composition_unit	theorem	16370760282735711147
 core	Guarantees of Core	Policy conformance	Entelia.Core.Bootstrap.UserRootParams.root_admin_only_configuration	theorem	3844241272810688398
-core	Guarantees of Core	Policy conformance	Entelia.Core.Bootstrap.request_provenance	theorem	17549249180295283512
-core	Guarantees of Core	Program correctness	Entelia.Core.StandardProgram.InitAgree	def	7869769316295021434
+core	Guarantees of Core	Policy conformance	Entelia.Core.Bootstrap.request_provenance	theorem	8210330954272738125
+core	Guarantees of Core	Program correctness	Entelia.Core.StandardProgram.InitAgree	def	16726071186797899460
 core	Guarantees of Core	Provider independence (a requester's choice of environment)	Entelia.Core.composition_unit	theorem	16370760282735711147
-core	Guarantees of Core	Provider independence (a requester's choice of environment)	Entelia.Core.system_composition	theorem	7695447053589879465
+core	Guarantees of Core	Provider independence (a requester's choice of environment)	Entelia.Core.system_composition	theorem	7786104712726459553
 core	Guarantees of the common model	Admin-only configuration	Entelia.Core.Bootstrap.UserRootParams.root_admin_only_configuration	theorem	3844241272810688398
-core	Guarantees of the common model	Admin-only configuration	Entelia.Core.Bootstrap.request_provenance	theorem	17549249180295283512
+core	Guarantees of the common model	Admin-only configuration	Entelia.Core.Bootstrap.request_provenance	theorem	8210330954272738125
 core	Guarantees of the common model	Capabilities of provisioned children	Entelia.Core.Provider.childHeld_owner	theorem	6124502090685222798
-core	Guarantees of the common model	Capabilities of provisioned children	Entelia.Core.provisioning_correctness	theorem	11416509336279414716
+core	Guarantees of the common model	Capabilities of provisioned children	Entelia.Core.provisioning_correctness	theorem	17165706145993598468
 core	Guarantees of the common model	Consistency of Root and discovery	Entelia.Core.Bootstrap.root_discovery	theorem	9167570113799499316
-core	Guarantees of the common model	Consistency of Root and discovery	Entelia.Core.Bootstrap.root_names_unique	theorem	2462477642898839966
-core	Guarantees of the common model	Consistency of Root and discovery	Entelia.Core.Bootstrap.root_ownership_consistency	theorem	13551810217534488202
+core	Guarantees of the common model	Consistency of Root and discovery	Entelia.Core.Bootstrap.root_names_unique	theorem	17914358101383500703
+core	Guarantees of the common model	Consistency of Root and discovery	Entelia.Core.Bootstrap.root_ownership_consistency	theorem	14954868665756352913
 core	Guarantees of the common model	Independent lifecycle	Entelia.Distributed.closed_observed_view_exact	theorem	14205996845984815363
-core	Guarantees of the common model	Independent lifecycle	Entelia.Specialized.other_executors_preserved	theorem	17495007377414261260
+core	Guarantees of the common model	Independent lifecycle	Entelia.TypedProgram.other_executors_preserved	theorem	5533549739509234498
 core	Guarantees of the common model	Invariants kept by restore	Entelia.CEM.registry_entries_owned	theorem	8829232813076623565
-core	Guarantees of the common model	Invariants kept by restore	Entelia.CEM.type_stability_in	theorem	8935432071138260072
+core	Guarantees of the common model	Invariants kept by restore	Entelia.CEM.type_stability_in	theorem	7065387697591044138
 core	Guarantees of the common model	Provisioning for a requester	Entelia.CEM.provision_connects_child	theorem	16046709737543747939
-core	Guarantees of the common model	Provisioning for a requester	Entelia.CEM.typed_creation_in	theorem	15517160763586343471
+core	Guarantees of the common model	Provisioning for a requester	Entelia.CEM.typed_creation_in	theorem	8763898859637393594
 core	Guarantees of the common model	Validity of the bootstrap	Entelia.CEM.Run.executable_init	theorem	17984334154326404737
 core	Guarantees of the common model	Validity of the bootstrap	Entelia.CEM.Run.valid_M0	theorem	2933604006541618720
 core	Theorem structure		Entelia.Distributed.commit_applicable	theorem	8955892018328218962
@@ -437,12 +437,12 @@ foundations	Lean names	Theorem 5.9	Entelia.Foundation.m5_linear_ownership	theore
 foundations	Lean names	Theorem 5.9	Entelia.Foundation.m5_paired_channel_endpoints	theorem	14406724760048646676
 sel	Correspondence	Admin authority provenance	Entelia.SEL.AdminAuthorityProvenance	def	16278233308124992814
 sel	Correspondence	Admin authority provenance	Entelia.SEL.admin_authority_provenance	theorem	210687883726750721
-sel	Correspondence	Agent work state	Entelia.Core.retained_linked	theorem	4628929229909487977
+sel	Correspondence	Agent work state	Entelia.Core.retained_linked	theorem	12591412104309050613
 sel	Correspondence	Auth answer soundness	Entelia.SEL.Auth.Sound	def	8034707478027187187
 sel	Correspondence	Auth answer soundness	Entelia.SEL.Witness.ToolWitness.authorized_sound	theorem	2110469148439471715
 sel	Correspondence	Authorized Session provisioning	Entelia.Core.NoOtherMove	def	6636471920634946947
 sel	Correspondence	Authorized Session provisioning	Entelia.Core.child_counterparts	theorem	7718282074213925405
-sel	Correspondence	Authorized Session provisioning	Entelia.Core.provisioning_correctness	theorem	11416509336279414716
+sel	Correspondence	Authorized Session provisioning	Entelia.Core.provisioning_correctness	theorem	17165706145993598468
 sel	Correspondence	Authorized Session provisioning	Entelia.SEL.SessionProvider.ProvisioningEffect	def	16623769744748784220
 sel	Correspondence	Authorized answers	Entelia.Core.answer_accepted	theorem	15856804843727211322
 sel	Correspondence	Authorized answers	Entelia.SEL.KeyedGrounded	def	9413809918482977374
@@ -456,7 +456,7 @@ sel	Correspondence	Conditional delivery	Entelia.SEL.ConditionalDelivery	def	1077
 sel	Correspondence	Conditional delivery	Entelia.SEL.conditional_delivery	theorem	5435829208845025768
 sel	Correspondence	Configured provisioning: $\operatorname{Prov}_{\mathrm{cfg}}$ with $N$, role, In	Entelia.SEL.ConfiguredProvider	inductive	2978666759261567168
 sel	Correspondence	Configured provisioning: $\operatorname{Prov}_{\mathrm{cfg}}$ with $N$, role, In	Entelia.SEL.ConfiguredProvider.InitLinked	def	5795714832898602815
-sel	Correspondence	Configured provisioning: $\operatorname{Prov}_{\mathrm{cfg}}$ with $N$, role, In	Entelia.SEL.ConfiguredProvider.InitTyped	def	15601751372734349970
+sel	Correspondence	Configured provisioning: $\operatorname{Prov}_{\mathrm{cfg}}$ with $N$, role, In	Entelia.SEL.ConfiguredProvider.InitTyped	def	9326957414853204768
 sel	Correspondence	Configured provisioning: $\operatorname{Prov}_{\mathrm{cfg}}$ with $N$, role, In	Entelia.SEL.ConfiguredProvider.ProvisioningEffect	def	3669483148822320941
 sel	Correspondence	Configured provisioning: $\operatorname{Prov}_{\mathrm{cfg}}$ with $N$, role, In	Entelia.SEL.ConfiguredProvider.prov	def	851158716764053613
 sel	Correspondence	Configured provisioning: $\operatorname{Prov}_{\mathrm{cfg}}$ with $N$, role, In	Entelia.SEL.ConfiguredProvider.role	def	8409235524325973639
@@ -464,7 +464,7 @@ sel	Correspondence	Confinement: protected channels and permitted holders	Entelia
 sel	Correspondence	Correctness of configured provisioning	Entelia.Core.child_counterparts	theorem	7718282074213925405
 sel	Correspondence	Correctness of configured provisioning	Entelia.Core.environment_delivery_correctness	theorem	15217065039414678851
 sel	Correspondence	Correctness of configured provisioning	Entelia.Core.persistent_access_of_retention	theorem	11396440514162462666
-sel	Correspondence	Correctness of configured provisioning	Entelia.Core.provisioning_correctness	theorem	11416509336279414716
+sel	Correspondence	Correctness of configured provisioning	Entelia.Core.provisioning_correctness	theorem	17165706145993598468
 sel	Correspondence	Correctness of configured provisioning	Entelia.SEL.ConfiguredProvider.InitLinked	def	5795714832898602815
 sel	Correspondence	Description soundness	Entelia.SEL.Operations.Sound	def	3873098981214513457
 sel	Correspondence	Description soundness	Entelia.SEL.Witness.ToolWitness.described_sound	theorem	17057056671442561828
@@ -474,8 +474,8 @@ sel	Correspondence	Discovery by descriptions and listing: describing registry, $
 sel	Correspondence	Discovery by descriptions and listing: describing registry, $\mathrm{Desc}_\bot$	Entelia.SEL.Describing.listRequest	def	3470233298614977723
 sel	Correspondence	Discovery by descriptions and listing: describing registry, $\mathrm{Desc}_\bot$	Entelia.SEL.Describing.listing	def	549398019198473876
 sel	Correspondence	Discovery by descriptions and listing: describing registry, $\mathrm{Desc}_\bot$	Entelia.SEL.Describing.selects	def	11585988237428267187
-sel	Correspondence	Discovery by descriptions and listing: describing registry, $\mathrm{Desc}_\bot$	Entelia.SEL.Witness.ReclaimingInteractionWitness.Answers.entry	theorem	16056617859878421897
-sel	Correspondence	Discovery by descriptions and listing: describing registry, $\mathrm{Desc}_\bot$	Entelia.SEL.Witness.ReleasingToolWitness.HandlerEffect.entry	theorem	15097097299993388774
+sel	Correspondence	Discovery by descriptions and listing: describing registry, $\mathrm{Desc}_\bot$	Entelia.SEL.Witness.ReclaimingInteractionWitness.Answers.entry	theorem	7758139307470951695
+sel	Correspondence	Discovery by descriptions and listing: describing registry, $\mathrm{Desc}_\bot$	Entelia.SEL.Witness.ReleasingToolWitness.HandlerEffect.entry	theorem	10476960292677501321
 sel	Correspondence	Discovery by descriptions and listing: describing registry, $\mathrm{Desc}_\bot$	Entelia.SEL.Witness.ReleasingToolWitness.IntakeEffect.entry	theorem	16065878311803109097
 sel	Correspondence	Discovery by descriptions and listing: describing registry, $\mathrm{Desc}_\bot$	Entelia.SEL.Witness.ReleasingToolWitness.TransitionEffect.entry	theorem	9469398327081134625
 sel	Correspondence	Discovery by descriptions and listing: describing registry, $\mathrm{Desc}_\bot$	Entelia.SEL.Witness.StandardRegistryWitness.listing	def	3599361259296255170
@@ -618,12 +618,12 @@ sel	Correspondence	The Auth Service: requests, results, relations	Entelia.SEL.Au
 sel	Correspondence	The Auth Service: requests, results, relations	Entelia.SEL.Auth.Request	inductive	10070147352911440563
 sel	Correspondence	The Auth Service: requests, results, relations	Entelia.SEL.Auth.Result	inductive	10066621652998760144
 sel	Correspondence	The Auth Service: requests, results, relations	Entelia.SEL.Auth.Sound	def	8034707478027187187
-sel	Correspondence	The Auth Service: requests, results, relations	Entelia.SEL.Witness.ReleasingToolWitness.Implements.completed	theorem	11809843364608591552
+sel	Correspondence	The Auth Service: requests, results, relations	Entelia.SEL.Witness.ReleasingToolWitness.Implements.completed	theorem	3100096795597644319
 sel	Correspondence	The Session Provider: $A(u,c,\Lambda)$, $\operatorname{Prov}_{\mathrm{Session}}$	Entelia.SEL.SessionProvider	inductive	2957018586211263046
 sel	Correspondence	The Session Provider: $A(u,c,\Lambda)$, $\operatorname{Prov}_{\mathrm{Session}}$	Entelia.SEL.SessionProvider.AdminInitial	def	5588442942502735004
 sel	Correspondence	The Session Provider: $A(u,c,\Lambda)$, $\operatorname{Prov}_{\mathrm{Session}}$	Entelia.SEL.SessionProvider.AllowedName	def	98835246333312024
 sel	Correspondence	The Session Provider: $A(u,c,\Lambda)$, $\operatorname{Prov}_{\mathrm{Session}}$	Entelia.SEL.SessionProvider.ProvisioningEffect	def	16623769744748784220
-sel	Correspondence	The Session Provider: $A(u,c,\Lambda)$, $\operatorname{Prov}_{\mathrm{Session}}$	Entelia.SEL.SessionProvider.RegistryTyped	def	6625784532229284946
+sel	Correspondence	The Session Provider: $A(u,c,\Lambda)$, $\operatorname{Prov}_{\mathrm{Session}}$	Entelia.SEL.SessionProvider.RegistryTyped	def	3725177050411952041
 sel	Correspondence	The Session Provider: $A(u,c,\Lambda)$, $\operatorname{Prov}_{\mathrm{Session}}$	Entelia.SEL.SessionProvider.TableGranted	def	15003820947193410318
 sel	Correspondence	The Session Provider: $A(u,c,\Lambda)$, $\operatorname{Prov}_{\mathrm{Session}}$	Entelia.SEL.SessionProvider.descriptions	def	505728663138793814
 sel	Correspondence	The Session Provider: $A(u,c,\Lambda)$, $\operatorname{Prov}_{\mathrm{Session}}$	Entelia.SEL.SessionProvider.prov	def	14075540714860977087
@@ -640,7 +640,7 @@ sel	Correspondence	The Tool contract: effect classes, record, state, released ke
 sel	Correspondence	The Tool contract: effect classes, record, state, released keys, closed ends	Entelia.SEL.Tool.State	inductive	11568235179727029049
 sel	Correspondence	The Tool contract: effect classes, record, state, released keys, closed ends	Entelia.SEL.Tool.released	def	17078657779246673868
 sel	Correspondence	The Tool contract: effect classes, record, state, released keys, closed ends	Entelia.SEL.Tool.releases	def	2824745687685651729
-sel	Correspondence	The Tool contract: effect classes, record, state, released keys, closed ends	Entelia.SEL.Witness.close_not_mem_translation	theorem	12291655407166819033
+sel	Correspondence	The Tool contract: effect classes, record, state, released keys, closed ends	Entelia.SEL.Witness.close_not_mem_translation	theorem	17218199517696701378
 sel	Correspondence	The Tool contract: effect classes, record, state, released keys, closed ends	Entelia.SEL.Workspace.released	def	7571827650581027427
 sel	Correspondence	The Tool contract: effect classes, record, state, released keys, closed ends	Entelia.SEL.Workspace.releases	def	4746807187973247817
 sel	Correspondence	The Tool contract: effect classes, record, state, released keys, closed ends	Entelia.SEL.closed_not_held_run	theorem	14575358909316107664
@@ -732,9 +732,9 @@ sel	Correspondence	The Workspace contract: introduction of a result (the notion 
 sel	Correspondence	The Workspace contract: introduction of a result (the notion of result introduct	Entelia.SEL.Workspace.OperationsWithinScope	def	11403747514942162094
 sel	Correspondence	The Workspace contract: introduction of a result (the notion of result introduct	Entelia.SEL.Workspace.ScopeRecordKept	def	3738624994742259896
 sel	Correspondence	The Workspace contract: requests, results, $\mathcal F_W$ (narrowing a pure resu	Entelia.SEL.Workspace.F	def	15629277744422723464
-sel	Correspondence	The Workspace contract: requests, results, $\mathcal F_W$ (narrowing a pure resu	Entelia.SEL.Workspace.F_narrow	theorem	7706958924789125670
 sel	Correspondence	The Workspace contract: requests, results, $\mathcal F_W$ (narrowing a pure resu	Entelia.SEL.Workspace.Request	inductive	4997805129500547527
 sel	Correspondence	The Workspace contract: requests, results, $\mathcal F_W$ (narrowing a pure resu	Entelia.SEL.Workspace.Result	inductive	16226278115674571632
+sel	Correspondence	The Workspace contract: requests, results, $\mathcal F_W$ (narrowing a pure resu	Entelia.SEL.Workspace.narrowing_keeps_state	theorem	7706958924789125670
 sel	Correspondence	The Workspace contract: scopes, $\operatorname{within}$, scope compatibility	Entelia.SEL.Workspace.Scopes	inductive	14459144950383655556
 sel	Correspondence	The Workspace contract: scopes, $\operatorname{within}$, scope compatibility	Entelia.SEL.Workspace.Scopes.Compatible	def	3506269484831535319
 sel	Correspondence	The Workspace contract: scopes, $\operatorname{within}$, scope compatibility	Entelia.SEL.Workspace.Scopes.within_of_le	theorem	12905918743790143761
@@ -761,7 +761,7 @@ sel	Correspondence	The standard registry: grantAdmin, admin ends registry-side, 
 sel	Correspondence	The standard registry: grantAdmin, admin ends registry-side, effect obligation f	Entelia.SEL.StandardRegistry.GrantsAdmin	def	17458270241280446418
 sel	Correspondence	The standard registry: grantAdmin, admin ends registry-side, effect obligation f	Entelia.SEL.StandardRegistry.Management.grantAdmin	ctor	3134710298107835222
 sel	Correspondence	The standard registry: grantAdmin, admin ends registry-side, effect obligation f	Entelia.SEL.StandardRegistry.MembersResult	def	8310014771816727196
-sel	Correspondence	The standard registry: grantAdmin, admin ends registry-side, effect obligation f	Entelia.SEL.Witness.ReleasingToolWitness.HandlerEffect.members	theorem	1304181556598964163
+sel	Correspondence	The standard registry: grantAdmin, admin ends registry-side, effect obligation f	Entelia.SEL.Witness.ReleasingToolWitness.HandlerEffect.members	theorem	1337621182137604207
 sel	Correspondence	The standard registry: grantAdmin, admin ends registry-side, effect obligation f	Entelia.SEL.Witness.ReleasingToolWitness.IntakeEffect.members	theorem	3420075453696626208
 sel	Correspondence	The standard registry: grantAdmin, admin ends registry-side, effect obligation f	Entelia.SEL.Witness.ReleasingToolWitness.TransitionEffect.members	theorem	9676539813148570849
 sel	Correspondence	The standard registry: grantAdmin, admin ends registry-side, effect obligation f	Entelia.SEL.Witness.StandardRegistryWitness.CoreAnswers.members	theorem	11881898373126803525
@@ -780,13 +780,13 @@ sel	Runs	The User Interaction runs	Entelia.SEL.Runs.InteractionLifetime.lifetime
 sel	Runs	The User Interaction runs	Entelia.SEL.Runs.InteractionLifetime.lifetime_contract	theorem	8209452786835539032
 sel	Runs	The User Interaction runs	Entelia.SEL.Runs.InteractionLifetime.lifetime_reclaimed	theorem	8093836559273526872
 sel	Runs	The User Interaction runs	Entelia.SEL.Runs.InteractionLifetime.lifetime_removed	theorem	3958758818833135558
-sel	Runs	The User Interaction runs	Entelia.SEL.Runs.InteractionLifetime.programs	theorem	7577611358000754224
+sel	Runs	The User Interaction runs	Entelia.SEL.Runs.InteractionLifetime.programs	theorem	12506130037660051755
 sel	Runs	The User Interaction runs	Entelia.SEL.Runs.InteractionRelease.authorized_by_delegation	theorem	12449589721915749708
 sel	Runs	The User Interaction runs	Entelia.SEL.Runs.InteractionRelease.resolved_once	theorem	7236705640159743233
 sel	Runs	The User Interaction runs	Entelia.SEL.Runs.InteractionRelease.shown_outcome_grounded	theorem	6699173702470432063
 sel	Runs	The User Interaction runs	Entelia.SEL.Runs.UserInteraction.non_observer_not_visible	theorem	18151160023051747465
 sel	Runs	The User Interaction runs	Entelia.SEL.Runs.UserInteraction.observer_visible	theorem	17283811031675747281
-sel	Runs	The User Interaction runs	Entelia.SEL.Runs.UserInteraction.programs	theorem	721971609562765332
+sel	Runs	The User Interaction runs	Entelia.SEL.Runs.UserInteraction.programs	theorem	454565607871129415
 sel	Runs	The User Interaction runs	Entelia.SEL.UserExecutor.Visible	def	8872445159667851766
 sel	Runs	The User Interaction runs	Entelia.SEL.UserInteractionService.Visible	def	5018587038681258051
 sel	Runs	The agentic runs	Entelia.SEL.Auth.Request.acquireCredential	ctor	6798449206021587236
@@ -810,8 +810,8 @@ sel	Runs	The agentic runs	Entelia.SEL.scope_attenuation	theorem	4717256525938744
 sel	Runs	The bootstrap run	Entelia.SEL.ConfiguredProvider.InitLinked	def	5795714832898602815
 sel	Runs	The bootstrap run	Entelia.SEL.Runs.Bootstrap.configured_effect	theorem	4685277767810778834
 sel	Runs	The bootstrap run	Entelia.SEL.Runs.Bootstrap.registered	theorem	7000659680260177535
-sel	Runs	The bootstrap run	Entelia.SEL.Witness.ConfiguredProviderWitness.provisioning_obligation	theorem	14243990552354961202
-sel	Runs	The bootstrap run	Entelia.SEL.Witness.SessionProviderWitness.provisioning_obligation	theorem	16613082035057761355
+sel	Runs	The bootstrap run	Entelia.SEL.Witness.ConfiguredProviderWitness.provisioning_obligation	theorem	18016212339760034721
+sel	Runs	The bootstrap run	Entelia.SEL.Witness.SessionProviderWitness.provisioning_obligation	theorem	12702195296192620789
 sel	Runs	The environment runs	Entelia.SEL.Runs.Environments.Dec.createSession	ctor	1329255818479931575
 sel	Runs	The environment runs	Entelia.SEL.Runs.Environments.Msg.ok	ctor	6003222349201301950
 sel	Runs	The environment runs	Entelia.SEL.Runs.Environments.ready	theorem	273519644716063823
@@ -821,16 +821,16 @@ sel	Runs	The environment runs	Entelia.SEL.Runs.RegistryCreate.Msg.ok	ctor	736221
 sel	Runs	The environment runs	Entelia.SEL.Runs.RegistryCreate.Nm.svc	ctor	16903496280331736528
 sel	Runs	The environment runs	Entelia.SEL.Runs.RegistryCreate.created	theorem	7375432603773659273
 sel	Runs	The environment runs	Entelia.SEL.Runs.RegistryCreate.duplicate_refused	theorem	6972957178806772416
-sel	Runs	The environment runs	Entelia.SEL.Runs.RegistryCreate.registry_joint_contract_throughout	theorem	5287309436646061217
+sel	Runs	The environment runs	Entelia.SEL.Runs.RegistryCreate.registry_joint_contract_throughout	theorem	16661807501133382099
 sel	Runs	The environment runs	Entelia.SEL.StandardRegistry.Management.grantAdmin	ctor	3134710298107835222
 sel	Runs	The environment runs	Entelia.SEL.session_handover	theorem	11484230626721055674
 sel	Runs	The environment runs	Entelia.SEL.session_ready	theorem	6465973232359174067
 sel	Runs	The migration run	Entelia.SEL.StandardRegistry.Contract.moved	theorem	6473715967654277012
 sel	Runs	The migration run	Entelia.SEL.StandardRegistry.Management.migrateOut	ctor	5674901882380225400
 sel	Runs	The migration run	Entelia.SEL.Witness.StandardRegistryWitness.CoreAnswers.moved	theorem	17886202064379152635
-sel	Runs	The recovery and confinement runs	Entelia.Core.StandardProgram.H	def	2295096038975809098
+sel	Runs	The recovery and confinement runs	Entelia.Core.StandardProgram.H	def	6376426606462096577
 sel	Runs	The recovery and confinement runs	Entelia.SEL.Runs.AcknowledgedCancellation.contract	theorem	1370158316432171094
-sel	Runs	The recovery and confinement runs	Entelia.SEL.Runs.AcknowledgedCancellation.readmission_refused	theorem	12873821103962879862
+sel	Runs	The recovery and confinement runs	Entelia.SEL.Runs.AcknowledgedCancellation.readmission_refused	theorem	5112352605272560288
 sel	Runs	The recovery and confinement runs	Entelia.SEL.Runs.AcknowledgedCancellation.request_cancelled	theorem	13950174880868777519
 sel	Runs	The recovery and confinement runs	Entelia.SEL.Runs.Confinement.protected_end_leaves	theorem	5365553161264898266
 sel	Runs	The recovery and confinement runs	Entelia.SEL.Runs.Confinement.step_clauses_hold_elsewhere	theorem	4271973166256325567
@@ -841,10 +841,10 @@ sel	Runs	The recovery and confinement runs	Entelia.SEL.Runs.IngressRetirement.en
 sel	Runs	The recovery and confinement runs	Entelia.SEL.Runs.IngressRetirement.readmission_refused	theorem	1856463007483084069
 sel	Runs	The recovery and confinement runs	Entelia.SEL.Runs.IngressRetirement.retired_after_dispatch	theorem	11458833800647600855
 sel	Runs	The recovery and confinement runs	Entelia.SEL.Runs.IngressRetirement.retirement_acknowledged	theorem	1669852412386452268
-sel	Runs	The recovery and confinement runs	Entelia.SEL.Runs.Recovery.programs	theorem	3595052838052892140
+sel	Runs	The recovery and confinement runs	Entelia.SEL.Runs.Recovery.programs	theorem	13378566147265486806
 sel	Runs	The recovery and confinement runs	Entelia.SEL.Runs.ReleaseLifetime.channel_reclaimed	theorem	16183818049997502342
 sel	Runs	The recovery and confinement runs	Entelia.SEL.Runs.ReleaseLifetime.duplicate_refused	theorem	16454459535530701448
-sel	Runs	The recovery and confinement runs	Entelia.SEL.Runs.ReleaseLifetime.programs	theorem	10004820726723446931
+sel	Runs	The recovery and confinement runs	Entelia.SEL.Runs.ReleaseLifetime.programs	theorem	17412783964391871782
 sel	Runs	The recovery and confinement runs	Entelia.SEL.Runs.ReleaseLifetime.result_released	theorem	10605630169125452649
 sel	Runs	The recovery and confinement runs	Entelia.SEL.Runs.ReleaseLifetime.tool_satisfies_contract	theorem	7589585969979251378
 sel	Runs	The recovery and confinement runs	Entelia.SEL.Runs.ResultRetirement.UMsg.done	ctor	16926585471394013374
@@ -867,33 +867,33 @@ sel	Runs	The routing run	Entelia.SEL.Runs.ResultRetirement.results_grounded	theo
 sel	Runs	The routing run	Entelia.SEL.Runs.Routing.receipt_visible	theorem	8731868024819083114
 sel	Runs	The routing run	Entelia.SEL.UserExecutor.Visible	def	8872445159667851766
 sel	Runs	The routing run	Entelia.SEL.UserInteractionService.Visible	def	5018587038681258051
-sel	Runs	The routing run	Entelia.SEL.Witness.UserExecutorWitness.results_grounded	theorem	10996825143731273491
-sel	Witnesses	Acknowledging User executor	Entelia.SEL.Witness.AcknowledgingUserWitness.acknowledgement_retires	theorem	17110076351395074976
-sel	Witnesses	Acknowledging User executor	Entelia.SEL.Witness.AcknowledgingUserWitness.retired_grows	theorem	665679458558067688
-sel	Witnesses	Acknowledging User executor	Entelia.SEL.Witness.AcknowledgingUserWitness.satisfies_contract	theorem	587339752064143990
-sel	Witnesses	Acknowledging User executor	Entelia.SEL.Witness.AcknowledgingUserWitness.satisfies_contract_throughout	theorem	15260493108452025289
+sel	Runs	The routing run	Entelia.SEL.Witness.UserExecutorWitness.results_grounded	theorem	15187443803370842439
+sel	Witnesses	Acknowledging User executor	Entelia.SEL.Witness.AcknowledgingUserWitness.acknowledgement_retires	theorem	14064237190907613285
+sel	Witnesses	Acknowledging User executor	Entelia.SEL.Witness.AcknowledgingUserWitness.retired_grows	theorem	6871721852620997035
+sel	Witnesses	Acknowledging User executor	Entelia.SEL.Witness.AcknowledgingUserWitness.satisfies_contract	theorem	15842605253111793966
+sel	Witnesses	Acknowledging User executor	Entelia.SEL.Witness.AcknowledgingUserWitness.satisfies_contract_throughout	theorem	6029632523081633455
 sel	Witnesses	Auth Service	Entelia.SEL.Auth.Sound	def	8034707478027187187
 sel	Witnesses	Auth Service	Entelia.SEL.Witness.ToolWitness.authorized	def	13689174342513072289
 sel	Witnesses	Auth Service	Entelia.SEL.Witness.ToolWitness.authorized_sound	theorem	2110469148439471715
 sel	Witnesses	Configured provider	Entelia.SEL.ConfiguredProvider.InitLinked	def	5795714832898602815
-sel	Witnesses	Configured provider	Entelia.SEL.ConfiguredProvider.InitTyped	def	15601751372734349970
-sel	Witnesses	Configured provider	Entelia.SEL.Witness.ConfiguredProviderWitness.provisioning_obligation	theorem	14243990552354961202
-sel	Witnesses	Configured provider	Entelia.SEL.Witness.ConfiguredProviderWitness.satisfies_contract	theorem	5493626389697850379
-sel	Witnesses	Configured provider	Entelia.SEL.Witness.ConfiguredProviderWitness.satisfies_contract_throughout	theorem	535335268291252920
+sel	Witnesses	Configured provider	Entelia.SEL.ConfiguredProvider.InitTyped	def	9326957414853204768
+sel	Witnesses	Configured provider	Entelia.SEL.Witness.ConfiguredProviderWitness.provisioning_obligation	theorem	18016212339760034721
+sel	Witnesses	Configured provider	Entelia.SEL.Witness.ConfiguredProviderWitness.satisfies_contract	theorem	6590013998718539305
+sel	Witnesses	Configured provider	Entelia.SEL.Witness.ConfiguredProviderWitness.satisfies_contract_throughout	theorem	16849687750330893449
 sel	Witnesses	Generic Tool	Entelia.SEL.Witness.ToolWitness.contract_of_summaries	theorem	15177350818856364755
-sel	Witnesses	Generic Tool	Entelia.SEL.Witness.ToolWitness.satisfies_contract	theorem	2468447771924877598
-sel	Witnesses	Generic Tool	Entelia.SEL.Witness.ToolWitness.satisfies_contract_throughout	theorem	5899697001892348869
+sel	Witnesses	Generic Tool	Entelia.SEL.Witness.ToolWitness.satisfies_contract	theorem	6619668057945142016
+sel	Witnesses	Generic Tool	Entelia.SEL.Witness.ToolWitness.satisfies_contract_throughout	theorem	14270282210832236179
 sel	Witnesses	Model, native Tool, MCP adapter, Sandbox	Entelia.SEL.Witness.ToolWitness.described	def	11863278708778202898
 sel	Witnesses	Model, native Tool, MCP adapter, Sandbox	Entelia.SEL.Witness.ToolWitness.described_sound	theorem	17057056671442561828
-sel	Witnesses	Pure standard Agent	Entelia.SEL.Witness.AgentWitness.accepts_environment	theorem	14743758342279236706
-sel	Witnesses	Pure standard Agent	Entelia.SEL.Witness.AgentWitness.calls_keyed	theorem	5596529261676780302
-sel	Witnesses	Pure standard Agent	Entelia.SEL.Witness.AgentWitness.satisfies_contract	theorem	1849187396022648859
-sel	Witnesses	Pure standard Agent	Entelia.SEL.Witness.AgentWitness.satisfies_contract_throughout	theorem	17824369629442257515
-sel	Witnesses	Reclaiming User Interaction	Entelia.SEL.Witness.ReclaimingInteractionWitness.announced	theorem	14382030480610916714
-sel	Witnesses	Reclaiming User Interaction	Entelia.SEL.Witness.ReclaimingInteractionWitness.satisfies_contract	theorem	1245879492483706954
-sel	Witnesses	Reclaiming User Interaction	Entelia.SEL.Witness.ReclaimingInteractionWitness.told	theorem	4345528549223512793
+sel	Witnesses	Pure standard Agent	Entelia.SEL.Witness.AgentWitness.accepts_environment	theorem	4535134020954275089
+sel	Witnesses	Pure standard Agent	Entelia.SEL.Witness.AgentWitness.calls_keyed	theorem	4084137805450829830
+sel	Witnesses	Pure standard Agent	Entelia.SEL.Witness.AgentWitness.satisfies_contract	theorem	5603968679319069952
+sel	Witnesses	Pure standard Agent	Entelia.SEL.Witness.AgentWitness.satisfies_contract_throughout	theorem	18163280912535918334
+sel	Witnesses	Reclaiming User Interaction	Entelia.SEL.Witness.ReclaimingInteractionWitness.announced	theorem	4827920034969137038
+sel	Witnesses	Reclaiming User Interaction	Entelia.SEL.Witness.ReclaimingInteractionWitness.satisfies_contract	theorem	9255940235099088574
+sel	Witnesses	Reclaiming User Interaction	Entelia.SEL.Witness.ReclaimingInteractionWitness.told	theorem	7990918731630011799
 sel	Witnesses	Reclaiming User Interaction	Entelia.SEL.closed_not_held_run	theorem	14575358909316107664
-sel	Witnesses	Reclaiming Workspace	Entelia.SEL.Witness.ReclaimingWorkspaceWitness.satisfies_contract	theorem	11958014007899225242
+sel	Witnesses	Reclaiming Workspace	Entelia.SEL.Witness.ReclaimingWorkspaceWitness.satisfies_contract	theorem	6128259996241381121
 sel	Witnesses	Reclaiming Workspace	Entelia.SEL.closed_not_allocated	theorem	11595890464291497181
 sel	Witnesses	Reclaiming Workspace	Entelia.SEL.closed_not_held_run	theorem	14575358909316107664
 sel	Witnesses	Releasing Tool	Entelia.SEL.Runs.IngressRetirement.UMsg.done	ctor	7545219428800234421
@@ -902,10 +902,10 @@ sel	Witnesses	Releasing Tool	Entelia.SEL.Runs.Routing.Msg.done	ctor	312857221252
 sel	Witnesses	Releasing Tool	Entelia.SEL.Runs.ToolRelease.RMsg.done	ctor	1972510409227936291
 sel	Witnesses	Releasing Tool	Entelia.SEL.Tool.Entry.done	ctor	15932765595215606543
 sel	Witnesses	Releasing Tool	Entelia.SEL.Tool.Entry.intent	ctor	15758436302600545626
-sel	Witnesses	Releasing Tool	Entelia.SEL.Witness.ReleasingToolWitness.handler_lowUnique	theorem	3782108973456115520
-sel	Witnesses	Releasing Tool	Entelia.SEL.Witness.ReleasingToolWitness.intake_lowUnique	theorem	17675999854551473327
+sel	Witnesses	Releasing Tool	Entelia.SEL.Witness.ReleasingToolWitness.handler_lowUnique	theorem	500229128833850485
+sel	Witnesses	Releasing Tool	Entelia.SEL.Witness.ReleasingToolWitness.intake_lowUnique	theorem	13236801474386041741
 sel	Witnesses	Releasing Tool	Entelia.SEL.Witness.ReleasingToolWitness.releaseBound	theorem	6925944123557267832
-sel	Witnesses	Releasing Tool	Entelia.SEL.Witness.ReleasingToolWitness.satisfies_contract	theorem	17323315193329814199
+sel	Witnesses	Releasing Tool	Entelia.SEL.Witness.ReleasingToolWitness.satisfies_contract	theorem	16923931916362232367
 sel	Witnesses	Releasing Tool	Entelia.SEL.Witness.ReleasingToolWitness.transition_lowUnique	theorem	9893829308752565421
 sel	Witnesses	Releasing Tool	Entelia.SEL.Witness.lowOf_closeLow	theorem	4352244396675135922
 sel	Witnesses	Releasing Tool	Entelia.SEL.Witness.lowOf_setLow	theorem	14855163145459431835
@@ -915,10 +915,10 @@ sel	Witnesses	Releasing Tool	Entelia.SEL.close_realized_actual	theorem	164675863
 sel	Witnesses	Releasing Tool	Entelia.SEL.closed_not_held_run	theorem	14575358909316107664
 sel	Witnesses	Session Provider	Entelia.SEL.SessionProvider.AdminInitial	def	5588442942502735004
 sel	Witnesses	Session Provider	Entelia.SEL.SessionProvider.TableGranted	def	15003820947193410318
-sel	Witnesses	Session Provider	Entelia.SEL.Witness.SessionProviderWitness.provisioning_obligation	theorem	16613082035057761355
-sel	Witnesses	Session Provider	Entelia.SEL.Witness.SessionProviderWitness.satisfies_contract	theorem	14440250045616635695
-sel	Witnesses	Session Provider	Entelia.SEL.Witness.SessionProviderWitness.satisfies_contract_throughout	theorem	5626950610419907547
-sel	Witnesses	Session Provider	Entelia.SEL.Witness.SessionProviderWitness.session_initialization	theorem	3610951884384199280
+sel	Witnesses	Session Provider	Entelia.SEL.Witness.SessionProviderWitness.provisioning_obligation	theorem	12702195296192620789
+sel	Witnesses	Session Provider	Entelia.SEL.Witness.SessionProviderWitness.satisfies_contract	theorem	6068814161006287929
+sel	Witnesses	Session Provider	Entelia.SEL.Witness.SessionProviderWitness.satisfies_contract_throughout	theorem	2007026879132501856
+sel	Witnesses	Session Provider	Entelia.SEL.Witness.SessionProviderWitness.session_initialization	theorem	15247450582355941607
 sel	Witnesses	Standard registry: create (Core Create with the description), register, unregist	Entelia.CEM.RegistryProgram.register	def	2746776952048743037
 sel	Witnesses	Standard registry: create (Core Create with the description), register, unregist	Entelia.CEM.RegistryStep.register	ctor	15233230039577510678
 sel	Witnesses	Standard registry: create (Core Create with the description), register, unregist	Entelia.CEM.Run.Msg.register	ctor	17989853100250640631
@@ -938,46 +938,46 @@ sel	Witnesses	Standard registry: create (Core Create with the description), regi
 sel	Witnesses	Standard registry: create (Core Create with the description), register, unregist	Entelia.SEL.Witness.StandardRegistryWitness.IntakeFacts.members	theorem	9016119501510789447
 sel	Witnesses	Standard registry: create (Core Create with the description), register, unregist	Entelia.SEL.Witness.StandardRegistryWitness.Observable.list	theorem	3132465732817322675
 sel	Witnesses	Standard registry: create (Core Create with the description), register, unregist	Entelia.SEL.Witness.StandardRegistryWitness.Observable.resolve	theorem	62925643993236368
-sel	Witnesses	Standard registry: create (Core Create with the description), register, unregist	Entelia.SEL.Witness.StandardRegistryWitness.joint_contract	theorem	3913709067177391315
-sel	Witnesses	Standard registry: create (Core Create with the description), register, unregist	Entelia.SEL.Witness.StandardRegistryWitness.joint_contract_throughout	theorem	16443277558331929443
-sel	Witnesses	Standard registry: create (Core Create with the description), register, unregist	Entelia.SEL.Witness.StandardRegistryWitness.listing_contract	theorem	2265087218191983439
-sel	Witnesses	Standard registry: create (Core Create with the description), register, unregist	Entelia.SEL.Witness.StandardRegistryWitness.members_listed	theorem	2060691563220065567
-sel	Witnesses	Standard registry: create (Core Create with the description), register, unregist	Entelia.SEL.Witness.StandardRegistryWitness.satisfies_contract	theorem	15570339415064814944
-sel	Witnesses	Standard registry: create (Core Create with the description), register, unregist	Entelia.SEL.Witness.StandardRegistryWitness.satisfies_contract_throughout	theorem	9565483239759764387
-sel	Witnesses	User Interaction	Entelia.SEL.Witness.UserInteractionWitness.satisfies_contract	theorem	18290144711319597495
-sel	Witnesses	User Interaction	Entelia.SEL.Witness.UserInteractionWitness.satisfies_contract_throughout	theorem	13760427581903362261
+sel	Witnesses	Standard registry: create (Core Create with the description), register, unregist	Entelia.SEL.Witness.StandardRegistryWitness.joint_contract	theorem	1916202246351152916
+sel	Witnesses	Standard registry: create (Core Create with the description), register, unregist	Entelia.SEL.Witness.StandardRegistryWitness.joint_contract_throughout	theorem	1097100067369572573
+sel	Witnesses	Standard registry: create (Core Create with the description), register, unregist	Entelia.SEL.Witness.StandardRegistryWitness.listing_contract	theorem	1449140425364892184
+sel	Witnesses	Standard registry: create (Core Create with the description), register, unregist	Entelia.SEL.Witness.StandardRegistryWitness.members_listed	theorem	16054406480861337800
+sel	Witnesses	Standard registry: create (Core Create with the description), register, unregist	Entelia.SEL.Witness.StandardRegistryWitness.satisfies_contract	theorem	6232587730088184431
+sel	Witnesses	Standard registry: create (Core Create with the description), register, unregist	Entelia.SEL.Witness.StandardRegistryWitness.satisfies_contract_throughout	theorem	4441081109084343452
+sel	Witnesses	User Interaction	Entelia.SEL.Witness.UserInteractionWitness.satisfies_contract	theorem	5595311058299033415
+sel	Witnesses	User Interaction	Entelia.SEL.Witness.UserInteractionWitness.satisfies_contract_throughout	theorem	7521872483960630776
 sel	Witnesses	User executor	Entelia.SEL.UserExecutor.ResponsesAuthorized	def	12016302006159433299
-sel	Witnesses	User executor	Entelia.SEL.Witness.UserExecutorWitness.accepts_environment	theorem	9502700421774179727
-sel	Witnesses	User executor	Entelia.SEL.Witness.UserExecutorWitness.results_grounded	theorem	10996825143731273491
-sel	Witnesses	User executor	Entelia.SEL.Witness.UserExecutorWitness.satisfies_contract	theorem	4715094699577072920
-sel	Witnesses	User executor	Entelia.SEL.Witness.UserExecutorWitness.satisfies_contract_throughout	theorem	11994070792270272749
-sel	Witnesses	Workspace	Entelia.SEL.Witness.WorkspaceWitness.satisfies_contract	theorem	14814296599589046187
-specialized	Lean formalization	$\operatorname{type}(d)$	Entelia.Specialized.TypedInitialData	def	4968536285292531424
-specialized	Lean formalization	$\operatorname{type}(d)$	Entelia.Specialized.typeOf	def	9045384291433207514
-specialized	Lean formalization	Preservation of other executors	Entelia.Specialized.OtherExecutorsPreserved	def	14299289507059449093
-specialized	Lean formalization	Preservation of other executors	Entelia.Specialized.other_executors_preserved	theorem	17495007377414261260
-specialized	Lean formalization	Type stability	Entelia.Specialized.TypeStability	def	8073538579076004694
-specialized	Lean formalization	Type stability	Entelia.Specialized.type_stability	theorem	17152249067804999790
-specialized	Lean formalization	Typed creation	Entelia.Specialized.TypedCreation	def	350759540959033869
-specialized	Lean formalization	Typed creation	Entelia.Specialized.typed_creation	theorem	11571732814878987137
-specialized	Lean formalization	clauses 1–4	Entelia.Specialized.Instance.WellFormed	inductive	10897089608167716482
-specialized	Lean formalization	clauses 1–4	Entelia.Specialized.Instance.WellFormed.childrenTyped	theorem	17407773706884503144
-specialized	Lean formalization	clauses 1–4	Entelia.Specialized.Instance.WellFormed.legal	theorem	13479646889170287545
-specialized	Lean formalization	clauses 1–4	Entelia.Specialized.Instance.WellFormed.observable	theorem	11792477371143706961
-specialized	Lean formalization	clauses 1–4	Entelia.Specialized.Instance.WellFormed.typeKept	theorem	822644985795390408
-specialized	Lean formalization	conforming commit (conforming commit)	Entelia.Specialized.ConformingCommit	def	1166323993587934445
-specialized	Lean formalization	conforming run for $A$ (conforming run)	Entelia.Specialized.ConformingReachable	def	17645196802703963816
-specialized	Lean formalization	conforming run for $A$ (conforming run)	Entelia.Specialized.ConformingStep	def	3121753543086928964
-specialized	Lean formalization	conforming run for $A$ (conforming run)	Entelia.Specialized.Creates	def	5130446186777388679
-specialized	Lean formalization	conforming run for $A$ (conforming run)	Entelia.Specialized.sem	def	18140467835493497236
-specialized	Lean formalization	the common program relation $\mathcal B$ (program dispatch)	Entelia.Specialized.DispatchedProgram	def	11611119011901810090
-specialized	Lean formalization	the condition on $M_0$	Entelia.Specialized.InitiallyTyped	def	5914098810519092086
-specialized	Lean formalization	the instance $(C,\ell,\mathcal T,\operatorname{dec})$ with $S_\tau$, $\operatorn	Entelia.Specialized.Instance	inductive	13433484129971142751
-specialized	Lean formalization	the instance $(C,\ell,\mathcal T,\operatorname{dec})$ with $S_\tau$, $\operatorn	Entelia.Specialized.Instance.Init	def	3109633758178066703
-specialized	Lean formalization	the instance $(C,\ell,\mathcal T,\operatorname{dec})$ with $S_\tau$, $\operatorn	Entelia.Specialized.Instance.S	def	13873588938825662510
-specialized	Lean formalization	the instance $(C,\ell,\mathcal T,\operatorname{dec})$ with $S_\tau$, $\operatorn	Entelia.Specialized.Instance.T	def	10764532270225024931
-specialized	Lean formalization	the instance $(C,\ell,\mathcal T,\operatorname{dec})$ with $S_\tau$, $\operatorn	Entelia.Specialized.Instance.dec	def	4517938072901624850
-specialized	Lean formalization	the instance $(C,\ell,\mathcal T,\operatorname{dec})$ with $S_\tau$, $\operatorn	Entelia.Specialized.Instance.program	def	2530630551542194677
-specialized	Lean formalization	the instance $(C,\ell,\mathcal T,\operatorname{dec})$ with $S_\tau$, $\operatorn	Entelia.Specialized.Instance.ℓ	def	10308866623293990069
-specialized	Lean formalization	the instance $(C,\ell,\mathcal T,\operatorname{dec})$ with $S_\tau$, $\operatorn	Entelia.Specialized.Run.dec	def	18370950884847564941
-specialized	Lean formalization	the type of its creation	Entelia.Specialized.creationData	def	16684509554950617664
+sel	Witnesses	User executor	Entelia.SEL.Witness.UserExecutorWitness.accepts_environment	theorem	9231463531214854489
+sel	Witnesses	User executor	Entelia.SEL.Witness.UserExecutorWitness.results_grounded	theorem	15187443803370842439
+sel	Witnesses	User executor	Entelia.SEL.Witness.UserExecutorWitness.satisfies_contract	theorem	18187281329430155052
+sel	Witnesses	User executor	Entelia.SEL.Witness.UserExecutorWitness.satisfies_contract_throughout	theorem	13544032408031513310
+sel	Witnesses	Workspace	Entelia.SEL.Witness.WorkspaceWitness.satisfies_contract	theorem	13301161629828457707
+typed-program	Lean formalization	$\operatorname{type}(d)$	Entelia.TypedProgram.TypedInitialData	def	109601133651613993
+typed-program	Lean formalization	$\operatorname{type}(d)$	Entelia.TypedProgram.typeOf	def	15060319762672832729
+typed-program	Lean formalization	Preservation of other executors	Entelia.TypedProgram.OtherExecutorsPreserved	def	18024372621370000139
+typed-program	Lean formalization	Preservation of other executors	Entelia.TypedProgram.other_executors_preserved	theorem	5533549739509234498
+typed-program	Lean formalization	Type stability	Entelia.TypedProgram.TypeStability	def	2592466519659451681
+typed-program	Lean formalization	Type stability	Entelia.TypedProgram.type_stability	theorem	6226498197980590609
+typed-program	Lean formalization	Typed creation	Entelia.TypedProgram.TypedCreation	def	13890128084816132402
+typed-program	Lean formalization	Typed creation	Entelia.TypedProgram.typed_creation	theorem	8454219721299094592
+typed-program	Lean formalization	clauses 1–4	Entelia.TypedProgram.Instance.WellFormed	inductive	16012224209046253694
+typed-program	Lean formalization	clauses 1–4	Entelia.TypedProgram.Instance.WellFormed.childrenTyped	theorem	6574895231254869561
+typed-program	Lean formalization	clauses 1–4	Entelia.TypedProgram.Instance.WellFormed.legal	theorem	8647675711965773310
+typed-program	Lean formalization	clauses 1–4	Entelia.TypedProgram.Instance.WellFormed.observable	theorem	15844449556175210149
+typed-program	Lean formalization	clauses 1–4	Entelia.TypedProgram.Instance.WellFormed.typeKept	theorem	3637407238288577705
+typed-program	Lean formalization	conforming commit (conforming commit)	Entelia.TypedProgram.ConformingCommit	def	4599774067086347574
+typed-program	Lean formalization	conforming run for $A$ (conforming run)	Entelia.TypedProgram.ConformingReachable	def	11691095965174559763
+typed-program	Lean formalization	conforming run for $A$ (conforming run)	Entelia.TypedProgram.ConformingStep	def	653465844408679687
+typed-program	Lean formalization	conforming run for $A$ (conforming run)	Entelia.TypedProgram.Creates	def	5130446186777388679
+typed-program	Lean formalization	conforming run for $A$ (conforming run)	Entelia.TypedProgram.sem	def	3550502783025132049
+typed-program	Lean formalization	the common program relation $\mathcal B$ (program dispatch)	Entelia.TypedProgram.DispatchedProgram	def	9156248371698086593
+typed-program	Lean formalization	the condition on $M_0$	Entelia.TypedProgram.InitiallyTyped	def	4409654377504515829
+typed-program	Lean formalization	the instance $(C,\ell,\mathcal T,\operatorname{dec})$ with $S_\tau$, $\operatorn	Entelia.TypedProgram.Instance	inductive	16840571304545376302
+typed-program	Lean formalization	the instance $(C,\ell,\mathcal T,\operatorname{dec})$ with $S_\tau$, $\operatorn	Entelia.TypedProgram.Instance.Init	def	7761155826319325122
+typed-program	Lean formalization	the instance $(C,\ell,\mathcal T,\operatorname{dec})$ with $S_\tau$, $\operatorn	Entelia.TypedProgram.Instance.S	def	12605686159077496587
+typed-program	Lean formalization	the instance $(C,\ell,\mathcal T,\operatorname{dec})$ with $S_\tau$, $\operatorn	Entelia.TypedProgram.Instance.T	def	3820495727351890978
+typed-program	Lean formalization	the instance $(C,\ell,\mathcal T,\operatorname{dec})$ with $S_\tau$, $\operatorn	Entelia.TypedProgram.Instance.dec	def	10950557325237216962
+typed-program	Lean formalization	the instance $(C,\ell,\mathcal T,\operatorname{dec})$ with $S_\tau$, $\operatorn	Entelia.TypedProgram.Instance.program	def	18093797743508861841
+typed-program	Lean formalization	the instance $(C,\ell,\mathcal T,\operatorname{dec})$ with $S_\tau$, $\operatorn	Entelia.TypedProgram.Instance.ℓ	def	10129135057638680059
+typed-program	Lean formalization	the instance $(C,\ell,\mathcal T,\operatorname{dec})$ with $S_\tau$, $\operatorn	Entelia.TypedProgram.Run.dec	def	18370950884847564941
+typed-program	Lean formalization	the type of its creation	Entelia.TypedProgram.creationData	def	13518722487087566639

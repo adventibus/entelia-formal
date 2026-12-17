@@ -29,7 +29,7 @@ import Entelia.SEL.Witness.ConfiguredProvider
 
 namespace Entelia.SEL.Runs.Bootstrap
 
-open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Specialized
+open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.TypedProgram
 open Entelia.CEM Entelia.Core Entelia.Core.Witness Entelia.SEL Entelia.SEL.Witness
 open Entelia.Core.Runs.Composition
 

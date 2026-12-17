@@ -1,5 +1,5 @@
 /-
-  Entelia Typed Program Model — Statements of the guarantees of the common model (`spec/specialized.md`:
+  Entelia Typed Program Model — Statements of the guarantees of the common model (`spec/typed-program.md`:
   guarantees of the common model)
 
   Each names the set `A` of identities whose commits it assumes conform. Nothing is assumed of other
@@ -7,9 +7,9 @@
   Execution Model).
 -/
 
-import Entelia.Specialized.Instance
+import Entelia.TypedProgram.Instance
 
-namespace Entelia.Specialized
+namespace Entelia.TypedProgram
 
 open Entelia.Foundation Entelia.Execution Entelia.Distributed
 
@@ -43,4 +43,4 @@ def OtherExecutorsPreserved : Prop :=
     ∀ b c d, (identities M0 s.k.J).executor b = some c → c ≠ cre → s.k.M.2.lookup b = some d →
       (identities M0 s'.k.J).executor b = some c ∧ s'.k.M.2.lookup b = some d
 
-end Entelia.Specialized
+end Entelia.TypedProgram

@@ -22,7 +22,7 @@ import Entelia.SEL.Runs.Support
 
 namespace Entelia.SEL.Runs.InteractionRelease
 
-open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Specialized
+open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.TypedProgram
 open Entelia.CEM Entelia.Core Entelia.SEL
 
 /-! ## Messages, channels and the initial configuration -/

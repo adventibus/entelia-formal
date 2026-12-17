@@ -8,7 +8,7 @@
   name `(x, n, i)`. Steps are numbered from 1, as in the Atomic Execution Model's identities.
 -/
 
-import Entelia.Specialized
+import Entelia.TypedProgram
 
 namespace Entelia.CEM
 

@@ -27,7 +27,7 @@ import Entelia.SEL.Witness.UserExecutor
 
 namespace Entelia.SEL
 
-open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.CEM Entelia.Specialized Entelia.Core
+open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.CEM Entelia.TypedProgram Entelia.Core
 open Entelia.Core.Witness
 
 set_option linter.unusedSectionVars false
@@ -254,7 +254,7 @@ theorem sessionsFrom_append {x x1 xk : SessionProviderState E Msg Usr} {pre w : 
 
 /-- The sessions through an intake. -/
 theorem intake_sessions {Λ : LocalView E C} {x : SessionProviderState E Msg Usr} {wi : List (LocalStep E C)}
-    {Λk : LocalView E C} {xk : SessionProviderState E Msg Usr} {evs : List (InputEvent E C (W.program I τ).Input)}
+    {Λk : LocalView E C} {xk : SessionProviderState E Msg Usr} {evs : List (IncomingEvent E C (W.program I τ).Input)}
     (hi : (W.program I τ).Intake Λ x wi Λk xk evs) : W.SessionsFrom x wi xk := by
   refine StandardProgram.Intake.rec
     (motive := fun _ x wi _ xk _ _ => W.SessionsFrom x wi xk) ?_ ?_ ?_ hi

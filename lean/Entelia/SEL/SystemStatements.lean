@@ -31,7 +31,7 @@
 -/
 
 import Entelia.SEL.Session
-import Entelia.SEL.Statements
+import Entelia.SEL.ServiceStatements
 import Entelia.SEL.UserInteraction
 
 namespace Entelia.SEL

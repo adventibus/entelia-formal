@@ -27,12 +27,12 @@
 
 import Entelia.SEL.Witness.ReleasingRecord
 import Entelia.SEL.Witness.UserInteraction
-import Entelia.SEL.CompositionStatements
+import Entelia.SEL.SystemStatements
 import Entelia.SEL.Proofs.InteractionCorrectness
 
 namespace Entelia.SEL
 
-open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.CEM Entelia.Specialized Entelia.Core
+open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.CEM Entelia.TypedProgram Entelia.Core
 open Entelia.Core.Witness
 
 set_option linter.unusedSectionVars false
@@ -145,7 +145,7 @@ def pay (x : ReclaimingState E Qn Usr Ans Inp) (t : (Endpoint E × Nat) × Optio
   { x with state := { x.state with owed := x.state.owed.filter (fun y => !decide (y = t)) } }
 
 /-- The intake handlers. -/
-def Handler (Λ : LocalView E C) (x : ReclaimingState E Qn Usr Ans Inp) (e : InputEvent E C Inp)
+def Handler (Λ : LocalView E C) (x : ReclaimingState E Qn Usr Ans Inp) (e : IncomingEvent E C Inp)
     (x' : ReclaimingState E Qn Usr Ans Inp) : Prop :=
   x' = x ∨
   (∃ p μ κ q, e = .channel p (MessageMultiset.single μ) ∧ W.protocol.call μ = some (κ, q) ∧ W.accepts Λ p q ∧
@@ -214,17 +214,17 @@ variable {W} {I : Instance E (MessageMultiset Msg)} {τ : I.T}
     directly, by the call's stored input at `x'`; or delegated, by a response message taken in
     through a delegation end of `x`. -/
 def Admitted (W : ReclaimingInteractionWitness E Msg Qn Usr Ans Inp K Cl Q) (x : ReclaimingState E Qn Usr Ans Inp)
-    (evs : List (InputEvent E C Inp)) (x' : ReclaimingState E Qn Usr Ans Inp) (cb : Endpoint E) (κ : Nat) (ι : E) (u : Usr)
+    (evs : List (IncomingEvent E C Inp)) (x' : ReclaimingState E Qn Usr Ans Inp) (cb : Endpoint E) (κ : Nat) (ι : E) (u : Usr)
     (r : Ans) : Prop :=
   (∃ m c, findKey (cb, κ) x'.state.directResponses = some m ∧ W.responseOf m = some (ι, r) ∧
      W.authorization.auth (W.cred m) = some (u, c) ∧ W.authorization.allow u c (W.respond ι)) ∨
-  ∃ p μ, p ∈ x.state.delegationEnds ∧ InputEvent.channel p (MessageMultiset.single μ) ∈ evs ∧ W.response μ = some (ι, u, r)
+  ∃ p μ, p ∈ x.state.delegationEnds ∧ IncomingEvent.channel p (MessageMultiset.single μ) ∈ evs ∧ W.response μ = some (ι, u, r)
 
 /-- What the events `evs` do: the identities, delegation ends and observers are kept, nothing owed is
     dropped, and an entry is kept with its responder and stored response, or an admitted answer
     completes its intent and is owed to the asker. -/
 structure Answers (W : ReclaimingInteractionWitness E Msg Qn Usr Ans Inp K Cl Q) (x : ReclaimingState E Qn Usr Ans Inp)
-    (evs : List (InputEvent E C Inp)) (x' : ReclaimingState E Qn Usr Ans Inp) : Prop where
+    (evs : List (IncomingEvent E C Inp)) (x' : ReclaimingState E Qn Usr Ans Inp) : Prop where
   identities : x'.state.requestIdentities = x.state.requestIdentities
   delegationEnds : x'.state.delegationEnds = x.state.delegationEnds
   observers : x'.state.observers = x.state.observers
@@ -237,11 +237,11 @@ structure Answers (W : ReclaimingInteractionWitness E Msg Qn Usr Ans Inp K Cl Q)
       findKey (cb, κ) x.state.requestIdentities = some ι ∧ findKey (cb, κ) x'.state.responders = some u ∧
       W.mayRespond q u ∧ W.Admitted x evs x' cb κ ι u r ∧ ((cb, κ), none) ∈ x'.state.owed
 
-theorem Answers.keep {x x' : ReclaimingState E Qn Usr Ans Inp} {evs : List (InputEvent E C Inp)} (h1 : x'.record = x.record)
+theorem Answers.keep {x x' : ReclaimingState E Qn Usr Ans Inp} {evs : List (IncomingEvent E C Inp)} (h1 : x'.record = x.record)
     (h2 : x'.state = x.state) : W.Answers x evs x' :=
   ⟨by rw [h2], by rw [h2], by rw [h2], fun _ h => h2 ▸ h, fun _ _ => .inl ⟨by rw [h1], by rw [h2], by rw [h2]⟩⟩
 
-theorem Answers.trans {x x1 x2 : ReclaimingState E Qn Usr Ans Inp} {e1 e2 : List (InputEvent E C Inp)}
+theorem Answers.trans {x x1 x2 : ReclaimingState E Qn Usr Ans Inp} {e1 e2 : List (IncomingEvent E C Inp)}
     (h1 : W.Answers x e1 x1) (h2 : W.Answers x1 e2 x2) : W.Answers x (e1 ++ e2) x2 where
   identities := h2.identities.trans h1.identities
   delegationEnds := h2.delegationEnds.trans h1.delegationEnds
@@ -268,7 +268,7 @@ theorem resolve_record (x : ReclaimingState E Qn Usr Ans Inp) (cb : Endpoint E) 
       if cb = cb' ∧ κ = κ' then some (.done q r) else recordOf cb' κ' x.record := by
   simp only [resolve, recordOf]
 
-theorem answers_resolve {x : ReclaimingState E Qn Usr Ans Inp} {e : InputEvent E C Inp} {cb0 : Endpoint E} {κ0 : Nat}
+theorem answers_resolve {x : ReclaimingState E Qn Usr Ans Inp} {e : IncomingEvent E C Inp} {cb0 : Endpoint E} {κ0 : Nat}
     {q0 : Qn} {ι0 : E} {u0 : Usr} {r0 : Ans} {ev : List ((Endpoint E × Nat) × Inp)} (hres : W.Resolvable x ι0 u0 cb0 κ0 q0)
     (hev : ∀ a, a ≠ (cb0, κ0) → findKey a ev = findKey a x.state.directResponses)
     (hadm : W.Admitted x [e] (W.resolve x cb0 κ0 q0 u0 r0 ev) cb0 κ0 ι0 u0 r0) :
@@ -285,7 +285,7 @@ theorem answers_resolve {x : ReclaimingState E Qn Usr Ans Inp} {e : InputEvent E
     · have hne : (cb0, κ0) ≠ (cb, κ) := fun he => hk (by cases he; exact ⟨rfl, rfl⟩)
       exact .inl ⟨by rw [resolve_record, ite_eq_right hk], findKey_cons_ne _ _ hne, hev _ (Ne.symm hne)⟩
 
-theorem answers_handler {Λ : LocalView E C} {x x' : ReclaimingState E Qn Usr Ans Inp} {e : InputEvent E C Inp}
+theorem answers_handler {Λ : LocalView E C} {x x' : ReclaimingState E Qn Usr Ans Inp} {e : IncomingEvent E C Inp}
     (h : W.Handler Λ x e x') : W.Answers x [e] x' := by
   rcases h with rfl | ⟨_, _, _, _, -, -, -, rfl⟩ | ⟨_, _, _, -, -, rfl⟩ | ⟨p, μ, ι, u, r, cb, κ, q, rfl, hp, hr, hres, rfl⟩ |
     ⟨m, ι, u, r, c, cb, κ, q, rfl, hr, ha, hw, hres, rfl⟩
@@ -297,11 +297,11 @@ theorem answers_handler {Λ : LocalView E C} {x x' : ReclaimingState E Qn Usr An
 
 /-- The answers of every intake; a message taken in was read. -/
 theorem answers_intake {Λ : LocalView E C} {x : ReclaimingState E Qn Usr Ans Inp} {wi : List (LocalStep E C)}
-    {Λk : LocalView E C} {xk : ReclaimingState E Qn Usr Ans Inp} {evs : List (InputEvent E C Inp)}
+    {Λk : LocalView E C} {xk : ReclaimingState E Qn Usr Ans Inp} {evs : List (IncomingEvent E C Inp)}
     (hi : (W.program I τ).Intake Λ x wi Λk xk evs) :
-    W.Answers x evs xk ∧ ∀ p m, InputEvent.channel p m ∈ evs → ∃ u, LocalStep.read p u m ∈ wi := by
+    W.Answers x evs xk ∧ ∀ p m, IncomingEvent.channel p m ∈ evs → ∃ u, LocalStep.read p u m ∈ wi := by
   refine StandardProgram.Intake.rec (motive := fun _ x wi _ xk evs _ => W.Answers x evs xk ∧
-    ∀ p m, InputEvent.channel p m ∈ evs → ∃ u, LocalStep.read p u m ∈ wi) ?_ ?_ ?_ hi
+    ∀ p m, IncomingEvent.channel p m ∈ evs → ∃ u, LocalStep.read p u m ∈ wi) ?_ ?_ ?_ hi
   · intro Λ x
     exact ⟨Answers.keep rfl rfl, fun _ _ h => absurd h List.not_mem_nil⟩
   · intro Λ x x1 p u m w Λk xk evs _ hh _ ih
@@ -324,7 +324,7 @@ structure Messages (W : ReclaimingInteractionWitness E Msg Qn Usr Ans Inp K Cl Q
   replies : W.toolView.ProtocolReplies
   notice : ∀ item, W.protocol.reply (W.notice item) = none
 
-theorem handler_effect {Λ : LocalView E C} {x x' : ReclaimingState E Qn Usr Ans Inp} {e : InputEvent E C Inp}
+theorem handler_effect {Λ : LocalView E C} {x x' : ReclaimingState E Qn Usr Ans Inp} {e : IncomingEvent E C Inp}
     (h : W.Handler Λ x e x') : W.toolView.HandlerEffect Λ x e x' := by
   have res : ∀ {cb0 : Endpoint E} {κ0 : Nat} {q0 : Qn} {ι0 : E} {u0 : Usr} {r0 : Ans} {ev : List ((Endpoint E × Nat) × Inp)},
       W.Resolvable x ι0 u0 cb0 κ0 q0 → W.toolView.HandlerEffect Λ x e (W.resolve x cb0 κ0 q0 u0 r0 ev) := by
@@ -502,7 +502,7 @@ theorem commit_facts {c : CommittedExecution E C} (hc : c ∈ h) {st st' : Tool.
     (hv : W.service.tool.viewState c = some st) (hf : W.service.tool.finalState c = some st') :
     ∃ x wi Λk xk evs o d x', CommitParts (W.program I τ) c x wi Λk xk evs o d x' ∧ W.decode c.view.data = some x ∧
       st = ReleasingToolWitness.toState x ∧ st' = ReleasingToolWitness.toState x' ∧ W.Answers x evs xk ∧
-      (∀ p m, InputEvent.channel p m ∈ evs → ∃ u, LocalStep.read p u m ∈ wi) ∧ IdentitiesDistinct x' := by
+      (∀ p m, IncomingEvent.channel p m ∈ evs → ∃ u, LocalStep.read p u m ∈ wi) ∧ IdentitiesDistinct x' := by
   obtain ⟨k, hk⟩ := List.mem_iff_getElem?.1 hc
   have hstep : ∀ {c : CommittedExecution E C} {x wi Λk xk evs o d x'}, CommitParts (W.program I τ) c x wi Λk xk evs o d x' →
       IdentitiesDistinct x → IdentitiesDistinct x' := by

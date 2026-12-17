@@ -19,14 +19,14 @@ import Entelia.CEM
 
 namespace Entelia.Core
 
-open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Specialized
+open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.TypedProgram
 
 set_option linter.unusedSectionVars false
 
 variable {E C : Type} [DecidableEq E] [CommMonoid C]
 
 /-- An event, from a channel or from outside. -/
-inductive InputEvent (E C In : Type) where
+inductive IncomingEvent (E C In : Type) where
   | channel (p : Endpoint E) (m : C)
   | external (i : In)
 
@@ -39,8 +39,8 @@ structure StandardProgram (I : Instance E C) (τ : I.T) where
   dec : C → Option X
   enc : X → C
   Init : X → Prop
-  Admit : LocalView E C → X → InputEvent E C Input → Prop
-  H : LocalView E C → X → InputEvent E C Input → X → Prop
+  Admit : LocalView E C → X → IncomingEvent E C Input → Prop
+  H : LocalView E C → X → IncomingEvent E C Input → X → Prop
   T : LocalView E C → X → List (LocalStep E C) → X → Prop
   Rest : LocalView E C → X → Prop
   Rt : Control → Control → Prop
@@ -54,16 +54,16 @@ variable (P : StandardProgram I τ)
 
 /-- The intake fragments, from view `Λ` and state `x`, reaching view `Λk` and state `xk`, taking in the
     events `evs`. Each handler sees the view after the earlier reads. -/
-inductive Intake : LocalView E C → P.X → List (LocalStep E C) → LocalView E C → P.X → List (InputEvent E C P.Input) →
+inductive Intake : LocalView E C → P.X → List (LocalStep E C) → LocalView E C → P.X → List (IncomingEvent E C P.Input) →
     Prop
   | nil (Λ : LocalView E C) (x : P.X) : Intake Λ x [] Λ x []
   | channel {Λ : LocalView E C} {x x1 : P.X} {p : Endpoint E} {u m : C} {w : List (LocalStep E C)}
-      {Λk : LocalView E C} {xk : P.X} {evs : List (InputEvent E C P.Input)} :
+      {Λk : LocalView E C} {xk : P.X} {evs : List (IncomingEvent E C P.Input)} :
       P.Admit Λ x (.channel p m) → P.H Λ x (.channel p m) x1 →
       Intake { Λ with data := P.enc x1, incoming := setAt Λ.incoming p u } x1 w Λk xk evs →
       Intake Λ x (.read p u m :: .compute (P.enc x1) :: w) Λk xk (.channel p m :: evs)
   | external {Λ : LocalView E C} {x x1 : P.X} {i : P.Input} {w : List (LocalStep E C)}
-      {Λk : LocalView E C} {xk : P.X} {evs : List (InputEvent E C P.Input)} :
+      {Λk : LocalView E C} {xk : P.X} {evs : List (IncomingEvent E C P.Input)} :
       P.Admit Λ x (.external i) → P.H Λ x (.external i) x1 →
       Intake { Λ with data := P.enc x1 } x1 w Λk xk evs →
       Intake Λ x (.compute (P.enc x1) :: w) Λk xk (.external i :: evs)
@@ -99,7 +99,7 @@ structure FollowsGraph : Prop where
 /-- The expansion of a commit: a path of handler and transition edges. -/
 inductive Expansion : P.X → P.X → Prop
   | refl (x : P.X) : Expansion x x
-  | handler {x x1 x' : P.X} (Λ : LocalView E C) (e : InputEvent E C P.Input) :
+  | handler {x x1 x' : P.X} (Λ : LocalView E C) (e : IncomingEvent E C P.Input) :
       P.H Λ x e x1 → Expansion x1 x' → Expansion x x'
   | transition {x x1 x' : P.X} (Λ : LocalView E C) (o : List (LocalStep E C)) :
       P.T Λ x o x1 → Expansion x1 x' → Expansion x x'

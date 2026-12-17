@@ -18,7 +18,7 @@ import Entelia.Core.StandardProgram.Proofs.Paths
 
 namespace Entelia.Core
 
-open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Specialized
+open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.TypedProgram
 
 set_option linter.unusedSectionVars false
 
@@ -77,9 +77,9 @@ theorem user_external_event {Λ : LocalView E C} {x x' l : List (AdminItem N E K
     reaches was in the state it started from, or came with an external event it took in. -/
 theorem user_intake_items :
     ∀ {Λ : LocalView E C} {x : List (AdminItem N E K)} {w : List (LocalStep E C)} {Λk : LocalView E C}
-      {xk : List (AdminItem N E K)} {evs : List (InputEvent E C (List (AdminItem N E K)))},
+      {xk : List (AdminItem N E K)} {evs : List (IncomingEvent E C (List (AdminItem N E K)))},
       (A.userProgram I τ).Intake Λ x w Λk xk evs →
-      ∀ i ∈ xk, i ∈ x ∨ ∃ l, InputEvent.external l ∈ evs ∧ i ∈ l
+      ∀ i ∈ xk, i ∈ x ∨ ∃ l, IncomingEvent.external l ∈ evs ∧ i ∈ l
   | _, _, _, _, _, _, .nil _ _, _, hi => Or.inl hi
   | _, _, _, _, _, _, .channel (x1 := x1) _ hh hrest, i, hi => by
     have hx : x1 = _ := hh
@@ -102,7 +102,7 @@ theorem user_intake_items :
 theorem user_write_request {Λ : LocalView E C} {w : List (LocalStep E C)} (hB : (A.userProgram I τ).Translation Λ w)
     {p : Endpoint E} {d v : C} (hw : LocalStep.write p d v ∈ w) :
     p = A.e0 ∧ ∃ (x0 : List (AdminItem N E K)) (wi : List (LocalStep E C)) (Λk : LocalView E C)
-      (xk : List (AdminItem N E K)) (evs : List (InputEvent E C (List (AdminItem N E K)))),
+      (xk : List (AdminItem N E K)) (evs : List (IncomingEvent E C (List (AdminItem N E K)))),
       A.userDec Λ.data = some x0 ∧ (A.userProgram I τ).Intake Λ x0 wi Λk xk evs ∧
       ∃ i ∈ xk, A.RequestOf i v := by
   obtain ⟨x0, h0, ⟨rfl, _⟩ | ⟨wi, Λk, xk, evs, o, x', f, hi, ht, hf, rfl, _⟩⟩ := hB
@@ -141,10 +141,10 @@ theorem user_write_request {Λ : LocalView E C} {w : List (LocalStep E C)} (hB :
     contribute no item (`user_channel_event`). -/
 theorem user_provenance {Λ : LocalView E C} {w : List (LocalStep E C)} (hB : (A.userProgram I τ).Translation Λ w)
     {p : Endpoint E} {d v : C} (hw : LocalStep.write p d v ∈ w) :
-    p = A.e0 ∧ ∃ (x0 : List (AdminItem N E K)) (evs : List (InputEvent E C (List (AdminItem N E K))))
+    p = A.e0 ∧ ∃ (x0 : List (AdminItem N E K)) (evs : List (IncomingEvent E C (List (AdminItem N E K))))
       (i : AdminItem N E K), A.userDec Λ.data = some x0 ∧
       (∃ wi Λk xk, (A.userProgram I τ).Intake Λ x0 wi Λk xk evs) ∧
-      (i ∈ x0 ∨ ∃ l, InputEvent.external l ∈ evs ∧ i ∈ l) ∧ A.RequestOf i v := by
+      (i ∈ x0 ∨ ∃ l, IncomingEvent.external l ∈ evs ∧ i ∈ l) ∧ A.RequestOf i v := by
   obtain ⟨hp, x0, wi, Λk, xk, evs, h0, hi, i, hxi, hr⟩ := A.user_write_request hB hw
   exact ⟨hp, x0, evs, i, h0, ⟨wi, Λk, xk, hi⟩, A.user_intake_items hi i hxi, hr⟩
 

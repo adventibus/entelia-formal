@@ -50,7 +50,7 @@ import Entelia.CEM.WitnessPrograms
 
 namespace Entelia.CEM.Run
 
-open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Specialized
+open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.TypedProgram
 open Entelia.CEM
 
 /-! ## The instance -/

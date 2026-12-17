@@ -12,7 +12,7 @@
 -/
 
 import Entelia.Core.Contract.Provider
-import Entelia.Specialized.Proofs.ExecutionPaths
+import Entelia.TypedProgram.Proofs.ExecutionPaths
 
 namespace Entelia.Core
 
@@ -430,7 +430,7 @@ theorem spawned_child {M0 : RawState4 U E C} {s s' : DEMState W X U E C} {cre : 
     rcases Nat.lt_or_ge i lw.length with h1 | h1
     · exact h1
     · simp [List.getElem?_eq_none h1] at hi
-  refine ⟨b, hbM, ?_, by rw [hM]; exact Entelia.Specialized.path_lookup_spawn hw hti, fun r => ?_⟩
+  refine ⟨b, hbM, ?_, by rw [hM]; exact Entelia.TypedProgram.path_lookup_spawn hw hti, fun r => ?_⟩
   · rw [hM]
     exact (hall q.dual).2 (mem_childFold_spawn lw 0 [] (Nat.zero_le _) (by omega))
   · rw [hM]

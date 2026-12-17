@@ -19,7 +19,7 @@ import Entelia.CEM.Proofs.Provenance
 
 namespace Entelia.CEM
 
-open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.Specialized
+open Entelia.Foundation Entelia.Execution Entelia.Distributed Entelia.TypedProgram
 
 set_option linter.unusedSectionVars false
 
