@@ -1,9 +1,9 @@
 /-
-  Entelia SEM — Proofs of S-1, S-2 and S-3 (stage S-L2)
+  Entelia Typed Program Model — Proofs of type stability, typed creation and preservation of other executors
 
-  S-1 is proved with an invariant over every prefix of the journal (`TypeStablePrefixes`), so that it
-  survives restore: a restored state is the replay of a prefix. The invariant is a proof
-  device; it adds nothing to the SEM.
+  Type stability is proved with an invariant over every prefix of the journal (`TypeStablePrefixes`), so
+  that it survives restore: a restored state is the replay of a prefix. The invariant is a proof device; it
+  adds nothing to the Typed Program Model.
 -/
 
 import Entelia.Specialized.Proofs.ExecutionPaths
@@ -17,7 +17,7 @@ set_option linter.unusedSectionVars false
 variable {W X U E C : Type} [DecidableEq U] [DecidableEq E] [CommMonoid C]
 variable {I : Instance E C} {M0 : RawState4 U E C}
 
-/-! ## S-2 and S-3 -/
+/-! ## Typed creation and preservation of other executors -/
 
 theorem typed_creation : TypedCreation (W := W) (X := X) I M0 := by
   intro hP s s' cre w x n lw hst hconf b hb' hb
@@ -53,16 +53,16 @@ theorem other_executors_preserved : OtherExecutorsPreserved (W := W) (X := X) I 
     rw [hids, hM]
     exact ⟨hb, hd⟩
 
-/-! ## S-1 -/
+/-! ## Type stability -/
 
-/-- S-1 at the replay of a journal. -/
+/-- Type stability at the replay of a journal. -/
 def TypeStableAt (I : Instance E C) (M0 : RawState4 U E C) (A : ExecutorIdentity U → Prop) (J : List (Record U E C)) :
     Prop :=
   ∀ b c d, (identities M0 J).executor b = some c → A c → (replay M0 J).2.lookup b = some d →
     ∃ d0 τ s0, creationData M0 J c = some d0 ∧ I.dec d0 = some ⟨τ, s0⟩ ∧ I.Init τ s0 ∧
       typeOf I d = some τ
 
-/-- S-1 at the replay of every prefix of the journal. -/
+/-- Type stability at the replay of every prefix of the journal. -/
 def TypeStablePrefixes (I : Instance E C) (M0 : RawState4 U E C) (A : ExecutorIdentity U → Prop) (J : List (Record U E C)) :
     Prop :=
   ∀ i ≤ J.length, TypeStableAt I M0 A (J.take i)
@@ -208,7 +208,7 @@ theorem distributedReachable_of_conformingSteps {A : ExecutorIdentity U → Prop
   | refl => exact h1
   | step hst _ ih => obtain ⟨l, hst, _⟩ := hst; exact ih (distributedReachable_step h1 ⟨l, hst⟩)
 
-/-- S-1. -/
+/-- Type stability. -/
 theorem type_stability : TypeStability (W := W) (X := X) I M0 := by
   intro hv A hP hinit s hs b c d hb hA hd
   have hinv : ∀ s1 s2 : DEMState W X U E C, (sem I M0 A).Steps s1 s2 → DEMReachable I.ℓ M0 s1 →

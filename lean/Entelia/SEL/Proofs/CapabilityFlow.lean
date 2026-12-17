@@ -1,23 +1,21 @@
 /-
-  Entelia-SEL — Proofs: SEL-21 (conditional capability flow)
-  (`spec/sel.md` SEL19, SEL20)
+  Entelia-SEL — Proofs: conditional capability flow (`spec/sel.md`: Confinement, Theorems)
 
   `capability_flow`: the stated proposition `CapabilityFlow`.
 
-  The invariant is over replayed states, not DEM states: at every trace index `j` of the
-  segment, in the replay of every prefix of the journal at least as long as the journal at
-  `t₀` (with that prefix's executor identities), every end of a `K_j` channel is owned by an
-  `H_j` executor. The state at `j` is the replay of the whole journal (E-I), so the invariant
-  gives the claim; a restore to `i` keeps the journal's prefix of length `i`, so its replayed
-  state is one the invariant already covers. Rights, generations and issued identities play no
-  part.
+  The invariant is over replayed states, not states of the Distributed Execution Model: at every
+  trace index `j` of the segment, in the replay of every prefix of the journal at least as long as
+  the journal at `t₀` (with that prefix's executor identities), every end of a `K_j` channel is
+  owned by an `H_j` executor. The state at `j` is the replay of the whole journal, so the invariant
+  gives the claim; a restore to `i` keeps the journal's prefix of length `i`, so its replayed state
+  is one the invariant already covers. Rights, generations and issued identities play no part.
 
-  * Freshness (CEM G3, under `InitialNames`): a name a commit at `j` allocates is
-    `(x, n, 1 + i)` for the commit's right `(x, n)` (canonical names), and is live in the
-    replay of no prefix of the journal at `j` (`alloc_not_live_prefix`); no two commits of the
-    run allocate the same name (`alloc_once`, from `commit_at_most_once`). So a channel that
-    enters `K` at `j` is live in none of the replayed states the invariant covers at `j`, and
-    a channel of `K_j` is not allocated again at `j`.
+  * Freshness (freshness of prescribed names, under `InitialNames`): a name a commit at `j`
+    allocates is `(x, n, 1 + i)` for the commit's right `(x, n)` (canonical names), and is live in
+    the replay of no prefix of the journal at `j` (`alloc_not_live_prefix`); no two commits of the
+    run allocate the same name (`alloc_once`, from `commit_at_most_once`). So a channel that enters
+    `K` at `j` is live in none of the replayed states the invariant covers at `j`, and a channel of
+    `K_j` is not allocated again at `j`.
   * One commit: along its realized path (only the actor acts), every end of a `K_{j+1}`
     channel is owned by an executor whose identity after the commit is in `H_{j+1}`. A
     transfer to another executor leaves the end with it to the end of the commit, where the
@@ -47,8 +45,8 @@ local notation "C" => MessageMultiset Msg
 
 /-! ## Freshness of allocated names -/
 
-/-- G3 over journal prefixes: under a held right `(x, n)`, no name `(x, n, i)` is live in the
-    replay of any prefix of the journal. -/
+/-- Freshness of prescribed names over journal prefixes: under a held right `(x, n)`, no name
+    `(x, n, i)` is live in the replay of any prefix of the journal. -/
 theorem prescribed_names_fresh_prefix {ℓ : C → C → Prop} {M0 : RawState4 U E C} (hN : InitialNames M0)
     {s : DEMState W X U E C} (h : CEMReachable ℓ M0 s) {cre : ExecutorIdentity U} {r : Right W X E C}
     (hr : s.right cre = some r) (m i : Nat) :
@@ -60,7 +58,9 @@ theorem prescribed_names_fresh_prefix {ℓ : C → C → Prop} {M0 : RawState4 U
     cases hy
     exact Nat.lt_irrefl _ (hlt cre r hr rfl)
 
-/-- Consecutive CEM transitions from `stateFrom s tr k` to `stateFrom s tr j`, `k ≤ j`. -/
+/-- Consecutive Concrete Execution Model transitions from `stateFrom s tr k` to `stateFrom s tr j`,
+    `k ≤ j`.
+-/
 theorem traceFrom_steps_between {ℓ : C → C → Prop} {M0 : RawState4 U E C} :
     ∀ {s : DEMState W X U E C} {tr : List (TraceStep W X U E C)}, TraceFrom ℓ M0 s tr →
       ∀ k j, k ≤ j → (cem ℓ M0).Steps (stateFrom s tr k) (stateFrom s tr j)
@@ -97,7 +97,8 @@ theorem alloc_not_live_prefix (hrun : RunHypotheses ℓ M0 tr) (hN : InitialName
   obtain ⟨r, hr, rfl, rfl, rfl⟩ := alloc_step_name hrun hcan hj hl hi he
   exact prescribed_names_fresh_prefix hN (coreRun_reachable hrun.1 j) hr m _
 
-/-- No two commits of a run allocate the same name (G3 over the whole run). -/
+/-- No two commits of a run allocate the same name (freshness of prescribed names over the whole
+    run). -/
 theorem alloc_once (hrun : RunHypotheses ℓ M0 tr) (hcan : CanonicalNamesAll tr) {k j : Nat} (hkj : k < j)
     {st : TraceStep W X U E C} {cre : ExecutorIdentity U} {w : W} {x : X} {n : Nat} {lw : List (LocalStep E C)}
     (hk : tr[k]? = some st) (hl : st.label = .commit cre w x n lw) {i : Nat} {sl : LocalStep E C}
@@ -119,9 +120,10 @@ theorem alloc_once (hrun : RunHypotheses ℓ M0 tr) (hcan : CanonicalNamesAll tr
 
 /-! ## Journals and steps -/
 
-/-- How one CEM transition changes the EM state: not at all (acquire, release, revoke), by an
-    empty commit (journal extended, resources and identities kept), by a non-empty commit
-    (journal extended by one record), or by a restore (journal cut to a prefix). -/
+/-- How one Concrete Execution Model transition changes the state of the Atomic Execution Model: not
+    at all (acquire, release, revoke), by an empty commit (journal extended, resources and
+    identities kept), by a non-empty commit (journal extended by one record), or by a restore
+    (journal cut to a prefix). -/
 theorem cemStep_journal {s s' : DEMState W X U E C} {l : Label W X U E C} (h : CEMStep ℓ M0 s l s') :
     s'.k = s.k ∨
     (∃ cre w x n, l = .commit cre w x n [] ∧ s'.k.M = s.k.M ∧
@@ -356,9 +358,9 @@ theorem commit_confined (hrun : RunHypotheses ℓ M0 tr) (hN : InitialNames M0) 
   intro e σ c he ⟨b, hbid, hb⟩
   exact hpath t.length (Nat.le_refl _) ⟨e, σ⟩ he b (by rw [List.take_length, ← hM]; exact hb) c hbid
 
-/-! ## SEL-21 -/
+/-! ## Conditional capability flow -/
 
-/-- **SEL-21 (conditional capability flow)**, the stated proposition `CapabilityFlow`. -/
+/-- **Conditional capability flow**, the stated proposition `CapabilityFlow`. -/
 theorem capability_flow (ℓ : C → C → Prop) (M0 : RawState4 U E C) : CapabilityFlow (W := W) ℓ M0 := by
   intro tr t₀ Kp Hp hrun hN hcan ht₀ hK0 hH0 hmono hKin hsteps _ hrest
   -- the journal at `t₀`
@@ -447,7 +449,7 @@ theorem capability_flow (ℓ : C → C → Prop) (M0 : RawState4 U E C) : Capabi
         rw [hJ, List.take_append_of_le_length hi]
       rcases cemStep_journal hstep with hk | ⟨cre, w, x, n, hl, hM, hid, rec, hJ⟩ |
           ⟨cre, w, x, n, lw, hl, hne, rec, hJ⟩ | ⟨i0, hl, hJ⟩
-      · -- acquire, release, revoke: the EM state is kept
+      · -- acquire, release, revoke: the state of the Atomic Execution Model is kept
         rw [hpre, hpost] at hk
         refine ⟨by rw [hk]; exact hPre, by rw [hk]; exact hLen, fun i hi1 hi2 => ?_⟩
         rw [hk] at hi2

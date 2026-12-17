@@ -1,8 +1,9 @@
 /-
   Entelia-Core — Proofs: positions of a Core run
 
-  A transition at index `j` of a Core run goes from the state after `j` transitions to the
-  state after `j + 1`, and is a CEM transition; every state of the run is valid (EM S2).
+  A transition at index `j` of a Core run goes from the state after `j` transitions to the state after
+  `j + 1`, and is a Concrete Execution Model transition; every state of the run is valid (validity of
+  reachable states).
 -/
 
 import Entelia.Core.Contract.Trace
@@ -31,8 +32,8 @@ theorem traceFrom_at {ℓ : C → C → Prop} {M0 : RawState4 U E C} :
     simp only [List.getElem?_cons_succ] at h
     exact traceFrom_at htr h
 
-/-- The transition at index `j` of a Core run: from `stateAt j` to `stateAt (j + 1)`, a CEM
-    transition. -/
+/-- The transition at index `j` of a Core run: from `stateAt j` to `stateAt (j + 1)`, a Concrete Execution
+    Model transition. -/
 theorem coreRun_at {ℓ : C → C → Prop} {M0 : RawState4 U E C} {tr : List (TraceStep W X U E C)}
     (h : CoreRun ℓ M0 tr) {j : Nat} {st : TraceStep W X U E C} (hj : tr[j]? = some st) :
     st.pre = stateAt M0 tr j ∧ st.post = stateAt M0 tr (j + 1) ∧ CEMStep ℓ M0 st.pre st.label st.post :=

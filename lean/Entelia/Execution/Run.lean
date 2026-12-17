@@ -1,5 +1,5 @@
 /-
-  Entelia EM — A concrete run (stage E-L5, `spec/execution.md` E10)
+  Entelia Atomic Execution Model — A concrete run (`spec/execution.md`: the Lean formalization)
 
   `U = E = C = ℕ`, `ℓ` = increment. One executor `0` with data `10` and no channel.
   1. `0` spawns `1`, duplicates the connection, computes and writes: one execution.
@@ -8,10 +8,10 @@
   4. Restore to the first two records (generation `1`).
   5. `0` closes channel `1` and spawns `3` on a new channel named `1` again.
   6. `1` gives up its last endpoint and leaves.
-  7. `3` finds nothing to do and commits the empty execution on its context (E12.3).
+  7. `3` finds nothing to do and commits the empty execution on its context.
   8. `0` writes `2` toward `3`.
-  The run is `EMReachable` and every state is `Valid_E` (E-S2). The channel name `1` carries
-  three different identities, and the discarded one is never resolved again.
+  The run is `EMReachable` and every state is `Valid_E` (validity of reachable states). The channel name `1`
+  carries three different identities, and the discarded one is never resolved again.
 -/
 
 import Entelia.Execution.Proofs.Worker
@@ -109,7 +109,7 @@ theorem run : (em inc M0).Steps (init M0) k6 :=
   .step (Or.inl ⟨0, w3, commit3⟩) <| .step (Or.inr (Or.inr ⟨2, restore4⟩)) <|
   .step (Or.inl ⟨0, w5, commit5⟩) <| .single (Or.inl ⟨1, w6, commit6⟩)
 
-/-- Every state of the run is valid (E-S2, non-vacuously). -/
+/-- Every state of the run is valid (validity of reachable states, non-vacuously). -/
 theorem run_valid : ValidE inc M0 k6 := reachable_valid valid_M0 k6 run
 
 /-- The name `1` denotes three different channels, with three identities: the first
@@ -120,8 +120,8 @@ theorem name_reuse :
     (identities M0 k5.J).channel 1 = some (.allocated 1 3 2) := by
   refine ⟨rfl, rfl, rfl⟩
 
-/-- After the restore, the discarded identity resolves to nothing; record 3 now has
-    generation `1`, so `at(0, 3, 2)` cannot denote its allocation (E-D3). -/
+/-- After the restore, the discarded identity resolves to nothing; record 3 now has generation `1`, so
+    `at(0, 3, 2)` cannot denote its allocation (identity safety). -/
 theorem discarded_unresolved : ∀ e, (identities M0 k6.J).channel e ≠ some (.allocated 0 3 2) := by
   intro e h
   obtain ⟨j, hj, hg, _⟩ := identities_channel_allocated h
@@ -137,7 +137,7 @@ theorem final_identities :
     (identities M0 k6.J).executor 3 = some (.allocated 1 3 2) ∧ (identities M0 k6.J).executor 2 = none := by
   refine ⟨rfl, rfl, rfl, rfl⟩
 
-/-! ## Worker semantics (E12): an empty execution, then a change by another executor -/
+/-! ## Worker semantics: an empty execution, then a change by another executor -/
 
 /-- The context of `3` at `k6`: data `0`, endpoint `1⁺`, nothing incoming. -/
 def V3 : Context Nat Nat := ⟨0, k6.M.1.ownedEndpoints 3, incomingPayloads k6.M.1 3⟩
@@ -165,7 +165,7 @@ theorem executable6 : Executable M0 k6 3 :=
     have : lastDeclaredContext (.allocated 1 3 2) k6.J = (none : Option (Context Nat Nat)) := rfl
     rw [this] at h; cases h⟩
 
-/-- After it, `3` is not executable: its context is the declared one (E-X1). -/
+/-- After it, `3` is not executable: its context is the declared one (executability after a commit). -/
 theorem not_executable7 : ¬ Executable M0 k7 3 := fun h =>
   ((executable_after_empty_commit (M0 := M0) k6 k7 3 V3 emptyCommit7).1 h) rfl
 

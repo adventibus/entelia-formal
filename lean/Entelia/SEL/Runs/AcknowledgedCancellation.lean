@@ -1,5 +1,5 @@
 /-
-  Entelia-SEL — run: cancelling an accepted input by acknowledgement (`spec/sel.md` SEL7.3 I0)
+  Entelia-SEL — run: cancelling an accepted input by acknowledgement (`spec/sel.md`: key retention)
 
   The acknowledging User executor witness (`AcknowledgingUserWitness`) on a history of two of its
   commits, with keys in `ℕ` and acknowledgements that are watermarks: `ack(n)` acknowledges every
@@ -9,9 +9,9 @@
   - Commit 0 admits `req(1)`: the key `1` gets the entry `accepted(req(1))`.
   - Commit 1 admits `ack(2)`: it becomes the recorded acknowledgement and retires the keys below
     `2`; the entry of `1`, accepted and never dispatched, is removed (the request is cancelled).
-  The two commits satisfy I0–I4 (`contract`, by `AcknowledgingUserWitness.satisfies_contract`).
-  Computed: the entry is removed and the key retired (`request_cancelled`), and `req(1)` is not
-  admitted again (`readmission_refused`).
+  The two commits satisfy the User Executor contract (`contract`, by
+  `AcknowledgingUserWitness.satisfies_contract`). Computed: the entry is removed and the key retired
+  (`request_cancelled`), and `req(1)` is not admitted again (`readmission_refused`).
 -/
 
 import Entelia.SEL.Witness.AcknowledgingUser
@@ -127,7 +127,7 @@ theorem conforms_1 : (WU.program I Ty.user).Translation c1.view c1.steps :=
       (.nil _ _),
     .inl ⟨rfl, rfl, by simp⟩, .inl ⟨rfl, by simp⟩, rfl, _, by simp [c1], trivial, trivial, rfl⟩⟩
 
-/-- **I0–I4 on the history** (`AcknowledgingUserWitness.satisfies_contract`). -/
+/-- **The User Executor contract on the history** (`AcknowledgingUserWitness.satisfies_contract`). -/
 theorem contract : WU.executor.Contract h :=
   AcknowledgingUserWitness.satisfies_contract (I := I) (τ := Ty.user) userDec_enc (userDec_enc x0) linked
     (by

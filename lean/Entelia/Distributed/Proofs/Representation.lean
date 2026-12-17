@@ -1,14 +1,14 @@
 /-
-  Entelia DEM — Proofs: the Store's representation realizes the DEM
-  (`spec/distributed.md` D13: D-R2)
+  Entelia Distributed Execution Model — Proofs: the Store's representation realizes the Distributed
+  Execution Model (`spec/distributed.md`: exactness of the representation)
 
-  For a reachable DEM state `s` represented by `r`:
-  - completeness: every DEM transition of `s` is a `RepStep` of `r` with the same label,
-    to a representation of its target, appending the same record;
-  - soundness: every `RepStep` of `r` is a DEM transition of `s` with the same label, to a
-    state its target represents, appending the same record.
-  `RepStep` reads no journal, so the DEM is realized by a Store that keeps the representation
-  and not the journal. Two reachable states with one representation have the same
+  For a reachable Distributed Execution Model state `s` represented by `r`:
+  - completeness: every Distributed Execution Model transition of `s` is a `RepStep` of `r` with the same
+    label, to a representation of its target, appending the same record;
+  - soundness: every `RepStep` of `r` is a Distributed Execution Model transition of `s` with the same
+    label, to a state its target represents, appending the same record.
+  `RepStep` reads no journal, so the Distributed Execution Model is realized by a Store that keeps the
+  representation and not the journal. Two reachable states with one representation have the same
   transitions, observable results and target representations (sufficiency).
 -/
 
@@ -63,7 +63,7 @@ theorem held_view_live {s : DEMState W X U E C} (hRI : RelatedInvariant ℓ M0 s
   have hL : p.channel ∈ s.k.M.1.L := ownerOf_isSome.1 (by rw [(hown p hp).1]; rfl)
   exact (hV.2.2.2.2.2.2.1 p.channel).2 hL
 
-/-- The represented arrivals agree with D4's on a held view. -/
+/-- The represented arrivals agree with those of the view relation on a held view. -/
 theorem represented_arrivals_view {r : Representation W X U E C} {s : DEMState W X U E C}
     (hR : Represents M0 r s) (hRI : RelatedInvariant ℓ M0 s) {cre : ExecutorIdentity U} {rt : Right W X E C}
     (hr : s.right cre = some rt) :
@@ -207,9 +207,9 @@ theorem emptyRight_observed {s : DEMState W X U E C} {cre : ExecutorIdentity U} 
 
 /-! ## Completeness -/
 
-/-- D-R2 (completeness): every DEM transition of a reachable represented state is a `RepStep`
-    of its representation, with the same label and appended record, to a representation of
-    the target. -/
+/-- Exactness of the representation, completeness: every Distributed Execution Model transition of a
+    reachable represented state is a `RepStep` of its representation, with the same label and appended
+    record, to a representation of the target. -/
 theorem representation_complete (hv : Valid4 M0) {s s' : DEMState W X U E C} {l : Label W X U E C}
     {r : Representation W X U E C} (hs : DEMReachable ℓ M0 s) (hR : Represents M0 r s)
     (h : DEMStep ℓ M0 s l s') :
@@ -249,9 +249,9 @@ theorem representation_complete (hv : Valid4 M0) {s s' : DEMState W X U E C} {l 
 
 /-! ## Soundness -/
 
-/-- D-R2 (soundness): every `RepStep` of the representation of a reachable state is a DEM
-    transition of the state, with the same label and appended record, to a state the target
-    represents. -/
+/-- Exactness of the representation, soundness: every `RepStep` of the representation of a reachable state
+    is a Distributed Execution Model transition of the state, with the same label and appended record, to a
+    state the target represents. -/
 theorem representation_sound (hv : Valid4 M0) {s : DEMState W X U E C} {l : Label W X U E C}
     {r r' : Representation W X U E C} {o : Option (Record U E C)} (hs : DEMReachable ℓ M0 s)
     (hR : Represents M0 r s) (h : RepStep ℓ r l o r') :
@@ -298,7 +298,7 @@ theorem representation_sound (hv : Valid4 M0) {s : DEMState W X U E C} {l : Labe
 
 /-! ## Sufficiency -/
 
-/-- D-R2 (sufficiency): two reachable states with one representation have the same
+/-- Exactness of the representation, sufficiency: two reachable states with one representation have the same
     transitions, with the same appended records, to states with one representation. -/
 theorem representation_sufficient (hv : Valid4 M0) {s1 s2 s1' : DEMState W X U E C} {l : Label W X U E C}
     {r : Representation W X U E C} (hs1 : DEMReachable ℓ M0 s1) (hs2 : DEMReachable ℓ M0 s2)
@@ -309,7 +309,7 @@ theorem representation_sufficient (hv : Valid4 M0) {s1 s2 s1' : DEMState W X U E
   obtain ⟨s2', h2, hR2', hJ2⟩ := representation_sound hv hs2 hR2 hst
   exact ⟨s2', r', o, h2, hR1', hR2', fun hl => ⟨hJ1 hl, hJ2 hl⟩⟩
 
-/-- D13: the initial state is represented. -/
+/-- The initial state is represented. -/
 theorem represents_init : Represents M0 (representationInit (W := W) (X := X) M0) (distributedInit M0) := by
   refine ⟨rfl, rfl, fun i => ?_, rfl, rfl, fun _ _ hr => by simp [distributedInit] at hr⟩
   simp only [representationInit, distributedInit, init, List.length_nil, Nat.le_zero, not_false_eq_true,
@@ -318,13 +318,13 @@ theorem represents_init : Represents M0 (representationInit (W := W) (X := X) M0
   · simp [hi]
   · simp [hi]
 
-/-- D13: `Executable_DEM` read from the representation. -/
+/-- `Executable_DEM` read from the representation. -/
 theorem executable_dem_iff_representation {r : Representation W X U E C} {s : DEMState W X U E C}
     (hR : Represents M0 r s) (hM : replay M0 s.k.J = s.k.M) {a : U} {cre : ExecutorIdentity U} :
     (Executable M0 s.k a ∧ s.right cre = none) ↔ (SummaryExecutable r.current a ∧ r.right cre = none) := by
   rw [executable_iff_summary hM, hR.current, hR.right]
 
-/-- D13: every reachable state is represented. -/
+/-- Every reachable state is represented. -/
 theorem represented_of_reachable (hv : Valid4 M0) {s : DEMState W X U E C} (hs : DEMReachable ℓ M0 s) :
     ∃ r : Representation W X U E C, Represents M0 r s := by
   suffices h : ∀ s1 s2 : DEMState W X U E C, (distributed ℓ M0).Steps s1 s2 → DEMReachable ℓ M0 s1 →
@@ -339,8 +339,8 @@ theorem represented_of_reachable (hv : Valid4 M0) {s : DEMState W X U E C} (hs :
     obtain ⟨_, r2, _, hR2, _⟩ := representation_complete hv hr1 hR1 hst
     exact ih (StateMachine.Steps.trans hr1 (.single ⟨l, hst⟩)) ⟨r2, hR2⟩
 
-/-- D-R4: when every point below the current one is forgotten, the representation keeps
-    one saved summary, the current one. -/
+/-- What the Store keeps: when every point below the current one is forgotten, the representation keeps one
+    saved summary, the current one. -/
 theorem saved_only_current {r : Representation W X U E C} {s : DEMState W X U E C} (hR : Represents M0 r s)
     (hF : ∀ i, i < s.k.J.length → s.forgotten i) (hn : ¬ s.forgotten s.k.J.length) (i : Nat) :
     r.saved i = if i = s.k.J.length then some (summarize M0 s.k.J) else none := by

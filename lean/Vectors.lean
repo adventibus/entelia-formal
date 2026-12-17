@@ -1,19 +1,21 @@
 /-
   Entelia reference — generator of execution vectors
 
-  Not part of the specification and not imported by the library. It writes CEM runs as data in the
-  Engine's run-vector format, for conformance tests that the implementation repositories run.
+  Not part of the specification and not imported by the library. It writes runs of the Concrete
+  Execution Model as data in the Engine's run-vector format, for conformance tests that the
+  implementation repositories run.
 
       lake env lean --run Vectors.lean <directory> <first seed> <count> <commands per run>
 
   A run is chosen by a fixed pseudorandom sequence of its seed, so the same arguments give the same
   files. The choice decides nothing about correctness:
-  * every accepted command is a transition computed by `State.next`, hence a CEM transition
-    (`next_sound`), and its expected record and view are read from the computed state;
-  * every refused command satisfies `State.refuses`, hence no DEM transition has its label
-    (`refuses_sound`); the reason given is which premise fails;
+  * every accepted command is a transition computed by `State.next`, hence a Concrete Execution
+    Model transition (`next_sound`), and its expected record and view are read from the computed
+    state;
+  * every refused command satisfies `State.refuses`, hence no Distributed Execution Model transition
+    has its label (`refuses_sound`); the reason given is which premise fails;
   * a command for which neither holds is not written.
-  The runs use the instance of `cem.md` K2 (free multisets, computation unrestricted), from `m0`.
+  The runs use the concrete instance (free multisets, computation unrestricted), from `m0`.
 -/
 
 import Entelia.Reference.Executable
@@ -61,7 +63,7 @@ theorem valid_M0 : Valid4 M0 := by
   rintro ⟨⟨c, s⟩, hp⟩
   rcases live_M0 hp with h | h | h <;> cases h <;> cases s <;> revert hp <;> decide +kernel
 
-/-- What a written run is: if the commands run, they are a CEM run from `M0`. -/
+/-- What a written run is: if the commands run, they are a Concrete Execution Model run from `M0`. -/
 theorem written_run {cs : List Cmd} {ss : List S} (h : run M0 names0 (initial M0) cs = some ss) :
     CoreRun (fun _ _ => True) M0 (traceOf (initial M0) cs ss) :=
   run_sound (fun _ _ => trivial) valid_M0 names0_complete h

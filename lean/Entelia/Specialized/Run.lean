@@ -1,16 +1,16 @@
 /-
-  Entelia SEM — A concrete run (stage S-L3, `spec/specialized.md` S8)
+  Entelia Typed Program Model — A concrete run (`spec/specialized.md`: Lean formalization)
 
-  The DEM run (`Distributed/Run.lean`) read under an SEM instance with two types. Data
-  `d ≠ 0` decode as type `even` or `odd` by parity, with state `d`; `0` is untyped. Initial
-  states are those `≤ 9`. Each type's program allows the empty execution and every local
-  execution that keeps its type and spawns only typed initial states.
+  The Distributed Execution Model run (`Distributed/Run.lean`) read under a Typed Program Model instance
+  with two types. Data `d ≠ 0` decode as type `even` or `odd` by parity, with state `d`; `0` is untyped.
+  Initial states are those `≤ 9`. Each type's program allows the empty execution and every local execution
+  that keeps its type and spawns only typed initial states.
 
-  `A = {1, 3, 2}` (the identities `initial 1`, `initial 3` and `allocated 0 4 2`, the child). Executor
-  `0` is outside `A` and does not conform: its read and compute turn `5` (odd) into `6`
-  (even). The commit by `0` that creates the child conforms, as S3.2 requires. The run
-  conforms for `A`, includes an empty commit of `3` and ends with a restore; S-1 holds in
-  it, the child is created typed (S-2), and `1`'s data are untouched by `0`'s commit (S-3).
+  `A = {1, 3, 2}` (the identities `initial 1`, `initial 3` and `allocated 0 4 2`, the child). Executor `0`
+  is outside `A` and does not conform: its read and compute turn `5` (odd) into `6` (even). The commit by
+  `0` that creates the child conforms, as a conforming run requires. The run conforms for `A`, includes an
+  empty commit of `3` and ends with a restore; type stability holds in it, the child is created typed (typed
+  creation), and `1`'s data are untouched by `0`'s commit (preservation of other executors).
 -/
 
 import Entelia.Specialized.Proofs.Guarantees
@@ -182,7 +182,7 @@ theorem conforming_of_outside {s s' : S} {cre : ExecutorIdentity Nat} {w x n : N
 theorem executor0_not_in_A : ¬ A cre0 := by
   rintro (h | h | h) <;> simp [cre0, cre1, cre3, cre2] at h
 
-/-- The DEM run conforms for `A`, through the restore. -/
+/-- The Distributed Execution Model run conforms for `A`, through the restore. -/
 theorem run_conforming : ConformingReachable I0 M0 A s20 := by
   exact .step ⟨_, step1, conforming_of_not_commit fun _ _ _ _ _ => by simp⟩ <|
     .step ⟨_, step2, conforming_of_conformingCommit conforming_step2⟩ <|
@@ -220,7 +220,7 @@ theorem prefix10_conforming : ConformingReachable I0 M0 A s10 :=
 
 /-! ### The guarantees on the run -/
 
-/-- S-1 on the run, after the restore: every executor of `A` decodes with the type of its
+/-- Type stability on the run, after the restore: every executor of `A` decodes with the type of its
     creation. -/
 theorem type_stable_after_restore :
     ∀ b c d, (identities M0 s20.k.J).executor b = some c → A c → s20.k.M.2.lookup b = some d →
@@ -228,8 +228,8 @@ theorem type_stable_after_restore :
         typeOf I0 d = some τ :=
   type_stability (W := Nat) (X := Nat) valid_M0 A wellFormed initiallyTyped s20 run_conforming
 
-/-- S-1 for the live child, before it ends: created with `4`, of type `even`, and its data
-    still `even`, although the executor outside `A` that created it changed its own type. -/
+/-- Type stability for the live child, before it ends: created with `4`, of type `even`, and its data still
+    `even`, although the executor outside `A` that created it changed its own type. -/
 theorem child_typed :
     s10.k.M.2.lookup 2 = some 4 ∧ (identities M0 s10.k.J).executor 2 = some cre2 ∧
       ∃ d0 τ s0, creationData M0 s10.k.J cre2 = some d0 ∧ I0.dec d0 = some ⟨τ, s0⟩ ∧
@@ -239,14 +239,15 @@ theorem child_typed :
   exact ⟨hl, hi, type_stability (W := Nat) (X := Nat) valid_M0 A wellFormed initiallyTyped s10 prefix10_conforming 2 cre2 4
     hi (Or.inr (Or.inr rfl)) hl⟩
 
-/-- S-2 on the run: the child is created by a conforming commit of `0` with the data of its
-    local spawn, a typed initial state. -/
+/-- Typed creation on the run: the child is created by a conforming commit of `0` with the data of its local
+    spawn, a typed initial state. -/
 theorem child_created :
     ∃ v e σ, LocalStep.spawn v e σ ∈ lw0b ∧ s7.k.M.2.lookup 2 = some v ∧ TypedInitialData I0 v :=
   typed_creation (W := Nat) (X := Nat) (I := I0) (M0 := M0) wellFormed s6 s7 cre0 0 0 1 lw0b step7 conforming_step7 2
     (by decide) (by decide)
 
-/-- S-3 on the run: the non-conforming commit of `0` leaves `1` with its identity and data. -/
+/-- Preservation of other executors on the run: the non-conforming commit of `0` leaves `1` with its
+    identity and data. -/
 theorem others_kept : (identities M0 s5.k.J).executor 1 = some cre1 ∧ s5.k.M.2.lookup 1 = some 7 :=
   other_executors_preserved (W := Nat) (X := Nat) (I := I0) (M0 := M0) s4 s5 cre0 0 0 0 lw0a step5 1 cre1 7
     (by decide) (by decide) (by decide)

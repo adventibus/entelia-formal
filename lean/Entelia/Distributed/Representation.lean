@@ -1,11 +1,12 @@
 /-
-  Entelia DEM — the Store's representation (`spec/distributed.md` D7, D13)
+  Entelia Distributed Execution Model — the Store's representation (`spec/distributed.md`: durability,
+  restorable points and the Store's representation)
 
-  What a Store keeps instead of the journal: the summary of the history (E13), the
-  generation, a summary at each restorable point, the rights, the issued identities, and the
-  accumulated arrivals of each held right. `RepStep` is the DEM read on this representation:
-  none of its premises or effects reads a journal. `Represents M₀ r s` says that `r` is the
-  representation of the DEM state `s`.
+  What a Store keeps instead of the journal: the summary of the history, the generation, a summary at each
+  restorable point, the rights, the issued identities, and the accumulated arrivals of each held right.
+  `RepStep` is the Distributed Execution Model read on this representation: none of its premises or effects
+  reads a journal. `Represents M₀ r s` says that `r` is the representation of the Distributed Execution
+  Model state `s`.
 -/
 
 import Entelia.Distributed.Arrivals
@@ -16,9 +17,9 @@ namespace Entelia.Distributed
 
 open Entelia.Foundation Entelia.Execution
 
-/-- D13: the representation of a DEM state. `saved i` is the summary at the restorable point
-    `i`, and `none` at a point that is not restorable. `arrivals cre p` is the accumulated
-    arrivals of the right held by `cre` at the endpoint `p`. -/
+/-- The representation of a Distributed Execution Model state. `saved i` is the summary at the restorable
+    point `i`, and `none` at a point that is not restorable. `arrivals cre p` is the accumulated arrivals of
+    the right held by `cre` at the endpoint `p`. -/
 structure Representation (W X U E C : Type) where
   current : Summary U E C
   generation : Nat
@@ -29,7 +30,7 @@ structure Representation (W X U E C : Type) where
 
 variable {W X U E C : Type} [DecidableEq U] [DecidableEq E] [CommMonoid C]
 
-/-- D13: the representation of the initial state. -/
+/-- The representation of the initial state. -/
 def representationInit (M0 : RawState4 U E C) : Representation W X U E C where
   current := summarize M0 []
   generation := 0
@@ -38,9 +39,8 @@ def representationInit (M0 : RawState4 U E C) : Representation W X U E C where
   issued _ := False
   arrivals _ _ := 0
 
-/-- D13: the representation after a record `rec` is appended, with the rights `right'`. Each
-    held right's arrivals are extended by `rec` (`arrivalsStep`), and the new position is
-    restorable. -/
+/-- The representation after a record `rec` is appended, with the rights `right'`. Each held right's
+    arrivals are extended by `rec` (`arrivalsStep`), and the new position is restorable. -/
 def representationAppend (r : Representation W X U E C) (rec : Record U E C)
     (right' : ExecutorIdentity U → Option (Right W X E C)) : Representation W X U E C :=
   let current' := summaryStep r.current rec
@@ -54,8 +54,8 @@ def representationAppend (r : Representation W X U E C) (rec : Record U E C)
       | some rt => arrivalsStep (r.arrivals c) rt.observedAt r.current.length c current'.identities.channel rec p
       | none => r.arrivals c p }
 
-/-- D13: the DEM transitions on the representation. The observable result of a commit is the
-    record it appends (`some rec`); the other transitions append none. -/
+/-- The Distributed Execution Model transitions on the representation. The observable result of a commit is
+    the record it appends (`some rec`); the other transitions append none. -/
 inductive RepStep (ℓ : C → C → Prop) :
     Representation W X U E C → Label W X U E C → Option (Record U E C) → Representation W X U E C → Prop where
   | acquire {r : Representation W X U E C} {cre : ExecutorIdentity U} {w : W} {x : X} {a : U} :
@@ -102,9 +102,9 @@ inductive RepStep (ℓ : C → C → Prop) :
       i ≤ r.current.length →
       RepStep ℓ r (.forget i) none { r with saved := setAt r.saved i none }
 
-/-- D13: `r` represents the DEM state `s`: the summary of its history, its generation, the
-    summary of each restorable point and nothing at the others, its rights and issued
-    identities, and the arrivals of each held right at every endpoint of a live channel. -/
+/-- `r` represents the Distributed Execution Model state `s`: the summary of its history, its generation,
+    the summary of each restorable point and nothing at the others, its rights and issued identities, and
+    the arrivals of each held right at every endpoint of a live channel. -/
 structure Represents (M0 : RawState4 U E C) (r : Representation W X U E C) (s : DEMState W X U E C) : Prop where
   current : r.current = summarize M0 s.k.J
   generation : r.generation = s.k.η
@@ -115,9 +115,9 @@ structure Represents (M0 : RawState4 U E C) (r : Representation W X U E C) (s : 
   arrivals : ∀ cre rt, s.right cre = some rt → ∀ p, ((identities M0 s.k.J).channel p.channel).isSome →
     r.arrivals cre p = arrivals s.k.J rt.observedAt cre (identities M0 s.k.J).channel p
 
-/-- D13: two representations agree on views: they are equal but for arrivals, which agree at
-    the endpoints of each held right's view. Arrivals elsewhere, and those of an executor
-    identity with no right, are not compared. -/
+/-- Two representations agree on views: they are equal but for arrivals, which agree at the endpoints of
+    each held right's view. Arrivals elsewhere, and those of an executor identity with no right, are not
+    compared. -/
 structure Representation.AgreeOnViews (r1 r2 : Representation W X U E C) : Prop where
   current : r1.current = r2.current
   generation : r1.generation = r2.generation
@@ -126,9 +126,8 @@ structure Representation.AgreeOnViews (r1 r2 : Representation W X U E C) : Prop 
   issued : r1.issued = r2.issued
   arrivals : ∀ cre rt, r1.right cre = some rt → ∀ p, rt.view.owned p → r1.arrivals cre p = r2.arrivals cre p
 
-/-- D13: `r` represents `s` on views: as `Represents`, with the arrivals of each held right
-    required only at the endpoints of its view, and none for an executor identity with no
-    right. -/
+/-- `r` represents `s` on views: as `Represents`, with the arrivals of each held right required only at the
+    endpoints of its view, and none for an executor identity with no right. -/
 structure RepresentsOnViews (M0 : RawState4 U E C) (r : Representation W X U E C) (s : DEMState W X U E C) :
     Prop where
   current : r.current = summarize M0 s.k.J

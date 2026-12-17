@@ -1,14 +1,14 @@
 /-
-  Entelia-Core — Proofs: the system composition theorem (`spec/core.md` C6.4, steps 1–5)
+  Entelia-Core — Proofs: the system composition theorem (`spec/core.md`: the composition unit, steps 1–5)
 
   Discovery, provisioning and the environment compose, from the role theorems and the roles'
   contracts at the observation points:
-  * the registry's and the provider's effect commits are found from their own ok-answers in
-    their own retained histories (X1, policy conformance), with the accepted read;
-  * R-5/R-5′ (`discovery_correctness`) connect the requester and the service by the looked-up
-    channel; V-1/V-2 (`provisioning_correctness`) and V-2′ (`child_counterparts`) give the
-    child, its data and the handover end; X4.1 (`environment_delivery_correctness`) gives the
-    delivered endpoints; `composition_unit` gives the rest;
+  * the registry's and the provider's effect commits are found from their own ok-answers in their own
+    retained histories (policy-conforming answers), with the accepted read;
+  * discovery by lookup, and of a retained peer (`discovery_correctness`), connects the requester and the
+    service by the looked-up channel; `provisioning_correctness` and `child_counterparts` give the child,
+    its data and the handover end; `environment_delivery_correctness` gives the delivered endpoints;
+    `composition_unit` gives the rest;
   * discovery feeds provisioning: the requester receives `gL` in the lookup commit, which
     precedes the provisioning commit (temporal order), and keeps it (retention), so it holds
     `gL` when the provider transfers `g` over `ḡL`;
@@ -113,14 +113,14 @@ theorem transfer_by_owner {ℓ : C → C → Prop} {M0 : RawState4 U E C} {tr : 
     rw [hk] at this
     exact absurd (Option.some.inj this) he
 
-/-- C6.4, steps 1–5 (`SystemComposition`). -/
+/-- The composition unit, steps 1–5 (`SystemComposition`). -/
 theorem system_composition {N K : Type} (I : Instance E C) (T : I.T → Prop) (M0 : RawState4 U E C)
     (π : Protocol E Msg) (ρE : EnvironmentInterpretation E C) (Rg : Registry.Role N K E Msg)
     (P : Provider.Role E Msg) : SystemComposition (W := W) I T M0 π ρE Rg P := by
   intro tr creA creReg creP creB creR cb0 jL mL nL gL jP mP g j4 j5 j d hrun hcan hRc hreq
     ⟨moL, hansL⟩ hLC hPc hPreq ⟨moP, hansP⟩ hPC hKA hch hconf hP4 h45 h5j hAg hdel hH2 hKB hB5
     hconfB hacc hRd hBd hkept
-  -- 1. discovery: the registry's own answer, grounded (X1), and R-5/R-5′
+  -- 1. discovery: the registry's own answer, grounded (policy-conforming answers), and discovery by lookup
   have hdisc : ∃ jR, jR < jL ∧
       (∃ (ro : MessageOccurrence Msg), ∃ Λ, ReadOccurrence (retainedHistory creReg (tr.take jL)) ro cb0 ∧
         ro.message = mL ∧ viewAt (retainedHistory creReg (tr.take jL)) ro.step = some Λ ∧
@@ -154,7 +154,7 @@ theorem system_composition {N K : Type} (I : Instance E C) (T : I.T → Prop) (M
       (hPent n q hreqn hent)
     exact ⟨cL.traceIndex, hltL, ⟨ro, Λ, hr, hm, hv, hal⟩, h1, h2, h3⟩
   obtain ⟨jR, hRL, hreadL, hAgR, hPgR, hfresh⟩ := hdisc
-  -- 2. provisioning: the provider's own answer, grounded (X1)
+  -- 2. provisioning: the provider's own answer, grounded (policy-conforming answers)
   obtain ⟨ro, hr, hm, -, ⟨Λ, hv, hacc2⟩, k, cP, S, -, -, hk, i, q, v, acc, hand, heff⟩ :=
     hPc.1 moP gL.dual mP [g] hansP hPreq
   cases hand with
@@ -173,12 +173,12 @@ theorem system_composition {N K : Type} (I : Instance E C) (T : I.T → Prop) (M
   have hg : g = hd.requesterEnd := (List.cons.inj hNg).1
   subst hg
   have hgh : hd.requesterEnd.dual = hd.childEnd := rfl
-  -- V-1, V-2: the child, its data, its endpoints
+  -- the provisioned child, its data and its initial capabilities
   obtain ⟨hprov, htyped, b, hbq, hbdom, hbv, hbown⟩ :=
     provisioning_correctness (W := W) I T M0 _ P tr creP cP.traceIndex cP.view cP.steps mP
       (some gL.dual) [hd.requesterEnd] S i q v acc (some hd) hrun (hcan creP) hcomP heff hch
       (hconf _ _ _ hcomP)
-  -- V-2′: `A` receives the handover end
+  -- handover: `A` receives the handover end
   obtain ⟨-, -, hhand⟩ := child_counterparts (W := W) I.ℓ M0 _ P tr creP cP.traceIndex cP.view
     cP.steps mP (some gL.dual) [hd.requesterEnd] S i q v acc (some hd) hrun (hcan creP) hcomP heff hnoP
   have hA1 : OwnerIs M0 (stateAt M0 tr (cP.traceIndex + 1)) creA hd.requesterEnd :=
@@ -214,7 +214,7 @@ theorem system_composition {N K : Type} (I : Instance E C) (T : I.T → Prop) (M
     · obtain ⟨a0, ha0, -⟩ := hAgL
       rw [he, h1] at ha0
       exact Nat.not_succ_le_self _ (alloc_le_length ha0)
-  -- X4.1: the delivered endpoints
+  -- environment delivery: the delivered endpoints
   obtain ⟨ΛA, lwA, r, hcomA, hdelv, hund, hRr⟩ := hdel
   have hB4 : OwnerIs M0 (stateAt M0 tr j4) cre0 hd.requesterEnd.dual :=
     hKB cre0 (cP.traceIndex + 1) j4 h14 h4j hB1
@@ -233,7 +233,7 @@ theorem system_composition {N K : Type} (I : Instance E C) (T : I.T → Prop) (M
   obtain ⟨hR1, hBd1⟩ := environment_delivery_correctness (W := W) I.ℓ M0 π tr creA creR cre0 j4 ΛA lwA
     hd.requesterEnd r d hrun (hcan creA) hcomA hdelv hund hRr hB4
   have hBd1' := hBd1 hnomove
-  -- C6.4 steps 2–5
+  -- the composition unit, steps 2–5
   have hnoP' : NoOtherMove cP.steps S (Provider.providerEnds q acc (some hd) ++ [gL.dual.dual]) := by
     intro j' t h1 h2 r0 hr0
     refine hnoP j' t h1 h2 r0 ?_

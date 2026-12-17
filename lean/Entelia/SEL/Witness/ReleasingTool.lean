@@ -1,9 +1,9 @@
 /-
-  Entelia-SEL — Witness: a Tool that honours releases and reclaims closed ends
-  (`spec/sel.md` SEL3 Release, SEL4 T0–T3)
+  Entelia-SEL — Witness: a Tool that honours releases and reclaims closed ends (`spec/sel.md`: Key
+  release, the Tool contract)
 
-  A Standard Program (Core C9) with keys in `ℕ` that satisfies the Tool contract T0–T3 and uses
-  what T0 allows: it keeps the released keys of each end as one bound (`Tool.ReleaseBound`),
+  A Standard Program with keys in `ℕ` that satisfies the Tool contract and uses what record
+  retention allows: it keeps the released keys of each end as one bound (`Tool.ReleaseBound`),
   removes released results, refuses released keys, and reclaims an end whose channel it closes.
   Choices of this witness, not SEL requirements:
   * one message per read step. At intake, `call(κ, q)` accepted by `Acc` on the view at that
@@ -21,15 +21,15 @@
       are dropped;
   * the record is a list read by its first entry for `(c̄, κ)`; an update prepends, a removal
     filters; the bounds are a list with at most one entry per end (`LowUnique`, kept by every
-    handler step, intake and transition), `0` for an end with none; a release replaces the
-    end's entry (`setLow`).
+    handler step, intake and transition), `0` for an end with none; a release replaces the end's
+    entry (`setLow`).
   The contract theorem does not depend on these representations: it reads the record through
-  `recordOf` and the bounds through `lowOf`.
-  A call queued before a close is refused afterwards because the Tool no longer holds the end.
-  That is the hypothesis `ClosedNotHeld` of the contract theorem: in the history, no view after
-  a commit that closes a channel holds an end of it. It holds for the retained history of every
-  executor on every CEM run from initial names (`closed_not_held_run`,
-  `Proofs/ClosedEnds.lean`), and the release run (`Runs/ReleaseLifetime.lean`) computes it.
+  `recordOf` and the bounds through `lowOf`. A call queued before a close is refused afterwards
+  because the Tool no longer holds the end. That is the hypothesis `ClosedNotHeld` of the contract
+  theorem: in the history, no view after a commit that closes a channel holds an end of it. It holds
+  for the retained history of every executor on every Concrete Execution Model run from initial
+  names (`closed_not_held_run`, `Proofs/ClosedEnds.lean`), and the release run
+  (`Runs/ReleaseLifetime.lean`) computes it.
 -/
 
 import Entelia.SEL.Witness.Tool
@@ -181,7 +181,7 @@ namespace ReleasingToolWitness
 
 variable (W : ReleasingToolWitness E Msg S Req Res)
 
-/-- The SEL4 Tool state of a witness state. -/
+/-- The Tool state, in the sense of the Tool contract, of a witness state. -/
 def toState (x : ReleasingState S E Req Res) : Tool.State S E Nat Req Res :=
   ⟨x.state, fun cb κ => recordOf cb κ x.record⟩
 
@@ -210,9 +210,9 @@ structure ProtocolReplies : Prop where
   uncertain : ∀ κ, W.protocol.reply (W.uncertainMessage κ) = some (κ, .uncertain)
 
 /-- The transitions (one per commit): drop the head of the queue; record it as an intent; complete
-    an intent with a result of `𝓕_T` and reply; repeat a recorded result; declare uncertainty
-    about an intent; remove a released result; close a channel none of whose ends has an intent
-    (an intent completes by a reply through its end, so the witness settles it first; T0 itself
+    an intent with a result of `𝓕_T` and reply; repeat a recorded result; declare uncertainty about
+    an intent; remove a released result; close a channel none of whose ends has an intent (an intent
+    completes by a reply through its end, so the witness settles it first; record retention itself
     allows closing with unsettled intents, which are then kept). -/
 def Transition (Λ : LocalView E C) (x : ReleasingState S E Req Res) (o : List (LocalStep E C))
     (x' : ReleasingState S E Req Res) : Prop :=
@@ -239,7 +239,7 @@ def Handler (Λ : LocalView E C) (x : ReleasingState S E Req Res) (ev : InputEve
       (∃ κ q, W.protocol.call μ = some (κ, q) ∧ W.accepts Λ p q ∧ x' = { x with queue := x.queue ++ [(p, κ, q)] }) ∨
       (∃ n, W.releaseBelow μ = some n ∧ x' = { x with low := setLow p (max (lowOf p x.low) n) x.low }))
 
-/-- SEL4: the releasing Tool witness for type `τ` of instance `I`. -/
+/-- The releasing Tool witness for type `τ` of instance `I`. -/
 def program (I : Instance E C) (τ : I.T) : StandardProgram I τ where
   X := ReleasingState S E Req Res
   Control := Unit
@@ -684,14 +684,14 @@ theorem transition_lowUnique {Λk : LocalView E C} {xk x' : ReleasingState S E R
 end ReleasingToolWitness
 
 
-/-! ## T0–T3 -/
+/-! ## The Tool contract -/
 
 namespace ReleasingToolWitness
 
 variable {W : ReleasingToolWitness E Msg S Req Res} {I : Instance E (MessageMultiset Msg)} {τ : I.T}
 
-/-- After a commit of the history closes a channel, no later commit's view holds an end of it.
-    It holds on every CEM run from initial names (`closed_not_held_run`). -/
+/-- After a commit of the history closes a channel, no later commit's view holds an end of it. It
+    holds on every Concrete Execution Model run from initial names (`closed_not_held_run`). -/
 def ClosedNotHeld (h : List (CommittedExecution E C)) : Prop :=
   ∀ (i j : Nat) ci cj (p : Endpoint E), i < j → h[i]? = some ci → h[j]? = some cj →
     Tool.ClosesChannel ci p → ¬ cj.view.owned p
@@ -721,9 +721,9 @@ theorem finalReleased_iff {cm : CommittedExecution E C} {Λ' : LocalView E C} {x
 
 theorem isIntent_intent (q : Req) : isIntent (some (Tool.Entry.intent q : Tool.Entry Req Res)) = true := rfl
 
-/-- **SEL4 (T0–T3) for the releasing Tool witness**, on a linked history of its commits from a
-    state with an empty record and queue, in which no view after a close holds an end of the
-    closed channel. -/
+/-- **The Tool contract for the releasing Tool witness**, on a linked history of its commits from a
+    state with an empty record and queue, in which no view after a close holds an end of the closed
+    channel. -/
 theorem satisfies_contract (hrep : W.ProtocolReplies) (hget : ∀ x, W.decode (W.enc x) = some x) {d0 : C}
     {x00 : ReleasingState S E Req Res} (h0 : W.decode d0 = some x00) (hR0 : x00.record = []) (hQ0 : x00.queue = [])
     {h : List (CommittedExecution E C)} (hl : Linked (some d0) h)
@@ -895,9 +895,9 @@ variable {W : ReleasingToolWitness E Msg S Req Res} {I : Instance E (MessageMult
 def Observable (W : ReleasingToolWitness E Msg S Req Res) : Prop :=
   ∀ Λ1 Λ2 : LocalView E C, Λ1.Agree Λ2 → ∀ p q, W.accepts Λ1 p q → W.accepts Λ2 p q
 
-/-- C9 validity of the releasing Tool witness: the encoding decodes and is typed, and the
-    acceptance policy is observable. Recording an intent reads only the view's endpoints; the
-    transitions spawn nothing and read nothing. -/
+/-- Validity of the releasing Tool witness as a Standard Program: the encoding decodes and is typed,
+    and the acceptance policy is observable. Recording an intent reads only the view's endpoints;
+    the transitions spawn nothing and read nothing. -/
 theorem wellFormed (hget : ∀ x, W.decode (W.enc x) = some x) (hty : ∀ x, typeOf I (W.enc x) = some τ)
     (hobs : W.Observable) : (W.program I τ).WellFormed where
   dec_enc := hget

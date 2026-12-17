@@ -1,10 +1,11 @@
 /-
-  Entelia DEM — Proofs: an event as a DEM transition (`spec/distributed.md` D15)
+  Entelia Distributed Execution Model — Proofs: an event as a Distributed Execution Model transition
+  (`spec/distributed.md`: locality of transitions and distributed executions)
 
-  The conditions under which an event, with its party's choices, is a DEM transition at a state
-  (`EventStep`): the premises of the transition of its label, for the event's own executor and
-  with its commit's record realized from that state's arrivals. They give the transition, and at
-  a reachable state a transition of the event's label to the event's effect gives them back.
+  The conditions under which an event, with its party's choices, is a Distributed Execution Model transition
+  at a state (`EventStep`): the premises of the transition of its label, for the event's own executor and
+  with its commit's record realized from that state's arrivals. They give the transition, and at a reachable
+  state a transition of the event's label to the event's effect gives them back.
 -/
 
 import Entelia.Distributed.DistributedExecution
@@ -18,7 +19,7 @@ set_option linter.unusedSectionVars false
 
 variable {W X U E C : Type} [DecidableEq U] [DecidableEq E] [CommMonoid C]
 
-/-- The event is a DEM transition at `s`, for its own executor. -/
+/-- The event is a Distributed Execution Model transition at `s`, for its own executor. -/
 def EventStep (ℓ : C → C → Prop) (M0 : RawState4 U E C) (s : DEMState W X U E C) : Event W X U E C → Prop
   | .acquire cre _ x a => s.right cre = none ∧ (identities M0 s.k.J).executor a = some cre ∧
       Executable M0 s.k a ∧ ¬ s.issued x
@@ -38,7 +39,7 @@ theorem observedPosition_of {s : DEMState W X U E C} {cre : ExecutorIdentity U} 
     {Λ : LocalView E C} (h : s.right cre = some ⟨w, x, n, Λ, obs⟩) : observedPosition s cre = obs := by
   simp [observedPosition, h]
 
-/-- An event step is the DEM transition of its label to its effect. -/
+/-- An event step is the Distributed Execution Model transition of its label to its effect. -/
 theorem eventStep_demStep {s : DEMState W X U E C} {e : Event W X U E C} (h : EventStep ℓ M0 s e) :
     DEMStep ℓ M0 s e.label (applyEvent M0 s e) := by
   cases e with
@@ -62,8 +63,8 @@ theorem eventStep_demStep {s : DEMState W X U E C} {e : Event W X U E C} (h : Ev
     simpa only [applyEvent, hr, Option.map_some] using this
   | forget i => exact DEMStep.forget h
 
-/-- At a valid state, a DEM transition of an event's label with the journal and the right of
-    the event's effect, with the event's executor holding the right's identity, is an event
+/-- At a valid state, a Distributed Execution Model transition of an event's label with the journal and the
+    right of the event's effect, with the event's executor holding the right's identity, is an event
     step. -/
 theorem eventStep_of_step {s s' : DEMState W X U E C} {e : Event W X U E C} (hV : ValidE ℓ M0 s.k)
     (hid : ∀ cre a, e.rightOf = some cre → e.actor = some a → (identities M0 s.k.J).executor a = some cre)
@@ -133,8 +134,8 @@ theorem eventStep_of_step {s s' : DEMState W X U E C} {e : Event W X U E C} (hV 
     cases h with
     | forget h1 => exact h1
 
-/-- At a valid state, a DEM transition of an event's label to its effect, with the event's
-    executor holding the right's identity, is an event step. -/
+/-- At a valid state, a Distributed Execution Model transition of an event's label to its effect, with the
+    event's executor holding the right's identity, is an event step. -/
 theorem eventStep_of_demStep {s : DEMState W X U E C} {e : Event W X U E C} (hV : ValidE ℓ M0 s.k)
     (hid : ∀ cre a, e.rightOf = some cre → e.actor = some a → (identities M0 s.k.J).executor a = some cre)
     (h : DEMStep ℓ M0 s e.label (applyEvent M0 s e)) : EventStep ℓ M0 s e :=

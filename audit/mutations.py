@@ -43,9 +43,9 @@ MUTATIONS = [
     ("a new axiom is declared", PROOF,
      lambda s: s.replace("\nend UserExecutor", "\naxiom extra : 1 = 2\n\nend UserExecutor"), "extra .*depends on"),
     ("a required theorem is dropped from the specification's table", "spec/sel.md",
-     lambda s: s.replace(f", `{NAME}`", ""), f"{NAME} is required and in no label table"),
-    ("a label loses its row", "spec/sel.md",
-     lambda s: re.sub(r"\n\| SEL-16 Keyed ingress [^\n]*", "", s), "SEL-16 has no row|record_correctness is required"),
+     lambda s: s.replace(f", `{NAME}`", ""), f"{NAME} is required and in no theorem table"),
+    ("a named statement loses its row", "spec/sel.md",
+     lambda s: re.sub(r"\n\| \[Ingress record correctness\][^\n]*", "", s), "ingress-record-correctness has no row|record_correctness is required"),
     ("a row is dropped from the approved list", "audit/required.tsv",
      lambda s: re.sub(r"[^\n]*" + NAME + r"[^\n]*\n", "", s), f"{NAME} is not in the approved list"),
 ]

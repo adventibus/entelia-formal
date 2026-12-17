@@ -1,11 +1,10 @@
 /-
-  Entelia DEM — View relation and realization (`spec/distributed.md` D4, D5)
+  Entelia Distributed Execution Model — View relation and realization (`spec/distributed.md`)
 
-  Arrivals are derived from the journal: the values other executors wrote to the incoming
-  payload of a known endpoint, in records after the observation and after the endpoint's
-  allocation. Realization walks the local execution with a renaming `ρ` of local channel
-  names, updated at each allocation, and the recorded arrivals `α` of each endpoint. Neither
-  is DEM state.
+  Arrivals are derived from the journal: the values other executors wrote to the incoming payload of a known
+  endpoint, in records after the observation and after the endpoint's allocation. Realization walks the
+  local execution with a renaming `ρ` of local channel names, updated at each allocation, and the recorded
+  arrivals `α` of each endpoint. Neither is Distributed Execution Model state.
 -/
 
 import Entelia.Distributed.LocalExecution
@@ -23,16 +22,16 @@ def allocIndex : Option (ChannelIdentity E) → Nat
   | some (.allocated _ i _) => i
   | _ => 0
 
-/-- D4: the values that other executors wrote to `h(p̄)` in records numbered after `j` and
-    after the allocation `κ(p.channel)`. `Arr_J(j, cre, p)` is `arrivals J j cre CId_J p`: the
-    allocation is read from the identities of the current journal. -/
+/-- The values that other executors wrote to `h(p̄)` in records numbered after `j` and after the allocation
+    `κ(p.channel)`. `Arr_J(j, cre, p)` is `arrivals J j cre CId_J p`: the allocation is read from the
+    identities of the current journal. -/
 def arrivals (J : List (Record U E C)) (obs : Nat) (cre : ExecutorIdentity U) (κ : E → Option (ChannelIdentity E))
     (p : Endpoint E) : C :=
   ((J.drop (max obs (allocIndex (κ p.channel)))).map
     (fun j => if j.actorIdentity = cre then 0 else writesTo p.dual j.steps)).foldr (· + ·) 0
 
-/-- D4: `ViewRelated(Λ, j, k, cre)`; `j` is the journal length at observation. A channel known at
-    both ends has no arrivals. -/
+/-- The view relation `ViewRelated(Λ, j, k, cre)`; `j` is the journal length at observation. A channel known
+    at both ends has no arrivals. -/
 def ViewRelated (M0 : RawState4 U E C) (Λ : LocalView E C) (obs : Nat) (k : EMState U E C) (cre : ExecutorIdentity U) :
     Prop :=
   ∃ a, (identities M0 k.J).executor a = some cre ∧ k.M.2.lookup a = some Λ.data ∧
@@ -47,10 +46,9 @@ def renameEndpoint (ρ : E → E) (p : Endpoint E) : Endpoint E := ⟨ρ p.chann
 /-- Arrivals reset on a new allocation of local name `e`: a new channel has none. -/
 def zeroAt (α : Endpoint E → C) (e : E) : Endpoint E → C := fun r => if r.channel = e then 0 else α r
 
-/-- D5: the realization walk. Each local step corresponds to one global step of actor
-    `a` under the current renaming `ρ`; a read leaves the local residual plus the recorded
-    arrivals; an allocation maps its local name to the actual fresh name. The last
-    argument is the final renaming. -/
+/-- The realization walk. Each local step corresponds to one global step of actor `a` under the current
+    renaming `ρ`; a read leaves the local residual plus the recorded arrivals; an allocation maps its local
+    name to the actual fresh name. The last argument is the final renaming. -/
 def RealizationWalk (a : U) :
     (E → E) → (Endpoint E → C) → List (LocalStep E C) → List (GlobalStep U E C) → (E → E) → Prop
   | ρ, _, [], [], ρn => ρn = ρ
@@ -67,23 +65,22 @@ def RealizationWalk (a : U) :
   | ρ, α, .terminate :: lw, t :: w, ρn => t = .terminate a ∧ RealizationWalk a ρ α lw w ρn
   | _, _, _, _, _ => False
 
-/-- D5: `Realize(k, a, cre, j, ŵ, w, ρ)`: the walk from the identity renaming and the
-    recorded arrivals, ending with `ρ`, and `w` is an execution of `a` at `k`. -/
+/-- `Realize(k, a, cre, j, ŵ, w, ρ)`: the walk from the identity renaming and the recorded arrivals, ending
+    with `ρ`, and `w` is an execution of `a` at `k`. -/
 def Realize (ℓ : C → C → Prop) (M0 : RawState4 U E C) (k : EMState U E C) (a : U) (cre : ExecutorIdentity U)
     (obs : Nat) (lw : List (LocalStep E C)) (w : List (GlobalStep U E C)) (ρ : E → E) :
     Prop :=
   RealizationWalk a id (arrivals k.J obs cre (identities M0 k.J).channel) lw w ρ ∧ Execution ℓ k.M a w (applyPath k.M w)
 
-/-- D5: `Λ''` is the view after the commit: the endpoints of `Λ'` renamed by `ρ`, with their
-    local payloads. -/
+/-- `Λ''` is the view after the commit: the endpoints of `Λ'` renamed by `ρ`, with their local payloads. -/
 def ViewAfterCommit (ρ : E → E) (Λ' Λ'' : LocalView E C) : Prop :=
   Λ''.data = Λ'.data ∧
   (∀ r, Λ''.owned r ↔ ∃ r0, Λ'.owned r0 ∧ renameEndpoint ρ r0 = r) ∧
   (∀ r0, Λ'.owned r0 → Λ''.incoming (renameEndpoint ρ r0) = Λ'.incoming r0)
 
-/-- D5: the side condition of a realization: at a `terminate`, every endpoint of `a` at `k` is
-    in the view. It is the only condition a realization forces (D-T exactness), and under a
-    right it follows from `LExec_n` (D-I). -/
+/-- The side condition of a realization: at a `terminate`, every endpoint of `a` at `k` is in the view. It
+    is the only condition a realization forces (necessity of the termination condition), and under a right
+    it follows from `LExec_n` (completeness of closed views). -/
 def TerminationCondition (k : EMState U E C) (a : U) (Λ : LocalView E C) : List (LocalStep E C) → Prop
   | [] => True
   | .terminate :: lw => (∀ p, ownerOf k.M p = some a → Λ.owned p) ∧ TerminationCondition k a Λ lw

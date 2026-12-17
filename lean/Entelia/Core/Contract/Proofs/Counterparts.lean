@@ -1,5 +1,6 @@
 /-
-  Entelia-Core — Proofs: the counterparts of a provisioned child (`spec/core.md` C4.2, V-2′)
+  Entelia-Core — Proofs: the counterparts of a provisioned child (`spec/core.md`: the provider contract,
+  counterparts and handover)
 
   Only the provider acts in its commit. An endpoint keeps its owner through every step of the
   realization that does not move it (transfer it or close its channel); a dup across `k`
@@ -278,7 +279,7 @@ theorem realizes_moves {a : U} {sl : LocalStep E C} {t0 : GlobalStep U E C} {r :
 end Realization
 
 
-/-! ## V-2′ -/
+/-! ## Counterparts and handover -/
 
 section Counterparts
 
@@ -287,7 +288,8 @@ variable {W X U E0 Msg : Type} [DecidableEq U] [DecidableEq E0] [DecidableEq X] 
 local notation "E" => ChannelName E0 X
 local notation "C" => MessageMultiset Msg
 
-/-- A non-empty CEM commit, with its realization and its EM commit. -/
+/-- A non-empty Concrete Execution Model commit, with its realization and its Atomic Execution Model commit.
+-/
 theorem cemStep_commit_realization {ℓ : C → C → Prop} {M0 : RawState4 U E C} {s s' : DEMState W X U E C}
     {cre : ExecutorIdentity U} {w : W} {x : X} {n : Nat} {lw : List (LocalStep E C)}
     (h : CEMStep ℓ M0 s (.commit cre w x n lw) s') (hne : lw ≠ []) :
@@ -317,7 +319,7 @@ theorem allocated_index_inj {x : X} {n m1 m2 : Nat}
   simp only [ChannelName.allocated.injEq, true_and] at h
   omega
 
-/-- C4.2, V-2′ (`ChildCounterparts`). -/
+/-- Counterparts and handover (`ChildCounterparts`). -/
 theorem child_counterparts (ℓ : C → C → Prop) (M0 : RawState4 U E C) (env : EnvironmentClause E C)
     (P : Provider.Role E Msg) : ChildCounterparts (W := W) ℓ M0 env P := by
   intro tr creP j Λ lw m ρ Ns S i q v acc hand hrun hcan hcom heff hno

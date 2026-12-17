@@ -1,15 +1,15 @@
 /-
-  Entelia-SEL — Proofs: SEL-15 (conditional delivery) and SEL-13 (a) (member migration, the
-  transfer) (`spec/sel.md` SEL7.3, SEL5.5)
+  Entelia-SEL — Proofs: conditional delivery, and migration correctness (a), the transfer
+  (`spec/sel.md`: the User executor, Member migration)
 
   `conditional_delivery`, `migration_transfer`: the stated propositions.
 
-  * `read_owner` (as Core's `write_owner`): a read through `p` in a commit is by the executor
-    that owns `p` at the commit's start; only the actor acts in a commit. SEL-15 follows: `b`
-    owns `p̄` at the reading commit.
-  * SEL-13 (a): the commit's realization transfers `e` to the owner of `q̄` (Rule 5.6), which is
-    not the actor and so still owns `q̄` at that step (F1); no later step moves `e`. Every
-    endpoint of another executor keeps its owner and that executor its identity
+  * `read_owner` (as Core's `write_owner`): a read through `p` in a commit is by the executor that
+    owns `p` at the commit's start; only the actor acts in a commit. Conditional delivery follows:
+    `b` owns `p̄` at the reading commit.
+  * Migration correctness (a): the commit's realization transfers `e` to the owner of `q̄` (Rule
+    5.6), which is not the actor and so still owns `q̄` at that step (ownership frame); no later step moves `e`.
+    Every endpoint of another executor keeps its owner and that executor its identity
     (`commit_owner_keep`).
 -/
 
@@ -51,15 +51,14 @@ theorem read_owner {ℓ : C → C → Prop} {M0 : RawState4 U E C} {tr : List (T
     rw [Endpoint.dual_dual, hk] at this
     exact absurd (Option.some.inj this) he
 
-/-- **SEL-15 (delivery, conditional on a read)**, the stated proposition `ConditionalDelivery`. -/
+/-- **Conditional delivery**, the stated proposition `ConditionalDelivery`. -/
 theorem conditional_delivery (ℓ : C → C → Prop) (M0 : RawState4 U E C) :
     ConditionalDelivery (W := W) ℓ M0 := by
   intro tr j j₂ creA creB creR Λ Λ₂ lw lw₂ p μ hrun hcan hjj _ _ hhold hcom₂ hread
   obtain ⟨i, u, v, hi, -⟩ := hread
   exact (read_owner hrun hcan hcom₂ hi (hhold j₂ (Nat.le_of_lt hjj) (Nat.le_refl _))).symm
 
-/-- **SEL-13 (a) (member migration: the transfer)**, the stated proposition
-    `MigrationTransfer`. -/
+/-- **Migration correctness (a), the transfer**, the stated proposition `MigrationTransfer`. -/
 theorem migration_transfer (ℓ : C → C → Prop) (M0 : RawState4 U E C) (ρM : EnvironmentInterpretation E C) :
     MigrationTransfer (W := W) ℓ M0 ρM := by
   intro tr j creR1 creR2 creA Λ lw i e q hrun hcan hcom hi hnm hR2 hne2 hA hneA

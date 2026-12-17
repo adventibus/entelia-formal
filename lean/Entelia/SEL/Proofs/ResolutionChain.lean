@@ -1,30 +1,30 @@
 /-
-  Entelia-SEL — Proofs: SEL-11 (c) along the forwarding chain
-  (`spec/sel.md` SEL5.3)
+  Entelia-SEL — Proofs: resolution correctness (c) along the forwarding chain (`spec/sel.md`:
+  hierarchical resolution)
 
   The chain-level derivation, from the single-hop results (`resolve_answer_provenance`,
-  `forward_key_unique`), SEL-4 (`call_correspondence`) and G5 (`read_written`), with Core's
-  `MessageOccurrence` and no other occurrence model.
+  `forward_key_unique`), call correspondence (`call_correspondence`) and message provenance
+  (`read_written`), with Core's `MessageOccurrence` and no other occurrence model.
 
   * `read_call_eq` (request correspondence): under the requester's caller discipline on `c`, every
     call with key `κ` read through `c̄` in any retained commit carries the requester's request.
-    G5 traces the read back to a retained write through `c`.
-  * `forward_caller` (the complete caller discipline on a forwarding channel `d`, SEL-4's (C3)):
-    the registry's own forward-key uniqueness (`forward_key_unique`) plus the channel facts:
-    every retained commit writing a call through `d` is the registry's, has `d` as its
-    environment endpoint, and writes a resolve request (`hch`, Pv3 with the registry's
+    Message provenance traces the read back to a retained write through `c`.
+  * `forward_caller` (the complete caller discipline on a forwarding channel `d`, the key uniqueness
+    of call correspondence): the registry's own forward-key uniqueness (`forward_key_unique`) plus
+    the channel facts: every retained commit writing a call through `d` is the registry's, has `d`
+    as its environment endpoint, and writes a resolve request (`hch`, retention along the chain with the registry's
     channel use). Then every call with the forward's key through `d` is the forwarded request.
-  * `resolve_provenance` (SEL-11 (c)): by induction on the budget. Each hop is
-    `resolve_answer_provenance`. A passed-on binding's forward is for the same name with
-    budget one less (`read_call_eq`). The upstream answer read through `d` was written by a
-    replier that read the forwarded request through `d̄` (SEL-4 with `forward_caller`). That
-    replier is a conforming registry (`hup`, Pv2), so the next hop applies.
+  * `resolve_provenance` (resolution correctness (c)): by induction on the budget. Each hop is
+    `resolve_answer_provenance`. A passed-on binding's forward is for the same name with budget one
+    less (`read_call_eq`). The upstream answer read through `d` was written by a replier that read
+    the forwarded request through `d̄` (call correspondence with `forward_caller`). That replier is
+    a conforming registry (`hup`, upstream conformance), so the next hop applies.
 
-  The conclusion `ResolveProvenance` is SEL-11 (c)'s statement, as SEL5.3 gives it. At every hop
+  The conclusion `ResolveProvenance` is the statement of resolution correctness (c). At every hop
   the request was accepted. The last registry has the name in its table and supplies a fresh
-  binding. Each earlier one has no entry and `Fwd`, forwards the request with budget one less
-  (key recorded), and passes the binding down by a transfer over its requester end in the commit
-  that reads the upstream answer. A budget-`k` request therefore has at most `k` passing hops.
+  binding. Each earlier one has no entry and `Fwd`, forwards the request with budget one less (key
+  recorded), and passes the binding down by a transfer over its requester end in the commit that
+  reads the upstream answer. A budget-`k` request therefore has at most `k` passing hops.
 -/
 
 import Entelia.SEL.Proofs.BindingProvenance
@@ -49,12 +49,12 @@ variable {N K Key Req : Type}
 
 namespace StandardRegistry
 
-/-- SEL-11 (c), the conclusion: the binding `g` that `S` answers through `cb` to the request
-    with key `κ` for `resolve(n, k)` is, at the end of a chain of at most `k` passing hops, a
-    fresh binding by a registry with `n` in its table. At every hop the request was accepted.
-    Each passing hop had no entry for `n` and `Fwd`, forwarded `resolve(n, k - 1)` under a
-    recorded key, read the upstream answer naming `g₀` through its environment endpoint `d`,
-    and passed `g₀` (or a dup across it) over `cb` in the commit that read it. -/
+/-- Resolution correctness (c), the conclusion: the binding `g` that `S` answers through `cb` to the
+    request with key `κ` for `resolve(n, k)` is, at the end of a chain of at most `k` passing hops,
+    a fresh binding by a registry with `n` in its table. At every hop the request was accepted. Each
+    passing hop had no entry for `n` and `Fwd`, forwarded `resolve(n, k - 1)` under a recorded key,
+    read the upstream answer naming `g₀` through its environment endpoint `d`, and passed `g₀` (or a
+    dup across it) over `cb` in the commit that read it. -/
 inductive ResolveProvenance (Rs : ExecutorIdentity U → StandardRegistry N K E Msg Key Req)
     (hist : ExecutorIdentity U → List (CommittedExecution E C)) :
     ExecutorIdentity U → Endpoint E → Key → N → Nat → Endpoint E → Prop
@@ -102,10 +102,10 @@ theorem read_call_eq (hrun : RunHypotheses ℓ M0 tr) (hcan : CanonicalNamesAll 
   obtain ⟨creW, c', hc', i0, u0, v0, hi0, hμ0⟩ := read_written hrun hcan ht hc hi hμ
   exact hC3 creW c' hc' i0 u0 v0 μ q₁ hi0 hμ0 hcall
 
-/-- **The caller discipline on a forwarding channel** (SEL-4's (C3) on `d`): if every retained
-    commit writing a call through `d` is a commit of `S` with environment endpoint `d`, writing
-    a resolve request (`hch`), then every call with the key `κ'` of a forward of `S` through `d`
-    carries that forward's request. The registry's part is `forward_key_unique`. -/
+/-- **The caller discipline on a forwarding channel** (the key uniqueness of call correspondence, on
+    `d`): if every retained commit writing a call through `d` is a commit of `S` with environment
+    endpoint `d`, writing a resolve request (`hch`), then every call with the key `κ'` of a forward
+    of `S` through `d` carries that forward's request. The registry's part is `forward_key_unique`. -/
 theorem forward_caller {t : Nat} {S : ExecutorIdentity U} {R : StandardRegistry N K E Msg Key Req}
     (hF : R.ForwardRule (retainedHistory S (tr.take t))) {d : Endpoint E}
     (hch : ∀ cre, ∀ c ∈ retainedHistory cre (tr.take t), ∀ (i : Nat), ∀ u v μ κ q,
@@ -130,9 +130,9 @@ theorem forward_caller {t : Nat} {S : ExecutorIdentity U} {R : StandardRegistry 
   injection hcall with _ hcall
   exact hcall.symm
 
-/-- **The forwarding endpoint is the answer's endpoint**: under the channel facts on `d`
-    (`hch`), if some retained commit reads through `d̄` a call with the key `κ'` of a forward of
-    `S` written through `d₀`, then `d₀ = d`. G5 traces the read to a retained write through `d`,
+/-- **The forwarding endpoint is the answer's endpoint**: under the channel facts on `d` (`hch`), if
+    some retained commit reads through `d̄` a call with the key `κ'` of a forward of `S` written
+    through `d₀`, then `d₀ = d`. Message provenance traces the read to a retained write through `d`,
     `hch` makes it a forward of `S`, and `forward_key_unique` identifies it with the recorded
     forward, step included. -/
 theorem forward_endpoint_eq (hrun : RunHypotheses ℓ M0 tr) (hcan : CanonicalNamesAll tr) {t : Nat}
@@ -163,13 +163,13 @@ theorem forward_endpoint_eq (hrun : RunHypotheses ℓ M0 tr) (hcan : CanonicalNa
   simp [stepAt, hi0] at hs
   exact hs.1.symm
 
-/-- **SEL-11 (c) (attenuation and provenance along the chain).** In a CEM run with canonical
-    names, at trace index `t`, let `Reg` be a set of executors each a conforming standard
-    registry `Rs S` (on its retained history, linked from data with no outstanding forward),
-    all sharing the call protocol `P` and the resolve decoder `res`. Assume
-    * (Pv2, `hup`) every replier through the far end `d̄` of a conforming registry's
+/-- **Resolution correctness (c) (attenuation and provenance along the chain).** In a Concrete
+    Execution Model run with canonical names, at trace index `t`, let `Reg` be a set of executors
+    each a conforming standard registry `Rs S` (on its retained history, linked from data with no
+    outstanding forward), all sharing the call protocol `P` and the resolve decoder `res`. Assume
+    * (upstream conformance, `hup`) every replier through the far end `d̄` of a conforming registry's
       environment endpoint `d` is a conforming registry;
-    * (Pv3 and the registry's channel use, `hch`) every retained commit writing a call through
+    * (retention along the chain and the registry's channel use, `hch`) every retained commit writing a call through
       such a `d` is the registry's, with `d` as its environment endpoint, writing a resolve
       request;
     * the requester's caller discipline on `c̄.dual` for its key `κ` and request `resolve(n, k)`.
@@ -264,7 +264,7 @@ theorem resolve_provenance (hrun : RunHypotheses ℓ M0 tr) (hcan : CanonicalNam
       have hfw0 := hfw
       obtain ⟨-, -, qf, hqf, hresf⟩ := hfw0
       have hfw' := hfw
-      -- SEL-4 across the forwarding channel `d`
+      -- Call correspondence across the forwarding channel `d`
       have hcmS := mem_of_getElem?_some hcm
       have hchS : ∀ cre, ∀ c ∈ retainedHistory cre (tr.take t), ∀ (i : Nat), ∀ u v μ κ q,
           c.steps[i]? = some (LocalStep.write d u v) → 0 < MessageMultiset.count μ v →

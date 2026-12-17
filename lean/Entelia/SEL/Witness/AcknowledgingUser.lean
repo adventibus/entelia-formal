@@ -1,17 +1,16 @@
 /-
-  Entelia-SEL — Witness: a User executor with acknowledged retirement (`spec/sel.md` SEL7.3 I0)
+  Entelia-SEL — Witness: a User executor with acknowledged retirement (`spec/sel.md`: key retention)
 
-  A Standard Program (Core C9) that satisfies the User executor contract (I0–I4:
-  `RecordMonotone`, `DispatchFromAcceptance`, `PrincipalStable`, `DelegationsGranted`,
-  `RoutesFromBindings`) and retires keys: an acknowledgement input of the principal retires the
-  keys it acknowledges, removing their entries, accepted (cancellation) or dispatched. It follows
-  the User executor witness (`Witness/UserExecutor.lean`) for admission, binding calls, routes
-  and dispatch.
+  A Standard Program that satisfies the User executor contract (`RecordMonotone`,
+  `DispatchFromAcceptance`, `PrincipalStable`, `DelegationsGranted`, `RoutesFromBindings`) and
+  retires keys: an acknowledgement input of the principal retires the keys it acknowledges, removing
+  their entries, accepted (cancellation) or dispatched. It follows the User executor witness
+  (`Witness/UserExecutor.lean`) for admission, binding calls, routes and dispatch.
 
   Choices of this witness, not SEL requirements:
   * the principal, the delegations and the registry end come with the creation data and never
-    change; an input is admitted against them, so it is authorized for the principal and
-    delegations of the commit's view, as I0 requires;
+    change; an input is admitted against them, so it is authorized for the principal and delegations
+    of the commit's view, as key retention requires;
   * the state records the last admitted acknowledgement input (the executor's recorded
     acknowledgements are this one, at most); a key is retired when that input
     acknowledges it. An input acknowledges keys when `ackOf` decodes it to a key test (with
@@ -97,7 +96,7 @@ def Covers (a' a : Option Inp) : Prop := ∀ κ, W.retires a κ = true → W.ret
 def purge (a : Option Inp) (r : List (Key × Ingress.Entry Inp Rcpt)) : List (Key × Ingress.Entry Inp Rcpt) :=
   r.filter fun e => !W.retires a e.1
 
-/-- The User executor the witness implements (SEL7.3), read from its data. -/
+/-- The User executor the witness implements, read from its data. -/
 def executor : UserExecutor E Msg K Usr Cl Q Key Inp Rcpt Act Tgt where
   authorization := W.authorization
   cred := W.cred
@@ -155,7 +154,7 @@ def Transition (_ : LocalView E C) (x : AckState E Usr Q Key Inp Rcpt Tgt) (o : 
     x' = { x with record := (κ, .dispatched m r) :: x.record } ∧
     o = ToolWitness.replySteps (W.enc x') p (W.dispatchMessage κ m))
 
-/-- SEL7.3: the acknowledging User executor witness for type `τ` of instance `I`. -/
+/-- The acknowledging User executor witness for type `τ` of instance `I`. -/
 def program (I : Instance E C) (τ : I.T) : StandardProgram I τ where
   X := AckState E Usr Q Key Inp Rcpt Tgt
   Control := Unit
@@ -616,10 +615,9 @@ theorem write_in_transition {cm : CommittedExecution E (MessageMultiset Msg)} {x
     · exact hmem
   · simp at hmem
 
-/-- **SEL7.3 (the User executor contract, I0–I4) for the acknowledging witness**, on every
-    linked history of its commits from data that decode: keys are retired only by an admitted
-    acknowledgement input recorded in the commit that retires them, and their entries are
-    removed. -/
+/-- **The User Executor contract for the acknowledging witness**, on every linked history of its
+    commits from data that decode: keys are retired only by an admitted acknowledgement input
+    recorded in the commit that retires them, and their entries are removed. -/
 theorem satisfies_contract : W.executor.Contract h where
   monotone := by
     intro cm hcm Λ' hv κ
@@ -769,9 +767,9 @@ theorem retired_grows {cm : CommittedExecution E (MessageMultiset Msg)} (hcm : c
 
 end History
 
-/-- C9 validity of the acknowledging User executor witness: the encoding decodes and is typed.
-    Its handlers and transitions read nothing from the view; they spawn nothing and read
-    nothing. -/
+/-- Validity of the acknowledging User executor witness as a Standard Program: the encoding decodes
+    and is typed. Its handlers and transitions read nothing from the view; they spawn nothing and
+    read nothing. -/
 theorem wellFormed (hget : ∀ x, W.decode (W.enc x) = some x) (hty : ∀ x, typeOf I (W.enc x) = some τ) :
     (W.program I τ).WellFormed where
   dec_enc := hget
@@ -801,9 +799,9 @@ section Run
 variable {Wk X U E0 : Type} [DecidableEq U] [DecidableEq E0] [DecidableEq X]
 variable {ℓ : MessageMultiset Msg → MessageMultiset Msg → Prop}
 
-/-- SEL7.3 along a Core run: an executor `cre` whose commits follow the acknowledging User
-    executor witness (conformance, SEM S3) and whose creation data decode satisfies the User
-    executor contract on its retained history at every prefix of the run, restores included. -/
+/-- The User Executor contract along a Core run: an executor `cre` whose commits follow the
+    acknowledging User executor witness (conformance) and whose creation data decode satisfies the
+    User executor contract on its retained history at every prefix of the run, restores included. -/
 theorem AcknowledgingUserWitness.satisfies_contract_throughout
     {W : AcknowledgingUserWitness (ChannelName E0 X) Msg K Usr Cl Q Key Inp Rcpt Act Tgt}
     {I : Instance (ChannelName E0 X) (MessageMultiset Msg)} {τ : I.T}

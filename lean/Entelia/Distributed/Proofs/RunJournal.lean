@@ -1,5 +1,6 @@
 /-
-  Entelia DEM — Proofs: journals of runs on sets of events (`spec/distributed.md` D15)
+  Entelia Distributed Execution Model — Proofs: journals of runs on sets of events (`spec/distributed.md`:
+  locality of transitions and distributed executions)
 
   The journal of a run on all the events, and the journal of a run on the events one party
   knows, have the same records for the events in both, up to the remainders of reads: each run

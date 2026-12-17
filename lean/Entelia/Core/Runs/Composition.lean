@@ -1,38 +1,38 @@
 /-
-  Entelia-Core — Realization run C (`spec/core.md` C12)
+  Entelia-Core — The composition run (`spec/core.md`: realization runs)
 
-  The whole composition of C6.4 on a concrete run: discovery, provisioning with a handover,
-  E3 delivery by inheritance, environment acceptance and persistent access, with a requester
-  that reads the lookup and provisioning answers, records the returned endpoints and uses
-  them. `system_composition` is instantiated on it.
+  The whole composition unit on a concrete run: discovery, provisioning with a handover, delivery of the
+  environment by inheritance, its acceptance and persistent access, with a requester that reads the lookup
+  and provisioning answers, records the returned endpoints and uses them. `system_composition` is
+  instantiated on it.
 
-  A concrete CEM instance with five types, all Standard Programs: the User (C11.1,
-  `UserRootParams.userProgram`, only its User part used), Root as the Generic Registry witness, the Generic
-  Provider witness, and two concrete programs, the requester `A` and the child `B`. The
+  A Concrete Execution Model instance with five types, all Standard Programs: the User
+  (`UserRootParams.userProgram`, only the User part of the parameters used), Root as the Generic Registry
+  witness, the Generic Provider witness, and two concrete programs, the requester `A` and the child `B`. The
   instance and the two programs are witness choices, not Core concepts:
-  * `A` keeps a RegistryRef `Endpoint(r)` (E1: Root creates it with the far end of its spawn
-    end) and a list of recorded endpoints. Its intake reads any single message and records
-    the endpoint of an `ok` answer to the request it is waiting for; its transitions write
-    `lookup(1)` through `r`, then `prov(1)` through the endpoint recorded from the lookup
-    answer, then deliver its own environment (inheritance) through the endpoint recorded
-    from the provisioning answer: a dup across `r`, the transfer of the new end over it, and
-    one `env` message.
+  * `A` keeps a RegistryRef `Endpoint(r)` (the creator's environment: Root creates it with the far end of
+    its spawn end) and a list of recorded endpoints. Its intake reads any single message and records the
+    endpoint of an `ok` answer to the request it is waiting for; its transitions write `lookup(1)` through
+    `r`, then `prov(1)` through the endpoint recorded from the lookup answer, then deliver its own
+    environment (inheritance) through the endpoint recorded from the provisioning answer: a dup across `r`,
+    the transfer of the new end over it, and one `env` message.
   * `B` keeps a RegistryRef and a flag. Its intake accepts `env(d)` through `h` when its
     RegistryRef is `Pending(h)` and then records `Endpoint(d)`; its transition writes
     `lookup(1)` through its `Endpoint(d)`, once.
-  Environment interpretation: registry data has RegistryRef `Self` (E0) and is the only
-  registry data; `A`'s and `B`'s data carry their RegistryRef; the User's and the provider's
-  data have none (the clause is void for them, which is not E0).
+  Environment interpretation: registry data has RegistryRef `Self` (a self environment) and is the only
+  registry data; `A`'s and `B`'s data carry their RegistryRef; the User's and the provider's data have none
+  (the clause is void for them, which is not a self environment).
 
-  `M₀ = {u, r}` (C7) as in runs A and B. The run (20 CEM transitions):
+  `M₀ = {u, r}` (bootstrap) as in the provisioning and runtime registry runs. The run (20 Concrete Execution
+  Model transitions):
   1–2. `u` writes `create(1,1)` and `create(2,2)` on `e₀⁺`;
   3–5. Root creates the provider `P` (`1 ↦ e₁⁺`) and the requester `A` (`2 ↦ e₂⁺`, with
      RegistryRef `Endpoint(e₂⁻)`);
   6–7. `A` writes `lookup(1)` through its RegistryRef `e₂⁻`;
   8–10. Root answers it by fresh binding: `g⁺` to `A`, `g⁻` to `P`, `ok [g⁺]` on `e₂⁺`;
   11–13. `A` reads the answer, records `g⁺` and writes `prov(1)` through it;
-  14–15. `P` provisions `B` with data `Pending(f₅⁻)` (E3), hands `f₅⁺` to `A` over `g⁻` and
-     answers `ok [f₅⁺]`;
+  14–15. `P` provisions `B` with data `Pending(f₅⁻)` (a requester's choice of environment), hands `f₅⁺` to
+     `A` over `g⁻` and answers `ok [f₅⁺]`;
   16–18. `A` reads the answer, records `f₅⁺` and delivers: a dup across `e₂⁻` whose new end
      `d⁺` it transfers to `B` over `f₅⁺` (Root gets `d⁻`), and `env(d⁺)` on `f₅⁺`;
   19–20. `B` reads `env(d⁺)` through `f₅⁻`, records `Endpoint(d⁺)` and writes `lookup(1)`
@@ -257,9 +257,9 @@ theorem regGet_enc (x : RegistryState Nat E Msg) : regGet (regEnc x) = some x :=
 def rqEnc (x : RqState) : D := mk [.rq x.k x.r x.got]
 def chEnc (x : ChState) : D := mk [.ch x.r x.used]
 
-/-- The environment interpretation: registry data has RegistryRef `Self` (E0) and is the only
-    registry data; the requester's and the child's data carry their RegistryRef; the User's
-    and the provider's data have none. -/
+/-- The environment interpretation: registry data has RegistryRef `Self` (a self environment) and is the
+    only registry data; the requester's and the child's data carry their RegistryRef; the User's and the
+    provider's data have none. -/
 def envRef (d : D) : Option (RegistryRef E) :=
   match regGet d with
   | some _ => some .self
@@ -315,8 +315,9 @@ theorem provGet_enc (x : List (Msg × Option (Endpoint E))) : provGet (provEnc x
   rw [MessageMultiset.theOnly_single]
   exact decP_encP x
 
-/-- The provider's role: every provisioning request is accepted at intake; `Prov` allows, for
-    `prov(1)` only, a child whose RegistryRef is `Pending(h)` (E3), with any access grants. -/
+/-- The provider's role: every provisioning request is accepted at intake; `Prov` allows, for `prov(1)`
+    only, a child whose RegistryRef is `Pending(h)` (a requester's choice of environment), with any access
+    grants. -/
 def provRole : Provider.Role E Msg where
   isRequest m := ∃ k, m = .provReq k
   accepts _ _ _ := True
@@ -333,7 +334,7 @@ def WP : GenericProvider E Msg where
 
 /-! ## The User, the requester and the child -/
 
-/-- The User's parameters (C11.1). Only the User part of `UserRootParams` is used. -/
+/-- The User's parameters. Only the User part of `UserRootParams` is used. -/
 def A : Bootstrap.UserRootParams Nat E Nat D where
   e0 := e0p
   requestEnc r := mk [.req r]
@@ -361,11 +362,10 @@ def RqState.record (x : RqState) (μ : Msg) : RqState :=
   | .ok m [n] => if (x.k = 1 ∧ m = lk1) ∨ (x.k = 3 ∧ m = pr1) then ⟨x.k + 1, x.r, n :: x.got⟩ else x
   | _ => x
 
-/-- The requester. Phase `0`: `lookup(1)` through its RegistryRef endpoint. Phase `2`, with the
-    lookup answer's endpoint `gL` recorded: `prov(1)` through `gL`. Phase `4`, with the
-    provisioning answer's endpoint `g` recorded: E3 delivery by inheritance through `g`: a
-    dup across its RegistryRef endpoint, the transfer of the new end over `g`, and one
-    `env` message carrying it. -/
+/-- The requester. Phase `0`: `lookup(1)` through its RegistryRef endpoint. Phase `2`, with the lookup
+    answer's endpoint `gL` recorded: `prov(1)` through `gL`. Phase `4`, with the provisioning answer's
+    endpoint `g` recorded: delivery of its environment by inheritance through `g`: a dup across its
+    RegistryRef endpoint, the transfer of the new end over `g`, and one `env` message carrying it. -/
 def rqP : StandardProgram I0 Ty.requester where
   X := RqState
   Control := Nat
@@ -423,7 +423,7 @@ def B : Ty → LocalView E D → List (LocalStep E D) → Prop
   | .requester => rqP.Translation
   | .child => chP.Translation
 
-/-- The CEM instance of the run. -/
+/-- The Concrete Execution Model instance of the run. -/
 abbrev I : Instance E D := cemInstance E Msg Ty St Init B decM
 
 abbrev ℓ : D → D → Prop := I.ℓ
@@ -445,7 +445,7 @@ theorem instance_program_eq : ∀ τ, I.program τ = (programOf τ).Translation
 theorem dec_iff (d : D) (x : Σ τ : Ty, St τ) : I.dec d = some x ↔ d = MessageMultiset.single (enc x) :=
   cemInstance_dec_iff decM_enc enc_of_decM d x
 
-/-! ## P-1: the five are well-formed Standard Programs, hence SEM types -/
+/-! ## Program refinement: the five are well-formed Standard Programs, hence typed programs -/
 
 theorem typeOf_single_enc (x : Σ τ : Ty, St τ) : typeOf I (MessageMultiset.single (enc x)) = some x.1 := by
   show ((MessageMultiset.theOnly (MessageMultiset.single (enc x))).bind decM).map Sigma.fst = _
@@ -502,7 +502,8 @@ theorem wellFormed : ∀ τ, (programOf τ).WellFormed
   | .requester => requester_wellFormed
   | .child => child_wellFormed
 
-/-- P-1 for this instance: the five types are SEM types (S2.2, clauses 1–4). -/
+/-- Program refinement for this instance: the five types are executor types of the Typed Program Model
+    (clauses 1–4). -/
 theorem programs : I.WellFormed := StandardProgram.programs_of_wellFormed programOf instance_program_eq wellFormed
 
 theorem keptFor_all : TypeKeptFor I (fun _ => True) :=
@@ -529,7 +530,7 @@ def g0 : SharedState Nat E D where
 
 def xR0 : RegistryState Nat E Msg := ⟨[], [e0n], [], 0⟩
 
-/-- `M₀ = {u, r}` with one channel (C7). -/
+/-- `M₀ = {u, r}` with one channel (bootstrap). -/
 def M0 : RawState4 Nat E D :=
   (g0.addChannelOrient .pos e0 0 1, (FinMap.single 0 (mk [.user []])).insert 1 (regEnc xR0))
 
@@ -641,8 +642,8 @@ def e2p : Endpoint E := ⟨e2, .pos⟩
 def e2n : Endpoint E := ⟨e2, .neg⟩
 
 def vP : D := mk [.prov .qnil]
-/-- The requester's initial data: phase `0`, RegistryRef `Endpoint(e₂⁻)` (E1), nothing
-    recorded. -/
+/-- The requester's initial data: phase `0`, RegistryRef `Endpoint(e₂⁻)` (the creator's environment),
+    nothing recorded. -/
 def xA0 : RqState := ⟨0, e2n, []⟩
 def vA : D := rqEnc xA0
 def ok1 : D := MessageMultiset.single (.ok μ1 [])
@@ -726,8 +727,8 @@ theorem committable_R2 : LocalExecutionAtCount ℓ 1 ΛR1 lwR2 (some ΛR2) := by
 
 theorem ΛR1_data : ΛR1.data = regEnc xR3 := rfl
 
-/-- Root's Create of the requester: its data names its spawn end's far end `e₂⁻` as its
-    RegistryRef (E1). -/
+/-- Root's Create of the requester: its data names its spawn end's far end `e₂⁻` as its RegistryRef (the
+    creator's environment). -/
 theorem root_conforms_2 : (WR.program I Ty.root).Translation ΛR1 lwR2 :=
   ⟨xR3, by rw [ΛR1_data]; exact regGet_enc xR3, Or.inr ⟨[], ΛR1, xR3, [],
     [.compute (regEnc xR3 + vA), .spawn vA e2 .pos, .compute (regEnc xR4 + ok2),
@@ -941,7 +942,7 @@ theorem step13 : CEMStep ℓ M0 s12 (.commit creA 3 4 0 lwA2) s13 :=
     ⟨⟨rfl, rfl, rfl, rfl, rfl, rfl⟩, realized_A2⟩ ⟨creA, realized_A2, by decide, rfl, rfl⟩
     ⟨ΛA3, updR_id _, rfl⟩ (by simp [tA2, PrescribedNames, allocatedName])
 
-/-! ## 14–15. The provider provisions the child with `Pending(f₅⁻)` (E3) -/
+/-! ## 14–15. The provider provisions the child with `Pending(f₅⁻)` (a requester's choice of environment) -/
 
 def ΛP0 : LocalView E D := observe k6 2
 def s14 : S :=
@@ -965,7 +966,8 @@ def e3n : Endpoint E := ⟨e3, .neg⟩
 def f5p : Endpoint E := ⟨f5, .pos⟩
 def f5n : Endpoint E := ⟨f5, .neg⟩
 
-/-- The child's initial data: RegistryRef `Pending(f₅⁻)`, its handover end (E3). -/
+/-- The child's initial data: RegistryRef `Pending(f₅⁻)`, its handover end (a requester's choice of
+    environment). -/
 def xB0 : ChState := ⟨.pending f5n, false⟩
 def vB : D := chEnc xB0
 def xP1 : List (Msg × Option (Endpoint E)) := [(pr1, some gn)]
@@ -1000,8 +1002,8 @@ theorem committable_P1 : LocalExecutionAtCount ℓ 0 ΛP0 lwP1 (some ΛP1) := by
 
 theorem ΛP0_get : provGet ΛP0.data = some [] := by rw [ΛP0_data]; exact provGet_enc []
 
-/-- The provider's commit is a step of the provider witness: `prov(1)` read through `g⁻`,
-    then provisioned with data `Pending(f₅⁻)` (E3), no access grant, the handover of `f₅⁺`
+/-- The provider's commit is a step of the provider witness: `prov(1)` read through `g⁻`, then provisioned
+    with data `Pending(f₅⁻)` (a requester's choice of environment), no access grant, the handover of `f₅⁺`
     over `g⁻` and the answer `ok [f₅⁺]`. -/
 theorem provider_conforms_1 : (WP.program I Ty.prov).Translation ΛP0 lwP1 := by
   refine ⟨[], ΛP0_get, Or.inr ⟨lwP1.take 2, lrun ΛP0 (lwP1.take 2), xP1,
@@ -1187,7 +1189,7 @@ theorem used :
       ownerOf k9.M ddn = some 1 ∧ (observe k9 1).incoming ddn = lk1s := by
   decide
 
-/-! ## The run conforms: a typed CEM run (S-1) -/
+/-! ## The run conforms: a typed run (type stability) -/
 
 def Conforming (c : ExecutorIdentity Nat) : Prop := c = creU ∨ c = creR ∨ c = creP ∨ c = creA ∨ c = creB
 
@@ -1249,8 +1251,8 @@ theorem conforming_run : StateMachine.Steps ⟨ConformingStep⟩ s0 s20 :=
   .step (conformingStep_of_not_commit step19 (fun _ _ _ _ _ h => by cases h)) <|
   .single (conformingStep_of_commit step20 rfl (τ := .child) (st := xB0) (by rw [ΛB0_data]; rfl) child_conforms)
 
-/-- S-1 on the run: every executor of the conforming set holds data of the type of its
-    initial state. -/
+/-- Type stability on the run: every executor of the conforming set holds data of the type of its initial
+    state. -/
 theorem typed_run : ∀ b c d, (identities M0 k9.J).executor b = some c → Conforming c → k9.M.2.lookup b = some d →
     ∃ d0 τ st, creationData M0 k9.J c = some d0 ∧ I.dec d0 = some ⟨τ, st⟩ ∧ True ∧
       I.Init τ st ∧ typeOf I d = some τ :=
@@ -1322,7 +1324,7 @@ theorem interpretsState : WR.InterpretsState where
 
 /-! ## The witnesses' contracts on the run (applications of the general theorems) -/
 
-/-- C4.2 on the run: the provider satisfies contract P on its retained history at every
+/-- The provider contract on the run: the provider satisfies contract P on its retained history at every
     prefix of the run (`GenericProvider.satisfies_contract_throughout`). -/
 theorem provider_satisfies_contract_throughout : SatisfiedThroughout (Provider.Contract π ρE provRole) creP tr := by
   refine WP.satisfies_contract_throughout (I := I) (τ := Ty.prov) coreRun valid_M0 ⟨fun _ _ => rfl, fun _ => rfl⟩
@@ -1339,7 +1341,8 @@ theorem provider_satisfies_contract_throughout : SatisfiedThroughout (Provider.C
       obtain rfl := Option.some.inj (hr.symm.trans (rfl : s14.right creP = some ⟨2, 5, 0, ΛP0, 6⟩))
       exact provider_conforms_1
 
-/-- C5.2 on the run: Root satisfies contract R at every prefix (`GenericRegistry.satisfies_contract_throughout`). -/
+/-- The registry contract on the run: Root satisfies contract R at every prefix
+    (`GenericRegistry.satisfies_contract_throughout`). -/
 theorem registry_satisfies_contract_throughout : SatisfiedThroughout (Registry.Contract regRole π ρE ℓ) creR tr := by
   refine WR.satisfies_contract_throughout (I := I) (τ := Ty.root) coreRun valid_M0 ⟨fun _ _ => rfl, fun _ => rfl⟩
     (fun _ h => h.elim) regGet_enc interpretsState ?_ ?_
@@ -1580,8 +1583,8 @@ theorem countSingle {μ μ' : Msg} (h : 0 < MessageMultiset.count μ' (MessageMu
   · rw [List.count_singleton] at h
     simp [Ne.symm hne] at h
 
-/-- `A`'s E3 delivery at `17`: inheritance through `e₂⁻` (Root holds `e₂⁺`), `d⁺` transferred
-    over `f₅⁺`, exactly one `env(d⁺)` on `f₅⁺`. -/
+/-- `A`'s delivery of the environment at `17`: inheritance through `e₂⁻` (Root holds `e₂⁺`), `d⁺`
+    transferred over `f₅⁺`, exactly one `env(d⁺)` on `f₅⁺`. -/
 theorem delivery : EnvironmentDelivery π f5p (some e2n) ddp lwA3 := by
   refine ⟨⟨5, rqEnc xA4, envs, envμ, rfl, rfl, by decide, ?_⟩, 2, 3, dd, .pos, rfl, rfl, rfl⟩
   intro j u' v' μ' hj hne hc
@@ -1611,7 +1614,7 @@ theorem viewAfterSteps_B : viewAfterSteps ΛB0 lwB = some ΛB1 := rfl
 
 theorem registryRef_B0_pending : ρE.registryRef ΛB0.data = some (.pending f5n) := rfl
 
-/-- The child's acceptance (C6.1) on its only commit. -/
+/-- The child's acceptance of the environment on its only commit. -/
 theorem child_accepts_environment : AcceptsEnvironment π ρE ΛB0 lwB := by
   intro Λ' hΛ
   rw [viewAfterSteps_B] at hΛ; cases hΛ
@@ -1653,14 +1656,14 @@ theorem registryRef_kept : RegistryRefKept M0 ρE tr creB 19 20 := by
   cases hdB
   rfl
 
-/-! ## C6.4 on the run (an application of `system_composition`) -/
+/-! ## The composition unit on the run (an application of `system_composition`) -/
 
-/-- C6.4, steps 1–5, on the run (`system_composition`). From Root's ok-answer `[g⁺]` to
-    `lookup(1)` in its history retained at `10` and `P`'s ok-answer `[f₅⁺]` to `prov(1)`
-    through `g⁻` in its history retained at `15`: an accepted lookup executed before `10`
-    connects `A` and `P` by `g`; an accepted request through `g⁻`, executed between `10` and
-    `15` while `A` holds `g⁺`, creates `B` with data allowed by `Prov` and typed; at `20`
-    `A` holds `f₅⁺`, `B` holds `f₅⁻`, and `B` has persistent access to Root through `d⁺`. -/
+/-- The composition unit, steps 1–5, on the run (`system_composition`). From Root's ok-answer `[g⁺]` to
+    `lookup(1)` in its history retained at `10` and `P`'s ok-answer `[f₅⁺]` to `prov(1)` through `g⁻` in its
+    history retained at `15`: an accepted lookup executed before `10` connects `A` and `P` by `g`; an
+    accepted request through `g⁻`, executed between `10` and `15` while `A` holds `g⁺`, creates `B` with
+    data allowed by `Prov` and typed; at `20` `A` holds `f₅⁺`, `B` holds `f₅⁻`, and `B` has persistent
+    access to Root through `d⁺`. -/
 theorem composed :
     ∃ jR j2 v, jR < 10 ∧ 10 ≤ j2 ∧ j2 < 15 ∧
       (∃ (ro : MessageOccurrence Msg), ∃ Λ, ReadOccurrence (retainedHistory creR (tr.take 10)) ro e2p ∧

@@ -1,5 +1,5 @@
 /-
-  Entelia DEM — Proofs: observation (D-O)
+  Entelia Distributed Execution Model — Proofs: sufficiency of the observation
 
   A local step reads the view's payloads only on its endpoints, so views that agree on
   `(d, O, h|_O)` have the same legal steps, and their effects agree again.
@@ -109,7 +109,7 @@ theorem localExecutionPath_agree :
       refine ⟨r2, ⟨legalLocalStep_agree h s hll, ?_⟩, hn, ha⟩
       rw [h2]; exact hr2
 
-/-- D-O (observation). -/
+/-- Sufficiency of the observation. -/
 theorem observation_suffices : ObservationSuffices (E := E) (C := C) ℓ := by
   intro Λ1 Λ2 lw r1 h ⟨hne, hl⟩
   obtain ⟨r2, hr2, hn, ha⟩ := localExecutionPath_agree lw Λ1 Λ2 r1 h hl

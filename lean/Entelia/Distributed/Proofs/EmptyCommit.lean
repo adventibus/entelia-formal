@@ -1,8 +1,9 @@
 /-
-  Entelia DEM — Proofs: the empty commit and the declared view (D12)
+  Entelia Distributed Execution Model — Proofs: the empty commit and the declared view (preserving
+  `Executable`)
 
-  The empty commit needs only the right: it changes only the journal. The view it records
-  is a context of the executor in the journal's names (D-W), by D-4.
+  The empty commit needs only the right: it changes only the journal. The view it records is a context of
+  the executor in the journal's names (no lost wakeup), by validity of held views.
 -/
 
 import Entelia.Distributed.Proofs.Transport
@@ -18,9 +19,9 @@ variable {ℓ : C → C → Prop} {M0 : RawState4 U E C}
 
 /-! ## Held views are finite
 
-A proof device, not a definition of the model: the endpoints of every held view form a
-finite set, so the view has an EM context (`AsContext`). Observation gives the executor's finite
-set of endpoints; local steps and the renaming after a commit keep finiteness. -/
+A proof device, not a definition of the model: the endpoints of every held view form a finite set, so the
+view has an Atomic Execution Model context (`AsContext`). Observation gives the executor's finite set of
+endpoints; local steps and the renaming after a commit keep finiteness. -/
 
 /-- The endpoints of `Λ` form a finite set. -/
 def LocalView.FiniteEndpoints (Λ : LocalView E C) : Prop := ∃ S : FinSet (Endpoint E), ∀ r, r ∈ S ↔ Λ.owned r
@@ -113,7 +114,7 @@ theorem finiteEndpoints_viewAfterCommit {Λ' Λ'' : LocalView E C} {ρ : E → E
     · rintro ⟨r0, _, hm, he⟩; exact ⟨r0, (hS r0).1 hm, he⟩
     · rintro ⟨r0, hm, he⟩; exact ⟨r0, hl r0 ((hS r0).2 hm), (hS r0).2 hm, he⟩
 
-/-- Every held view of a DEM state is finite. -/
+/-- Every held view of a Distributed Execution Model state is finite. -/
 def FiniteViewsInvariant (s : DEMState W X U E C) : Prop := ∀ cre r, s.right cre = some r → r.view.FiniteEndpoints
 
 theorem finiteViewsInvariant_step {s s' : DEMState W X U E C} {l : Label W X U E C}
@@ -165,7 +166,7 @@ theorem finiteViewsInvariant_of_reachable {s : DEMState W X U E C} (h : DEMReach
   | refl => exact id
   | step hst _ ih => obtain ⟨_, hst⟩ := hst; exact fun hI => ih (finiteViewsInvariant_step hst hI)
 
-/-- D12: the empty commit is accepted under every held right. -/
+/-- The empty commit is accepted under every held right. -/
 theorem empty_commit_applicable : EmptyCommitApplicable (W := W) (X := X) ℓ M0 := by
   intro hv s hs cre w x n Λ obs a hR ha
   obtain ⟨hV, _⟩ := relatedInvariant_of_reachable hv hs
@@ -174,7 +175,7 @@ theorem empty_commit_applicable : EmptyCommitApplicable (W := W) (X := X) ℓ M0
   exact ⟨_, DEMStep.commitEmpty (k' := ⟨s.k.M, s.k.J ++ [⟨s.k.η, cre, [], some V⟩], s.k.η⟩)
     hR ha hrep ⟨cre, hdom, ha, rfl, rfl, rfl⟩⟩
 
-/-- D-W (the declared view is a context of the executor). -/
+/-- No lost wakeup: the declared view is a context of the executor. -/
 theorem held_view_is_context : HeldViewIsContext (W := W) (X := X) ℓ M0 := by
   intro hv s hs cre r a V hr ha hrep
   obtain ⟨hV, hI⟩ := relatedInvariant_of_reachable hv hs
@@ -186,7 +187,7 @@ theorem held_view_is_context : HeldViewIsContext (W := W) (X := X) ℓ M0 := by
   obtain ⟨h1, h2, _⟩ := hown p hp'
   exact ⟨h1, r.view.incoming p, (hrep.2.2 p).1 hp', h2⟩
 
-/-- The view observed at acquisition, as an EM context, is the executor's context. -/
+/-- The view observed at acquisition, as an Atomic Execution Model context, is the executor's context. -/
 theorem asContext_observe {k : EMState U E C} {a : U} {d : C} (hd : k.M.2.lookup a = some d) :
     (observe k a).AsContext ⟨d, k.M.1.ownedEndpoints a, incomingPayloads k.M.1 a⟩ := by
   refine ⟨by simp [observe, hd], fun r => ⟨fun h => ownerOf_of_mem_ownedRefs h,

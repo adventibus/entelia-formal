@@ -1,9 +1,10 @@
 /-
-  Entelia DEM — DEM state and transitions (`spec/distributed.md` D1, D6, D7)
+  Entelia Distributed Execution Model — State and transitions (`spec/distributed.md`: state, transitions,
+  durability)
 
-  The DEM state is represented by the Store (D7, D13); every transition is one atomic change
-  of that representation.
-  `W` is the set of Workers and `X` the set of right identities.
+  The Distributed Execution Model state is represented by the Store (durability; restorable points and the
+  Store's representation); every transition is one atomic change of that representation. `W` is the set of
+  Workers and `X` the set of right identities.
 -/
 
 import Entelia.Distributed.Realization
@@ -12,7 +13,7 @@ namespace Entelia.Distributed
 
 open Entelia.Foundation Entelia.Execution
 
-/-- D1: a right `(w, x, n, Λ, j)`; `j` is the journal length when `Λ` was observed. -/
+/-- A right `(w, x, n, Λ, j)`; `j` is the journal length when `Λ` was observed. -/
 structure Right (W X E C : Type) where
   holder : W
   id : X
@@ -20,15 +21,15 @@ structure Right (W X E C : Type) where
   view : LocalView E C
   observedAt : Nat
 
-/-- D1: `e = (k, Right, Issued, F)`. `forgotten` is `F`, the journal positions that are no
-    longer restorable (D13). -/
+/-- The state `e = (k, Right, Issued, F)`. `forgotten` is `F`, the journal positions that are no longer
+    restorable. -/
 structure DEMState (W X U E C : Type) where
   k : EMState U E C
   right : ExecutorIdentity U → Option (Right W X E C)
   issued : X → Prop
   forgotten : Nat → Prop
 
-/-- D6: transition labels. -/
+/-- Transition labels. -/
 inductive Label (W X U E C : Type) where
   | acquire (cre : ExecutorIdentity U) (w : W) (x : X)
   | release (cre : ExecutorIdentity U) (w : W) (x : X)
@@ -39,18 +40,17 @@ inductive Label (W X U E C : Type) where
 
 variable {W X U E C : Type} [DecidableEq U] [DecidableEq E] [CommMonoid C]
 
-/-- D6: the right after a commit: it ends with the executor (`terminate`); otherwise its number
-    advances, its view is updated, and its observation position stays. -/
+/-- The right after a commit: it ends with the executor (`terminate`); otherwise its number advances, its
+    view is updated, and its observation position stays. -/
 def NextRight (w : W) (x : X) (n obs : Nat) (ρ : E → E) :
     Option (LocalView E C) → Option (Right W X E C) → Prop
   | none, r' => r' = none
   | some Λ', r' => ∃ Λ'', ViewAfterCommit ρ Λ' Λ'' ∧ r' = some ⟨w, x, n + 1, Λ'', obs⟩
 
-/-- D6, D12: the DEM transitions. Acquire delegates a new execution only to an executable
-    executor (`Executable_DEM`: executable, and no right held). The empty commit `(a, (), Λ)`
-    is accepted under the right, with no condition on the actual context; its record
-    carries the right's view `Λ` as an EM context. Commits are never checked against
-    `Executable`. -/
+/-- The Distributed Execution Model transitions. Acquire delegates a new execution only to an executable
+    executor (`Executable_DEM`: executable, and no right held). The empty commit `(a, (), Λ)` is accepted
+    under the right, with no condition on the actual context; its record carries the right's view `Λ` as an
+    Atomic Execution Model context. Commits are never checked against `Executable`. -/
 inductive DEMStep (ℓ : C → C → Prop) (M0 : RawState4 U E C) :
     DEMState W X U E C → Label W X U E C → DEMState W X U E C → Prop where
   | acquire {s : DEMState W X U E C} {cre : ExecutorIdentity U} {w : W} {x : X} {a : U} :
@@ -95,19 +95,19 @@ inductive DEMStep (ℓ : C → C → Prop) (M0 : RawState4 U E C) :
       i ≤ s.k.J.length →
       DEMStep ℓ M0 s (.forget i) { s with forgotten := fun f => s.forgotten f ∨ f = i }
 
-/-- D6: `→_D`. -/
+/-- The transition relation `→_D`. -/
 def AnyDEMStep (ℓ : C → C → Prop) (M0 : RawState4 U E C) (s s' : DEMState W X U E C) : Prop :=
   ∃ l, DEMStep ℓ M0 s l s'
 
-/-- The DEM as a state machine. -/
+/-- The Distributed Execution Model as a state machine. -/
 def distributed (ℓ : C → C → Prop) (M0 : RawState4 U E C) : StateMachine (DEMState W X U E C) where
   δ := AnyDEMStep ℓ M0
 
-/-- D6: `e₀ = (k₀, ⊥, ∅, ∅)`. -/
+/-- The initial state `e₀ = (k₀, ⊥, ∅, ∅)`. -/
 def distributedInit (M0 : RawState4 U E C) : DEMState W X U E C :=
   ⟨init M0, fun _ => none, fun _ => False, fun _ => False⟩
 
-/-- D6: `Reach_D(e)`. -/
+/-- Reachable states: `Reach_D(e)`. -/
 def DEMReachable (ℓ : C → C → Prop) (M0 : RawState4 U E C) (s : DEMState W X U E C) : Prop :=
   (distributed ℓ M0).Steps (distributedInit M0) s
 

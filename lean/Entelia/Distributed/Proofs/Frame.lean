@@ -1,12 +1,12 @@
 /-
-  Entelia DEM — Proofs: locality of a DEM transition
+  Entelia Distributed Execution Model — Proofs: locality of a Distributed Execution Model transition
 
-  A DEM transition depends only on what it touches. Two states are framed on a set of channels,
-  executors, an actor, a right and the issues (`FrameRel`) when they agree there up to records
-  the one has and the other does not, whose arrivals are pending. An event that is a transition
-  at one is a transition at the other (`frame_step`): its record is the same up to reads that keep
-  the extra arrivals more (`commit_frame`). The refinement of a distributed execution
-  (`Refinement`) is this locality applied along a run.
+  A Distributed Execution Model transition depends only on what it touches. Two states are framed on a set
+  of channels, executors, an actor, a right and the issues (`FrameRel`) when they agree there up to records
+  the one has and the other does not, whose arrivals are pending. An event that is a transition at one is a
+  transition at the other (`frame_step`): its record is the same up to reads that keep the extra arrivals
+  more (`commit_frame`). The refinement of a distributed execution (`Refinement`) is this locality applied
+  along a run.
 -/
 
 import Entelia.Distributed.Proofs.EventStep
@@ -510,11 +510,11 @@ theorem viewAfterCommit_agree {ρ : E → E} {Λ1 Λ2 Λ'' : LocalView E C} (h :
     ⟨fun ⟨r0, h0, he⟩ => ⟨r0, (h.owned r0).1 h0, he⟩, fun ⟨r0, h0, he⟩ => ⟨r0, (h.owned r0).2 h0, he⟩⟩,
    fun r0 h0 => (hv.2.2 r0 ((h.owned r0).2 h0)).trans (h.incoming r0 ((h.owned r0).2 h0))⟩
 
-/-- **Locality of a DEM transition.** A transition depends only on what it touches: at states
-    framed on its channels, executors, actor, right and issue, where the extra records' arrivals
-    at the actor's endpoints are absorbed by an acquire's payloads and allocate or close none of
-    its channels, an event that is a transition at one state is one at the other, with each read
-    of a commit keeping the extra arrivals more, and an acquire observing an agreeing view. -/
+/-- **Locality of a Distributed Execution Model transition.** A transition depends only on what it touches:
+    at states framed on its channels, executors, actor, right and issue, where the extra records' arrivals
+    at the actor's endpoints are absorbed by an acquire's payloads and allocate or close none of its
+    channels, an event that is a transition at one state is one at the other, with each read of a commit
+    keeping the extra arrivals more, and an acquire observing an agreeing view. -/
 theorem frame_step (hv : Valid4 M0) {Ch : E → Prop} {Y : U → Prop} {Z : Endpoint E → C → Prop}
     {Rt : ExecutorIdentity U → Prop} {Xi : X → Prop} {b : List Bool} {G I : DEMState W X U E C}
     {e : Event W X U E C} (h : FrameRel M0 Ch Y e.actor e.rightOf Z Rt Xi b G I)

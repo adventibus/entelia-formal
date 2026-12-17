@@ -1,9 +1,9 @@
 /-
-  Entelia DEM — Proofs: simulation (D-4)
+  Entelia Distributed Execution Model — Proofs: validity of held views
 
-  Induction over the DEM run: Acquire observes a related view, a commit of another
-  executor keeps every other right related (D-V1), the right's own commit keeps it related
-  for the updated view (D-V2), and a restore ends every right.
+  Induction over the Distributed Execution Model run: Acquire observes a related view, a commit of another
+  executor keeps every other right related (view preservation by other commits), the right's own commit
+  keeps it related for the updated view (view advancement by own commits), and a restore ends every right.
 -/
 
 import Entelia.Distributed.Proofs.OwnCommits
@@ -17,7 +17,7 @@ set_option linter.unusedSectionVars false
 variable {W X U E C : Type} [DecidableEq U] [DecidableEq E] [CommMonoid C]
 variable {ℓ : C → C → Prop} {M0 : RawState4 U E C}
 
-/-- The simulation invariant of a DEM state. -/
+/-- The simulation invariant of a Distributed Execution Model state. -/
 def RelatedInvariant (ℓ : C → C → Prop) (M0 : RawState4 U E C) (s : DEMState W X U E C) : Prop :=
   ValidE ℓ M0 s.k ∧
     ∀ cre r, s.right cre = some r → r.observedAt ≤ s.k.J.length ∧ ViewRelated M0 r.view r.observedAt s.k cre
@@ -79,7 +79,7 @@ theorem relatedInvariant_step (hv : Valid4 M0) {s s' : DEMState W X U E C} {l : 
     exact ⟨validity_preserved hv s.k k' hV (Or.inr (Or.inr ⟨i, hres⟩)), fun _ _ hr => by simp at hr⟩
   | forget => exact ⟨hV, hR⟩
 
-/-- Every reachable DEM state satisfies the simulation invariant. -/
+/-- Every reachable Distributed Execution Model state satisfies the simulation invariant. -/
 theorem relatedInvariant_of_reachable (hv : Valid4 M0) {s : DEMState W X U E C} (h : DEMReachable ℓ M0 s) :
     RelatedInvariant ℓ M0 s := by
   unfold DEMReachable at h
@@ -91,7 +91,7 @@ theorem relatedInvariant_of_reachable (hv : Valid4 M0) {s : DEMState W X U E C} 
   | refl => exact id
   | step hst _ ih => obtain ⟨_, hst⟩ := hst; exact fun hI => ih (relatedInvariant_step hv hst hI)
 
-/-- D-4 (simulation). -/
+/-- Validity of held views. -/
 theorem held_views_related : HeldViewsRelated (W := W) (X := X) ℓ M0 := fun hv _ h => (relatedInvariant_of_reachable hv h).2
 
 end Entelia.Distributed

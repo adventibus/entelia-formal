@@ -1,13 +1,14 @@
 /-
-  Entelia-Core — Proofs: the Standard Program Model over a run's history (`spec/core.md` C9.4)
+  Entelia-Core — Proofs: the Standard Program Model over a run's history (`spec/core.md`: Standard Program
+  Model, guarantees)
 
-  For an executor of the conforming set `A` created with a state of the Standard Program's
-  type `τ`: in every state of a run, restores included, its data decodes to a state reached
-  from its initial state by the expansion of its history, a path of handler and transition
-  edges (`history_expansion`). P-2 over the run (`history_follows_graph`, `history_refines`) and P-6 (`history_preserves_invariant`)
-  follow. The proof is G6's (`CEM/Proofs/Stability.lean`), with the expansion of each
-  commit (`commit_expansion`) in place of clause 3, and the right's view holding the
-  executor's data (DEM `ViewRelated`).
+  For an executor of the conforming set `A` created with a state of the Standard Program's type `τ`: in
+  every state of a run, restores included, its data decodes to a state reached from its initial state by the
+  expansion of its history, a path of handler and transition edges (`history_expansion`). Program transition
+  integrity over the run (`history_follows_graph`, `history_refines`) and program invariant preservation
+  (`history_preserves_invariant`) follow. The proof is that of stability and preservation of types
+  (`CEM/Proofs/Stability.lean`), with the expansion of each commit (`commit_expansion`) in place of clause
+  3, and the right's view holding the executor's data (`ViewRelated`).
 -/
 
 import Entelia.Core.StandardProgram.Proofs.Translation
@@ -189,9 +190,9 @@ theorem expansionAtPrefixes_step (hv : Valid4 M0) (hB : I.program τ = P.Transla
       obtain ⟨x0, hx0, hI0⟩ := init_of_typed hIA hTI hty
       exact ⟨x0, x0, hx0, hI0, hx0, .refl x0, hty⟩
 
-/-- C9.4 over a run: in every state of a DEM run conforming for `A` with typed creation in
-    `T`, restores included, every live executor of `A` created with a state of type `τ` has a
-    state reached from its initial state by its expansion, and keeps type `τ`. -/
+/-- A Standard Program over a run: in every state of a Distributed Execution Model run conforming for `A`
+    with typed creation in `T`, restores included, every live executor of `A` created with a state of type
+    `τ` has a state reached from its initial state by its expansion, and keeps type `τ`. -/
 theorem history_expansion (hv : Valid4 M0) (hB : I.program τ = P.Translation) (hVal : P.WellFormed) (hIA : InitAgree I τ P)
     {A : ExecutorIdentity U → Prop} (hinit : InitTypedIn I T M0 A) {s : DEMState W X U E C}
     (hs : StateMachine.Steps ⟨fun s s' => ∃ l, ConformingDEMStep I M0 A T s l s'⟩ (distributedInit M0) s) :
@@ -216,8 +217,8 @@ theorem history_expansion (hv : Valid4 M0) (hB : I.program τ = P.Translation) (
   cases hc1
   exact hrest hty
 
-/-- P-2 over a run (state transition integrity): the control state of such an executor has
-    moved from its initial one along `R_h` and `R_t` edges. -/
+/-- Program transition integrity over a run: the control state of such an executor has moved from its
+    initial one along `R_h` and `R_t` edges. -/
 theorem history_follows_graph (hv : Valid4 M0) (hB : I.program τ = P.Translation) (hVal : P.WellFormed) (hIA : InitAgree I τ P)
     (hG : P.FollowsGraph) {A : ExecutorIdentity U → Prop} (hinit : InitTypedIn I T M0 A) {s : DEMState W X U E C}
     (hs : StateMachine.Steps ⟨fun s s' => ∃ l, ConformingDEMStep I M0 A T s l s'⟩ (distributedInit M0) s)
@@ -229,8 +230,8 @@ theorem history_follows_graph (hv : Valid4 M0) (hB : I.program τ = P.Translatio
   obtain ⟨x0, x, h0, hI0, hx, hch, _⟩ := history_expansion hv hB hVal hIA hinit hs b c d d0 hb hA hd hc hty
   exact ⟨x0, x, h0, hI0, hx, expansion_follows_graph hG hch⟩
 
-/-- P-2 over a run (refinement): through a projection under which every edge stutters or takes
-    a base step, the executor's history projects to a run of the base machine up to
+/-- Program transition integrity over a run (refinement): through a projection under which every edge
+    stutters or takes a base step, the executor's history projects to a run of the base machine up to
     stuttering. -/
 theorem history_refines (hv : Valid4 M0) (hB : I.program τ = P.Translation) (hVal : P.WellFormed) (hIA : InitAgree I τ P)
     {Xb : Type} (π : P.X → Xb) (Rb : Xb → Xb → Prop)
@@ -245,9 +246,8 @@ theorem history_refines (hv : Valid4 M0) (hB : I.program τ = P.Translation) (hV
   obtain ⟨x0, x, h0, _, hx, hch, _⟩ := history_expansion hv hB hVal hIA hinit hs b c d d0 hb hA hd hc hty
   exact ⟨x0, x, h0, hx, expansion_refines π Rb hH hT hch⟩
 
-/-- P-6 over a run (invariant preservation): an invariant of the initial states preserved by
-    every handler and transition holds in every state of such an executor, restores
-    included. -/
+/-- Program invariant preservation over a run: an invariant of the initial states preserved by every handler
+    and transition holds in every state of such an executor, restores included. -/
 theorem history_preserves_invariant (hv : Valid4 M0) (hB : I.program τ = P.Translation) (hVal : P.WellFormed) (hIA : InitAgree I τ P)
     (Inv : P.X → Prop) (h0 : ∀ x, P.Init x → Inv x)
     (hH : ∀ Λ x e x', P.H Λ x e x' → Inv x → Inv x')
@@ -267,8 +267,8 @@ variable {E0 X' : Type} [DecidableEq E0] [DecidableEq X']
 variable {I : Instance (ChannelName E0 X') C} {M0 : RawState4 U (ChannelName E0 X') C} {T : I.T → Prop}
 variable {τ : I.T} {P : StandardProgram I τ}
 
-/-- C9.4 over a CEM run (`spec/cem.md` K8): the history theorem for every CEM run that
-    conforms for `A` with typed creation in `T`. -/
+/-- A Standard Program over a Concrete Execution Model run (`spec/cem.md`: guarantees): the history theorem
+    for every Concrete Execution Model run that conforms for `A` with typed creation in `T`. -/
 theorem history_expansion_cem (hv : Valid4 M0) (hB : I.program τ = P.Translation) (hVal : P.WellFormed)
     (hIA : InitAgree I τ P) {A : ExecutorIdentity U → Prop} (hinit : InitTypedIn I T M0 A)
     {s : DEMState W X' U (ChannelName E0 X') C}

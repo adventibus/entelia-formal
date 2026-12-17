@@ -1,5 +1,5 @@
 /-
-  Entelia-Core — Contracts: the Provider contract P (`spec/core.md` C4.2)
+  Entelia-Core — Contracts: the Provider contract P (`spec/core.md`: the provider contract)
 
   `ResultOf(req, ρ, {g}, S)`: `S` is the spawn of a child with initial data allowed by `Prov`
   and the environment clause, the provider keeping the spawn end `q`; for the `G` that `Prov`
@@ -8,13 +8,12 @@
   commit, the endpoints given to the child (transferred over `q`, or allocated across `q`)
   are exactly those of `S`. Other spawns (a provider's own helpers) are unconstrained.
 
-  "Given to the child" is read semantically, whatever steps do it: the child holds, in that
-  commit, the endpoints its spawn and later steps give it, and a step gives it one exactly
-  when it transfers over, or dups across, an endpoint whose dual the child already holds
-  (Rules 5.5, 5.6). `Provider.childHeld` computes this set on the local steps, with no list of
-  permitted paths; exactness says it ends equal to `{q̄} ∪ {f_k} ∪ {h}`. C4.2's parenthetical
-  names only `q`, which misses `g` before its transfer and far access ends the provider holds
-  itself.
+  "Given to the child" is read semantically, whatever steps do it: the child holds, in that commit, the
+  endpoints its spawn and later steps give it, and a step gives it one exactly when it transfers over, or
+  dups across, an endpoint whose dual the child already holds (Rules 5.5, 5.6). `Provider.childHeld`
+  computes this set on the local steps, with no list of permitted paths; exactness says it ends equal to
+  `{q̄} ∪ {f_k} ∪ {h}`. A description by paths that names only `q` would miss `g` before its transfer and
+  far access ends the provider holds itself.
 -/
 
 import Entelia.Core.Contract.Environment
@@ -30,9 +29,9 @@ variable {Msg : Type} [DecidableEq Msg]
 
 namespace Provider
 
-/-- C4.1, C4.2: a provider role: its provisioning requests, its acceptance policy at the
-    read, and `Prov(Λ, ρ, req, v, G)`: on the view at the spawn, for a request `req` received
-    through `ρ` (`none`: external), child data `v` and access endpoints `G`. -/
+/-- A provider role: its provisioning requests, its acceptance policy at the read, and
+    `Prov(Λ, ρ, req, v, G)`: on the view at the spawn, for a request `req` received through `ρ` (`none`:
+    external), child data `v` and access endpoints `G`. -/
 structure Role (E Msg : Type) where
   isRequest : Msg → Prop
   accepts : AcceptancePolicy E Msg
@@ -84,15 +83,15 @@ def childFold (q : Endpoint E) (i : Nat) : Nat → List (Endpoint E) → List (L
 def childHeld (q : Endpoint E) (i : Nat) (lw : List (LocalStep E C)) : List (Endpoint E) :=
   childFold q i 0 [] lw
 
-/-- The provider-side ends of the child's channels made by `S`: `q`, the far ends of its
-    access ends, and `g`. Used to state the no-later-move condition of V-2′. -/
+/-- The provider-side ends of the child's channels made by `S`: `q`, the far ends of its access ends, and
+    `g`. Used to state the no-later-move condition of counterparts and handover. -/
 def providerEnds (q : Endpoint E) (acc : List (AccessGrant E)) (hand : Option (Handover E)) :
     List (Endpoint E) :=
   q :: acc.map (fun a => a.childEnd.dual) ++ (hand.map (·.requesterEnd)).toList
 
-/-- C4.2: `ResultOf(req, ρ, N, S)` in a commit with view `Λ` and steps `lw`, with the spawn of
-    data `v` at index `i` and spawn end `q`, the access steps `acc` (for `G = acc.map k`) and
-    the handover `hand`. `env` is the environment clause (C6.1) that applies. -/
+/-- `ResultOf(req, ρ, N, S)` in a commit with view `Λ` and steps `lw`, with the spawn of data `v` at index
+    `i` and spawn end `q`, the access steps `acc` (for `G = acc.map k`) and the handover `hand`. `env` is
+    the environment clause that applies. -/
 def ProvisioningEffect (env : EnvironmentClause E (MessageMultiset Msg)) (P : Role E Msg) (m : Msg)
     (ρ : Option (Endpoint E)) (N : List (Endpoint E)) (Λ : LocalView E (MessageMultiset Msg))
     (lw : List (LocalStep E (MessageMultiset Msg))) (S : List Nat) (i : Nat) (q : Endpoint E) (v : MessageMultiset Msg)
@@ -112,22 +111,23 @@ def ProvisioningEffect (env : EnvironmentClause E (MessageMultiset Msg)) (P : Ro
   (∀ r, r ∈ childHeld q i lw ↔
     r = q.dual ∨ (∃ a ∈ acc, r = a.childEnd) ∨ (∃ hd, hand = some hd ∧ r = hd.childEnd))
 
-/-- C4.2: `ResultOf` with the spawn at index `i` and spawn end `q`. -/
+/-- `ResultOf` with the spawn at index `i` and spawn end `q`. -/
 def ProvisioningEffectAt (env : EnvironmentClause E (MessageMultiset Msg)) (P : Role E Msg) (m : Msg)
     (ρ : Option (Endpoint E)) (N : List (Endpoint E)) (Λ : LocalView E (MessageMultiset Msg))
     (lw : List (LocalStep E (MessageMultiset Msg))) (S : List Nat) (i : Nat) (q : Endpoint E) : Prop :=
   ∃ v acc hand, ProvisioningEffect env P m ρ N Λ lw S i q v acc hand
 
-/-- C4.2: `ResultOf` of the provider role, for X1: some spawn and spawn end. -/
+/-- `ResultOf` of the provider role, for policy-conforming answers: some spawn and spawn end. -/
 def ProvisioningResult (env : EnvironmentClause E (MessageMultiset Msg)) (P : Role E Msg) (m : Msg) (ρ : Option (Endpoint E))
     (N : List (Endpoint E)) (Λ : LocalView E (MessageMultiset Msg)) (lw : List (LocalStep E (MessageMultiset Msg))) (S : List Nat) :
     Prop :=
   ∃ i q, ProvisioningEffectAt env P m ρ N Λ lw S i q
 
-/-- C4.2 (contract P) on the provider's retained history: X1 for its own requests, with its
-    acceptance policy and its effects (provisioning allowed by `Prov`, environment clause E0,
-    E2, E3), and X2 for its requests. A refusal needs nothing. Provisioning the provider does
-    for its own purposes or from external input writes no ok-answer and is unconstrained. -/
+/-- The provider contract P, on the provider's retained history: policy-conforming answers for its own
+    requests, with its acceptance policy and its effects (provisioning allowed by `Prov`, with a self
+    environment, a provider's environment or a requester's choice of environment), and the stop contract for
+    its requests. A refusal needs nothing. Provisioning the provider does for its own purposes or from
+    external input writes no ok-answer and is unconstrained. -/
 def Contract (π : Protocol E Msg) (ρE : EnvironmentInterpretation E (MessageMultiset Msg)) (P : Role E Msg)
     (h : List (CommittedExecution E (MessageMultiset Msg))) : Prop :=
   AnswersGrounded π P.isRequest P.accepts

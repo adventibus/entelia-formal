@@ -1,20 +1,25 @@
 /-
-  Entelia DEM (`spec/distributed.md`): the EM with execution rights, activations with a
-  local view, realization of local executions, and the Store as the DEM state.
-  LocalExecution (D2, D3) → Realization (D4, D5) → Machine (D1, D6, D7) → Statements (D-V1, D-V2,
-  D-T, D-T exactness, D-T at the DEM, D-O, D-1–D-5) → Proofs (Rights: D-1, D-2, D-3, D-5;
-  Observation: D-O; OtherCommits: D-V1 and Acquire; OwnCommits: D-V2; Simulation: D-4;
-  TerminationCondition: D-T exactness; ClosedViews: D-I; Transport: D-T and the applicable commit;
-  EmptyCommit: D-W; Arrivals: accumulated arrivals; Restorable: D-R0, D-R1, D-R3) →
-  Representation (D13: the Store's representation; D-R2 completeness, soundness and
-  sufficiency) → ViewOrigin, Locality (D-R2 on views: arrivals only at held views) → Retention (D-R5–D-R7:
-  the horizon policy, the horizon representation, sequential right identities) → Run (D-L5, a concrete run) → RestorableRun (restorable points and the
-  representation, bounded history, on that run) → DistributedExecution (D15: events of parties,
-  their knowledge, coherent and valid segments) → EventStep, RunJournal, RunPair, RunIdentities,
-  Rerealize, Frame (the locality of a DEM transition), Refinement (D15: a valid segment is a
-  DEM run, by that locality along a run) → SegmentRepresentation (D15: the
-  steps of a segment decided by representations of each event's information) → SegmentRun
-  (D15, a concrete distributed segment).
+  Entelia Distributed Execution Model (`spec/distributed.md`): the Atomic Execution Model with execution
+  rights, activations with a local view, realization of local executions, and the Store as the Distributed
+  Execution Model state. LocalExecution (local view, local execution) → Realization (view relation,
+  realization) → Machine (state, transitions) → Statements (view preservation by other commits, view
+  advancement by own commits, realizability of local executions, necessity of the termination condition,
+  realizability under a held right, sufficiency of the observation, the guarantees) → Proofs (Rights:
+  soundness of transitions, exclusive rights, at-most-once commit, end of rights at restore; Observation:
+  sufficiency of the observation; OtherCommits: view preservation by other commits and Acquire; OwnCommits:
+  view advancement by own commits; Simulation: validity of held views; TerminationCondition: necessity of
+  the termination condition; ClosedViews: completeness of closed views; Transport: realizability of local
+  executions and the applicable commit; EmptyCommit: no lost wakeup; Arrivals: accumulated arrivals;
+  Restorable: evolution of restorable points, neutrality of forget, full history without forget) →
+  Representation (the Store's representation; its exactness: completeness, soundness and sufficiency) →
+  ViewOrigin, Locality (exactness of the representation on views: arrivals only at held views) → Retention
+  (persistence of the horizon, representation under a horizon, issued-right counter) → Run (a concrete run)
+  → RestorableRun (restorable points and the representation, bounded history, on that run) →
+  DistributedExecution (events of parties, their knowledge, coherent and valid segments) → EventStep,
+  RunJournal, RunPair, RunIdentities, Rerealize, Frame (the locality of a Distributed Execution Model
+  transition), Refinement (a valid segment is a Distributed Execution Model run, by that locality along a
+  run) → SegmentRepresentation (the steps of a segment decided by representations of each event's
+  information) → SegmentRun (a concrete distributed segment).
 -/
 
 import Entelia.Distributed.LocalExecution

@@ -1,11 +1,13 @@
 /-
-  Entelia-SEL — Realization runs, the life of a question (`spec/sel.md` SEL10, SEL4 T0–T3)
+  Entelia-SEL — Realization runs, the life of a question (`spec/sel.md`: the User Interaction
+  contract, the Tool contract)
 
-  The reclaiming User Interaction witness (`ReclaimingInteraction.lean`) as an executor of a concrete
-  CEM instance with two types, both Standard Programs: the service, and a client that takes in what it
-  is sent and writes, hands over or spawns as it chooses (a witness choice, not an SEL concept).
-  Questions are numbers; every question may be answered by the user `bob` (`1`) and by the operator
-  `carol` (`2`), and is observed by `bob`. An external response is authorized for `carol` alone.
+  The reclaiming User Interaction witness (`ReclaimingInteraction.lean`) as an executor of a
+  Concrete Execution Model instance with two types, both Standard Programs: the service, and a
+  client that takes in what it is sent and writes, hands over or spawns as it chooses (a witness
+  choice, not an SEL concept). Questions are numbers; every question may be answered by the user
+  `bob` (`1`) and by the operator `carol` (`2`), and is observed by `bob`. An external response is
+  authorized for `carol` alone.
 
   The initial configuration has the asker (`0`), `bob` (`1`) and the service (`2`): `e₀` joins the
   asker and the service, `e₁` joins `bob` and the service and carries notices one way and delegated
@@ -21,10 +23,10 @@
   and its end of `e₁` to `bob`, closes the channels it alone holds and, holding no end, ends with the
   intent in its record. The asker closes `e₀`, spawns a new service and asks it.
 
-  Both are CEM runs (`lifetime_run`, `abandoned_run`) in which every retained commit is one of its
-  program (`lifetime_conforms`, `abandoned_conforms`), so the service satisfies the User Interaction
-  contract and tells nothing it has not recorded (`lifetime_contract`, `lifetime_announced`,
-  `abandoned_contract`).
+  Both are runs of the Concrete Execution Model (`lifetime_run`, `abandoned_run`) in which every
+  retained commit is one of its program (`lifetime_conforms`, `abandoned_conforms`), so the service
+  satisfies the User Interaction contract and tells nothing it has not recorded
+  (`lifetime_contract`, `lifetime_announced`, `abandoned_contract`).
 -/
 
 import Entelia.SEL.Witness.ReclaimingInteraction
@@ -247,7 +249,8 @@ theorem wellFormed : ∀ τ, (programOf τ).WellFormed
   | .service => ReclaimingInteractionWitness.wellFormed serviceDec_enc (fun x => typeOf_single_enc ⟨.service, x⟩)
       (fun _ _ _ _ _ h => h)
 
-/-- P-1 for this instance: the client and the service are SEM types. -/
+/-- Program refinement for this instance: the client and the service are types of the Typed Program
+    Model. -/
 theorem programs : I.WellFormed := StandardProgram.programs_of_wellFormed programOf instance_program_eq wellFormed
 
 theorem total : ∀ d d', I.ℓ d d' := fun _ _ => trivial
@@ -534,7 +537,7 @@ theorem lifetime_observer (c : Nat × List (LocalStep E D)) (hc : c ∈ commitsO
 
 /-! ### The run and its contract -/
 
-/-- A script that runs is a CEM run under the run hypotheses. -/
+/-- A script that runs is a Concrete Execution Model run under the run hypotheses. -/
 theorem run_of {cs : List Cmd} (h : runs M0 names0 cs = true) : RunHypotheses I.ℓ M0 (trace M0 names0 cs) :=
   ⟨run_sound total valid_M0 names0_complete (run_states h), valid_M0, payload_M0_empty⟩
 
@@ -553,7 +556,7 @@ theorem contract_of {cs : List Cmd} (hr : runs M0 names0 cs = true)
 
 theorem lifetime_run : RunHypotheses I.ℓ M0 (trace M0 names0 lifetime) := run_of lifetime_runs
 
-/-- **SEL10 on the run**, at every prefix. -/
+/-- **The User Interaction contract on the run**, at every prefix. -/
 theorem lifetime_contract {t : Nat} (ht : t ≤ (trace M0 names0 lifetime).length) :
     W.service.Contract (retainedHistory service ((trace M0 names0 lifetime).take t)) :=
   contract_of lifetime_runs lifetime_conforms ht
@@ -665,7 +668,8 @@ theorem abandoned_renewed (c : Nat × List (LocalStep E D)) (hc : c ∈ commitsO
 
 theorem abandoned_run : RunHypotheses I.ℓ M0 (trace M0 names0 abandoned) := run_of abandoned_runs
 
-/-- **SEL10, with T0–T3, on the run**: the service that ends with an intent recorded satisfies its contract. -/
+/-- **The User Interaction contract on the run**: the service that ends with an intent recorded
+satisfies its contract. -/
 theorem abandoned_contract {t : Nat} (ht : t ≤ (trace M0 names0 abandoned).length) :
     W.service.Contract (retainedHistory service ((trace M0 names0 abandoned).take t)) :=
   contract_of abandoned_runs abandoned_conforms ht

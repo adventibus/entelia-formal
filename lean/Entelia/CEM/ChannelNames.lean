@@ -1,11 +1,11 @@
 /-
-  CEM — Channel names from rights (`spec/cem.md` K3.1, K3.2)
+  Concrete Execution Model — Channel names from rights (`spec/cem.md`: allocation names from rights,
+  canonical names)
 
-  `E_CEM = E₀ ⊔ (X × ℕ × ℕ)`: the initial names, and the allocation names `(x, n, i)`. A
-  realized execution has prescribed names under the right `(x, n)` when its `i`-th step,
-  if it allocates, allocates `(x, n, i)`; a local execution has canonical names when its
-  `i`-th step, if it allocates, uses the local name `(x, n, i)`. Steps are numbered from
-  1, as in the EM's identities.
+  `E_CEM = E₀ ⊔ (X × ℕ × ℕ)`: the initial names, and the allocation names `(x, n, i)`. A realized execution
+  has prescribed names under the right `(x, n)` when its `i`-th step, if it allocates, allocates
+  `(x, n, i)`; a local execution has canonical names when its `i`-th step, if it allocates, uses the local
+  name `(x, n, i)`. Steps are numbered from 1, as in the Atomic Execution Model's identities.
 -/
 
 import Entelia.Specialized
@@ -14,7 +14,7 @@ namespace Entelia.CEM
 
 open Entelia.Foundation Entelia.Execution Entelia.Distributed
 
-/-- K3.1: `E_CEM = E₀ ⊔ (X × ℕ × ℕ)`. -/
+/-- The channel names `E_CEM = E₀ ⊔ (X × ℕ × ℕ)`. -/
 inductive ChannelName (E0 X : Type) where
   | initial (e : E0)
   | allocated (x : X) (n i : Nat)
@@ -34,19 +34,18 @@ def localAllocatedName : LocalStep (ChannelName E0 X) C → Option (ChannelName 
   | .duplicate _ f _ => some f
   | _ => none
 
-/-- K3.1: the realized execution allocates `(x, n, i)` at its step `i`, counting from
-    `i`. -/
+/-- The realized execution allocates `(x, n, i)` at its step `i`, counting from `i`. -/
 def PrescribedNames (x : X) (n : Nat) : Nat → List (GlobalStep U (ChannelName E0 X) C) → Prop
   | _, [] => True
   | i, t :: w => (∀ e, allocatedName t = some e → e = .allocated x n i) ∧ PrescribedNames x n (i + 1) w
 
-/-- K3.2: `CanonicalNames(x, n, ŵ)`: the local execution uses the local name `(x, n, i)`
-    at its step `i`, counting from `i`. -/
+/-- Canonical names, `CanonicalNames(x, n, ŵ)`: the local execution uses the local name `(x, n, i)` at its
+    step `i`, counting from `i`. -/
 def CanonicalNames (x : X) (n : Nat) : Nat → List (LocalStep (ChannelName E0 X) C) → Prop
   | _, [] => True
   | i, s :: w => (∀ e, localAllocatedName s = some e → e = .allocated x n i) ∧ CanonicalNames x n (i + 1) w
 
-/-- K5: the channel names of an initial state are initial names. -/
+/-- The channel names of an initial state are initial names. -/
 def InitialNames (M0 : RawState4 U (ChannelName E0 X) C) : Prop :=
   ∀ e, e ∈ M0.1.L → ∃ e0, e = .initial e0
 

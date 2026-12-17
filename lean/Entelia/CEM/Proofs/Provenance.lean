@@ -1,5 +1,5 @@
 /-
-  CEM — Proofs: message provenance (G5, `spec/cem.md` K8)
+  Concrete Execution Model — Proofs: message provenance (`spec/cem.md`: guarantees)
 
   The accounting identity over the history the journal replays: for every endpoint `p`,
   `h(p) + reads(p) = h₀(p) + writes(p)`, where `writes(p)` is the sum of the values the
@@ -9,10 +9,10 @@
   payloads (Rule 4.14), so the identity also holds for a channel name that is no longer live,
   with `h(p) = 0`.
 
-  In the free payload monoid `MessageMultiset` with `h = 0` in `M₀`, counting occurrences gives G5: every
-  occurrence read from `p` was written at `p`, and it was written before it was read, since
-  the identity holds at every journal prefix. Who wrote it is the write step's legality: the
-  owner of `p` at that step (`LegalStep`).
+  In the free payload monoid `MessageMultiset` with `h = 0` in `M₀`, counting occurrences gives message
+  provenance: every occurrence read from `p` was written at `p`, and it was written before it was read,
+  since the identity holds at every journal prefix. Who wrote it is the write step's legality: the owner of
+  `p` at that step (`LegalStep`).
 -/
 
 import Entelia.CEM.Proofs.Stability
@@ -191,8 +191,8 @@ theorem payload_accounting_journal {ℓ : C → C → Prop} :
           rw [h1, CommMonoid.add_assoc, CommMonoid.add_comm (journalWrites p J), ← CommMonoid.add_assoc]
       _ = payloadAt M p + (pathWrites p j.steps + journalWrites p J) := by rw [h2, CommMonoid.add_assoc]
 
-/-- The identity for every EM state reachable by a DEM run, at every prefix of its journal:
-    `h(p) + reads(p) = h₀(p) + writes(p)` over the replayed history. -/
+/-- The identity for every Atomic Execution Model state reachable by a Distributed Execution Model run, at
+    every prefix of its journal: `h(p) + reads(p) = h₀(p) + writes(p)` over the replayed history. -/
 theorem payload_accounting {W X : Type} [DecidableEq X] {ℓ : C → C → Prop} {M0 : RawState4 U E C}
     (hv : Valid4 M0) {s : DEMState W X U E C} (h : DEMReachable ℓ M0 s) (m : Nat) (p : Endpoint E) :
     payloadAt (replay M0 (s.k.J.take m)) p + journalReads p (s.k.J.take m) = payloadAt M0 p + journalWrites p (s.k.J.take m) := by
@@ -201,7 +201,7 @@ theorem payload_accounting {W X : Type} [DecidableEq X] {ℓ : C → C → Prop}
 
 end Accounting
 
-/-! ## G5 in the free payload monoid -/
+/-! ## Message provenance in the free payload monoid -/
 
 section Provenance
 
@@ -209,9 +209,9 @@ variable {W X U E0 Msg : Type} [DecidableEq U] [DecidableEq E0] [DecidableEq X]
 variable [DecidableEq Msg]
 variable {ℓ : MessageMultiset Msg → MessageMultiset Msg → Prop} {M0 : RawState4 U (ChannelName E0 X) (MessageMultiset Msg)}
 
-/-- G5 (message provenance): in every state of a CEM run from an initial state with empty
-    payloads, and at every prefix of its journal, the payload at `p` and the occurrences read
-    from `p` together are exactly the occurrences written at `p`: for every message `m`,
+/-- Message provenance: in every state of a Concrete Execution Model run from an initial state with empty
+    payloads, and at every prefix of its journal, the payload at `p` and the occurrences read from `p`
+    together are exactly the occurrences written at `p`: for every message `m`,
     `count m (h(p)) + count m (reads(p)) = count m (writes(p))`. -/
 theorem message_provenance (hv : Valid4 M0) (h0 : ∀ p, payloadAt M0 p = 0)
     {s : DEMState W X U (ChannelName E0 X) (MessageMultiset Msg)} (h : CEMReachable ℓ M0 s) (n : Nat)
@@ -222,9 +222,8 @@ theorem message_provenance (hv : Valid4 M0) (h0 : ∀ p, payloadAt M0 p = 0)
   rw [h0, CommMonoid.zero_add] at this
   rw [← MessageMultiset.count_add, this]
 
-/-- G5: every occurrence read from `p` was written at `p`, before it was read: at every
-    prefix of the journal, the occurrences of `m` read from `p` are at most those written at
-    `p`. -/
+/-- Message provenance: every occurrence read from `p` was written at `p`, before it was read: at every
+    prefix of the journal, the occurrences of `m` read from `p` are at most those written at `p`. -/
 theorem read_occurrences_written (hv : Valid4 M0) (h0 : ∀ p, payloadAt M0 p = 0)
     {s : DEMState W X U (ChannelName E0 X) (MessageMultiset Msg)} (h : CEMReachable ℓ M0 s) (n : Nat)
     (p : Endpoint (ChannelName E0 X)) (m : Msg) :
@@ -232,7 +231,7 @@ theorem read_occurrences_written (hv : Valid4 M0) (h0 : ∀ p, payloadAt M0 p = 
   rw [← message_provenance hv h0 h n p m]
   exact Nat.le_add_left _ _
 
-/-- G5 in the current state: the payload at `p` is what was written at `p` and not read. -/
+/-- Message provenance in the current state: the payload at `p` is what was written at `p` and not read. -/
 theorem payload_provenance (hv : Valid4 M0) (h0 : ∀ p, payloadAt M0 p = 0)
     {s : DEMState W X U (ChannelName E0 X) (MessageMultiset Msg)} (h : CEMReachable ℓ M0 s) (p : Endpoint (ChannelName E0 X))
     (m : Msg) :

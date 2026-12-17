@@ -1,5 +1,6 @@
 /-
-  Entelia EM — Executions under shifted payloads: definitions (`spec/execution.md` E14)
+  Entelia Atomic Execution Model — Executions under shifted payloads: definitions (`spec/execution.md`:
+  shift of payloads)
 
   What an execution writes to an endpoint (`writesTo`); an execution whose reads keep more as
   remainder (`shiftReads`); the steps that tolerate such a shift (`KeepsShift`); states shifted

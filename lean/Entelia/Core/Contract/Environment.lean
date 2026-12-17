@@ -1,15 +1,17 @@
 /-
-  Entelia-Core — Contracts: environments (`spec/core.md` C6.0–C6.2)
+  Entelia-Core — Contracts: environments (`spec/core.md`: roles and environments, initial environment,
+  environment statements)
 
-  A program's environment is a representation in its own data, `RegistryRef = Self |
-  Endpoint(e) | Pending(h)`, read through the program's interpretation `EnvironmentInterpretation`. It is not a
-  machine relation. This file gives:
+  A program's environment is a representation in its own data,
+  `RegistryRef = Self | Endpoint(e) | Pending(h)`, read through the program's interpretation
+  `EnvironmentInterpretation`. It is not a machine relation. This file gives:
 
-  * the environment clause of standard provisioning (E0–E3), on the child's initial data;
-  * the child's side for `Pending`: acceptance of `env(d)`, judged on the committed result of
-    each commit. Data inside a commit is free (SEM keeps the type only at commit boundaries);
-    keeping the environment afterwards is a composition hypothesis, not a contract;
-  * the requester's E3 delivery commit (inheritance, Self, framing, substitution);
+  * the environment clause of standard provisioning (its four cases), on the child's initial data;
+  * the child's side for `Pending`: acceptance of `env(d)`, judged on the committed result of each commit.
+    Data inside a commit is free (the Typed Program Model keeps the type only at commit boundaries); keeping
+    the environment afterwards is a composition hypothesis, not a contract;
+  * the requester's commit that delivers the environment it chose (inheritance, Self, framing,
+    substitution);
   * persistent access, a statement about a state.
 -/
 
@@ -24,35 +26,36 @@ set_option linter.unusedSectionVars false
 variable {U E C : Type} [DecidableEq U] [DecidableEq E] [CommMonoid C]
 variable {Msg : Type} [DecidableEq Msg]
 
-/-- C6.0: `RegistryRef`. -/
+/-- How a program refers to its registry: `RegistryRef`. -/
 inductive RegistryRef (E : Type) where
   | self
   | endpoint (e : Endpoint E)
   | pending (h : Endpoint E)
   deriving DecidableEq
 
-/-- C6.0, C6.1: how a family of programs represents its environment in data: `registryRef d` is the
-    RegistryRef of data `d` (`none`: the type uses no registry, and the clause is void for
-    it); `isReg`, `entry` and `RegistryState.reserved` say whether `d` is registry data, its entries and its
-    reserved endpoints (all false for a non-registry). -/
+/-- How a family of programs represents its environment in data: `registryRef d` is the RegistryRef of data
+    `d` (`none`: the type uses no registry, and the clause is void for it); `isReg`, `entry` and
+    `RegistryState.reserved` say whether `d` is registry data, its entries and its reserved endpoints (all
+    false for a non-registry). -/
 structure EnvironmentInterpretation (E C : Type) where
   registryRef : C → Option (RegistryRef E)
   isRegistry : C → Prop
   entry : C → Endpoint E → Prop
   reserved : C → Endpoint E → Prop
 
-/-! ## The environment clause (C6.1) -/
+/-! ## The environment clause -/
 
-/-- C6.1, provider provisioning: E0 (`Self`, a registry type), E2 (`Endpoint(f_k)` for one
-    of the child's access ends `fs`), or E3 (`Pending(h)` with `h` the child's handover end,
-    channel requests only). -/
+/-- The environment clause for a provider: a self environment (`Self`, a registry type), a provider's
+    environment (`Endpoint(f_k)` for one of the child's access ends `fs`), or a requester's choice of
+    environment (`Pending(h)` with `h` the child's handover end, channel requests only). -/
 def ProvisioningEnvironment (ρ : EnvironmentInterpretation E C) (v : C) (_eb : Endpoint E) (fs : List (Endpoint E)) (h : Option (Endpoint E)) :
     Prop :=
   ρ.registryRef v = none ∨ (ρ.registryRef v = some .self ∧ ρ.isRegistry v) ∨
     (∃ f ∈ fs, ρ.registryRef v = some (.endpoint f)) ∨ (∃ hh, h = some hh ∧ ρ.registryRef v = some (.pending hh))
 
-/-- C6.1, registry Create: E0 (an independent registry) or E1 (`Endpoint(ē)`, the child's
-    spawn end, whose other end the creating registry keeps and registers). -/
+/-- The environment clause for a registry's Create: a self environment (an independent registry) or the
+    creator's environment (`Endpoint(ē)`, the child's spawn end, whose other end the creating registry keeps
+    and registers). -/
 def CreationEnvironment (ρ : EnvironmentInterpretation E C) (v : C) (eb : Endpoint E) (_fs : List (Endpoint E)) (_h : Option (Endpoint E)) :
     Prop :=
   ρ.registryRef v = none ∨ (ρ.registryRef v = some .self ∧ ρ.isRegistry v) ∨ ρ.registryRef v = some (.endpoint eb)
@@ -61,7 +64,7 @@ def CreationEnvironment (ρ : EnvironmentInterpretation E C) (v : C) (eb : Endpo
     ends and its handover end (if any). -/
 abbrev EnvironmentClause (E C : Type) := C → Endpoint E → List (Endpoint E) → Option (Endpoint E) → Prop
 
-/-! ## The child's side of `Pending` (C6.1) -/
+/-! ## The child's side of `Pending` -/
 
 /-- An occurrence of an environment message `env(d)` in the payload `v`. -/
 def CarriesEnvironmentMessage (π : Protocol E Msg) (v : MessageMultiset Msg) (d : Endpoint E) : Prop :=
@@ -70,8 +73,8 @@ def CarriesEnvironmentMessage (π : Protocol E Msg) (v : MessageMultiset Msg) (d
 /-- `v` carries some environment message. -/
 def CarriesAnyEnvironmentMessage (π : Protocol E Msg) (v : MessageMultiset Msg) : Prop := ∃ d, CarriesEnvironmentMessage π v d
 
-/-- C6.1, acceptance, on the committed result of one local execution from `Λ` to `Λ'` (a
-    commit that ends the executor is unconstrained):
+/-- Acceptance, on the committed result of one local execution from `Λ` to `Λ'` (a commit that ends the
+    executor is unconstrained):
     * from `Pending(h)`, the commit ends in `Pending(h)`, or in `Endpoint(d)` where it read an
       occurrence of `env(d)` through `h`, and at its end `d` is owned and not an entry, and a
       registry has `d` reserved;
@@ -89,14 +92,14 @@ def AcceptsEnvironment (π : Protocol E Msg) (ρ : EnvironmentInterpretation E (
       (∃ (i : Nat), ∃ p u v, lw[i]? = some (LocalStep.read p u v) ∧ CarriesAnyEnvironmentMessage π v) →
       ρ.registryRef Λ'.data = some (.endpoint d))
 
-/-- The child's clause (H3, conformance part) on its retained history. -/
+/-- The child's clause (the conformance part of conforming acceptance) on its retained history. -/
 def EnvironmentAcceptanceContract (π : Protocol E Msg) (ρ : EnvironmentInterpretation E (MessageMultiset Msg)) (h : List (CommittedExecution E (MessageMultiset Msg))) :
     Prop :=
   ∀ c ∈ h, AcceptsEnvironment π ρ c.view c.steps
 
-/-! ## The requester's E3 delivery (C6.1) -/
+/-! ## The requester's delivery of the environment it chose -/
 
-/-- No `env` message occurrence is written through `g` in `lw` (H2 for other commits). -/
+/-- No `env` message occurrence is written through `g` in `lw` (single delivery for other commits). -/
 def NoEnvironmentMessageOn (π : Protocol E Msg) (g : Endpoint E) (lw : List (LocalStep E (MessageMultiset Msg))) : Prop :=
   ∀ (j : Nat), ∀ u v, lw[j]? = some (LocalStep.write g u v) → ¬ CarriesAnyEnvironmentMessage π v
 
@@ -109,8 +112,8 @@ def OneEnvironmentMessageOn (π : Protocol E Msg) (g : Endpoint E) (d : Endpoint
     ∀ (j : Nat), ∀ u' v' μ', lw[j]? = some (LocalStep.write g u' v') → π.env μ' ≠ none →
       0 < MessageMultiset.count μ' v' → j = i ∧ μ' = μ
 
-/-- C6.1, E3 delivery: one commit of the requester holding the handover end `g` gives the
-    child the endpoint `d` and writes exactly one `env(d)` occurrence on `g`:
+/-- Delivery of a requester-chosen environment: one commit of the requester holding the handover end `g`
+    gives the child the endpoint `d` and writes exactly one `env(d)` occurrence on `g`:
     * inheritance or substitution: a dup across `r` (`r_A` or `r'`), whose new end `d` is
       transferred over `g`; the other new end goes to the owner of `r̄`;
     * Self or framing: a dup across `g`, which gives the child `d` directly; the requester
@@ -124,10 +127,10 @@ def EnvironmentDelivery (π : Protocol E Msg) (g : Endpoint E) (r : Option (Endp
       lw[j]? = some (LocalStep.transfer d g)
   | none => ∃ (i : Nat), ∃ f σ, lw[i]? = some (LocalStep.duplicate g f σ) ∧ d = ⟨f, σ.flip⟩
 
-/-! ## Persistent access (C6.2 X4.2) -/
+/-! ## Persistent access -/
 
-/-- C6.2: persistent access of `creB` to registry `creR` through `d`, in state `s` (actual
-    names): `B`'s RegistryRef is `Endpoint(d)`, `d ∈ O_B`, and `o(d̄) = R`. -/
+/-- Persistent access of `creB` to registry `creR` through `d`, in state `s` (actual names): `B`'s
+    RegistryRef is `Endpoint(d)`, `d ∈ O_B`, and `o(d̄) = R`. -/
 def PersistentAccess (M0 : RawState4 U E C) (ρ : EnvironmentInterpretation E C) {W X : Type}
     (s : DEMState W X U E C) (creB creR : ExecutorIdentity U) (d : Endpoint E) : Prop :=
   ∃ b dB, (identities M0 s.k.J).executor b = some creB ∧ s.k.M.2.lookup b = some dB ∧

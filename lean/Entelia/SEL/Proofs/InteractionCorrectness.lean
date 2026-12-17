@@ -1,15 +1,17 @@
 /-
-  Entelia-SEL — Proofs: SEL-18, User Interaction (`spec/sel.md` SEL10, SEL20)
+  Entelia-SEL — Proofs: response correctness of User Interaction (`spec/sel.md`: User Interaction
+  service, Theorems)
 
   * `identity_origin`: the identity a call is recorded under was allocated by the commit that
     asked it (by induction on the history, with `KeptWithEntry`).
-  * `identity_unique`: two calls ever recorded under `ι`, by any services of the run with
-    histories satisfying the contract, are the same call of the same executor. The two asking
-    commits allocate the same channel name, so they are one commit (CEM G3, `alloc_once`), and
+  * `identity_unique`: two calls ever recorded under `ι`, by any services of the run with histories
+    satisfying the contract, are the same call of the same executor. The two asking commits allocate
+    the same channel name, so they are one commit (freshness of prescribed names, `alloc_once`), and
     distinct calls of one commit have distinct identities.
-  * `interaction_correctness : InteractionCorrectness`: SEL-18 (a), (b) at the service, (c).
-  * `delegated_response_authorized : DelegatedResponseAuthorized`: SEL-18 (b) for delegated
-    responses, with the admission commit and the owner of the writing end.
+  * `interaction_correctness : InteractionCorrectness`: response correctness (a), (b) at the
+    service, and (c).
+  * `delegated_response_authorized : DelegatedResponseAuthorized`: response correctness (b) for
+    delegated responses, with the admission commit and the owner of the writing end.
   * `resolution_authorized`: every resolution is authorized, directly or through a User executor.
   * `observed_resolution`, `observed_resolutions_agree`, `observed_visible`: an observer's record
     of resolutions (`ObservedFactHeld`) is grounded in the service's resolving commit, two
@@ -42,8 +44,8 @@ namespace UserInteractionService
 variable {S Key Qn Usr Ans Inp K Cl Q : Type} {UI : UserInteractionService E Msg S Key Qn Usr Ans Inp K Cl Q}
 variable {v : MessageMultiset Msg} {h : List (CommittedExecution E (MessageMultiset Msg))}
 
-/-- No commit introduces a result for a call with no entry in its view (the class is
-    non-repeatable, T2). -/
+/-- No commit introduces a result for a call with no entry in its view (the class is non-repeatable,
+    result introduction). -/
 theorem not_done_of_none (hc : UI.Contract h) {cm : CommittedExecution E C} (hm : cm ∈ h)
     {st st' : Tool.State S E Key Qn Ans} (hv : UI.tool.viewState cm = some st) (hf : UI.tool.finalState cm = some st')
     {cb : Endpoint E} {κ : Key} {q : Qn} {r : Ans} (h0 : st.record cb κ = none) : st'.record cb κ ≠ some (.done q r) := by
@@ -225,7 +227,8 @@ theorem identity_unique (hrun : RunHypotheses ℓ M0 tr) (hcan : CanonicalNamesA
   rw [hf1] at hf2; cases hf2
   exact ⟨rfl, hC.injective ca (mem_of_getElem?_some ha) st1 hf1 cb κ cb' κ' ι hn1 hn2 hid1 hid2⟩
 
-/-- **SEL-18 (a), (b) at the service, (c)**, the stated proposition `InteractionCorrectness`. -/
+/-- **Response correctness (a), (b) at the service, (c)**, the stated proposition
+    `InteractionCorrectness`. -/
 theorem interaction_correctness (ℓ : C → C → Prop) (M0 : RawState4 U E C)
     (UI : UserInteractionService E Msg S Key Qn Usr Ans Inp K Cl Q) : InteractionCorrectness (W := W) ℓ M0 UI := by
   intro tr t cre v hrun hcan ht hl h0 hc d cd cb κ ι q u r hd hr
@@ -275,7 +278,9 @@ end Service
 
 /-! ## Delegated responses -/
 
-/-- **SEL-18 (b), delegated responses**, the stated proposition `DelegatedResponseAuthorized`. -/
+/-- **Response correctness (b), delegated responses**, the stated proposition
+    `DelegatedResponseAuthorized`.
+-/
 theorem delegated_response_authorized {K Usr Cl Q Key Inp Rcpt Act Tgt Ans : Type} (ℓ : C → C → Prop)
     (M0 : RawState4 U E C) (Ux : UserExecutor E Msg K Usr Cl Q Key Inp Rcpt Act Tgt)
     (response : Msg → Option (E × Usr × Ans)) (responseOf : Inp → Option (E × Ans)) (respond : E → Q) :
@@ -330,12 +335,12 @@ theorem delegated_response_authorized {K Usr Cl Q Key Inp Rcpt Act Tgt Ans : Typ
 
 variable {S Key Qn Usr Ans Inp K Cl Q : Type} {UI : UserInteractionService (ChannelName E0 X) Msg S Key Qn Usr Ans Inp K Cl Q}
 
-/-- **SEL-18 (b), composed.** A commit of a User Interaction service that resolves `ι` with
-    `(u, r)` does so for a question that lets `u` answer, and the response is authorized:
-    directly, by a stored input that submitted `(ι, r)` with a credential verifying to `u`,
-    allowed the response; or by a User executor, through a delegation end of the service's view,
-    with the admission of `ResponseProvenance`. The question's restriction and the authorization
-    both hold; neither stands in for the other. -/
+/-- **Response correctness (b), composed.** A commit of a User Interaction service that resolves `ι`
+    with `(u, r)` does so for a question that lets `u` answer, and the response is authorized:
+    directly, by a stored input that submitted `(ι, r)` with a credential verifying to `u`, allowed
+    the response; or by a User executor, through a delegation end of the service's view, with the
+    admission of `ResponseProvenance`. The question's restriction and the authorization both hold;
+    neither stands in for the other. -/
 theorem resolution_authorized {Key' Inp' Rcpt Act Tgt : Type}
     (Ux : UserExecutor E Msg K Usr Cl Q Key' Inp' Rcpt Act Tgt) (responseOf' : Inp' → Option (E × Ans))
     (hrun : RunHypotheses ℓ M0 tr) (hcan : CanonicalNamesAll tr) {t : Nat} (ht : t ≤ tr.length)
@@ -455,9 +460,10 @@ theorem observed_resolutions_agree (hrun : RunHypotheses ℓ M0 tr) (hcan : Cano
   exact ⟨h1, h2, h3⟩
 
 /-- **External visibility of an observed resolution.** If the question lets `w` observe it, the
-    resolution was visible to `w` in the service's own committed data (SEL10 `Visible`) at the
-    end of the commit that made it. So an observer that shows its record only to principals the
-    question admits shows nothing the service would not have shown them. -/
+    resolution was visible to `w` in the service's own committed data
+    (`UserInteractionService.Visible`) at the end of the commit that made it. So an observer that
+    shows its record only to principals the question admits shows nothing the service would not have
+    shown them. -/
 theorem observed_visible (hrun : RunHypotheses ℓ M0 tr) (hcan : CanonicalNamesAll tr) {t : Nat} (ht : t ≤ tr.length)
     {cre : ExecutorIdentity U} (hO : ObservesInteractions UI announce record tr t cre) {k : Nat}
     {cm : CommittedExecution E C} {Λ' : LocalView E C} {ι : E} {q : Qn} {u w : Usr} {r : Ans}

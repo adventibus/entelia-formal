@@ -1,26 +1,27 @@
 /-
-  Entelia-SEL — Realization run S5-A, Bootstrap (`spec/sel.md` SEL22)
+  Entelia-SEL — Realization run, the bootstrap run (`spec/sel.md`: Acceptance runs)
 
-  A standard provider is created and registered in Root, and provisions by configuration. The
-  run is Core's composition run C (`Entelia.Core.Runs.Composition`, 20 CEM transitions from
-  `M₀ = {u, r}`), unchanged: the CEM steps do not depend on the programs (the instance's `ℓ`
-  is `True`). What changes is the provider's type: it is SEL's configured provider witness
-  (SEL6, `ConfiguredProviderWitness`), Core's Generic Provider with `Prov_cfg` and the effect
-  obligation `InitLinked`, instead of Core's provider with an ad-hoc role.
+  A standard provider is created and registered in Root, and provisions by configuration. The run is
+  Core's composition run (`Entelia.Core.Runs.Composition`, 20 Concrete Execution Model transitions
+  from `M₀ = {u, r}`), unchanged: the Concrete Execution Model steps do not depend on the programs
+  (the instance's `ℓ` is `True`). What changes is the provider's type: it is SEL's configured
+  provider witness (`ConfiguredProviderWitness`), Core's Generic Provider with `Prov_cfg` and the
+  effect obligation `InitLinked`, instead of Core's provider with an ad-hoc role.
 
   The configured provider's parameters (witness choices, not SEL requirements): one request
   `prov(1)` for type `child` with no definition data; `Ok` admits no access grant; the child's
-  initial state `init(N)` is RegistryRef `Pending(h)` with `h` its handover end (E3), or its
-  spawn end when there is no handover. The run's provider commit (transition 15) provisions
-  the child with RegistryRef `Pending(f₅⁻)`: `f₅⁻` is the child's handover end, as `InitLinked`
-  requires.
+  initial state `init(N)` is RegistryRef `Pending(h)` with `h` its handover end (a requester's
+  choice of environment), or its spawn end when there is no handover. The run's provider commit
+  (transition 15) provisions the child with RegistryRef `Pending(f₅⁻)`: `f₅⁻` is the child's
+  handover end, as `InitLinked` requires.
 
   Computed on the run: Root's table after transition 4 has `1 ↦ e₁⁺`, the provider's end
-  (`registered`). Applications of the general theorems: P-1 for the instance (`programs`), S-1
-  (`typed_run`), contract P for the configured provider throughout the run
-  (`ConfiguredProviderWitness.satisfies_contract_throughout`), contract R for Root throughout
-  the run, and SEL6's effect obligation on the provider's commit (`provisioning_obligation`):
-  the child's data is `init(N)` for its actual initial ends, for the request it serves.
+  (`registered`). Applications of the general theorems: program refinement for the instance
+  (`programs`), type stability (`typed_run`), contract P for the configured provider throughout the
+  run (`ConfiguredProviderWitness.satisfies_contract_throughout`), contract R for Root throughout
+  the run, and the effect obligation of configured provisioning on the provider's commit
+  (`provisioning_obligation`): the child's data is `init(N)` for its actual initial ends, for the
+  request it serves.
 -/
 
 import Entelia.Core.Runs.Composition
@@ -39,8 +40,9 @@ def request : Msg → Option (Ty × Unit)
   | .provReq 1 => some (.child, ())
   | _ => none
 
-/-- SEL6's parameters of the standard provider: type `child` only, no access grant, and the
-    child's initial state `Pending(h)` on its handover end `h` (its spawn end without one). -/
+/-- The parameters of configured provisioning of the standard provider: type `child` only, no access
+    grant, and the child's initial state `Pending(h)` on its handover end `h` (its spawn end without
+    one). -/
 def cfg : ConfiguredProvider E Msg Ty Unit where
   request := request
   types τ := τ = .child
@@ -57,7 +59,7 @@ def WC : ConfiguredProviderWitness E Msg Ty Unit where
   enc := provEnc
   get := provGet
 
-/-! ## The instance: run C's types with the configured provider -/
+/-! ## The instance: the types of the composition run with the configured provider -/
 
 def BS : Ty → LocalView E D → List (LocalStep E D) → Prop
   | .user => (A.userProgram I0 Ty.user).Translation
@@ -89,8 +91,8 @@ theorem typeOf_single_encS (x : Σ τ : Ty, St τ) : typeOf IS (MessageMultiset.
   show ((MessageMultiset.theOnly (MessageMultiset.single (enc x))).bind decM).map Sigma.fst = _
   rw [MessageMultiset.theOnly_single, Option.bind_some, decM_enc]; rfl
 
-/-- SEL6 `InitTyped` for the standard provider: every admitted child state is an initial state
-    of type `child`. -/
+/-- Configured provisioning, `InitTyped` for the standard provider: every admitted child state is an
+    initial state of type `child`. -/
 theorem initTyped : cfg.InitTyped IS id := by
   rintro Λ τ d G rfl - eb fs hh
   exact ⟨⟨.pending (hh.getD eb), false⟩, (dec_iffS _ ⟨.child, ⟨.pending (hh.getD eb), false⟩⟩).2 rfl, rfl⟩
@@ -135,7 +137,8 @@ theorem wellFormedS : ∀ τ, (programOfS τ).WellFormed
         rintro _ x o _ p u v ⟨_, _, _, _, rfl⟩ hs
         simp at hs }
 
-/-- P-1 for this instance: the five types, the configured provider among them, are SEM types. -/
+/-- Program refinement for this instance: the five types, the configured provider among them, are
+    types of the Typed Program Model. -/
 theorem programs : IS.WellFormed := StandardProgram.programs_of_wellFormed programOfS instance_program_eqS wellFormedS
 
 theorem keptFor_allS : TypeKeptFor IS (fun _ => True) :=
@@ -161,9 +164,9 @@ theorem configured_conforms : (WC.program IS Ty.prov).Translation ΛP0 lwP1 := b
     (.inl ⟨gn, pr1, rfl, Or.inr ⟨⟨(.child, ()), rfl⟩, trivial, rfl⟩⟩) ?_
   exact .nil _ _
 
-/-- **SEL6's effect obligation on the run**: the child spawned by the provider's commit is
-    provisioned for a request with `Prov_cfg`, and its data is `init(N)` for its actual initial
-    ends (`InitLinked`). -/
+/-- **The effect obligation of configured provisioning on the run**: the child spawned by the
+    provider's commit is provisioned for a request with `Prov_cfg`, and its data is `init(N)` for
+    its actual initial ends (`InitLinked`). -/
 theorem configured_effect :
     ∃ m ρ N S i acc hand, cfg.ProvisioningEffect m ρ N ΛP0 lwP1 S i ⟨e3, .pos⟩ vB acc hand :=
   ConfiguredProviderWitness.provisioning_obligation (W := WC) configured_conforms (by simp [lwP1])
@@ -208,7 +211,8 @@ theorem stepS_of_commit {s s' : S} {cre : ExecutorIdentity Nat} {w x n : Nat} {l
 theorem prog {τ : Ty} {Λ : LocalView E D} {lw : List (LocalStep E D)} (h : (programOfS τ).Translation Λ lw) :
     IS.program τ Λ lw := by rw [instance_program_eqS τ]; exact h
 
-/-- Run C's commits of the User and Root, under this instance (the programs are the same). -/
+/-- The commits, in the composition run, of the User and Root, under this instance (the programs are
+    the same). -/
 theorem user_conformsS {Λ : LocalView E D} {lw : List (LocalStep E D)} (h : (A.userProgram I Ty.user).Translation Λ lw) :
     IS.program .user Λ lw := by
   rw [← StandardProgram.reindex_translation (P := A.userProgram I Ty.user) (I' := IS) (τ' := Ty.user) rfl] at h
@@ -241,7 +245,7 @@ theorem conforming_runS : StateMachine.Steps ⟨ConformingStepS⟩ s0 s20 :=
   .step (stepS_of_not_commit step19 (fun _ _ _ _ _ h => by cases h)) <|
   .single (stepS_of_commit step20 rfl (τ := .child) (st := xB0) (by rw [ΛB0_data]; rfl) child_conforms)
 
-/-- S-1 on the run: every conforming executor holds data of its initial type. -/
+/-- Type stability on the run: every conforming executor holds data of its initial type. -/
 theorem typed_runS : ∀ b c d, (identities M0 k9.J).executor b = some c → Conforming c → k9.M.2.lookup b = some d →
     ∃ d0 τ st, creationData M0 k9.J c = some d0 ∧ IS.dec d0 = some ⟨τ, st⟩ ∧ True ∧
       IS.Init τ st ∧ typeOf IS d = some τ :=
@@ -249,7 +253,7 @@ theorem typed_runS : ∀ b c d, (identities M0 k9.J).executor b = some c → Con
 
 /-! ## The contracts on the run (applications of the general theorems) -/
 
-/-- SEL6 / Core C4.2 on the run: the standard provider satisfies contract P with the configured
+/-- The provider contract on the run: the standard provider satisfies contract P with the configured
     role on its retained history at every prefix of the run. -/
 theorem configured_satisfies_contract_throughout :
     SatisfiedThroughout (Provider.Contract π ρE cfg.role) creP tr := by

@@ -1,0 +1,386 @@
+label	used in	name
+M0–M5	foundations	the Mathematical Foundations (the symbols stay in formulas)
+EM	execution	the Atomic Execution Model
+DEM	distributed	the Distributed Execution Model
+SEM	specialized	the Typed Program Model
+CEM	cem	the Concrete Execution Model
+E0	execution	the purpose of the model
+E1	execution	the interface to the Foundations
+E2	execution	executions
+E2.1	execution	consequences of the rules
+E2.2	execution	one actor
+E2.3	execution	granularity
+E2.4	execution	common patterns as executions
+E3	execution	state and commit
+E4	execution	identities
+E4.1	execution	allocation identities
+E4.2	execution	identity
+E5	execution	replay and history legality
+E6	execution	restore
+E6.1	execution	the update of a step
+E7	execution	the invariant
+E8	execution	the theorems on atomic execution
+E9	execution	sufficiency and minimality
+E10	execution	the Lean formalization
+E11	execution	verification against the purpose
+E12	execution	Worker semantics
+E12.1	execution	the Worker is not a definition
+E12.2	execution	the Worker's lifecycle
+E12.3	execution	executability
+E12.4	execution	robustness against the Worker
+E12.5	execution	results on Worker semantics
+E12.6	execution	Worker semantics in Lean
+E13	execution	journal summaries
+E14	execution	locality of steps
+E-A1	execution	initial validity
+E-A2	execution	refinement of commits
+E-A3	execution	reverse refinement
+E-T1	execution	identity across a commit
+E-T2	execution	isolation of executions
+E-T3	execution	creation by spawn
+E-T3p	execution	provenance of executors
+E-T4	execution	removal by the actor
+E-C	execution	capability gain
+E-E1	execution	context monotonicity
+E-S	execution	the invariant theorems
+E-S1	execution	preservation of validity
+E-S2	execution	validity of reachable states
+E-D	execution	the history theorems
+E-D1	execution	replay correctness
+E-D2	execution	restore correctness
+E-D3	execution	identity safety
+E-P	execution	inheritance by restriction
+E-I	execution	state at a journal position
+E-SP	execution	semantic preservation
+E-X1	execution	executability after a commit
+E-X2	execution	no silent removal
+E-B	execution	at most one commit per basis
+E-F	execution	progress of executors
+E-Σ1	execution	extension of a summary
+E-Σ2	execution	sufficiency of a summary
+E-Σ3	execution	restore from a summary
+E-F1	execution	locality of a step
+E-F2	execution	frame of a step
+E-F3	execution	frame of an execution
+E-F4	execution	composition of state parts
+E-F5	execution	commutation of disjoint executions
+E-F6	execution	shift of payloads
+E-F7	execution	commutation of writes
+E-L2	execution	definitions
+E-L3	execution	step lemmas
+E-L4	execution	theorem proofs
+E-L5	execution	concrete run
+E-L6	execution	audit
+D0	distributed	the purpose of distribution
+D1	distributed	distributed state
+D2	distributed	local view
+D3	distributed	local execution
+D4	distributed	the view relation
+D5	distributed	realization
+D6	distributed	machine transitions
+D7	distributed	durability
+D8	distributed	the guarantees of distributed execution
+D9	distributed	sufficiency and minimality of rights and views
+D10	distributed	the Lean formalization of distributed execution
+D11	distributed	verification of distributed execution
+D12	distributed	preservation of executability
+D13	distributed	restorable points and the Store's representation
+D14	distributed	commutation of commits
+D15	distributed	locality of transitions and distributed executions
+D-1	distributed	soundness of transitions
+D-2	distributed	exclusive rights
+D-3	distributed	at-most-once commit
+D-4	distributed	validity of held views
+D-5	distributed	end of rights at restore
+D-V	distributed	the view theorems
+D-V1	distributed	view preservation by other commits
+D-V2	distributed	view advancement by own commits
+D-O	distributed	sufficiency of the observation
+D-T	distributed	realizability of local executions
+D-Tx	distributed	necessity of the termination condition
+D-Td	distributed	realizability under a held right
+D-I	distributed	completeness of closed views
+D-W	distributed	no lost wakeup
+D-E	distributed	eventual later observation
+D-R0	distributed	evolution of restorable points
+D-R1	distributed	neutrality of forget
+D-R2	distributed	exactness of the representation
+D-R3	distributed	full history without forget
+D-R4	distributed	what the Store keeps
+D-R5	distributed	persistence of the horizon
+D-R6	distributed	representation under a horizon
+D-R7	distributed	the issued-right counter
+D-A1	distributed	order independence of arrivals
+D-A2	distributed	additivity of recorded arrivals
+D-A3	distributed	positions under transitions
+D-A4	distributed	realization under larger arrivals
+D-A5	distributed	reads and writes do not commute
+D-A6	distributed	commits in either order
+D-F1	distributed	frame of a commit
+D-F2	distributed	frame of a transition
+D-F3	distributed	frame at one journal
+D-S1	distributed	refinement of coherent segments
+D-S2	distributed	refinement of segments by representations
+D-S3	distributed	composition of segments across restores
+D-L1	distributed	definitions and statements
+D-L2	distributed	rights and other commits
+D-L3	distributed	views and realization
+D-L4	distributed	realization proofs
+D-L5	distributed	concrete run
+D-L6	distributed	audit
+D-L7	distributed	restorable points
+D-L8	distributed	commutation
+D-L9	distributed	distributed execution proofs
+S0	specialized	the purpose of typed programs
+S1	specialized	what the execution models already decide
+S2	specialized	typed executors
+S2.1	specialized	the typed instance
+S2.2	specialized	executor type
+S2.3	specialized	program dispatch
+S2.4	specialized	the empty execution of a program
+S3	specialized	conformance
+S3.1	specialized	conforming commit
+S3.2	specialized	conforming run
+S3.3	specialized	the Worker's conformance contract
+S4	specialized	the guarantees of typed programs
+S5	specialized	programs of a particular system
+S6	specialized	external input and boundaries
+S7	specialized	what typed programs leave out
+S8	specialized	the Lean formalization of typed programs
+S8.1	specialized	how the Lean reads the specification
+S8.2	specialized	Lean names of typed programs
+S9	specialized	notes
+S10	specialized	scope summary
+S-1	specialized	type stability
+S-2	specialized	typed creation
+S-3	specialized	preservation of other executors
+S-L1	specialized	definitions and statements
+S-L2	specialized	proofs
+S-L3	specialized	concrete run
+S-L4	specialized	audit
+K0	cem	the purpose of the concrete model
+K1	cem	what the general models already decide
+K2	cem	the concrete instance
+K2.1	cem	message multisets
+K2.2	cem	unrestricted computation
+K2.3	cem	open types
+K3	cem	the execution contract
+K3.1	cem	allocation names from rights
+K3.2	cem	canonical names
+K4	cem	the execution and external interfaces
+K5	cem	initial configuration
+K6	cem	composition by programs
+K7	cem	executor lifecycle
+K8	cem	the guarantees of the concrete model
+K9	cem	concrete programs
+K10	cem	the Lean formalization of the concrete model
+K11	cem	design choices
+G1	cem	refinement to distributed execution
+G2	cem	realizability of prescribed names
+G3	cem	freshness of prescribed names
+G4	cem	name preservation
+G5	cem	message provenance
+G6	cem	stability and preservation of types
+K-L1	cem	instance and names
+K-L2	cem	message provenance proofs
+K-L3	cem	registry and provider programs
+K-L4	cem	concrete run
+K-L5	cem	audit
+C0	core	the purpose of system composition
+C1	core	what the concrete model already decides
+C2	core	method and principles
+C2.1	core	method
+C2.3	core	the contracts against the top-level principles
+C3	core	common executor contracts
+C3.1	core	request and answer
+C3.2	core	no message order
+C3.3	core	endpoint handover
+C3.4	core	policy-conforming answers
+C3.5	core	the stop contract
+C3.6	core	resources
+C3.7	core	external implementation contracts
+C4	core	provider
+C4.1	core	the Generic Provider
+C4.2	core	the provider contract
+C5	core	registry
+C5.1	core	the Generic Registry
+C5.2	core	the registry contract
+C6	core	environments, composition and decomposition
+C6.0	core	roles and environments
+C6.1	core	the initial environment contract
+C6.2	core	environment statements
+C6.3	core	a registry using itself
+C6.4	core	the composition unit
+C6.5	core	derived system properties
+C6.6	core	why delegation is after handover
+C7	core	bootstrap
+C8	core	the guarantees of system composition
+C8.1	core	guarantees of the common model
+C8.2	core	guarantees of composition
+C8.3	core	guarantee map of the contracts
+C8.4	core	theorem structure
+C9	core	the Standard Program Model
+C9.1	core	the requirement on programs
+C9.2	core	the definition of a Standard Program
+C9.3	core	the translation of a Standard Program
+C9.4	core	the program guarantees
+C9.5	core	uses of the program model
+C9.6	core	what the concrete model supplies
+C10	core	interfaces of system composition
+C11	core	witness programs
+C11.1	core	the User program
+C11.2	core	the Root program
+C11.3	core	the provisioning program
+C12	core	formalization and verification
+C12.1	core	formalization of the Standard Program Model
+C12.3	core	formalization of the contracts
+C12.4	core	the four answers
+C12.5	core	what is not included
+C12.7	core	remaining restrictions
+X1	core	policy-conforming answers
+X2	core	the stop contract
+X3	core	the release of resources
+X4	core	the environment statements
+X4.1	core	environment delivery
+X4.2	core	environment retention
+X4.3	core	observed ownership
+X4.4	core	end of an environment
+V-0	core	provider retention
+V-1	core	provisioned child
+V-2	core	initial capabilities of a child
+V-2′	core	counterparts and handover
+R1	core	registry consistency clause
+R2	core	registry additions clause
+R3	core	fresh-binding clause
+R-1	core	registry ownership consistency
+R-2	core	registry retention
+R-3	core	registry local invariant
+R-4	core	accepted additions
+R-5	core	discovery by lookup
+R-5′	core	discovery of a retained peer
+R-6	core	binding retention
+P-1	core	program refinement
+P-2	core	program transition integrity
+P-3	core	event handling
+P-4	core	state preservation by handlers
+P-5	core	atomic event consumption
+P-6	core	program invariant preservation
+P-7	core	program recovery
+C-1	core	validity of the bootstrap
+C-2	core	admin-only configuration
+C-3	core	consistency of Root and discovery
+C-4	core	provisioning for a requester
+C-5	core	capabilities of provisioned children
+C-6	core	independent lifecycle
+C-7	core	invariants kept by restore
+C-L1	core	definitions
+C-L2	core	program theorems
+C-L3	core	program run
+C-L4	core	user and root proofs
+C-L5	core	user and root composition
+C-L6	core	bootstrap run
+C-L7	core	contracts and witnesses
+SEL0	sel	the purpose and boundary of the library
+SEL1	sel	the service interfaces
+SEL2	sel	external authorization
+SEL3	sel	the call protocol
+SEL4	sel	the Tool contract
+SEL5	sel	the standard environment
+SEL5.1	sel	parent and membership
+SEL5.2	sel	the standard registry
+SEL5.3	sel	hierarchical resolution
+SEL5.4	sel	the member record
+SEL5.5	sel	member migration
+SEL5.6	sel	acyclicity
+SEL6	sel	configured provisioning
+SEL7	sel	Session and User executor
+SEL7.1	sel	Session configuration
+SEL7.2	sel	the Session Provider
+SEL7.3	sel	the User Executor contract
+SEL8	sel	discovery by descriptions and listing
+SEL9	sel	the Auth Service
+SEL10	sel	the User Interaction contract
+SEL11	sel	the Workspace contract
+SEL12	sel	attachment and Sandbox
+SEL13	sel	the Agent contract
+SEL14	sel	the pure standard Agent
+SEL15	sel	external functionality
+SEL16	sel	model and Tool patterns
+SEL17	sel	execution patterns
+SEL18	sel	the standard configuration
+SEL19	sel	confinement
+SEL20	sel	the theorems of the library
+SEL21	sel	the formalization of the library
+SEL21.1	sel	structure of the formalization
+SEL21.2	sel	correspondence with Lean
+SEL21.3	sel	the witnesses
+SEL21.4	sel	authorized observation
+SEL21.5	sel	formalization choices
+SEL21.6	sel	limitations
+SEL21.7	sel	gates
+SEL22	sel	the acceptance runs
+SEL22.1	sel	acceptance criteria
+SEL22.2	sel	list of acceptance runs
+SEL22.3	sel	what the runs apply
+SEL23	sel	the example system
+SEL24	sel	exclusions
+SEL-1	sel	authorized Session provisioning
+SEL-2	sel	authorized answers
+SEL-3	sel	Tool record correctness
+SEL-4	sel	call correspondence
+SEL-5	sel	Agent work state
+SEL-6	sel	scope attenuation
+SEL-7	sel	listing correctness
+SEL-8	sel	Workspace binding
+SEL-9	sel	correctness of configured provisioning
+SEL-10	sel	resumption from committed state
+SEL-10.1	sel	the interaction boundary
+SEL-11	sel	resolution correctness
+SEL-12	sel	member record soundness
+SEL-13	sel	migration correctness
+SEL-14	sel	admin authority provenance
+SEL-15	sel	conditional delivery
+SEL-16	sel	ingress record correctness
+SEL-17	sel	Auth answer soundness
+SEL-18	sel	response correctness
+SEL-19	sel	Agent purity
+SEL-20	sel	description soundness
+SEL-21	sel	conditional capability flow
+SEL-A	sel	acyclic parent links
+T0	sel	record retention
+T1	sel	grounded replies
+T2	sel	result introduction
+T3	sel	justified uncertainty
+I0	sel	key retention
+I1	sel	dispatch from acceptance
+I2	sel	retries
+I3	sel	keyed lookups
+I4	sel	stable principal and delegations
+W0	sel	scope retention
+W1	sel	narrowing
+W2	sel	operations within scope
+W3	sel	attachment within scope
+A1	sel	advance or stutter
+A2	sel	grounded task replies
+A3	sel	caller discipline
+C11.2.1	core	configuration through the User channel
+C11.2.2	core	execution paths of the Root program
+C11.3.1	core	initial capabilities of the provisioned child
+S5-A	sel	the bootstrap run
+S5-B	sel	the environment runs
+S5-C	sel	the resolution runs
+S5-D	sel	the routing run
+S5-E	sel	the migration run
+S5-F	sel	the User Interaction runs
+S5-G	sel	the agentic runs
+S5-H	sel	the recovery and confinement runs
+H1	core	handover end kept (a delivery hypothesis)
+H2	core	single delivery (a delivery hypothesis)
+H3	core	conforming acceptance (a delivery hypothesis)
+F1	sel	ownership frame
+F2	sel	the writer is the owner
+Pv1	sel	writer
+Pv2	sel	upstream conformance
+Pv3	sel	retention along the chain
+Pu1	sel	no external input
+Pu2	sel	services by calls

@@ -6,7 +6,7 @@
   Sections:
   1. Specification: State5 (`D₅ = D₄`), Context, Connected (`a ~_q b`), RawStep5, Step5
   2. Validity & Refinement: Raw-state validity preservation & Theorem 5.8 (`M5 ≼_{id} M4`)
-  3. Characteristic Structural Guarantees (Exported Safety API for EM):
+  3. Characteristic Structural Guarantees (Exported Safety API for the Atomic Execution Model):
      - Linear Ownership (Theorem 5.9)
      - Private Isolation & Directional Access (Theorem 5.10)
      - Context Sufficiency (`V_M(a) = V_N(b) ⟹ identical local enabledness`)
