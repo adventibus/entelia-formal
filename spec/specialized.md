@@ -1,20 +1,20 @@
-# Entelia — Specialized Executor Machine (SEM)
+# Entelia — Typed Program Model
 
-**Pure specialization and conformance ([scope summary](#scope-summary)); authority, requests and the system's programs are the Concrete Execution Model's ([`cem.md`](cem.md)) and Entelia-Core's ([`core.md`](core.md)).** · Depends on the DEM ([`distributed.md`](distributed.md)) and the EM ([`execution.md`](execution.md)), used unchanged. Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
+**Pure specialization and conformance ([scope summary](#scope-summary)); authority, requests and the system's programs are the Concrete Execution Model's ([`cem.md`](cem.md)) and Entelia-Core's ([`core.md`](core.md)).** · Depends on the Distributed Execution Model ([`distributed.md`](distributed.md)) and the Atomic Execution Model ([`execution.md`](execution.md)), used unchanged. Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
 
 A definition the Typed Program Model adds carries the four answers of the design rules (why necessary, why this model, why not derived, what it excludes).
 
 ## Purpose and scope
 
-**Problem.** How does each executor run a program that a developer defines? Entelia's purpose is to let developers define arbitrary programs and run them in a safe distributed execution environment. The Typed Program Model gives developer-defined programs their execution semantics. It is the last general model: like the models below it, it assumes nothing about how a particular Entelia system is built. The Concrete Execution Model ([`cem.md`](cem.md)) is an instantiation of the SEM, not a further machine; Entelia-Core ([`core.md`](core.md)) composes the actual system from programs on it.
+**Problem.** How does each executor run a program that a developer defines? Entelia's purpose is to let developers define arbitrary programs and run them in a safe distributed execution environment. The Typed Program Model gives developer-defined programs their execution semantics. It is the last general model: like the models below it, it assumes nothing about how a particular Entelia system is built. The Concrete Execution Model ([`cem.md`](cem.md)) is an instantiation of the Typed Program Model, not a further machine; Entelia-Core ([`core.md`](core.md)) composes the actual system from programs on it.
 
 **Completion criteria.** The Typed Program Model is complete when it has:
 
 - **Expressiveness.** A developer can define any program's execution relation using the operations of the common machine.
 - **Composability.** Executors running different programs are created and interact in the same machine.
-- **Safety preservation.** No choice or combination of programs breaks the guarantees of the models below. These need no conformance: The Distributed Execution Model checks legality on every commit ([what the execution models already decide](#what-the-lower-models-already-decide)). Only the guarantees the Typed Program Model adds ([the guarantees of typed programs](#guarantees-of-the-common-model)) depend on conformance, for the executors they name: $\operatorname{Conforms}_A\Rightarrow\operatorname{Guarantees}_A$.
+- **Safety preservation.** No choice or combination of programs breaks the guarantees of the models below. These need no conformance: the Distributed Execution Model checks legality on every commit ([what the execution models already decide](#what-the-lower-models-already-decide)). Only the guarantees the Typed Program Model adds ([the guarantees of typed programs](#guarantees-of-the-common-model)) depend on conformance, for the executors they name: $\operatorname{Conforms}_A\Rightarrow\operatorname{Guarantees}_A$.
 
-The Typed Program Model holds whatever the programs are for. Root, authority, authentication, requests, Provider, Auth and the concrete behaviour of Workers are not Typed Program Model concepts. The Concrete Execution Model, an instance of the Typed Program Model, fixes the data, the execution contract and the interfaces ([`cem.md`](cem.md) K0, K11); Entelia-Core fixes the initial configuration and treats Root and Provider as ordinary executors and roles ([`core.md`](core.md) [the purpose of system composition](core.md#purpose-and-scope), [bootstrap](core.md#bootstrap-the-actual-systems-initial-configuration)); both leave authentication to programs. Agent and Tool are standard executors of Entelia-SEL, built on Core.
+The Typed Program Model holds whatever the programs are for. Root, authority, authentication, requests, Provider, Auth and the concrete behaviour of Workers are not Typed Program Model concepts. The Concrete Execution Model, an instance of the Typed Program Model, fixes the data, the execution contract and the interfaces ([`cem.md`](cem.md): [purpose](cem.md#purpose), [design choices](cem.md#design-choices)); Entelia-Core fixes the initial configuration and treats Root and Provider as ordinary executors and roles ([`core.md`](core.md) [the purpose of system composition](core.md#purpose-and-scope), [bootstrap](core.md#bootstrap-the-actual-systems-initial-configuration)); both leave authentication to programs. Agent and Tool are standard executors of Entelia-SEL, built on Core.
 
 The Distributed Execution Model answers how a given local execution is applied safely while other executors commit. It leaves open what an executor is for. Typed Program Model's question: **for which executor does which program run, which local executions does it produce, and how is that realized by the Distributed Execution Model?**
 
@@ -60,13 +60,13 @@ The Typed Program Model proves the properties needed to establish the interface 
 
 ## Typed executors
 
-<a id="typed-instance"></a>**Typed instance.**
+<span id="typed-instance"></span>**Typed instance.**
 
 $$\mathcal I=(C,\ \ell,\ \mathcal T,\ \operatorname{dec}),\qquad \operatorname{dec}:C\rightharpoonup\textstyle\sum_{\tau\in\mathcal T}S_\tau .$$
 
 The Typed Program Model fixes the parameters that the lower models leave open. The Atomic Execution Model and the Distributed Execution Model are instantiated with this $C$ and $\ell$, without change. $\operatorname{dec}(d)=(\tau,s)$ reads private data as a type and a state. Data that do not decode are untyped. They are allowed, and no Typed Program Model guarantee speaks about them.
 
-<a id="executor-type"></a>**Executor type.**
+<span id="executor-type"></span>**Executor type.**
 
 $$\tau=(S_\tau,\ \operatorname{Init}_\tau,\ \mathcal B_\tau),\qquad \mathcal B_\tau\subseteq\mathit{View}\times\mathit{LocalExecution}.$$
 
@@ -81,7 +81,7 @@ The empty execution is in [the empty execution of a program](#empty-execution-of
 
 Type stability concerns the committed states of one executor, identified by its Atomic Execution Model allocation identity $\mathrm{cre}$, not by its name: names are reused, identities are not.
 
-<a id="program-dispatch"></a>**Program dispatch.** Write $\operatorname{type}(d)=\tau$ when $\operatorname{dec}(d)=(\tau,\cdot)$. Typed Program Model's common program relation is
+<span id="program-dispatch"></span>**Program dispatch.** Write $\operatorname{type}(d)=\tau$ when $\operatorname{dec}(d)=(\tau,\cdot)$. Typed Program Model's common program relation is
 
 $$\mathcal B(\Lambda,\hat w)\iff\exists\tau\in\mathcal T.\ \operatorname{type}(d^\Lambda)=\tau\ \land\ \mathcal B_\tau(\Lambda,\hat w).$$
 
@@ -95,9 +95,9 @@ What is partitioned is the logical execution semantics, not the Atomic Execution
 
 **No $\operatorname{Supports}(w,\tau)$, no Worker registry, no scheduling semantics.** Which Worker runs which type is how an implementation meets the conformance contract ([conformance](#conformance)), not part of it.
 
-<a id="empty-execution-of-a-program"></a>**Empty execution of a program.** [Worker semantics](execution.md#worker-semantics) makes declaring $()$ the program's decision: a program that must run again without a change to its context does not declare it ([executability](execution.md#executable), [external input and boundaries](#external-input-and-boundaries)). Over non-empty local executions alone, conformance ([conformance](#conformance)) would say nothing about the empty commit. So $\mathcal B_\tau\subseteq\mathit{View}\times(\mathit{LocalExecution}\cup\{()\})$, and the empty commit $(a,(),\Lambda)$ under $\mathrm{Right}(\mathrm{cre})=(w,x,n,\Lambda,j)$ conforms when $(\Lambda,())\in\mathcal B_\tau$. Clauses 2–4 hold for $()$ trivially; clause 1 applies.
+<span id="empty-execution-of-a-program"></span>**Empty execution of a program.** [Worker semantics](execution.md#worker-semantics) makes declaring $()$ the program's decision: a program that must run again without a change to its context does not declare it ([executability](execution.md#executable), [external input and boundaries](#external-input-and-boundaries)). Over non-empty local executions alone, conformance ([conformance](#conformance)) would say nothing about the empty commit. So $\mathcal B_\tau\subseteq\mathit{View}\times(\mathit{LocalExecution}\cup\{()\})$, and the empty commit $(a,(),\Lambda)$ under $\mathrm{Right}(\mathrm{cre})=(w,x,n,\Lambda,j)$ conforms when $(\Lambda,())\in\mathcal B_\tau$. Clauses 2–4 hold for $()$ trivially; clause 1 applies.
 
-- **Why necessary.** [conforming run](#conforming-run) requires every commit of $A$ to conform; for the empty commit that is undefined. And a Worker that declares $()$ for a conforming executor against its program makes it not executable on that context ([executability](execution.md#executable)): the program's "I must run again" is lost.
+- **Why necessary.** [Conforming run](#conforming-run) requires every commit of $A$ to conform; for the empty commit that is undefined. And a Worker that declares $()$ for a conforming executor against its program makes it not executable on that context ([executability](execution.md#executable)): the program's "I must run again" is lost.
 - **Why the Typed Program Model.** When to declare $()$ is program semantics; the Atomic Execution Model and the Distributed Execution Model only record it.
 - **Why not derived.** No existing clause speaks about the empty commit.
 - **What it excludes.** Nothing in the lower models. For executors of $A$, an empty commit the program does not allow. No safety guarantee ([the guarantees of typed programs](#guarantees-of-the-common-model)) depends on it: the empty commit changes no data. It matters for liveness under [Worker semantics](execution.md#worker-semantics)'s contracts.
@@ -106,13 +106,13 @@ What is partitioned is the logical execution semantics, not the Atomic Execution
 
 <a id="conforming-commit"></a>**Conforming commit.** A commit $\mathsf{commit}(\mathrm{cre},w,x,n,\hat w)$ in a state where $\mathrm{Right}(\mathrm{cre})=(w,x,n,\Lambda,j)$ **conforms** when $\mathcal B(\Lambda,\hat w)$, that is, $(\Lambda,\hat w)\in\mathcal B_\tau$ for $\tau=\operatorname{type}(d^\Lambda)$. The Distributed Execution Model applies a commit only with $\operatorname{LExec}_n$, so an applied conforming commit lies in the intersection of clause 2. For the empty commit ($\hat w=()$), see [the empty execution of a program](#empty-execution-of-a-program).
 
-<a id="conforming-run"></a>**Conforming run.** A run conforms for a set $A$ of executor identities when every commit of every executor of $A$ conforms, and every executor of $A$ starts typed: it is in $M_0$ with a typed initial state, or it was spawned by a conforming commit.
+<a id="conforming-run"></a>**Conforming run for $A$.** A run conforms for a set $A$ of executor identities when every commit of every executor of $A$ conforms, and every executor of $A$ starts typed: it is in $M_0$ with a typed initial state, or it was spawned by a conforming commit.
 
-<a id="workers-conformance-contract"></a>**Worker's conformance contract.** Conformance is a hypothesis on the Workers that hold rights of the executors of $A$, not something the Distributed Execution Model checks:
+**Worker's conformance contract.** Conformance is a hypothesis on the Workers that hold rights of the executors of $A$, not something the Distributed Execution Model checks:
 
 | Model | Requirement on a Worker |
 |---|---|
-| the Atomic Execution Model, Distributed Execution Model | start an execution only for an executable executor (selection contract, [Worker semantics](execution.md#worker-semantics); acquire premise, [preservation of executability](distributed.md#preserving-executable)); hold a valid right and propose an execution with $\operatorname{LExec}_n$ (checked) |
+| The Atomic Execution Model, Distributed Execution Model | start an execution only for an executable executor (selection contract, [Worker semantics](execution.md#worker-semantics); acquire premise, [preservation of executability](distributed.md#preserving-executable)); hold a valid right and propose an execution with $\operatorname{LExec}_n$ (checked) |
 | Typed Program Model | propose an execution of the executor's program, $(\Lambda,\hat w)\in\mathcal B_\tau$ (assumed, for the executors named) |
 | Concrete Execution Model | the Concrete Execution Model Worker's behaviour and failure semantics, for the instance $\mathcal I_{\mathrm{CEM}}$ ([`cem.md`](cem.md)) |
 | Implementation | select and run the right program correctly |
@@ -127,7 +127,7 @@ Every Typed Program Model theorem names the set $A$ whose Workers it assumes con
 | <a id="typed-creation"></a>Typed creation | A child spawned by a conforming commit starts, in the actual Atomic Execution Model state, with the data its creator's local execution gave it: a typed initial state of its decoded type. | proved (`typed_creation`) |
 | [Preservation of other executors](#preservation-of-other-executors) | [type stability](#type-stability) and [typed creation](#typed-creation) for $a$ are not affected by the commits of other executors. | proved (`other_executors_preserved`), with the scope below |
 
-**Scope of [preservation of other executors](#preservation-of-other-executors).** [preservation of other executors](#preservation-of-other-executors) covers only [type stability](#type-stability) and [typed creation](#typed-creation). It does not say that a program's behaviour is independent of other executors: incoming data and endpoints transferred to $a$ change its later observations and behaviour. The proof accounts for each kind of step:
+**Scope of [preservation of other executors](#preservation-of-other-executors).** [Preservation of other executors](#preservation-of-other-executors) covers only [type stability](#type-stability) and [typed creation](#typed-creation). It does not say that a program's behaviour is independent of other executors: incoming data and endpoints transferred to $a$ change its later observations and behaviour. The proof accounts for each kind of step:
 
 - **creation:** $a$ is typed at creation by [conforming run](#conforming-run);
 - **own commits:** clause 3 and [view advancement by own commits](distributed.md#view-advancement-by-own-commits) (the actual private data are the local final data);
@@ -156,21 +156,21 @@ External input is nondeterminism of a program: $\mathcal B_\tau$ allows several 
 
 | Part | Content |
 |---|---|
-| <a id="definitions-and-statements"></a>Definitions and statements | Typed Program Model instance, types, dispatch, the empty execution, conformance ([typed executors](#typed-executors), [conformance](#conformance)); statements [the guarantees of typed programs](#guarantees-of-the-common-model): `Specialized/Instance.lean`, `Specialized/Statements.lean` |
-| <a id="proofs"></a>Proofs | Proofs of [the guarantees of typed programs](#guarantees-of-the-common-model) from the Distributed Execution Model and Atomic Execution Model theorems, including restore: `Specialized/Proofs/` |
-| <a id="concrete-run"></a>Concrete run | A concrete run: two types, a typed spawn, an empty commit, a non-conforming executor outside $A$ that cannot break $A$'s guarantees, a restore: `Specialized/Run.lean` |
-| <a id="audit"></a>Audit | Axiom audit and `leanchecker`: only `propext` and `Quot.sound`; `leanchecker` exits 0; no `sorry`, `admit` or `axiom` |
+| Definitions and statements | Typed Program Model instance, types, dispatch, the empty execution, conformance ([typed executors](#typed-executors), [conformance](#conformance)); statements [the guarantees of typed programs](#guarantees-of-the-common-model): `Specialized/Instance.lean`, `Specialized/Statements.lean` |
+| Proofs | Proofs of [the guarantees of typed programs](#guarantees-of-the-common-model) from the Distributed Execution Model and Atomic Execution Model theorems, including restore: `Specialized/Proofs/` |
+| Concrete run | A concrete run: two types, a typed spawn, an empty commit, a non-conforming executor outside $A$ that cannot break $A$'s guarantees, a restore: `Specialized/Run.lean` |
+| Audit | Axiom audit and `leanchecker`: only `propext` and `Quot.sound`; `leanchecker` exits 0; no `sorry`, `admit` or `axiom` |
 
-<a id="how-the-lean-reads-the-specification"></a>**How the Lean reads the specification.** The Lean adds no definition beyond the specification. Four readings fix what the text leaves informal:
+**How the Lean reads the specification.** The Lean adds no definition beyond the specification. Four readings fix what the text leaves informal:
 
 - **Instance.** `Instance` holds $\ell$, $\mathcal T$, $S_\tau$, $\operatorname{dec}$, $\operatorname{Init}_\tau$ and $\mathcal B_\tau$; the empty execution $()$ is the empty list, which no non-empty local execution is ([the empty execution of a program](#empty-execution-of-a-program)). `Instance.WellFormed` is clauses 1–4.
 - **Conforming run ([conforming run](#conforming-run)).** `ConformingStep` is a Distributed Execution Model step in which every commit of an executor of $A$, and every commit that creates an executor of $A$ (`Creates`: a live executor gets an identity allocated by the appended record), conforms (`ConformingCommit`). "Spawned by a conforming commit" is the second part; nothing is required of other commits. `InitiallyTyped` is the condition on $M_0$.
-- **"The type of its creation" ([type stability](#type-stability)).** `creationData` reads an executor's creation data from the current journal: its data in $M_0$ for $\mathrm{gen}(a)$, the data of the spawn step that allocated $\mathrm{at}(\eta,i,n)$ otherwise. [type stability](#type-stability) states that this is a typed initial state of a type $\tau$ and that the current data have type $\tau$, in every state of a conforming run, including after restores. The proof keeps the statement for the replay of every journal prefix (`TypeStablePrefixes`), so a restore, which replays a prefix, keeps it.
+- **"The type of its creation" ([type stability](#type-stability)).** `creationData` reads an executor's creation data from the current journal: its data in $M_0$ for $\mathrm{gen}(a)$, the data of the spawn step that allocated $\mathrm{at}(\eta,i,n)$ otherwise. [Type stability](#type-stability) states that this is a typed initial state of a type $\tau$ and that the current data have type $\tau$, in every state of a conforming run, including after restores. The proof keeps the statement for the replay of every journal prefix (`TypeStablePrefixes`), so a restore, which replays a prefix, keeps it.
 - <a id="preservation-of-other-executors"></a>**Preservation of other executors.** Stated as the fact behind it: a commit of one executor, empty or not, conforming or not, leaves every other live executor live with the same identity and data. It needs neither conformance nor reachability.
 
-The concrete run reads the Distributed Execution Model run (`Distributed/Run.lean`) under a parity instance: data $d\neq0$ have type even or odd, $0$ is untyped, initial states are $\le 9$, and each program allows $()$ and every execution that keeps its type and spawns typed initial states. $A=\{1,3,2\}$. Executor $0$ is outside $A$ and does not conform: its read and compute turn $5$ (odd) into $6$ (even) (`executor0_not_conforming`, `executor0_type_changed`). Its commit that creates the child conforms. The run conforms for $A$ through the empty commit of $3$ and the restore (`run_conforming`). [type stability](#type-stability) holds after the restore (`type_stable_after_restore`) and for the live child (`child_typed`); the child is created typed (`child_created`, [typed creation](#typed-creation)); and $0$'s non-conforming commit leaves $1$ unchanged (`others_kept`, [preservation of other executors](#preservation-of-other-executors)).
+The concrete run reads the Distributed Execution Model run (`Distributed/Run.lean`) under a parity instance: data $d\neq0$ have type even or odd, $0$ is untyped, initial states are $\le 9$, and each program allows $()$ and every execution that keeps its type and spawns typed initial states. $A=\{1,3,2\}$. Executor $0$ is outside $A$ and does not conform: its read and compute turn $5$ (odd) into $6$ (even) (`executor0_not_conforming`, `executor0_type_changed`). Its commit that creates the child conforms. The run conforms for $A$ through the empty commit of $3$ and the restore (`run_conforming`). [Type stability](#type-stability) holds after the restore (`type_stable_after_restore`) and for the live child (`child_typed`); the child is created typed (`child_created`, [typed creation](#typed-creation)); and $0$'s non-conforming commit leaves $1$ unchanged (`others_kept`, [preservation of other executors](#preservation-of-other-executors)).
 
-<a id="lean-names-of-typed-programs"></a>**Lean names of typed programs.**
+**Lean names of typed programs.**
 
 | Specification | Lean |
 |---|---|

@@ -1,4 +1,4 @@
-# Entelia — Execution Machine (EM)
+# Entelia — Atomic Execution Model
 
 **Mathematical specification** · Depends on the verified Capability Channel Machine $\mathsf M_5$ ([`foundations.md`](foundations.md), `lean/Entelia/Foundation/`). Rationale: [`../reports/2026-12-05-redesign-rationale.md`](../reports/2026-12-05-redesign-rationale.md). Principles: [`../DESIGN_PRINCIPLES.md`](../DESIGN_PRINCIPLES.md).
 
@@ -126,7 +126,7 @@ An execution cannot span two lifecycles of an executor name. After $\mathsf{rede
 An $\mathsf M_5$ path may interleave actors. The Atomic Execution Model does not take such a path as one execution, for two reasons:
 
 - **Asynchrony.** A Send changes a resource the receiver can read, but does not run the receiver. Folding the receiver's Receive into the sender's execution would make the two one joint actor.
-- **Isolation.** [isolation of executions](#isolation-of-executions) below holds because of this rule.
+- **Isolation.** [Isolation of executions](#isolation-of-executions) below holds because of this rule.
 
 A transaction over several executors would be a separate model. None is defined.
 
@@ -257,14 +257,14 @@ The required results answer three questions: is execution legal, is history corr
 | History correctness | [replay correctness](#replay-correctness), [restore correctness](#restore-correctness) |
 | Identity safety | [identity across a commit](#identity-across-a-commit), [identity safety](#identity-safety) |
 
-The others are lemmas toward these or corollaries of them: [isolation of executions](#isolation-of-executions), [creation by spawn](#creation-by-spawn), provenance of executors, [removal by the actor](#removal-by-the-actor), [capability gain](#capability-gain), [validity of reachable states](#validity-of-reachable-states) and [inheritance by restriction](#inheritance-by-restriction). [reverse refinement](#reverse-refinement) is a derived property, proved only if it follows from the existing definitions. None of these is a prerequisite for completing the Atomic Execution Model.
+The others are lemmas toward these or corollaries of them: [isolation of executions](#isolation-of-executions), [creation by spawn](#creation-by-spawn), provenance of executors, [removal by the actor](#removal-by-the-actor), [capability gain](#capability-gain), [validity of reachable states](#validity-of-reachable-states) and [inheritance by restriction](#inheritance-by-restriction). [Reverse refinement](#reverse-refinement) is a derived property, proved only if it follows from the existing definitions. None of these is a prerequisite for completing the Atomic Execution Model.
 
 | ID | Statement |
 |---|---|
 | **A. Model and Foundation** | |
 | <a id="initial-validity"></a>Initial validity | $\operatorname{Valid}_E(k_0)$ for every valid $M_0$. |
 | <a id="refinement-of-commits"></a>Refinement of commits | $k\to_E^{\mathrm{commit}}k'\Rightarrow\pi(k)\to_5^{*}\pi(k')$. |
-| [Reverse refinement](#reverse-refinement) | Not a correctness obligation: The Atomic Execution Model is complete without it, and nothing is added to establish it. If $M\to_5^{*}M'$, then from $(M,J,\eta)$ there are commits reaching $(M',J',\eta)$: each $\mathsf M_5$ step is a one-step execution of its actor. |
+| [Reverse refinement](#reverse-refinement) | Not a correctness obligation: the Atomic Execution Model is complete without it, and nothing is added to establish it. If $M\to_5^{*}M'$, then from $(M,J,\eta)$ there are commits reaching $(M',J',\eta)$: each $\mathsf M_5$ step is a one-step execution of its actor. |
 | **T. Executions** | Let $\operatorname{Exec}(M,a,\varepsilon,M')$. |
 | <a id="identity-across-a-commit"></a>Identity across a commit | Every executor live at both $M$ and $M'$ keeps its $\operatorname{Id}$. Every channel live at both $M$ and $M'$ whose name no step of $\varepsilon$ allocates keeps its $\operatorname{CId}$: within one execution a channel may be closed and its name allocated again, and the name then denotes the new channel. Each executor or channel created by $\varepsilon$ gets the identity of its last allocating step. An executor name is not reused within an execution: only $a$ is removed, and it takes no step after $\mathsf{rede}$. |
 | <a id="isolation-of-executions"></a>Isolation of executions | For every $c\in A\setminus\{a\}$: $c\in A'$ and $\Gamma'(c)=\Gamma(c)$. |
@@ -284,7 +284,7 @@ The others are lemmas toward these or corollaries of them: [isolation of executi
 
 ### Proof notes
 
-- **Per step, then lifted.** [isolation of executions](#isolation-of-executions), [removal by the actor](#removal-by-the-actor), [capability gain](#capability-gain) and [context monotonicity](#context-monotonicity) are proved for each step whose actor is $a$, then lifted to executions by induction.
+- **Per step, then lifted.** [Isolation of executions](#isolation-of-executions), [removal by the actor](#removal-by-the-actor), [capability gain](#capability-gain) and [context monotonicity](#context-monotonicity) are proved for each step whose actor is $a$, then lifted to executions by induction.
 - **Context monotonicity per step.**
   - Only $\mathsf{comp}$, $\mathsf{write}$ and $\mathsf{read}$ change $\Gamma$, and only the actor's.
   - Only $o(p)$ moves $p$.
@@ -342,13 +342,13 @@ What the Atomic Execution Model does not do:
 
 | Part | Content |
 |---|---|
-| <a id="definitions"></a>Definitions | Definitions on `GlobalStep`: actor, `Execution`, records, identities, $\operatorname{Id}$ and $\operatorname{CId}$ by replay, `Replay`, `LegalHistory`, commit, restore, `EMReachable`, $\operatorname{Valid}_E$; the statements of [the theorems on atomic execution](#theorems) as propositions |
-| <a id="step-lemmas"></a>Step lemmas | Per-step lemmas and their lifting: [the theorems on identity, isolation, creation and removal](#theorems), [capability gain](#capability-gain), [context monotonicity](#context-monotonicity) |
-| <a id="theorem-proofs"></a>Theorem proofs | [preservation of validity](#preservation-of-validity), [validity of reachable states](#validity-of-reachable-states), [the history theorems](#theorems), [initial validity](#initial-validity), [refinement of commits](#refinement-of-commits), [inheritance by restriction](#inheritance-by-restriction) |
-| <a id="concrete-run"></a>Concrete run | A concrete run (`Execution/Run.lean`): genesis; one execution that spawns, duplicates, computes and writes; a read and a transfer in one execution; close and reuse of a channel name; restore; reuse of the name in the next generation; leave. Every state is $\operatorname{Valid}_E$, the name carries three identities, and the discarded one never resolves again |
-| <a id="audit"></a>Audit | Axiom audit, `leanchecker`, README |
+| Definitions | Definitions on `GlobalStep`: actor, `Execution`, records, identities, $\operatorname{Id}$ and $\operatorname{CId}$ by replay, `Replay`, `LegalHistory`, commit, restore, `EMReachable`, $\operatorname{Valid}_E$; the statements of [the theorems on atomic execution](#theorems) as propositions |
+| Step lemmas | Per-step lemmas and their lifting: [the theorems on identity, isolation, creation and removal](#theorems), [capability gain](#capability-gain), [context monotonicity](#context-monotonicity) |
+| Theorem proofs | [preservation of validity](#preservation-of-validity), [validity of reachable states](#validity-of-reachable-states), [the history theorems](#theorems), [initial validity](#initial-validity), [refinement of commits](#refinement-of-commits), [inheritance by restriction](#inheritance-by-restriction) |
+| Concrete run | A concrete run (`Execution/Run.lean`): genesis; one execution that spawns, duplicates, computes and writes; a read and a transfer in one execution; close and reuse of a channel name; restore; reuse of the name in the next generation; leave. Every state is $\operatorname{Valid}_E$, the name carries three identities, and the discarded one never resolves again |
+| Audit | Axiom audit, `leanchecker`, README |
 
-The definitions are in `lean/Entelia/Execution/`, the proofs in `Execution/Proofs/`, the run in `Execution/Run.lean`, and the gates of `CLAUDE.md` pass. Every theorem of [the theorems on atomic execution](#theorems) is proved except the optional [reverse refinement](#reverse-refinement). [preservation of validity](#preservation-of-validity) and [restore correctness](#restore-correctness) assume a valid $M_0$, as every theorem here does: a restore to the empty prefix returns to $M_0$.
+The definitions are in `lean/Entelia/Execution/`, the proofs in `Execution/Proofs/`, the run in `Execution/Run.lean`, and the gates of `CLAUDE.md` pass. Every theorem of [the theorems on atomic execution](#theorems) is proved except the optional [reverse refinement](#reverse-refinement). [Preservation of validity](#preservation-of-validity) and [restore correctness](#restore-correctness) assume a valid $M_0$, as every theorem here does: a restore to the empty prefix returns to $M_0$.
 
 ## Verification against the purpose
 
@@ -358,7 +358,7 @@ The Atomic Execution Model checked against its purpose.
 |---|---|
 | Every primitive step is exactly an $\mathsf M_5$ step | `LegalStep` restates the premises of the eight `RawStep5` rules, and `apply` their effects. `legalStep_rawStep5` proves that each legal global step is the corresponding `RawStep5` step. No operation kind is added. |
 | Every commit refines a legal $\mathsf M_5$ path | [refinement of commits](#refinement-of-commits). |
-| The required theorems are proved, under the intended assumptions | [initial validity](#initial-validity), [refinement of commits](#refinement-of-commits), [preservation of validity](#preservation-of-validity), [context monotonicity](#context-monotonicity), [replay correctness](#replay-correctness), [restore correctness](#restore-correctness), [identity across a commit](#identity-across-a-commit), [identity safety](#identity-safety), with the lemmas [isolation, creation and removal](#theorems), provenance of executors, [capability gain](#capability-gain), [validity of reachable states](#validity-of-reachable-states) and [inheritance by restriction](#inheritance-by-restriction). The only assumption is a valid $M_0$, where the statement needs it ([initial validity](#initial-validity), [preservation of validity](#preservation-of-validity), [validity of reachable states](#validity-of-reachable-states), [the history theorems](#theorems)). Axioms: `propext` and `Quot.sound`. [reverse refinement](#reverse-refinement) is optional and not proved. |
+| The required theorems are proved, under the intended assumptions | [initial validity](#initial-validity), [refinement of commits](#refinement-of-commits), [preservation of validity](#preservation-of-validity), [context monotonicity](#context-monotonicity), [replay correctness](#replay-correctness), [restore correctness](#restore-correctness), [identity across a commit](#identity-across-a-commit), [identity safety](#identity-safety), with the lemmas [isolation, creation and removal](#theorems), provenance of executors, [capability gain](#capability-gain), [validity of reachable states](#validity-of-reachable-states) and [inheritance by restriction](#inheritance-by-restriction). The only assumption is a valid $M_0$, where the statement needs it ([initial validity](#initial-validity), [preservation of validity](#preservation-of-validity), [validity of reachable states](#validity-of-reachable-states), [the history theorems](#theorems)). Axioms: `propext` and `Quot.sound`. [Reverse refinement](#reverse-refinement) is optional and not proved. |
 | Replay, restore and allocation identity are correct | [replay correctness](#replay-correctness), [restore correctness](#restore-correctness), [identity across a commit](#identity-across-a-commit) and [identity safety](#identity-safety), and the run. |
 | No unnecessary definition or restriction | Each definition is used by a commit, a restore, $\operatorname{Valid}_E$ or a required theorem. There is no per-executor history projection, and no `Live` or `Chan` in Lean: they would be notation for $\operatorname{Id}_J(a)=\mathrm{cre}$ and $\operatorname{CId}_J(e)=r$. Nothing restricts $\mathsf M_5$ beyond one actor per commit. `emCommits` serves only the optional [reverse refinement](#reverse-refinement) statement. |
 | The run exercises the semantics without new requirements | `Execution/Run.lean` uses only the definitions above, with $\ell$ an increment on $\mathbb N$. |
@@ -435,8 +435,8 @@ This is computed from $k$ alone, so it adds no new state. After a restore it is 
 So defining $\operatorname{Executable}$ changes nothing about which non-empty executions can be committed, in the Atomic Execution Model or in the Distributed Execution Model ([preservation of executability](distributed.md#preserving-executable)).
 
 **The two tests.**
-- **T1, own change.** $a[s_0]\to a[s_1]\to a[s_2]$. After the first commit, $a$'s last record is non-empty, so $a$ is executable on $s_1$.
-- **T2, a change and a change back.** $a$ computes on $V$, consumes $x$ and reaches $V'$. Then $b$ writes $x$ again. $a$'s last record is non-empty, so $a$ is executable, and the new $x$ is not lost.
+- **Own change.** $a[s_0]\to a[s_1]\to a[s_2]$. After the first commit, $a$'s last record is non-empty, so $a$ is executable on $s_1$.
+- **A change and a change back.** $a$ computes on $V$, consumes $x$ and reaches $V'$. Then $b$ writes $x$ again. $a$'s last record is non-empty, so $a$ is executable, and the new $x$ is not lost.
 
 **Others' executions.** A record of $c\ne a$ changes $V_a$ only by a write toward $a$, an endpoint transferred or duplicated to $a$, or $a$'s creation ([context monotonicity](#context-monotonicity), [capability gain](#capability-gain)). A write that leaves $V_a$ unchanged does not make $a$ executable: in a non-cancellative $C$, $y+x=y$ with $x\ne0$ is possible, and by [sufficiency of the observation](distributed.md#sufficiency-of-the-observation) the program depends only on $V_a$. A change and a change back before the next start leave $a$ not executable, correctly: its context is again the one it declared done on.
 
@@ -451,7 +451,7 @@ An executor that does not declare it stays executable. A program that must run a
 
 **Executable starts executions; it does not guard commits.** $\operatorname{Executable}$ is the set of executors for which a new execution may be started.
 - **Selection contract.** A Worker starts a new execution only for an executor in $\operatorname{Executable}$. Starting (select, observe, compute) is not a transition ([the Worker's lifecycle](#the-lifecycle-is-the-existing-commit)), so this is a contract on the Worker's selection, like opportunity fairness. It is not a premise of commit.
-- **The commit relation is unchanged.** [semantic preservation](#semantic-preservation) holds exactly, and the Distributed Execution Model's projection to Atomic Execution Model commits is untouched.
+- **The commit relation is unchanged.** [Semantic preservation](#semantic-preservation) holds exactly, and the Distributed Execution Model's projection to Atomic Execution Model commits is untouched.
 - **Why not a commit guard.** In the Distributed Execution Model, an execution started when $a$ was executable may be committed after others' commits made $a$ not executable. For example, $a$ declares $()$ at $V_0$; its context becomes $V_1$ and it is activated; others return its context to $V_0$; its Worker then submits a legal non-empty execution. A commit guard would reject that commit, against the existing realization guarantee. Starting is checked when the execution starts; an execution already started proceeds under the Distributed Execution Model's right ([preservation of executability](distributed.md#preserving-executable)).
 - **External input.** An executor that waits on external input never declares $()$, so it stays executable, and executions for it may always be started.
 
@@ -559,7 +559,7 @@ Definitions in `lean/Entelia/Execution/` (`History`, `Commit`, `Worker`); proofs
 | [At most one commit per basis](#at-most-one-commit-per-basis) | `basis_increases` (every transition increases the basis), `transition_bases_distinct` (two transitions of a run start from different bases), `applied_at_most_once` (proposals of one basis are applied at most once in total, along any run with restores) |
 | concrete run | `Run`: steps 7 and 8 extend the run with an empty commit of `3` and a write by `0` to `3`; `3` is executable, then not (`not_executable7`), then executable again (`executable8`) |
 
-Not formalized: the selection contract, opportunity fairness, [progress of executors](#progress-of-executors) and quiescence are contracts on Workers, which are not modelled ([the Worker is not a definition](#the-worker-is-not-a-definition)); stating [progress of executors](#progress-of-executors) as a theorem would need assumptions on abstract runs, not a Worker model. [semantic preservation](#semantic-preservation) 4 (identities renumbered) is a remark, not a proved theorem; [semantic preservation](#semantic-preservation) 3 proves the resource-state part.
+Not formalized: the selection contract, opportunity fairness, [progress of executors](#progress-of-executors) and quiescence are contracts on Workers, which are not modelled ([the Worker is not a definition](#the-worker-is-not-a-definition)); stating [progress of executors](#progress-of-executors) as a theorem would need assumptions on abstract runs, not a Worker model. [Semantic preservation](#semantic-preservation) 4 (identities renumbered) is a remark, not a proved theorem; [semantic preservation](#semantic-preservation) 3 proves the resource-state part.
 
 ## Summary
 
@@ -652,7 +652,7 @@ an endpoint of $D$ is that of $M$ plus $\Delta$.
 | Theorem | Statement |
 |---|---|
 | <a id="shift-of-payloads"></a>Shift of payloads | Let $\operatorname{ExecPath}(M,a,\varepsilon)$ with every step's footprint in $D$ and every step keeping $\Delta$, and $M'$ shifted by $\Delta$ on $D$. Then $\operatorname{ExecPath}(M',a,\operatorname{shift}_\Delta(\varepsilon))$, and the results are again shifted by $\Delta$ on $D$. |
-| [Shift of payloads](#shift-of-payloads) at the endpoints read | [shift of payloads](#shift-of-payloads) holds with payloads related only at a set $R$ of endpoints, when every read of $\varepsilon$ is at $R$ and every close is of a channel with both endpoints in $R$; payloads elsewhere, which $\varepsilon$ only writes, may be unrelated. [shift of payloads](#shift-of-payloads) is the case where $R$ is every endpoint. |
+| [Shift of payloads](#shift-of-payloads) at the endpoints read | [shift of payloads](#shift-of-payloads) holds with payloads related only at a set $R$ of endpoints, when every read of $\varepsilon$ is at $R$ and every close is of a channel with both endpoints in $R$; payloads elsewhere, which $\varepsilon$ only writes, may be unrelated. [Shift of payloads](#shift-of-payloads) is the case where $R$ is every endpoint. |
 | <a id="commutation-of-writes"></a>Commutation of writes | Let $\varepsilon_1,\varepsilon_2$ be executions of $a_1,a_2$ from $M$ with footprints in $D_1,D_2$, which share no executor; on the channels both name, $\varepsilon_1$ only writes and $\varepsilon_2$ only reads and writes. With $\Delta(p)=\operatorname{writes}(p,\varepsilon_1)$: $\operatorname{shift}_\Delta(\varepsilon_2)$ is an execution of $a_2$ from $\operatorname{ApplyPath}(M,\varepsilon_1)$, $\varepsilon_1$ is an execution of $a_1$ from $\operatorname{ApplyPath}(M,\varepsilon_2)$, and both orders reach the same state. |
 
 [Commutation of writes](#commutation-of-writes) extends [commutation of disjoint executions](#commutation-of-disjoint-executions) to shared channels: the read keeps more as remainder after the write. In the
