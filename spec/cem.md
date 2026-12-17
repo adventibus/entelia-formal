@@ -48,7 +48,7 @@ The Concrete Execution Model can use these facts; it cannot change them (the Fou
 
 ## The instance
 
-$$\mathsf{CEM}[\mathcal T]=\mathsf{SEM}[(C_{\mathrm{CEM}},\ \ell_{\mathrm{CEM}},\ \mathcal T,\ \operatorname{dec}_{\mathrm{CEM}})],\qquad E=E_{\mathrm{CEM}}\ (\text{K3.1}).$$
+$$\mathsf{CEM}[\mathcal T]=\mathsf{SEM}[(C_{\mathrm{CEM}},\ \ell_{\mathrm{CEM}},\ \mathcal T,\ \operatorname{dec}_{\mathrm{CEM}})],\qquad E=E_{\mathrm{CEM}}\ (\text{allocation names from rights}).$$
 
 The Concrete Execution Model fixes the data, the computation, the decoding and the channel names ([allocation names from rights](#allocation-names-from-rights)). The types $\mathcal T$ are a parameter. The Concrete Execution Model adds no primitive operation, no state and no transition.
 

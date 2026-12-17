@@ -46,4 +46,7 @@ echo "comparison exit=$c; other than propext/Quot.sound: ${bad:-none}"; [ $c -eq
 # 7. Vectors: deterministic, well-formed and covering (audit/vectors.py).
 python3 ../audit/vectors.py || fail=1
 
+# 8. Names: no broken reference and no opaque label in the active documents and comments.
+python3 ../audit/names.py || fail=1
+
 [ $fail -eq 0 ] && echo "GATES PASS" || { echo "GATES FAIL"; exit 1; }

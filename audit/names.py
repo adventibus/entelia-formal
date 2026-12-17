@@ -14,8 +14,9 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PAPER = ROOT / "docs" / "paper" / "entelia-machine-paper.tex"
 LABEL = re.compile(
-    r"(?<![\w\\{/$#.`-])(?:SEL-?\d+(?:\.\d+)*|[EDKCS]\d{1,2}(?:\.\d+)*|[EDSCPRVK]-[A-ZΣ]{0,2}\d+′?"
+    r"(?<![\w\\{$#.`-])(?<!\w/)(?:SEL-?\d+(?:\.\d+)*|[EDKCS]\d{1,2}(?:\.\d+)*|[EDSCPRVK]-[A-ZΣ]{0,2}\d+′?"
     r"|[ED]-[A-Z]{1,2}|S5-[A-H]|[TWAIXGRVHP]\d′?|V[RT]\d|EM|DEM|SEM|CEM)(?![\w′₀-₉(]|\.\w)")
+IN_FORMULA = re.compile(r"\\(?:text|mathrm|textrm)\{[^{}]*?\b([EDKCSXWTAI]-?\d{1,2}\.\d+|SEL-?\d+|[EDSCPRV]-[A-Z]?\d)[^{}]*\}")
 # Local names of hypotheses and cases, defined and used inside one statement.
 LOCAL = re.compile(r"^[HPD]\d$")
 
@@ -40,6 +41,9 @@ def prose(path):
         text = "".join(c if c == "\n" or any(a <= i < b for a, b in keep_at(keep, i)) else " " for i, c in enumerate(text))
     elif path.suffix == ".md":
         text = re.sub(r"```.*?```|\$\$.*?\$\$", blank, text, flags=re.S)
+    elif path.suffix == ".tex":
+        text = re.sub(r"\\usepackage[^\n]*|\\\[.*?\\\]|\\begin\{(align\*?|equation)\}.*?\\end\{\1\}|\$[^$]*\$"
+                      r"|\\(?:id|ref|label|cite|src|dirsrc|lean|texttt|newcommand|definecolor)\{[^}]*\}(?:\{[^}]*\})*", blank, text, flags=re.S)
     text = re.sub(r"`[^`\n]*`|\$[^$\n]+\$|\]\([^)\n]*\)", blank, text)
     return enumerate(text.split("\n"), 1)
 
@@ -64,14 +68,18 @@ def main():
             elif m[2] and m[2] not in known.setdefault(target, places(target)):
                 problems.append(f"{page.name}: {m[0]} names no place")
     labels = 0
-    for path in [p for p in pages if p.name != "TERMINOLOGY.md"] + sources + ([PAPER] if "--paper" in sys.argv else []):
+    for path in [p for p in pages if p.name != "TERMINOLOGY.md"] + sources + [PAPER]:
+        if path.suffix != ".lean":
+            for m in IN_FORMULA.finditer(path.read_text()):
+                labels += 1
+                problems.append(f"{path.relative_to(ROOT)}: {m[0]} in a formula")
         for number, line in prose(path):
             for m in LABEL.finditer(line):
                 if not LOCAL.match(m[0]):
                     labels += 1
                     problems.append(f"{path.relative_to(ROOT)}:{number}: {m[0]}  …{line[max(0, m.start() - 30):m.end() + 30].strip()}…")
     print("\n".join("  " + p for p in problems))
-    print(f"names: {len(pages)} documents, {len(sources)} Lean sources; opaque labels: {labels}; problems: {len(problems)}")
+    print(f"names: {len(pages)} documents, {len(sources)} Lean sources, the paper; opaque labels: {labels}; problems: {len(problems)}")
     sys.exit(bool(problems))
 
 

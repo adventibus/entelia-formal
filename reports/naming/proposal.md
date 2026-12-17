@@ -1,5 +1,7 @@
 # Terminology and naming proposal for the formal repository (2026-12-07)
 
+**Superseded as the glossary (2026-12-17).** The canonical vocabulary is [`TERMINOLOGY.md`](../../TERMINOLOGY.md). The labels that documents and comments used until 0.1.2 (E8, D-T, X4.1, SEL-3, …) are mapped to the present names in [`labels.tsv`](labels.tsv), to read older releases, reports and commits. This document stays as the record of the first renaming.
+
 **Approved 2026-12-07** with two corrections: D8 uses `MessageMultiset`; D10 removes a duplicate only after its equivalence, or its subsumption by the retained theorem, is confirmed, and every removal is recorded (§8). The glossary (§2) is the canonical vocabulary of the formal specification and guides the terminology of the Rust Engine and SDKs; the software's module structure is decided separately. The semantic audit is strengthened (§7). No new mathematical concept, restriction, assumption or theorem requirement is introduced by this refactor.
 
 **Scope.** Mathematical Foundations, EM, DEM, SEM, CEM, Entelia-Core (Lean and specifications). SEL follows the outcome on `docs/sel-spec` after integration. Branch `chore/formal-naming`, from `develop`. **Nothing is renamed before approval.**

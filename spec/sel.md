@@ -15,7 +15,7 @@ Items marked **(derived)** add no definition: they show how the semantics of Cor
 
 SEL standardizes contracts, not implementations. Reasoning, tool algorithms, protocols such as MCP, authentication protocols, storage and models are external ([external implementation contracts](core.md#external-implementation-contracts)).
 
-**Principle.** The Execution Machine defines how programs execute safely; Core defines how general programs compose; SEL defines which standard programs and interoperability contracts a real system is built from. For each standard program SEL fixes:
+**Principle.** The execution models define how programs execute safely; Core defines how general programs compose; SEL defines which standard programs and interoperability contracts a real system is built from. For each standard program SEL fixes:
 - its initial data;
 - its accepted requests, $\operatorname{Acc}(\Lambda,m)$;
 - its committed effect, $\operatorname{Effect}(\Lambda,m,\mathit{cm})$;
