@@ -1,20 +1,21 @@
 /-
-  Entelia-Core — Proofs: Root (`spec/core.md` C11.2)
+  Entelia-Core — Proofs: Root (`spec/core.md`: the Root program)
 
-  * P-1 for Root: a well-formed Standard Program (`UserRootParams.root_wellFormed`).
+  * program refinement for Root: a well-formed Standard Program (`UserRootParams.root_wellFormed`).
   * Admin-only configuration, program level: a handler changes the entries, or records
-    creation work, only on a request read through `e₀⁻` (`root_admin_only_configuration`); a transition changes
-    the entries only by doing creation work (`root_transition_entries`).
+    creation work, only on a request read through `e₀⁻` (`root_admin_only_configuration`); a transition
+    changes the entries only by doing creation work (`root_transition_entries`).
   * Root's commits keep, on its view, the entry relation `RootHolds`: its entries, `e₀⁻`, and
     `e₀⁺` whenever `e₀⁻` is an entry (`root_keeps_held`). An entry is added by `register` only
     when `RegisterAllowed` (in the view, not `e₀⁻`), or by creation with a fresh name.
-  * Over a run, by CEM's `registry_entries_owned` (`root_ownership_consistency`): every entry is an endpoint Root
-    owns (ownership consistency), Root keeps `e₀⁻`, and `e₀⁺` is Root's whenever `e₀⁻` is an
-    entry; with the User's retention, `e₀⁻` is never an entry (`UserRoot.lean`).
-  * Name uniqueness, per edge (`root_handler_names_nodup`, `root_transition_names_nodup`), for P-6.
+  * Over a run, by Concrete Execution Model's `registry_entries_owned` (`root_ownership_consistency`): every
+    entry is an endpoint Root owns (ownership consistency), Root keeps `e₀⁻`, and `e₀⁺` is Root's whenever
+    `e₀⁻` is an entry; with the User's retention, `e₀⁻` is never an entry (`UserRoot.lean`).
+  * Name uniqueness, per edge (`root_handler_names_nodup`, `root_transition_names_nodup`), for program
+    invariant preservation.
   * Discovery (`root_discovery`): a commit of Root whose transition connects, after an intake
     of reads and Computes, gives the requester and the owner of the entry's peer the two ends
-    of a new channel (as CEM's `lookup_connects_requester`, with the intake in front).
+    of a new channel (as Concrete Execution Model's `lookup_connects_requester`, with the intake in front).
 -/
 
 import Entelia.Core.Bootstrap.Proofs.User
@@ -33,8 +34,8 @@ namespace UserRootParams
 
 variable (A : UserRootParams N E K C) {I : Instance E C} {τ : I.T}
 
-/-- P-1 for Root: a well-formed Standard Program, when its states are typed `τ` and the children it
-    creates have typed initial states. -/
+/-- Program refinement for Root: a well-formed Standard Program, when its states are typed `τ` and the
+    children it creates have typed initial states. -/
 theorem root_wellFormed (hge : ∀ x, A.rootDec (A.rootEnc x) = some x)
     (hty : ∀ x, typeOf I (A.rootEnc x) = some τ) (hinit : ∀ k, TypedInitialData I (A.init k)) :
     (A.rootProgram I τ).WellFormed where

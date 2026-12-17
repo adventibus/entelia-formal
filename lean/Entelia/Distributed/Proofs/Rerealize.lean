@@ -1,5 +1,6 @@
 /-
-  Entelia DEM — Proofs: a local execution realized again from other arrivals (`spec/distributed.md` D15)
+  Entelia Distributed Execution Model — Proofs: a local execution realized again from other arrivals
+  (`spec/distributed.md`: locality of transitions and distributed executions)
 
   `rerealize α lw t` keeps the allocation choices of the record `t` and recomputes each read's
   remainder from the arrivals `α`. A realization is its own re-realization, and re-realizing

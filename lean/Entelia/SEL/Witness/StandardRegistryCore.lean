@@ -1,6 +1,6 @@
 /-
-  Entelia-SEL — the standard registry witness under Core's registry contract (SEL21.3)
-  The same program `registryProgram` satisfies Core's contract R (`Registry.Contract`, C5.2)
+  Entelia-SEL — the standard registry witness under Core's registry contract (the witnesses)
+  The same program `registryProgram` satisfies Core's contract R (`Registry.Contract`, the registry contract)
   for its Core part `W.registry.core`, together with the standard registry contract
   (`StandardRegistry.Contract`): one program, both contracts (joint realizability).
   * Consistency: an intake only reads and computes; a Register adds an endpoint owned and not
@@ -13,10 +13,10 @@
     reads the record from the committed state, with no choice, and assigns a Create its spawn,
     the commit's first (`create_spawnIndex`), with Core's Create effect reused from the Generic
     Registry (`createFragment`, `create_effect`).
-  * X1: every ok-answer (register, unregister, lookup, Create) answers a request read through
-    the same end in the same commit and accepted by `Allow`, with C5.2's effect in that commit
-    (`core_answers_grounded`); SEL's messages are not Core answers (`CoreAnswers`). X2 is the
-    protocol's (`StopReserved`), as for Core's Generic Registry.
+  * policy-conforming answers: every ok-answer (register, unregister, lookup, Create) answers a request read
+    through the same end in the same commit and accepted by `Allow`, with the registry contract's effect in
+    that commit (`core_answers_grounded`); SEL's messages are not Core answers (`CoreAnswers`). The stop
+    contract is the protocol's (`StopReserved`), as for Core's Generic Registry.
 -/
 import Entelia.SEL.Witness.StandardRegistry
 
@@ -143,7 +143,7 @@ theorem commit_final {ℓ : C → C → Prop} {Λ Λ' : LocalView E C} {wi o : L
   rw [List.append_assoc] at h2
   exact localExecutionPath_suffix h2 F.view
 
-/-- C5.2 (1) for the standard registry witness: every commit is consistent. -/
+/-- The registry contract (1) for the standard registry witness: every commit is consistent. -/
 theorem core_consistent (hget : ∀ x, W.decode (W.enc x) = some x) {ℓ : C → C → Prop}
     {c : CommittedExecution E C} (hB : W.registryProgram I τ c.view c.steps) :
     Registry.Consistent W.registry.core ℓ c.view c.steps := by
@@ -212,15 +212,15 @@ def isCreate : Option (Registry.Request N K E) → Bool
   | some (.create ..) => true
   | _ => false
 
-/-- Core's Generic Registry with this witness's Core part (C5.1), whose Create fragment from data
-    `d` is the steps of `CreateTransition`: its encoding is constantly `d`; its queue, protocol and
+/-- Core's Generic Registry with this witness's Core part (the Generic Registry), whose Create fragment from
+    data `d` is the steps of `CreateTransition`: its encoding is constantly `d`; its queue, protocol and
     decoder are not used. It lets the witness reuse the Generic Registry's Create effect
     (`GenericRegistry.create_effect`). -/
 def createFragment (W : StandardRegistryWitness N K E Msg Key Req Dsc) (d : C) : GenericRegistry N K E Msg :=
   ⟨⟨fun _ => none, fun _ => False, fun _ => none⟩, W.registry.core, W.registry.ρE, W.okMsg, W.refusalMsg,
     fun _ => d, fun _ => none⟩
 
-/-- The Create fragment of the witness has Core's Create effect (C4.2: no access grant, no
+/-- The Create fragment of the witness has Core's Create effect (the provider contract: no access grant, no
     handover; the child holds exactly its spawn end's dual), by the Generic Registry's. -/
 theorem create_effect {Λ Λk : LocalView E C} {wi : List (LocalStep E C)} {xk x' : StandardRegistryState N E Msg Key Dsc}
     {v : C} {e : E} {σ : Sign} {ρ : Endpoint E} {m : Msg} (hwi : viewAfterSteps Λ wi = some Λk)
@@ -242,7 +242,7 @@ theorem create_spawnIndex {cm : CommittedExecution E C} {wi : List (LocalStep E 
   rw [hw, List.append_assoc, GenericRegistry.firstSpawn_append wi _ F.steps]
   simp [GenericRegistry.firstSpawn]
 
-/-! ## X1 and the contract -/
+/-! ## Policy-conforming answers and the contract -/
 
 /-- The witness's messages under Core's answer function: its ok and refusal answers are Core
     answers to the request they carry; SEL's reply, call, admin, migration, listing and `members`
@@ -340,7 +340,7 @@ theorem registrationRequest_spec [Inhabited Msg] {k : Nat} {c : CommittedExecuti
     · rw [commit_take F (ho ▸ hw) (Nat.le_of_lt hra.1)]; exact hvr
     · rw [hsp, hw]; exact create_effect F.view hprov henv
 
-/-- C5.2 (2) for the standard registry witness: the addition assignment, read from the
+/-- The registry contract (2) for the standard registry witness: the addition assignment, read from the
     registration records with no choice; a Create's effect is its spawn, the commit's first. -/
 def additionAssignment [Inhabited Msg] : Registry.AdditionAssignment W.registry.core W.registry.ρE h where
   request := W.registrationRequest h
@@ -382,9 +382,9 @@ def additionAssignment [Inhabited Msg] : Registry.AdditionAssignment W.registry.
     rw [hr1] at hr2; injection hr2 with hr2; injection hr2 with hnn
     exact hne hnn
 
-/-- X1 for the standard registry witness: every ok-answer it writes (to a register, an unregister
-    or a lookup) answers a request read through the same end in the same commit, accepted by
-    `Allow` at the read, with the effect of C5.2 in that commit (the committed register or
+/-- Policy-conforming answers for the standard registry witness: every ok-answer it writes (to a register,
+    an unregister or a lookup) answers a request read through the same end in the same commit, accepted by
+    `Allow` at the read, with the effect of the registry contract in that commit (the committed register or
     removal, or a fresh binding). -/
 theorem core_answers_grounded {π : Protocol E Msg} (hA : W.CoreAnswers π) :
     AnswersGrounded π (fun v => W.registry.core.request v ≠ none ∨ W.registry.core.provider.isRequest v)
@@ -484,15 +484,15 @@ theorem core_answers_grounded {π : Protocol E Msg} (hA : W.CoreAnswers π) :
       rw [F.table _ _ h1] at hn
       cases hn
 
-/-- Core's contract R (C5.2) for the standard registry witness, on every linked history of its
-    commits from initial data. -/
+/-- Core's contract R (the registry contract) for the standard registry witness, on every linked history of
+    its commits from initial data. -/
 theorem satisfies_core_contract [Inhabited Msg] {π : Protocol E Msg} (hA : W.CoreAnswers π)
     (hstop : StopReserved π (fun v => W.registry.core.request v ≠ none ∨ W.registry.core.provider.isRequest v))
     {ℓ : C → C → Prop} : Registry.Contract W.registry.core π W.registry.ρE ℓ h :=
   ⟨fun c hc => core_consistent hget (hB c hc), ⟨additionAssignment hget hM h0 hinit hl hB⟩,
     core_answers_grounded hget hM h0 hinit hl hB hA, hstop⟩
 
-/-- Joint realizability of the standard registry (SEL21.3): one program satisfies both Core's
+/-- Joint realizability of the standard registry (the witnesses): one program satisfies both Core's
     contract R for its Core part, with its ok-answers grounded, and the standard registry
     contract. -/
 theorem joint_contract [Inhabited Msg] {π : Protocol E Msg} (hA : W.CoreAnswers π)

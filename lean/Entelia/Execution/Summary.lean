@@ -1,8 +1,8 @@
 /-
-  Entelia EM — the summary of a history (`spec/execution.md` E13)
+  Entelia Atomic Execution Model — the summary of a history (`spec/execution.md`: journal summaries)
 
-  Auxiliary definitions: they name values the EM already computes from the journal and add no
-  semantics. `summarize M₀ J` is what every forward transition reads of `J`: the replayed state,
+  Auxiliary definitions: they name values the Atomic Execution Model already computes from the journal and
+  add no semantics. `summarize M₀ J` is what every forward transition reads of `J`: the replayed state,
   the identities, the declared contexts of the live executors and the journal length.
   `summaryStep` extends a summary by one record without the journal.
 -/
@@ -13,7 +13,7 @@ namespace Entelia.Execution
 
 open Entelia.Foundation
 
-/-- E13: the summary of a history. `declarations a` is the context declared by the last record
+/-- Journal summaries: the summary of a history. `declarations a` is the context declared by the last record
     of `a`'s current identity, if that record is empty; `none` for a name that is not live. -/
 structure Summary (U E C : Type) where
   M : RawState4 U E C
@@ -23,14 +23,14 @@ structure Summary (U E C : Type) where
 
 variable {U E C : Type} [DecidableEq U] [DecidableEq E] [CommMonoid C]
 
-/-- E13: `Σ(M₀, J)`. -/
+/-- Journal summaries: `Σ(M₀, J)`. -/
 def summarize (M0 : RawState4 U E C) (J : List (Record U E C)) : Summary U E C where
   M := replay M0 J
   identities := identities M0 J
   declarations a := ((identities M0 J).executor a).bind fun cre => lastDeclaredContext cre J
   length := J.length
 
-/-- E13: the summary extended by the record `r`, numbered `s.length + 1`, without the journal.
+/-- Journal summaries: the summary extended by the record `r`, numbered `s.length + 1`, without the journal.
     A name keeps its declaration only while it keeps its identity and does not act; the actor
     takes its record's declaration; a new identity has none. -/
 def summaryStep (s : Summary U E C) (r : Record U E C) : Summary U E C :=
@@ -46,17 +46,17 @@ def summaryStep (s : Summary U E C) (r : Record U E C) : Summary U E C :=
         else none
     length := s.length + 1 }
 
-/-- E13: a commit read from a summary: the record a commit of `w` by `a` appends at
+/-- Journal summaries: a commit read from a summary: the record a commit of `w` by `a` appends at
     generation `η`. -/
 def SummaryCommit (ℓ : C → C → Prop) (s : Summary U E C) (η : Nat) (a : U) (w : List (GlobalStep U E C))
     (r : Record U E C) : Prop :=
   ∃ cre, Execution ℓ s.M a w (applyPath s.M w) ∧ s.identities.executor a = some cre ∧ r = ⟨η, cre, w, none⟩
 
-/-- E13: an empty commit read from a summary. -/
+/-- Journal summaries: an empty commit read from a summary. -/
 def SummaryEmptyCommit (s : Summary U E C) (η : Nat) (a : U) (V : Context E C) (r : Record U E C) : Prop :=
   ∃ cre, a ∈ s.M.2.dom ∧ s.identities.executor a = some cre ∧ r = ⟨η, cre, [], some V⟩
 
-/-- E13: `Executable` read from a summary. -/
+/-- Journal summaries: `Executable` read from a summary. -/
 def SummaryExecutable (s : Summary U E C) (a : U) : Prop :=
   ∃ cre, a ∈ s.M.2.dom ∧ s.identities.executor a = some cre ∧
     ∀ V, s.declarations a = some V → context s.M a ≠ some V

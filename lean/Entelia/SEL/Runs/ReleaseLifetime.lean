@@ -1,14 +1,15 @@
 /-
-  Entelia-SEL — Realization run, Release lifetime (`spec/sel.md` SEL3 Release, SEL4 T0–T3)
+  Entelia-SEL — Realization run, Release lifetime (`spec/sel.md`: the call protocol Release, the Tool
+  contract)
 
   The releasing Tool witness (`ReleasingToolWitness`) and a caller, over the whole life of a
-  call key and of the channel that carries it. A concrete CEM instance with two types, both
+  call key and of the channel that carries it. A Concrete Execution Model instance with two types, both
   Standard Programs: the Tool with external semantics `𝓕_T(s, q, s', r) ⟺ s' = s + 1 ∧ r = 10·q`,
   every call accepted, and `release(n)` releasing every key below `n`; and a scripted caller (a
   witness choice, not an SEL concept).
 
   The initial configuration has the caller `c` (`0`) and the Tool `t` (`1`) joined by one
-  channel `e₀` (`c` holds `e₀⁺`, `t` holds `e₀⁻`). The run (14 CEM transitions):
+  channel `e₀` (`c` holds `e₀⁺`, `t` holds `e₀⁻`). The run (14 Concrete Execution Model transitions):
   1–3. `c` writes `call(1, 5)` and releases;
   4–7. `t` reads it and records `intent(5)` for `(e₀⁻, 1)`; in the next commit of the same
      activation it completes it: `done(5, 50)` and `reply(1, ok(50))`; it releases;
@@ -22,8 +23,8 @@
      dropped.
 
   Computed on the run: `result_released`, `duplicate_refused`, `channel_reclaimed`.
-  Applications of the general theorems: P-1 (`programs`), the release bound of the witness
-  (`release_bound`), and T0–T3 for the Tool on its retained history at the end of the run
+  Applications of the general theorems: program refinement (`programs`), the release bound of the witness
+  (`release_bound`), and the Tool contract for the Tool on its retained history at the end of the run
   (`tool_satisfies_contract`), where `ClosedNotHeld` holds because the close is the Tool's last
   commit.
 -/
@@ -222,7 +223,7 @@ theorem wellFormed : ∀ τ, (programOf τ).WellFormed
   | .tool => ReleasingToolWitness.wellFormed toolDec_enc (fun x => typeOf_single_enc ⟨.tool, x⟩)
       (fun _ _ _ _ _ h => h)
 
-/-- P-1 for this instance: the caller and the Tool are SEM types. -/
+/-- Program refinement for this instance: the caller and the Tool are Typed Program Model types. -/
 theorem programs : I.WellFormed := StandardProgram.programs_of_wellFormed programOf instance_program_eq wellFormed
 
 /-! ## The initial configuration -/
@@ -610,7 +611,7 @@ theorem closedNotHeld : ReleasingToolWitness.ClosedNotHeld (retainedHistory creT
   all_goals first | omega | skip
   all_goals subst hi; have hm := hc.mem; simp [lwT1, lwT2, lwT3, lwT4] at hm
 
-/-- **SEL4 T0–T3 on the run**: the releasing Tool satisfies its contract on its retained history
+/-- **The Tool contract on the run**: the releasing Tool satisfies its contract on its retained history
     at the end of the run, through the release, the refusal and the close
     (`ReleasingToolWitness.satisfies_contract`). -/
 theorem tool_satisfies_contract : WT.tool.Contract (retainedHistory creT tr) := by

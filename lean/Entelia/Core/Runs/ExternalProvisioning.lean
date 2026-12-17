@@ -1,27 +1,28 @@
 /-
-  Entelia-Core — Realization run E (`spec/core.md` C12.3)
+  Entelia-Core — The external provisioning run (`spec/core.md`: formalization of the contracts)
 
   External provisioning and independent decomposition. The Generic Provider witness, exposed
-  through the External API (a deployment-level exposure, CEM K4; not a property of every
-  provider), provisions a child from an external request with an access grant (E2); the
-  child returns every endpoint it holds by `transfer e e` and ends itself by `terminate` in a fresh
-  activation from a closed view (D-I, K7); the provider then provisions again.
+  through the External API (a deployment-level exposure, the execution and external interfaces; not a
+  property of every provider), provisions a child from an external request with an access grant (a
+  provider's environment); the child returns every endpoint it holds by `transfer e e` and ends itself by
+  `terminate` in a fresh activation from a closed view (completeness of closed views, executor lifecycle);
+  the provider then provisions again.
 
-  The instance reuses run C's messages, types, encodings, environment interpretation, User
-  and Root, and run D's requester program (it takes no step here). Two witness choices, not
+  The instance reuses the composition run's messages, types, encodings, environment interpretation, User
+  and Root, and the combined roles run's requester program (it takes no step here). Two witness choices, not
   Core concepts:
   * the provider's role: every provisioning request is accepted at intake; `Prov` allows, for
     the external request `prov(1)` only, a child whose RegistryRef is `Endpoint(f)` with `f`
-    among its granted ends (E2), with any access grants;
+    among its granted ends (a provider's environment), with any access grants;
   * the child (`lfP`): its intake reads and ignores; in phase `false` it returns endpoints it
     owns by `transfer e e` and moves to phase `true`; in phase `true` it commits `terminate`.
 
-  `M₀ = {u, r}` (C7). The run (15 CEM transitions):
-  1–5. as run C's first five (`u` writes `create(1,1)` and `create(2,2)`; Root creates the
+  `M₀ = {u, r}` (bootstrap). The run (15 Concrete Execution Model transitions):
+  1–5. as the composition run's first five (`u` writes `create(1,1)` and `create(2,2)`; Root creates the
      provider `P` (`1 ↦ e₁⁺`) and the requester `A`);
   6–7. `P` takes the external request `prov(1)` and provisions `X` with an access grant, a
      dup across `e₁⁻` (its endpoint to Root) whose new end `f₄⁺` goes to `X`; `X`'s data names
-     `Endpoint(f₄⁺)` (E2); nothing is handed over and no answer is written;
+     `Endpoint(f₄⁺)` (a provider's environment); nothing is handed over and no answer is written;
   8. `P` releases;
   9–10. `X` returns `e₃⁻` (to `P`, the owner of `e₃⁺`) and `f₄⁺` (to Root, the owner of `f₄⁻`);
   11–13. `X` releases, acquires again under a fresh right with an empty (closed) view, and
@@ -47,8 +48,8 @@ open Entelia.Core.Runs.CombinedRoles (rqD)
 def pr1s : D := MessageMultiset.single pr1
 
 /-- The provider's role: every provisioning request is accepted at intake; `Prov` allows,
-    for the external request `prov(1)` only, a child whose RegistryRef is an endpoint (E2),
-    with any access grants. -/
+    for the external request `prov(1)` only, a child whose RegistryRef is an endpoint (a provider's
+    environment), with any access grants. -/
 def provRole : Provider.Role E Msg where
   isRequest m := ∃ k, m = .provReq k
   accepts _ _ _ := True
@@ -92,7 +93,7 @@ def B : Ty → LocalView E D → List (LocalStep E D) → Prop
   | .requester => rqD.Translation
   | .child => lfP.Translation
 
-/-- The CEM instance of the run. -/
+/-- The Concrete Execution Model instance of the run. -/
 abbrev I : Instance E D := cemInstance E Msg Ty St Init B decM
 
 abbrev ℓ : D → D → Prop := I.ℓ
@@ -114,7 +115,7 @@ theorem instance_program_eq : ∀ τ, I.program τ = (programOf τ).Translation
 theorem dec_iff (d : D) (x : Σ τ : Ty, St τ) : I.dec d = some x ↔ d = MessageMultiset.single (enc x) :=
   cemInstance_dec_iff decM_enc enc_of_decM d x
 
-/-! ## P-1: the five are well-formed Standard Programs, hence SEM types -/
+/-! ## Program refinement: the five are well-formed Standard Programs, hence Typed Program Model types -/
 
 theorem typeOf_single_enc (x : Σ τ : Ty, St τ) : typeOf I (MessageMultiset.single (enc x)) = some x.1 := by
   show ((MessageMultiset.theOnly (MessageMultiset.single (enc x))).bind decM).map Sigma.fst = _
@@ -176,13 +177,14 @@ theorem wellFormed : ∀ τ, (programOf τ).WellFormed
   | .requester => requester_wellFormed
   | .child => endingChild_wellFormed
 
-/-- P-1 for this instance: the five types are SEM types (S2.2, clauses 1–4). -/
+/-- Program refinement for this instance: the five types are Typed Program Model types (executor type,
+clauses 1–4). -/
 theorem programs : I.WellFormed := StandardProgram.programs_of_wellFormed programOf instance_program_eq wellFormed
 
 theorem keptFor_all : TypeKeptFor I (fun _ => True) :=
   StandardProgram.keptFor_of_wellFormed (fun τ _ => programOf τ) (fun τ _ => instance_program_eq τ) (fun τ _ => wellFormed τ)
 
-/-! ## 1–5. Run C's first five transitions -/
+/-! ## 1–5. The composition run's first five transitions -/
 
 theorem user_program_of_instance {Λ : LocalView E D} {lw : List (LocalStep E D)} (h : (A.userProgram Composition.I Ty.user).Translation Λ lw) :
     (A.userProgram I Ty.user).Translation Λ lw := by
@@ -194,7 +196,7 @@ theorem root_program_of_instance {Λ : LocalView E D} {lw : List (LocalStep E D)
   rw [← StandardProgram.reindex_translation (P := WR.program Composition.I Ty.root) (I' := I) (τ' := Ty.root) rfl] at h
   exact h
 
-/-! ## 6–7. The provider provisions `X` from an external request (E2) -/
+/-! ## 6–7. The provider provisions `X` from an external request (a provider's environment) -/
 
 def ΛP0 : LocalView E D := observe k3 2
 def s6 : S :=
@@ -221,7 +223,7 @@ def f4n : Endpoint E := ⟨f4, .neg⟩
 /-- The access grant: a dup across `e₁⁻`, the new end `f₄⁺` transferred to the child. -/
 def gs : List (Endpoint E × E × Sign) := [(e1n, f4, .pos)]
 
-/-- The child's initial data: RegistryRef `Endpoint(f₄⁺)`, its granted end (E2). -/
+/-- The child's initial data: RegistryRef `Endpoint(f₄⁺)`, its granted end (a provider's environment). -/
 def xX0 : ChState := ⟨.endpoint f4p, false⟩
 def vX : D := chEnc xX0
 def xP1 : List (Msg × Option (Endpoint E)) := [(pr1, none)]
@@ -289,7 +291,7 @@ theorem provisioned :
       ownerOf k4.M e3p = some 2 ∧ ownerOf k4.M f4n = some 1 := by
   decide
 
-/-! ## V-1/V-2 for the externally provisioned child (applications of the general theorems) -/
+/-! ## Provisioned child/V-2 for the externally provisioned child (applications of the general theorems) -/
 
 /-- The run up to the external provisioning. -/
 def tr7 : List (TraceStep Nat Nat Nat E D) :=
@@ -325,7 +327,7 @@ theorem lwP1_transfer_shape {j : Nat} {p q : Endpoint E} (h : lwP1[j]? = some (L
   rcases j with _ | _ | _ | _ | _ | _ | j <;> simp [lwP1] at h
   exact ⟨h.1.symm, h.2.symm⟩
 
-/-- The provider's external commit has the C4.2 effect with `ρ = ext`, no handover and
+/-- The provider's external commit has the provider contract effect with `ρ = ext`, no handover and
     `N = []` (`external_provisioning_effect`). -/
 theorem provisioning_effect_P : ∃ S, Provider.ProvisioningResult (ProvisioningEnvironment ρE) provRole pr1 none []
     ΛP0 lwP1 S :=
@@ -339,7 +341,7 @@ theorem provisioning_effect_P : ∃ S, Provider.ProvisioningResult (Provisioning
     ⟨rfl, rfl, f4p, rfl⟩
     (Or.inr (Or.inr (Or.inl ⟨f4p, by simp [gs, grantEnd, f4p], by decide⟩)))⟩
 
-/-- V-1/V-2 for external provisioning, exactly: right after the provider's external commit,
+/-- Provisioned child/V-2 for external provisioning, exactly: right after the provider's external commit,
     the child `4` is new, its data was allowed by `Prov` with `ρ = ext` and is a typed initial
     state, and it owns exactly its spawn end's dual `e₃⁻` and the granted end `f₄⁺`; no
     handover end (`provisioning_correctness`). -/
@@ -436,7 +438,7 @@ theorem returned :
   decide
 
 /-- After the return the child owns nothing: from the exact initial capabilities
-    (`external_child_exact`, V-2) and the two returns. -/
+    (`external_child_exact`, initial capabilities of a child) and the two returns. -/
 theorem child_owns_nothing (p : Endpoint E) : ownerOf k5.M p ≠ some 4 := by
   intro h
   have hL3 : e3n.channel ∈ (apply k4.M (.transfer e3n e3n 2)).1.L ∧ e3n.channel ∈ k4.M.1.L := by decide
@@ -599,7 +601,7 @@ theorem provisioned2 :
       ownerOf k7.M e5p = some 2 ∧ ownerOf k7.M f6n = some 1 ∧ k7.M.2.lookup 4 = none := by
   decide
 
-/-! ## The run conforms: a typed CEM run (S-1) -/
+/-! ## The run conforms: a typed Concrete Execution Model run (type stability) -/
 
 def Conforming (c : ExecutorIdentity Nat) : Prop :=
   c = creU ∨ c = creR ∨ c = creP ∨ c = creA ∨ c = creX ∨ c = creY
@@ -661,7 +663,7 @@ theorem conforming_run : StateMachine.Steps ⟨ConformingStep⟩ s0 s15 :=
   .single (conformingStep_of_commit step15 rfl (τ := .prov) (st := []) (by rw [ΛP2_data]; exact decM_enc ⟨.prov, []⟩)
     (provider_instance_program provider_conforms_2))
 
-/-- S-1 on the run: every executor of the conforming set holds data of the type of its
+/-- Type stability on the run: every executor of the conforming set holds data of the type of its
     initial state. -/
 theorem typed_run : ∀ b c d, (identities M0 k7.J).executor b = some c → Conforming c → k7.M.2.lookup b = some d →
     ∃ d0 τ st, creationData M0 k7.J c = some d0 ∧ I.dec d0 = some ⟨τ, st⟩ ∧ True ∧
@@ -704,9 +706,10 @@ theorem creData_constant {c : ExecutorIdentity Nat} {d d' : D} (hf : creationDat
   rw [he, hf] at h'
   exact Option.some.inj h'.symm
 
-/-- C4.2 on the run: the provider satisfies contract P at every prefix (`GenericProvider.satisfies_contract_throughout`).
-    Its two commits are external provisionings: they write no ok-answer, so X1 constrains
-    nothing in them; the witness's external behaviour is the effect shown by `external_child_exact`. -/
+/-- The provider contract on the run: the provider satisfies contract P at every prefix
+    (`GenericProvider.satisfies_contract_throughout`). Its two commits are external provisionings: they
+    write no ok-answer, so policy-conforming answers constrains nothing in them; the witness's external
+    behaviour is the effect shown by `external_child_exact`. -/
 theorem provider_satisfies_contract_throughout : SatisfiedThroughout (Provider.Contract π ρE provRole) creP tr := by
   refine WP.satisfies_contract_throughout (I := I) (τ := Ty.prov) coreRun valid_M0 ⟨fun _ _ => rfl, fun _ => rfl⟩
     (fun _ h => h.elim) provGet_enc ?_ ?_

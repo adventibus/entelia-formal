@@ -1,14 +1,15 @@
 /-
-  Entelia-Core — Proofs: registration consistency (`spec/core.md` C5.2, R-1)
+  Entelia-Core — Proofs: registration consistency (`spec/core.md`: the registry contract, registry ownership
+  consistency)
 
-  The CEM proof of registration consistency (`registry_entries_owned`) is for a registry of `M0` whose
-  every commit keeps its entries. R-1 is for a registry created in `M0` or at run time, whose
-  retained commits are consistent, from the hypothesis on its data before any retained commit.
-  The invariant is the CEM's (`RegistrationInvariant`: consistency at every journal prefix and on a held
-  right's view). Two facts are added: every commit of the registry is in its retained history
-  right after it, so it is consistent; and when the registry is created by another executor's
-  commit, its retained history is empty, because a retained commit sits at a journal position
-  no smaller than the creating record of the identity it was made under.
+  The Concrete Execution Model proof of registration consistency (`registry_entries_owned`) is for a
+  registry of `M0` whose every commit keeps its entries. Registry ownership consistency is for a registry
+  created in `M0` or at run time, whose retained commits are consistent, from the hypothesis on its data
+  before any retained commit. The invariant is the Concrete Execution Model's (`RegistrationInvariant`:
+  consistency at every journal prefix and on a held right's view). Two facts are added: every commit of the
+  registry is in its retained history right after it, so it is consistent; and when the registry is created
+  by another executor's commit, its retained history is empty, because a retained commit sits at a journal
+  position no smaller than the creating record of the identity it was made under.
 -/
 
 import Entelia.Core.Contract.Proofs.EnvironmentDelivery
@@ -98,7 +99,7 @@ theorem historyBelow_keep {creR : ExecutorIdentity U} {J : List (Record U E C)}
   obtain ⟨h1, h2⟩ := hI c hc
   exact ⟨by simp; omega, h2⟩
 
-/-- `HistoryBelow` across one CEM transition. -/
+/-- `HistoryBelow` across one Concrete Execution Model transition. -/
 theorem historyBelow_step {M0 : RawState4 U E C} {creR : ExecutorIdentity U}
     {h : List (CommittedExecution E C)} {s s' : DEMState W X U E C} {l : Label W X U E C} (j : Nat)
     (hst : CEMStep ℓ M0 s l s') (hI : HistoryBelow creR s.k.J h) :
@@ -302,7 +303,7 @@ theorem rInv_step_created {M0 : RawState4 U E C} (hv : Valid4 M0) {Reg : C → E
 end Registration
 
 
-/-! ## R-1 -/
+/-! ## Registry ownership consistency -/
 
 section Main
 
@@ -315,7 +316,7 @@ theorem stateAt_zero (M0 : RawState4 U E C) (tr : List (TraceStep W X U E C)) :
     stateAt M0 tr 0 = distributedInit M0 := by
   cases tr <;> rfl
 
-/-- C5.2, R-1 (`RegistrationConsistency`). -/
+/-- The registry contract, registry ownership consistency (`RegistrationConsistency`). -/
 theorem registration_consistency {N K : Type} (ℓ : C → C → Prop) (M0 : RawState4 U E C)
     (R : Registry.Role N K E Msg) : RegistrationConsistency (W := W) ℓ M0 R := by
   intro tr creR hrun hcan hconf h0

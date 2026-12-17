@@ -1,17 +1,18 @@
 /-
-  Entelia-SEL — Proofs: SEL-6, scope attenuation (`spec/sel.md` SEL20)
+  Entelia-SEL — Proofs: scope attenuation (`spec/sel.md`: the theorems of the library)
 
   `scope_attenuation : ScopeAttenuation W`, the stated proposition, unchanged.
 
   The history is linked from creation data whose scope record is `scope₀`, so commit `k + 1`
   starts from the scope record commit `k` ended with (`finalScopes_eq_viewScopes`) and commit
-  `0` from `scope₀`. Each narrowing link satisfies `σ' ⊑ σ` by W1 applied to the parent's
+  `0` from `scope₀`. Each narrowing link satisfies `σ' ⊑ σ` by narrowing applied to the parent's
   narrowing result (`narrows_le`), hence along every chain (`chain_le`). The invariant
   `Origin` (every entry is initial or set by a narrowing link in an earlier commit, and is
-  reached from an initial entry by a chain) holds of every view and every final record, by W0
-  and W1 (`origin_final`, `origin_view`). "Set once" holds although an entry may be removed: an
+  reached from an initial entry by a chain) holds of every view and every final record, by scope retention
+  and narrowing (`origin_final`, `origin_view`). "Set once" holds although an entry may be removed: an
   entry lasts until its end's channel is closed, and none is set for a channel closed earlier
-  (W0, `scope_forward`); W2 and W3 give items 3–4; scope compatibility gives item 5. Canonical names are not used.
+  (scope retention, `scope_forward`); operations within scope and attachment within scope give items 3–4;
+  scope compatibility gives item 5. Canonical names are not used.
 -/
 
 import Entelia.SEL.Proofs.ToolRecord
@@ -69,7 +70,7 @@ variable {v : MessageMultiset Msg} {h : List (CommittedExecution E (MessageMulti
 
 /-! ## Narrowing links lower the scope -/
 
-/-- A narrowing link `(e, σ) ⟶ (e', σ')` has `σ' ⊑ σ`: W1 applied to the parent's narrowing
+/-- A narrowing link `(e, σ) ⟶ (e', σ')` has `σ' ⊑ σ`: narrowing applied to the parent's narrowing
     result, whose view scope for `e` is the link's `σ`. -/
 theorem narrows_le (hc : W.Contract h) {p p' : Endpoint E × Scope} (hn : W.Narrows h p p') :
     W.scopes.le p'.2 p.2 := by
@@ -103,7 +104,7 @@ theorem origin_initial (sc0 : Endpoint E → Option Scope) : W.Origin h sc0 sc0 
   fun e σ he => ⟨Or.inl he, e, σ, he, .refl _⟩
 
 /-- If the view of commit `k` satisfies the invariant below `k`, its final record satisfies it
-    below `k + 1`: kept entries by W0, new entries by W0 and W1. -/
+    below `k + 1`: kept entries by scope retention, new entries by scope retention and narrowing. -/
 theorem origin_final (hc : W.Contract h) {sc0 : Endpoint E → Option Scope} {k : Nat}
     {cm : CommittedExecution E (MessageMultiset Msg)} (hk : h[k]? = some cm)
     {sc sc' : Endpoint E → Option Scope} (hv : W.viewScopes cm = some sc) (hf : W.finalScopes cm = some sc')
@@ -148,7 +149,7 @@ theorem origin_view (hl : Linked (some v) h) (hc : W.Contract h) {sc0 : Endpoint
     exact origin_final hc hp hvp hfp (ih cp scp hp hvp)
 
 /-- A scope entry at the end of commit `i` is at the end of every later commit, or its end's channel
-    is closed by then and it is not recorded again (W0). -/
+    is closed by then and it is not recorded again (scope retention). -/
 theorem scope_forward (hl : Linked (some v) h) (hc : W.Contract h) {e : Endpoint E} {σ : Scope}
     {i : Nat} {ci : CommittedExecution E (MessageMultiset Msg)} {sci : Endpoint E → Option Scope}
     (hi : h[i]? = some ci) (hfi : W.finalScopes ci = some sci) (hei : sci e = some σ) :
@@ -177,11 +178,11 @@ theorem scope_forward (hl : Linked (some v) h) (hc : W.Contract h) {e : Endpoint
 
 end Workspace
 
-/-! ## SEL-6 -/
+/-! ## Scope attenuation -/
 
 variable {S Key Op Scope Out Cred : Type}
 
-/-- **SEL-6 (scope attenuation)**, the stated proposition `ScopeAttenuation`. -/
+/-- **Scope attenuation**, the stated proposition `ScopeAttenuation`. -/
 theorem scope_attenuation (W : Workspace E Msg S Key Op Scope Out Cred) : ScopeAttenuation W := by
   intro v h sc0 hl h0 hc
   refine ⟨?_, ?_⟩

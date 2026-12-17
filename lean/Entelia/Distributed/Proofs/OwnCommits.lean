@@ -1,5 +1,5 @@
 /-
-  Entelia DEM — Proofs: the activation's own commit (D-V2)
+  Entelia Distributed Execution Model — Proofs: the activation's own commit (view advancement by own commits)
 
   A walk invariant along the realization: the actual state after a prefix of the commit
   relates to the local view reached so far under the current renaming `ρ`, with the
@@ -384,7 +384,7 @@ theorem walkInvariant_path {gi i : Nat} (hi : Jf.length ≤ i) :
 
 end Step
 
-/-- D-V2 (own commits). -/
+/-- View advancement by own commits (own commits). -/
 theorem own_commit_keeps_related : OwnCommitKeepsRelated ℓ M0 := by
   intro Λ Λ' Λ'' obs k k' cre a lw t ρ hV hobs ⟨a0, ha0, hpriv, hown⟩ ha hlx hreal hcom hupd
   have ha0a : a0 = a := hV.2.2.2.2.2.1 a0 a cre ha0 ha

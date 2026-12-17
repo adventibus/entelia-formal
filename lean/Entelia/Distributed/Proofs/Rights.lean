@@ -1,5 +1,6 @@
 /-
-  Entelia DEM — Proofs: soundness and execution rights (D-1, D-2, D-3, D-5)
+  Entelia Distributed Execution Model — Proofs: soundness and execution rights (soundness of transitions,
+  exclusive rights, at-most-once commit, end of rights at restore)
 -/
 
 import Entelia.Distributed.Statements
@@ -19,7 +20,7 @@ theorem setAt_self {α β : Type} [DecidableEq α] (f : α → β) (x : α) (v :
 theorem setAt_ne {α β : Type} [DecidableEq α] (f : α → β) {x y : α} (v : β) (h : y ≠ x) :
     setAt f x v y = f y := by simp [setAt, h]
 
-/-- D-1 (soundness). -/
+/-- Soundness of transitions (soundness). -/
 theorem em_projection : EMProjection (W := W) (X := X) ℓ M0 := by
   intro s s' ⟨l, h⟩
   cases h with
@@ -31,7 +32,7 @@ theorem em_projection : EMProjection (W := W) (X := X) ℓ M0 := by
   | restore hr => exact Or.inr (Or.inr (Or.inr ⟨_, hr⟩))
   | forget => exact Or.inl rfl
 
-/-- D-1, corollary. -/
+/-- Soundness of transitions, corollary. -/
 theorem projects_to_em_reachable : ProjectsToEMReachable (W := W) (X := X) ℓ M0 := by
   intro s h
   suffices hs : ∀ s1 s2 : DEMState W X U E C, (distributed ℓ M0).Steps s1 s2 →
@@ -229,7 +230,7 @@ theorem held_same {s1 s2 : DEMState W X U E C} (hs : (distributed ℓ M0).Steps 
     obtain ⟨hc, hh', hle'⟩ := hU c r0 h0 (he.trans hrid)
     exact ⟨hc, hh.symm.trans hh', Nat.le_trans hle' hle⟩
 
-/-- D-2 (exclusive rights). -/
+/-- Exclusive rights. -/
 theorem exclusive_rights : ExclusiveRights (W := W) (X := X) ℓ M0 := by
   refine ⟨fun s hs => (rightsInvariant_of_reachable hs).1, fun s hs => (rightsInvariant_of_reachable hs).2, ?_, ?_⟩
   · intro s0 s1 s2 x h0 h01 h12 ⟨cre, r, hr, hx⟩ hn
@@ -244,7 +245,7 @@ theorem exclusive_rights : ExclusiveRights (W := W) (X := X) ℓ M0 := by
       cre' r' hr' hrid.symm
     exact ⟨h.1.symm, h.2.1.symm⟩
 
-/-- D-3 (at most once). -/
+/-- At-most-once commit (at most once). -/
 theorem at_most_once : AtMostOnce (W := W) (X := X) ℓ M0 := by
   intro s0 s1 s2 s3 cre cre' w w' x n lw lw' h0 hc01 h12 hc23
   have hI := rightsInvariant_of_reachable h0
@@ -284,7 +285,7 @@ theorem at_most_once : AtMostOnce (W := W) (X := X) ℓ M0 := by
     have := (h2 _ _ hR rfl).2.2
     exact absurd this (Nat.not_succ_le_self n)
 
-/-- D-5 (restore). -/
+/-- End of rights at restore. -/
 theorem restore_ends_rights : RestoreEndsRights (W := W) (X := X) ℓ M0 := by
   refine ⟨fun s s' i h cre => by cases h; rfl, ?_⟩
   intro s0 s1 s2 i cre r h0 hres h12 hr cre' r' hr' hrid

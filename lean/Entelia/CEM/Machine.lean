@@ -1,9 +1,11 @@
 /-
-  CEM — CEM runs (`spec/cem.md` K3.1)
+  Concrete Execution Model — the Concrete Execution Model runs (`spec/cem.md`: allocation names from rights)
 
-  A CEM run is a DEM run whose every commit is realized with the allocation names of its
-  right. Nothing else changes: every other transition is a DEM transition, and every CEM
-  step is a DEM step (`CEMStep.toDEMStep`), so every DEM theorem holds for CEM runs.
+  A Concrete Execution Model run is a Distributed Execution Model run whose every commit is realized with
+  the allocation names of its right. Nothing else changes: every other transition is a Distributed Execution
+  Model transition, and every the Concrete Execution Model step is a Distributed Execution Model step
+  (`CEMStep.toDEMStep`), so every Distributed Execution Model theorem holds for the Concrete Execution Model
+  runs.
 -/
 
 import Entelia.CEM.ChannelNames
@@ -14,8 +16,9 @@ open Entelia.Foundation Entelia.Execution Entelia.Distributed
 
 variable {W X U E0 C : Type} [DecidableEq U] [DecidableEq E0] [DecidableEq X] [CommMonoid C]
 
-/-- K3.1: the CEM transitions: a DEM transition that is not a non-empty commit, or a
-    DEM commit whose realization allocates `(x, n, i)` at step `i`. -/
+/-- Allocation names from rights: The Concrete Execution Model transitions: a Distributed Execution Model
+    transition that is not a non-empty commit, or a Distributed Execution Model commit whose realization
+    allocates `(x, n, i)` at step `i`. -/
 inductive CEMStep (ℓ : C → C → Prop) (M0 : RawState4 U (ChannelName E0 X) C) :
     DEMState W X U (ChannelName E0 X) C → Label W X U (ChannelName E0 X) C → DEMState W X U (ChannelName E0 X) C →
       Prop where
@@ -36,7 +39,7 @@ inductive CEMStep (ℓ : C → C → Prop) (M0 : RawState4 U (ChannelName E0 X) 
       PrescribedNames x n 1 t →
       CEMStep ℓ M0 s (.commit cre w x n lw) { s with k := k', right := setAt s.right cre r' }
 
-/-- Every CEM transition is a DEM transition. -/
+/-- Every Concrete Execution Model transition is a Distributed Execution Model transition. -/
 theorem CEMStep.toDEMStep {ℓ : C → C → Prop} {M0 : RawState4 U (ChannelName E0 X) C}
     {s s' : DEMState W X U (ChannelName E0 X) C} {l : Label W X U (ChannelName E0 X) C}
     (h : CEMStep ℓ M0 s l s') : DEMStep ℓ M0 s l s' := by
@@ -44,12 +47,12 @@ theorem CEMStep.toDEMStep {ℓ : C → C → Prop} {M0 : RawState4 U (ChannelNam
   | other h _ => exact h
   | commit hR ha hlx hreal hc hn _ => exact DEMStep.commit hR ha hlx hreal hc hn
 
-/-- CEM runs, as a state machine. -/
+/-- The Concrete Execution Model runs, as a state machine. -/
 def cem (ℓ : C → C → Prop) (M0 : RawState4 U (ChannelName E0 X) C) :
     StateMachine (DEMState W X U (ChannelName E0 X) C) where
   δ s s' := ∃ l, CEMStep ℓ M0 s l s'
 
-/-- `s` is reached by a CEM run. -/
+/-- `s` is reached by a Concrete Execution Model run. -/
 def CEMReachable (ℓ : C → C → Prop) (M0 : RawState4 U (ChannelName E0 X) C)
     (s : DEMState W X U (ChannelName E0 X) C) : Prop :=
   (cem ℓ M0).Steps (distributedInit M0) s
@@ -61,7 +64,7 @@ theorem cem_steps_toDistributed {ℓ : C → C → Prop} {M0 : RawState4 U (Chan
   | refl => exact .refl _
   | step hst _ ih => obtain ⟨l, hst⟩ := hst; exact .step ⟨l, hst.toDEMStep⟩ ih
 
-/-- CEM runs are DEM runs. -/
+/-- The Concrete Execution Model runs are the Distributed Execution Model runs. -/
 theorem CEMReachable.toDistributed {ℓ : C → C → Prop} {M0 : RawState4 U (ChannelName E0 X) C}
     {s : DEMState W X U (ChannelName E0 X) C} (h : CEMReachable ℓ M0 s) : DEMReachable ℓ M0 s :=
   cem_steps_toDistributed h

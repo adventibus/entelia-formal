@@ -1,5 +1,6 @@
 /-
-  Entelia EM — Proofs: the summary of a history (`spec/execution.md` E13, E-Σ1–E-Σ3)
+  Entelia Atomic Execution Model — Proofs: the summary of a history (`spec/execution.md`: journal summaries,
+  extension of a summary to restore from a summary)
 -/
 
 import Entelia.Execution.Summary
@@ -54,9 +55,9 @@ theorem identitiesPath_executor_new {g i : Nat} {a : U} {cre : ExecutorIdentity 
     · exact absurd h1 hne
     · exact ⟨g', n', rfl⟩
 
-/-! ## E-Σ1: the summary is a fold -/
+/-! ## Extension of a summary: the summary is a fold -/
 
-/-- E-Σ1, one record: the summary of a legal history extended by `r` is `summaryStep`. -/
+/-- Extension of a summary, one record: the summary of a legal history extended by `r` is `summaryStep`. -/
 theorem summarize_append_single {J : List (Record U E C)} (hJ : LegalHistory ℓ M0 J) (r : Record U E C) :
     summarize M0 (J ++ [r]) = summaryStep (summarize M0 J) r := by
   simp only [summarize, summaryStep]
@@ -81,7 +82,7 @@ theorem summarize_append_single {J : List (Record U E C)} (hJ : LegalHistory ℓ
           omega
   · simp
 
-/-- E-Σ1: the summary of a legal history `J₁ J₂` is the fold of `summaryStep` over `J₂`,
+/-- Extension of a summary: the summary of a legal history `J₁ J₂` is the fold of `summaryStep` over `J₂`,
     started from the summary of `J₁`. -/
 theorem summarize_append :
     ∀ (J2 J1 : List (Record U E C)), LegalHistory ℓ M0 (J1 ++ J2) →
@@ -95,13 +96,13 @@ theorem summarize_append :
     rw [show J1 ++ r :: J2 = (J1 ++ [r]) ++ J2 by simp, summarize_append J2 (J1 ++ [r]) h',
       summarize_append_single hpre, List.foldl_cons]
 
-/-! ## E-Σ2: forward transitions read the summary only -/
+/-! ## The sufficiency of a summary: forward transitions read the summary only -/
 
 section Forward
 
 variable {k : EMState U E C}
 
-/-- E-Σ2: a commit is exactly a commit read from the summary. -/
+/-- The sufficiency of a summary: a commit is exactly a commit read from the summary. -/
 theorem commit_iff_summary (hM : replay M0 k.J = k.M) {a : U} {w : List (GlobalStep U E C)}
     {k' : EMState U E C} :
     Commit ℓ M0 k a w k' ↔
@@ -117,7 +118,7 @@ theorem commit_iff_summary (hM : replay M0 k.J = k.M) {a : U} {w : List (GlobalS
     rw [hs] at hex
     exact ⟨cre, hex, hcre, rfl, rfl⟩
 
-/-- E-Σ2: an empty commit is exactly an empty commit read from the summary. -/
+/-- The sufficiency of a summary: an empty commit is exactly an empty commit read from the summary. -/
 theorem emptyCommit_iff_summary (hM : replay M0 k.J = k.M) {a : U} {V : Context E C} {k' : EMState U E C} :
     EmptyCommit M0 k a V k' ↔
       ∃ r, SummaryEmptyCommit (summarize M0 k.J) k.η a V r ∧ k' = ⟨k.M, k.J ++ [r], k.η⟩ := by
@@ -129,12 +130,12 @@ theorem emptyCommit_iff_summary (hM : replay M0 k.J = k.M) {a : U} {V : Context 
   · rintro ⟨r, ⟨cre, ha, hcre, rfl⟩, rfl⟩
     exact ⟨cre, hs ▸ ha, hcre, rfl, rfl, rfl⟩
 
-/-- E-Σ2: the summary after a commit is `summaryStep` of the summary before. -/
+/-- The sufficiency of a summary: the summary after a commit is `summaryStep` of the summary before. -/
 theorem summarize_after_commit (hJ : LegalHistory ℓ M0 k.J) {r : Record U E C} :
     summarize M0 (k.J ++ [r]) = summaryStep (summarize M0 k.J) r :=
   summarize_append_single hJ r
 
-/-- E-Σ2: `Executable` is read from the summary. -/
+/-- The sufficiency of a summary: `Executable` is read from the summary. -/
 theorem executable_iff_summary (hM : replay M0 k.J = k.M) {a : U} :
     Executable M0 k a ↔ SummaryExecutable (summarize M0 k.J) a := by
   have hs : (summarize M0 k.J).M = k.M := hM
@@ -150,14 +151,14 @@ theorem executable_iff_summary (hM : replay M0 k.J = k.M) {a : U} :
     have := hV V (by rw [hd hcre]; exact hV')
     rwa [hs] at this
 
-/-- E-Σ2: the basis is read from the summary. -/
+/-- The sufficiency of a summary: the basis is read from the summary. -/
 theorem basis_summary : Basis k = (k.η, (summarize M0 k.J).length) := rfl
 
 end Forward
 
-/-! ## E-Σ3: restore reads the summary of the prefix -/
+/-! ## Restore from a summary: restore reads the summary of the prefix -/
 
-/-- E-Σ3: a restore is exactly the state of the prefix's summary at the next generation. -/
+/-- Restore from a summary: restore is exactly the state of the prefix's summary at the next generation. -/
 theorem restore_iff_summary {k k' : EMState U E C} {i : Nat} :
     Restore M0 k i k' ↔ i ≤ k.J.length ∧ k' = ⟨(summarize M0 (k.J.take i)).M, k.J.take i, k.η + 1⟩ :=
   Iff.rfl

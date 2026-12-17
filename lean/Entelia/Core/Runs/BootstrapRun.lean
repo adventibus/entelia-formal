@@ -1,13 +1,14 @@
 /-
-  Entelia-Core — A concrete CEM run of User and Root (stage C-L7, `spec/core.md` C12.1)
+  Entelia-Core — A Concrete Execution Model run of User and Root (stage contracts and witnesses,
+  `spec/core.md` formalization of the Standard Program Model)
 
-  A witness for C11.1 and C11.2: the CEM instance with three types, all Standard Programs:
-  `user` (the User of C11.1), `root` (Root of C11.2) and `svc` (a service Root creates, which
-  sends one message on an endpoint it owns). The service exists only to exercise the run:
-  it is not part of the User–Root semantics.
+  A witness for the User program and the Root program: The Concrete Execution Model instance with three
+  types, all Standard Programs: `user` (the User of the User program), `root` (Root of the Root program) and
+  `svc` (a service Root creates, which sends one message on an endpoint it owns). The service exists only to
+  exercise the run: it is not part of the User–Root semantics.
 
   `M₀ = {u, r}`: `u = 0` with `{user []}`, `r = 1` with `{root [] []}`, one channel `e₀`,
-  `e₀⁺` owned by `u` and `e₀⁻` by `r`. The run, every step a CEM step:
+  `e₀⁺` owned by `u` and `e₀⁻` by `r`. The run, every step a Concrete Execution Model step:
   1. `u` takes in the administrator's input `[send create(7,1), send lookup(7),
      send register(9, e₀⁻)]` and writes the three requests on `e₀⁺`.
   2. Root reads the three requests through `e₀⁻`: `create(7,1)` and `lookup(7)` become jobs;
@@ -21,11 +22,11 @@
   6. Root releases and reacquires its right, reads `register(10, g⁺)` through `e₀⁻` and
      records `(10, g⁺)` (Register), and reads `create(8,1)` through `e₁⁺`, which is refused
      (negative case: a configuration request through a non-administrative endpoint).
-  Along the run: P-1 (`programs`), S-1 (`typed_run`), retention (`user_retention_run`), the
-  configuration endpoint and registry consistency (`configuration_endpoint_run`), name uniqueness
-  (`names_run`), request provenance (`provenance_run`), discovery
-  (`discovery_run`), and the two refusals (`refuse_register_e0n`, `refuse_nonadmin`, and their effect
-  on the run: `final_root`).
+  Along the run: program refinement (`programs`), type stability (`typed_run`), retention
+  (`user_retention_run`), the configuration endpoint and registry consistency
+  (`configuration_endpoint_run`), name uniqueness (`names_run`), request provenance (`provenance_run`),
+  discovery (`discovery_run`), and the two refusals (`refuse_register_e0n`, `refuse_nonadmin`, and their
+  effect on the run: `final_root`).
 -/
 
 import Entelia.Core.Bootstrap.Proofs.UserRoot
@@ -96,7 +97,7 @@ def Init : (τ : Ty) → St τ → Prop
 /-- The instance without programs, over which the Standard Programs are written. -/
 abbrev I0 : Instance E D := cemInstance E Msg Ty St Init (fun _ _ _ => False) decM
 
-/-! ## User and Root (C11.1, C11.2) and the service -/
+/-! ## User and Root (the User program, the Root program) and the service -/
 
 /-- The parameters of User and Root: `e₀⁺`, requests as single messages, and the service as
     the only initial state Root creates. -/
@@ -143,7 +144,7 @@ def program : Ty → LocalView E D → List (LocalStep E D) → Prop
   | .root => (A.rootProgram I0 Ty.root).Translation
   | .svc => svcProgram.Translation
 
-/-- The CEM instance of this run. -/
+/-- The Concrete Execution Model instance of this run. -/
 abbrev I : Instance E D := cemInstance E Msg Ty St Init program decM
 
 abbrev ℓ : D → D → Prop := I.ℓ
@@ -165,7 +166,7 @@ theorem program_eq_root : I.program Ty.root = (A.rootProgram I Ty.root).Translat
 theorem dec_iff (d : D) (x : Σ τ : Ty, St τ) : I.dec d = some x ↔ d = MessageMultiset.single (enc x) :=
   cemInstance_dec_iff decM_enc enc_of_decM d x
 
-/-! ## P-1: the three are well-formed Standard Programs, hence SEM types -/
+/-! ## Program refinement: the three are well-formed Standard Programs, hence Typed Program Model types -/
 
 theorem user_dec_enc : ∀ x, A.userDec (A.userEnc x) = some x := fun _ => rfl
 theorem root_dec_enc : ∀ x, A.rootDec (A.rootEnc x) = some x := fun _ => rfl
@@ -194,7 +195,8 @@ theorem wellFormed : ∀ τ, (programOf τ).WellFormed
   | .root => root_wellFormed
   | .svc => svc_wellFormed
 
-/-- P-1 for this instance: the three types are SEM types (S2.2, clauses 1–4). -/
+/-- Program refinement for this instance: the three types are Typed Program Model types (executor type,
+clauses 1–4). -/
 theorem programs : I.WellFormed := StandardProgram.programs_of_wellFormed programOf program_eq wellFormed
 
 theorem kept : TypeKeptFor I (fun _ => True) :=
@@ -241,7 +243,7 @@ theorem valid_M0 : Valid4 M0 := by
     simp only [M0, SharedState.addChannelOrient, SharedState.addChannel, g0,
       FinSet.not_mem_empty, dite_false] <;> decide
 
-/-- Payloads are empty in `M₀` (the hypothesis of G5). -/
+/-- Payloads are empty in `M₀` (the hypothesis of message provenance). -/
 theorem pl_M0 (p : Endpoint E) : payloadAt M0 p = 0 := by
   obtain ⟨c, sg⟩ := p
   unfold payloadAt
@@ -655,7 +657,8 @@ theorem step13 : CEMStep ℓ M0 s12 (.commit creR 1 4 0 lwR3) s13 :=
     `create(8,1)` had an effect. -/
 theorem final_root : k6.M.2.lookup 1 = some (A.rootEnc x6) := by decide
 
-/-! ## The run conforms: as a typed CEM run (S-1), and with User and Root (`UserRootStep`) -/
+/-! ## The run conforms: as a typed Concrete Execution Model run (type stability), and with User and Root
+(`UserRootStep`) -/
 
 def CS (s s' : S) : Prop := ∃ l, ConformingCEMStep I M0 Aset (fun _ => True) s l s'
 
@@ -696,14 +699,14 @@ theorem runCS : StateMachine.Steps ⟨CS⟩ s0 s13 :=
   .step (cs_other step12 (fun _ _ _ _ _ h => by cases h)) <|
   .single (cs_commit step13 rfl (τ := .root) (st := x5) (by rw [ΛR3_data]; rfl) (program_of_root root_translation3))
 
-/-- S-1 on the run: every executor of the conforming set holds data of the type of its
+/-- Type stability on the run: every executor of the conforming set holds data of the type of its
     initial state. -/
 theorem typed_run : ∀ b c d, (identities M0 k6.J).executor b = some c → Aset c → k6.M.2.lookup b = some d →
     ∃ d0 τ st, creationData M0 k6.J c = some d0 ∧ I.dec d0 = some ⟨τ, st⟩ ∧ True ∧
       I.Init τ st ∧ typeOf I d = some τ :=
   type_stability_in valid_M0 kept initTyped runCS
 
-/-- The run as a DEM run conforming for `Aset`. -/
+/-- The run as a Distributed Execution Model run conforming for `Aset`. -/
 theorem runG : StateMachine.Steps ⟨fun s s' => ∃ l, ConformingDEMStep I M0 Aset (fun _ => True) s l s'⟩ s0 s13 :=
   steps_mono (fun _ _ ⟨l, h1, h2⟩ => ⟨l, h1.toDEMStep, h2⟩) runCS
 
@@ -777,7 +780,7 @@ theorem configuration_endpoint_run :
   Bootstrap.root_configuration_endpoint A valid_M0 root_dec_enc (by decide) u_live_M0 u_owns_e0p r_data_M0 rfl r_owns_e0n runURS 1 _ x6
     (by decide) final_root rfl
 
-/-- Name uniqueness on the run (`root_names_unique`, P-6). -/
+/-- Name uniqueness on the run (`root_names_unique`, program invariant preservation). -/
 theorem names_run : ∃ x, A.rootDec (A.rootEnc x6) = some x ∧ (Bootstrap.entryNames x.1).Nodup :=
   Bootstrap.root_names_unique A valid_M0 program_eq_root root_wellFormed (initAgree .root) initTyped runG (b := 1) (c := creR) (d0 := mk [.root [] []])
     (by decide) (Or.inr (Or.inl rfl)) final_root (by decide) rfl

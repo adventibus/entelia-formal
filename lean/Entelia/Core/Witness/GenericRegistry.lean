@@ -1,8 +1,8 @@
 /-
-  Entelia-Core — Witness: the Generic Registry (`spec/core.md` C5.1)
+  Entelia-Core — Witness: the Generic Registry (`spec/core.md`: the Generic Registry)
 
-  A Standard Program (C9) that conforms to contract R (C5.2). Implementation choices of this
-  witness, not Core requirements:
+  A Standard Program (the Standard Program Model) that conforms to contract R (the registry contract).
+  Implementation choices of this witness, not Core requirements:
   * one request per read step: a handler takes in a payload that is a single message; it
     queues `(m, ρ, s)` if `m` is a registry request accepted by `Allow` at that read
     (acceptance at intake), with `s` the job's sequence number, or ignores it;
@@ -19,9 +19,10 @@
     (`Registry.Acceptance`), is queued like a registry request; executing it runs the Generic
     Provider witness's fragment (spawn, access grants, handover over `ρ`, `ok [g]`) when, on the
     transition's view, `ρ` and the access endpoints are owned and the provider part's `Prov`
-    allows the child (environment E0, E2 or E3). The table is not changed: the child is handed
-    over, not registered. Create is unchanged (no handover, registered, E0 or E1).
-  The queue, the sequence numbers and their invariants are local to this witness.
+    allows the child (environment a self environment, a provider's environment or a requester's choice). The
+    table is not changed: the child is handed over, not registered. Create is unchanged (no handover,
+  registered, a self environment or the creator's environment). The queue, the sequence numbers and their
+  invariants are local to this witness.
 -/
 
 import Entelia.Core.Witness.GenericProvider
@@ -175,7 +176,7 @@ def Transition (Λ : LocalView E C) (x : RegistryState N E Msg) (o : List (Local
         ProvisioningEnvironment W.ρE v ⟨e, σ.flip⟩ (gs.map grantEnd) (some ⟨f, τ'.flip⟩) ∧
         x' = { x with queue := rest } ∧ o = W.providerPart.provisioningSteps (W.enc x) (W.enc x') v e σ gs f τ' ρ m))
 
-/-- C5.1: the registry witness for type `τ` of instance `I`. -/
+/-- The Generic Registry: registry witness for type `τ` of instance `I`. -/
 def program (I : Instance E C) (τ : I.T) : StandardProgram I τ where
   X := RegistryState N E Msg
   Control := Unit
@@ -623,7 +624,7 @@ structure InterpretsState (W : GenericRegistry N K E Msg) : Prop where
   entry : ∀ d x n, W.get d = some x → W.role.entry d n = entryOf n x.D
   reserved : ∀ d x p, W.get d = some x → (W.role.reserved d p ↔ p ∈ x.reserved)
 
-/-! ## Validity as an SEM program (C9 clauses 2–4) -/
+/-! ## Validity as a Typed Program Model program (the Standard Program Model clauses 2–4) -/
 
 /-- The policies of a registry role read only what a Worker observes (`LocalView.Agree`). -/
 structure Observable (W : GenericRegistry N K E Msg) : Prop where
@@ -633,8 +634,8 @@ structure Observable (W : GenericRegistry N K E Msg) : Prop where
   prov : ∀ Λ1 Λ2 : LocalView E C, Λ1.Agree Λ2 → ∀ r m v ks,
     W.role.provider.prov Λ1 r m v ks → W.role.provider.prov Λ2 r m v ks
 
-/-- C9 validity of the registry witness: the encoding decodes and is typed, the policies are
-    observable, and Create's `Prov` allows only typed initial data. -/
+/-- The Standard Program Model validity of the registry witness: the encoding decodes and is typed, the
+    policies are observable, and Create's `Prov` allows only typed initial data. -/
 theorem wellFormed (hget : ∀ x, W.get (W.enc x) = some x) (hty : ∀ x, typeOf I (W.enc x) = some τ)
     (hobs : W.Observable)
     (hinit : ∀ Λ r m v ks, W.role.provider.prov Λ r m v ks → TypedInitialData I v) :
@@ -1007,7 +1008,7 @@ theorem assignedRequest_spec [Inhabited Msg] (hget : ∀ x, W.get (W.enc x) = so
   dsimp only
   rw [ho2]
 
-/-- The Create fragment has the provisioning effect of C4.2 with no access grant and no
+/-- The Create fragment has the provisioning effect of the provider contract with no access grant and no
     handover: the spawn at `n₀ + 1`, and the child holding exactly its spawn end's dual. -/
 theorem create_effect {Λ Λk : LocalView E C} {wi : List (LocalStep E C)} {xk : RegistryState N E Msg}
     {d' d'' v : C} {e : E} {σ : Sign} {ρ : Endpoint E} {m : Msg}
@@ -1078,7 +1079,7 @@ theorem head_above (hget : ∀ x, W.get (W.enc x) = some x) (hint : W.Interprets
   rw [hq] at hchk
   exact ⟨wm, hbd, (m, ρ, s), headJob_of_transition hget hx hi (by rw [hw, List.append_assoc]) hq, hchk.1⟩
 
-/-- C5.2 (2) for the registry witness: the additions of a linked history from an empty queue
+/-- The registry contract (2) for the registry witness: the additions of a linked history from an empty queue
     have an assignment of accepted requests, injective, with disjoint Create effects. -/
 theorem addition_assignment [Inhabited Msg] (hget : ∀ x, W.get (W.enc x) = some x)
     (hint : W.InterpretsState) {d0 : C} {x00 : RegistryState N E Msg} (h0 : W.get d0 = some x00)
@@ -1240,7 +1241,7 @@ theorem transition_keeps_owned {ℓ : C → C → Prop} {Λk Λ' : LocalView E C
     subst he; exact hr
   · exact ⟨W.providerPart_steps_keep_owned hp, rfl, fun _ _ h => .inl h⟩
 
-/-- C5.2 (1) for the registry witness: every commit is consistent. -/
+/-- The registry contract (1) for the registry witness: every commit is consistent. -/
 theorem consistent (hget : ∀ x, W.get (W.enc x) = some x) (hint : W.InterpretsState) {ℓ : C → C → Prop}
     {c : CommittedExecution E C} (hB : (W.program I τ).Translation c.view c.steps) :
     Registry.Consistent W.role ℓ c.view c.steps := by
@@ -1277,9 +1278,9 @@ structure ProtocolAnswers (W : GenericRegistry N K E Msg) : Prop where
   ok : ∀ m Ns, W.π.ans (W.okMsg m Ns) = some (m, .ok Ns)
   refused : ∀ m, W.π.ans (W.refusalMsg m) = some (m, .refused)
 
-/-- X1 for the registry witness: every ok-answer to one of its requests is grounded in an
-    accepted read of that request and in the effect of C5.2 in its own commit, judged on the
-    committed table. -/
+/-- Policy-conforming answers for the registry witness: every ok-answer to one of its requests is grounded
+    in an accepted read of that request and in the effect of the registry contract in its own commit, judged
+    on the committed table. -/
 theorem answers_grounded (hans : W.ProtocolAnswers) (hget : ∀ x, W.get (W.enc x) = some x)
     (hint : W.InterpretsState) {d0 : C} {x00 : RegistryState N E Msg} (h0 : W.get d0 = some x00)
     (hQ0 : x00.queue = []) {h : List (CommittedExecution E C)} (hl : Linked (some d0) h)
@@ -1405,8 +1406,9 @@ theorem answers_grounded (hans : W.ProtocolAnswers) (hget : ∀ x, W.get (W.enc 
     exact GenericProvider.provisioningSteps_effect (W := W.providerPart) hwi (hfr _ hown).1 (hfr _ hown).2 hff
       (fun g hgs => (hfr g.1 (hG g hgs)).1) (fun g hgs => (hfr g.1 (hG g hgs)).2) hprov henv
 
-/-- C5.2 (contract R) for the registry witness, on a linked history of its commits from an
-    empty queue: consistency, additions with their assignment, X1 and X2. -/
+/-- The registry contract (contract R) for the registry witness, on a linked history of its commits from an
+    empty queue: consistency, additions with their assignment, policy-conforming answers and the stop
+    contract. -/
 theorem satisfies_contract [Inhabited Msg] (hans : W.ProtocolAnswers)
     (hstop : StopReserved W.π (fun v => W.role.request v ≠ none ∨ W.role.provider.isRequest v))
     (hget : ∀ x, W.get (W.enc x) = some x) (hint : W.InterpretsState) {ℓ : C → C → Prop} {d0 : C}
@@ -1426,8 +1428,8 @@ section Run
 variable {Wk X U E0 : Type} [DecidableEq U] [DecidableEq E0] [DecidableEq X]
 variable {ℓ : MessageMultiset Msg → MessageMultiset Msg → Prop}
 
-/-- C5.2 along a Core run: a registry executor `cre` whose commits follow the witness
-    (conformance, SEM S3) and whose creation data decode to a state with an empty queue
+/-- The registry contract along a Core run: a registry executor `cre` whose commits follow the witness
+    (conformance) and whose creation data decode to a state with an empty queue
     satisfies contract R on its retained history at every prefix of the run, restores
     included. -/
 theorem GenericRegistry.satisfies_contract_throughout [Inhabited Msg] {W : GenericRegistry N K (ChannelName E0 X) Msg}

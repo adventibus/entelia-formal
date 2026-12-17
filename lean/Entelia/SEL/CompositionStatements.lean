@@ -1,30 +1,33 @@
 /-
   Entelia-SEL — Statements of the composition theorems
-  (`spec/sel.md` SEL20), as propositions.
+  (`spec/sel.md`: the theorems of the library), as propositions.
 
   Statements only: the proofs, in `SEL/Proofs/`, establish these
   propositions unchanged. Contracts are hypotheses; no conclusion is part of a contract.
 
-  * SEL-14 `AdminAuthorityProvenance`, SEL-16 `IngressRecordCorrectness`: over a retained history linked
-    from creation data (`Linked`, as `retained_linked` gives every retained history).
-  * SEL-12 `MemberRecordGrounding`, SEL-13 `MigrationTransfer` and `AttachGrounding`, SEL-15
-    `ConditionalDelivery`, SEL-18 `InteractionCorrectness` ((a), (b) at the service, (c)),
-    `DelegatedResponseGrounding` and `DelegatedResponseAuthorized` ((b) delegated), SEL-21
-    `CapabilityFlow`: over a CEM run.
+  * admin authority provenance `AdminAuthorityProvenance`, ingress record correctness
+    `IngressRecordCorrectness`: over a retained history linked from creation data (`Linked`, as
+    `retained_linked` gives every retained history).
+  * member record soundness `MemberRecordGrounding`, migration correctness `MigrationTransfer` and
+    `AttachGrounding`, conditional delivery `ConditionalDelivery`, response correctness
+    `InteractionCorrectness` ((a), (b) at the service, (c)), `DelegatedResponseGrounding` and
+    `DelegatedResponseAuthorized` ((b) delegated), conditional capability flow `CapabilityFlow`: over a
+    Concrete Execution Model run.
   * `ObservedFactHeld`: what an executor records from messages it read held where it was written.
 
   Parent and environment use Core's endpoint-based environment relation: `RegistryRefAt` reads
   RegistryRef from the executor's data in a state, `ParentAt` is the structural relation
   (RegistryRef `Endpoint(d)`, `d` owned by the executor, `d̄` by the parent; undefined for
   `Self`, where Core's `reg` is the registry itself; no registry role, which the composition
-  results that need it assume), `EnvKept` is C6.2's retention named for SEL.
+  results that need it assume), `EnvKept` is environment statements's retention named for SEL.
 
-  Derived results get no proposition here (SEL20): SEL-1, SEL-2 (from the Session Provider's and
-  User executor's contracts with Core's V-1/V-2), SEL-11 (SEL-4 with the upstream registry as
-  replier and `ResolveResult` as its result relation, with `ForwardRule` for the forwards; the
-  derivation is recorded in SEL20), SEL-17 and SEL-20 (SEL-4), SEL-19 (external input is
-  nondeterminism, SEM S6, and is not visible in a committed execution: purity and `H_pure` are
-  hypotheses). SEL-A is optional and not stated.
+  Derived results get no proposition here (the theorems of the library): authorized Session provisioning,
+  authorized answers (from the Session Provider's and User executor's contracts with provisioned child/V-2),
+  resolution correctness (call correspondence with the upstream registry as replier and `ResolveResult` as
+  its result relation, with `ForwardRule` for the forwards; the derivation is recorded in the theorems of
+  the library), Auth answer soundness and description soundness (call correspondence), Agent purity
+  (external input is nondeterminism, external input and boundaries, and is not visible in a committed
+  execution: purity and `H_pure` are hypotheses). Acyclic parent links is optional and not stated.
 -/
 
 import Entelia.SEL.Session
@@ -45,7 +48,7 @@ variable {E Msg : Type} [DecidableEq E] [DecidableEq Msg]
 
 local notation "C" => MessageMultiset Msg
 
-/-- SEL-14 (admin authority provenance). For a standard registry whose retained history `h` is linked
+/-- Admin authority provenance. For a standard registry whose retained history `h` is linked
     from creation data `v` and satisfies `AdminAdded`: every admin end at the end of a commit
     `h_k` is an initial admin end (of `v`) or was added by `grantAdmin` in a commit `h_i`,
     `i ≤ k` (read through an admin end of its view, the registry's end of a dup across it). -/
@@ -54,8 +57,9 @@ def AdminAuthorityProvenance {N K Key Req : Type} (R : StandardRegistry N K E Ms
     ∀ (k : Nat), ∀ cm Λ' e, h[k]? = some cm → commitFinalView cm = some Λ' → R.admin Λ'.data e →
       R.admin v e ∨ ∃ (i : Nat), ∃ cmi, i ≤ k ∧ h[i]? = some cmi ∧ R.GrantsAdmin cmi e
 
-/-- SEL-16 (keyed ingress). For a User executor whose retained history `h` is linked from
-    creation data `v` with an empty ingress record and satisfies I0–I2, for every key `κ`:
+/-- Ingress record correctness (keyed ingress). For a User executor whose retained history `h` is linked from
+    creation data `v` with an empty ingress record and satisfies the ingress record clauses, for every key
+    `κ`:
     (i) after a commit ending with `accepted(m)`, every later commit ends with `accepted(m)`,
         `dispatched(m, ·)`, or no entry with `κ` retired; after one ending with
         `dispatched(m, r)`, every later one keeps it or ends with no entry and `κ` retired: an
@@ -122,7 +126,7 @@ def Observed {F : Type} (announce : Endpoint E → Msg → Option F) (record : C
 
 end History
 
-/-! ## Statements over CEM runs -/
+/-! ## Statements over the Concrete Execution Model runs -/
 
 section Run
 
@@ -140,25 +144,25 @@ def RegistryRefAt (M0 : RawState4 U E C) (ρE : EnvironmentInterpretation E C) (
     (j : Nat) (cre : ExecutorIdentity U) (ref : RegistryRef E) : Prop :=
   ∃ d, DataAt M0 tr j cre d ∧ ρE.registryRef d = some ref
 
-/-- SEL5.1 `parent_j(a) = r` through `d` (the structural, endpoint-based environment relation):
+/-- Parent and membership `parent_j(a) = r` through `d` (the structural, endpoint-based environment relation):
     `a`'s RegistryRef is `Endpoint(d)`, `a` owns `d` and `r` owns `d̄`. -/
 def ParentAt (M0 : RawState4 U E C) (ρE : EnvironmentInterpretation E C) (tr : List (TraceStep W X U E C))
     (j : Nat) (a r : ExecutorIdentity U) (d : Endpoint E) : Prop :=
   RegistryRefAt M0 ρE tr j a (.endpoint d) ∧ OwnerIs M0 (stateAt M0 tr j) a d ∧ OwnerIs M0 (stateAt M0 tr j) r d.dual
 
-/-- SEL5.1 `EnvKept(a, d, [j₁, j₂])` (C6.2's retention): `a`'s RegistryRef is `Endpoint(d)` and
-    `a` owns `d` at every trace index from `j₁` to `j₂`. -/
+/-- Parent and membership `EnvKept(a, d, [j₁, j₂])` (environment statements's retention): `a`'s RegistryRef
+    is `Endpoint(d)` and `a` owns `d` at every trace index from `j₁` to `j₂`. -/
 def EnvKept (M0 : RawState4 U E C) (ρE : EnvironmentInterpretation E C) (tr : List (TraceStep W X U E C))
     (a : ExecutorIdentity U) (d : Endpoint E) (j₁ j₂ : Nat) : Prop :=
   ∀ j, j₁ ≤ j → j ≤ j₂ → RegistryRefAt M0 ρE tr j a (.endpoint d) ∧ OwnerIs M0 (stateAt M0 tr j) a d
 
 variable {N K Key Req : Type}
 
-/-- SEL-12 (member record grounding), at trace index `j` of a CEM run with canonical names and
-    empty initial payloads. Let the standard registry `r` have a retained history at `j` linked
-    from data with no member records and satisfying `MemberRecord`, whose last commit ends with
-    the member record `e`. Then the record was added by an Attach (SEL-13), or some executor `w`
-    has a retained commit writing a `member` notice through `ē`, and if `w` keeps to the member
+/-- Member record soundness (member record grounding), at trace index `j` of a Concrete Execution Model run
+    with canonical names and empty initial payloads. Let the standard registry `r` have a retained history
+    at `j` linked from data with no member records and satisfying `MemberRecord`, whose last commit ends with
+    the member record `e`. Then the record was added by an Attach (migration correctness), or some executor
+    `w` has a retained commit writing a `member` notice through `ē`, and if `w` keeps to the member
     side (`MemberNotices`, with its own environment interpretation `ρM`), keeps its environment
     `Endpoint(ē)` from that commit to `j`, and `r` keeps `e` over the same interval, then
     `parent_j(w) = r`. -/
@@ -177,7 +181,7 @@ def MemberRecordGrounding (ℓ : C → C → Prop) (M0 : RawState4 U E C) (ρM :
         HoldsDuring M0 tr creR e (cmw.traceIndex + 1) j →
         ParentAt M0 ρM tr j creW creR e.dual)
 
-/-- SEL-13 (a) (member migration: the transfer). A commit of `R₁` at trace index `j` transfers
+/-- Migration correctness (a) (member migration: the transfer). A commit of `R₁` at trace index `j` transfers
     `e` over `q`, and no later step of it moves `e`; `R₂ ≠ R₁` owns `q̄` and `a ≠ R₁` owns `ē`
     before the commit. Then after the commit `R₂` owns `e`; every endpoint owned before by an
     executor other than `R₁` keeps its owner (in particular `a` keeps `ē`); and if `a`'s
@@ -194,15 +198,15 @@ def MigrationTransfer (ℓ : C → C → Prop) (M0 : RawState4 U E C) (ρM : Env
     (∀ p c, OwnerIs M0 (stateAt M0 tr j) c p → c ≠ creR1 → OwnerIs M0 (stateAt M0 tr (j + 1)) c p) ∧
     (RegistryRefAt M0 ρM tr (j + 1) creA (.endpoint e.dual) → ParentAt M0 ρM tr (j + 1) creA creR2 e.dual)
 
-/-- SEL-13 (d) (member migration: the Attach is grounded in the consented migration). Let a
+/-- Migration correctness (d) (member migration: the Attach is grounded in the consented migration). Let a
     retained commit of `R₂` at `j` Attach `e`: it reads `moved(μ, e)` through `q̄` for a consent
     `(μ, e, q̄)` of its view. If every executor with a retained commit writing a `moved` message
     has `MovedInDetach` on its retained history, and `R₂` itself wrote no such `moved` message
-    through `q` (source and recipient are distinct executors: G5 alone does not exclude a write
-    and a read of one occurrence inside one commit of an executor holding both ends), then a
+    through `q` (source and recipient are distinct executors: message provenance alone does not exclude a
+    write and a read of one occurrence inside one commit of an executor holding both ends), then a
     strictly earlier retained commit of some executor `S` is the Detach + Transfer of exactly
     that migration: it transfers `e` over `q`, has `(e, q)` offered under `μ` in its view, and
-    `S` read `consent(μ, e)` through `q` in it or before (so, by SEL-13 (a), `e` went to the
+    `S` read `consent(μ, e)` through `q` in it or before (so, by migration correctness (a), `e` went to the
     owner of `q̄`). -/
 def AttachGrounding (ℓ : C → C → Prop) (M0 : RawState4 U E C) (R : StandardRegistry N K E Msg Key Req) : Prop :=
   ∀ (tr : List (TraceStep W X U E C)) (j : Nat) (creR2 : ExecutorIdentity U) (cm : CommittedExecution E C)
@@ -220,12 +224,12 @@ def AttachGrounding (ℓ : C → C → Prop) (M0 : RawState4 U E C) (R : Standar
         ∃ ro, ReadOccurrence (retainedHistory creS (tr.take j)) ro qb.dual ∧
           R.migration ro.message = some (.consent μ e) ∧ ro.step.1 ≤ k
 
-/-- SEL-18 (b), delegated responses. Let a retained commit of a User Interaction executor at `j`
+/-- Response correctness (b), delegated responses. Let a retained commit of a User Interaction executor at `j`
     read a response message `(ι, u, r)` through `p`. If every executor with a retained commit
     writing a response message has `ResponsesAuthorized` on its retained history (a User
     executor, with the service's decision `respond`), and the User Interaction executor itself
-    wrote no such message through `p̄` (distinct source and recipient, as in SEL-13 (d)), then a
-    strictly earlier retained commit wrote that message through `p̄`, for an input of the
+    wrote no such message through `p̄` (distinct source and recipient, as in migration correctness (d)),
+    then a strictly earlier retained commit wrote that message through `p̄`, for an input of the
     writer's record that submitted `(ι, r)`, decides `respond ι`, and whose credential verifies
     to `u`, allowed `respond ι`. -/
 def DelegatedResponseGrounding {K Usr Cl Q Key Inp Rcpt Act Tgt Ans : Type} (ℓ : C → C → Prop) (M0 : RawState4 U E C)
@@ -244,8 +248,8 @@ def DelegatedResponseGrounding {K Usr Cl Q Key Inp Rcpt Act Tgt Ans : Type} (ℓ
         responseOf e.input = some (ι, r) ∧ Ux.dec e.input = respond ι ∧
         ∃ c, Ux.authorization.auth (Ux.cred e.input) = some (u, c) ∧ Ux.authorization.allow u c (respond ι)
 
-/-- SEL-18 (b): who admitted a delegated response `(ι, u, r)` that `creI` read in commit `cm` as the
-    message `μ` through `p`, when, and for whom. A User executor `creU`, other than the reader,
+/-- Response correctness (b): who admitted a delegated response `(ι, u, r)` that `creI` read in commit `cm`
+    as the message `μ` through `p`, when, and for whom. A User executor `creU`, other than the reader,
     * has a commit `cms`, strictly before the read, that wrote `μ` through `p̄`, and owned `p̄`
       there: an executor that owns `p̄` at that commit, as a session's User executor does while
       it keeps the end it was given, is `creU`;
@@ -269,8 +273,8 @@ def ResponseProvenance {K Usr Cl Q Key Inp Rcpt Act Tgt Ans : Type} (M0 : RawSta
           (u = u₀ ∨ Ux.delegations cma.view.data u (respond ι))
 
 /-- Every executor with a retained commit at `j` that writes a response message is a User
-    executor: its retained history satisfies `ResponsesAuthorized` and I0–I4, and is linked
-    from creation data with an empty record. -/
+    executor: its retained history satisfies `ResponsesAuthorized` and the User Executor contract, and is
+    linked from creation data with an empty record. -/
 def RespondersConform {K Usr Cl Q Key Inp Rcpt Act Tgt Ans : Type}
     (Ux : UserExecutor E Msg K Usr Cl Q Key Inp Rcpt Act Tgt) (response : Msg → Option (E × Usr × Ans))
     (responseOf : Inp → Option (E × Ans)) (respond : E → Q) (tr : List (TraceStep W X U E C)) (j : Nat) : Prop :=
@@ -280,7 +284,7 @@ def RespondersConform {K Usr Cl Q Key Inp Rcpt Act Tgt Ans : Type}
       Ux.Contract (retainedHistory creS (tr.take j)) ∧
       ∃ v, Linked (some v) (retainedHistory creS (tr.take j)) ∧ Ux.RecordEmpty v
 
-/-- SEL-18 (b), delegated responses, authorization: under the hypotheses of
+/-- Response correctness (b), delegated responses, authorization: under the hypotheses of
     `DelegatedResponseGrounding`, with the writers of response messages User executors
     (`RespondersConform`), a response message read has `ResponseProvenance`. -/
 def DelegatedResponseAuthorized {K Usr Cl Q Key Inp Rcpt Act Tgt Ans : Type} (ℓ : C → C → Prop) (M0 : RawState4 U E C)
@@ -294,13 +298,13 @@ def DelegatedResponseAuthorized {K Usr Cl Q Key Inp Rcpt Act Tgt Ans : Type} (�
     (∀ cm' ∈ retainedHistory creI (tr.take j), ¬ WritesMessage cm' p.dual μ) →
     ResponseProvenance M0 Ux responseOf respond tr j creI cm p μ ι u r
 
-/-- SEL-18 (a), (b) at the service, (c), over the whole retained history of a User Interaction
+/-- Response correctness (a), (b) at the service, (c), over the whole retained history of a User Interaction
     service at trace index `t`, from creation data with an empty record. For a commit `h_d` that
     resolves `ι` for `(c̄, κ)` with `(u, r)`:
     (a) an earlier commit asked the same question under `ι` and allocated `ι`;
     (b) the question lets `u` answer, and the commit admits the response `(ι, u, r)`;
     (c) `h_d` is the only commit that resolves `ι`, or the call `(c̄, κ)`, and it does so once.
-    Nothing is assumed about what is still recorded: (c) holds after T0 removed the entry with
+    Nothing is assumed about what is still recorded: (c) holds after record retention removed the entry with
     its identity, so a removed identity is never asked or resolved again. -/
 def InteractionCorrectness {S Key Qn Usr Ans Inp K Cl Q : Type} (ℓ : C → C → Prop) (M0 : RawState4 U E C)
     (UI : UserInteractionService E Msg S Key Qn Usr Ans Inp K Cl Q) : Prop :=
@@ -340,10 +344,10 @@ def ObservedFactHeld {F : Type} (ℓ : C → C → Prop) (M0 : RawState4 U E C) 
         ∃ creW, creW ≠ cre ∧ ∃ cw ∈ retainedHistory creW (tr.take t), cw.traceIndex < cmr.traceIndex ∧
           WritesMessage cw p.dual μ ∧ Holds cw f
 
-/-- SEL-15 (delivery, conditional on a read). A commit at `j` writes `μ` through `p`; `b` owns
+/-- Conditional delivery (delivery, conditional on a read). A commit at `j` writes `μ` through `p`; `b` owns
     `p̄` from `j` to `j₂`; a commit at `j₂ > j` reads a payload containing `μ` through `p̄`. Then
     that commit is `b`'s. Neither that a read happens nor delivery without retention is
-    claimed. Local steps name actual endpoints under CanonicalNames (K3.2), as in every other
+    claimed. Local steps name actual endpoints under CanonicalNames (canonical names), as in every other
     statement over runs. -/
 def ConditionalDelivery (ℓ : C → C → Prop) (M0 : RawState4 U E C) : Prop :=
   ∀ (tr : List (TraceStep W X U E C)) (j j₂ : Nat) (creA creB creR : ExecutorIdentity U)
@@ -356,9 +360,9 @@ def ConditionalDelivery (ℓ : C → C → Prop) (M0 : RawState4 U E C) : Prop :
     (∃ (i : Nat), ∃ u v, lw₂[i]? = some (LocalStep.read p.dual u v) ∧ 0 < MessageMultiset.count μ v) →
     creR = creB
 
-/-- SEL-21 (conditional capability flow). Over a run from an initial state with initial names
-    (CEM's `InitialNames`, the condition of G3's freshness: an allocated name is never an initial
-    one), on a segment from `t₀`, with protected channels `K_j` and permitted holders `H_j`
+/-- Conditional capability flow. Over a run from an initial state with initial names
+    (the Concrete Execution Model's `InitialNames`, the condition of freshness of prescribed names's freshness: an allocated name is
+    never an initial one), on a segment from `t₀`, with protected channels `K_j` and permitted holders `H_j`
     (monotone families over the segment) such that:
     * every channel of `K_{t₀}` exists at `t₀`, and every end of it is owned by an `H`-executor;
     * a channel enters `K` only when allocated at that step (stated constructively: a channel of

@@ -1,19 +1,21 @@
 /-
-  Entelia DEM — Distributed executions (`spec/distributed.md` D15)
+  Entelia Distributed Execution Model — Distributed executions (`spec/distributed.md`: locality of
+  transitions and distributed executions)
 
-  Events applied by several parties, each acting on what it has received. An event is a DEM
-  transition with the choices its party made; it carries no record of the global history. The
+  Events applied by several parties, each acting on what it has received. An event is a Distributed
+  Execution Model transition with the choices its party made; it carries no record of the global history. The
   events are given in one selected order, a list, with a relation `knows` on its positions:
-  `knows i j` when the party of event `j` has received event `i`. Neither is DEM state.
+  `knows i j` when the party of event `j` has received event `i`. Neither is Distributed Execution Model
+  state.
 
   `runOn S n` applies the events at the positions `< n` that `S` selects, in list order, from
-  `s₀`. Each event's effect is the DEM transition's: an acquire observes the run's state, a commit
-  is realized from the run's arrivals with its party's allocation choices, and the right follows
-  `NextRight`. It is a total function; no legality is assumed. The information of event `j` is
+  `s₀`. Each event's effect is the Distributed Execution Model transition's: an acquire observes the run's
+  state, a commit is realized from the run's arrivals with its party's allocation choices, and the right
+  follows `NextRight`. It is a total function; no legality is assumed. The information of event `j` is
   the run of the events it knows (`info`): what its party has received, not what it keeps.
 
-  A segment is valid (`ValidSegment`) when every event is a DEM transition on its information,
-  and the events it does not know are compatible with it. The conditions are sufficient, not
+  A segment is valid (`ValidSegment`) when every event is a Distributed Execution Model transition on its
+  information, and the events it does not know are compatible with it. The conditions are sufficient, not
   necessary.
 -/
 
@@ -24,8 +26,8 @@ namespace Entelia.Distributed
 
 open Entelia.Foundation Entelia.Execution
 
-/-- An event of a distributed execution: a DEM transition with its party's choices. A commit
-    carries its actor, its local execution, its party's realized record (used for its
+/-- An event of a distributed execution: a Distributed Execution Model transition with its party's choices.
+    A commit carries its actor, its local execution, its party's realized record (used for its
     allocation choices only) and the view after the commit (`none` when the
     executor ends). An empty commit carries its actor and the context it declares done. -/
 inductive Event (W X U E C : Type) where
@@ -56,7 +58,7 @@ def rerealize (α : Endpoint E → C) : List (LocalStep E C) → List (GlobalSte
 
 namespace Event
 
-/-- The DEM label of the event. -/
+/-- The Distributed Execution Model label of the event. -/
 def label : Event W X U E C → Label W X U E C
   | .acquire cre w x _ => .acquire cre w x
   | .release cre w x => .release cre w x
@@ -113,8 +115,8 @@ def recordAt (M0 : RawState4 U E C) (s : DEMState W X U E C) (cre : ExecutorIden
     (lw : List (LocalStep E C)) (t : List (GlobalStep U E C)) : List (GlobalStep U E C) :=
   rerealize (arrivals s.k.J (observedPosition s cre) cre (identities M0 s.k.J).channel) lw t
 
-/-- The effect of an event on a DEM state: the state the DEM transition with the event's label
-    and its party's choices reaches. -/
+/-- The effect of an event on a Distributed Execution Model state: the state the Distributed Execution Model
+    transition with the event's label and its party's choices reaches. -/
 def applyEvent (M0 : RawState4 U E C) (s : DEMState W X U E C) : Event W X U E C → DEMState W X U E C
   | .acquire cre w x a =>
     { s with right := setAt s.right cre (some ⟨w, x, 0, observe s.k a, s.k.J.length⟩),
@@ -203,11 +205,11 @@ structure CoherentSegment (M0 : RawState4 U E C) (s0 : DEMState W X U E C)
     (∃ t ∈ ei.steps, CreatesOrEnds t y) → ∀ k ek, k < i → es[k]? = some ek → ek.IsCommit → knows k j
 
 /-- A valid restore-free segment from `s₀`, in the selected order `es`, with the knowledge
-    relation `knows`: a coherent segment whose every event is a DEM transition on its
+    relation `knows`: a coherent segment whose every event is a Distributed Execution Model transition on its
     information. -/
 structure ValidSegment (ℓ : C → C → Prop) (M0 : RawState4 U E C) (s0 : DEMState W X U E C)
     (es : List (Event W X U E C)) (knows : Nat → Nat → Bool) : Prop extends CoherentSegment M0 s0 es knows where
-  /-- Every event is a DEM transition on its information, for its executor. -/
+  /-- Every event is a Distributed Execution Model transition on its information, for its executor. -/
   local_step : ∀ j e, es[j]? = some e →
     DEMStep ℓ M0 (info M0 s0 es knows j) e.label (applyEvent M0 (info M0 s0 es knows j) e)
   actor_identity : ∀ j e cre a, es[j]? = some e → e.rightOf = some cre → e.actor = some a →

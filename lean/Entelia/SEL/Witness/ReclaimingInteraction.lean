@@ -1,10 +1,10 @@
 /-
   Entelia-SEL — Witness: a User Interaction service that reclaims its questions
-  (`spec/sel.md` SEL10, SEL4 T0–T3)
+  (`spec/sel.md`: the User Interaction contract, the Tool contract)
 
-  A Standard Program (Core C9) that satisfies the User Interaction contract over the whole life of a
-  question: asked, answered, told to its observers, replied, released by the asker, removed together
-  with its identity, responder and stored response; and, at the end, of the executor itself.
+  A Standard Program (the Standard Program Model) that satisfies the User Interaction contract over the
+  whole life of a question: asked, answered, told to its observers, replied, released by the asker, removed
+  together with its identity, responder and stored response; and, at the end, of the executor itself.
   Choices of this witness, not SEL requirements:
   * a result is owed to the asker and to every observer its question allows (`owed`), and is removed
     only when nothing is owed. So a result is recorded whenever it is told (`announced`), and no
@@ -19,7 +19,7 @@
     intent and nothing owed on its ends; hand an end to its peer; end the executor.
 
   `satisfies_contract` holds for every linked history of its commits in which no view after a close
-  holds an end of the closed channel, which every CEM run from initial names provides
+  holds an end of the closed channel, which every Concrete Execution Model run from initial names provides
   (`closed_not_held_run`). An intent is never removed. A question nobody answers ends by an answer
   of a principal its question allows, as any other, or with its executor: `end` is open to an executor
   that holds no end, whatever its record.
@@ -100,13 +100,13 @@ namespace ReclaimingInteractionWitness
 
 variable (W : ReclaimingInteractionWitness E Msg Qn Usr Ans Inp K Cl Q)
 
-/-- The record part: every answer is in the external semantics (which one is admitted is SEL10's
-    response clause), the non-repeatable class. -/
+/-- The record part: every answer is in the external semantics (which one is admitted is the User
+    Interaction contract's response clause), the non-repeatable class. -/
 def toolView : ReleasingToolWitness E Msg (ReclaimingCore E Usr Inp) Qn Ans :=
   ⟨fun _ _ _ _ => True, .nonRepeatable, W.protocol, W.accepts, W.releaseBelow, W.okMessage, W.uncertainMessage, W.enc,
     W.decode⟩
 
-/-- The User Interaction service the witness implements (SEL10). -/
+/-- The User Interaction service the witness implements (the User Interaction contract). -/
 def service : UserInteractionService E Msg (ReclaimingCore E Usr Inp) Nat Qn Usr Ans Inp K Cl Q where
   tool := W.toolView.tool
   mayRespond := W.mayRespond
@@ -190,7 +190,7 @@ inductive Transition (Λ : LocalView E C) (x : ReclaimingState E Qn Usr Ans Inp)
   | handBack {p} : Λ.owned p → Transition Λ x [.transfer p p] x
   | finish : Transition Λ x [.terminate] x
 
-/-- SEL10: the reclaiming User Interaction witness for type `τ` of instance `I`. -/
+/-- The User Interaction contract: the reclaiming User Interaction witness for type `τ` of instance `I`. -/
 def program (I : Instance E C) (τ : I.T) : StandardProgram I τ where
   X := ReclaimingState E Qn Usr Ans Inp
   Control := Unit
@@ -317,7 +317,7 @@ theorem answers_intake {Λ : LocalView E C} {x : ReclaimingState E Qn Usr Ans In
     · obtain ⟨u', hu⟩ := ih.2 p' m' hm
       exact ⟨u', List.mem_cons_of_mem _ hu⟩
 
-/-! ## T0–T3 -/
+/-! ## The Tool contract -/
 
 /-- The notices are no replies. -/
 structure Messages (W : ReclaimingInteractionWitness E Msg Qn Usr Ans Inp K Cl Q) : Prop where
@@ -529,8 +529,8 @@ theorem commit_facts {c : CommittedExecution E C} (hc : c ∈ h) {st st' : Tool.
   · exact absurd hf (by simp [Tool.finalState, hn])
 
 include hM hdec h0 hI0 hl hB in
-/-- **SEL10 for the reclaiming User Interaction witness**, on every linked history of its commits from
-    an initial state in which no view after a close holds an end of the closed channel. -/
+/-- **The User Interaction contract for the reclaiming User Interaction witness**, on every linked history
+    of its commits from an initial state in which no view after a close holds an end of the closed channel. -/
 theorem satisfies_contract (hcl : ReleasingToolWitness.ClosedNotHeld h) : W.service.Contract h where
   tool := (implements (I := I) (τ := τ) hM hdec).contract hM.replies h0 hI0.1 hI0.2.1 hl hB hcl
   nonRepeatable := rfl
@@ -689,8 +689,8 @@ theorem announced {E0 X : Type} [DecidableEq E0] [DecidableEq X]
 
 /-! ## Validity -/
 
-/-- C9 validity of the witness: the encoding decodes and is typed, and the acceptance policy is
-    observable. Its transitions spawn nothing and read nothing. -/
+/-- The Standard Program Model validity of the witness: the encoding decodes and is typed, and the
+    acceptance policy is observable. Its transitions spawn nothing and read nothing. -/
 theorem wellFormed (hdec : ∀ x, W.decode (W.enc x) = some x) (hty : ∀ x, typeOf I (W.enc x) = some τ)
     (hobs : ∀ Λ1 Λ2 : LocalView E C, Λ1.Agree Λ2 → ∀ p q, W.accepts Λ1 p q → W.accepts Λ2 p q) :
     (W.program I τ).WellFormed where

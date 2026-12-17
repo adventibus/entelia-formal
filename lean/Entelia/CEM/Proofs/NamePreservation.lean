@@ -1,5 +1,5 @@
 /-
-  CEM — Proofs: name preservation (G4, `spec/cem.md` K3.2)
+  Concrete Execution Model — Proofs: name preservation (`spec/cem.md` canonical names)
 
   Under `CanonicalNames`, the realization keeps the program's allocation names: the `m`-th
   realized step allocates exactly the name the `m`-th local step allocates. Data are never
@@ -76,7 +76,7 @@ theorem rpath_preserves_names {a : U} {x : X} {n : Nat} :
 
 variable {ℓ : C → C → Prop} {M0 : RawState4 U (ChannelName E0 X) C}
 
-/-- G4 (name preservation): a non-empty CEM commit whose local execution has canonical
+/-- Name preservation: a non-empty Concrete Execution Model commit whose local execution has canonical
     names appends a record whose `m`-th step allocates exactly the name the `m`-th local
     step allocates. -/
 theorem name_preservation {s s' : DEMState W X U E C} {cre : ExecutorIdentity U} {w : W} {x : X} {n : Nat}

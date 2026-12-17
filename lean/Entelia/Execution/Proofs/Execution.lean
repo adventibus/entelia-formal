@@ -1,8 +1,9 @@
 /-
-  Entelia EM — Proofs: executions (stage E-L3)
+  Entelia Atomic Execution Model — Proofs: executions (stage step lemmas)
 
-  The per-step lemmas lifted along an execution: E-T2, E-T3, E-T4, E-C, and the parts of
-  E-T1 and E-D1 about one execution.
+  The per-step lemmas lifted along an execution: isolation of executions, creation by spawn, removal by the
+  actor, capability gain, and the parts of identity across a commit and replay correctness about one
+  execution.
 -/
 
 import Entelia.Execution.Proofs.Step
@@ -56,7 +57,7 @@ theorem executionPath_terminate_last {M : RawState4 U E C} {a : U} {w : List (Gl
   | nil => rfl
   | cons t w => exact (no_step_after_terminate hl hw.1 hw.2.1).elim
 
-/-! ## E-T2, E-T3, E-T4, E-C -/
+/-! ## Isolation of executions, creation by spawn, removal by the actor, capability gain -/
 
 theorem path_lookup_other {a c : U} :
     ∀ {M : RawState4 U E C} {w}, ExecutionPath ℓ a M w → c ≠ a → c ∈ M.2.dom →

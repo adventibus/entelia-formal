@@ -1,33 +1,34 @@
 /-
-  Entelia-SEL — Realization run S5-G, Agentic resources (`spec/sel.md`
-  SEL22): the Model Provider bound once through a registry, three inferences over the
+  Entelia-SEL — Realization run the agentic runs resources (`spec/sel.md`
+  the acceptance runs): the Model Provider bound once through a registry, three inferences over the
   binding
 
-  A supplement to `Agentic.lean` (Worker replacement, purity) for the part of the S5-G row "a
+  A supplement to `Agentic.lean` (Worker replacement, purity) for the part of the agentic runs row "a
   pure Agent binds the Model Provider once and makes three inferences". The three inferences
   are keyed invocations of one long-lived Model service over the binding, not provisionings
-  (provisioning per inference is the optional one-shot pattern, `spec/sel.md` SEL16). The Skill, the
-  Workspace, the Sandbox and MCP are in `AgenticFiles.lean`.
+  (provisioning per inference is the optional one-shot pattern, `spec/sel.md` model and Tool patterns). The
+  Skill, the Workspace, the Sandbox and MCP are in `AgenticFiles.lean`.
 
-  A concrete CEM instance with three types, all Standard Programs:
-  * the pure Agent witness (SEL14, `AgentWitness`): work state `h = (phase, binding)`;
+  A Concrete Execution Model instance with three types, all Standard Programs:
+  * the pure Agent witness (the pure standard Agent, `AgentWitness`): work state `h = (phase, binding)`;
     `𝓕_A(h, ι, h', outs) ⟺ h' = stepH(h, ι) ∧ outs = []`, where `stepH` advances the phase and
     keeps the binding, or reads it from a resolve reply among the inputs; its further outputs
     ask, at phase `0`, `resolve(model, 1)` through the RegistryRef's end `e₀⁺`, at phase `1`
     the inference `5` through the binding, at phases `2` and `3` an inference on the result
     just read through the same binding; RegistryRef `Endpoint(e₀⁺)`;
-  * the standard registry witness (SEL5.2–SEL5.3, `StandardRegistryWitness`) with the entry
-    `model ↦ e₁⁺`, no environment, every resolve accepted, no migration;
-  * the Model Provider, the generic Tool witness (SEL4) with
+  * the standard registry witness (the standard registry to hierarchical resolution,
+    `StandardRegistryWitness`) with the entry `model ↦ e₁⁺`, no environment, every resolve accepted, no
+    migration;
+  * the Model Provider, the generic Tool witness (the Tool contract) with
     `𝓕_M(s, q, s', r) ⟺ s' = s + 1 ∧ r = q + 1`, non-repeatable.
   As in `Agentic.lean`, a multiset in the Agent's state is encoded as the chain of its
   elements sorted by an injective serialization of messages into `List ℕ` (a witness choice of
   this run, not an SEL concept).
 
-  The initial configuration (a configuration provisioning reaches; S5-A shows provisioning by
+  The initial configuration (a configuration provisioning reaches; the bootstrap run shows provisioning by
   configuration): the Agent `a` (`0`), the registry `R` (`1`) and the Model Provider `m`
   (`2`), with channels `e₀` (`a` holds `e₀⁺`, `R` holds `e₀⁻`) and `e₁` (`R` holds `e₁⁺`, its
-  table entry, `m` holds `e₁⁻`). The run (34 CEM transitions):
+  table entry, `m` holds `e₁⁻`). The run (34 Concrete Execution Model transitions):
   1–4. `a` takes the `𝓕_A` step of phase `0`, issues `call(0, resolve(model, 1))` under its
      key `0` through `e₀⁺`, and releases;
   5–7. `R` reads the resolve and answers with a fresh binding: a dup across `e₁⁺` allocating
@@ -42,10 +43,10 @@
 
   Computed on the run: `resolved_once` (the Agent's commits write one resolve through `e₀⁺`
   and then only inferences through `g⁺`, keys `0`–`3`), `binding_connects_model`,
-  `binding_kept`, `three_inferences`. Applications of the general theorems: P-1 (`programs`),
-  S-1 (`typed_run`), the Agent contract A1–A2 (`agent_satisfies_contract_throughout`), A3
+  `binding_kept`, `three_inferences`. Applications of the general theorems: program refinement (`programs`),
+  type stability (`typed_run`), the Agent contract (`agent_satisfies_contract_throughout`), caller discipline
   (`agent_calls_keyed`), Pu1 (`agent_pure`), the standard registry contract
-  (`registry_satisfies_contract_throughout`) and T0–T3 for the Model Provider
+  (`registry_satisfies_contract_throughout`) and the Tool contract for the Model Provider
   (`model_satisfies_contract_throughout`), each on the retained history at every prefix.
 
   The Agent learns the binding from the reply's content and owns `g⁺` because the registry
@@ -1117,8 +1118,8 @@ theorem reg_program_eq : I.program .reg = W.registryProgram I Ty.reg := by
 theorem model_program_eq : I.program .model = (WM.program I Ty.model).Translation :=
   (StandardProgram.reindex_translation (P := WM.program I0 Ty.model) (I' := I) (τ' := Ty.model) rfl).symm
 
-/-- P-1 for this instance: the Agent, the standard registry and the Model Provider are SEM
-    types. -/
+/-- Program refinement for this instance: the Agent, the standard registry and the Model Provider are the
+    Typed Program Model types. -/
 theorem programs : I.WellFormed where
   observable
     | .ag, _, _, w, h => by rw [ag_program_eq]; exact AgentWitness.agentProgram_agree_iff agWellFormed h w
@@ -1989,7 +1990,7 @@ theorem conforming_run : StateMachine.Steps ⟨ConformingStep⟩ s0 s34 :=
   .step (conformingStep_of_commit step33 rfl (decM_ag ΛA8_data) (ag_prog agent_conforms_A9)) <|
   .single (conformingStep_of_not_commit step34 (fun _ _ _ _ _ h => by cases h))
 
-/-- S-1 on the run: the Agent, the registry and the Model Provider hold data of the type of
+/-- Type stability on the run: the Agent, the registry and the Model Provider hold data of the type of
     their initial state. -/
 theorem typed_run : ∀ b c d, (identities M0 k16.J).executor b = some c → Conforming c → k16.M.2.lookup b = some d →
     ∃ d0 τ st, creationData M0 k16.J c = some d0 ∧ I.dec d0 = some ⟨τ, st⟩ ∧ True ∧
@@ -2113,7 +2114,7 @@ theorem model_programs : SatisfiedThroughout (fun h => ∀ c ∈ h, (WM.program 
 theorem agent_creation (t : Nat) (d : D) (hd : creationData M0 (stateAt M0 tr t).k.J creA = some d) : d = agEnc x0 :=
   Option.some.inj (hd.symm.trans (by decide : M0.2.lookup 0 = some (agEnc x0)))
 
-/-- **SEL13 A1–A2 on the run**: the Agent satisfies its contract on its retained history at every
+/-- **The Agent contract on the run**: the Agent satisfies its contract on its retained history at every
     prefix of the run (`AgentWitness.satisfies_contract_throughout`). -/
 theorem agent_satisfies_contract_throughout : SatisfiedThroughout (fun h => WA.agent.Contract h) creA tr :=
   AgentWitness.satisfies_contract_throughout (I := I) (τ := Ty.ag) coreRun valid_M0 agDec_enc
@@ -2125,9 +2126,9 @@ theorem harnessCallFree : WA.HarnessCallFree := by
   rintro _ _ _ _ ⟨_, rfl⟩ p v hm
   exact absurd hm List.not_mem_nil
 
-/-- **SEL13 A3 on the run**: on the Agent's retained history at every prefix of the run, a key
-    written in a call (the resolve or an inference) is written by one commit only, through one
-    endpoint, for one request (`AgentWitness.calls_keyed`). -/
+/-- **Caller discipline on the run**: on the Agent's retained history at every
+    prefix of the run, a key written in a call (the resolve or an inference) is written by one commit only,
+    through one endpoint, for one request (`AgentWitness.calls_keyed`). -/
 theorem agent_calls_keyed (t : Nat) (ht : t ≤ tr.length) {j k : Nat}
     {cmj cmk : CommittedExecution E D} (hj : (retainedHistory creA (tr.take t))[j]? = some cmj)
     (hk : (retainedHistory creA (tr.take t))[k]? = some cmk) {c c' : Endpoint E} {μ μ' : Msg} {κ : Nat} {q q' : AReq}
@@ -2155,7 +2156,7 @@ theorem registry_satisfies_contract_throughout : SatisfiedThroughout (fun h => W
   subst hd'
   exact ⟨b0, regDec_enc b0, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
-/-- **SEL4 T0–T3 on the run for the Model Provider** (`ToolWitness.satisfies_contract_throughout`),
+/-- **The Tool contract on the run for the Model Provider** (`ToolWitness.satisfies_contract_throughout`),
     for its three inferences over the binding. -/
 theorem model_satisfies_contract_throughout : SatisfiedThroughout (fun h => WM.tool.Contract h) creM tr := by
   refine ToolWitness.satisfies_contract_throughout (I := I) (τ := Ty.model) coreRun valid_M0 replies modelDec_enc ?_
@@ -2165,7 +2166,7 @@ theorem model_satisfies_contract_throughout : SatisfiedThroughout (fun h => WM.t
   subst hd'
   exact ⟨m0, modelDec_enc m0, rfl, rfl⟩
 
-/-- SEL14 Pu1 for the run's Agent: no intake of its program takes in external input
+/-- The pure standard Agent Pu1 for the run's Agent: no intake of its program takes in external input
     (`AgentWitness.no_external_input`). -/
 theorem agent_pure : ∀ (Λ : LocalView E D) x wi Λk xk evs, (WA.program I Ty.ag).Intake Λ x wi Λk xk evs →
     ∀ e ∈ evs, ∃ p m, e = .channel p m :=

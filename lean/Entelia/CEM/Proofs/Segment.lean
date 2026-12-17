@@ -1,10 +1,12 @@
 /-
-  CEM — Proofs: distributed segments of a CEM (`spec/cem.md` K3.1, `spec/distributed.md` D15)
+  Concrete Execution Model — Proofs: distributed segments of a Concrete Execution Model (`spec/cem.md`:
+  allocation names from rights, `spec/distributed.md` locality of transitions and distributed executions)
 
-  A valid segment whose commits choose the allocation names of their rights (K3.1) refines to a
-  CEM run (`segment_refines_cem`). The run realizes each commit from its party's record by
-  recomputing read remainders only (`rerealize`), which keeps every allocated name
-  (`prescribedNames_rerealize`); every other transition is a DEM one. Nothing of the CEM changes.
+  A valid segment whose commits choose the allocation names of their rights (allocation names from rights)
+  refines to a Concrete Execution Model run (`segment_refines_cem`). The run realizes each commit from its
+  party's record by recomputing read remainders only (`rerealize`), which keeps every allocated name
+  (`prescribedNames_rerealize`); every other transition is a Distributed Execution Model one. Nothing of the
+  Concrete Execution Model changes.
 -/
 
 import Entelia.CEM.Machine
@@ -32,7 +34,7 @@ theorem prescribedNames_rerealize {x : X} {n : Nat} :
       exact ⟨fun e he => h0 e (by revert he; simp [allocatedName, eraseRemainder]),
         prescribedNames_rerealize lw _ w (i + 1) h1⟩
 
-/-- An event step whose commit chooses the names of its right is a CEM transition. -/
+/-- An event step whose commit chooses the names of its right is a Concrete Execution Model transition. -/
 theorem eventStep_cemStep {ℓ : C → C → Prop} {M0 : RawState4 U (ChannelName E0 X) C}
     {s : DEMState W X U (ChannelName E0 X) C} {e : Event W X U (ChannelName E0 X) C} (h : EventStep ℓ M0 s e)
     (hn : ∀ cre w x n a lw t next, e = .commit cre w x n a lw t next → lw ≠ [] → PrescribedNames x n 1 t) :
@@ -53,9 +55,9 @@ theorem eventStep_cemStep {ℓ : C → C → Prop} {M0 : RawState4 U (ChannelNam
       simpa only [applyEvent, observedPosition_of hr] using this
   | _ => exact .other (eventStep_demStep h) (fun _ _ _ _ _ heq => by cases heq <;> rfl)
 
-/-- **A distributed segment of a CEM.** A valid restore-free segment from a CEM-reachable
-    state, whose every non-empty commit chooses the allocation names of its right, is a CEM run:
-    each event is the CEM transition of its label. -/
+/-- **A distributed segment of a Concrete Execution Model.** A valid restore-free segment from a Concrete
+    Execution Model-reachable state, whose every non-empty commit chooses the allocation names of its right,
+    is a Concrete Execution Model run: each event is the Concrete Execution Model transition of its label. -/
 theorem segment_refines_cem {ℓ : C → C → Prop} {M0 : RawState4 U (ChannelName E0 X) C}
     {s0 : DEMState W X U (ChannelName E0 X) C} {es : List (Event W X U (ChannelName E0 X) C)}
     {knows : Nat → Nat → Bool} (V : ValidSegment ℓ M0 s0 es knows) (hv : Valid4 M0)

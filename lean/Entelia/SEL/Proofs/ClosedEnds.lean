@@ -1,21 +1,22 @@
 /-
-  Entelia-SEL — Proofs: a closed channel's ends are not held again (`spec/sel.md` SEL4 T0)
+  Entelia-SEL — Proofs: a closed channel's ends are not held again (`spec/sel.md`: the Tool contract's
+  record retention clause)
 
-  `closed_not_held_run`: on every CEM run from an initial state with initial names, in the
-  retained history of any executor at any prefix of the run, no view after a commit that closes
+  `closed_not_held_run`: on every Concrete Execution Model run from an initial state with initial names, in
+  the retained history of any executor at any prefix of the run, no view after a commit that closes
   the channel of `c̄` (`Tool.ClosesChannel`) holds `c̄`. No canonical names are needed: prescribed
-  names are a property of every CEM commit's realization.
+  names are a property of every Concrete Execution Model commit's realization.
 
   `closed_not_allocated`: with canonical names, no later retained commit allocates a channel that an
   earlier one closed.
 
-  * `close_realized_actual` (DEM D5): a `close` of a local name that no earlier step of the
+  * `close_realized_actual` (realization): a `close` of a local name that no earlier step of the
     commit allocates is realized as the close of the same name;
-  * `allocated_once_run` (CEM G3): no name is allocated at two positions of the steps of the
-    journal's records. A commit under `(x, n)` allocates `(x, n, 1 + i)` at its step `i`, and a
+  * `allocated_once_run` (freshness of prescribed names): no name is allocated at two positions of the steps
+    of the journal's records. A commit under `(x, n)` allocates `(x, n, 1 + i)` at its step `i`, and a
     held right's number exceeds that of every name the journal allocated under its identity
     (`FreshnessInvariant`); a restore keeps a prefix;
-  * the later view's end is live (DEM D-4) in the replay of a journal that holds the close (the
+  * the later view's end is live (validity of held views) in the replay of a journal that holds the close (the
     closing commit is retained, so every restore in between kept it). A name live after its
     close is allocated after it; live before it, it is initial or allocated before it. Both
     are excluded: an initial name is never allocated, and no name is allocated twice.
@@ -38,7 +39,7 @@ section Walk
 
 variable {U E C : Type} [DecidableEq U] [DecidableEq E] [CommMonoid C]
 
-/-- DEM D5: a `close` of a local name that no earlier step of the local execution allocates is
+/-- Realization: a `close` of a local name that no earlier step of the local execution allocates is
     realized as the close of that name under the walk's starting renaming (the identity, for a
     commit): the renaming changes a name only at its allocation. -/
 theorem close_realized_actual {a : U} :
@@ -167,8 +168,8 @@ theorem getElem?_flatMap_take {J : List (Record U E C)} {i c : Nat} {t : GlobalS
   rw [hsplit, List.getElem?_append_left (lt_length_of_getElem?_eq_some h)]
   exact h
 
-/-- CEM G3 on one transition: if no name is allocated at two positions of the journal's steps
-    before it, none is after it. -/
+/-- Freshness of prescribed names on one transition: if no name is allocated at two positions of the
+    journal's steps before it, none is after it. -/
 theorem allocated_once_step {s s' : DEMState W X U E C} {l : Label W X U E C}
     (hF : FreshnessInvariant s) (h : CEMStep ℓ M0 s l s')
     (hI : ∀ (c1 c2 : Nat) t1 t2 (e : E), (s.k.J.flatMap Record.steps)[c1]? = some t1 →
@@ -229,8 +230,8 @@ theorem allocated_once_step {s s' : DEMState W X U E C} {l : Label W X U E C}
       simp only [ChannelName.allocated.injEq, true_and] at e2
       omega
 
-/-- CEM G3 along a run: in every state, no name is allocated at two positions of the steps of
-    the journal's records. -/
+/-- Freshness of prescribed names along a run: in every state, no name is allocated at two positions of the
+    steps of the journal's records. -/
 theorem allocated_once_run (hrun : RunHypotheses ℓ M0 tr) :
     ∀ j, j ≤ tr.length → ∀ (c1 c2 : Nat) t1 t2 (e : E),
       ((stateAt M0 tr j).k.J.flatMap Record.steps)[c1]? = some t1 →
@@ -251,8 +252,8 @@ theorem allocated_once_run (hrun : RunHypotheses ℓ M0 tr) :
 
 /-! ## The theorem -/
 
-/-- **A closed channel's ends are not held again.** On a CEM run from a valid initial state with
-    empty payloads and initial names, in the retained history of any executor at any prefix of
+/-- **A closed channel's ends are not held again.** On a Concrete Execution Model run from a valid initial
+    state with empty payloads and initial names, in the retained history of any executor at any prefix of
     the run, no view after a commit that closes `c̄`'s channel holds `c̄`
     (`ReleasingToolWitness.ClosedNotHeld`). -/
 theorem closed_not_held_run (hrun : RunHypotheses ℓ M0 tr) (hN : InitialNames M0) (cre : ExecutorIdentity U)

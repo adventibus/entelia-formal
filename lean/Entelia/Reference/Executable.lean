@@ -1,19 +1,20 @@
 /-
-  Entelia reference — an executable CEM transition function, proved sound
+  Entelia reference — an executable Concrete Execution Model transition function, proved sound
 
-  Not part of the specification: the semantics is `CEMStep` (`spec/cem.md` K3.1), a relation. This
-  file computes transitions of it, for concrete runs and for execution vectors.
+  Not part of the specification: the semantics is `CEMStep` (`spec/cem.md`: allocation names from rights), a
+  relation. This file computes transitions of it, for concrete runs and for execution vectors.
 
   * `State.next s c = some s'` implies `CEMStep ℓ M0 s c.label s'` (`next_sound`), so a script that
-    runs is a CEM run (`run_sound`), with canonical names (`run_canonical`).
-  * `State.refuses s c = true` implies that no DEM transition with that label starts at `s`
-    (`refuses_sound`).
+    runs is a Concrete Execution Model run (`run_sound`), with canonical names (`run_canonical`).
+  * `State.refuses s c = true` implies that no Distributed Execution Model transition with that label starts
+    at `s` (`refuses_sound`).
   * A command for which neither holds is undecided: nothing is claimed about it. `next` is not
     complete. It takes one new child name and one remainder per commit, uses canonical names only,
     and accepts an acquisition after an empty commit only where a value the executor observes differs.
 
   A view lists its endpoints, so that ownership is decided; everything else is the definition itself,
-  applied. Computation is unrestricted (`ℓ` total), as in the CEM instance (K2).
+  applied. Computation is unrestricted (`ℓ` total), as in the Concrete Execution Model instance (the
+  concrete instance).
 -/
 
 import Entelia.Core
@@ -39,7 +40,7 @@ variable {E C : Type} [DecidableEq E] [DecidableEq C] [CommMonoid C]
 /-- The local view it stands for. -/
 def View.toLocal (v : View E C) : LocalView E C := ⟨v.data, fun r => r ∈ v.ends, v.incoming⟩
 
-/-- The view as an EM context (D12). -/
+/-- The view as an Atomic Execution Model context (preservation of executability). -/
 def View.context (v : View E C) : Context E C where
   data := v.data
   owned := ⟨fun r => decide (r ∈ v.ends), v.ends, fun _ h => of_decide_eq_true h⟩
@@ -335,7 +336,7 @@ structure HeldRight (W X E C : Type) where
   view : View E C
   observedAt : Nat
 
-/-- A DEM state with decidable issued identities and forgotten points. -/
+/-- A Distributed Execution Model state with decidable issued identities and forgotten points. -/
 structure State (W X U E C : Type) where
   k : EMState U E C
   right : ExecutorIdentity U → Option (HeldRight W X E C)
@@ -353,7 +354,7 @@ inductive Command (W X U E C : Type) where
   | restore (i : Nat)
   | forget (i : Nat)
 
-/-- The DEM label of a command. -/
+/-- The Distributed Execution Model label of a command. -/
 def Command.label {W X U E C : Type} : Command W X U E C → Label W X U E C
   | .acquire cre _ w x => .acquire cre w x
   | .release cre w x => .release cre w x
@@ -371,7 +372,7 @@ local notation "E" => ChannelName E0 X
 
 def HeldRight.toRight (r : HeldRight W X E C) : Right W X E C := ⟨r.holder, r.id, r.count, r.view.toLocal, r.observedAt⟩
 
-/-- The DEM state it stands for. -/
+/-- The Distributed Execution Model state it stands for. -/
 def State.toDEM (s : State W X U E C) : DEMState W X U E C :=
   ⟨s.k, fun c => (s.right c).map HeldRight.toRight, fun y => y ∈ s.issued, fun i => i ∈ s.forgotten⟩
 
@@ -530,7 +531,7 @@ theorem isExecutable_sound {M0 : RawState4 U E C} {names0 : List E} {k : EMState
     unfold payloadOf
     rw [dite_eq_left (show p.dual.channel ∈ k.M.1.L from hl)]
 
-/-- **Every computed transition is a CEM transition.** -/
+/-- **Every computed transition is a Concrete Execution Model transition.** -/
 theorem next_sound {ℓ : C → C → Prop} (hℓ : ∀ d d', ℓ d d') {M0 : RawState4 U E C} {names0 : List E}
     {s s' : State W X U E C} {c : Command W X U E C} (hn : ∀ e ∈ s.k.M.1.L, e ∈ namesOf names0 s.k.J)
     (h : s.next M0 names0 c = some s') : CEMStep ℓ M0 s.toDEM c.label s'.toDEM := by
@@ -703,7 +704,7 @@ theorem right_of_toDEM {s : State W X U E C} {cre : ExecutorIdentity U} {r : Rig
     (h : s.toDEM.right cre = some r) : ∃ r0, s.right cre = some r0 ∧ r0.toRight = r :=
   Option.map_eq_some_iff.1 h
 
-/-- **A refused command has no DEM transition.** -/
+/-- **A refused command has no Distributed Execution Model transition.** -/
 theorem refuses_sound {ℓ : C → C → Prop} {M0 : RawState4 U E C} {s : State W X U E C} {c : Command W X U E C}
     (h : s.refuses c = true) : ¬ ∃ s', DEMStep ℓ M0 s.toDEM c.label s' := by
   have commit : ∀ {cre w x n lw s'}, (match s.right cre with
@@ -783,7 +784,7 @@ theorem run_from {ℓ : C → C → Prop} (hℓ : ∀ d d', ℓ d d') {M0 : RawS
     refine ⟨rfl, hstep, run_from hℓ hv h0 ?_ hl⟩
     exact hs.trans (.single ⟨_, hstep⟩)
 
-/-- **A script that runs is a CEM run.** -/
+/-- **A script that runs is a Concrete Execution Model run.** -/
 theorem run_sound {ℓ : C → C → Prop} (hℓ : ∀ d d', ℓ d d') {M0 : RawState4 U E C} (hv : Valid4 M0) {names0 : List E}
     (h0 : ∀ e ∈ M0.1.L, e ∈ names0) {cs : List (Command W X U E C)} {ss : List (State W X U E C)}
     (h : run M0 names0 (initial M0) cs = some ss) : CoreRun ℓ M0 (traceOf (initial M0) cs ss) := by

@@ -1,8 +1,8 @@
 /-
-  Entelia-SEL — Realization run S5-H, Recovery (`spec/sel.md` SEL22)
+  Entelia-SEL — Realization run the recovery and confinement runs (`spec/sel.md`: the acceptance runs)
 
-  The generic Tool witness (SEL4, `ToolWitness`) and a caller, over a Worker failure, keyed
-  retries and a restore. A concrete CEM instance with two types, both Standard Programs: the
+  The generic Tool witness (the Tool contract, `ToolWitness`) and a caller, over a Worker failure, keyed
+  retries and a restore. A Concrete Execution Model instance with two types, both Standard Programs: the
   Tool witness with external semantics `𝓕_T(s, q, s', r) ⟺ s' = s + 1 ∧ r = 10·q` and effect
   class `nonRepeatable`, and a scripted caller (a witness choice, not an SEL concept) that
   writes `call(1, 5)`, `call(1, 5)` again (a keyed retry) and `call(1, 7)` (the same key for a
@@ -10,7 +10,7 @@
 
   The initial configuration has the caller `c` (`0`) and the Tool `t` (`1`) joined by one
   channel `e₀` (`c` holds `e₀⁺`, `t` holds `e₀⁻`): a configuration a provisioning reaches (run
-  S5-A shows provisioning by configuration). The run (24 CEM transitions):
+  the bootstrap run shows provisioning by configuration). The run (24 Concrete Execution Model transitions):
   1–3. `c` writes `call(1, 5)` and releases;
   4–5. `t` reads it and records `intent(5)` for `(e₀⁻, 1)`;
   6. the Worker fails after the external call: its right is revoked and nothing more is
@@ -24,12 +24,12 @@
      request is not recorded and nothing is written;
   22. a restore to the journal prefix of length `2`: only `c`'s first commit and `t`'s intent
      remain; the completion and everything after it are lost;
-  23–24. a new Worker declares uncertainty about the intent: `reply(1, uncertain)` (T3).
+  23–24. a new Worker declares uncertainty about the intent: `reply(1, uncertain)` (justified uncertainty).
 
   Computed on the run: `failed_no_result`, `retry_receipt`, `conflict_ignored`,
-  `restored_intent`, `uncertain_declared`. Applications of the general theorems: P-1
-  (`programs`), S-1 across the revoke and the restore (`typed_run`), and T0–T3 for the Tool on
-  its retained history at every prefix of the run (`tool_satisfies_contract_throughout`).
+  `restored_intent`, `uncertain_declared`. Applications of the general theorems: program refinement
+  (`programs`), type stability across the revoke and the restore (`typed_run`), and the Tool contract for
+  the Tool on its retained history at every prefix of the run (`tool_satisfies_contract_throughout`).
 -/
 
 import Entelia.SEL.Witness.Tool
@@ -209,7 +209,7 @@ theorem wellFormed : ∀ τ, (programOf τ).WellFormed
         simp at hs }
   | .tool => ToolWitness.wellFormed toolDec_enc (fun x => typeOf_single_enc ⟨.tool, x⟩) (fun _ _ _ _ _ h => h)
 
-/-- P-1 for this instance: the caller and the Tool are SEM types. -/
+/-- Program refinement for this instance: the caller and the Tool are Typed Program Model types. -/
 theorem programs : I.WellFormed := StandardProgram.programs_of_wellFormed programOf instance_program_eq wellFormed
 
 theorem keptFor_all : TypeKeptFor I (fun _ => True) :=
@@ -688,7 +688,7 @@ theorem step24 : CEMStep ℓ M0 s23 (.commit creT 1 7 0 lwT6) s24 :=
 theorem uncertain_declared : (observe k10 0).incoming e0p = sg unc1 ∧ k10.M.2.lookup 1 = some (toolEnc t2) :=
   ⟨by decide, by decide⟩
 
-/-! ## The run conforms: a typed CEM run (S-1), revoke and restore included -/
+/-! ## The run conforms: a typed Concrete Execution Model run (type stability), revoke and restore included -/
 
 def Conforming (c : ExecutorIdentity Nat) : Prop := c = creC ∨ c = creT
 
@@ -751,7 +751,7 @@ theorem conforming_run : StateMachine.Steps ⟨ConformingStep⟩ s0 s24 :=
   .step (conformingStep_of_not_commit step23 (fun _ _ _ _ _ h => by cases h)) <|
   .single (conformingStep_of_commit step24 rfl (τ := .tool) (st := t2) (by rw [ΛT9_data]; rfl) (tool_prog tool_conforms_6))
 
-/-- S-1 on the run, after the revoke and the restore: both executors hold data of the type of
+/-- Type stability on the run, after the revoke and the restore: both executors hold data of the type of
     their initial state. -/
 theorem typed_run : ∀ b c d, (identities M0 k10.J).executor b = some c → Conforming c → k10.M.2.lookup b = some d →
     ∃ d0 τ st, creationData M0 k10.J c = some d0 ∧ I.dec d0 = some ⟨τ, st⟩ ∧ True ∧
@@ -796,7 +796,7 @@ theorem runHypotheses : RunHypotheses ℓ M0 tr := ⟨coreRun, valid_M0, payload
 
 /-! ## The Tool contract on the run (an application of the general theorem) -/
 
-/-- **SEL4 T0–T3 on the run**: the Tool satisfies its contract on its retained history at every
+/-- **The Tool contract on the run**: the Tool satisfies its contract on its retained history at every
     prefix of the run, across the Worker failure and the restore
     (`ToolWitness.satisfies_contract_throughout`). -/
 theorem tool_satisfies_contract_throughout : SatisfiedThroughout (fun h => WT.tool.Contract h) creT tr := by

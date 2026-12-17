@@ -1,5 +1,6 @@
 /-
-  Entelia EM — Actor and execution (`spec/execution.md` E1, E2)
+  Entelia Atomic Execution Model — Actor and execution (`spec/execution.md`: the interface to the
+  Foundations, executions)
 
   The actor of a global step is read from the state before it; it is not new state.
   An execution of `a` is a nonempty global path whose every step is legal in turn and
@@ -22,7 +23,7 @@ def ownerOf (M : RawState4 U E C) (p : Endpoint E) : Option U :=
 def payloadOf (M : RawState4 U E C) (p : Endpoint E) : Option C :=
   if hp : p.channel ∈ M.1.L then some (M.1.h ⟨p, hp⟩) else none
 
-/-- E1: the actor of a step, read from the state before it.
+/-- The interface to the Foundations: the actor of a step, read from the state before it.
     `read p u v` reads resource `p` into the owner of `p̄`. -/
 def actor (M : RawState4 U E C) : GlobalStep U E C → Option U
   | .compute a _ => some a
@@ -34,12 +35,12 @@ def actor (M : RawState4 U E C) : GlobalStep U E C → Option U
   | .close e => ownerOf M ⟨e, .pos⟩
   | .terminate a => some a
 
-/-- E2: every step legal in the state before it, every actor `a`. -/
+/-- Executions: every step legal in the state before it, every actor `a`. -/
 def ExecutionPath (ℓ : C → C → Prop) (a : U) : RawState4 U E C → List (GlobalStep U E C) → Prop
   | _, [] => True
   | M, t :: w => LegalStep ℓ M t ∧ actor M t = some a ∧ ExecutionPath ℓ a (apply M t) w
 
-/-- E2 (execution): `Exec(M, a, ε, M')`. -/
+/-- Executions (execution): `Exec(M, a, ε, M')`. -/
 def Execution (ℓ : C → C → Prop) (M : RawState4 U E C) (a : U) (w : List (GlobalStep U E C))
     (M' : RawState4 U E C) : Prop :=
   w ≠ [] ∧ ExecutionPath ℓ a M w ∧ M' = applyPath M w

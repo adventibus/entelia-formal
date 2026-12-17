@@ -1,31 +1,34 @@
 /-
-  Entelia-Core — Contracts: theorem statements (`spec/core.md` C8.4)
+  Entelia-Core — Contracts: theorem statements (`spec/core.md`: theorem structure)
 
   The statements Core proves, as propositions, each for every program satisfying the named
-  contract (T3) under its stated composition conditions. None changes the execution
+  contract (justified uncertainty) under its stated composition conditions. None changes the execution
   semantics: every hypothesis is on the run, on a conforming executor's history, or a
   composition condition. A statement whose hypothesis fails is inapplicable; the run stays
   legal.
 
   Proved here, because they are projections of the contracts or combinations of their
-  hypotheses: R-4 (`additions_accepted`), persistent access (`persistent_access_of_retention`);
-  the R-4 shape of X1 for lookup and provisioning is `answer_accepted` (`Request.lean`).
-  V-1/V-2 (`ProvisioningCorrectness`, with SEM typed initialization) is proved in
-  `Contract/Proofs/Provisioning.lean`, V-2′ (`ChildCounterparts`) in `Contract/Proofs/Counterparts.lean`,
-  R-5/R-5′ (`DiscoveryCorrectness`) in `Contract/Proofs/Discovery.lean`, X4.1
-  (`EnvironmentDeliveryCorrectness`) in `Contract/Proofs/EnvironmentDelivery.lean`, X4.3 (`ObservedOwnership`) in
-  `Contract/Proofs/ObservedOwnership.lean`, R-1 (`RegistrationConsistency`) in `Contract/Proofs/Registration.lean`,
-  C6.4 steps 2–5 (`CompositionUnit`) in `Contract/Proofs/CompositionUnit.lean`, and C6.4 steps 1–5
+  hypotheses: accepted additions (`additions_accepted`), persistent access (`persistent_access_of_retention`);
+  the accepted additions shape of policy-conforming answers for lookup and provisioning is `answer_accepted`
+  (`Request.lean`). Provisioned child/V-2 (`ProvisioningCorrectness`, with Typed Program Model typed
+  initialization) is proved in `Contract/Proofs/Provisioning.lean`, counterparts and handover
+  (`ChildCounterparts`) in `Contract/Proofs/Counterparts.lean`, discovery by lookup/R-5′
+  (`DiscoveryCorrectness`) in `Contract/Proofs/Discovery.lean`, environment delivery
+  (`EnvironmentDeliveryCorrectness`) in `Contract/Proofs/EnvironmentDelivery.lean`, observed ownership
+  (`ObservedOwnership`) in `Contract/Proofs/ObservedOwnership.lean`, registry ownership consistency
+  (`RegistrationConsistency`) in `Contract/Proofs/Registration.lean`, the composition unit steps 2–5
+  (`CompositionUnit`) in `Contract/Proofs/CompositionUnit.lean`, and the composition unit steps 1–5
   (`SystemComposition`) in `Contract/Proofs/SystemComposition.lean`.
 
-  X1 is policy conformance only: the composition theorem
+  Policy-conforming answers is policy conformance only: the composition theorem
   finds the registry's and the provider's effect commits from their own ok-answers in their
   own retained histories, not from what the requester reads, and needs no request-answer
   association, message origin or authentication. The general message provenance result
-  (`Contract/Proofs/Origin.lean`) is a consequence of the CEM, kept apart and outside Core's import graph; Core does not use
-  it. Inherited and not restated: T2 (`commit_applicable`, `prescribed_name_realizability`), K7 for Stop
-  (`terminate_refused_open_view`, `ClosedObservedViewExact`), local naming R-3 (names are distinct because `entry` is a partial
-  map), refusal (a refused request needs nothing).
+  (`Contract/Proofs/Origin.lean`) is a consequence of the Concrete Execution Model, kept apart and outside
+  Core's import graph; Core does not use it. Inherited and not restated: result introduction
+  (`commit_applicable`, `prescribed_name_realizability`), executor lifecycle for Stop
+  (`terminate_refused_open_view`, `ClosedObservedViewExact`), local naming registry local invariant (names
+  are distinct because `entry` is a partial map), refusal (a refused request needs nothing).
 -/
 
 import Entelia.Core.Contract.Registry
@@ -91,11 +94,11 @@ def RunHypotheses (ℓ : C → C → Prop) (M0 : RawState4 U E C) (tr : List (Tr
 def NoMoveAfter (lw : List (LocalStep E C)) (j : Nat) (rs : List (Endpoint E)) : Prop :=
   ∀ (j' : Nat), ∀ t, j < j' → lw[j']? = some t → ∀ r ∈ rs, ¬ Moves r t
 
-/-! ## Registry (C5.2) -/
+/-! ## Registry (the registry contract) -/
 
-/-- C5.2, R-1 over the whole lifecycle, for a registry created at run time or in `M0`. With
-    canonical names for its commits and consistency in each, if the data it has before any
-    retained commit (its initial data) designates only endpoints it owns (the hypothesis on
+/-- The registry contract, registry ownership consistency over the whole lifecycle, for a registry created
+    at run time or in `M0`. With canonical names for its commits and consistency in each, if the data it has
+    before any retained commit (its initial data) designates only endpoints it owns (the hypothesis on
     the creating commit), then in every state every designated endpoint (entries and `Res`)
     is the registry's. -/
 def RegistrationConsistency {N K : Type} (ℓ : C → C → Prop) (M0 : RawState4 U E C) (R : Registry.Role N K E Msg) :
@@ -110,9 +113,9 @@ def RegistrationConsistency {N K : Type} (ℓ : C → C → Prop) (M0 : RawState
       (stateAt M0 tr j).k.M.2.lookup b = some d →
       ∀ p, Registry.Designates R d p → ownerOf (stateAt M0 tr j).k.M p = some b
 
-/-- C5.2, R-4 (additions only): on a history satisfying contract R, every entry a commit adds
-    comes from a read occurrence of `create` or `register` of that name, in that commit or an
-    earlier one, accepted by `Allow` at its read. Removals are free, so nothing is said of
+/-- The registry contract, accepted additions (additions only): on a history satisfying contract R, every
+    entry a commit adds comes from a read occurrence of `create` or `register` of that name, in that commit
+    or an earlier one, accepted by `Allow` at its read. Removals are free, so nothing is said of
     them. -/
 theorem additions_accepted {N K : Type} {π : Protocol E Msg} {ρE : EnvironmentInterpretation E C} {ℓ : C → C → Prop}
     {R : Registry.Role N K E Msg} {h : List (CommittedExecution E C)} (hc : Registry.Contract R π ρE ℓ h) :
@@ -128,13 +131,13 @@ theorem additions_accepted {N K : Type} {π : Protocol E Msg} {ρE : Environment
   · exact .inl ⟨κ, hq⟩
   · exact .inr hq
 
-/-- C5.2, R-5 and R-5′. A commit of the registry at `j`, with canonical names, executes a
-    lookup with effect steps `S`: a dup across the entry `q` and the transfer of the new end
-    `g` over `cb`. If nothing else in the commit moves `q̄`, `cb̄`, `g` or `ḡ`, then after the
-    commit the owner of `cb̄` at the commit holds `g`, and the owner of `q̄` at the commit holds
+/-- The registry contract, discovery by lookup and discovery of a retained peer. A commit of the registry at
+    `j`, with canonical names, executes a lookup with effect steps `S`: a dup across the entry `q` and the
+    transfer of the new end `g` over `cb`. If nothing else in the commit moves `q̄`, `cb̄`, `g` or `ḡ`, then
+    after the commit the owner of `cb̄` at the commit holds `g`, and the owner of `q̄` at the commit holds
     `ḡ`: the requester is connected to the actual counterpart of the entry by a channel
-    allocated in that commit. R-5′: if the service owns `q̄` at the commit (PeerRetained),
-    the requester is connected to it. -/
+    allocated in that commit. Discovery of a retained peer: if the service owns `q̄` at the commit
+    (PeerRetained), the requester is connected to it. -/
 def DiscoveryCorrectness {N K : Type} (ℓ : C → C → Prop) (M0 : RawState4 U E C) (R : Registry.Role N K E Msg) :
     Prop :=
   ∀ (tr : List (TraceStep W X U E C)) creR j Λ lw m cb g S n i i' q f σ creA creP,
@@ -146,15 +149,15 @@ def DiscoveryCorrectness {N K : Type} (ℓ : C → C → Prop) (M0 : RawState4 U
     OwnerIs M0 (stateAt M0 tr (j + 1)) creA g ∧ OwnerIs M0 (stateAt M0 tr (j + 1)) creP g.dual ∧
       g.channel ∉ (stateAt M0 tr j).k.M.1.L
 
-/-! ## Provider (C4.2) -/
+/-! ## Provider (the provider contract) -/
 
-/-- C4.2, V-1 and V-2. A commit of the provider at `j`, with canonical names, has effect steps
-    `S` for a request: the spawn of data `v` with spawn end `q`. After the commit the child
-    `b` (the owner of `q̄`) is new, has data `v`, and owns exactly `q̄`, its access ends and
-    `h`. Two facts about `v` are kept apart: `Prov` allowed it (the policy, from contract P),
-    and it is a typed initial state of the SEM instance `I` (`TypedInitialData`, S-2), which comes
-    from the provider's commit conforming with a type of `T` whose children are typed (SEM
-    clause 4, `ChildrenTypedFor`), not from P. -/
+/-- The provider contract, provisioned child and initial capabilities of a child. A commit of the provider
+    at `j`, with canonical names, has effect steps `S` for a request: the spawn of data `v` with spawn end
+    `q`. After the commit the child `b` (the owner of `q̄`) is new, has data `v`, and owns exactly `q̄`, its
+    access ends and `h`. Two facts about `v` are kept apart: `Prov` allowed it (the policy, from contract P),
+    and it is a typed initial state of the Typed Program Model instance `I` (`TypedInitialData`, typed
+    creation), which comes from the provider's commit conforming with a type of `T` whose children are typed
+    (Typed Program Model clause 4, `ChildrenTypedFor`), not from P. -/
 def ProvisioningCorrectness (I : Instance E C) (T : I.T → Prop) (M0 : RawState4 U E C) (env : EnvironmentClause E C)
     (P : Provider.Role E Msg) : Prop :=
   ∀ (tr : List (TraceStep W X U E C)) creP j Λ lw m ρ Ns S i q v acc hand,
@@ -168,15 +171,16 @@ def ProvisioningCorrectness (I : Instance E C) (T : I.T → Prop) (M0 : RawState
       ∀ r, ownerOf (stateAt M0 tr (j + 1)).k.M r = some b ↔
         r = q.dual ∨ (∃ a ∈ acc, r = a.childEnd) ∨ (∃ hd, hand = some hd ∧ r = hd.childEnd)
 
-/-- C4.2, V-2′. Under the no-later-move condition on `q`, `g` and the far access ends, the
-    counterparts of the child's endpoints at the end of the creating commit are: of `q̄`, the
-    provider; of `h`, the owner of `ρ̄` at the commit; of the access end for `k`, the owner of
+/-- The provider contract, counterparts and handover. Under the no-later-move condition on `q`, `g` and the
+    far access ends, the counterparts of the child's endpoints at the end of the creating commit are: of
+    `q̄`, the provider; of `h`, the owner of `ρ̄` at the commit; of the access end for `k`, the owner of
     `k̄` at the commit. The condition also keeps `k̄` and `ρ̄` in place within the commit (they
     move only if the provider holds them).
 
     For `h`, the transfer of `g` over `ρ` gives `g` to the owner of `ρ̄` at that step; it is
-    still theirs after the commit only if no later step moves `g`, in `S` or not: in a self-request the provider receives `g` and an access step of
-    `S` with `k = q` may transfer it on to the child (`NoMoveAfter`). -/
+    still theirs after the commit only if no later step moves `g`, in `S` or not: in a self-request the
+    provider receives `g` and an access step of `S` with `k = q` may transfer it on to the child
+    (`NoMoveAfter`). -/
 def ChildCounterparts (ℓ : C → C → Prop) (M0 : RawState4 U E C) (env : EnvironmentClause E C) (P : Provider.Role E Msg) :
     Prop :=
   ∀ (tr : List (TraceStep W X U E C)) creP j Λ lw m ρ Ns S i q v acc hand,
@@ -191,18 +195,18 @@ def ChildCounterparts (ℓ : C → C → Prop) (M0 : RawState4 U E C) (env : Env
     (∀ hd cb, hand = some hd → ρ = some cb → NoMoveAfter lw hd.transferIndex [hd.requesterEnd] →
       ∀ cre, OwnerIs M0 s cre cb.dual → OwnerIs M0 s' cre hd.requesterEnd)
 
-/-! ## Environments (C6.1, C6.2) -/
+/-! ## Environments (the initial environment contract, environment statements) -/
 
-/-- C6.2 X4.1, historical delivery correctness. A delivery commit of `A` at `j` with canonical
-    names gives the child `d` over `g`. For inheritance or substitution through `r`, if `R`
-    owns `r̄` at the commit; for Self or framing (`r = none`), with `R = A`. If nothing else in
+/-- Environment statements environment delivery, historical delivery correctness. A delivery commit of `A`
+    at `j` with canonical names gives the child `d` over `g`. For inheritance or substitution through `r`,
+    if `R` owns `r̄` at the commit; for Self or framing (`r = none`), with `R = A`. If nothing else in
     the commit moves `d`, `d̄` or `g`, then right after it `R` owns `d̄` and the owner of `ḡ`
     at the commit owns `d`.
 
     The second fact needs `ḡ` to stay in place in that commit:
     if `A` itself holds `ḡ`, it may transfer `ḡ` away before it transfers `d` over `g`, and
     `d` then goes to the new owner. If `B ≠ A`, `A` cannot move `ḡ`; in general it is the
-    part of H3 (`B` keeps `h = ḡ`) this commit needs. C6.2 claims only the first fact. -/
+    part of H3 (`B` keeps `h = ḡ`) this commit needs. Environment statements claims only the first fact. -/
 def EnvironmentDeliveryCorrectness (ℓ : C → C → Prop) (M0 : RawState4 U E C) (π : Protocol E Msg) : Prop :=
   ∀ (tr : List (TraceStep W X U E C)) creA creR creB j Λ lw g r d,
     RunHypotheses ℓ M0 tr → CanonicalNamesFor creA tr → CommitsAt tr j creA Λ lw → EnvironmentDelivery π g r d lw →
@@ -214,9 +218,9 @@ def EnvironmentDeliveryCorrectness (ℓ : C → C → Prop) (M0 : RawState4 U E 
     OwnerIs M0 (stateAt M0 tr (j + 1)) creR d.dual ∧
       ((∀ t ∈ lw, ¬ Moves g.dual t) → OwnerIs M0 (stateAt M0 tr (j + 1)) creB d)
 
-/-- C6.2 X4.2, persistent access at `j`: from the delivery (after `jd`) `R` keeps `d̄` and `B`
-    holds `d`, and from `B`'s acceptance (after `ja`) its RegistryRef is `Endpoint(d)`. These
-    are hypotheses, not contracts. -/
+/-- Environment statements environment retention, persistent access at `j`: from the delivery (after `jd`)
+    `R` keeps `d̄` and `B` holds `d`, and from `B`'s acceptance (after `ja`) its RegistryRef is
+    `Endpoint(d)`. These are hypotheses, not contracts. -/
 theorem persistent_access_of_retention {M0 : RawState4 U E C} {ρE : EnvironmentInterpretation E C}
     {tr : List (TraceStep W X U E C)} {creB creR : ExecutorIdentity U} {d : Endpoint E} {jd ja j : Nat}
     (hR : HoldsDuring M0 tr creR d.dual (jd + 1) j) (hB : HoldsDuring M0 tr creB d (jd + 1) j)
@@ -231,17 +235,17 @@ theorem persistent_access_of_retention {M0 : RawState4 U E C} {ρE : Environment
   exact ⟨b, dB, hb, hdB, href j ha (Nat.le_refl _) b dB hb hdB, ho,
     hR j (by omega) (Nat.le_refl _)⟩
 
-/-- C6.2 X4.3, observed return. If a view of `B` under a held right contains `d̄`, then `B`
-    owns `d̄` in the actual state (with canonical names), so its persistent access to any
+/-- Environment statements observed ownership, observed return. If a view of `B` under a held right contains
+    `d̄`, then `B` owns `d̄` in the actual state (with canonical names), so its persistent access to any
     other registry through `d` fails. The converse does not hold. -/
 def ObservedOwnership (ℓ : C → C → Prop) (M0 : RawState4 U E C) : Prop :=
   ∀ (tr : List (TraceStep W X U E C)) creB j r (p : Endpoint E),
     RunHypotheses ℓ M0 tr → CanonicalNamesFor creB tr → (stateAt M0 tr j).right creB = some r →
     r.view.owned p → OwnerIs M0 (stateAt M0 tr j) creB p
 
-/-! ## The composition unit (C6.4) -/
+/-! ## The composition unit -/
 
-/-- The composition conditions of C6.4 after binding: `A` (holding `cb̄` at `j2`) requests `B`
+/-- The composition conditions of the composition unit after binding: `A` (holding `cb̄` at `j2`) requests `B`
     from `P`: at `j2` `P` provisions with `Pending(h)` and hands `g` to `A`; at `j4` `A`
     delivers `d` into `R` (inheritance through `r`, or framing with `R = A`); at `j5` `B`,
     still pending, becomes ready. H1: `A` keeps `g`; H2: no `env` occurrence on `g` from the
@@ -254,13 +258,13 @@ def CompositionHypotheses (M0 : RawState4 U E C) (π : Protocol E Msg) (ρE : En
     (tr : List (TraceStep W X U E C)) (creA creP creB creR : ExecutorIdentity U) (j2 j4 j5 j : Nat)
     (cb : Endpoint E) (v : C) (hd : Provider.Handover E) (d : Endpoint E) : Prop :=
   j2 < j4 ∧ j4 < j5 ∧ j5 < j ∧
-  -- provisioning (V-1, V-2) with E3
+  -- provisioning (provisioned child, initial capabilities of a child) with a requester's choice of environment
   (∃ ΛP lwP m S i q acc, CommitsAt tr j2 creP ΛP lwP ∧
     Provider.ProvisioningEffect (ProvisioningEnvironment ρE) P m (some cb) [hd.requesterEnd] ΛP lwP S i q v acc (some hd) ∧
     ρE.registryRef v = some (.pending hd.childEnd) ∧ NoEnvironmentMessageOn π hd.requesterEnd lwP ∧
     NoOtherMove lwP S (Provider.providerEnds q acc (some hd) ++ [cb.dual]) ∧
     OwnerIs M0 (stateAt M0 tr (j2 + 1)) creB q.dual) ∧
-  -- delivery (C6.1 E3) with H1 and H2
+  -- delivery (the initial environment contract a requester's choice of environment) with H1 and H2
   HoldsDuring M0 tr creA hd.requesterEnd (j2 + 1) j ∧
   (∃ ΛA lwA r, CommitsAt tr j4 creA ΛA lwA ∧ EnvironmentDelivery π hd.requesterEnd r d lwA ∧
     DeliveryUndisturbed lwA hd.requesterEnd r d ∧
@@ -277,7 +281,7 @@ def CompositionHypotheses (M0 : RawState4 U E C) (π : Protocol E Msg) (ρE : En
   HoldsDuring M0 tr creR d.dual (j4 + 1) j ∧ HoldsDuring M0 tr creB d (j4 + 1) j ∧
   RegistryRefKept M0 ρE tr creB j5 j
 
-/-- The conclusion of C6.4 at `j`: `B` was created with the data `v` that `Prov` allowed, `A`
+/-- The conclusion of the composition unit at `j`: `B` was created with the data `v` that `Prov` allowed, `A`
     holds `g` with `ḡ = h` held by `B`, and `B` has persistent access to `R` through the
     endpoint `A` delivered. -/
 def CompositionConclusion (M0 : RawState4 U E C) (ρE : EnvironmentInterpretation E C) (tr : List (TraceStep W X U E C))
@@ -287,7 +291,7 @@ def CompositionConclusion (M0 : RawState4 U E C) (ρE : EnvironmentInterpretatio
   OwnerIs M0 (stateAt M0 tr j) creA hd.requesterEnd ∧ OwnerIs M0 (stateAt M0 tr j) creB hd.childEnd ∧
   PersistentAccess M0 ρE (stateAt M0 tr j) creB creR d
 
-/-- C6.4, steps 2–5 as one theorem (provisioning, handover, delivery, acceptance): with `A`
+/-- The composition unit, steps 2–5 as one theorem (provisioning, handover, delivery, acceptance): with `A`
     holding `cb̄` at `j2`, the composition conditions give the conclusion. -/
 def CompositionUnit (ℓ : C → C → Prop) (M0 : RawState4 U E C) (π : Protocol E Msg)
     (ρE : EnvironmentInterpretation E C) (P : Provider.Role E Msg) : Prop :=
@@ -301,7 +305,7 @@ def CompositionUnit (ℓ : C → C → Prop) (M0 : RawState4 U E C) (π : Protoc
   Each is a hypothesis on one party's behaviour, stated without presupposing the ownership it
   is used for: retention says "once held, kept", and the registry and provider conditions
   quantify over the commits of their histories that execute the request in question; the
-  theorem finds those commits from the roles' own ok-answers (X1). -/
+  theorem finds those commits from the roles' own ok-answers (policy-conforming answers). -/
 
 /-- Retention: whenever `cre` owns `p` at some state up to `j2`, it owns it from then to
     `j2`. It does not say that `cre` ever owns `p`. -/
@@ -319,8 +323,8 @@ def KeptByHolder (M0 : RawState4 U E C) (tr : List (TraceStep W X U E C)) (p : E
 /-- The composition conditions on every commit of the registry's history `h` that executes
     the lookup `m` received through `cb` with result `[gL]`: the requester `A` holds `c = cb̄`
     at the commit's start; the service `P` holds the far end of every entry of the looked-up
-    name in the commit's tables (R-5′, PeerRetained); and nothing outside the lookup's
-    effect steps moves `q̄`, `cb̄`, `gL` or `ḡL` (the no-later-move condition of R-5).
+    name in the commit's tables (discovery of a retained peer, PeerRetained); and nothing outside the lookup's
+    effect steps moves `q̄`, `cb̄`, `gL` or `ḡL` (the no-later-move condition of discovery by lookup).
     Excluded: lookups executed while the requester does not hold its end, or while the
     service does not hold its entry. -/
 def LookupConditions {N K : Type} (M0 : RawState4 U E C) (Rg : Registry.Role N K E Msg)
@@ -336,10 +340,10 @@ def LookupConditions {N K : Type} (M0 : RawState4 U E C) (Rg : Registry.Role N K
 
 /-- The composition conditions on every commit of the provider's history `h` that provisions
     for `m` received through `cb` with result `[g]`: it comes at or after `jL`, the point at
-    which discovery is observed (temporal order); the provider's choices: environment E3
-    (`Pending(h)`), no `env` occurrence on `g` (H2 in the provisioning commit), and the
-    no-later-move conditions of V-2′. Excluded: provisioning through the bound channel before
-    discovery is observed, in particular in the lookup commit itself (a registry that is also
+    which discovery is observed (temporal order); the provider's choices: environment a requester's choice
+    of environment (`Pending(h)`), no `env` occurrence on `g` (H2 in the provisioning commit), and the
+    no-later-move conditions of counterparts and handover. Excluded: provisioning through the bound channel
+    before discovery is observed, in particular in the lookup commit itself (a registry that is also
     the provider may transfer `g` over `ḡL` before handing `gL` to the requester, and `g` then
     does not reach the requester). -/
 def ProvisioningConditions (π : Protocol E Msg) (ρE : EnvironmentInterpretation E C)
@@ -352,22 +356,23 @@ def ProvisioningConditions (π : Protocol E Msg) (ρE : EnvironmentInterpretatio
     NoOtherMove c.steps S (Provider.providerEnds q acc (some hd) ++ acc.map (fun a => a.k.dual) ++ [cb.dual]) ∧
     NoMoveAfter c.steps hd.transferIndex [hd.requesterEnd]
 
-/-- C6.4, steps 1–5 as one theorem (discovery, provisioning, environment), from the roles'
+/-- The composition unit, steps 1–5 as one theorem (discovery, provisioning, environment), from the roles'
     contracts at the observation points and the proved role theorems:
     1. discovery: the registry's history retained at `jL` has an ok-answer `[gL]` to
-       `lookup(nL)` through `cb0`; X1 gives the accepted read (`Allow`) and a commit
-       executing the lookup, and R-5 with R-5′ give `gL` to `A` and `ḡL` to `P`, allocated
-       there;
+       `lookup(nL)` through `cb0`; policy-conforming answers gives the accepted read (`Allow`) and a commit
+       executing the lookup, and discovery by lookup with discovery of a retained peer give `gL` to `A` and
+       `ḡL` to `P`, allocated there;
     2. provisioning: the provider's history retained at `jP` has an ok-answer `[g]` to `mP`
-       through `ḡL`; X1 gives the accepted read (`P.accepts`) and a provisioning commit at
-       `j2 < jP` with handover `g`, and V-1, V-2, V-2′ give the child, its data `v` (allowed
-       by `Prov`, typed by SEM), `A` holding `g` and the child holding `ḡ = h`;
+       through `ḡL`; policy-conforming answers gives the accepted read (`P.accepts`) and a provisioning
+       commit at `j2 < jP` with handover `g`, and provisioned child, initial capabilities of a child,
+       counterparts and handover give the child, its data `v` (allowed by `Prov`, typed by the Typed Program
+       Model), `A` holding `g` and the child holding `ḡ = h`;
     3. environment: `A` delivers `d` over `g` at `j4 ≥ jP`, the executor `B` holding `h` at
        `j5` accepts, and with the retention hypotheses `CompositionUnit` applies.
     Discovery feeds provisioning: the provisioning commit comes at or after `jL`
     (`ProvisioningConditions`), so after the lookup commit `jR < jL`; `A` received `gL` there
-    (R-5) and keeps it to `jP` (retention), so it holds `gL` when `P` executes, which is what
-    V-2′ needs to give `g` to `A`. No ownership that a step derives is assumed again, and
+    (discovery by lookup) and keeps it to `jP` (retention), so it holds `gL` when `P` executes, which is what
+    counterparts and handover needs to give `g` to `A`. No ownership that a step derives is assumed again, and
     nothing is said of who wrote a request or reads an answer. -/
 def SystemComposition {N K : Type} (I : Instance E C) (T : I.T → Prop) (M0 : RawState4 U E C)
     (π : Protocol E Msg) (ρE : EnvironmentInterpretation E C) (Rg : Registry.Role N K E Msg) (P : Provider.Role E Msg) : Prop :=

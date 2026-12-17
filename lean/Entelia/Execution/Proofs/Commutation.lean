@@ -1,12 +1,12 @@
 /-
-  Entelia EM — Proofs: commutation of executions with disjoint footprints
-  (`spec/execution.md` E14, E-F5)
+  Entelia Atomic Execution Model — Proofs: commutation of executions with disjoint footprints
+  (`spec/execution.md`: locality of steps, commutation of disjoint executions)
 
   Two executions from one state, each with every step's footprint in its own domain, the two
   domains disjoint: each is an execution after the other, and both orders reach the same state.
   A name of the first domain is changed only by the first execution, and agrees with its result
-  in both orders (E-F1, E-F2); a name outside it is changed at most by the second, and agrees
-  with the second's result in both orders. Disjointness is sufficient, not necessary.
+  in both orders (locality of a step, frame of a step); a name outside it is changed at most by the second,
+  and agrees with the second's result in both orders. Disjointness is sufficient, not necessary.
 
   `read_write_order` (the counterexample): a write and a recorded read on one payload, steps of
   two executors, are legal in one order only.
@@ -84,8 +84,8 @@ theorem path_transfer {ℓ : C → C → Prop} {a : U} {D : Domain U E} {M M' : 
   have hd0 := hd k t hk
   exact ⟨fun e h1 h2 => hd0.1 e h1 ((c1 e).1 h2), fun x h1 h2 => hd0.2 x h1 ((c2 x).1 h2)⟩
 
-/-- E-F5: two executions from `M`, each with every step's footprint in its own domain, the two
-    domains disjoint, are executions in both orders, and both orders reach the same state. -/
+/-- Commutation of disjoint executions: two executions from `M`, each with every step's footprint in its own
+    domain, the two domains disjoint, are executions in both orders, and both orders reach the same state. -/
 theorem executions_commute {ℓ : C → C → Prop} {a1 a2 : U} {D1 D2 : Domain U E}
     [DecidablePred D1.channels] [DecidablePred D1.executors]
     {M : RawState4 U E C} {w1 w2 : List (GlobalStep U E C)}

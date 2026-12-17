@@ -1,9 +1,9 @@
 /-
-  Entelia EM — Proofs: identity invariants of a legal history (stage E-L4)
+  Entelia Atomic Execution Model — Proofs: identity invariants of a legal history (stage theorem proofs)
 
   A legal history from a valid `M0` replays to a valid state whose identities are defined
   exactly on the live executors and channels and are injective. `IdentitiesValid` and `AllocatedBefore` are
-  proof-internal predicates; they add nothing to the EM.
+  proof-internal predicates; they add nothing to the Atomic Execution Model.
 -/
 
 import Entelia.Execution.Proofs.Reachability
@@ -278,7 +278,7 @@ theorem validE_of_legalHistory (hv : Valid4 M0) {k : EMState U E C} (hJ : LegalH
   rw [hr] at hv' h1 h3
   exact ⟨hv', hJ, hr, hg, h1, h2, h3, h4⟩
 
-/-- E-S1 (preservation). -/
+/-- Preservation of validity (preservation). -/
 theorem validity_preserved : ValidityPreserved ℓ M0 := by
   intro hv k k' ⟨_, hJ, hr, hg, _⟩ hst
   have hr' : replayFrom M0 k.J = k.M := hr
@@ -306,7 +306,7 @@ theorem validity_preserved : ValidityPreserved ℓ M0 := by
   · exact validE_of_legalHistory hv (legalFrom_take m hJ) rfl
       (fun j hj => Nat.le_succ_of_le (hg j (List.mem_of_mem_take hj)))
 
-/-- E-S2 (safety). -/
+/-- Validity of reachable states (safety). -/
 theorem reachable_valid : ReachableValid ℓ M0 := by
   intro hv k hk
   unfold EMReachable at hk
@@ -317,13 +317,13 @@ theorem reachable_valid : ReachableValid ℓ M0 := by
   | refl => exact id
   | step hst _ ih => exact fun h => ih (validity_preserved hv _ _ h hst)
 
-/-- E-D1 (replay). -/
+/-- Replay correctness (replay). -/
 theorem replay_correct : ReplayCorrect ℓ M0 := by
   intro hv k hk
   obtain ⟨_, hJ, hr, _⟩ := reachable_valid hv k hk
   exact ⟨hJ, hr⟩
 
-/-- E-D2 (prefix restore). -/
+/-- Restore correctness (prefix restore). -/
 theorem restore_correct : RestoreCorrect ℓ M0 := by
   intro hv k k' i hk hres
   refine ⟨validity_preserved hv k k' hk (Or.inr (Or.inr ⟨i, hres⟩)), legalFrom_take i hk.2.1, ?_⟩

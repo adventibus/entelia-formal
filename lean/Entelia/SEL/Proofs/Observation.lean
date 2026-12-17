@@ -1,10 +1,10 @@
 /-
-  Entelia-SEL — Proofs: observation through another executor (`spec/sel.md` SEL20)
+  Entelia-SEL — Proofs: observation through another executor (`spec/sel.md`: the theorems of the library)
 
   `observed_fact_held : ObservedFactHeld …`, the stated proposition. By induction on the
   observer's commits: a fact new in a commit is told by a message it reads, which another
-  executor wrote strictly earlier (`read_written_earlier`, G5); a fact already in the view was in
-  the data at the end of the previous commit (`Linked`) or in the creation data.
+  executor wrote strictly earlier (`read_written_earlier`, message provenance); a fact already in the view
+  was in the data at the end of the previous commit (`Linked`) or in the creation data.
 
   `write_owner`: a write through `p` is by the executor that owns `p` at the commit's start, as
   `read_owner` for reads.

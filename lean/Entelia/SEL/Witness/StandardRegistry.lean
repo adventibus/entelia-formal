@@ -1,19 +1,20 @@
 /-
-  Entelia-SEL — Witness: the standard registry (`spec/sel.md` SEL5.2–SEL5.5)
+  Entelia-SEL — Witness: the standard registry (`spec/sel.md`: the standard registry to member migration)
 
   A program that satisfies the standard registry contract (`StandardRegistry.Contract`: admin
   authority provenance, grounded resolve answers, the forward rule with fresh keys and the
   record `F`, the member record, and the migration rules), for any policies and message
   decoders, on every history linked from data with no outstanding forward.
 
-  The program is a Standard Program (Core C9) restricted to commits that end with no pending
-  request (`registryProgram`: the C9 translation and `Cleared`). The contract asks several
-  effects to be in the commit that reads their request: the dup of `grantAdmin`, a forward,
-  passing an upstream answer, a member notice, an Attach. A C9 translation may take in
+  The program is a Standard Program (the Standard Program Model) restricted to commits that end with no
+  pending request (`registryProgram`: the Standard Program Model translation and `Cleared`). The contract
+  asks several effects to be in the commit that reads their request: the dup of `grantAdmin`, a forward,
+  passing an upstream answer, a member notice, an Attach. A Standard Program Model translation may take in
   requests and stop with no transition, so a request kept in the state could be acted on in a
   later commit. A commit of this program instead ends with no pending request, so such a
   request is acted on, or dropped, in the commit that read it. The restriction reads only the
-  final Compute, so the program is an SEM program whenever the C9 program is (P-1).
+  final Compute, so the program is a Typed Program Model program whenever the Standard Program Model program
+  is (program refinement).
 
   Choices of this witness, not SEL requirements:
   * one pending request per commit (`RegistryWork`: a resolve, an upstream answer, a
@@ -21,9 +22,9 @@
   * register is taken in at intake through an admin end (`n ∉ dom D`, `f` owned and not
     reserved), with its description, and answered `ok` in the same commit; unregister and lookup
     act on the table; Create through an admin end spawns the child with an initial state its
-    provider part's `Prov` admits (environment clause E0 or E1), records the spawn end under `n`
-    with the request's description, and answers `ok` (Core C5.1, reusing the Generic Registry's
-    Create fragment); a `leave` notice removes the member record (m2);
+    provider part's `Prov` admits (environment clause: a self environment or the creator's environment),
+    records the spawn end under `n` with the request's description, and answers `ok` (the Generic Registry,
+    reusing the Generic Registry's Create fragment); a `leave` notice removes the member record (m2);
   * resolve: a fresh local binding (a dup across the entry, the new end moved over `ρ`), not
     found, refused, or a forward through the environment end with the key `key(nextKey)` from a
     counter; an upstream answer for a recorded forward is passed on (a binding by moving the
@@ -276,11 +277,12 @@ def dropAliases (e : Endpoint E) (table : List (N × Endpoint E)) : List (N × E
 def listing (φ : N → Option Dsc → Bool) (x : StandardRegistryState N E Msg Key Dsc) : List (N × Option Dsc) :=
   (x.table.map (fun t => (t.1, findKey t.1 x.descriptions))).filter (fun t => φ t.1 t.2)
 
-/-- Core's Create (C5.1) of a request `m` read through the admin end `ρ`: `n ∉ dom D`, a spawn
+/-- Core's Create (the Generic Registry) of a request `m` read through the admin end `ρ`: `n ∉ dom D`, a spawn
     end not reserved, initial data `v` that the provider part's `Prov` admits with no grant and
-    no handover, under environment clause E0 or E1 (`CreationEnvironment`); the entry
-    `(n, ⟨e, σ⟩)` with the request's description and its registration record, then `ok`. The
-    steps are the Generic Registry's Create fragment (`GenericRegistry.createSteps`). -/
+    no handover, under environment clause: a self environment or the creator's environment
+    (`CreationEnvironment`); the entry `(n, ⟨e, σ⟩)` with the request's description and its registration
+    record, then `ok`. The steps are the Generic Registry's Create fragment (`GenericRegistry.createSteps`).
+    -/
 def CreateTransition (Λ : LocalView E C) (x : StandardRegistryState N E Msg Key Dsc) (o : List (LocalStep E C))
     (x' : StandardRegistryState N E Msg Key Dsc) : Prop :=
   ∃ ρ m n j κ v e σ δ, x.pending = some (.create ρ m n j) ∧ W.request m = some (.create n κ) ∧
@@ -333,7 +335,7 @@ def Transition (Λ : LocalView E C) (x : StandardRegistryState N E Msg Key Dsc) 
     (x' : StandardRegistryState N E Msg Key Dsc) : Prop :=
   W.BaseTransition Λ x o x' ∨ W.ServiceTransition Λ x o x'
 
-/-- SEL5.2: the standard registry as a Standard Program (C9) for type `τ` of instance `I`. -/
+/-- The standard registry(the Standard Program Model) for type `τ` of instance `I`. -/
 def program (I : Instance E C) (τ : I.T) : StandardProgram I τ where
   X := StandardRegistryState N E Msg Key Dsc
   Control := Unit
@@ -355,7 +357,7 @@ def program (I : Instance E C) (τ : I.T) : StandardProgram I τ where
 def Cleared (w : List (LocalStep E C)) : Prop :=
   ∀ d, w.getLast? = some (.compute d) → ∀ x, W.decode d = some x → x.pending = none ∧ x.reads = 0
 
-/-- The program of the standard registry type: the C9 translation, restricted to local
+/-- The program of the standard registry type: the Standard Program Model translation, restricted to local
     executions that end with no pending request. -/
 def registryProgram (I : Instance E C) (τ : I.T) (Λ : LocalView E C) (w : List (LocalStep E C)) : Prop :=
   (W.program I τ).Translation Λ w ∧ W.Cleared w
@@ -1778,7 +1780,7 @@ variable (hget : ∀ x, W.decode (W.enc x) = some x) (hM : W.Messages) {d0 : Mes
   (hB : ∀ c ∈ h, W.registryProgram I τ c.view c.steps)
 include hget hM h0 hinit hl hB
 
-/-- SEL5.2 admin authority provenance (`AdminAdded`) for the witness. -/
+/-- The standard registry admin authority provenance (`AdminAdded`) for the witness. -/
 theorem admin_added : W.registry.AdminAdded h := by
   intro cm hcm Λ' e hv he
   obtain ⟨k, hk⟩ := List.mem_iff_getElem?.1 hcm
@@ -1794,7 +1796,7 @@ theorem admin_added : W.registry.AdminAdded h := by
     obtain ⟨j, hj⟩ := commit_index_of_mem F hw hd
     exact ⟨p, (admin_iff hx0 _).2 ha, ⟨μ, hm, hr⟩, j, f, σ, hj, rfl⟩
 
-/-- SEL5.4 the member record (`MemberRecord`) for the witness. -/
+/-- The member record (`MemberRecord`) for the witness. -/
 theorem member_record : W.registry.MemberRecord h := by
   intro cm hcm Λ' e hv
   obtain ⟨k, hk⟩ := List.mem_iff_getElem?.1 hcm
@@ -1826,8 +1828,8 @@ theorem member_record : W.registry.MemberRecord h := by
       exact .inr (.inl ⟨μ, hn', hr⟩)
 
 
-/-- SEL5.3, Pv2 for the witness's own answers (`ResolveGrounded`): every ok-reply through a service
-    end answers a resolve read through it and accepted, with the result relation. -/
+/-- Hierarchical resolution, Pv2 for the witness's own answers (`ResolveGrounded`): every ok-reply through a
+    service end answers a resolve read through it and accepted, with the result relation. -/
 theorem resolve_grounded : W.registry.ResolveGrounded h := by
   intro cb mo κ r hwo hr
   change W.protocol.reply mo.message = some (κ, .ok r) at hr
@@ -1910,7 +1912,7 @@ theorem resolve_grounded : W.registry.ResolveGrounded h := by
   · rw [hM.service_reply hsv] at hr; cases hr
 
 
-/-- SEL5.3 step 2 and the record `F` (`ForwardRule`) for the witness. -/
+/-- Hierarchical resolution step 2 and the record `F` (`ForwardRule`) for the witness. -/
 theorem forward_rule : W.registry.ForwardRule h := by
   refine ⟨fun cm hcm => ?_, ?_⟩
   · obtain ⟨k, hk⟩ := List.mem_iff_getElem?.1 hcm
@@ -2143,9 +2145,9 @@ theorem detach_transfer : W.registry.DetachTransfer h := by
     simp only [ne_eq, decide_eq_true_eq] at this
     exact this (F.table n e hn)
 
-/-- **SEL5.2–SEL5.5 (the standard registry contract) for the witness**, on every linked history of
-    its commits from initial data (Core C9 `Init`: no pending request, no outstanding forward, no
-    migration request, offer or consent received). -/
+/-- **The standard registry to member migration (the standard registry contract) for the witness**, on every
+    linked history of its commits from initial data (the Standard Program Model `Init`: no pending request,
+    no outstanding forward, no migration request, offer or consent received). -/
 theorem satisfies_contract : W.registry.Contract h where
   admin := admin_added hget hM h0 hinit hl hB
   resolve := resolve_grounded hget hM h0 hinit hl hB
@@ -2211,8 +2213,8 @@ theorem transition_agree (hobs : W.Observable) {Λ1 Λ2 : LocalView E (MessageMu
   · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr ⟨ρ, m, n, j, κ, v, e, σ, δ, hp, hq, hd, hn, hr,
       hobs.prov _ _ (GenericProvider.agree_with_data hA _) _ _ _ _ hprov, henv, hx, hox⟩))))))))
 
-/-- C9 validity of the standard registry witness: the encoding decodes and is typed, the policies
-    are observable, and the provider part's `Prov` admits only typed initial data (as for Core's
+/-- The Standard Program Model validity of the standard registry witness: the encoding decodes and is typed,
+    the policies are observable, and the provider part's `Prov` admits only typed initial data (as for Core's
     Generic Registry). Its transitions read nothing; only a Create spawns. -/
 theorem wellFormed (hget : ∀ x, W.decode (W.enc x) = some x) (hty : ∀ x, typeOf I (W.enc x) = some τ)
     (hobs : W.Observable) (hinit : ∀ Λ r m v ks, W.providerRole.prov Λ r m v ks → TypedInitialData I v) :
@@ -2243,7 +2245,7 @@ theorem wellFormed (hget : ∀ x, W.decode (W.enc x) = some x) (hty : ∀ x, typ
     exact hinit _ _ _ _ _ hprov
   no_read Λ x o x' p u v T := (transition_steps T).2 p u v
 
-/-- The registry program's relation is observable: P-1 for the translation, and `Cleared` reads
+/-- The registry program's relation is observable: program refinement for the translation, and `Cleared` reads
     only the steps. -/
 theorem registryProgram_agree_iff (hV : (W.program I τ).WellFormed) {Λ1 Λ2 : LocalView E (MessageMultiset Msg)}
     (h : Λ1.Agree Λ2) (w : List (LocalStep E (MessageMultiset Msg))) :
@@ -2251,18 +2253,18 @@ theorem registryProgram_agree_iff (hV : (W.program I τ).WellFormed) {Λ1 Λ2 : 
   unfold registryProgram
   rw [StandardProgram.translation_agree_iff hV h w]
 
-/-- The registry program's non-empty commits are legal local executions (P-1, clause 2). -/
+/-- The registry program's non-empty commits are legal local executions (program refinement, clause 2). -/
 theorem registryProgram_legal {Λ : LocalView E (MessageMultiset Msg)} {w : List (LocalStep E (MessageMultiset Msg))}
     (hB : W.registryProgram I τ Λ w) (hw : w ≠ []) : ∃ r, LocalExecution I.ℓ Λ w r :=
   StandardProgram.translation_legal hB.1 hw
 
-/-- The registry program keeps its type (P-1, clause 3). -/
+/-- The registry program keeps its type (program refinement, clause 3). -/
 theorem registryProgram_keeps_type (hV : (W.program I τ).WellFormed) {Λ Λ' : LocalView E (MessageMultiset Msg)}
     {w : List (LocalStep E (MessageMultiset Msg))} (hB : W.registryProgram I τ Λ w)
     (hl : LocalExecution I.ℓ Λ w (some Λ')) : typeOf I Λ'.data = some τ :=
   StandardProgram.translation_keeps_type hV hB.1 hl
 
-/-- The registry program's children are typed (P-1, clause 4). -/
+/-- The registry program's children are typed (program refinement, clause 4). -/
 theorem registryProgram_spawns_typed (hV : (W.program I τ).WellFormed) {Λ : LocalView E (MessageMultiset Msg)}
     {w : List (LocalStep E (MessageMultiset Msg))} {v : MessageMultiset Msg} {e : E} {σ : Sign}
     (hB : W.registryProgram I τ Λ w) (hs : LocalStep.spawn v e σ ∈ w) : TypedInitialData I v :=
@@ -2286,10 +2288,10 @@ section Run
 variable {Wk X U E0 : Type} [DecidableEq U] [DecidableEq E0] [DecidableEq X]
 variable {ℓ : MessageMultiset Msg → MessageMultiset Msg → Prop}
 
-/-- SEL5.2–SEL5.5 along a Core run: an executor `cre` whose commits follow the standard registry
-    witness's program (conformance, SEM S3) and whose creation data decode to an initial state
-    (C9 `Init`) satisfies the standard registry contract on its retained history at every prefix
-    of the run, restores included. -/
+/-- The standard registry to member migration along a Core run: an executor `cre` whose commits follow the
+    standard registry witness's program (conformance) and whose creation data decode to an initial state
+    (the Standard Program Model `Init`) satisfies the standard registry contract on its retained history at
+    every prefix of the run, restores included. -/
 theorem StandardRegistryWitness.satisfies_contract_throughout
     {W : StandardRegistryWitness N K (ChannelName E0 X) Msg Key Req Dsc}
     {I : Instance (ChannelName E0 X) (MessageMultiset Msg)} {τ : I.T}

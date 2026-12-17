@@ -1,8 +1,9 @@
 /-
-  Entelia-SEL — Proofs: SEL-11 (a), (b), bounded and non-branching forwarding
-  (`spec/sel.md` SEL5.3; the rest of SEL-11 is derived, SEL20)
+  Entelia-SEL — Proofs: resolution correctness (a), (b), bounded and non-branching forwarding
+  (`spec/sel.md`: hierarchical resolution; the rest of resolution correctness is derived, the theorems of
+  the library)
 
-  Occurrences are Core's `MessageOccurrence` (G5's multiset occurrences, copy index included);
+  Occurrences are Core's `MessageOccurrence` (message provenance's multiset occurrences, copy index included);
   no other occurrence model is used.
 
   * `forward_nonbranching` (step 2, (b)): in a commit with `ForwardRuleIn`, every forward
@@ -10,7 +11,7 @@
     entry (a local refusal is never forwarded), with budget one more; distinct forward
     occurrences are for distinct read occurrences and carry distinct keys.
   * `forward_copies`: a forward message is written with exactly one copy, so with
-    `ForwardKeysFresh` the registry writes it once in its history; by G5
+    `ForwardKeysFresh` the registry writes it once in its history; by message provenance
     (`message_provenance`: occurrences read at a place are at most those written there) it is
     read at most once upstream. A read occurrence therefore has at most one forward successor
     and a forward occurrence at most one reading successor: the forwards caused by one request
@@ -46,7 +47,7 @@ def ForwardOf (cm : CommittedExecution E C) (ro wo : MessageOccurrence Msg) : Pr
 
 variable {R}
 
-/-- **Non-branching forwarding, local refusal final (SEL-11 (b))**: the forward occurrences of
+/-- **Non-branching forwarding, local refusal final (resolution correctness (b))**: the forward occurrences of
     a commit inject into its resolve read occurrences; each is for a name with no local entry,
     admitted by `Fwd`, and distinct forward occurrences carry distinct keys. -/
 theorem forward_nonbranching {cm : CommittedExecution E C} (hF : R.ForwardRuleIn cm) :
@@ -85,7 +86,7 @@ theorem forward_copies {cm : CommittedExecution E C} (hF : R.ForwardRuleIn cm) {
     cases h01
   · omega
 
-/-- **Bounded forwarding (SEL-11 (a))**: hops `0, …, m` with registries sharing the call and
+/-- **Bounded forwarding (resolution correctness (a))**: hops `0, …, m` with registries sharing the call and
     resolve decoders; at each hop `i < m` the forward `wo i` of commit `cm i` is for its read
     `ro i`, and hop `i + 1` reads that forward's message. If hop `0` reads `resolve(n, k)`, every
     hop `i ≤ m` reads `resolve(n, k - i)`, and `m ≤ k`. -/

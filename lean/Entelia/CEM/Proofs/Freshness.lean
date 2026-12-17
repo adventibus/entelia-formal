@@ -1,17 +1,18 @@
 /-
-  CEM — Proofs: freshness of allocation names (G3, `spec/cem.md` K3.1)
+  Concrete Execution Model — Proofs: freshness of allocation names (freshness of prescribed names,
+  `spec/cem.md` allocation names from rights)
 
   The invariant: every name allocated in the journal is `(y, m, i)` for an issued right `y`,
   and a right with identity `y` that is still held has a number larger than `m`. It holds
-  along CEM runs, restores included (a restore keeps `Issued` and ends every right). So
-  under a held right `(x, n)`, no name `(x, n, i)` is live.
+  along the Concrete Execution Model runs, restores included (a restore keeps `Issued` and ends every
+  right). So under a held right `(x, n)`, no name `(x, n, i)` is live.
 
-  Over the whole run (`commit_at_most_once`, `newly_live_name_cases`, `allocated_name_never_reallocated`, `restore_allocates_nothing`):
-  a commit under right `x` with number `n` happens at most once in the physical run,
-  abandoned branches included (DEM D-3); a step makes a name live that was not live only
-  as a new allocation `(x, n, i)` of a non-empty commit under `(x, n)` (the prescribed
-  names of K3.1), or as the replay of an allocation of the journal by a restore. So no name
-  is allocated twice: once a commit has allocated it, a later step makes it live again only
+  Over the whole run (`commit_at_most_once`, `newly_live_name_cases`, `allocated_name_never_reallocated`,
+  `restore_allocates_nothing`): a commit under right `x` with number `n` happens at most once in the
+  physical run, abandoned branches included (at-most-once commit); a step makes a name live that was not
+  live only as a new allocation `(x, n, i)` of a non-empty commit under `(x, n)` (the prescribed
+  names of allocation names from rights), or as the replay of an allocation of the journal by a restore. So
+  no name is allocated twice: once a commit has allocated it, a later step makes it live again only
   by restore, which replays an existing allocation and allocates nothing.
 -/
 
@@ -127,7 +128,7 @@ theorem freshnessInvariant_step {s s' : DEMState W X U (ChannelName E0 X) C} {l 
     · obtain ⟨i, rfl⟩ := prescribedNames_allocated hP t' ht' e he
       refine ⟨x, n, i, rfl, hiss cre _ hR, fun c r0 hc hrid => (hnew c r0 hc hrid).2⟩
 
-/-- The invariant holds along every CEM run. -/
+/-- The invariant holds along every Concrete Execution Model run. -/
 theorem freshnessInvariant_of_reachable {s : DEMState W X U (ChannelName E0 X) C} (h : CEMReachable ℓ M0 s) : FreshnessInvariant s := by
   suffices hs : ∀ s1 s2 : DEMState W X U (ChannelName E0 X) C, (cem ℓ M0).Steps s1 s2 →
       DEMReachable ℓ M0 s1 → FreshnessInvariant s1 → FreshnessInvariant s2 from hs _ _ h (.refl _) freshnessInvariant_init
@@ -138,8 +139,8 @@ theorem freshnessInvariant_of_reachable {s : DEMState W X U (ChannelName E0 X) C
     obtain ⟨l, hst⟩ := hst
     exact fun h1 hI => ih (distributedReachable_step h1 ⟨l, hst.toDEMStep⟩) (freshnessInvariant_step (rightsInvariant_of_reachable h1) hst hI)
 
-/-- G3 (freshness): in every state of a CEM run from an initial state with initial names,
-    under a held right `(x, n)`, no allocation name `(x, n, i)` is live. -/
+/-- Freshness of prescribed names (freshness): in every state of a Concrete Execution Model run from an
+    initial state with initial names, under a held right `(x, n)`, no allocation name `(x, n, i)` is live. -/
 theorem prescribed_names_fresh (hv : Valid4 M0) (hN : InitialNames M0) {s : DEMState W X U (ChannelName E0 X) C}
     (h : CEMReachable ℓ M0 s) {cre : ExecutorIdentity U} {r : Right W X (ChannelName E0 X) C}
     (hr : s.right cre = some r) (i : Nat) : ChannelName.allocated r.id r.count i ∉ s.k.M.1.L := by
@@ -154,15 +155,15 @@ theorem prescribed_names_fresh (hv : Valid4 M0) (hN : InitialNames M0) {s : DEMS
 
 /-! ## Allocation names over the whole run -/
 
-/-- D-3 for CEM runs: a commit under right `x` with number `n` happens at most once along
-    the run, restores and abandoned branches included. -/
+/-- At-most-once commit for the Concrete Execution Model runs: a commit under right `x` with number `n`
+    happens at most once along the run, restores and abandoned branches included. -/
 theorem commit_at_most_once {s0 s1 s2 s3 : DEMState W X U (ChannelName E0 X) C} {cre cre' : ExecutorIdentity U}
     {w w' : W} {x : X} {n : Nat} {lw lw' : List (LocalStep (ChannelName E0 X) C)}
     (h0 : CEMReachable ℓ M0 s0) (h1 : CEMStep ℓ M0 s0 (.commit cre w x n lw) s1)
     (hs : (cem ℓ M0).Steps s1 s2) : ¬ CEMStep ℓ M0 s2 (.commit cre' w' x n lw') s3 :=
   fun h2 => at_most_once s0 s1 s2 s3 cre cre' w w' x n lw lw' h0.toDistributed h1.toDEMStep (cem_steps_toDistributed hs) h2.toDEMStep
 
-/-- The names a CEM step makes live: a new allocation `(x, n, i)` of a non-empty commit
+/-- The names a Concrete Execution Model step makes live: a new allocation `(x, n, i)` of a non-empty commit
     under `(x, n)`, or, by a restore, a name of the initial state or one allocated by a
     record of the journal (a replay, not a new allocation). Other steps make no name live. -/
 theorem newly_live_name_cases {s s' : DEMState W X U (ChannelName E0 X) C} {l : Label W X U (ChannelName E0 X) C}
@@ -195,8 +196,8 @@ theorem newly_live_name_cases {s s' : DEMState W X U (ChannelName E0 X) C} {l : 
     · obtain ⟨i, rfl⟩ := prescribedNames_allocated hP t' ht' e hte
       exact Or.inl ⟨cre, w, x, n, lw, i, rfl, hlx.1.1, rfl⟩
 
-/-- G3 over the whole run: a name newly made live by a non-empty commit is never newly
-    made live by a later commit, whatever happens in between (restores, abandoned branches,
+/-- Freshness of prescribed names over the whole run: a name newly made live by a non-empty commit is never
+    newly made live by a later commit, whatever happens in between (restores, abandoned branches,
     other executors' commits). -/
 theorem allocated_name_never_reallocated {s0 s1 s2 s3 : DEMState W X U (ChannelName E0 X) C} {cre cre' : ExecutorIdentity U}
     {w w' : W} {x x' : X} {n n' : Nat} {lw lw' : List (LocalStep (ChannelName E0 X) C)}
@@ -231,13 +232,13 @@ theorem restore_allocates_nothing (hN : InitialNames M0) {s s' : DEMState W X U 
     exact Or.inr ⟨j, hj', t, ht, hte, y, m, i', rfl, hy⟩
 
 
-/-! ## Allocation occurrences (G3)
+/-! ## Allocation occurrences (freshness of prescribed names)
 
-An allocation occurrence is a position of the realized execution of a CEM commit that
+An allocation occurrence is a position of the realized execution of a Concrete Execution Model commit that
 allocates a name, whether or not the channel is still live at the end of the commit (it may
 be closed by a later step of the same commit). Two occurrences with the same name are the
 same position of the same commit: within a commit the position fixes the name `(x, n, j+1)`,
-and across a run D-3 forbids a second commit under `(x, n)`. -/
+and across a run at-most-once commit forbids a second commit under `(x, n)`. -/
 
 /-- A prescribed-name path allocates `(x, n, i + j)` at its index `j`. -/
 theorem prescribedNames_getElem {x : X} {n : Nat} :
@@ -256,7 +257,8 @@ theorem prescribedNames_getElem {x : X} {n : Nat} :
       have := prescribedNames_getElem ht hj he
       rw [this]; congr 1; omega
 
-/-- G3: the CEM step `s —l→ s'` allocates `e` at index `j` of its realized execution. -/
+/-- Freshness of prescribed names: The Concrete Execution Model step `s —l→ s'` allocates `e` at index `j`
+of its realized execution. -/
 def AllocationOccurrence (ℓ : C → C → Prop) (M0 : RawState4 U (ChannelName E0 X) C)
     (s : DEMState W X U (ChannelName E0 X) C) (l : Label W X U (ChannelName E0 X) C)
     (s' : DEMState W X U (ChannelName E0 X) C) (e : ChannelName E0 X) (j : Nat) : Prop :=
@@ -264,7 +266,7 @@ def AllocationOccurrence (ℓ : C → C → Prop) (M0 : RawState4 U (ChannelName
     Realize ℓ M0 s.k a cre obs lw t ρ ∧ Commit ℓ M0 s.k a t s'.k ∧ PrescribedNames x n 1 t ∧
     ∃ st, t[j]? = some st ∧ allocatedName st = some e
 
-/-- Every allocating position of a CEM commit is an allocation occurrence. -/
+/-- Every allocating position of a Concrete Execution Model commit is an allocation occurrence. -/
 theorem allocationOccurrence_of_commit {s s' : DEMState W X U (ChannelName E0 X) C} {cre : ExecutorIdentity U} {w : W}
     {x : X} {n : Nat} {lw : List (LocalStep (ChannelName E0 X) C)}
     (h : CEMStep ℓ M0 s (.commit cre w x n lw) s') (hne : lw ≠ []) :
@@ -284,8 +286,8 @@ theorem allocationOccurrence_name {s s' : DEMState W X U (ChannelName E0 X) C} {
   obtain ⟨cre, w, x, n, lw, _, _, _, _, rfl, _, _, hP, st, hj, he⟩ := h
   exact ⟨cre, w, x, n, lw, rfl, by rw [prescribedNames_getElem hP hj he]; congr 1; omega⟩
 
-/-- G3 within a commit: two allocation occurrences of the same name in one step are at the
-    same position. -/
+/-- Freshness of prescribed names within a commit: two allocation occurrences of the same name in one step
+    are at the same position. -/
 theorem allocationOccurrence_same_position {s s' : DEMState W X U (ChannelName E0 X) C}
     {l : Label W X U (ChannelName E0 X) C} {e : ChannelName E0 X} {j j' : Nat}
     (h : AllocationOccurrence ℓ M0 s l s' e j) (h' : AllocationOccurrence ℓ M0 s l s' e j') : j = j' := by
@@ -293,9 +295,9 @@ theorem allocationOccurrence_same_position {s s' : DEMState W X U (ChannelName E
   obtain ⟨_, _, _, _, _, hl, he⟩ := allocationOccurrence_name h'
   cases hl; cases he; rfl
 
-/-- G3 over the whole run: two allocation occurrences of the same name are never in two
-    different commits of a CEM run, whatever lies between them (restores, abandoned
-    branches, other executors' commits), even if neither channel stays live. -/
+/-- Freshness of prescribed names over the whole run: two allocation occurrences of the same name are never
+    in two different commits of a Concrete Execution Model run, whatever lies between them (restores,
+    abandoned branches, other executors' commits), even if neither channel stays live. -/
 theorem allocationOccurrence_unique {s0 s1 s2 s3 : DEMState W X U (ChannelName E0 X) C}
     {l1 l2 : Label W X U (ChannelName E0 X) C} {e : ChannelName E0 X} {j j' : Nat}
     (h0 : CEMReachable ℓ M0 s0) (h1 : CEMStep ℓ M0 s0 l1 s1) (hs : (cem ℓ M0).Steps s1 s2)

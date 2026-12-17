@@ -1,10 +1,10 @@
 /-
-  Entelia-SEL — the SEL7.2 Session initialization (SEL21.3)
+  Entelia-SEL — the Session Provider Session initialization (the witnesses)
 
   The Session Provider witness's side of the Registry–User initialization, in general, on
   every linked history of its commits:
   * every commit that writes an environment message finishes a recorded session `s`: that is
-    SEL7.2 steps 3–5. It delivers `U`'s environment by substitution (Core's
+    the Session Provider steps 3–5. It delivers `U`'s environment by substitution (Core's
     `EnvironmentDelivery` across `s.admin = e⁺`), moves `e⁺` over `g` and moves `g` away;
   * the session was recorded at a spawn of an earlier commit. There the child's initial admin
     ends are its spawn end (`AdminInitial`, `Mgmt₀ = {e⁻}`), and its table is the principal's
@@ -44,8 +44,8 @@ variable {W : SessionProviderWitness E Msg K Usr Cl Q Nm Dsc} {I : Instance E (M
 
 /-! ## The finishing fragment -/
 
-/-- SEL7.2 steps 3–5 on the view: after the finishing fragment, the provider owns none of `e⁺ = a`,
-    `f⁺ = ⟨f, τ⟩` and `g`, when it holds none of `ā`, `ḡ` and the far end of the end `g` moves
+/-- The Session Provider steps 3–5 on the view: after the finishing fragment, the provider owns none of
+    `e⁺ = a`, `f⁺ = ⟨f, τ⟩` and `g`, when it holds none of `ā`, `ḡ` and the far end of the end `g` moves
     over. -/
 theorem finish_relinquishes {ℓ : C → C → Prop} {Λk Λ' : LocalView E C} {d' d'' : C} {a g : Endpoint E} {f : E}
     {τ' : Sign} {r : Option (Endpoint E)}
@@ -99,8 +99,8 @@ theorem finish_relinquishes {ℓ : C → C → Prop} {Λk Λ' : LocalView E C} {
       · exact hO1 _ hr hrf h31
 
 
-/-- SEL7.2, the endpoints the finishing fragment moves (`f⁺`, `a`, `g`) are distinct from those it
-    must not move (`ā`, `ḡ`, `f⁻`), and `f⁺` from `a` and `g`, when `ā` and `ḡ` are not held. -/
+/-- The Session Provider, the endpoints the finishing fragment moves (`f⁺`, `a`, `g`) are distinct from
+    those it must not move (`ā`, `ḡ`, `f⁻`), and `f⁺` from `a` and `g`, when `ā` and `ḡ` are not held. -/
 theorem finish_distinct {ℓ : C → C → Prop} {Λk Λ' : LocalView E C}
     {d' d'' : C} {a g : Endpoint E} {f : E} {τ' : Sign} {r : Option (Endpoint E)}
     (hp : LocalExecutionPath ℓ Λk (W.finishSteps d' a g f τ' r ++ [LocalStep.compute d'']) (some Λ'))
@@ -188,8 +188,8 @@ theorem transition_env_write (hE : W.EnvironmentMessages) {Λk : LocalView E C}
     subst hg
     exact ⟨pre, s, post, f, τ', hs, hst, rfl, rfl⟩
 
-/-- The finishing commit delivers `U`'s environment as Core's E3 substitution: one `env(f⁺)`
-    occurrence on `g`, a dup across `e⁺` creating `f⁺`, and its transfer over `g`. -/
+/-- The finishing commit delivers `U`'s environment as a requester's choice of environment substitution: one
+    `env(f⁺)` occurrence on `g`, a dup across `e⁺` creating `f⁺`, and its transfer over `g`. -/
 theorem finish_delivery (hE : W.EnvironmentMessages) {wi : List (LocalStep E C)}
     (hwi : ∀ s ∈ wi, (∃ p u v, s = LocalStep.read p u v) ∨ ∃ d, s = LocalStep.compute d) {d' d'' : C}
     {a g : Endpoint E} {f : E} {τ' : Sign} {r : Option (Endpoint E)} :
@@ -475,9 +475,9 @@ theorem sessionInvariant_all :
           fun g hg => ?_⟩
         rw [hfr] at hg; cases hg
 
-/-! ## SEL7.2 steps 3–5 -/
+/-! ## The Session Provider steps 3–5 -/
 
-/-- **SEL7.2 Session initialization, the Session Provider's part.** Every commit of a linked
+/-- **The Session Provider Session initialization, the Session Provider's part.** Every commit of a linked
     history (from data with no session) that writes an environment message finishes a session
     `s`:
     * role-specific: `s` was recorded at a spawn of an earlier commit (`RecordedAt`: `e⁺`, the

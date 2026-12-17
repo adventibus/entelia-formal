@@ -1,7 +1,7 @@
 /-
-  Entelia-SEL — Witness: a generic Tool (`spec/sel.md` SEL4)
+  Entelia-SEL — Witness: a generic Tool (`spec/sel.md`: the Tool contract)
 
-  A Standard Program (Core C9) that satisfies the Tool contract T0–T3 for any external
+  A Standard Program (the Standard Program Model) that satisfies the Tool contract for any external
   semantics `𝓕_T`, effect class and acceptance policy. Choices of this witness, not SEL
   requirements:
   * one message per read step: a handler takes in a payload that is a single message; it
@@ -15,7 +15,7 @@
     - repeat a result: `reply(κ, ok(r))` for an entry `done(q, r)`, the record unchanged;
     - declare uncertainty: `reply(κ, uncertain)` for an entry `intent(q)`.
     An intent is therefore recorded in one commit and completed in a later one, for every
-    effect class (T2's intent-first rule holds even where it is not required).
+    effect class (result introduction's intent-first rule holds even where it is not required).
   * the record is a list read by its first entry for `(c̄, κ)`; an update prepends.
   The external call itself is outside the model: a completing commit records a result that
   `𝓕_T` relates to the request (`H_𝓕T` is a hypothesis about the implementation).
@@ -134,7 +134,7 @@ namespace ToolWitness
 
 variable (W : ToolWitness E Msg S Key Req Res)
 
-/-- The SEL4 Tool state of a witness state. -/
+/-- The Tool contract Tool state of a witness state. -/
 def toState (x : ToolState S E Key Req Res) : Tool.State S E Key Req Res :=
   ⟨x.state, fun cb κ => recordOf cb κ x.record⟩
 
@@ -166,7 +166,7 @@ def Transition (_ : LocalView E C) (x : ToolState S E Key Req Res) (o : List (Lo
   (∃ p κ q r, recordOf p κ x.record = some (.done q r) ∧ x' = x ∧ o = replySteps (W.enc x) p (W.okMessage κ r)) ∨
   (∃ p κ q, recordOf p κ x.record = some (.intent q) ∧ x' = x ∧ o = replySteps (W.enc x) p (W.uncertainMessage κ))
 
-/-- SEL4: the Tool witness for type `τ` of instance `I`. -/
+/-- The Tool contract: the Tool witness for type `τ` of instance `I`. -/
 def program (I : Instance E C) (τ : I.T) : StandardProgram I τ where
   X := ToolState S E Key Req Res
   Control := Unit
@@ -433,9 +433,9 @@ theorem grounded_invariant (hget : ∀ x, W.decode (W.enc x) = some x) {d0 : C} 
 
 end ToolWitness
 
-/-! ## T0–T3 from commit summaries
+/-! ## The Tool contract from commit summaries
 
-Any program whose state carries the Tool record as `ToolState` satisfies T0–T3 on a history if
+Any program whose state carries the Tool record as `ToolState` satisfies the Tool contract on a history if
 every commit has a *summary*: each entry is unchanged, becomes an intent for a call read and
 accepted up to that commit, or turns from an intent into a result related by `𝓕_T`; and every
 write is a reply grounded in the record. The Tool witness below and the User Interaction
@@ -482,7 +482,7 @@ def Summary (W : ToolWitness E Msg S Key Req Res) (h : List (CommittedExecution 
         ∀ (i : Nat) cb d v, c.steps[i]? = some (LocalStep.write cb d v) → W.ReplyWrite h k x x' cb v) ∨
      (commitFinalView c = none ∧ ∀ (i : Nat) cb d v, c.steps[i]? ≠ some (LocalStep.write cb d v)))
 
-/-- **T0–T3 from commit summaries.** -/
+/-- **The Tool contract from commit summaries.** -/
 theorem contract_of_summaries (hrep : W.ProtocolReplies) {h : List (CommittedExecution E C)}
     (hsum : ∀ k c, h[k]? = some c → W.Summary h k c)
     (hnc : ∀ c ∈ h, ∀ e, LocalStep.close e ∉ c.steps) : W.tool.Contract h where
@@ -574,7 +574,7 @@ theorem contract_of_summaries (hrep : W.ProtocolReplies) {h : List (CommittedExe
 
 end ToolWitness
 
-/-! ## T0–T3 for the Tool witness -/
+/-! ## The Tool contract for the Tool witness -/
 
 namespace ToolWitness
 
@@ -671,7 +671,7 @@ theorem summary (hget : ∀ x, W.decode (W.enc x) = some x) {d0 : C} {x00 : Tool
     · obtain ⟨rfl, rfl⟩ := mem_replySteps_write hmem
       exact ⟨κ0, .inr ⟨q, by rw [← hrec]; exact hr, rfl⟩⟩
 
-/-- **SEL4 (T0–T3) for the Tool witness**, on a linked history of its commits from a state
+/-- **The Tool contract for the Tool witness**, on a linked history of its commits from a state
     with an empty record and queue. -/
 theorem satisfies_contract (hrep : W.ProtocolReplies) (hget : ∀ x, W.decode (W.enc x) = some x) {d0 : C}
     {x00 : ToolState S E Key Req Res} (h0 : W.decode d0 = some x00) (hR0 : x00.record = []) (hQ0 : x00.queue = [])
@@ -691,8 +691,8 @@ variable {W : ToolWitness E Msg S Key Req Res} {I : Instance E (MessageMultiset 
 def Observable (W : ToolWitness E Msg S Key Req Res) : Prop :=
   ∀ Λ1 Λ2 : LocalView E C, Λ1.Agree Λ2 → ∀ p q, W.accepts Λ1 p q → W.accepts Λ2 p q
 
-/-- C9 validity of the Tool witness: the encoding decodes and is typed, and the acceptance
-    policy is observable. Its transitions spawn nothing and read nothing. -/
+/-- The Standard Program Model validity of the Tool witness: the encoding decodes and is typed, and the
+    acceptance policy is observable. Its transitions spawn nothing and read nothing. -/
 theorem wellFormed (hget : ∀ x, W.decode (W.enc x) = some x) (hty : ∀ x, typeOf I (W.enc x) = some τ)
     (hobs : W.Observable) : (W.program I τ).WellFormed where
   dec_enc := hget
@@ -732,9 +732,9 @@ section Run
 variable {Wk X U E0 : Type} [DecidableEq U] [DecidableEq E0] [DecidableEq X]
 variable {ℓ : MessageMultiset Msg → MessageMultiset Msg → Prop}
 
-/-- SEL4 along a Core run: an executor `cre` whose commits follow the Tool witness
-    (conformance, a Worker contract, SEM S3) and whose creation data decode to an empty record
-    and queue satisfies T0–T3 on its retained history at every prefix of the run, restores
+/-- The Tool contract along a Core run: an executor `cre` whose commits follow the Tool witness
+    (conformance, a Worker contract, conformance) and whose creation data decode to an empty record
+    and queue satisfies the Tool contract on its retained history at every prefix of the run, restores
     included. -/
 theorem ToolWitness.satisfies_contract_throughout {W : ToolWitness (ChannelName E0 X) Msg S Key Req Res}
     {I : Instance (ChannelName E0 X) (MessageMultiset Msg)} {τ : I.T}

@@ -1,35 +1,38 @@
 /-
-  Entelia-SEL — Realization run S5-B, Environments: a Session initialized (`spec/sel.md` SEL7.2,
-  SEL22)
+  Entelia-SEL — Realization run the environment runs: a Session initialized (`spec/sel.md`: the Session
+  Provider, the acceptance runs)
 
-  The Session Provider witness (SEL7.2, `SessionProviderWitness`) initializing a Session `(R, U)`
-  from an external `createSession`, with a configured User Provider (SEL6,
-  `ConfiguredProviderWitness`) and the User executor witness (SEL7.3, `UserExecutorWitness`)
-  accepting its environment. A concrete CEM instance with five types, all Standard Programs:
-  the Session Provider, the User Provider, the User executor, the standard registry (SEL5.2,
-  `StandardRegistryWitness`, with `Fwd = ⊥`, every resolve accepted, no migration) and an idle
-  program (a witness choice, not an SEL concept) for the service behind `D_SP(tool)`.
+  The Session Provider witness (the Session Provider, `SessionProviderWitness`) initializing a Session
+  `(R, U)` from an external `createSession`, with a configured User Provider (configured provisioning,
+  `ConfiguredProviderWitness`) and the User executor witness (the User Executor contract,
+  `UserExecutorWitness`) accepting its environment. A Concrete Execution Model instance with five types, all
+  Standard Programs: the Session Provider, the User Provider, the User executor, the standard registry (the
+  standard registry, `StandardRegistryWitness`, with `Fwd = ⊥`, every resolve accepted, no migration) and an
+  idle program (a witness choice, not an SEL concept) for the service behind `D_SP(tool)`.
 
   Choices of this run, not SEL requirements: principals `Usr := ℕ` (`1` alice, `2` bob), claims
   `Unit`, credentials `ℕ` (`1` verifies to alice, `2` to bob); `Allow(u, c, q) ⟺ u = alice`, so
   bob's valid credential is not allowed `createSession`; `D_SP = {tool ↦ e₁⁺}`; the registry's
   data carry no principal, so the Session Provider's decoder of a child's initial user reads
-  alice, the only principal allowed `createSession`, for registry data in a C9 `Init` state.
+  alice, the only principal allowed `createSession`, for registry data in a Standard Program Model `Init`
+  state.
 
-  The initial configuration: the Session Provider `sp` (`0`, with the configured User Provider
+  The initial configuration: Session Provider `sp` (`0`, with the configured User Provider
   endpoint `e₀⁺` and `D_SP(tool) = e₁⁺`), the User Provider `up` (`1`, holding `e₀⁻`) and the
-  tool service `t` (`2`, holding `e₁⁻`). The run (14 CEM transitions):
+  tool service `t` (`2`, holding `e₁⁻`). The run (14 Concrete Execution Model transitions):
   1–2. `sp` takes in two external `createSession` requests, alice's (credential `1`) and bob's
-     (credential `2`), and provisions `R` (`3`) for alice by SEL7.2 step 1 (external provisioning,
-     Run E's shape): the spawn channel `e_R = (0, 0, 4)` (`sp` keeps `e_R⁺`, `R` gets `e_R⁻`), one
-     access grant across `e₁⁺` (`g_T = (0, 0, 5)`, `g_T⁺` moved to `R`), and `R`'s data: table
-     `tool ↦ g_T⁺`, RegistryRef `Self` (E0), initial admin ends `Mgmt₀ = {e_R⁻}`;
+     (credential `2`), and provisions `R` (`3`) for alice by the Session Provider step 1 (external
+     provisioning, The external provisioning run's shape): the spawn channel `e_R = (0, 0, 4)` (`sp` keeps
+     `e_R⁺`, `R` gets `e_R⁻`), one access grant across `e₁⁺` (`g_T = (0, 0, 5)`, `g_T⁺` moved to `R`), and
+     `R`'s data: table `tool ↦ g_T⁺`, RegistryRef `Self` (a self environment), initial admin ends
+     `Mgmt₀ = {e_R⁻}`;
   3. `sp` drops bob's request: `Prov_Session` needs `Allow(bob, (), createSession)`;
   4. `sp` writes `userReq(alice, e_R⁺)` through the configured endpoint `e₀⁺` (step 2);
   5. `sp` releases its right;
   6–7. `up` reads it and provisions the User executor `U` (`4`) by configuration: spawn channel
      `e_U = (1, 0, 4)`, handover `h_U = (1, 0, 5)` (`h_U⁺` moved to `sp` with the answer
-     `ok [h_U⁺]`), `U`'s data: principal alice, RegistryRef `Pending(h_U⁻)` (E3);
+     `ok [h_U⁺]`), `U`'s data: principal alice, RegistryRef `Pending(h_U⁻)` (a requester's choice of
+     environment);
   8. `up` releases;
   9–10. `sp` reads the answer and finishes (steps 3–5): a dup across `e_R⁺` (`f = (2, 0, 3)`,
      `f⁺` at `sp`, `f⁻` at `R`), `f⁺` moved over `h_U⁺`, `env(f⁺)` written, `e_R⁺` moved over
@@ -38,22 +41,21 @@
   12–13. `U` reads `env(f⁺)` through `h_U⁻` and accepts: RegistryRef `Endpoint(f⁺)` (step 6);
   14. `U` releases.
 
-  Computed on the run: the Ready list of SEL7.2 (`ready`: `U` holds `e_R⁺`, whose far end `e_R⁻` is
-  `R`'s and `R`'s only initial admin end; `U` holds `f⁺` with `f⁻` at `R` and RegistryRef
+  Computed on the run: the Ready list of the Session Provider (`ready`: `U` holds `e_R⁺`, whose far end
+  `e_R⁻` is `R`'s and `R`'s only initial admin end; `U` holds `f⁺` with `f⁻` at `R` and RegistryRef
   `Endpoint(f⁺)`, principal alice; `R`'s table is `tool ↦ g_T⁺` with `g_T⁻` at the tool service),
   `sp_keeps_none` (the Session Provider holds none of `e_R⁺`, `f⁺`, `h_U⁺`), `bob_dropped` (the
   drop commit spawns nothing, and the run creates exactly `R` and `U`), `fwd_bot`. Applications
-  of the general theorems: P-1 (`programs`), S-1 (`typed_run`), `bob_never_provisioned` (no
-  provisioning commit of the witness serves bob's request: `Prov_Session` fails), contract P for
-  the Session Provider and the User Provider throughout the run, the Session Provider's effect
-  obligation (`provisioning_obligation`: `Prov_Session`, `TableGranted`, `AdminInitial`) and the
-  User Provider's (`InitLinked`) on their provisioning commits, the User executor contract
-  I0–I4 with `ResponsesAuthorized` throughout the run, the handover of the Ready list
-  (`handover`, from `session_handover`) and Session readiness at the end of the run
-  (`session_is_ready`, from `session_ready`: `U`'s parent is `R` through `f⁺`, and `U` holds
-  `e_R⁺`).
+  of the general theorems: program refinement (`programs`), type stability (`typed_run`),
+  `bob_never_provisioned` (no provisioning commit of the witness serves bob's request: `Prov_Session`
+  fails), contract P for the Session Provider and the User Provider throughout the run, the Session
+  Provider's effect obligation (`provisioning_obligation`: `Prov_Session`, `TableGranted`, `AdminInitial`)
+  and the User Provider's (`InitLinked`) on their provisioning commits, the User executor contract with
+  `ResponsesAuthorized` throughout the run, the handover of the Ready list (`handover`, from
+  `session_handover`) and Session readiness at the end of the run (`session_is_ready`, from `session_ready`:
+  `U`'s parent is `R` through `f⁺`, and `U` holds `e_R⁺`).
 
-  The other S5-B cases (a `grantAdmin` through a non-admin end, a nested registry, a private
+  The other the environment runs cases (a `grantAdmin` through a non-admin end, a nested registry, a private
   provider registered with a description) are in `EnvironmentsAdmin.lean`.
 -/
 
@@ -362,7 +364,7 @@ def decM : Msg → Option (Σ τ : Ty, St τ)
   | .idle => some ⟨.idle, ()⟩
   | m => (decodeMsg m).map fun x => ⟨.reg, x⟩
 
-/-- C9 `Init` of the standard registry witness. -/
+/-- The Standard Program Model `Init` of the standard registry witness. -/
 def regInit (x : RS) : Prop :=
   x.forwards = [] ∧ x.pending = none ∧ x.migrateRequests = [] ∧ x.offersReceived = [] ∧
     x.consentsReceived = [] ∧ x.reads = 0 ∧ x.regs = []
@@ -460,14 +462,14 @@ def W : StandardRegistryWitness Nm Unit E Msg Nat (Nm × Nat) Unit where
 def regρE : EnvironmentInterpretation E D :=
   ⟨fun d => (regDec d).bind (·.env), fun d => ∃ x, regDec d = some x, fun _ _ => False, fun _ _ => False⟩
 
-/-- The child registry's initial user, claims and table: registry data in a C9 `Init` state
-    decode to alice (the registry's data carry no principal) and their table. -/
+/-- The child registry's initial user, claims and table: registry data in a Standard Program Model `Init`
+    state decode to alice (the registry's data carry no principal) and their table. -/
 def sessionInit (d : D) : Option (Nat × Unit × List (Nm × Endpoint E)) :=
   match regDec d with
   | some x => if regInit x then some (1, (), x.table) else none
   | none => none
 
-/-- SEL7.2's parameters: `createSession(k)` requests, `D_SP = {tool ↦ e₁⁺}`, `Δ_SP = {tool}`. -/
+/-- The Session Provider's parameters: `createSession(k)` requests, `D_SP = {tool ↦ e₁⁺}`, `Δ_SP = {tool}`. -/
 def spCfg : SessionProvider E Msg Nat Nat Unit Dec Nm Unit where
   authorization := authz
   createSession := .createSession
@@ -501,7 +503,7 @@ theorem spAnswers : SPW.ProtocolAnswers := ⟨fun _ _ => rfl, fun _ => rfl, fun 
 
 theorem spStop : StopReserved SPW.π SPW.provider.role.isRequest := fun _ h => h.elim
 
-/-! ## The User Provider (SEL6) -/
+/-! ## The User Provider (configured provisioning) -/
 
 /-- The initial state of a User executor for principal `u` with RegistryRef `Pending(h)`. -/
 def usr0 (u : Nat) (h : Endpoint E) : US := ⟨u, [], [], [], [], .pending h, [], []⟩
@@ -509,8 +511,8 @@ def usr0 (u : Nat) (h : Endpoint E) : US := ⟨u, [], [], [], [], .pending h, []
 def usrρE : EnvironmentInterpretation E D :=
   ⟨fun d => (usrDec d).map (·.registryRef), fun _ => False, fun _ _ => False, fun _ _ => False⟩
 
-/-- SEL6's parameters of the User Provider: `userReq(u, a)` asks for a User executor for `u`;
-    no access grant; the child's initial state is principal `u` with RegistryRef `Pending(h)` on
+/-- Configured provisioning's parameters of the User Provider: `userReq(u, a)` asks for a User executor for
+    `u`; no access grant; the child's initial state is principal `u` with RegistryRef `Pending(h)` on
     its handover end `h` (its spawn end without one). -/
 def upCfg : ConfiguredProvider E Msg Unit Nat where
   request
@@ -530,7 +532,7 @@ def UPW : ConfiguredProviderWitness E Msg Unit Nat where
   enc := upEnc
   get := upDec
 
-/-! ## The User executor (SEL7.3) -/
+/-! ## The User executor (the User Executor contract) -/
 
 def UW : UserExecutorWitness E Msg Nat Nat Unit Dec Nat Nat Unit Unit Nm Unit Unit Unit where
   authorization := authz
@@ -605,10 +607,10 @@ theorem typeOf_usr (x : US) : typeOf I (usrEnc x) = some .usr := by
   show ((MessageMultiset.theOnly (MessageMultiset.single (Msg.usrSt x))).bind decM).map Sigma.fst = _
   rw [MessageMultiset.theOnly_single, Option.bind_some]; rfl
 
-/-! ## P-1: the five are SEM types -/
+/-! ## Program refinement: the five are Typed Program Model types -/
 
-/-- SEL7.2 `RegistryTyped`: every datum the decoder reads as a session registry's initial state is
-    a standard registry in a C9 `Init` state. -/
+/-- The Session Provider `RegistryTyped`: every datum the decoder reads as a session registry's initial
+    state is a standard registry in a Standard Program Model `Init` state. -/
 theorem registryTyped : spCfg.RegistryTyped I .reg := by
   intro v u c T h
   change sessionInit v = _ at h
@@ -629,8 +631,8 @@ theorem registryTyped : spCfg.RegistryTyped I .reg := by
 theorem spWellFormed : (SPW.program I Ty.sp).WellFormed :=
   SessionProviderWitness.wellFormed spDec_enc typeOf_sp registryTyped
 
-/-- SEL6 `InitTyped` for the User Provider: every child it admits is a User executor with an
-    empty record. -/
+/-- Configured provisioning `InitTyped` for the User Provider: every child it admits is a User executor with
+    an empty record. -/
 theorem upInitTyped : upCfg.InitTyped I (fun _ => .usr) := by
   rintro Λ τ d G - - eb fs hh
   refine ⟨usr0 d (hh.getD eb), ?_, rfl⟩
@@ -676,7 +678,7 @@ theorem reg_program_eq : I.program .reg = W.registryProgram I Ty.reg := by
   rw [← StandardProgram.reindex_translation (P := W.program I0 Ty.reg) (I' := I) (τ' := Ty.reg) rfl]
   rfl
 
-/-- P-1 for this instance: the five types are SEM types. -/
+/-- Program refinement for this instance: the five types are Typed Program Model types. -/
 theorem programs : I.WellFormed where
   observable
     | .sp, _, _, w, h => by rw [sp_program_eq]; exact StandardProgram.translation_agree_iff spWellFormed h w
@@ -782,7 +784,7 @@ def μr : Msg := .userReq 1 eRp
 def okU : Msg := .ok μr [hUp]
 def envF : Msg := .env fFp
 
-/-- `R`'s initial state: table `tool ↦ g_T⁺` with its description, RegistryRef `Self` (E0),
+/-- `R`'s initial state: table `tool ↦ g_T⁺` with its description, RegistryRef `Self` (a self environment),
     initial admin ends `{e_R⁻}`. -/
 def r0 : RS := ⟨[(.tool, gTp)], [(.tool, ())], [], some .self, [eRn], [], [], [], 0, [], [], [], [], [], none, 0, []⟩
 def vR : D := regEnc r0
@@ -822,7 +824,7 @@ theorem sessionInit_vR : sessionInit vR = some (1, (), [(.tool, gTp)]) := by
   rw [regDec_enc]
   exact ite_eq_left_iff.2 (fun h => absurd r0_init h)
 
-/-- SEL7.2 `Prov_Session` for alice's request: credential `1` verifies to alice, allowed
+/-- The Session Provider `Prov_Session` for alice's request: credential `1` verifies to alice, allowed
     `createSession`; the grants are `D_SP(A) = {e₁⁺}`; `R`'s data has exactly the allowed names
     with their descriptions, and RegistryRef `Self`. -/
 theorem prov_alice {Λ : LocalView E D} (h : Λ.owned e1p) : spCfg.prov Λ none cA vR [e1p] := by
@@ -961,7 +963,7 @@ theorem committable_S3 : LocalExecutionAtCount ℓ 2 ΛS2 lwS3 (some ΛS3) :=
   ⟨⟨by simp [lwS3], trivial, ⟨S1_owned_e0p, by decide⟩, trivial, rfl⟩,
     fun h => by simp [lwS3] at h⟩
 
-/-- The third commit requests a User executor for alice, tagged with `e_R⁺` (SEL7.2 step 2). -/
+/-- The third commit requests a User executor for alice, tagged with `e_R⁺` (the Session Provider step 2). -/
 theorem sp_conforms_3 : (SPW.program I Ty.sp).Translation ΛS2 lwS3 :=
   ⟨x4, by rw [ΛS2_data]; exact spDec_enc x4, Or.inr ⟨[], ΛS2, x4, [], _, x5, [.compute (spEnc x5)], .nil _ _,
     Or.inr (Or.inr (Or.inr (Or.inl ⟨[], ⟨eRp, 1, none, .fresh⟩, [], rfl, rfl, rfl, rfl⟩))),
@@ -1101,7 +1103,7 @@ theorem committable_T1 : LocalExecutionAtCount ℓ 0 ΛT0 lwT1 (some ΛT1) := by
 
 /-- The Session Provider's finishing commit is a step of its witness: the User Provider's answer
     read through the configured endpoint for the recorded request, then the finishing fragment
-    (SEL7.2 steps 3–5) for an external request. -/
+    (the Session Provider steps 3–5) for an external request. -/
 theorem sp_conforms_4 : (SPW.program I Ty.sp).Translation ΛT0 lwT1 := by
   refine ⟨x5, by rw [ΛT0_data]; exact spDec_enc x5, Or.inr ⟨lwT1.take 2, lrun ΛT0 (lwT1.take 2), x6,
     [.channel e0p (sg okU)], oT1, x7, [.compute (spEnc x7)], ?_,
@@ -1156,7 +1158,7 @@ theorem committable_V1 : LocalExecutionAtCount ℓ 0 ΛV0 lwV1 (some ΛV1) :=
     fun h => by simp [lwV1] at h⟩
 
 /-- `U`'s commit is a step of the User executor witness: from `Pending(h_U⁻)`, `env(f⁺)` read
-    through `h_U⁻` with `f⁺` owned is accepted (Core C6.1); no transition. -/
+    through `h_U⁻` with `f⁺` owned is accepted (the initial environment contract); no transition. -/
 theorem usr_conforms : (UW.program I Ty.usr).Translation ΛV0 lwV1 := by
   refine ⟨usr0 1 hUn, by rw [ΛV0_data]; exact usrDec_enc _, Or.inr ⟨lwV1.take 2, lrun ΛV0 (lwV1.take 2), u1,
     [.channel hUn (sg envF)], [], u1, [.compute (usrEnc u1)], ?_, Or.inl ⟨rfl, rfl, by simp⟩,
@@ -1179,7 +1181,7 @@ def s14 : S := { s13 with right := setAt s13.right creU none }
 theorem step14 : CEMStep ℓ M0 s13 (.release creU 4 3) s14 :=
   .other (DEMStep.release rfl) (fun _ _ _ _ _ h => by cases h)
 
-/-! ## The run conforms: a typed CEM run (S-1) -/
+/-! ## The run conforms: a typed Concrete Execution Model run (type stability) -/
 
 def Conforming (c : ExecutorIdentity Nat) : Prop :=
   c = creSP ∨ c = creUP ∨ c = .initial 2 ∨ c = creR ∨ c = creU
@@ -1239,7 +1241,7 @@ theorem conforming_run : StateMachine.Steps ⟨ConformingStep⟩ s0 s14 :=
   .step (conformingStep_of_commit step13 rfl (τ := .usr) (st := usr0 1 hUn) (by rw [ΛV0_data]; rfl) (usr_prog usr_conforms)) <|
   .single (conformingStep_of_not_commit step14 (fun _ _ _ _ _ h => by cases h))
 
-/-- S-1 on the run: every executor holds data of the type of its initial state. -/
+/-- Type stability on the run: every executor holds data of the type of its initial state. -/
 theorem typed_run : ∀ b c d, (identities M0 k6.J).executor b = some c → Conforming c → k6.M.2.lookup b = some d →
     ∃ d0 τ st, creationData M0 k6.J c = some d0 ∧ I.dec d0 = some ⟨τ, st⟩ ∧ True ∧
       I.Init τ st ∧ typeOf I d = some τ :=
@@ -1286,7 +1288,7 @@ theorem creData_constant {c : ExecutorIdentity Nat} {d d' : D} (hf : creationDat
 
 /-! ## Computed on the run -/
 
-/-- Computed: SEL7.2's Ready list at the end of the run. `U` (`4`) holds `e_R⁺`, whose far end
+/-- Computed: the Session Provider's Ready list at the end of the run. `U` (`4`) holds `e_R⁺`, whose far end
     `e_R⁻` is `R`'s (`3`), and `R`'s initial admin ends are exactly `{e_R⁻}`; `U` holds `f⁺` with
     `f⁻` at `R`, and its data is RegistryRef `Endpoint(f⁺)` with principal alice; `U` holds both
     ends of `h_U` (moved over itself); `R`'s table is `tool ↦ g_T⁺`, with `g_T⁻` at the tool
@@ -1323,22 +1325,23 @@ theorem fwd_bot : ∀ Λ ρ n, ¬ W.fwd Λ ρ n := fun _ _ _ h => h
 
 /-! ## Applications of the general theorems -/
 
-/-- **SEL7.2's effect obligation on the run**: the spawn of `R` is the spawn of a commit with the
-    Session Provider's `ProvisioningEffect` (C4.2's effect with `Prov_Session`, `TableGranted`
-    and `AdminInitial`, `Mgmt₀ = {e_R⁻}`) for some session request (`provisioning_obligation`). -/
+/-- **The Session Provider's effect obligation on the run**: the spawn of `R` is the spawn of a commit with
+    the Session Provider's `ProvisioningEffect` (the provider contract's effect with `Prov_Session`,
+    `TableGranted` and `AdminInitial`, `Mgmt₀ = {e_R⁻}`) for some session request
+    (`provisioning_obligation`). -/
 theorem session_effect :
     ∃ m ρ N S i acc hand, spCfg.ProvisioningEffect m ρ N ΛS0 lwS1 S i ⟨eR, .pos⟩ vR acc hand :=
   SessionProviderWitness.provisioning_obligation (W := SPW) sp_conforms_1 (by simp [lwS1])
 
-/-- **SEL6's effect obligation on the run**: the spawn of `U` is the spawn of a commit with the
-    User Provider's `ProvisioningEffect` (`Prov_cfg` and `InitLinked`: `U`'s data is
+/-- **Configured provisioning's effect obligation on the run**: the spawn of `U` is the spawn of a commit
+    with the User Provider's `ProvisioningEffect` (`Prov_cfg` and `InitLinked`: `U`'s data is
     `init(N)` for its actual initial ends). -/
 theorem user_provider_effect :
     ∃ m ρ N S i acc hand, upCfg.ProvisioningEffect m ρ N ΛP0 lwP1 S i ⟨eU, .pos⟩ vU acc hand :=
   ConfiguredProviderWitness.provisioning_obligation (W := UPW) up_conforms (by simp [lwP1])
 
-/-- **Contract P for the Session Provider throughout the run** (SEL7.2 with Core C4.2:
-    `SessionProviderWitness.satisfies_contract_throughout`). -/
+/-- **Contract P for the Session Provider throughout the run** (the Session Provider with the provider
+    contract: `SessionProviderWitness.satisfies_contract_throughout`). -/
 theorem sp_satisfies_contract_throughout :
     SatisfiedThroughout (Provider.Contract π regρE spCfg.role) creSP tr := by
   refine SessionProviderWitness.satisfies_contract_throughout (W := SPW) (I := I) (τ := Ty.sp) coreRun valid_M0
@@ -1364,7 +1367,7 @@ theorem sp_satisfies_contract_throughout :
       obtain rfl := Option.some.inj (hr.symm.trans (rfl : s9.right creSP = some ⟨0, 2, 0, ΛT0, 4⟩))
       exact sp_conforms_4
 
-/-- **Contract P for the User Provider throughout the run** (SEL6:
+/-- **Contract P for the User Provider throughout the run** (configured provisioning:
     `ConfiguredProviderWitness.satisfies_contract_throughout`). -/
 theorem up_satisfies_contract_throughout :
     SatisfiedThroughout (Provider.Contract π usrρE upCfg.role) creUP tr := by
@@ -1382,9 +1385,9 @@ theorem up_satisfies_contract_throughout :
       obtain rfl := Option.some.inj (hr.symm.trans (rfl : s6.right creUP = some ⟨1, 1, 0, ΛP0, 3⟩))
       exact up_conforms
 
-/-- **SEL7.3 on the run**: the User executor `U` satisfies I0–I4 and `ResponsesAuthorized` on its
-    retained history at every prefix of the run, its acceptance of `env(f⁺)` included
-    (`UserExecutorWitness.satisfies_contract_throughout`). -/
+/-- **The User Executor contract on the run**: the User executor `U` satisfies the User Executor contract
+    and `ResponsesAuthorized` on its retained history at every prefix of the run, its acceptance of
+    `env(f⁺)` included (`UserExecutorWitness.satisfies_contract_throughout`). -/
 theorem usr_satisfies_contract_throughout :
     SatisfiedThroughout (fun h => UW.executor.Contract h ∧
       UW.executor.ResponsesAuthorized UW.response UW.responseOf UW.respond h) creU tr := by
@@ -1402,7 +1405,7 @@ theorem usr_satisfies_contract_throughout :
       obtain rfl := Option.some.inj (hr.symm.trans (rfl : s12.right creU = some ⟨4, 3, 0, ΛV0, 5⟩))
       exact usr_conforms
 
-/-- Canonical names for the Session Provider's commits (K3.2): each allocation is named
+/-- Canonical names for the Session Provider's commits (canonical names): each allocation is named
     `(rid, n, i)` by its right, commit count and step. -/
 theorem canonical_sp : CanonicalNamesFor creSP tr := by
   intro st hst w x n lw hl r hr
@@ -1445,7 +1448,7 @@ theorem steps_10_14 (P : Nat → Prop) (h11 : P 11) (h12 : P 12) (h13 : P 13) (h
   | 3, _ => exact h14
   | k + 4, h => exact absurd h (Nat.not_lt.2 (Nat.add_le_add_right (Nat.le_add_right 10 k) 4))
 
-/-- **Session handover on the run** (SEL7.2 steps 3–5, `session_handover`): right after the
+/-- **Session handover on the run** (the Session Provider steps 3–5, `session_handover`): right after the
     Session Provider's finishing commit (transition 10), `R` owns `f⁻`, and `U` owns `f⁺` and
     `e_R⁺`. Hypotheses checked on the run: canonical names, the commit's steps, `R` owning `e_R⁻`
     and `U` owning `h_U⁻` at the commit, `R ≠ U`. -/
@@ -1457,8 +1460,8 @@ theorem handover :
     (by intro sl hsl e he; subst he; simp [lwT1] at hsl) (by decide)
     ⟨3, by decide, by decide⟩ ⟨4, by decide, by decide⟩ (by decide)
 
-/-- **Session ready on the run** (SEL7.2 "Ready", `session_ready`): at the end of the run
-    `parent(U) = R` through `f⁺` (SEL5.1 `ParentAt`) and `U` owns `e_R⁺`. Hypotheses checked on
+/-- **Session ready on the run** (the Session Provider "Ready", `session_ready`): at the end of the run
+    `parent(U) = R` through `f⁺` (parent and membership `ParentAt`) and `U` owns `e_R⁺`. Hypotheses checked on
     the run: those of `handover`, the retention of `f⁻` by `R` and of `f⁺`, `e_R⁺` by `U` over
     transitions 11–14, and `U`'s RegistryRef `Endpoint(f⁺)` (its acceptance, transition 13). -/
 theorem session_is_ready :

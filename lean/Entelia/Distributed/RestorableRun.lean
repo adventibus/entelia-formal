@@ -1,6 +1,7 @@
 /-
-  Entelia DEM — acceptance runs for restorable points and the Store's representation
-  (`spec/distributed.md` D10, D13)
+  Entelia Distributed Execution Model — acceptance runs for restorable points and the Store's representation
+  (`spec/distributed.md`: the Lean formalization of distributed execution, restorable points and the Store's
+  representation)
 
   On the run of `Entelia.Distributed.Run` (`C = (ℕ, max, 0)`, not cancellative):
   - Arrivals from the representation. Right `0` is held from position `1` while right `1`
@@ -38,7 +39,7 @@ open Entelia.Foundation Entelia.Execution Entelia.Distributed
 theorem reachable4 : DEMReachable ℓ M0 s4 :=
   .step ⟨_, step1⟩ <| .step ⟨_, step2⟩ <| .step ⟨_, step3⟩ <| .single ⟨_, step4⟩
 
-/-- D4 on the journal: right `0`, observed at `1`, has the arrival `3` on `0⁺`. -/
+/-- The view relation on the journal: right `0`, observed at `1`, has the arrival `3` on `0⁺`. -/
 theorem arrivals_journal : arrivals k2.J 1 cre0 (identities M0 k2.J).channel ⟨0, .pos⟩ = (3 : MaxNat) := by
   decide
 
@@ -51,7 +52,7 @@ theorem arrivals_represented (r : Representation Nat Nat Nat Nat MaxNat) (hR : R
   exact arrivals_journal
 
 /-- Right `0`'s commit is a transition of every representation of the state, realized from
-    its accumulated arrivals, appending the record the DEM appends. -/
+    its accumulated arrivals, appending the record the Distributed Execution Model appends. -/
 theorem commit_from_representation (r : Representation Nat Nat Nat Nat MaxNat) (hR : Represents M0 r s4) :
     ∃ o r', RepStep ℓ r (.commit cre0 0 0 0 lw0a) o r' ∧ Represents M0 r' s5 ∧ s5.k.J = s4.k.J ++ o.toList := by
   obtain ⟨o, r', hst, hR', hJ⟩ := representation_complete valid_M0 reachable4 hR step5

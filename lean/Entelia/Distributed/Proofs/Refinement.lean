@@ -1,11 +1,12 @@
 /-
-  Entelia DEM — Proofs: refinement of a distributed execution (`spec/distributed.md` D15)
+  Entelia Distributed Execution Model — Proofs: refinement of a distributed execution
+  (`spec/distributed.md`: locality of transitions and distributed executions)
 
-  A valid segment's events, applied in the selected order, form a DEM run (`segment_refines`).
-  This is the locality of DEM transitions (`Frame`) applied along a run. The proof is by
-  induction on the position of an event, for every knowledge-closed set of events at once: the
-  run on such a set and the run of the events an event knows (its information) are framed on
-  what the event depends on (`RunRel`), through events it does not know (`runRel_dropped`) and
+  A valid segment's events, applied in the selected order, form a Distributed Execution Model run
+  (`segment_refines`). This is the locality of Distributed Execution Model transitions (`Frame`) applied
+  along a run. The proof is by induction on the position of an event, for every knowledge-closed set of
+  events at once: the run on such a set and the run of the events an event knows (its information) are
+  framed on what the event depends on (`RunRel`), through events it does not know (`runRel_dropped`) and
   events it knows (`runRel_kept`); at the event, its transition on its information is one of the
   run (`target_step`, by `frame_step`).
 -/
@@ -20,7 +21,7 @@ set_option linter.unusedSectionVars false
 
 variable {W X U E C : Type} [DecidableEq U] [DecidableEq E] [CommMonoid C]
 
-/-! ## Runs that are DEM runs -/
+/-! ## Runs that are the Distributed Execution Model runs -/
 
 /-- A set of positions closed under knowledge: with an event, the events it knows. -/
 def KnowledgeClosed (knows : Nat → Nat → Bool) (S : Nat → Bool) : Prop :=
@@ -33,7 +34,7 @@ def GoodRun (ℓ : C → C → Prop) (M0 : RawState4 U E C) (s0 : DEMState W X U
   ∀ m < n, ∀ e, es[m]? = some e → S m = true →
     EventStep ℓ M0 (runOn M0 s0 es S m) e ∧ AcquireAgrees (runOn M0 s0 es S m) (info M0 s0 es knows m) e
 
-/-- The event at `j` is a DEM transition on its information, for its executor. -/
+/-- The event at `j` is a Distributed Execution Model transition on its information, for its executor. -/
 def StepOnInformation (ℓ : C → C → Prop) (M0 : RawState4 U E C) (s0 : DEMState W X U E C) (es : List (Event W X U E C))
     (knows : Nat → Nat → Bool) (j : Nat) (e : Event W X U E C) : Prop :=
   DEMStep ℓ M0 (info M0 s0 es knows j) e.label (applyEvent M0 (info M0 s0 es knows j) e) ∧
@@ -51,7 +52,7 @@ theorem GoodRun.mono {S : Nat → Bool} {n n' : Nat} (h : GoodRun ℓ M0 s0 es k
     GoodRun ℓ M0 s0 es knows S n' :=
   fun m hm => h m (Nat.lt_of_lt_of_le hm hn)
 
-/-- The run of a good run's events is a DEM run. -/
+/-- The run of a good run's events is a Distributed Execution Model run. -/
 theorem runOn_reachable (hs0 : DEMReachable ℓ M0 s0) {S : Nat → Bool} {n : Nat}
     (h : GoodRun ℓ M0 s0 es knows S n) : ∀ m ≤ n, DEMReachable ℓ M0 (runOn M0 s0 es S m)
   | 0, _ => hs0
@@ -749,9 +750,9 @@ end Refinement
 
 /-- **Refinement of a coherent segment.** The events of a coherent restore-free segment, each
     a transition on its information, applied in the selected order from a reachable state, form a
-    DEM run: each is the DEM transition of its label, with the view its party observed (for an
-    acquire, agreeing with the one observed on its information) and its record realized from the
-    arrivals of that run. -/
+    Distributed Execution Model run: each is the Distributed Execution Model transition of its label, with
+    the view its party observed (for an acquire, agreeing with the one observed on its information) and its
+    record realized from the arrivals of that run. -/
 theorem coherent_segment_refines (V : CoherentSegment M0 s0 es knows) (hv : Valid4 M0) (hs0 : DEMReachable ℓ M0 s0)
     (hloc : ∀ j e, j < es.length → es[j]? = some e → StepOnInformation ℓ M0 s0 es knows j e) :
     (∀ m e, es[m]? = some e →
@@ -766,8 +767,9 @@ theorem coherent_segment_refines (V : CoherentSegment M0 s0 es knows) (hv : Vali
   rw [runOn_succ_apply he rfl]
   exact ⟨eventStep_demStep hstep, hag⟩
 
-/-- **Refinement of a valid segment (D15).** The events of a valid restore-free segment,
-    applied in the selected order from a reachable state, form a DEM run. -/
+/-- **Refinement of a valid segment (locality of transitions and distributed executions).** The events of a
+    valid restore-free segment, applied in the selected order from a reachable state, form a Distributed
+    Execution Model run. -/
 theorem segment_refines (V : ValidSegment ℓ M0 s0 es knows) (hv : Valid4 M0) (hs0 : DEMReachable ℓ M0 s0) :
     (∀ m e, es[m]? = some e →
       DEMStep ℓ M0 (runOn M0 s0 es (fun _ => true) m) e.label (runOn M0 s0 es (fun _ => true) (m + 1)) ∧

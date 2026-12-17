@@ -1,5 +1,6 @@
 /-
-  Entelia EM — Proofs: provenance of identities, E-D3 and E-T3 provenance (stage E-L4)
+  Entelia Atomic Execution Model — Proofs: provenance of identities, identity safety and provenance of
+  executors (stage theorem proofs)
 -/
 
 import Entelia.Execution.Proofs.Invariant
@@ -133,7 +134,7 @@ theorem identities_channel_allocated {J : List (Record U E C)} {f : E} {g i n : 
   · simp only [initialIdentities] at h1; split at h1 <;> simp at h1
   · exact hj
 
-/-- E-D3 (identity safety). -/
+/-- Identity safety. -/
 theorem identity_safety : IdentitySafety ℓ M0 := by
   intro _ k hk
   exact ⟨fun c g i n h => identities_executor_allocated h, fun f g i n h => identities_channel_allocated h,
@@ -214,7 +215,7 @@ theorem legalFrom_identitiesValid :
     simp only [replayFrom, identitiesFrom]
     exact legalFrom_identitiesValid hrest (identitiesValid_path (executionPath_legalPath hw) hok hb) (allocatedBefore_identitiesPath j.steps hb)
 
-/-- E-T3 (provenance). -/
+/-- Creation by spawn (provenance). -/
 theorem executor_provenance : ExecutorProvenance ℓ M0 := by
   intro k hk c hc
   obtain ⟨hJ, hr, _⟩ := reach_legalHistory hk

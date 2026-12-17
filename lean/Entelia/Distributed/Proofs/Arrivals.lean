@@ -1,9 +1,10 @@
 /-
-  Entelia DEM — Proofs: arrivals without the journal (`spec/distributed.md` D13)
+  Entelia Distributed Execution Model — Proofs: arrivals without the journal (`spec/distributed.md`:
+  restorable points and the Store's representation)
 
-  The accumulated arrivals are exactly D4's after every appended record, for every endpoint
+  The accumulated arrivals are exactly the view relation's after every appended record, for every endpoint
   whose channel is live; and a realization reads arrivals only on the endpoints the local
-  execution knows, so accumulated arrivals that agree with D4's on the view give the same
+  execution knows, so accumulated arrivals that agree with the view relation's on the view give the same
   realizations.
 -/
 
@@ -19,7 +20,7 @@ set_option linter.unusedSectionVars false
 variable {U E C : Type} [DecidableEq U] [DecidableEq E] [CommMonoid C]
 variable {ℓ : C → C → Prop} {M0 : RawState4 U E C}
 
-/-! ## The accumulated arrivals are D4's -/
+/-! ## The accumulated arrivals are the view relation's -/
 
 theorem identitiesPath_channel_initial {g i : Nat} {f e0 : E} :
     ∀ {n : Nat} {ι : Identities U E} {w : List (GlobalStep U E C)},
@@ -60,7 +61,8 @@ theorem allocIndex_append_single {J : List (Record U E C)} {r : Record U E C} {e
     · rw [h1]
     · exact absurd hle (Nat.not_succ_le_self _)
 
-/-- D13: the accumulated arrivals of an endpoint whose channel is live after `r` are D4's. -/
+/-- Restorable points and the Store's representation: the accumulated arrivals of an endpoint whose channel
+is live after `r` are the view relation's. -/
 theorem arrivals_append_single {J : List (Record U E C)} (r : Record U E C) (obs : Nat) (cre : ExecutorIdentity U)
     {p : Endpoint E} (hlive : ((identities M0 (J ++ [r])).channel p.channel).isSome) :
     arrivals (J ++ [r]) obs cre (identities M0 (J ++ [r])).channel p =
@@ -138,8 +140,8 @@ theorem realizationWalk_congr {a : U} :
       refine ⟨_, _, ⟨rfl, rfl, rfl⟩, ?_⟩
       cases w <;> exact hw
 
-/-- D13: with accumulated arrivals that agree with D4's on the view, a realization is exactly
-    a realization read from them and the current state. -/
+/-- Restorable points and the Store's representation: with accumulated arrivals that agree with the view
+    relation's on the view, a realization is exactly a realization read from them and the current state. -/
 theorem realize_iff_with {k : EMState U E C} {a : U} {cre : ExecutorIdentity U} {obs : Nat}
     {Λ : LocalView E C} {lw : List (LocalStep E C)} {res : Option (LocalView E C)}
     {A : Endpoint E → C} {w : List (GlobalStep U E C)} {ρ : E → E}

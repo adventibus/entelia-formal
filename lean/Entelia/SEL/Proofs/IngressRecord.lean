@@ -1,17 +1,17 @@
 /-
-  Entelia-SEL — Proofs: SEL-16, the ingress record (`spec/sel.md`
-  SEL7.3)
+  Entelia-SEL — Proofs: ingress record correctness, the ingress record (`spec/sel.md`
+  the User Executor contract)
 
   `ingress_record_correctness : IngressRecordCorrectness U`, the stated proposition, unchanged.
 
-  The proof pattern of SEL-3: the history is linked from creation data with an empty record,
-  so each commit starts from what the previous one ended with (`linked_view_data`). I0
+  The proof pattern of Tool record correctness: the history is linked from creation data with an empty record,
+  so each commit starts from what the previous one ended with (`linked_view_data`). Key retention
   (`RecordMonotone`) carries an entry forward (`record_forward`), and a backward search finds
   the commit that introduced an entry, with its admitted input (`record_introduced`). A
-  dispatch makes the commit end with `dispatched` (I1), which every later commit keeps, while a
-  dispatch needs `accepted` or no entry in its view: so dispatches in two commits are
-  impossible, and I1's uniqueness covers one commit. Only I0–I2 are used; the principal,
-  delegation and route clauses (I4) are not.
+  dispatch makes the commit end with `dispatched` (dispatch from acceptance), which every later commit
+  keeps, while a dispatch needs `accepted` or no entry in its view: so dispatches in two commits are
+  impossible, and dispatch from acceptance's uniqueness covers one commit. Only the ingress record clauses
+  are used; the principal, delegation and route clauses (stable principal and delegations) are not.
 -/
 
 import Entelia.SEL.Proofs.AdminAuthorityProvenance
@@ -100,9 +100,9 @@ theorem accepted_step (hc : U.Contract h) {κ : Key} {m : Inp} :
     · exact .inr (.inr h1)
   · exact .inr (.inr (retired_step hc cm hcm Λ' hf hn))
 
-/-- **A retired key is never dispatched** (I0 with I1): a commit whose view has the key retired
-    writes no dispatch for it. With `retired_step`, an accepted input removed with its key retired
-    (a cancelled request) is never dispatched afterwards. -/
+/-- **A retired key is never dispatched** (key retention with dispatch from acceptance): a commit whose view
+    has the key retired writes no dispatch for it. With `retired_step`, an accepted input removed with its
+    key retired (a cancelled request) is never dispatched afterwards. -/
 theorem retired_never_dispatched (hc : U.Contract h) {cm : CommittedExecution E C} (hcm : cm ∈ h) {κ : Key}
     (hret : U.retired cm.view.data κ) {mo : MessageOccurrence Msg} {p : Endpoint E} {a : Act} :
     ¬ U.DispatchIn cm κ mo p a := by
@@ -157,7 +157,7 @@ theorem record_introduced (hl : Linked (some v) h) (hv : U.RecordEmpty v) (hc : 
 
 end UserExecutor
 
-/-- **SEL-16 (keyed ingress)**, the stated proposition `IngressRecordCorrectness`. -/
+/-- **Ingress record correctness (keyed ingress)**, the stated proposition `IngressRecordCorrectness`. -/
 theorem ingress_record_correctness {K Usr Cl Q Key Inp Rcpt Act Tgt : Type}
     (U : UserExecutor E Msg K Usr Cl Q Key Inp Rcpt Act Tgt) : IngressRecordCorrectness U := by
   intro v h hl hv hc κ

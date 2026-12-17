@@ -1,14 +1,15 @@
 /-
-  Entelia-SEL — run: releasing a Tool result (`spec/sel.md` SEL3, SEL4 T0, SEL-3 item 6)
+  Entelia-SEL — run: releasing a Tool result (`spec/sel.md`: the call protocol, the Tool contract's record
+  retention clause, Tool record correctness item 6)
 
   A Tool with one service end `c̄ = 0⁺` and one key. Its data holds a `done` token while the
   result is recorded and a `release` token once the key is released.
   - Commit 0 reads `call` through `c̄` and records `done`.
   - Commit 1 reads `release` through `c̄`: the key becomes released and the `done` entry is
     removed.
-  The two commits satisfy the Tool contract T0–T3, with the entry removed. A third commit that
-  reads `call` again and records `done` for the released key violates T0: a released key takes no
-  new invocation.
+  The two commits satisfy the Tool contract, with the entry removed. A third commit that
+  reads `call` again and records `done` for the released key violates record retention: a released key takes
+  no new invocation.
 -/
 
 import Entelia.SEL.Proofs.ToolRecord
@@ -172,7 +173,7 @@ theorem entry_removed :
     Λ2, rfl, rfl, Nat.zero_lt_one⟩
 
 /-- **A released key takes no new invocation.** Adding a commit that reads `call` again and records
-    `done` for the released key violates the contract (T0). -/
+    `done` for the released key violates the contract (record retention). -/
 theorem rerun_refused : ¬ T.Contract (h ++ [c2]) := by
   intro hc
   have hcount : MessageMultiset.count RMsg.done
@@ -185,7 +186,7 @@ theorem rerun_refused : ¬ T.Contract (h ++ [c2]) := by
   exact (hm.2.2.2.2 (recOf_none count_done_release cb ()) _ (recOf_done hcount ())).2.2.1
     ⟨_, rfl, rfl, by rw [hrel]; exact Nat.zero_lt_one⟩
 
-/-- SEL-3 on the run: its item 6, for the released key. -/
+/-- Tool record correctness on the run: its item 6, for the released key. -/
 theorem released_never_reintroduced :
     ∀ (j : Nat) cmj e, 1 < j → h[j]? = some cmj → ¬ T.IntroducesEntry cmj cb () e :=
   ((tool_record_correctness T 0 h linked initial_empty contract cb ()).2.2.2.2.2.2.1) 1 c1 rfl entry_removed.2.2

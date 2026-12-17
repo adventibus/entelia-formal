@@ -1,16 +1,17 @@
 /-
-  Entelia-SEL — Proofs: SEL-3, the Tool record (`spec/sel.md` SEL20)
+  Entelia-SEL — Proofs: Tool record correctness, the Tool record (`spec/sel.md`: the theorems of the library)
 
   `tool_record_correctness : ToolRecordCorrectness T`, the stated proposition, unchanged.
 
   The history is linked from creation data with an empty record (`Linked`), so commit `k + 1`
   starts from the state commit `k` ended with (`finalState_eq_viewState`) and commit `0` from
-  the empty record. T0 (`RecordMonotone`) then gives the forward facts (an entry, once there,
+  the empty record. Record retention (`RecordMonotone`) then gives the forward facts (an entry, once there,
   stays unless removed with its key released; a `done` entry stays unchanged or is so removed;
   an `intent(q)` stays unless a result is introduced; a released key stays released and takes
-  no new entry, `released_forward`), and backward induction gives the introducing commits (`result_introduced_before`,
-  `intent_introduced_before`). T1 grounds replies in a recorded result, and T2 gives the
-  intent before a non-repeatable result. Canonical names are not used.
+  no new entry, `released_forward`), and backward induction gives the introducing commits
+  (`result_introduced_before`, `intent_introduced_before`). Grounded replies grounds replies in a recorded
+  result, and result introduction gives the intent before a non-repeatable result. Canonical names are not
+  used.
 -/
 
 import Entelia.SEL.Statements
@@ -69,7 +70,7 @@ theorem viewState_zero {v : C} {h : List (CommittedExecution E C)} (hl : Linked 
 variable {T}
 variable {v : MessageMultiset Msg} {h : List (CommittedExecution E (MessageMultiset Msg))}
 
-/-- Under T0, the view of the commit after `k` starts from a state with what `k` ended with. -/
+/-- Under record retention, the view of the commit after `k` starts from a state with what `k` ended with. -/
 theorem viewState_next (hl : Linked (some v) h) (hc : T.Contract h) {k : Nat} {c c' : CommittedExecution E C}
     (hk : h[k]? = some c) (hk' : h[k + 1]? = some c') :
     ∃ st, T.viewState c' = some st ∧ T.finalState c = some st := by
@@ -313,11 +314,11 @@ theorem intent_introduced_before (hl : Linked (some v) h) (hc : T.Contract h)
 
 end Tool
 
-/-! ## SEL-3 -/
+/-! ## Tool record correctness -/
 
 variable {S Key Req Res : Type}
 
-/-- **SEL-3 (Tool record)**, the stated proposition `ToolRecordCorrectness`. -/
+/-- **Tool record correctness (Tool record)**, the stated proposition `ToolRecordCorrectness`. -/
 theorem tool_record_correctness (T : Tool E Msg S Key Req Res) : ToolRecordCorrectness T := by
   intro v h hl h0 hc cb κ
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩

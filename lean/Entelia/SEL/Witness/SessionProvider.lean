@@ -1,10 +1,10 @@
 /-
-  Entelia-SEL — Witness: the Session Provider (`spec/sel.md` SEL7.2)
+  Entelia-SEL — Witness: the Session Provider (`spec/sel.md`: the Session Provider)
 
-  A Standard Program (Core C9) that conforms to Core's contract P (C4.2) for the Session
-  Provider's role (`SessionProvider.role`), whose every spawn has the Session Provider's effect
-  obligation (`SessionProvider.ProvisioningEffect`: C4.2's effect with `Prov_Session`,
-  `TableGranted` and `AdminInitial`), and which carries out the rest of SEL7.2's
+  A Standard Program (the Standard Program Model) that conforms to Core's contract P (the provider contract)
+  for the Session Provider's role (`SessionProvider.role`), whose every spawn has the Session Provider's
+  effect obligation (`SessionProvider.ProvisioningEffect`: the provider contract's effect with `Prov_Session`,
+  `TableGranted` and `AdminInitial`), and which carries out the rest of the Session Provider's
   initialization: request a User executor, deliver its environment, move the admin end, leave.
 
   Reuse of Core: the provisioning fragments (`provisioningSteps`, `externalProvisioningSteps`,
@@ -18,19 +18,19 @@
     is a session request), eligibility at execution (`Prov_Session` with the access endpoints
     and `ρ` owned on the transition's view), refusal by a written refusal or by dropping, one
     job per transition, first in first out; external session requests provisioned with no
-    handover and no answer (Run E's shape);
+    handover and no answer (The external provisioning run's shape);
   * at the spawn of a session registry `R`, the table is linked to the grants
     (`TableFromGrants`, which gives `TableGranted`) and `R`'s initial admin ends are its spawn
     end (`AdminInitial`); the provider records the session `(e⁺, u, ρ)`;
-  * SEL7.2 steps 2–5 as three later transitions: a request for a User executor for `u`, tagged
+  * the Session Provider steps 2–5 as three later transitions: a request for a User executor for `u`, tagged
     with `e⁺`, through the configured User Provider endpoint; the User Provider's answer with
     `U`'s end `g`, read through that endpoint for the request recorded, is noted at intake;
     then one commit dups across `e⁺` (creating `f⁺` at the provider and `f⁻` at `R`), moves
     `f⁺` over `g`, writes `env(f⁺)` through `g`, moves `e⁺` over `g`, and moves `g` over itself
     (external request: `U` then owns both ends) or over `ρ` (channel request), and forgets the
     session.
-  The User Provider's answer is trusted as the User Provider's (its contract P and V-2′) and
-  `U`'s acceptance of its environment is `U`'s: composition matters for the realization runs.
+  The User Provider's answer is trusted as the User Provider's (its contract P and counterparts and
+  handover) and `U`'s acceptance of its environment is `U`'s: composition matters for the realization runs.
 -/
 
 import Entelia.SEL.Witness.Tool
@@ -112,7 +112,7 @@ def TableFromGrants (v : C) (gs : List (Endpoint E × E × Sign)) : Prop :=
 def requestSteps (d' : C) (p : Endpoint E) (μ : Msg) : List (LocalStep E C) :=
   [.compute (d' + MessageMultiset.single μ), .write p d' (MessageMultiset.single μ)]
 
-/-- SEL7.2 steps 3–5: dup across `e⁺ = a` allocating `⟨f, τ⟩`, move it over `g`, write
+/-- The Session Provider steps 3–5: dup across `e⁺ = a` allocating `⟨f, τ⟩`, move it over `g`, write
     `env(⟨f, τ⟩)` through `g`, move `a` over `g`, move `g` over itself or over `ρ`. -/
 def finishSteps (d' : C) (a g : Endpoint E) (f : E) (τ : Sign) (r : Option (Endpoint E)) : List (LocalStep E C) :=
   [.duplicate a f τ, .transfer ⟨f, τ⟩ g, .compute (d' + MessageMultiset.single (W.envMessage ⟨f, τ⟩)),
@@ -161,7 +161,7 @@ def Handler (Λ : LocalView E C) (x : SessionProviderState E Msg Usr) (e : Input
        x' = { x with sessions := pre ++ { s with stage := .answered g } :: post })) ∨
   ∃ m, e = .external m ∧ x' = { x with jobs := x.jobs ++ [(m, none)] }
 
-/-- SEL7.2: the Session Provider witness for type `τ` of instance `I`. -/
+/-- The Session Provider. -/
 def program (I : Instance E C) (τ : I.T) : StandardProgram I τ where
   X := SessionProviderState E Msg Usr
   Control := Unit
@@ -424,7 +424,7 @@ structure ProtocolAnswers (W : SessionProviderWitness E Msg K Usr Cl Q Nm Dsc) :
   userRequest : ∀ u a, W.π.ans (W.userRequest u a) = none
   env : ∀ g, W.π.ans (W.envMessage g) = none
 
-/-- X1 for the Session Provider witness (Core's `answers_grounded`, restated for this
+/-- Policy-conforming answers for the Session Provider witness (Core's `answers_grounded`, restated for this
     witness's state): on a linked history of its commits from an empty queue, every ok-answer
     to a session request is grounded in an accepted read of that request and in a commit with
     the effect of contract P. -/
@@ -509,7 +509,7 @@ theorem answers_grounded (hans : W.ProtocolAnswers) (hget : ∀ x, W.decode (W.e
         cases hans'
   · simp at hmem
 
-/-- **C4.2 (contract P) for the Session Provider witness**, with the Session Provider's role,
+/-- **The provider contract (contract P) for the Session Provider witness**, with the Session Provider's role,
     on a linked history of its commits from an empty queue, when the protocol keeps `Stop` out
     of session requests. -/
 theorem satisfies_contract (hans : W.ProtocolAnswers) (hstop : StopReserved W.π W.provider.role.isRequest)
@@ -614,10 +614,10 @@ theorem session_effect_of_effect {lw : List (LocalStep E C)} {A B : List (LocalS
   refine ⟨a, ha, by rw [hak, hk]; exact hn, ?_⟩
   rw [hae, hf, hσ]; rfl
 
-/-- **The Session Provider's effect obligation (SEL7.2) for the witness**: in every commit of
+/-- **The Session Provider's effect obligation (the Session Provider) for the witness**: in every commit of
     the witness, every spawn is the spawn of a commit with the Session Provider's
-    `ProvisioningEffect` for some session request: C4.2's effect with `Prov_Session`, the table
-    linked to the access grants (`TableGranted`), and the child's initial admin ends exactly its
+    `ProvisioningEffect` for some session request: the provider contract's effect with `Prov_Session`, the
+    table linked to the access grants (`TableGranted`), and the child's initial admin ends exactly its
     spawn end (`AdminInitial`). -/
 theorem provisioning_obligation {Λ : LocalView E C} {w : List (LocalStep E C)} (hB : (W.program I τ).Translation Λ w)
     {v : C} {e : E} {σ : Sign} (hs : LocalStep.spawn v e σ ∈ w) :
@@ -734,9 +734,9 @@ theorem spawn_mem_transition {Λ : LocalView E C} {x x' : SessionProviderState E
   · simp [requestSteps] at hs
   · simp [finishSteps] at hs
 
-/-- C9 validity of the Session Provider witness: the encoding decodes and is typed, and every
-    datum `Prov_Session` allows decodes to the standard registry type with an `Init` state
-    (`RegistryTyped`, SEL-1 item 2). -/
+/-- The Standard Program Model validity of the Session Provider witness: the encoding decodes and is typed,
+    and every datum `Prov_Session` allows decodes to the standard registry type with an `Init` state
+    (`RegistryTyped`, authorized Session provisioning item 2). -/
 theorem wellFormed (hget : ∀ x, W.decode (W.enc x) = some x) (hty : ∀ x, typeOf I (W.enc x) = some τ)
     {tR : I.T} (hreg : W.provider.RegistryTyped I tR) : (W.program I τ).WellFormed where
   dec_enc := hget
@@ -794,8 +794,8 @@ section Run
 variable {Wk X U E0 : Type} [DecidableEq U] [DecidableEq E0] [DecidableEq X]
 variable {ℓ : MessageMultiset Msg → MessageMultiset Msg → Prop}
 
-/-- C4.2 along a Core run: a Session Provider executor `cre` whose commits follow the witness
-    (conformance, SEM S3) and whose creation data decode to a state with an empty queue satisfies
+/-- The provider contract along a Core run: a Session Provider executor `cre` whose commits follow the witness
+    (conformance) and whose creation data decode to a state with an empty queue satisfies
     contract P with the Session Provider's role on its retained history at every prefix of the
     run, restores included. -/
 theorem SessionProviderWitness.satisfies_contract_throughout

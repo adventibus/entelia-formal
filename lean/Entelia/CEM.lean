@@ -1,11 +1,13 @@
 /-
-  CEM (`spec/cem.md`): the SEM instantiated as the common execution environment.
-  ChannelNames (K3.1, K3.2: allocation names from rights, canonical names) → Machine (CEM runs:
-  DEM runs whose commits are realized with those names) → Instance (K2: multisets of
-  messages, unrestricted computation, open types) → WitnessPrograms (K9) → Proofs (Freshness: G3;
-  Realizability: G2; NamePreservation: G4; Provenance: G5; Stability: G6; RegistrationConsistency
-  and Composition: the K9 composition guarantees; Segment: distributed segments are CEM runs) →
-  Run (K-L4, K-L5).
+  Concrete Execution Model (`spec/cem.md`): The Typed Program Model instantiated as the common execution
+  environment. ChannelNames (allocation names from rights, canonical names: allocation names from rights,
+  canonical names) → Machine (Concrete Execution Model runs: the Distributed Execution Model runs whose
+  commits are realized with those names) → Instance (the concrete instance: multisets of messages,
+  unrestricted computation, open types) → WitnessPrograms (concrete programs) → Proofs (Freshness: freshness
+  of prescribed names; Realizability: realizability of prescribed names; NamePreservation: name
+  preservation; Provenance: message provenance; Stability: stability and preservation of types;
+  RegistrationConsistency and Composition: the concrete programs composition guarantees; Segment:
+  distributed segments are the Concrete Execution Model runs) → Run (concrete run, audit).
 -/
 
 import Entelia.CEM.ChannelNames

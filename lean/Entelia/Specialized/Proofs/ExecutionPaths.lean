@@ -1,5 +1,5 @@
 /-
-  Entelia SEM — Proofs: lemmas on executions, realizations and creation data (stage S-L2)
+  Entelia Typed Program Model — Proofs: lemmas on executions, realizations and creation data (stage proofs)
 -/
 
 import Entelia.Specialized.Statements

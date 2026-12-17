@@ -1,8 +1,9 @@
 /-
-  Entelia-SEL — Witness: a Workspace that reclaims its scopes (`spec/sel.md` SEL11, SEL4 T0–T3)
+  Entelia-SEL — Witness: a Workspace that reclaims its scopes (`spec/sel.md`: the Workspace contract, the
+  Tool contract)
 
-  A Standard Program (Core C9) that satisfies the Workspace contract over the whole life of a scoped
-  access: narrowed for a caller, used, handed back, its channel closed and its scope removed. The
+  A Standard Program (the Standard Program Model) that satisfies the Workspace contract over the whole life
+  of a scoped access: narrowed for a caller, used, handed back, its channel closed and its scope removed. The
   record part is that of `ReleasingRecord.lean`; the scope record is a list of ends with their scopes.
   Choices of this witness, not SEL requirements:
   * one message per read step: at intake a call is queued, a release raises the bound of its end, and
@@ -15,7 +16,8 @@
 
   `satisfies_contract` holds for every linked history of its commits in which no view after a close
   holds an end of the closed channel (`closed_not_held_run`) and no later commit allocates it
-  (`closed_not_allocated`); every CEM run from initial names with canonical names provides both.
+  (`closed_not_allocated`); every Concrete Execution Model run from initial names with canonical names
+  provides both.
 -/
 
 import Entelia.SEL.Witness.ReleasingRecord
@@ -80,7 +82,7 @@ namespace ReclaimingWorkspaceWitness
 
 variable (W : ReclaimingWorkspaceWitness E Msg S Op Scope Out Cred)
 
-/-- `𝓕_W` (SEL11): the external semantics of the Workspace. -/
+/-- `𝓕_W` (the Workspace contract): the external semantics of the Workspace. -/
 def semantics : S → Workspace.Request Op Scope → S → Workspace.Result E Out Cred → Prop
   | s, .op o, s', .outcome r => W.Fop s o s' r
   | s, .narrow _, s', .narrowed _ => s' = s
@@ -92,7 +94,7 @@ def toolView : ReleasingToolWitness E Msg S (Workspace.Request Op Scope) (Worksp
   ⟨W.semantics, W.effectClass, W.protocol, W.accepts, W.releaseBelow, W.okMessage, W.uncertainMessage, fun _ => 0,
     fun d => (W.decode d).map (·.tool)⟩
 
-/-- The Workspace service the witness implements (SEL11). -/
+/-- The Workspace service the witness implements (the Workspace contract). -/
 def service : Workspace E Msg S Nat Op Scope Out Cred where
   scopes := W.scopes
   Fop := W.Fop
@@ -158,7 +160,7 @@ inductive Transition (Λ : LocalView E C) (x : ReclaimingWorkspaceState S E Op S
       Transition Λ x [.close e]
         ⟨{ x.tool with record := closeRecord e x.tool.record, low := closeLow e x.tool.low }, closeScopes e x.scopes⟩
 
-/-- SEL11: the reclaiming Workspace witness for type `τ` of instance `I`. -/
+/-- The Workspace contract: the reclaiming Workspace witness for type `τ` of instance `I`. -/
 def program (I : Instance E C) (τ : I.T) : StandardProgram I τ where
   X := ReclaimingWorkspaceState S E Op Scope Out Cred
   Control := Unit
@@ -176,7 +178,7 @@ def program (I : Instance E C) (τ : I.T) : StandardProgram I τ where
 
 variable {W} {I : Instance E (MessageMultiset Msg)} {τ : I.T}
 
-/-! ## T0–T3 -/
+/-! ## The Tool contract -/
 
 theorem handler_effect {Λ : LocalView E C} {x x' : ReclaimingWorkspaceState S E Op Scope Out Cred}
     {e : InputEvent E C Unit} (h : W.Handler Λ x e x') : W.toolView.HandlerEffect Λ x.tool e x'.tool := by
@@ -355,8 +357,8 @@ theorem final_states {c : CommittedExecution E C} {Λ' : LocalView E C} {x' : Re
   rw [service_tool]
   exact ReleasingToolWitness.tool_finalState hv (by show (W.decode _).map _ = _; rw [hx]; rfl)
 
-/-- In the history, no commit allocates the channel of an end that an earlier one closed. Every CEM run
-    from initial names with canonical names provides it (`closed_not_allocated`). -/
+/-- In the history, no commit allocates the channel of an end that an earlier one closed. Every Concrete
+    Execution Model run from initial names with canonical names provides it (`closed_not_allocated`). -/
 def ClosedNotAllocated (h : List (CommittedExecution E C)) : Prop :=
   ∀ (i k : Nat) ci ck p, i < k → h[i]? = some ci → h[k]? = some ck → Tool.ClosesChannel ci p →
     ¬ CommittedExecution.Allocates ck p.channel
@@ -424,8 +426,8 @@ theorem introduced_facts {c : CommittedExecution E C} (hc : c ∈ h) {cb : Endpo
   · exact .inr (.inr ⟨σ', σ, f, sg, h1, h2, h3, h4, h5, wi.length, (first_step hp h6).1⟩)
 
 include hdec h0 hI0 hl hB in
-/-- **SEL11 for the reclaiming Workspace witness**, on every linked history of its commits from an
-    initial state in which a closed channel's ends are not held again and its name is not allocated
+/-- **The Workspace contract for the reclaiming Workspace witness**, on every linked history of its commits
+    from an initial state in which a closed channel's ends are not held again and its name is not allocated
     again. -/
 theorem satisfies_contract (hrep : W.toolView.ProtocolReplies) (hcl : ReleasingToolWitness.ClosedNotHeld h)
     (hca : ClosedNotAllocated h) : W.service.Contract h where
@@ -518,8 +520,8 @@ end History
 
 /-! ## Validity -/
 
-/-- C9 validity of the witness: the encoding decodes and is typed, and the acceptance policy is
-    observable. Its transitions spawn nothing and read nothing. -/
+/-- The Standard Program Model validity of the witness: the encoding decodes and is typed, and the
+    acceptance policy is observable. Its transitions spawn nothing and read nothing. -/
 theorem wellFormed (hdec : ∀ x, W.decode (W.enc x) = some x) (hty : ∀ x, typeOf I (W.enc x) = some τ)
     (hobs : ∀ Λ1 Λ2 : LocalView E C, Λ1.Agree Λ2 → ∀ p q, W.accepts Λ1 p q → W.accepts Λ2 p q) :
     (W.program I τ).WellFormed where

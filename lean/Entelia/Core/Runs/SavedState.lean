@@ -1,11 +1,12 @@
 /-
   Entelia-Core — run: an executor restores its own saved state, branches, and ends, while
-  another continues (`spec/core.md` C12)
+  another continues (`spec/core.md`: formalization and verification)
 
   The composition witness for a program's own history (no new theory): restoring a program's
-  saved state is a commit (M4 compute, EM commit), branching is a spawn (CEM K7), and ending is
-  hand-over and termination in a fresh activation (Core C6.5, CEM K7, DEM D-I). A CEM run of
-  the actual instance's execution relation (`ℓ_CEM`, K2.2); the programs are not the subject.
+  saved state is a commit (M4 compute, Atomic Execution Model commit), branching is a spawn (executor
+  lifecycle), and ending is hand-over and termination in a fresh activation (derived system properties,
+  executor lifecycle, completeness of closed views). A Concrete Execution Model run of the actual instance's
+  execution relation (`ℓ_CEM`, unrestricted computation); the programs are not the subject.
 
   `M₀ = {A, B}`: `A = 0` with data `{a 0 0}` (current state `0`, saved state `0`), `B = 1` with
   `{b 0}`, one channel `e₀`, `e₀⁺` owned by `A` and `e₀⁻` by `B`.
@@ -17,8 +18,8 @@
      `B`, and its end of the new channel.
   4. In a fresh activation from a view with no endpoint, `A` terminates.
   5. `B` commits again (`b 2`) under the right it has held throughout (`b_holds_right`).
-  Along the run (`saved_state_run`): the restoration is a new commit, not a DEM restore (the
-  generation is unchanged and the journal only grows); `C` starts from the saved state; `A` has
+  Along the run (`saved_state_run`): the restoration is a new commit, not a Distributed Execution Model
+  restore (the generation is unchanged and the journal only grows); `C` starts from the saved state; `A` has
   ended; `B`'s data changes only at `B`'s own commits, and `B` keeps `e₀⁻` and its right
   throughout.
 -/
@@ -44,7 +45,8 @@ abbrev S := DEMState Nat Nat Nat E D
 
 def mk (l : List Msg) : D := MessageMultiset.mk l
 
-/-- The CEM execution relation (K2.2): every data change is a Compute result. -/
+/-- The Concrete Execution Model execution relation (unrestricted computation): every data change is a
+Compute result. -/
 abbrev ℓ : D → D → Prop := fun _ _ => True
 
 /-! ## The initial configuration -/

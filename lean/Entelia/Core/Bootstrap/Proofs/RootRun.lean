@@ -1,14 +1,16 @@
 /-
-  Entelia-Core — Proofs: Root over a CEM run (`spec/core.md` C11.2)
+  Entelia-Core — Proofs: Root over a Concrete Execution Model run (`spec/core.md`: the Root program)
 
-  * `root_ownership_consistency`: in every state of a CEM run in which Root conforms with canonical names,
-    restores included, Root owns every endpoint of `RootHolds` of its data: its entries
+  * `root_ownership_consistency`: in every state of a Concrete Execution Model run in which Root conforms
+    with canonical names, restores included, Root owns every endpoint of `RootHolds` of its data: its entries
     (ownership consistency), `e₀⁻` (Root keeps its configuration endpoint), and `e₀⁺`
-    whenever `e₀⁻` is an entry. From CEM's `registry_entries_owned` with `root_keeps_held`.
-  * `root_discovery`: a CEM commit whose local execution is an intake of reads and Computes,
-    then `duplicate q f σ`, `transfer ⟨f, σ⟩ p` and a Compute, with canonical names, gives the requester
-    (the owner of `p̄`) the end `⟨f, σ⟩` of a new channel and the owner of `q̄` the other end:
-    CEM's `lookup_connects_requester` with an intake in front, the shape of Root's connect transition.
+    whenever `e₀⁻` is an entry. From Concrete Execution Model's `registry_entries_owned` with
+    `root_keeps_held`.
+  * `root_discovery`: a Concrete Execution Model commit whose local execution is an intake of reads and
+    Computes, then `duplicate q f σ`, `transfer ⟨f, σ⟩ p` and a Compute, with canonical names, gives the
+    requester (the owner of `p̄`) the end `⟨f, σ⟩` of a new channel and the owner of `q̄` the other end:
+    Concrete Execution Model's `lookup_connects_requester` with an intake in front, the shape of Root's
+    connect transition.
 -/
 
 import Entelia.Core.Bootstrap.Proofs.Root
@@ -26,7 +28,7 @@ variable {I : Instance (ChannelName E0 X) C} {M0 : RawState4 U (ChannelName E0 X
 
 local notation "E" => ChannelName E0 X
 
-/-- Root over a run (C11.2): Root owns every endpoint of `RootHolds` of its data. -/
+/-- Root over a run (the Root program): Root owns every endpoint of `RootHolds` of its data. -/
 theorem Bootstrap.root_ownership_consistency (A : Bootstrap.UserRootParams N E K C) {τ : I.T} (hv : Valid4 M0)
     (hge : ∀ x, A.rootDec (A.rootEnc x) = some x) {r0 : U} {d0 : C}
     (hd0 : M0.2.lookup r0 = some d0) (hx0 : A.rootDec d0 = some ([], []))
@@ -151,9 +153,9 @@ theorem canonical_drop {x : X} {n : Nat} :
     have := canonical_drop (i := i + 1) (w1 := w1) (w2 := w2) h
     simpa [Nat.add_assoc, Nat.add_comm 1] using this
 
-/-- Discovery (C11.2): a CEM commit of Root's connect transition after an intake, with canonical
-    names and a request endpoint `p` that exists before the commit, gives the requester (the
-    owner of `p̄`) one end of a new channel `f`, and the owner of `q̄` the other. -/
+/-- Discovery (the Root program): a Concrete Execution Model commit of Root's connect transition after an
+    intake, with canonical names and a request endpoint `p` that exists before the commit, gives the
+    requester (the owner of `p̄`) one end of a new channel `f`, and the owner of `q̄` the other. -/
 theorem Bootstrap.root_discovery {s s' : DEMState W X U E C} {cre : ExecutorIdentity U} {w : W} {x : X} {n : Nat}
     {wi : List (LocalStep E C)} {p q : Endpoint E} {d' : C} {f : E} {σ : Sign}
     (h : CEMStep ℓ M0 s (.commit cre w x n (wi ++ [.duplicate q f σ, .transfer ⟨f, σ⟩ p, .compute d'])) s')

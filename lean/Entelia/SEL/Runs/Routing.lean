@@ -1,13 +1,13 @@
 /-
-  Entelia-SEL — Realization run S5-D, Authorization and routing (`spec/sel.md`
-  SEL22)
+  Entelia-SEL — Realization run the routing run (`spec/sel.md`
+  the acceptance runs)
 
-  The User executor witness (SEL7.3, `UserExecutorWitness`) routing authorized tasks through a
-  standard registry (SEL5.2–SEL5.3, `StandardRegistryWitness`). A concrete CEM instance with three
-  types, all Standard Programs: the standard registry (every resolve accepted, Core's register
-  taken in only through an admin end, no migration), the User executor (principal alice, no
-  delegation; external inputs with a credential, key, target and action; `Allow` admits every
-  verified user, so the principal binding `BoundAuthorized` is what refuses another principal),
+  The User executor witness (the User Executor contract, `UserExecutorWitness`) routing authorized tasks
+  through a standard registry (the standard registry to hierarchical resolution, `StandardRegistryWitness`).
+  A Concrete Execution Model instance with three types, all Standard Programs: the standard registry (every
+  resolve accepted, Core's register taken in only through an admin end, no migration), the User executor
+  (principal alice, no delegation; external inputs with a credential, key, target and action; `Allow` admits
+  every verified user, so the principal binding `BoundAuthorized` is what refuses another principal),
   and scripted executors (a witness choice, not an SEL concept) that perform a fixed script of
   writes and transfers and count what they read.
 
@@ -15,8 +15,8 @@
   `target ↦ e₂⁺` and no admin end, the User executor `U` (`2`) with RegistryRef
   `Endpoint(e₁⁺)`, the target service `T` (`3`) and a second service `T₂` (`4`). Channels: `e₀`
   (`c` holds `e₀⁺`, `R` holds `e₀⁻`), `e₁` (`U` holds `e₁⁺`, `R` holds `e₁⁻`), `e₂` (`R` holds
-  `e₂⁺`, `T` holds `e₂⁻`), `e₃` (`T` holds `e₃⁺`, `T₂` holds `e₃⁻`). The run (39 CEM transitions,
-  13 commits, one commit per right):
+  `e₂⁺`, `T` holds `e₂⁻`), `e₃` (`T` holds `e₃⁺`, `T₂` holds `e₃⁻`). The run (39 Concrete Execution Model
+  transitions, 13 commits, one commit per right):
   1–3. `U` admits alice's `m₁` (key `1`, target `target`) and `m₃` (key `3`, target `other`),
      ignores bob's input (bob's valid credential, no delegation), and calls `R` for `target`;
   4–6. `U` ignores a retry of `m₁` (still accepted; nothing dispatched) and calls `R` for `other`;
@@ -37,14 +37,14 @@
   Computed on the run: `deferred_dispatch`, `retry_while_accepted`,
   `retry_after_dispatch_receipt`, `receipt_visible`, `other_principal_refused`,
   `wrong_target_not_dispatched`, `register_without_admin_dropped`, `delivery_to_mover`.
-  Applications of the general theorems: P-1 (`programs`), S-1 (`typed_run`), the standard
-  registry contract for `R` (`registry_satisfies_contract_throughout`), the User executor
-  contract I0–I4 with the delegated responses (`user_satisfies_contract_throughout`) and its
-  grounded task results (`user_results_grounded_throughout`), on retained histories at every
+  Applications of the general theorems: program refinement (`programs`), type stability (`typed_run`), the
+  standard registry contract for `R` (`registry_satisfies_contract_throughout`), the User executor
+  contract the User Executor contract with the delegated responses (`user_satisfies_contract_throughout`)
+  and its grounded task results (`user_results_grounded_throughout`), on retained histories at every
   prefix of the run.
 
   Not exercised here: an action the target refuses (the scripted target has no acceptance
-  policy; a wrong target is shown instead, as an unregistered name with no route), and SEL-15
+  policy; a wrong target is shown instead, as an unregistered name with no route), and conditional delivery
   applied as a theorem (its retention hypothesis is shown false for `T` by computation).
 -/
 
@@ -579,8 +579,8 @@ theorem cl_program_eq : I.program .cl = (clP.reindex I Ty.cl).Translation :=
 theorem ue_program_eq : I.program .ue = (WU.program I Ty.ue).Translation :=
   (StandardProgram.reindex_translation (P := WU.program I0 Ty.ue) (I' := I) (τ' := Ty.ue) rfl).symm
 
-/-- P-1 for this instance: the scripted executors, the standard registry and the User executor
-    are SEM types. -/
+/-- Program refinement for this instance: the scripted executors, the standard registry and the User executor
+    are Typed Program Model types. -/
 theorem programs : I.WellFormed where
   observable
     | .cl, _, _, w, h => by rw [cl_program_eq]; exact StandardProgram.translation_agree_iff clWellFormed h w
@@ -1421,7 +1421,7 @@ def s39 : S := { s38 with right := setAt s38.right creU none }
 theorem step39 : CEMStep ℓ M0 s38 (.release creU 2 12) s39 :=
   .other (DEMStep.release rfl) (fun _ _ _ _ _ h => by cases h)
 
-/-! ## The run conforms: a typed CEM run (S-1) -/
+/-! ## The run conforms: a typed Concrete Execution Model run (type stability) -/
 
 theorem reg_prog {Λ : LocalView E D} {lw : List (LocalStep E D)} (h : W.registryProgram I Ty.reg Λ lw) :
     I.program .reg Λ lw := by rw [reg_program_eq]; exact h
@@ -1509,7 +1509,7 @@ theorem conforming_run : StateMachine.Steps ⟨ConformingStep⟩ s0 s39 :=
   .step (conformingStep_of_commit step38 rfl (τ := .ue) (st := uE3) (by rw [VF_data]; rfl) (ue_prog user_conforms_F)) <|
   .single (conformingStep_of_not_commit step39 (fun _ _ _ _ _ h => by cases h))
 
-/-- S-1 on the run: every executor holds data of the type of its initial state. -/
+/-- Type stability on the run: every executor holds data of the type of its initial state. -/
 theorem typed_run : ∀ b c d, (identities M0 k13.J).executor b = some c → Conforming c → k13.M.2.lookup b = some d →
     ∃ d0 τ st, creationData M0 k13.J c = some d0 ∧ I.dec d0 = some ⟨τ, st⟩ ∧ True ∧
       I.Init τ st ∧ typeOf I d = some τ :=
@@ -1606,7 +1606,8 @@ theorem user_translations : SatisfiedThroughout (fun h => ∀ c ∈ h, (WU.progr
     obtain rfl := Option.some.inj (hr.symm.trans (rfl : s37.right creU = some ⟨2, 12, 0, VF, 12⟩))
     exact user_conforms_F
 
-/-- SEL5.2–SEL5.5 on the run for `R` (`StandardRegistryWitness.satisfies_contract_throughout`). -/
+/-- The standard registry to member migration on the run for `R`
+(`StandardRegistryWitness.satisfies_contract_throughout`). -/
 theorem registry_satisfies_contract_throughout : SatisfiedThroughout (fun h => W.registry.Contract h) creR tr :=
   StandardRegistryWitness.satisfies_contract_throughout (I := I) (τ := Ty.reg) coreRun valid_M0 regDec_enc messages
     (fun t _ d hd => by
@@ -1623,9 +1624,9 @@ theorem user_creation (t : Nat) (d : D) (hd : creationData M0 (stateAt M0 tr t).
   subst hd'
   exact ueDec_enc u0
 
-/-- SEL7.3 on the run for `U`: I0–I4 (`UserExecutor.Contract`: record retention, dispatch from
-    acceptance, stable principal, delegations granted, routes from bindings) and the delegated
-    responses, on its retained histories at every prefix of the run
+/-- The User Executor contract on the run for `U`: the User Executor contract (`UserExecutor.Contract`:
+    record retention, dispatch from acceptance, stable principal, delegations granted, routes from bindings)
+    and the delegated responses, on its retained histories at every prefix of the run
     (`UserExecutorWitness.satisfies_contract_throughout`). -/
 theorem user_satisfies_contract_throughout :
     SatisfiedThroughout (fun h => WU.executor.Contract h ∧
@@ -1633,9 +1634,9 @@ theorem user_satisfies_contract_throughout :
   UserExecutorWitness.satisfies_contract_throughout coreRun valid_M0 ueDec_enc
     (fun t _ d hd => ⟨u0, user_creation t d hd⟩) user_translations
 
-/-- SEL7.3 task results on the run for `U` (`UserExecutorWitness.results_grounded`): a recorded
-    result is kept or removed with its key retired, and a new one is a reply for its key read through the endpoint of the
-    original dispatch for that key, written in an earlier commit. -/
+/-- The User Executor contract task results on the run for `U` (`UserExecutorWitness.results_grounded`): a
+    recorded result is kept or removed with its key retired, and a new one is a reply for its key read
+    through the endpoint of the original dispatch for that key, written in an earlier commit. -/
 theorem user_results_grounded_throughout :
     SatisfiedThroughout (fun h => WU.executor.ResultsGrounded WU.taskResults h) creU tr := by
   intro t ht
@@ -1675,7 +1676,7 @@ theorem retry_after_dispatch_receipt :
     findKey 1 uF.record = some (.dispatched m1 100) := ⟨rfl, rfl, rfl⟩
 
 /-- The receipt and the result of `m₁` are visible to alice, `U`'s principal, at the end of the
-    run (SEL7.3 egress, with no observer policy beyond the principal). -/
+    run (the User Executor contract egress, with no observer policy beyond the principal). -/
 theorem receipt_visible :
     WU.executor.Visible WU.taskResults (fun _ _ _ => False) 1 (ueEnc uF) (.status 1 (.dispatched m1 100)) ∧
     WU.executor.Visible WU.taskResults (fun _ _ _ => False) 1 (ueEnc uF) (.result 1 50) := by
@@ -1719,7 +1720,7 @@ theorem register_without_admin_dropped :
 
 /-- Computed (delivery is not claimed when the far end moves): the binding names `T`'s
     registration (`target ↦ e₂⁺`, far end `e₂⁻` held by `T`), but before `m₂` is dispatched `T`
-    moved `g⁻` to `T₂`: at the dispatch and at the read `T₂` holds `g⁻`, so SEL-15's retention
+    moved `g⁻` to `T₂`: at the dispatch and at the read `T₂` holds `g⁻`, so conditional delivery's retention
     hypothesis fails for `T`, and the reply recorded as `m₂`'s result is `T₂`'s. -/
 theorem delivery_to_mover :
     entryOf Nm.target r0.table = some e2p ∧ ownerOf k10.M e2n = some 3 ∧

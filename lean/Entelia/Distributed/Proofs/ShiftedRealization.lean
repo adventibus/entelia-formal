@@ -1,5 +1,6 @@
 /-
-  Entelia DEM — Proofs: realization under larger arrivals (`spec/distributed.md` D14, D-A5)
+  Entelia Distributed Execution Model — Proofs: realization under larger arrivals (`spec/distributed.md`:
+  commutation of commits, reads and writes do not commute)
 
   A realization of a local execution from arrivals `α` at a state is, with its reads shifted,
   a realization after another executor's writes from `α` plus what those writes add to each

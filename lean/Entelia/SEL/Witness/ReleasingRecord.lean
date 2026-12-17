@@ -1,6 +1,6 @@
 /-
   Entelia-SEL — Witness: the record of a service that honours releases and reclaims closed ends
-  (`spec/sel.md` SEL4 T0–T3)
+  (`spec/sel.md`: the Tool contract)
 
   The part that the reclaiming User Interaction and Workspace witnesses have in common with the
   releasing Tool witness: a record, one release bound per end and a queue of accepted calls
@@ -13,9 +13,9 @@
     A handler queues a call, raises a bound or completes an intent; a transition records the head
     of the queue, completes an intent, removes a released result, or closes a channel none of
     whose ends has an intent and drops its ends' entries and bounds.
-  * `Implements`, `Implements.contract`: T0–T3 for every program with these effects. A result
+  * `Implements`, `Implements.contract`: the Tool contract for every program with these effects. A result
     completed in the intake of a commit is not removed by the same commit: its intent would
-    otherwise disappear in one commit, which T0 excludes.
+    otherwise disappear in one commit, which record retention excludes.
 -/
 
 import Entelia.SEL.Witness.ReleasingTool
@@ -378,8 +378,8 @@ theorem grounded_of_effects {h : List (CommittedExecution E C)} {k : Nat} {c : C
 def EndEffect (W : ReleasingToolWitness E Msg S Req Res) (c : CommittedExecution E C) : Prop :=
   (∃ x, W.decode c.view.data = some x) ∧ commitFinalView c = none ∧ ∀ p d v, LocalStep.write p d v ∉ c.steps
 
-/-- **T0–T3 from the effects of the commits**, on a history in which no view after a close holds an
-    end of the closed channel (`closed_not_held_run`). -/
+/-- **The Tool contract from the effects of the commits**, on a history in which no view after a close holds
+    an end of the closed channel (`closed_not_held_run`). -/
 theorem contract_of_effects (hrep : W.ProtocolReplies) {h : List (CommittedExecution E C)}
     (heff : ∀ (k : Nat) c, h[k]? = some c → W.CommitEffect h k c ∨ W.EndEffect c) (hcl : ClosedNotHeld h) : W.tool.Contract h where
   decode := by
@@ -552,7 +552,7 @@ where
       · exact hm
       · obtain ⟨_, h⟩ := hd _ hm; cases h
 
-/-! ## T0–T3 for a program -/
+/-! ## The Tool contract for a program -/
 
 /-- A program over the record `π x`: every handler and transition has its effect on the record; a
     result that an intake completed is in `𝓕_T` from the commit's view and is not removed in the same
@@ -595,8 +595,8 @@ theorem Implements.grounded (hP : W.Implements P π) {d0 : C} {x00 : P.X} (h0 : 
   rw [hx] at hy; cases hy
   exact hg
 
-/-- **T0–T3 for an implementation**, on a linked history from an empty record and queue in which no
-    view after a close holds an end of the closed channel. -/
+/-- **The Tool contract for an implementation**, on a linked history from an empty record and queue in which
+    no view after a close holds an end of the closed channel. -/
 theorem Implements.contract (hP : W.Implements P π) (hrep : W.ProtocolReplies) {d0 : C} {x00 : P.X}
     (h0 : P.dec d0 = some x00) (hR0 : (π x00).record = []) (hQ0 : (π x00).queue = [])
     {h : List (CommittedExecution E C)} (hl : Linked (some d0) h) (hB : ∀ c ∈ h, P.Translation c.view c.steps)

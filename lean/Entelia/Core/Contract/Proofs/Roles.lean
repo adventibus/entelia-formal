@@ -1,5 +1,5 @@
 /-
-  Entelia-Core — Contracts: registry and provider roles in one executor (`spec/core.md` C5.1)
+  Entelia-Core — Contracts: registry and provider roles in one executor (`spec/core.md`: the Generic Registry)
 
   A registry's role already contains its provider part: `Registry.Acceptance` judges a
   provisioning request by the provider part's `accepts`, and `Registry.Result` by its
@@ -25,7 +25,7 @@ namespace Registry
 
 variable {N K : Type}
 
-/-- C5.1, registry and provider roles together: contract R for a registry gives contract P for
+/-- The Generic Registry and provider roles together: contract R for a registry gives contract P for
     its provider part on the same retained history, when the provider part's requests are not
     registry requests. -/
 theorem provider_of_registry {R : Role N K E Msg} {π : Protocol E Msg}

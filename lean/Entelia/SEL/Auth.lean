@@ -1,13 +1,13 @@
 /-
-  Entelia-SEL — Auth Service (`spec/sel.md` SEL9; definitions only)
+  Entelia-SEL — Auth Service (`spec/sel.md`: the Auth Service; definitions only)
 
-  An Auth Service is a Tool (T0–T3) whose external function is an identity provider, policy
-  engine or credential manager. SEL2's relations are unchanged; the service's results are
+  An Auth Service is a Tool (the Tool contract) whose external function is an identity provider, policy
+  engine or credential manager. External authorization's relations are unchanged; the service's results are
   constrained by them through its external semantics `𝓕_T`: every result `r` the Tool can
   introduce for a request `q` (`(s, q, s', r) ∈ 𝓕_T`) is related to `q` by `AuthRelation`. With
-  T1 (`RepliesGrounded`) and SEL-4, an ok-reply received from a conforming Auth Service
-  corresponds to the relation of its request kind, for exactly that call's arguments
-  (SEL-17, derived).
+  grounded replies (`RepliesGrounded`) and call correspondence, an ok-reply received from a conforming Auth
+  Service corresponds to the relation of its request kind, for exactly that call's arguments
+  (Auth answer soundness, derived).
 
   Answers are evidence of relations, not of identity: linking an answer to the credential carried
   in the request a consumer serves is the consumer's discipline, and `H_auth`, `H_cred` (no
@@ -21,7 +21,7 @@ namespace Entelia.SEL
 
 namespace Auth
 
-/-- SEL9: Auth requests, with credentials `K`, users `Usr`, claims `Cl`, decisions `Q`, delegation
+/-- The Auth Service: Auth requests, with credentials `K`, users `Usr`, claims `Cl`, decisions `Q`, delegation
     contexts `Ctx`, external resources `Rs`, scopes `Sc`, credential references `Ref` and
     external authorization flows `Flow`. `acquireCredential` presents a credential (or a
     delegation context) and asks for access to `r` within `σ`; it may answer with a credential
@@ -36,7 +36,7 @@ inductive Request (K Usr Cl Q Ctx Rs Sc Ref Flow : Type) where
   | resolveAuthorization (f : Flow)
   | refreshCredential (ι : Ref)
 
-/-- SEL9: Auth results, with credential references `Ref` and flows `Flow`. -/
+/-- The Auth Service: Auth results, with credential references `Ref` and flows `Flow`. -/
 inductive Result (Usr Cl Ref Flow : Type) where
   | identity (u : Usr) (c : Cl)
   | allowed
@@ -44,8 +44,8 @@ inductive Result (Usr Cl Ref Flow : Type) where
   | credential (ι : Ref)
   | pending (f : Flow)
 
-/-- SEL9: the external relations an Auth Service answers by: SEL2's `Auth` and `Allow`, the
-    access decision `access(r, σ)`, the delegation relation (`delegates ctx u c q`: context `ctx`
+/-- The Auth Service: the external relations an Auth Service answers by: external authorization's `Auth` and
+    `Allow`, the access decision `access(r, σ)`, the delegation relation (`delegates ctx u c q`: context `ctx`
     is a delegation from user `u` with claims `c` covering `q`), `CredentialFor(ι, u, r, σ)`,
     the flow started for `(u, r, σ)` (`flowFor`), and its external completion (`completed`;
     outside the model, like `Auth`). -/
@@ -59,7 +59,7 @@ structure Relations (K Usr Cl Q Ctx Rs Sc Ref Flow : Type) where
 
 variable {K Usr Cl Q Ctx Rs Sc Ref Flow : Type}
 
-/-- SEL9: the user and claims a credential request establishes: `Auth(k)` for a presented
+/-- The Auth Service: the user and claims a credential request establishes: `Auth(k)` for a presented
     credential, a covering delegation for a context; and `Allow(u, c, access(r, σ))` in both
     cases. -/
 def Entitled (Rel : Relations K Usr Cl Q Ctx Rs Sc Ref Flow) (u : Usr) (r : Rs) (σ : Sc) :
@@ -70,7 +70,7 @@ def Entitled (Rel : Relations K Usr Cl Q Ctx Rs Sc Ref Flow) (u : Usr) (r : Rs) 
       Rel.authorization.allow u c (Rel.access r σ)
   | _ => False
 
-/-- SEL9: the relation between an Auth request and a result. A credential (or a pending flow) for
+/-- The Auth Service: the relation between an Auth request and a result. A credential (or a pending flow) for
     `(r, σ)` requires authentication or a covering delegation **and**
     `Allow(u, c, access(r, σ))`; completing a flow gives a credential for the flow's
     `(u, r, σ)` once the flow is completed; a refresh keeps `(u, r, σ)`. -/
@@ -87,7 +87,7 @@ def AuthRelation (Rel : Relations K Usr Cl Q Ctx Rs Sc Ref Flow) :
   | .refreshCredential ι, .credential ι' => ∃ u r σ, Rel.credentialFor ι u r σ ∧ Rel.credentialFor ι' u r σ
   | _, _ => False
 
-/-- SEL9: an Auth Service: a Tool whose external semantics introduces only results related to
+/-- The Auth Service: a Tool whose external semantics introduces only results related to
     their requests by `AuthRelation`. -/
 def Sound {E Msg S Key : Type} (Rel : Relations K Usr Cl Q Ctx Rs Sc Ref Flow)
     (T : Tool E Msg S Key (Request K Usr Cl Q Ctx Rs Sc Ref Flow) (Result Usr Cl Ref Flow)) : Prop :=

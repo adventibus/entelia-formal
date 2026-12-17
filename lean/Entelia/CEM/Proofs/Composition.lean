@@ -1,8 +1,9 @@
 /-
-  CEM — Proofs: discovery, provisioning and access (`spec/cem.md` K8, K9)
+  Concrete Execution Model — Proofs: discovery, provisioning and access (`spec/cem.md`: the guarantees of
+  the concrete model, concrete programs)
 
-  The commits of the registry and provider programs of K9, each one atomic CEM commit with
-  canonical names, and what they do in the actual state. Under canonical names the
+  The commits of the registry and provider programs of concrete programs, each one atomic Concrete Execution
+  Model commit with canonical names, and what they do in the actual state. Under canonical names the
   realization renames nothing, so each local step is realized on the same endpoints, and the
   targets of dup and xfer are the owners of the peers at that point (Rules 5.5, 5.6).
 
@@ -129,7 +130,8 @@ def provisionSteps (p : Endpoint E) (u v d1 : C) (qR : Endpoint E) (f : E) (σ1 
   [.read p u v, .compute d1, .duplicate qR f σ1, .spawn v0 e σ, .transfer ⟨f, σ1⟩ ⟨e, σ⟩, .duplicate ⟨e, σ⟩ g σ2,
     .transfer ⟨g, σ2⟩ p, .compute d2]
 
-/-- A non-empty CEM commit is a DEM commit with prescribed names. -/
+/-- A non-empty Concrete Execution Model commit is a Distributed Execution Model commit with prescribed
+names. -/
 theorem cemStep_commit_data {s s' : DEMState W X U E C} {cre : ExecutorIdentity U} {w : W} {x : X} {n : Nat}
     {lw : List (LocalStep E C)} (h : CEMStep ℓ M0 s (.commit cre w x n lw) s') (hne : lw ≠ []) :
     ∃ obs Λ a α t ρ k', s.right cre = some ⟨w, x, n, Λ, obs⟩ ∧ (identities M0 s.k.J).executor a = some cre ∧
@@ -141,8 +143,8 @@ theorem cemStep_commit_data {s s' : DEMState W X U E C} {cre : ExecutorIdentity 
     obtain ⟨_, ⟨_, hw, hM⟩, _, _, _⟩ := hcom
     exact ⟨obs, Λ, a, _, t, ρ, k', hR, hid, hreal.1, hw, hM, hP, rfl⟩
 
-/-- Discovery: a CEM commit of the registry's lookup-and-connect step, with canonical names,
-    gives the requester (the owner of `p̄`) one end of a new channel `f`, and the owner of
+/-- Discovery: a Concrete Execution Model commit of the registry's lookup-and-connect step, with canonical
+    names, gives the requester (the owner of `p̄`) one end of a new channel `f`, and the owner of
     `q̄` at that commit the other. -/
 theorem lookup_connects_requester {s s' : DEMState W X U E C} {cre : ExecutorIdentity U} {w : W} {x : X} {n : Nat}
     {p q : Endpoint E} {u v d' : C} {f : E} {σ : Sign}
@@ -191,7 +193,7 @@ theorem lookup_connects_requester {s s' : DEMState W X U E C} {cre : ExecutorIde
   · rw [hM', ownerOf_apply_compute, ownerOf_apply_transfer hfL2, if_neg (endpoint_ne_flip f σ), ownerOf_apply_duplicate,
       if_neg (by rw [L_apply_read]; exact hfL), if_pos rfl, newOwner_flip]
 
-/-- Provisioning and access: a CEM commit of the provider's provisioning step, with
+/-- Provisioning and access: a Concrete Execution Model commit of the provider's provisioning step, with
     canonical names, creates a child with the data `v0` the program chose; the requester (the
     owner of `p̄`) holds an end of the new channel `g` whose other end the child owns; the
     child holds an end of the new channel `f` whose other end is owned by the owner of `q̄R`
@@ -311,7 +313,7 @@ theorem provision_connects_child {s s' : DEMState W X U E C} {cre : ExecutorIden
       newOwner_flip]
 
 /-- Access: when the far end `q̄R` of the provider's registry connection is owned by `rR`
-    (the actual registry, in the use of K9) at the commit, the new child owns an end of the
+    (the actual registry, in the use of concrete programs) at the commit, the new child owns an end of the
     new channel `f` whose other end `rR` owns. That `q̄R` is not the provider's is not
     enough: access to the registry needs its owner to be the registry. -/
 theorem provisioned_child_reaches_registry {s s' : DEMState W X U E C} {cre : ExecutorIdentity U} {w : W} {x : X} {n : Nat}
@@ -373,7 +375,7 @@ theorem commit_owner_keep {k k' : EMState U E C} {a c : U} {t : List (GlobalStep
         Decidable.byContradiction fun h' => hca (path_dom_removed hw hcd h')
       rw [identities_commit hJ, path_identities_executor hw hcd hcd', hc]
 
-/-- One CEM step that is not a restore keeps an endpoint `p` with its owner `c` and `c`
+/-- One Concrete Execution Model step that is not a restore keeps an endpoint `p` with its owner `c` and `c`
     with its creation `crc`, when every commit of `crc` it is keeps `p` with `c` (the owner
     retains its endpoint). Nothing is assumed of the other executors. -/
 theorem owner_kept_step {s s' : DEMState W X U E C} {l : Label W X U E C}
@@ -395,14 +397,14 @@ theorem owner_kept_step {s s' : DEMState W X U E C} {l : Label W X U E C}
   | commit _ ha _ _ hcom _ =>
     exact commit_owner_keep hV hV' ha hcom hc (fun he => by subst he; exact hown _ _ _ _ rfl) hp
 
-/-- The CEM steps of a segment in which the owner `c` (of creation `crc`) of `p` retains
+/-- The Concrete Execution Model steps of a segment in which the owner `c` (of creation `crc`) of `p` retains
     it and no restore happens. -/
 def OwnerKeepsStep (ℓ : C → C → Prop) (M0 : RawState4 U E C) (crc : ExecutorIdentity U) (c : U) (p : Endpoint E)
     (s s' : DEMState W X U E C) : Prop :=
   ∃ l, CEMStep ℓ M0 s l s' ∧ (∀ i, l ≠ .restore i) ∧
     ∀ w x n lw, l = .commit crc w x n lw → ownerOf s'.k.M p = some c
 
-/-- An endpoint stays with its owner along a segment of a CEM run in which the owner
+/-- An endpoint stays with its owner along a segment of a Concrete Execution Model run in which the owner
     retains it and no restore happens, whatever the other executors do. -/
 theorem owner_kept_along_segment (hv : Valid4 M0) {s1 s2 : DEMState W X U E C} (h0 : CEMReachable ℓ M0 s1)
     {crc : ExecutorIdentity U} {c : U} {p : Endpoint E}

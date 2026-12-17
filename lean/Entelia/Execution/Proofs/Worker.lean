@@ -1,5 +1,7 @@
 /-
-  Entelia EM — Proofs: Worker semantics (`spec/execution.md` E12.5): E-SP, E-X1, E-X2, E-B.
+  Entelia Atomic Execution Model — Proofs: Worker semantics (`spec/execution.md`: results on Worker
+  semantics): semantic preservation, executability after a commit, no silent removal, at most one commit per
+  basis.
 -/
 
 import Entelia.Execution.Proofs.Provenance
@@ -36,7 +38,7 @@ theorem mem_dom_of_identities {k : EMState U E C} (hV : ValidE ℓ M0 k) {a : U}
     (h : (identities M0 k.J).executor a = some c) : a ∈ k.M.2.dom :=
   (hV.2.2.2.2.1 a).1 (by rw [h]; rfl)
 
-/-! ## E-SP -/
+/-! ## Semantic preservation -/
 
 theorem existing_steps_preserved : ExistingStepsPreserved ℓ M0 := by
   intro k k'
@@ -171,7 +173,7 @@ theorem resource_states_preserved : ResourceStatesPreserved ℓ M0 := by
       unfold replay
       rw [replayFrom_congr M0 _ _ (steps_of_pairs hmap), replayFrom_filter]
 
-/-! ## E-X1, E-X2 -/
+/-! ## Executability after a commit, no silent removal -/
 
 theorem executable_after_commit : ExecutableAfterCommit ℓ M0 := by
   intro _ k k' a w hV hc ha'
@@ -227,7 +229,7 @@ theorem no_silent_removal : NoSilentRemoval ℓ M0 := by
       rw [hlast crea hcrea] at hV'; rw [hM]; exact hdecl V' hV'
   · exact absurd hr hnr
 
-/-! ## E-B -/
+/-! ## At most one commit per basis -/
 
 theorem basis_increases : BasisIncreases ℓ M0 := by
   intro k k' h

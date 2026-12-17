@@ -1,12 +1,12 @@
 /-
-  Entelia-Core — Proofs: the composition unit (`spec/core.md` C6.4, steps 2–5)
+  Entelia-Core — Proofs: the composition unit (`spec/core.md`: the composition unit, steps 2–5)
 
   Provisioning, handover, delivery and acceptance compose: `B` was created with the data `v`,
   `A` and `B` hold the two ends of the handover channel, and `B` has persistent access to `R`
   through the endpoint `A` delivered.
 
   The only fact that is not a direct use of an earlier theorem is that the `env` occurrence
-  `B` accepts is `env(d)`. It is message provenance (G5) over the journal of the acceptance
+  `B` accepts is `env(d)`. It is message provenance over the journal of the acceptance
   state, with the multiset occurrence semantics and no message identities:
   * the payload at `g` when `B` reads is what the retained records wrote at `g` and was not
     read (`payload_accounting_journal`, `payload_accounting_path`), counted per message;
@@ -353,7 +353,7 @@ theorem journal_step {ℓ : C → C → Prop} {M0 : RawState4 U E C} {s s' : DEM
 
 end Journal
 
-/-! ## C6.4, steps 2–5 -/
+/-! ## The composition unit, steps 2–5 -/
 
 section Unit
 
@@ -389,7 +389,7 @@ theorem path_actor {ℓ : C → C → Prop} {a : U} {M : RawState4 U E C} {t : L
   obtain ⟨_, ⟨_, hact, _⟩⟩ := execPath_append hw'
   exact hact
 
-/-- C6.4, steps 2–5 (`CompositionUnit`). -/
+/-- The composition unit, steps 2–5 (`CompositionUnit`). -/
 theorem composition_unit (ℓ : C → C → Prop) (M0 : RawState4 U E C) (π : Protocol E Msg)
     (ρE : EnvironmentInterpretation E C) (P : Provider.Role E Msg) :
     CompositionUnit (W := W) ℓ M0 π ρE P := by

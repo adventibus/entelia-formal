@@ -1,13 +1,15 @@
 /-
-  CEM — Proofs: S-1 with the program clauses only where used (G6, `spec/cem.md` K8)
+  Concrete Execution Model — Proofs: type stability with the program clauses only where used (stability and
+  preservation of types, `spec/cem.md` the guarantees of the concrete model)
 
-  The SEM's S-1 assumes clauses 1–4 for every type (`Instance.WellFormed`). Its proof uses
+  The type stability assumes clauses 1–4 for every type (`Instance.WellFormed`). Its proof uses
   only clause 3 (the type is kept) for the executors of `A`, and clause 4 (children are
   typed) for the spawns that create executors of `A`. Here clause 3 is assumed for a set `T`
   of types, the types of `A`, and the creation of an executor of `A`, by whatever creator,
   is required to give a typed initial state of a type in `T`. Nothing is assumed of other
-  types: CEM's types are open. The proof is the SEM's, with these hypotheses. A stronger
-  SEM statement with a weaker hypothesis; the SEM is not changed.
+  types: Concrete Execution Model's types are open. The proof is the Typed Program Model's, with these
+  hypotheses. A stronger Typed Program Model statement with a weaker hypothesis; the Typed Program Model is
+  not changed.
 -/
 
 import Entelia.CEM.Proofs.NamePreservation
@@ -44,8 +46,8 @@ def CommitCreatesTyped (I : Instance E C) (T : I.T → Prop) (M0 : RawState4 U E
     A (.allocated s.k.η (s.k.J.length + 1) m) →
     ∀ v e σ, lw[m - 1]? = some (.spawn v e σ) → TypedInitIn I T v
 
-/-- A DEM step conforming for `A` with typed creation in `T`: every commit of an executor of
-    `A` conforms, and every commit creates executors of `A` typed. -/
+/-- A Distributed Execution Model step conforming for `A` with typed creation in `T`: every commit of an
+    executor of `A` conforms, and every commit creates executors of `A` typed. -/
 def ConformingDEMStep (I : Instance E C) (M0 : RawState4 U E C) (A : ExecutorIdentity U → Prop) (T : I.T → Prop)
     (s : DEMState W X U E C) (l : Label W X U E C) (s' : DEMState W X U E C) : Prop :=
   DEMStep I.ℓ M0 s l s' ∧
@@ -92,14 +94,14 @@ theorem rpath_getElem_spawn {a a' b : U} {v : C} {e : E} {σ : Sign} :
 
 variable {T : I.T → Prop}
 
-/-- S-1 at the replay of a journal. -/
+/-- Type stability at the replay of a journal. -/
 def TypeStabilityAt (I : Instance E C) (M0 : RawState4 U E C) (A : ExecutorIdentity U → Prop) (T : I.T → Prop)
     (J : List (Record U E C)) : Prop :=
   ∀ b c d, (identities M0 J).executor b = some c → A c → (replay M0 J).2.lookup b = some d →
     ∃ d0 τ s0, creationData M0 J c = some d0 ∧ I.dec d0 = some ⟨τ, s0⟩ ∧ T τ ∧ I.Init τ s0 ∧
       typeOf I d = some τ
 
-/-- S-1 at the replay of every prefix of the journal. -/
+/-- Type stability at the replay of every prefix of the journal. -/
 def TypeStabilityInvariant (I : Instance E C) (M0 : RawState4 U E C) (A : ExecutorIdentity U → Prop) (T : I.T → Prop)
     (J : List (Record U E C)) : Prop :=
   ∀ i ≤ J.length, TypeStabilityAt I M0 A T (J.take i)
@@ -236,9 +238,9 @@ theorem typeStabilityInvariant_step (hv : Valid4 M0) {A : ExecutorIdentity U →
       rw [show m - 1 = m - 1 from rfl, ht]
 
 
-/-- G6 (S-1 with the clauses only where used), for every DEM run that conforms for `A` with
-    typed creation in `T`: an executor of `A` decodes, in every reached state, restores
-    included, with the type of its creation, a type of `T`. -/
+/-- Stability and preservation of types (type stability with the clauses only where used), for every
+    Distributed Execution Model run that conforms for `A` with typed creation in `T`: an executor of `A`
+    decodes, in every reached state, restores included, with the type of its creation, a type of `T`. -/
 theorem type_stability_of_kept_types (hv : Valid4 M0) {A : ExecutorIdentity U → Prop} (hk : TypeKeptFor I T) (hinit : InitTypedIn I T M0 A)
     {s0 s : DEMState W X U E C} (hs0 : s0 = distributedInit M0)
     (hs : StateMachine.Steps ⟨fun s s' => ∃ l, ConformingDEMStep I M0 A T s l s'⟩ s0 s) :
@@ -265,7 +267,7 @@ section CEMRun
 variable {E0 X : Type} [DecidableEq E0] [DecidableEq X]
 variable {I : Instance (ChannelName E0 X) C} {M0 : RawState4 U (ChannelName E0 X) C} {T : I.T → Prop}
 
-/-- A CEM step conforming for `A` with typed creation in `T`. -/
+/-- A Concrete Execution Model step conforming for `A` with typed creation in `T`. -/
 def ConformingCEMStep (I : Instance (ChannelName E0 X) C) (M0 : RawState4 U (ChannelName E0 X) C) (A : ExecutorIdentity U → Prop)
     (T : I.T → Prop) (s : DEMState W X U (ChannelName E0 X) C) (l : Label W X U (ChannelName E0 X) C)
     (s' : DEMState W X U (ChannelName E0 X) C) : Prop :=
@@ -273,9 +275,10 @@ def ConformingCEMStep (I : Instance (ChannelName E0 X) C) (M0 : RawState4 U (Cha
     ∀ cre w x n lw, l = .commit cre w x n lw →
       (A cre → ConformingCommit I s cre lw) ∧ CommitCreatesTyped I T M0 A s lw s'
 
-/-- G6 for CEM runs: an executor of `A` decodes, in every state of a CEM run that conforms
-    for `A` with typed creation in `T`, restores included, with the type of its creation, a
-    type of `T`. Clause 3 is assumed only for `T`; nothing of other types. -/
+/-- Stability and preservation of types for the Concrete Execution Model runs: an executor of `A` decodes,
+    in every state of a Concrete Execution Model run that conforms for `A` with typed creation in `T`,
+    restores included, with the type of its creation, a type of `T`. Clause 3 is assumed only for `T`;
+    nothing of other types. -/
 theorem type_stability_in (hv : Valid4 M0) {A : ExecutorIdentity U → Prop} (hk : TypeKeptFor I T) (hinit : InitTypedIn I T M0 A)
     {s : DEMState W X U (ChannelName E0 X) C}
     (hs : StateMachine.Steps ⟨fun s s' => ∃ l, ConformingCEMStep I M0 A T s l s'⟩ (distributedInit M0) s) :
@@ -301,9 +304,9 @@ def ConformingCommitIn (I : Instance (ChannelName E0 X) C) (T : I.T → Prop)
     (s : DEMState W X U (ChannelName E0 X) C) (cre : ExecutorIdentity U) (lw : List (LocalStep (ChannelName E0 X) C)) : Prop :=
   ∀ r, s.right cre = some r → ∃ τ st, I.dec r.view.data = some ⟨τ, st⟩ ∧ T τ ∧ I.program τ r.view lw
 
-/-- G6, S-2 for CEM steps: a child spawned by a commit that conforms with a type of `T`
-    starts with the data its creator's local execution gave it, a typed initial state.
-    Clause 4 is assumed only for `T`. -/
+/-- Stability and preservation of types, typed creation for Concrete Execution Model steps: a child spawned
+    by a commit that conforms with a type of `T` starts with the data its creator's local execution gave it,
+    a typed initial state. Clause 4 is assumed only for `T`. -/
 theorem typed_creation_in (hch : ChildrenTypedFor I T) {s s' : DEMState W X U (ChannelName E0 X) C} {cre : ExecutorIdentity U} {w : W}
     {x : X} {n : Nat} {lw : List (LocalStep (ChannelName E0 X) C)}
     (hst : CEMStep I.ℓ M0 s (.commit cre w x n lw) s') (hconf : ConformingCommitIn I T s cre lw) :
@@ -323,8 +326,9 @@ theorem typed_creation_in (hch : ChildrenTypedFor I T) {s s' : DEMState W X U (C
     obtain ⟨_, _, _, hM, _, _⟩ := hce
     exact absurd (by rw [← hM]; exact hb') hb
 
-/-- G6, S-3 for CEM steps: a commit of one executor leaves every other live executor live,
-    with the same identity and data. No conformance. -/
+/-- Stability and preservation of types, preservation of other executors for Concrete Execution Model steps:
+    a commit of one executor leaves every other live executor live, with the same identity and data. No
+    conformance. -/
 theorem others_preserved_in {s s' : DEMState W X U (ChannelName E0 X) C} {cre : ExecutorIdentity U} {w : W} {x : X} {n : Nat}
     {lw : List (LocalStep (ChannelName E0 X) C)} (hst : CEMStep I.ℓ M0 s (.commit cre w x n lw) s') :
     ∀ b c d, (identities M0 s.k.J).executor b = some c → c ≠ cre → s.k.M.2.lookup b = some d →

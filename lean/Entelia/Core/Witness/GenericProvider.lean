@@ -1,29 +1,30 @@
 /-
-  Entelia-Core — Witness: the Generic Provider (`spec/core.md` C4.1), with finite access grants
+  Entelia-Core — Witness: the Generic Provider (`spec/core.md`: the Generic Provider), with finite access
+  grants
 
-  A Standard Program (C9) that conforms to contract P (C4.2). Implementation choices of this
-  witness, not Core requirements:
+  A Standard Program (the Standard Program Model) that conforms to contract P (the provider contract).
+  Implementation choices of this witness, not Core requirements:
   * one request per read step: a handler takes in a payload that is a single message; it
     queues `(m, ρ)` if `m` is a provisioning request accepted by the policy at that read
     (acceptance at intake), or ignores it;
   * one job per transition, first in first out. The head job `(m, ρ)` is executed if, on the
     transition's view, `ρ` and every access endpoint `k ∈ G` are the provider's and `Prov`
     allows the child's data with `G` (eligibility at execution): spawn the child; for each
-    `k ∈ G`, dup across `k` and transfer the new end over the spawn end (C4.1 step 2); dup
+    `k ∈ G`, dup across `k` and transfer the new end over the spawn end (the Generic Provider step 2); dup
     across the spawn end and transfer the new end over `ρ` (the handover, step 3); then write
     `ok [g]` through `ρ`, all in one commit. Otherwise it may be refused with a written
     refusal, or dropped.
   The access grants `G` are finite and may be empty.
-  External provisioning (C4.1, `ρ = ext`): the witness's external input
+  External provisioning (the Generic Provider, `ρ = ext`): the witness's external input
   is a message (`Input := Msg`), admitted when it is a provisioning request and queued as
   `(m, ext)` with no acceptance check at intake (the policy for an external request is `Prov`
   with `ρ = ext`, judged at execution). An external job is executed by spawning the child and
   the access grants, with no handover and no answer, or dropped. A job's endpoint is
   `Option (Endpoint E)`, `none` for external. Whether a deployment exposes this ingress to the
-  outside is the External API's configuration (CEM K4), not a property of every provider.
-  Contract P does not constrain external provisioning; this witness's external commits have
-  the effect of C4.2 with `ρ = ext` (`external_provisioning_effect`), so V-1/V-2 apply to them.
-  The queue and its history invariant are local to this witness.
+  outside is the External API's configuration (the execution and external interfaces), not a property of
+  every provider. Contract P does not constrain external provisioning; this witness's external commits have
+  the effect of the provider contract with `ρ = ext` (`external_provisioning_effect`), so provisioned
+  child/V-2 apply to them. The queue and its history invariant are local to this witness.
 -/
 
 import Entelia.Core.StandardProgram.Proofs.Translation
@@ -56,7 +57,7 @@ structure GenericProvider (E Msg : Type) where
   get : MessageMultiset Msg → Option (List (Msg × Option (Endpoint E)))
 
 /-- The steps of access grants `(k, f, σ)`: dup across `k` allocating `f` with sign `σ`, then
-    transfer of the new end `⟨f, σ⟩` over `q` (C4.1 step 2). -/
+    transfer of the new end `⟨f, σ⟩` over `q` (the Generic Provider step 2). -/
 def grantSteps (q : Endpoint E) : List (Endpoint E × E × Sign) → List (LocalStep E C)
   | [] => []
   | (k, f, σ) :: gs => .duplicate k f σ :: .transfer ⟨f, σ⟩ q :: grantSteps q gs
@@ -114,7 +115,7 @@ def Transition (Λ : LocalView E C) (x : List (Msg × Option (Endpoint E))) (o :
        ProvisioningEnvironment W.ρE v ⟨e, σ.flip⟩ (gs.map grantEnd) none ∧
        o = externalProvisioningSteps (W.enc x) v e σ gs))
 
-/-- C4.1: the provider witness for type `τ` of instance `I`. -/
+/-- The Generic Provider: provider witness for type `τ` of instance `I`. -/
 def program (I : Instance E C) (τ : I.T) : StandardProgram I τ where
   X := List (Msg × Option (Endpoint E))
   Control := Unit
@@ -657,9 +658,9 @@ theorem provisioningSteps_fresh {Λk : LocalView E C} {d d' v : C} {e : E} {σ :
   rw [← hf]; exact (hown3 ρ (.inl hown)).1
 
 /-- The provisioning fragment, from any data `dk` (before) to `d'` (after), has the effect of
-    contract P (C4.2). Generic in the data, so that another witness (the registry's provider
+    contract P (the provider contract). Generic in the data, so that another witness (the registry's provider
     part) uses the same fragment.
-    The commit of a provisioning transition has the effect of contract P (C4.2): the spawn at
+    The commit of a provisioning transition has the effect of contract P (the provider contract): the spawn at
     `n₀ + 1`, the grants from `n₀ + 2`, the handover after them, and the child holding exactly
     its spawn end's dual, the grants' ends and its handover end. -/
 theorem provisioningSteps_effect {Λ Λk : LocalView E C} {wi : List (LocalStep E C)} {dk d' : C}
@@ -778,7 +779,7 @@ theorem provisioningSteps_effect {Λ Λk : LocalView E C} {wi : List (LocalStep 
       · exact List.mem_cons_of_mem _ ((hg r).2 (.inr ((mem_accessGrants_childEnd _ gs).1 h)))
       · cases hh; rw [h]; exact List.mem_cons_self
 
-/-- The commit of a provisioning transition has the effect of contract P (C4.2): the spawn at
+/-- The commit of a provisioning transition has the effect of contract P (the provider contract): the spawn at
     `n₀ + 1`, the grants from `n₀ + 2`, the handover after them, and the child holding exactly
     its spawn end's dual, the grants' ends and its handover end. -/
 theorem provisioning_effect {Λ Λk : LocalView E C} {wi : List (LocalStep E C)} {xk x' : List (Msg × Option (Endpoint E))}
@@ -809,7 +810,7 @@ theorem externalProvisioningSteps_fresh {Λk : LocalView E C} {d v : C} {e : E} 
   exact fun r0 hr0 => ⟨fun he => hsp ⟨r0.sign, by rw [← he]; exact hr0⟩, (hown3 r0 (.inl hr0)).2⟩
 
 /-- The external provisioning fragment, from any data `dk` (before) to `d'` (after), has the
-    effect of contract P (C4.2) with `ρ = ext`: the spawn at `n₀ + 1`, the grants from
+    effect of contract P (the provider contract) with `ρ = ext`: the spawn at `n₀ + 1`, the grants from
     `n₀ + 2`, no handover, `N = []`, and the child holding exactly its spawn end's dual and the
     grants' ends. -/
 theorem externalProvisioningSteps_effect {Λ Λk : LocalView E C} {wi : List (LocalStep E C)} {dk d' : C}
@@ -897,12 +898,12 @@ theorem externalProvisioningSteps_effect {Λ Λk : LocalView E C} {wi : List (Lo
       · exact (hg r).2 (.inr ((mem_accessGrants_childEnd _ gs).1 h))
       · cases hh
 
-/-- The witness's external provisioning has the effect of C4.2 with `ρ = ext` (contract
+/-- The witness's external provisioning has the effect of the provider contract with `ρ = ext` (contract
     P does not constrain external provisioning; this witness does):
     an intake reaching `Λk`, then the external fragment for an external job, legal from
     `Λk`, with the access endpoints owned, `Prov` with `ρ = ext` and the environment clause
     with no handover end, give the existing `ProvisioningEffect` with no handover and
-    `N = []`. With `provisioning_correctness` this gives V-1/V-2 for the child. -/
+    `N = []`. With `provisioning_correctness` this gives provisioned child/V-2 for the child. -/
 theorem external_provisioning_effect {Λ Λk : LocalView E C} {wi : List (LocalStep E C)} {dk d' : C}
     {v : C} {e : E} {σ : Sign} {gs : List (Endpoint E × E × Sign)} {m : Msg} {r : Option (LocalView E C)}
     {ℓ : C → C → Prop} (hwi : viewAfterSteps Λ wi = some Λk)
@@ -916,7 +917,7 @@ theorem external_provisioning_effect {Λ Λk : LocalView E C} {wi : List (LocalS
   externalProvisioningSteps_effect hwi (fun g hgs => ((externalProvisioningSteps_fresh hp) g.1 (hG g hgs)).1)
     (fun g hgs => ((externalProvisioningSteps_fresh hp) g.1 (hG g hgs)).2) hprov henv
 
-/-! ## Validity as an SEM program (C9 clauses 2–4) -/
+/-! ## Validity as a Typed Program Model program (the Standard Program Model clauses 2–4) -/
 
 /-- Changing the data of two agreeing views keeps them agreeing. -/
 theorem agree_with_data {Λ1 Λ2 : LocalView E C} (h : Λ1.Agree Λ2) (d : C) :
@@ -928,8 +929,8 @@ structure Observable (W : GenericProvider E Msg) : Prop where
   accepts : ∀ Λ1 Λ2 : LocalView E C, Λ1.Agree Λ2 → ∀ p μ, W.role.accepts Λ1 p μ → W.role.accepts Λ2 p μ
   prov : ∀ Λ1 Λ2 : LocalView E C, Λ1.Agree Λ2 → ∀ r m v ks, W.role.prov Λ1 r m v ks → W.role.prov Λ2 r m v ks
 
-/-- C9 validity of the provider witness: the encoding decodes and is typed, the policies are
-    observable, and `Prov` allows only typed initial data. -/
+/-- The Standard Program Model validity of the provider witness: the encoding decodes and is typed, the
+    policies are observable, and `Prov` allows only typed initial data. -/
 theorem wellFormed (hget : ∀ x, W.get (W.enc x) = some x) (hty : ∀ x, typeOf I (W.enc x) = some τ)
     (hobs : W.Observable)
     (hinit : ∀ Λ r m v ks, W.role.prov Λ r m v ks → TypedInitialData I v) : (W.program I τ).WellFormed where
@@ -997,8 +998,8 @@ structure ProtocolAnswers (W : GenericProvider E Msg) : Prop where
   ok : ∀ m N, W.π.ans (W.okMsg m N) = some (m, .ok N)
   refused : ∀ m, W.π.ans (W.refusalMsg m) = some (m, .refused)
 
-/-- X1 for the provider witness: on a linked history of its commits from an empty queue,
-    every ok-answer to one of its requests is grounded in an accepted read of that request
+/-- Policy-conforming answers for the provider witness: on a linked history of its commits from an empty
+    queue, every ok-answer to one of its requests is grounded in an accepted read of that request
     (acceptance at intake) and in a commit with the effect of contract P (eligibility and
     `Prov` at execution, with the access grants and the handover). -/
 theorem answers_grounded (hans : W.ProtocolAnswers) (hget : ∀ x, W.get (W.enc x) = some x) {d0 : C}
@@ -1069,7 +1070,7 @@ theorem answers_grounded (hans : W.ProtocolAnswers) (hget : ∀ x, W.get (W.enc 
         rcases mem_grantSteps hmem with ⟨_, _, _, h2⟩ | ⟨_, h2⟩ <;> cases h2
   · simp at hmem
 
-/-- C4.2 (contract P) for the provider witness, on a linked history of its commits from an
+/-- The provider contract (contract P) for the provider witness, on a linked history of its commits from an
     empty queue, when the protocol keeps `Stop` out of its requests. -/
 theorem satisfies_contract (hans : W.ProtocolAnswers) (hstop : StopReserved W.π W.role.isRequest)
     (hget : ∀ x, W.get (W.enc x) = some x) {d0 : C} (h0 : W.get d0 = some [])
@@ -1087,8 +1088,8 @@ section Run
 variable {Wk X U E0 : Type} [DecidableEq U] [DecidableEq E0] [DecidableEq X]
 variable {ℓ : MessageMultiset Msg → MessageMultiset Msg → Prop}
 
-/-- C4.2 along a Core run: a provider executor `cre` whose commits follow the witness
-    (conformance, a Worker contract, SEM S3) and whose creation data decode to an empty queue
+/-- The provider contract along a Core run: a provider executor `cre` whose commits follow the witness
+    (conformance, a Worker contract, conformance) and whose creation data decode to an empty queue
     satisfies contract P on its retained history at every prefix of the run, restores
     included. -/
 theorem GenericProvider.satisfies_contract_throughout {W : GenericProvider (ChannelName E0 X) Msg}

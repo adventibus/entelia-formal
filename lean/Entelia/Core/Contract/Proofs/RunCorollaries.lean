@@ -1,9 +1,9 @@
 /-
   Entelia-Core — Proofs: run-level corollaries
 
-  Facts along a Core run used by the witnesses' conformance theorems (C4.2, C5.2): a property
-  of every commit of an executor holds of its retained history at every point of the trace;
-  satisfaction throughout a trace from each commit; journal prefixes along a trace with no
+  Facts along a Core run used by the witnesses' conformance theorems (the provider contract, the registry
+  contract): a property of every commit of an executor holds of its retained history at every point of the
+  trace; satisfaction throughout a trace from each commit; journal prefixes along a trace with no
   restore; creation data stay in every extension of a journal.
 -/
 

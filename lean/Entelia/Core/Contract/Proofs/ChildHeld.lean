@@ -1,12 +1,13 @@
 /-
-  Entelia-Core — Contracts: the endpoints of a provisioned child (`spec/core.md` C4.2, V-2)
+  Entelia-Core — Contracts: the endpoints of a provisioned child (`spec/core.md`: the provider contract,
+  initial capabilities of a child)
 
   `childHeld q i lw` computes, from the steps of one local execution, the endpoints the child
   of the spawn at index `i` holds at its end. This file proves that it is the child's actual
-  ownership after the commit, under the CEM's legality and CanonicalNames (`cem.md` K3.2):
-  the child owns exactly `childHeld q i lw`. The proof follows the realization step by step:
-  the child takes no step in its creating commit, a spawn gives it `q̄`, and afterwards a
-  transfer over, or a dup across, an endpoint whose dual it holds gives it one more endpoint
+  ownership after the commit, under the Concrete Execution Model's legality and CanonicalNames
+  (`spec/cem.md`: canonical names): the child owns exactly `childHeld q i lw`. The proof follows the
+  realization step by step: the child takes no step in its creating commit, a spawn gives it `q̄`, and
+  afterwards a transfer over, or a dup across, an endpoint whose dual it holds gives it one more endpoint
   (Rules 5.4–5.6); nothing removes one of its endpoints.
 -/
 
@@ -395,8 +396,8 @@ theorem mem_childFold_spawn {q : Endpoint E} {i : Nat} :
     · rw [if_neg hki]
       exact mem_childFold_spawn lw (k + 1) _ (by omega) (by simp at hlt; omega)
 
-/-- The child of the spawn at local step `i` (spawn end `q`) of a CEM commit with canonical
-    names: a new executor that owns `q̄`, owns exactly `childHeld q i lw` and has the spawned
+/-- The child of the spawn at local step `i` (spawn end `q`) of a Concrete Execution Model commit with
+    canonical names: a new executor that owns `q̄`, owns exactly `childHeld q i lw` and has the spawned
     data `v` after the commit. -/
 theorem spawned_child {M0 : RawState4 U E C} {s s' : DEMState W X U E C} {cre : ExecutorIdentity U} {w : W} {x : X} {n : Nat}
     {lw : List (LocalStep E C)} {i : Nat} {v : C} {q : Endpoint E}
@@ -435,10 +436,10 @@ theorem spawned_child {M0 : RawState4 U E C} {s s' : DEMState W X U E C} {cre : 
   · rw [hM]
     exact hall r
 
-/-- V-2, ownership part: in a CEM commit with canonical names whose local step `i` spawns with
-    spawn end `q`, the child `b` is a new executor, owns `q̄`, and owns exactly the endpoints
-    `childHeld q i lw` after the commit. Whatever steps give it endpoints, the set is computed
-    from the commit's steps alone. -/
+/-- Initial capabilities of a child, ownership part: in a Concrete Execution Model commit with canonical
+    names whose local step `i` spawns with spawn end `q`, the child `b` is a new executor, owns `q̄`, and
+    owns exactly the endpoints `childHeld q i lw` after the commit. Whatever steps give it endpoints, the
+    set is computed from the commit's steps alone. -/
 theorem childHeld_owner {M0 : RawState4 U E C} {s s' : DEMState W X U E C} {cre : ExecutorIdentity U} {w : W} {x : X} {n : Nat}
     {lw : List (LocalStep E C)} {i : Nat} {v : C} {q : Endpoint E}
     (h : CEMStep ℓ M0 s (.commit cre w x n lw) s') (hc : CanonicalNames x n 1 lw)

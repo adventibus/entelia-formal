@@ -1,24 +1,25 @@
 /-
   Entelia-SEL — Proofs: Session Ready, the run-level composition
-  (`spec/sel.md` SEL7.2)
+  (`spec/sel.md`: the Session Provider)
 
   The Session Provider's finishing commit (`session_initialization`: the dup across `e⁺ = a`,
   the transfers of `f⁺` and `e⁺` over `g` and of `g` to the requester, nothing else moved,
-  the endpoints distinct) placed in a CEM run:
+  the endpoints distinct) placed in a Concrete Execution Model run:
   * `handover_at`: a commit transferring `p` over `g`, moving `p` only over `g` and never moving
-    `ḡ`, leaves `p` with the owner of `ḡ` (Rule 5.6). Core's X4.1 argument, for any endpoint and
-    without X4.1's ban on moving `g` itself (the Session Provider hands `g` on in the same commit).
+    `ḡ`, leaves `p` with the owner of `ḡ` (Rule 5.6). Environment delivery argument, for any endpoint and
+    without environment delivery's ban on moving `g` itself (the Session Provider hands `g` on in the same
+    commit).
   * `dup_peer_at`: a dup across `r` gives the new peer end `f⁻` to the owner of `r̄` (Rule 5.5),
     kept to the end of the commit when nothing moves `r̄` or `f⁻`.
   * `session_handover`: right after the finishing commit, `R` (the owner of `e⁻`, the registry
     spawned for the session) owns `f⁻`, and `U` (the owner of `ḡ`, the User executor) owns `f⁺`
     and the admin end `e⁺`.
-  * `session_ready`: at a later index `j`, if `U` has accepted `Endpoint(f⁺)` (Core's E3, as the
-    User executor witness does: `accepts_environment`) and the three ends are kept (retention),
-    then `parent_j(U) = R` through `f⁺` (SEL5.1) and `U` owns `e⁺`.
-  * `principal_constant`: on a history linked from creation data with I4's `PrincipalStable`,
-    every commit carries the creation principal. The User Provider's configured policy gives
-    that principal (`userRequest(u, e⁺)`, a composition hypothesis).
+  * `session_ready`: at a later index `j`, if `U` has accepted `Endpoint(f⁺)` (a requester's choice of
+    environment, as the User executor witness does: `accepts_environment`) and the three ends are kept
+    (retention), then `parent_j(U) = R` through `f⁺` (parent and membership) and `U` owns `e⁺`.
+  * `principal_constant`: on a history linked from creation data with stable principal and delegations's
+    `PrincipalStable`, every commit carries the creation principal. The User Provider's configured policy
+    gives that principal (`userRequest(u, e⁺)`, a composition hypothesis).
 
   The far-end facts (`R` owns `e⁻`, `U` owns `ḡ`, `R ≠ U`), the acceptance and the retention
   are explicit hypotheses. Relinquishment is only for the three
@@ -115,7 +116,7 @@ theorem dup_peer_at (hrun : RunHypotheses ℓ M0 tr) {creA : ExecutorIdentity U}
   obtain ⟨-, hRid'⟩ := commit_owner_keep hV hV' ha hcm hRid (fun _ => hrend) hRown
   exact ⟨cR, hRid', hdend⟩
 
-/-- **Session handover (SEL7.2 steps 3–5 in the run)**: right after the Session Provider's
+/-- **Session handover (the Session Provider steps 3–5 in the run)**: right after the Session Provider's
     finishing commit at `j`, the owner `R` of `e⁻ = ā` owns `f⁻`, and the owner `U` of `ḡ` owns
     `f⁺` and `e⁺ = a`. The commit facts are `session_initialization`'s. -/
 theorem session_handover (hrun : RunHypotheses ℓ M0 tr) {creP : ExecutorIdentity U}
@@ -190,10 +191,10 @@ theorem holdsDuring_of_kept {cre : ExecutorIdentity U} {p : Endpoint E} {j₁ j�
     · rw [← e]; exact h₁
     · exact hk j (by omega) (by omega) (ih (by omega) (by omega))
 
-/-- **Session Ready (SEL7.2)**: with the finishing commit at `j₀` as in `session_handover`, if `R`
-    keeps `f⁻` and `U` keeps `f⁺` and `e⁺` from `j₀ + 1` to `j` (retention, C6.2), and `U`'s
-    RegistryRef at `j` is `Endpoint(f⁺)` (its E3 acceptance), then `parent_j(U) = R` through `f⁺`
-    and `U` owns the admin end `e⁺` at `j`. -/
+/-- **Session Ready (the Session Provider)**: with the finishing commit at `j₀` as in `session_handover`, if
+    `R` keeps `f⁻` and `U` keeps `f⁺` and `e⁺` from `j₀ + 1` to `j` (retention, environment statements), and
+    `U`'s RegistryRef at `j` is `Endpoint(f⁺)` (its a requester's choice of environment acceptance), then
+    `parent_j(U) = R` through `f⁺` and `U` owns the admin end `e⁺` at `j`. -/
 theorem session_ready (hrun : RunHypotheses ℓ M0 tr) {creP : ExecutorIdentity U}
     (hcan : CanonicalNamesFor creP tr) {j₀ : Nat} {Λ : LocalView E C} {lw : List (LocalStep E C)}
     (hcom : CommitsAt tr j₀ creP Λ lw) {a g ρ : Endpoint E} {f : E} {τ' : Sign}
@@ -232,8 +233,8 @@ variable {E Msg : Type} [DecidableEq E] [DecidableEq Msg]
 
 local notation "C" => MessageMultiset Msg
 
-/-- **I4 along a history**: on a history linked from creation data `v` with `PrincipalStable`,
-    every commit's view and final data carry the principal of `v`. -/
+/-- **Stable principal and delegations along a history**: on a history linked from creation data `v` with
+    `PrincipalStable`, every commit's view and final data carry the principal of `v`. -/
 theorem principal_constant {Pr : Type} (principal : C → Pr) {v : C} {h : List (CommittedExecution E C)}
     (hl : Linked (some v) h)
     (hS : ∀ cm ∈ h, ∀ Λ', commitFinalView cm = some Λ' → principal Λ'.data = principal cm.view.data) :

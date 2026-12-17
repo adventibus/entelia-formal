@@ -1,8 +1,12 @@
 /-
-  Entelia EM (`spec/execution.md`): `EM = M5 + AtomicExecution + History + WorkerSemantics` (WorkerSemantics: `Worker`, `spec/execution.md` E12).
-  GlobalStep (global steps, E1) → Execution (actor, E2) → History (state, identities,
-  replay, E3–E5) → Commit (commit, restore, `Valid_E`, E3, E6, E7)
-  → Statements (the theorems of E8, stated) → Worker (E12: `Executable`, `Basis`, its theorems stated) → Proofs (E-L3: StateUpdate, Step, Execution, Commit; E-L4: Reachability, Invariant, Provenance; E12: Worker) → Run (E-L5, a concrete run).
+  Entelia Atomic Execution Model (`spec/execution.md`):
+  `EM = M5 + AtomicExecution + History + WorkerSemantics` (WorkerSemantics: `Worker`, `spec/execution.md`
+  Worker semantics). GlobalStep (global steps, the interface to the Foundations) → Execution (actor,
+  executions) → History (state, identities, replay, state and commit to replay and history legality) →
+  Commit (commit, restore, `Valid_E`, state and commit, restore, the invariant) → Statements (the theorems
+  of the theorems on atomic execution, stated) → Worker (Worker semantics: `Executable`, `Basis`, its
+  theorems stated) → Proofs (step lemmas: StateUpdate, Step, Execution, Commit; theorem proofs:
+  Reachability, Invariant, Provenance; Worker semantics: Worker) → Run (concrete run).
 -/
 
 import Entelia.Execution.GlobalStep

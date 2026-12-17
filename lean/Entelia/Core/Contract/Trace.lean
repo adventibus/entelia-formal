@@ -1,13 +1,13 @@
 /-
-  Entelia-Core — Contracts: runs and executor histories (`spec/core.md` C8.4 T1, C12.3
-  steps 1–2)
+  Entelia-Core — Contracts: runs and executor histories (`spec/core.md`: theorem structure Core runs on the
+  concrete model, formalization of the contracts steps 1–2)
 
-  Core adds no state, transition or check: a Core run is a CEM run (T1). Contracts are
-  predicates on an executor's local executions and on its committed history, so this file
-  gives the run as a trace of CEM transitions and, for each executor, its *retained* history:
-  the local executions it committed, each with the view of the right it committed under,
+  Core adds no state, transition or check: a Core run is a Concrete Execution Model run (Core runs on the
+  concrete model). Contracts are predicates on an executor's local executions and on its committed history,
+  so this file gives the run as a trace of Concrete Execution Model transitions and, for each executor, its
+  *retained* history: the local executions it committed, each with the view of the right it committed under,
   minus those a restore removed. Steps of a history are in local names; under
-  CanonicalNames they are the actual names (`rpath_id_of_canonical`, `cem.md` K3.2).
+  CanonicalNames they are the actual names (`rpath_id_of_canonical`, canonical names).
 -/
 
 import Entelia.Core.StandardProgram
@@ -29,14 +29,15 @@ structure TraceStep (W X U E C : Type) where
   label : Label W X U E C
   post : DEMState W X U E C
 
-/-- A trace from `s`: consecutive CEM transitions. -/
+/-- A trace from `s`: consecutive Concrete Execution Model transitions. -/
 def TraceFrom (ℓ : C → C → Prop) (M0 : RawState4 U (ChannelName E0 X) C) :
     DEMState W X U (ChannelName E0 X) C → List (TraceStep W X U (ChannelName E0 X) C) → Prop
   | _, [] => True
   | s, st :: tr => st.pre = s ∧ CEMStep ℓ M0 st.pre st.label st.post ∧ TraceFrom ℓ M0 st.post tr
 
-/-- T1: a Core run is a CEM run from the initial state. No transition is added or
-    restricted: a contract that fails makes a theorem inapplicable, never a step illegal. -/
+/-- Core runs on the concrete model: a Core run is a Concrete Execution Model run from the initial state. No
+    transition is added or restricted: a contract that fails makes a theorem inapplicable, never a step
+    illegal. -/
 def CoreRun (ℓ : C → C → Prop) (M0 : RawState4 U (ChannelName E0 X) C)
     (tr : List (TraceStep W X U (ChannelName E0 X) C)) : Prop :=
   TraceFrom ℓ M0 (distributedInit M0) tr
@@ -61,8 +62,9 @@ theorem traceFrom_steps {ℓ : C → C → Prop} {M0 : RawState4 U (ChannelName 
     subst hs
     exact .step ⟨_, hst⟩ (traceFrom_steps htr j)
 
-/-- T1: every state of a Core run is reached by a CEM run, hence by a DEM run: every CEM and
-    DEM theorem applies to it whatever the contracts say. -/
+/-- Core runs on the concrete model: every state of a Core run is reached by a Concrete Execution Model run,
+    hence by a Distributed Execution Model run: every the Concrete Execution Model and Distributed Execution
+    Model theorem applies to it whatever the contracts say. -/
 theorem coreRun_reachable {ℓ : C → C → Prop} {M0 : RawState4 U (ChannelName E0 X) C}
     {tr : List (TraceStep W X U (ChannelName E0 X) C)} (h : CoreRun ℓ M0 tr) (j : Nat) :
     CEMReachable ℓ M0 (stateAt M0 tr j) :=
@@ -147,7 +149,7 @@ def HoldsDuring (M0 : RawState4 U E C) (tr : List (TraceStep W X U E C)) (cre : 
     (j1 j2 : Nat) : Prop :=
   ∀ j, j1 ≤ j → j ≤ j2 → OwnerIs M0 (stateAt M0 tr j) cre p
 
-/-- CanonicalNames (`cem.md` K3.2) for the commits of `cre` in `tr`: each allocates
+/-- CanonicalNames (`spec/cem.md`: canonical names) for the commits of `cre` in `tr`: each allocates
     `(x, n, i)` in its local names. A hypothesis of the theorems that read names from data,
     never a conformance condition. -/
 def CanonicalNamesFor (cre : ExecutorIdentity U) (tr : List (TraceStep W X U (ChannelName E0 X) C)) : Prop :=

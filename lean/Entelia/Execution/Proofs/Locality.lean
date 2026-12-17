@@ -1,5 +1,6 @@
 /-
-  Entelia EM — Proofs: locality (`spec/execution.md` E14, E-F1–E-F4)
+  Entelia Atomic Execution Model — Proofs: locality (`spec/execution.md`: locality of steps, locality of a
+  step to composition of state parts)
 
   Each step is treated by cases. Legality, actor and effect are rewritten in terms of `ownerOf`,
   `payloadOf` and `lookup` at the names of the footprint, which agreeing states share; names
@@ -94,7 +95,7 @@ theorem changes_subset (M : RawState4 U E C) (t : GlobalStep U E C) : (changes M
   cases t <;> refine ⟨fun x hx => ?_, fun x hx => ?_⟩ <;>
     simp only [changes, footprint] at hx ⊢ <;> first | exact hx | exact .inr hx | exact .inl hx | trivial
 
-/-- E-F1: agreeing states give a step the same footprint. -/
+/-- Locality of a step: agreeing states give a step the same footprint. -/
 theorem footprint_agree {D : Domain U E} {M M' : RawState4 U E C} {t : GlobalStep U E C} (h : AgreeOn D M M')
     (hs : (footprint M t).Subset D) :
     (∀ e, (footprint M' t).channels e ↔ (footprint M t).channels e) ∧
@@ -131,9 +132,9 @@ theorem footprint_subset_of_agree {D : Domain U E} {M M' : RawState4 U E C} {t :
   obtain ⟨h1, h2⟩ := footprint_agree h hs
   exact ⟨fun e he => hs.1 e ((h1 e).1 he), fun a ha => hs.2 a ((h2 a).1 ha)⟩
 
-/-! ## E-F1: legality and actor -/
+/-! ## Locality of a step: legality and actor -/
 
-/-- E-F1: a step legal in `M` is legal in every state agreeing with `M` on its footprint. -/
+/-- Locality of a step: a step legal in `M` is legal in every state agreeing with `M` on its footprint. -/
 theorem legalStep_local {ℓ : C → C → Prop} {D : Domain U E} {M M' : RawState4 U E C} {t : GlobalStep U E C}
     (h : AgreeOn D M M') (hs : (footprint M t).Subset D) (hl : LegalStep ℓ M t) : LegalStep ℓ M' t := by
   cases t with
@@ -229,7 +230,7 @@ theorem legalStep_local {ℓ : C → C → Prop} {D : Domain U E} {M M' : RawSta
       rw [ho] at hmem
       exact absurd hmem (FinSet.not_mem_empty _)
 
-/-- E-F1: agreeing states give a step the same actor. -/
+/-- Locality of a step: agreeing states give a step the same actor. -/
 theorem actor_local {D : Domain U E} {M M' : RawState4 U E C} {t : GlobalStep U E C} (h : AgreeOn D M M')
     (hs : (footprint M t).Subset D) : actor M t = actor M' t := by
   cases t with
@@ -242,7 +243,7 @@ theorem actor_local {D : Domain U E} {M M' : RawState4 U E C} {t : GlobalStep U 
   | duplicate => rfl
   | terminate => rfl
 
-/-! ## E-F1: the effect; E-F2: the frame -/
+/-! ## Locality of a step: the effect; frame of a step: the frame -/
 
 theorem apply_write {M : RawState4 U E C} {p : Endpoint E} {d v : C} (hp : p.channel ∈ M.1.L) :
     apply M (.write p d v) = (M.1.updatePayload ⟨p, hp⟩ (M.1.h ⟨p, hp⟩ + v), M.2.insert (M.1.o ⟨p, hp⟩) d) := by
@@ -258,7 +259,7 @@ theorem apply_transfer {M : RawState4 U E C} {p q : Endpoint E} {b : U} (hp : p.
     apply M (.transfer p q b) = (M.1.reassign ⟨p, hp⟩ b, M.2) := by
   simp [apply, hp]
 
-/-- E-F1: a legal step has the same effect, on a domain containing its footprint, in every state
+/-- Locality of a step: a legal step has the same effect, on a domain containing its footprint, in every state
     agreeing with `M` there. -/
 theorem apply_local {ℓ : C → C → Prop} {D : Domain U E} {M M' : RawState4 U E C} {t : GlobalStep U E C}
     (h : AgreeOn D M M') (hs : (footprint M t).Subset D) (hl : LegalStep ℓ M t) :
@@ -389,7 +390,7 @@ theorem apply_local {ℓ : C → C → Prop} {D : Domain U E} {M M' : RawState4 
     · simp [hxa]
     · simp only [hxa, ite_false]; exact h.2 x hx
 
-/-- E-F2: a legal step changes nothing outside its changes. -/
+/-- Frame of a step: a legal step changes nothing outside its changes. -/
 theorem apply_frame {ℓ : C → C → Prop} {D : Domain U E} {M : RawState4 U E C} {t : GlobalStep U E C}
     (hl : LegalStep ℓ M t) (hd : D.Disjoint (changes M t)) : AgreeOn D M (apply M t) := by
   cases t with
@@ -454,10 +455,10 @@ theorem apply_frame {ℓ : C → C → Prop} {D : Domain U E} {M : RawState4 U E
     show M.2.lookup x = (M.2.erase a).lookup x
     rw [FinMap.lookup_erase]; simp [hxa]
 
-/-! ## E-F3: executions; E-F4: parts -/
+/-! ## Frame of an execution: executions; composition of state parts: parts -/
 
-/-- E-F3: an execution whose every step's footprint lies in `D` is an execution of the same actor
-    from every state agreeing with its source on `D`, with results agreeing on `D`. -/
+/-- Frame of an execution: an execution whose every step's footprint lies in `D` is an execution of the same
+    actor from every state agreeing with its source on `D`, with results agreeing on `D`. -/
 theorem executionPath_local {ℓ : C → C → Prop} {a : U} {D : Domain U E} :
     ∀ {M M' : RawState4 U E C} {w : List (GlobalStep U E C)}, AgreeOn D M M' →
       (∀ (k : Nat) t, w[k]? = some t → (footprint (applyPath M (w.take k)) t).Subset D) →
@@ -473,7 +474,7 @@ theorem executionPath_local {ℓ : C → C → Prop} {a : U} {D : Domain U E} :
     obtain ⟨hw', hag⟩ := executionPath_local (apply_local h hs0 hl) hs' hw
     exact ⟨⟨hl', by rw [← actor_local h hs0]; exact ha, hw'⟩, hag⟩
 
-/-- E-F3: an execution none of whose steps changes a name of `D` leaves `D` unchanged. -/
+/-- Frame of an execution: an execution none of whose steps changes a name of `D` leaves `D` unchanged. -/
 theorem applyPath_frame {ℓ : C → C → Prop} {a : U} {D : Domain U E} :
     ∀ {M : RawState4 U E C} {w : List (GlobalStep U E C)}, ExecutionPath ℓ a M w →
       (∀ (k : Nat) t, w[k]? = some t → D.Disjoint (changes (applyPath M (w.take k)) t)) →
@@ -486,8 +487,8 @@ theorem applyPath_frame {ℓ : C → C → Prop} {a : U} {D : Domain U E} :
         rwa [List.take_succ_cons] at this
     exact (apply_frame hl (hd 0 t rfl)).trans (applyPath_frame hw hd')
 
-/-- E-F4 (parts): if `M` agrees with `M₁` on `D₁` and with `M₂` on `D₂`, an execution from `M₁`
-    with every step's footprint in `D₁` and changes disjoint from `D₂` is an execution from `M`,
+/-- Composition of state parts (parts): if `M` agrees with `M₁` on `D₁` and with `M₂` on `D₂`, an execution
+    from `M₁` with every step's footprint in `D₁` and changes disjoint from `D₂` is an execution from `M`,
     whose result agrees with `M₁`'s on `D₁` and still with `M₂` on `D₂`. -/
 theorem execution_parts {ℓ : C → C → Prop} {a : U} {D1 D2 : Domain U E} {M2 : RawState4 U E C} :
     ∀ {M M1 : RawState4 U E C} {w : List (GlobalStep U E C)}, AgreeOn D1 M M1 → AgreeOn D2 M M2 →

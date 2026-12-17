@@ -1,5 +1,6 @@
 /-
-  Entelia EM — Proofs: E-A1, E-A2, E-P, and the generation part of E-D3 (stage E-L4)
+  Entelia Atomic Execution Model — Proofs: initial validity, refinement of commits, inheritance by
+  restriction, and the generation part of identity safety (stage theorem proofs)
 -/
 
 import Entelia.Execution.Proofs.Commit
@@ -28,12 +29,12 @@ theorem emStep_append_or_restore {k k' : EMState U E C} (h : EMStep ℓ M0 k k')
   · exact Or.inl ⟨_, hJ, rfl, hη⟩
   · exact Or.inr hr
 
-/-- E-A2 (refinement). -/
+/-- Refinement of commits (refinement). -/
 theorem commit_refines_m5 : CommitRefinesM5 ℓ M0 := by
   intro k k' a w ⟨_, ⟨_, hw, hM⟩, _⟩
   rw [hM]; exact legalPath_steps (executionPath_legalPath hw)
 
-/-- E-P (restriction). -/
+/-- Inheritance by restriction (restriction). -/
 theorem restriction_reachable : RestrictionReachable ℓ M0 := by
   intro R hR k hk
   unfold EMReachable
@@ -45,7 +46,7 @@ theorem restriction_reachable : RestrictionReachable ℓ M0 := by
     obtain ⟨a, w, hc⟩ := hR _ _ hs
     exact .step (Or.inl ⟨a, w, hc⟩) ih
 
-/-- E-A1 (initial validity). -/
+/-- Initial validity. -/
 theorem initial_validity : InitialValidity ℓ M0 := by
   intro hv
   refine ⟨hv, trivial, rfl, fun _ h => absurd h List.not_mem_nil, ?_, ?_, ?_, ?_⟩
@@ -143,7 +144,7 @@ theorem steps_record_stable {k : EMState U E C} (hg : ∀ j ∈ k.J, j.generatio
     subst h0
     exact ih k0 (h01.trans (.single hst)) rfl (key _ _ h01 hst hinv)
 
-/-- E-D3, third part: an index and a generation determine the record along a run. -/
+/-- Identity safety, third part: an index and a generation determine the record along a run. -/
 theorem record_determined_by_generation {k k' : EMState U E C} (hk : EMReachable ℓ M0 k) (hs : (em ℓ M0).Steps k k')
     (i : Nat) (j j' : Record U E C) (hj : k.J[i]? = some j) (hj' : k'.J[i]? = some j')
     (hgen : j.generation = j'.generation) : j = j' := by

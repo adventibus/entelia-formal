@@ -1,8 +1,9 @@
 /-
-  Entelia DEM — Proofs: arrivals are additive, and positions only grow (`spec/distributed.md` D4, D13)
+  Entelia Distributed Execution Model — Proofs: arrivals are additive, and positions only grow
+  (`spec/distributed.md`: the view relation, restorable points and the Store's representation)
 
-  Facts of the existing DEM that a distributed execution relies on. The arrivals of a right are a
-  sum over the records counted after its observation and after the channel's allocation, so they
+  Facts of the existing Distributed Execution Model that a distributed execution relies on. The arrivals of
+  a right are a sum over the records counted after its observation and after the channel's allocation, so they
   do not depend on the order of those records (`arrivals_perm`). Appending a record adds to each
   held right's arrivals exactly what the record writes to the dual of the endpoint, unless the
   record allocates the channel, which starts its arrivals at zero
@@ -35,8 +36,8 @@ theorem foldr_add_perm {l1 l2 : List C} (h : l1.Perm l2) :
   | swap x y l => simp only [List.foldr_cons]; exact add_left_comm' _ _ _
   | trans _ _ ih1 ih2 => exact ih1.trans ih2
 
-/-- C1: the arrivals of a right are invariant under any permutation (with multiplicity) of the
-    records counted after its observation and after the channel's allocation. -/
+/-- What the concrete model already decides: the arrivals of a right are invariant under any permutation
+    (with multiplicity) of the records counted after its observation and after the channel's allocation. -/
 theorem arrivals_perm {J1 J2 : List (Record U E C)} {obs : Nat} {cre : ExecutorIdentity U}
     {κ : E → Option (ChannelIdentity E)} {p : Endpoint E}
     (h : (J1.drop (max obs (allocIndex (κ p.channel)))).Perm (J2.drop (max obs (allocIndex (κ p.channel))))) :
@@ -49,8 +50,8 @@ theorem arrivals_perm {J1 J2 : List (Record U E C)} {obs : Nat} {cre : ExecutorI
 def increment (rec : Record U E C) (cre : ExecutorIdentity U) (p : Endpoint E) : C :=
   if rec.actorIdentity = cre then 0 else writesTo p.dual rec.steps
 
-/-- C2: appending a record to a representation whose rights were observed, and whose channels
-    were allocated, no later than its length adds to each held right's arrivals at `p` the
+/-- Method and principles: appending a record to a representation whose rights were observed, and whose
+    channels were allocated, no later than its length adds to each held right's arrivals at `p` the
     record's increment, unless the record itself allocates `p`'s channel, where they start at
     zero. -/
 theorem representationAppend_arrivals {r : Representation W X U E C} {rec : Record U E C}
@@ -97,7 +98,7 @@ theorem representationAppend_arrivals_unheld {r : Representation W X U E C} {rec
     (representationAppend r rec right').arrivals cre p = r.arrivals cre p := by
   simp only [representationAppend, hcre]
 
-/-- The bounds C2 assumes hold in every reachable state. -/
+/-- The bounds method and principles assumes hold in every reachable state. -/
 theorem represented_positions (hv : Valid4 M0) {r : Representation W X U E C} {s : DEMState W X U E C}
     (hs : DEMReachable ℓ M0 s) (hR : Represents M0 r s) :
     (∀ cre rt, r.right cre = some rt → rt.observedAt ≤ r.current.length) ∧
@@ -109,7 +110,7 @@ theorem represented_positions (hv : Valid4 M0) {r : Representation W X U E C} {s
     rw [hcur]; simpa [summarize] using this
   · rw [hcur]; simpa [summarize] using allocIndex_le (M0 := M0) (J := s.k.J) (e := e)
 
-/-- C4: without restore, a transition never shortens the history. -/
+/-- Provider: without restore, a transition never shortens the history. -/
 theorem repStep_length_le {r r' : Representation W X U E C} {l : Label W X U E C} {o : Option (Record U E C)}
     (h : RepStep ℓ r l o r') (hl : ∀ i, l ≠ .restore i) : r.current.length ≤ r'.current.length := by
   cases h with
@@ -121,7 +122,7 @@ theorem repStep_length_le {r r' : Representation W X U E C} {l : Label W X U E C
   | forget => exact Nat.le_refl _
   | restore => exact absurd rfl (hl _)
 
-/-- C4: a forget legal on a representation is legal on any representation at least as long. -/
+/-- Provider: a forget legal on a representation is legal on any representation at least as long. -/
 theorem forget_after {r r1 r' : Representation W X U E C} {i : Nat}
     (hf : RepStep ℓ r (.forget i) none r1) (hle : r.current.length ≤ r'.current.length) :
     RepStep ℓ r' (.forget i) none { r' with saved := setAt r'.saved i none } := by

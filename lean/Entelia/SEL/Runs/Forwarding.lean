@@ -1,11 +1,11 @@
 /-
-  Entelia-SEL — Realization run S5-C, Resolution limits (`spec/sel.md` SEL22)
+  Entelia-SEL — Realization run the resolution runs limits (`spec/sel.md`: the acceptance runs)
 
-  The remaining S5-C cases, in two runs over one CEM instance with three types, all Standard
-  Programs: the standard registry (SEL5.2–SEL5.3, `StandardRegistryWitness`) with
-  `Fwd(Λ, ρ, n) ⟺ n ≠ denied`, the standard registry with `Fwd = ⊥` (the same witness with
-  another forwarding policy, a type of its own), and a scripted client (a witness choice, not
-  an SEL concept) that writes the messages of its script through given endpoints and records
+  The remaining the resolution runs cases, in two runs over one Concrete Execution Model instance with three
+  types, all Standard Programs: the standard registry (the standard registry to hierarchical resolution,
+  `StandardRegistryWitness`) with `Fwd(Λ, ρ, n) ⟺ n ≠ denied`, the standard registry with `Fwd = ⊥` (the
+  same witness with another forwarding policy, a type of its own), and a scripted client (a witness choice,
+  not an SEL concept) that writes the messages of its script through given endpoints and records
   the replies it reads. Registry states are messages tagged with their type.
 
   * `Cycle`: a cyclic parent graph, `Rₐ` and `R_b` each the other's parent over one channel;
@@ -16,7 +16,7 @@
     forward twice; the second, delayed answer arrives after the first was passed on and is
     ignored; a later forward uses a new key.
 
-  Run S5-C part 1 (`Resolution.lean`) has the upstream binding, the two outstanding forwards
+  Run the resolution runs part 1 (`Resolution.lean`) has the upstream binding, the two outstanding forwards
   answered in either order, the locally denied name and budget `0`.
 -/
 
@@ -490,7 +490,7 @@ theorem reg_children (b : Bool) (Λ : LocalView E D) (w : List (LocalStep E D)) 
     (hB : I.program (tyOf b) Λ w) (hs : LocalStep.spawn v e σ ∈ w) : TypedInitialData I v := by
   rw [reg_program_eq] at hB; exact StandardRegistryWitness.registryProgram_spawns_typed (regWellFormed b) hB hs
 
-/-- P-1 for this instance: the client and both registry types are SEM types. -/
+/-- Program refinement for this instance: the client and both registry types are Typed Program Model types. -/
 theorem programs : I.WellFormed where
   observable
     | .cl, _, _, w, h => by rw [cl_program_eq]; exact StandardProgram.translation_agree_iff clWellFormed h w
@@ -539,7 +539,7 @@ theorem reg_prog {b : Bool} {Λ : LocalView E D} {lw : List (LocalStep E D)} (h 
     I.program (tyOf b) Λ lw := by rw [reg_program_eq]; exact h
 
 /-- With `Fwd = ⊥`, the standard registry contract excludes every forward: no commit of a
-    history satisfying it writes a forward (SEL5.3, `ForwardRuleIn` requires `Fwd`). -/
+    history satisfying it writes a forward (hierarchical resolution, `ForwardRuleIn` requires `Fwd`). -/
 theorem no_forward_of_contract {h : List (CommittedExecution E D)} (hc : (W true).registry.Contract h) :
     ∀ cm ∈ h, ∀ d mo κ' n k', ¬ (W true).registry.ForwardWrite cm d mo κ' n k' := by
   intro cm hcm d mo κ' n k' hw
@@ -1046,7 +1046,7 @@ def s27 : S := { s26 with right := setAt s26.right creK none }
 theorem step27 : CEMStep ℓ M0 s26 (.release creK 3 8) s27 :=
   .other (DEMStep.release rfl) (fun _ _ _ _ _ h => by cases h)
 
-/-! ### The run conforms: a typed CEM run (S-1) -/
+/-! ### The run conforms: a typed Concrete Execution Model run (type stability) -/
 
 def Conforming (c : ExecutorIdentity Nat) : Prop := c = creC ∨ c = creA ∨ c = creB ∨ c = creK
 
@@ -1114,7 +1114,7 @@ theorem conforming_run : StateMachine.Steps ⟨ConformingStep⟩ s0 s27 :=
   .step (conformingStep_of_commit step26 rfl (τ := .iso) (st := C0) (by rw [Λ7a_data]; rfl) (reg_prog (b := true) conforms_8)) <|
   .single (conformingStep_of_not_commit step27 (fun _ _ _ _ _ h => by cases h))
 
-/-- S-1 on the run: every executor holds data of the type of its initial state. -/
+/-- Type stability on the run: every executor holds data of the type of its initial state. -/
 theorem typed_run : ∀ b c d, (identities M0 k9.J).executor b = some c → Conforming c → k9.M.2.lookup b = some d →
     ∃ d0 τ st, creationData M0 k9.J c = some d0 ∧ I.dec d0 = some ⟨τ, st⟩ ∧ True ∧
       I.Init τ st ∧ typeOf I d = some τ :=
@@ -1156,7 +1156,8 @@ theorem coreRun : CoreRun ℓ M0 tr :=
 
 theorem runHypotheses : RunHypotheses ℓ M0 tr := ⟨coreRun, valid_M0, payload_M0_empty⟩
 
-/-- SEL5.2–SEL5.5 on the run for `Rₐ` (`StandardRegistryWitness.satisfies_contract_throughout`). -/
+/-- The standard registry to member migration on the run for `Rₐ`
+(`StandardRegistryWitness.satisfies_contract_throughout`). -/
 theorem registryA_satisfies_contract_throughout : SatisfiedThroughout (fun h => (W false).registry.Contract h) creA tr := by
   refine StandardRegistryWitness.satisfies_contract_throughout (I := I) (τ := tyOf false) coreRun valid_M0 (regDec_enc false)
     (messages false) ?_ ?_
@@ -1656,7 +1657,7 @@ def s24 : S := { s23 with right := setAt s23.right creR none }
 theorem step24 : CEMStep ℓ M0 s23 (.release creR 1 7) s24 :=
   .other (DEMStep.release rfl) (fun _ _ _ _ _ h => by cases h)
 
-/-! ### The run conforms: a typed CEM run (S-1) -/
+/-! ### The run conforms: a typed Concrete Execution Model run (type stability) -/
 
 def Conforming (c : ExecutorIdentity Nat) : Prop := c = creC ∨ c = creR
 
@@ -1715,7 +1716,7 @@ theorem conforming_run : StateMachine.Steps ⟨ConformingStep⟩ s0 s24 :=
   .step (conformingStep_of_commit step23 rfl (τ := .reg) (st := D2) (by rw [Λ7a_data]; rfl) (reg_prog (b := false) conforms_4)) <|
   .single (conformingStep_of_not_commit step24 (fun _ _ _ _ _ h => by cases h))
 
-/-- S-1 on the run: every executor holds data of the type of its initial state. -/
+/-- Type stability on the run: every executor holds data of the type of its initial state. -/
 theorem typed_run : ∀ b c d, (identities M0 k8.J).executor b = some c → Conforming c → k8.M.2.lookup b = some d →
     ∃ d0 τ st, creationData M0 k8.J c = some d0 ∧ I.dec d0 = some ⟨τ, st⟩ ∧ True ∧
       I.Init τ st ∧ typeOf I d = some τ :=
@@ -1754,7 +1755,9 @@ theorem coreRun : CoreRun ℓ M0 tr :=
 
 theorem runHypotheses : RunHypotheses ℓ M0 tr := ⟨coreRun, valid_M0, payload_M0_empty⟩
 
-/-- SEL5.2–SEL5.5 on the run for `R₁` (`StandardRegistryWitness.satisfies_contract_throughout`): in particular the forward rule with fresh keys and the record `F` across the delayed answer. -/
+/-- The standard registry to member migration on the run for `R₁`
+(`StandardRegistryWitness.satisfies_contract_throughout`): in particular the forward rule with fresh keys
+and the record `F` across the delayed answer. -/
 theorem registry_satisfies_contract_throughout : SatisfiedThroughout (fun h => (W false).registry.Contract h) creR tr := by
   refine StandardRegistryWitness.satisfies_contract_throughout (I := I) (τ := tyOf false) coreRun valid_M0 (regDec_enc false)
     (messages false) ?_ ?_

@@ -1,8 +1,8 @@
 /-
-  Entelia-SEL — Proofs: SEL-11 (a), causal non-branching over the journal
-  (`spec/sel.md` SEL5.3)
+  Entelia-SEL — Proofs: resolution correctness (a), causal non-branching over the journal
+  (`spec/sel.md`: hierarchical resolution)
 
-  Occurrence accounting with Core's `MessageOccurrence` multiset counts and G5
+  Occurrence accounting with Core's `MessageOccurrence` multiset counts and message provenance
   (`read_occurrences_written`), with no unique write–read matching assumed.
 
   * `retained_record`: a retained commit's journal record is in the journal at `t`, at the
@@ -13,8 +13,8 @@
     Every record writing it is a commit of the registry with a forward of that key
     (`originFrom_of_run`, `hch`). `forward_key_unique` gives one commit and one step, and
     `forward_copies` one copy.
-  * `forward_read_once`: by G5, reads at `d` are at most writes at `d`. So any two read steps of
-    that forward message, in any retained commits, are the same journal record and step, with
+  * `forward_read_once`: by message provenance, reads at `d` are at most writes at `d`. So any two read
+    steps of that forward message, in any retained commits, are the same journal record and step, with
     one copy. A forward is read at most once upstream. With `forward_nonbranching` (a read
     request causes at most one forward), the forwards caused by one request form a path.
     Combined with `forwarding_chain_bounded`, that path has at most `k` forwards.

@@ -1,10 +1,11 @@
 /-
-  Entelia DEM — Proofs: arrivals only on views (`spec/distributed.md` D13, D-R2 on views)
+  Entelia Distributed Execution Model — Proofs: arrivals only on views (`spec/distributed.md`: restorable
+  points and the Store's representation, exactness of the representation on views)
 
   A Store need keep the arrivals of a held right only at the endpoints of its view, and none
   for an ended right. Representations that agree on views have the same transitions, with
   the same appended records, to representations that agree on views; so a representation on
-  views realizes the DEM exactly as a full one does.
+  views realizes the Distributed Execution Model exactly as a full one does.
 -/
 
 import Entelia.Distributed.Proofs.Representation
@@ -36,7 +37,7 @@ theorem trans {r1 r2 r3 : Representation W X U E C} (h12 : r1.AgreeOnViews r2) (
 
 end Representation.AgreeOnViews
 
-/-- The full representation with the arrivals of D4 at every endpoint. -/
+/-- The full representation with the arrivals of the view relation at every endpoint. -/
 def withJournalArrivals (M0 : RawState4 U E C) (r : Representation W X U E C) (s : DEMState W X U E C) :
     Representation W X U E C :=
   { r with arrivals := fun c p => match s.right c with
@@ -167,7 +168,7 @@ theorem repStep_agree (hv : Valid4 M0) {s : DEMState W X U E C} {rF r1 r2 r1' : 
       | some Λ' =>
         obtain ⟨Λ'', hupd, rfl⟩ := hN
         cases hrt'
-        -- the DEM's view of this commit
+        -- The Distributed Execution Model's view of this commit
         have hownS : s.right c = some ⟨w, x, n, Λ, obs⟩ := by rw [← hrs]; exact hown
         obtain ⟨hobs, hrel⟩ := hf.related.2 c _ hownS
         have hMs : r1.current.M = s.k.M := by rw [hcur]; exact hf.replay
@@ -188,11 +189,11 @@ theorem repStep_agree (hv : Valid4 M0) {s : DEMState W X U E C} {rF r1 r2 r1' : 
     · rw [setAt_ne _ _ hc, ← h12.right] at hrt'
       simp only [hrt', arrivalsStep, h12.arrivals c rt' hrt' p hp]
 
-/-! ## D-R2 on views -/
+/-! ## Exactness of the representation on views -/
 
-/-- D-R2 on views (completeness): every DEM transition of a reachable state represented on views
-    is a `RepStep` of its representation, with the same appended record, to a representation
-    on views of the target. -/
+/-- Exactness of the representation on views (completeness): every Distributed Execution Model transition of
+    a reachable state represented on views is a `RepStep` of its representation, with the same appended
+    record, to a representation on views of the target. -/
 theorem representationOnViews_complete (hv : Valid4 M0) {s s' : DEMState W X U E C} {l : Label W X U E C}
     {r : Representation W X U E C} (hs : DEMReachable ℓ M0 s) (hR : RepresentsOnViews M0 r s)
     (h : DEMStep ℓ M0 s l s') :
@@ -204,9 +205,9 @@ theorem representationOnViews_complete (hv : Valid4 M0) {s s' : DEMState W X U E
   have hs' : DEMReachable ℓ M0 s' := StateMachine.Steps.trans hs (.single ⟨l, h⟩)
   exact ⟨o, r', hst', representsOnViews_of_agree (relatedInvariant_of_reachable hv hs') hRF' hA.symm, hJ⟩
 
-/-- D-R2 on views (soundness): every `RepStep` of a representation on views of a reachable
-    state is a DEM transition of the state, with the same appended record, to a state the
-    target represents on views. -/
+/-- Exactness of the representation on views (soundness): every `RepStep` of a representation on views of a
+    reachable state is a Distributed Execution Model transition of the state, with the same appended record,
+    to a state the target represents on views. -/
 theorem representationOnViews_sound (hv : Valid4 M0) {s : DEMState W X U E C} {l : Label W X U E C}
     {r r' : Representation W X U E C} {o : Option (Record U E C)} (hs : DEMReachable ℓ M0 s)
     (hR : RepresentsOnViews M0 r s) (h : RepStep ℓ r l o r') :
@@ -218,8 +219,8 @@ theorem representationOnViews_sound (hv : Valid4 M0) {s : DEMState W X U E C} {l
   have hs' : DEMReachable ℓ M0 s' := StateMachine.Steps.trans hs (.single ⟨l, h'⟩)
   exact ⟨s', h', representsOnViews_of_agree (relatedInvariant_of_reachable hv hs') hRF' hA, hJ⟩
 
-/-- D-R2 on views (sufficiency): two reachable states with one representation on views have
-    the same transitions, with the same appended records, to states with one representation
+/-- Exactness of the representation on views (sufficiency): two reachable states with one representation on
+    views have the same transitions, with the same appended records, to states with one representation
     on views. -/
 theorem representationOnViews_sufficient (hv : Valid4 M0) {s1 s2 s1' : DEMState W X U E C}
     {l : Label W X U E C} {r : Representation W X U E C} (hs1 : DEMReachable ℓ M0 s1)

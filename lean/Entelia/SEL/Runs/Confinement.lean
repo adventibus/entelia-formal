@@ -1,24 +1,25 @@
 /-
-  Entelia-SEL — Realization run S5-H, Confinement (`spec/sel.md` SEL19, SEL22)
+  Entelia-SEL — Realization run the recovery and confinement runs (`spec/sel.md`: confinement, the
+  acceptance runs)
 
-  SEL-21 (conditional capability flow, `capability_flow`) applied to a concrete CEM run, and the
-  point where its transfer hypothesis fails. SEL-21 is a statement about capability flow over any
-  CEM run: it does not depend on the programs, so the executors here run no program (the CEM
-  label relation `ℓ` is `True`); Sessions are represented by their executors only (run S5-B has
-  the Session initialization).
+  conditional capability flow (`capability_flow`) applied to a Concrete Execution Model run, and the
+  point where its transfer hypothesis fails. Conditional capability flow is a statement about capability
+  flow over any Concrete Execution Model run: it does not depend on the programs, so the executors here run
+  no program (the Concrete Execution Model label relation `ℓ` is `True`); Sessions are represented by their
+  executors only (run the environment runs has the Session initialization).
 
   The initial configuration: a first Session's executors `a` (`0`) and `b` (`1`), with the
   protected channel `e₀` (`a` holds `e₀⁺`, `b` holds `e₀⁻`); a second Session's executors `c`
   (`2`) and `s` (`3`), with the channel `e₂` (`c` holds `e₂⁺`, `s` holds `e₂⁻`); and a channel
   `e₁` from `a` (`e₁⁺`) to `c` (`e₁⁻`). Protected channels `K = {e₀}`, permitted holders
-  `H = {a, b}`. The run (9 CEM transitions):
+  `H = {a, b}`. The run (9 Concrete Execution Model transitions):
   1–3. `b` writes a message through `e₀⁻` (use of the protected channel inside `H`);
   4–6. `c` writes a message through `e₂⁺` (the second Session's own traffic);
   7–9. `a` transfers `e₀⁺` over `e₁⁺`: by Rule 5.6 it moves to `c`, the owner of `e₁⁻`, an
      executor outside `H` (`c` acts as an intermediary).
 
-  Applications of the general theorem: on the first six transitions every hypothesis of SEL-21
-  holds, so at every trace index of that segment every end of `e₀` is owned by `a` or `b`, and
+  Applications of the general theorem: on the first six transitions every hypothesis of conditional
+  capability flow holds, so at every trace index of that segment every end of `e₀` is owned by `a` or `b`, and
   the second Session holds no protected end (`second_session_no_protected_end`). Computed on the
   run: the commit at trace index `7` falsifies the transfer hypothesis
   (`transfer_hypothesis_fails`), while the step clauses hold at every other index
@@ -38,7 +39,7 @@ abbrev E := ChannelName Nat Nat
 abbrev D := MessageMultiset Nat
 abbrev S := DEMState Nat Nat Nat E D
 
-/-- No program constrains the data: the CEM label relation is `True`. -/
+/-- No program constrains the data: The Concrete Execution Model label relation is `True`. -/
 abbrev ℓ : D → D → Prop := fun _ _ => True
 
 def sg (μ : Nat) : D := MessageMultiset.single μ
@@ -85,7 +86,7 @@ theorem payload_M0_empty (p : Endpoint E) : payloadAt M0 p = 0 := by
     intro h
     exact hc (by simpa [M0, SharedState.addChannelOrient, SharedState.addChannel, g0] using h)
 
-/-- The initial channel names are initial names (CEM K5). -/
+/-- The initial channel names are initial names (initial configuration). -/
 theorem initialNames_M0 : InitialNames M0 := by
   intro e he
   have hc : e = e2 ∨ e = e1 ∨ e = e0 := by
@@ -235,7 +236,7 @@ def Kp (_ : Nat) (e : E) : Prop := e = e0
 /-- `H = {a, b}`, constant. -/
 def Hp (_ : Nat) (c : ExecutorIdentity Nat) : Prop := c = creA ∨ c = creB
 
-/-- SEL-21's step clauses at trace index `j` of a run: dups across protected ends stay
+/-- Conditional capability flow's step clauses at trace index `j` of a run: dups across protected ends stay
     protected, owners of protected spawn channels are permitted, and every transfer of a
     protected end leaves it with a permitted holder. -/
 def StepClauses (t : List (TraceStep Nat Nat Nat E D)) (j : Nat) : Prop :=
@@ -280,7 +281,7 @@ theorem clauses1 : ∀ j, j < tr1.length → StepClauses tr1 j := by
   · cases hst; cases hl
   · exact absurd hj (Nat.not_lt.2 (Nat.le_add_left 6 j))
 
-/-! ## SEL-21 on the first segment (an application of the general theorem) -/
+/-! ## Conditional capability flow on the first segment (an application of the general theorem) -/
 
 theorem owner_e0_initial (σ : Sign) (c : ExecutorIdentity Nat) (h : OwnerIs M0 (stateAt M0 tr1 0) c ⟨e0, σ⟩) :
     Hp 0 c := by
@@ -295,8 +296,8 @@ theorem owner_e0_initial (σ : Sign) (c : ExecutorIdentity Nat) (h : OwnerIs M0 
     have : (identities M0 (stateAt M0 tr1 0).k.J).executor 1 = some creB := by decide
     rw [this] at hi; cases hi; exact Or.inr rfl
 
-/-- **SEL-21 on the segment of the first six transitions**: every end of the protected channel
-    `e₀` is owned by `a` or `b` at every trace index (`capability_flow`, with every hypothesis
+/-- **Conditional capability flow on the segment of the first six transitions**: every end of the protected
+    channel `e₀` is owned by `a` or `b` at every trace index (`capability_flow`, with every hypothesis
     checked on the run). -/
 theorem confined_segment : ∀ j, j ≤ tr1.length → ∀ σ c, OwnerIs M0 (stateAt M0 tr1 j) c ⟨e0, σ⟩ → Hp j c := by
   intro j hj σ c ho
@@ -333,7 +334,8 @@ theorem second_session_no_protected_end :
 /-! ## Where the hypothesis fails (computed on the run) -/
 
 /-- Computed: the commit at trace index `7` transfers the protected end `e₀⁺`, and right after it
-    the end's owner is `c`, outside `H`: SEL-21's transfer hypothesis fails exactly there. -/
+    the end's owner is `c`, outside `H`: conditional capability flow's transfer hypothesis fails exactly
+    there. -/
 theorem transfer_hypothesis_fails : ¬ StepClauses tr 7 := by
   intro h
   have hc := (h _ creA 0 2 0 lwA rfl rfl).2.2 0 e0p e1p rfl rfl creC ⟨2, by decide, by decide⟩
@@ -357,7 +359,7 @@ theorem step_clauses_hold_elsewhere : ∀ j, j < tr.length → j ≠ 7 → StepC
   · exact absurd hj (Nat.not_lt.2 (Nat.le_add_left 9 j))
 
 /-- Computed: after the transfer, the protected end `e₀⁺` is owned by `c`, outside `H`, so the
-    conclusion of SEL-21 fails at trace index `8`. -/
+    conclusion of conditional capability flow fails at trace index `8`. -/
 theorem protected_end_leaves : OwnerIs M0 (stateAt M0 tr 8) creC e0p ∧ ¬ Hp 8 creC :=
   ⟨⟨2, by decide, by decide⟩, fun h => by rcases h with h | h <;> injection h with h <;> exact absurd h (by decide)⟩
 

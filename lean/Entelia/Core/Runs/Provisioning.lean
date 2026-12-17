@@ -1,16 +1,16 @@
 /-
-  Entelia-Core — Realization run A (`spec/core.md` C12.3 step 5)
+  Entelia-Core — The provisioning run (`spec/core.md`: formalization of the contracts step 5)
 
-  A concrete CEM instance whose five types are Standard Programs: the User (C11.1,
-  `UserRootParams.userProgram`), the Generic Registry witness as Root (`Witness/GenericRegistry.lean`), the Generic
-  Provider witness (`Witness/GenericProvider.lean`), and two scripted programs that exist only to
+  A Concrete Execution Model instance whose five types are Standard Programs: the User (the User program,
+  `UserRootParams.userProgram`), the Generic Registry witness as Root (`Witness/GenericRegistry.lean`), the
+  Generic Provider witness (`Witness/GenericProvider.lean`), and two scripted programs that exist only to
   exercise the run, a client `cli` and the provisioned `child`. The instance and the scripts
   are witness choices, not Core concepts.
 
-  Environment interpretation: registry data has RegistryRef `Self` (E0, an independent
-  registry); every other type has no RegistryRef (the clause is void for it, which is not E0).
+  Environment interpretation: registry data has RegistryRef `Self` (a self environment, an independent
+  registry); every other type has no RegistryRef (the clause is void for it, which is not a self environment).
 
-  `M₀ = {u, r}` (C7): `u = 0` with `{user []}`, `r = 1` (Root) with an empty table, `e₀⁻`
+  `M₀ = {u, r}` (bootstrap): `u = 0` with `{user []}`, `r = 1` (Root) with an empty table, `e₀⁻`
   reserved, one channel `e₀`, `e₀⁺` owned by `u` and `e₀⁻` by `r`. The run:
   1. `u` takes in `[send create(1,1), send create(2,2)]` and writes both on `e₀⁺`;
   2. Root reads both through `e₀⁻` (two jobs) and creates the provider `P` (`1 ↦ e₁⁺`);
@@ -237,7 +237,7 @@ def initOf : Nat → D
   | 2 => mk [.cli 0]
   | _ => mk [.child false]
 
-/-- The environment interpretation: registry data has RegistryRef `Self` (E0); data of
+/-- The environment interpretation: registry data has RegistryRef `Self` (a self environment); data of
     every other type has none. -/
 def envRef (d : D) : Option (RegistryRef E) :=
   match regGet d with
@@ -306,7 +306,7 @@ def WP : GenericProvider E Msg where
 
 /-! ## The User and the two scripted programs -/
 
-/-- The User's parameters (C11.1): `e₀⁺` and requests as single messages. Only the User part
+/-- The User's parameters (the User program): `e₀⁺` and requests as single messages. Only the User part
     of `UserRootParams` is used: Root is the registry witness, not `UserRootParams.rootProgram`. -/
 def A : Bootstrap.UserRootParams Nat E Nat D where
   e0 := e0p
@@ -376,7 +376,7 @@ def B : Ty → LocalView E D → List (LocalStep E D) → Prop
   | .cli => cliP.Translation
   | .child => childP.Translation
 
-/-- The CEM instance of the run. -/
+/-- The Concrete Execution Model instance of the run. -/
 abbrev I : Instance E D := cemInstance E Msg Ty St Init B decM
 
 abbrev ℓ : D → D → Prop := I.ℓ
@@ -398,7 +398,7 @@ theorem instance_program_eq : ∀ τ, I.program τ = (programOf τ).Translation
 theorem dec_iff (d : D) (x : Σ τ : Ty, St τ) : I.dec d = some x ↔ d = MessageMultiset.single (enc x) :=
   cemInstance_dec_iff decM_enc enc_of_decM d x
 
-/-! ## P-1: the five are well-formed Standard Programs, hence SEM types -/
+/-! ## Program refinement: the five are well-formed Standard Programs, hence Typed Program Model types -/
 
 theorem typeOf_single_enc (x : Σ τ : Ty, St τ) : typeOf I (MessageMultiset.single (enc x)) = some x.1 := by
   show ((MessageMultiset.theOnly (MessageMultiset.single (enc x))).bind decM).map Sigma.fst = _
@@ -457,7 +457,8 @@ theorem wellFormed : ∀ τ, (programOf τ).WellFormed
   | .cli => client_wellFormed
   | .child => child_wellFormed
 
-/-- P-1 for this instance: the five types are SEM types (S2.2, clauses 1–4). -/
+/-- Program refinement for this instance: the five types are Typed Program Model types (executor type,
+clauses 1–4). -/
 theorem programs : I.WellFormed := StandardProgram.programs_of_wellFormed programOf instance_program_eq wellFormed
 
 theorem keptFor_all : TypeKeptFor I (fun _ => True) :=
@@ -485,7 +486,7 @@ def g0 : SharedState Nat E D where
 /-- Root's initial state: an empty table, `e₀⁻` reserved, no jobs. -/
 def xR0 : RegistryState Nat E Msg := ⟨[], [e0n], [], 0⟩
 
-/-- `M₀ = {u, r}` with one channel (C7). -/
+/-- `M₀ = {u, r}` with one channel (bootstrap). -/
 def M0 : RawState4 Nat E D :=
   (g0.addChannelOrient .pos e0 0 1, (FinMap.single 0 (mk [.user []])).insert 1 (regEnc xR0))
 
@@ -1019,9 +1020,9 @@ theorem step15 : CEMStep ℓ M0 s14 (.commit creP 2 5 0 lwP1) s15 :=
 /-- The child `4`, created by the provider's record `7` at its step `6`. -/
 def creH : ExecutorIdentity Nat := .allocated 0 7 6
 
-/-- V-2 on the run: the child is new, has the typed initial state `{child false}`, and holds
-    its spawn end's dual `e₃⁻`, the granted end `f₄⁺` (whose peer `f₄⁻` Root holds) and the
-    handover end `f₅⁻` (whose peer `f₅⁺` the client holds). -/
+/-- Initial capabilities of a child on the run: the child is new, has the typed initial state
+    `{child false}`, and holds its spawn end's dual `e₃⁻`, the granted end `f₄⁺` (whose peer `f₄⁻` Root
+    holds) and the handover end `f₅⁻` (whose peer `f₅⁺` the client holds). -/
 theorem provisioned :
     (identities M0 k7.J).executor 4 = some creH ∧ k7.M.2.lookup 4 = some vH ∧
       ownerOf k7.M e3n = some 4 ∧ ownerOf k7.M f4p = some 4 ∧ ownerOf k7.M f5n = some 4 ∧
@@ -1202,7 +1203,7 @@ theorem step21 : CEMStep ℓ M0 s20 (.commit creR 1 7 0 lwR4) s21 :=
     answer to the request it sent through its granted end. -/
 theorem child_connected : ownerOf k10.M hcp = some 4 ∧ ownerOf k10.M hcn = some 3 := by decide
 
-/-! ## The run conforms: a typed CEM run (S-1) -/
+/-! ## The run conforms: a typed Concrete Execution Model run (type stability) -/
 
 def Conforming (c : ExecutorIdentity Nat) : Prop := c = creU ∨ c = creR ∨ c = creP ∨ c = creC ∨ c = creH
 
@@ -1267,7 +1268,7 @@ theorem conforming_run : StateMachine.Steps ⟨ConformingStep⟩ s0 s21 :=
   .step (conformingStep_of_not_commit step20 (fun _ _ _ _ _ h => by cases h)) <|
   .single (conformingStep_of_commit step21 rfl (τ := .root) (st := xR6) (by rw [ΛR5_data]; exact decM_enc ⟨.root, xR6⟩) (root_instance_program root_conforms_4))
 
-/-- S-1 on the run: every executor of the conforming set holds data of the type of its
+/-- Type stability on the run: every executor of the conforming set holds data of the type of its
     initial state. -/
 theorem typed_run : ∀ b c d, (identities M0 k10.J).executor b = some c → Conforming c → k10.M.2.lookup b = some d →
     ∃ d0 τ st, creationData M0 k10.J c = some d0 ∧ I.dec d0 = some ⟨τ, st⟩ ∧ True ∧
@@ -1327,7 +1328,7 @@ theorem creData_constant {c : ExecutorIdentity Nat} {d d' : D} (hf : creationDat
   rw [he, hf] at h'
   exact Option.some.inj h'.symm
 
-/-- C4.2 on the run: the provider satisfies contract P on its retained history at every
+/-- The provider contract on the run: the provider satisfies contract P on its retained history at every
     prefix of the run (`GenericProvider.satisfies_contract_throughout`). -/
 theorem provider_satisfies_contract_throughout : SatisfiedThroughout (Provider.Contract π ρE provRole) creP tr := by
   refine WP.satisfies_contract_throughout (I := I) (τ := Ty.prov) coreRun valid_M0 ⟨fun _ _ => rfl, fun _ => rfl⟩
@@ -1355,7 +1356,7 @@ theorem interpretsState : WR.InterpretsState where
     change regGet d = some x at h
     exact ⟨fun ⟨x', h', hp⟩ => by rw [h] at h'; cases h'; exact hp, fun hp => ⟨x, h, hp⟩⟩
 
-/-- C5.2 on the run: Root satisfies contract R on its retained history at every prefix of the
+/-- The registry contract on the run: Root satisfies contract R on its retained history at every prefix of the
     run (`GenericRegistry.satisfies_contract_throughout`). -/
 theorem registry_satisfies_contract_throughout : SatisfiedThroughout (Registry.Contract regRole π ρE ℓ) creR tr := by
   refine WR.satisfies_contract_throughout (I := I) (τ := Ty.root) coreRun valid_M0 ⟨fun _ _ => rfl, fun _ => rfl⟩
@@ -1384,7 +1385,7 @@ theorem registry_satisfies_contract_throughout : SatisfiedThroughout (Registry.C
       obtain rfl := Option.some.inj (hr.symm.trans (rfl : s20.right creR = some ⟨1, 7, 0, ΛR5, 9⟩))
       exact root_conforms_4
 
-/-! ## V-1/V-2 on the run: the child's exact initial capabilities, with non-empty `G` -/
+/-! ## Provisioned child/V-2 on the run: the child's exact initial capabilities, with non-empty `G` -/
 
 theorem canonicalNames_P : CanonicalNamesFor creP tr := by
   intro st hst w x n lw hl r hr
@@ -1411,7 +1412,7 @@ theorem lwP1_transfer_shape {j : Nat} {p q : Endpoint E} (h : lwP1[j]? = some (L
   · exact .inl ⟨h.1.symm, h.2.symm⟩
   · exact .inr ⟨h.1.symm, h.2.symm⟩
 
-/-- The provisioning commit's effect (C4.2), from the witness's `provisioning_effect`. -/
+/-- The provisioning commit's effect (the provider contract), from the witness's `provisioning_effect`. -/
 theorem provisioning_effect_P : Provider.ProvisioningResult (ProvisioningEnvironment ρE) provRole pr1 (some gn) [f5p]
     ΛP0 lwP1 ((4 + 1) :: ((accessGrants (4 + 2) gs).flatMap (fun a => [a.dupIndex, a.transferIndex]) ++
       [4 + 2 + 2 * gs.length, 4 + 2 + 2 * gs.length + 1])) :=
@@ -1420,8 +1421,8 @@ theorem provisioning_effect_P : Provider.ProvisioningResult (ProvisioningEnviron
     (ρ := gn) (m := pr1) rfl (by decide) (by decide) (by decide) (by decide) (by decide)
     ⟨rfl, rfl⟩ (Or.inl rfl)
 
-/-- V-2 on the run, exactly: right after the provisioning commit, the child `4` owns exactly
-    its spawn end's dual `e₃⁻`, the granted end `f₄⁺` and the handover end `f₅⁻`
+/-- Initial capabilities of a child on the run, exactly: right after the provisioning commit, the child `4`
+    owns exactly its spawn end's dual `e₃⁻`, the granted end `f₄⁺` and the handover end `f₅⁻`
     (`provisioning_correctness`, with the effect from the provider witness). -/
 theorem child_exact : ∀ r, ownerOf k7.M r = some 4 ↔ r = e3n ∨ r = f4p ∨ r = f5n := by
   obtain ⟨i, q, v, acc, hand, heff⟩ := provisioning_effect_P

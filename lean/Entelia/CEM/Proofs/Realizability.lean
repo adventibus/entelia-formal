@@ -1,11 +1,13 @@
 /-
-  CEM — Proofs: prescribed-name realizability (G2, `spec/cem.md` K3.1)
+  Concrete Execution Model — Proofs: prescribed-name realizability (realizability of prescribed names,
+  `spec/cem.md` allocation names from rights)
 
-  The DEM's realization (`Distributed/Proofs/Transport.lean`, `exists_realization`) chooses any fresh
-  name for each allocation. Here the allocation at step `i` of a commit under the right
-  `(x, n)` is named `(x, n, i)`; by G3 these names are fresh, and each step keeps the later
-  ones fresh (`prescribed_fresh_step`). The walk is otherwise the DEM's, unchanged. So every local
-  execution under a held right is committed by a CEM transition, canonical or not.
+  The Distributed Execution Model's realization (`Distributed/Proofs/Transport.lean`, `exists_realization`)
+  chooses any fresh name for each allocation. Here the allocation at step `i` of a commit under the right
+  `(x, n)` is named `(x, n, i)`; by freshness of prescribed names these names are fresh, and each step keeps
+  the later ones fresh (`prescribed_fresh_step`). The walk is otherwise the Distributed Execution Model's,
+  unchanged. So every local execution under a held right is committed by a Concrete Execution Model
+  transition, canonical or not.
 -/
 
 import Entelia.CEM.Proofs.Freshness
@@ -24,7 +26,8 @@ variable {ℓ : C → C → Prop}
 local notation "E" => ChannelName E0 X
 
 /-- A local execution realizable step by step with the prescribed names `(x, cn, n)`, with its
-    updated view: `exists_realization` of the DEM, with the allocation at step `n` named `(x, cn, n)`. -/
+    updated view: `exists_realization` of the Distributed Execution Model, with the allocation at step `n`
+    named `(x, cn, n)`. -/
 theorem build_prescribed [Infinite U] {a : U} {x : X} {cn : Nat}
     {Jf : List (Record U E C)} {obs : Nat} {cre : ExecutorIdentity U} {gi i : Nat} (hi : Jf.length ≤ i) :
     ∀ (lw : List (LocalStep E C)) (Λi : LocalView E C) (M : RawState4 U E C) (ρ τ : E → E)
@@ -222,11 +225,11 @@ theorem build_prescribed [Infinite U] {a : U} {x : X} {cn : Nat}
 
 variable {M0 : RawState4 U (ChannelName E0 X) C}
 
-/-- G2 (prescribed-name realizability): in every state of a CEM run from a valid initial
-    state with initial names, every local execution under a held right (locally legal on
-    its view, and ending the executor only from a closed observed view) is committed by a
-    CEM transition, realized with the names `(x, n, i)`. Canonical or not: its local names
-    are renamed as in the DEM. -/
+/-- Realizability of prescribed names (prescribed-name realizability): in every state of a Concrete
+    Execution Model run from a valid initial state with initial names, every local execution under a held
+    right (locally legal on its view, and ending the executor only from a closed observed view) is committed
+    by a Concrete Execution Model transition, realized with the names `(x, n, i)`. Canonical or not: its
+    local names are renamed as in the Distributed Execution Model. -/
 theorem prescribed_name_realizability [Infinite U] (hv : Valid4 M0) (hN : InitialNames M0)
     {s : DEMState W X U E C} (hs : CEMReachable ℓ M0 s) {cre : ExecutorIdentity U} {w : W} {x : X} {n obs : Nat}
     {Λ : LocalView E C} {a : U} {lw : List (LocalStep E C)} {r : Option (LocalView E C)}
@@ -239,7 +242,7 @@ theorem prescribed_name_realizability [Infinite U] (hv : Valid4 M0) (hN : Initia
     obtain ⟨rfl, hcl⟩ := hlx.2 hm
     exact closed_observed_view_exact hv s hsD cre w x Λ obs a hR hcl ha
   have hF : ∀ j, 1 ≤ j → ChannelName.allocated x n j ∉ s.k.M.1.L := fun j _ => prescribed_names_fresh hv hN hs hR j
-  -- the DEM's transport (`local_execution_realizable`), with `build_prescribed`
+  -- The Distributed Execution Model's transport (`local_execution_realizable`), with `build_prescribed`
   obtain ⟨a0, ha0, hpriv, hown⟩ := hrel
   have ha0a : a0 = a := hV.2.2.2.2.2.1 a0 a cre ha0 ha
   subst ha0a
